@@ -26,7 +26,10 @@ TZ=Europe/Berlin
 # Low per-IP limit so check_login_limits_see_the_client_ip trips it quickly.
 LOGIN_LIMIT_PER_IP=3
 LOGIN_LIMIT_PER_EMAIL=100
+# No other sites: the real ones would ask Let's Encrypt for their certificates.
+SITES_DIR=$work/sites
 EOF
+mkdir -p "$work/sites"
 cat "$(dirname "$0")/lib/dev-secrets.env" >>"$work/.env"
 
 compose() {

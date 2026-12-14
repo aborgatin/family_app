@@ -18,3 +18,6 @@
 	# Caddy replaces any client-sent X-Forwarded-For with the real client IP.
 	reverse_proxy app:8080
 }
+
+# Other sites on this server, one file each in deploy/sites/ (mounted at /etc/caddy/sites).
+import sites/*.caddy

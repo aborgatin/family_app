@@ -91,6 +91,9 @@ services:
       # Certificates and ACME account; losing them means re-issuing on every start.
       - caddy-data:/data
       - caddy-config:/config
+      # Other static sites: their Caddy files, and the files they serve.
+      - ${SITES_DIR:-./sites}:/etc/caddy/sites:ro
+      - /var/www/tropa:/srv/tropa:ro
     networks:
       internal:
         # Must match TRUSTED_PROXIES on the app.
