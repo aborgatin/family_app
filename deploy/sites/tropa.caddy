@@ -1,0 +1,10 @@
+# tropa.borgatin.eu: one static year-in-review page per year, from /var/www/tropa on the host
+# (mounted at /srv/tropa). Upload: see docs/architecture/deployment.md "Static sites".
+tropa.borgatin.eu {
+	root * /srv/tropa
+	encode zstd gzip
+	# The root points at the latest year; temporary, so browsers don't cache it.
+	redir / /2026/ 302
+	# file_server redirects /2026 to /2026/ and serves index.html.
+	file_server
+}

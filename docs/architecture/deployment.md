@@ -14,6 +14,7 @@ step with the headings).
 - [Server layout](#server-layout): the VPS, the `deploy/` copy and `.env` on it
 - [Compose services](#compose-services): the services of `deploy/docker-compose.yml`, logs, and the local dev database (`docker-compose.dev.yml`, `scripts/dev.sh`)
 - [Caddy](#caddy): HTTPS, redirects, compression, headers in `deploy/Caddyfile`
+- [Static sites](#static-sites): other sites the same Caddy serves (`deploy/sites/`, `/var/www`), uploading a page
 - [Environment variables](#environment-variables): every `deploy/.env` setting and what reads it
 - [Deploy and rollback](#deploy-and-rollback): pulling a new image, rolling back to a tag
 - [Adding an Announcement to a release](#adding-an-announcement-to-a-release): the «Что нового» catalog, when an entry is sent, the empty-catalog-first rule
@@ -115,7 +116,7 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
 | ---------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `app`      | `ghcr.io/aborgatin/family_app:${APP_IMAGE_TAG}` | waits for `postgres` healthy; healthcheck `curl` on `http://localhost:8080/actuator/health` (start period 90s)       |
 | `postgres` | `postgres:18`                                   | volume `postgres-data` at `/var/lib/postgresql` (PG 18 keeps data in `18/docker` below it); `pg_isready` healthcheck |
-| `caddy`    | `caddy:2`                                       | ports 80, 443, 443/udp; fixed address `172.28.14.10`; mounts `./Caddyfile`, volumes `caddy-data`, `caddy-config`     |
+| `caddy`    | `caddy:2`                                       | ports 80, 443, 443/udp; fixed address `172.28.14.10`; mounts `./Caddyfile`, `sites/` and `/var/www/tropa` (see [Static sites](#static-sites)), volumes `caddy-data`, `caddy-config` |
 
 All three restart `unless-stopped` and get `TZ`. The app's `TRUSTED_PROXIES` is fixed to
 `172\.28\.14\.10` (Caddy), so it trusts `X-Forwarded-*` from Caddy only and sees real client IPs
@@ -145,6 +146,28 @@ another PostgreSQL container, `-d <database>` for another database).
   event. The app's 25 s heartbeat keeps the idle connection open. Graceful shutdown doesn't wait
   for open streams: the app ends them when it stops, and the clients reconnect to the new
   container.
+
+## Static sites
+
+The family app's Caddy holds ports 80 and 443, so other sites on the server go through it too. The
+Caddyfile ends with `import sites/*.caddy`: each file in `deploy/sites/` (mounted read-only at
+`/etc/caddy/sites`; `SITES_DIR` in `.env` moves it) is one site, with its own automatic HTTPS. The
+files a site serves live on the host under `/var/www/<site>` (owner root, files 644, folders 755),
+mounted read-only into the `caddy` service. `scripts/deploy-stack-test.sh` sets `SITES_DIR` to an
+empty folder, so CI never asks Let's Encrypt for these sites' certificates.
+
+A new site file is picked up by `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`;
+a new mount needs `docker compose up -d --no-deps caddy` (a few seconds without HTTPS for the app).
+Each site needs its own DNS A and AAAA records (at Porkbun) before Caddy starts serving it.
+
+- **tropa.borgatin.eu** (`deploy/sites/tropa.caddy`, `/var/www/tropa` at `/srv/tropa`): one
+  year-in-review page per year, `/<year>/index.html`. `/` redirects (302) to the latest year;
+  change the `redir` line and reload to point it at a new one. Upload a page from the Mac (the
+  folder is created if missing):
+
+  ```sh
+  ssh family-vps 'install -D -m 644 /dev/stdin /var/www/tropa/2027/index.html' < index.html
+  ```
 
 ## Environment variables
 
