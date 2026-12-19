@@ -62,7 +62,7 @@ function CategoriesSection({ list }: { list: List }) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { categories, add, rename, move, remove } = useCategories(list);
-  const { items, doneItems } = useItems(list);
+  const { itemsInCategories, doneItems } = useItems(list);
   const editable = useEditableList();
   const failures = useRowFailures();
 
@@ -70,8 +70,9 @@ function CategoriesSection({ list }: { list: List }) {
   // A row per Category and one for the Unnamed category (`category` undefined).
   const rows = categoryOrder(list, known).map((category) => ({ category }));
   const itemsIn = (category: Category) =>
-    [...(items ?? []), ...(doneItems ?? [])].filter((item) => item.categoryId === category.id)
-      .length;
+    [...(itemsInCategories ?? []), ...(doneItems ?? [])].filter(
+      (item) => item.categoryId === category.id,
+    ).length;
 
   return (
     <GroupedSection

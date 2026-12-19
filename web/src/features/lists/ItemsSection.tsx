@@ -58,7 +58,7 @@ export function ItemsSection({ list }: ItemsSectionProps) {
   const { t } = useTranslation();
   const texts = KIND_TEXTS[list.kind];
   const {
-    items,
+    itemsInCategories,
     doneItems,
     earlierDoneItems,
     add: addItem,
@@ -95,12 +95,12 @@ export function ItemsSection({ list }: ItemsSectionProps) {
   return (
     <>
       {list.kind === 'SHOPPING' ? (
-        <ShoppingItems {...rowProps} items={items} add={add} />
+        <ShoppingItems {...rowProps} items={itemsInCategories} add={add} />
       ) : (
         <OpenItems
           {...rowProps}
           header={t(texts.items)}
-          items={items}
+          items={itemsInCategories}
           showEmpty
           onAdd={(text, description) => {
             add(text, undefined, description);
