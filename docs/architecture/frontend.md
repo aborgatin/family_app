@@ -266,7 +266,8 @@ code that touches IndexedDB or the sync API:
   `childId` and `childFieldId`, came with version 7; `mute`, indexed by `listId`, with version 8;
   the Medical card tables with version 9: `illness`, indexed by `childId`, `illness_event`,
   indexed by `illnessId`, `medicine`, and `document`, indexed by `childId` and `illnessEventId`;
-  `goals_profile`, the Member's Goals switch, with version 10). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
+  `goals_profile`, the Member's Goals switch, with version 10; `life_area`, the Member's Life
+  areas, with version 11). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
   or on the server, marked `deleted: true` (sync.md, Client). A row holds the
   fields the pull sent and `version`, the Version it was pulled with (none on a row created here
   until the pull brings it back). Also there:
@@ -299,6 +300,8 @@ code that touches IndexedDB or the sync API:
   reopened with backoff (1 s doubling to 30 s), and at once on `online`, on the server becoming
   reachable, or on the app returning to the foreground. Internal to the folder.
 - `rows.ts`, what features use:
+  - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
+    until the first read: tells "not arrived yet" from "not there" (the Goals switch);
   - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
     unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
@@ -1089,11 +1092,13 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Goals
 
-«Цели и сферы» (spec #151; ticket #154 so far), `features/goals`:
+«Цели и сферы» (spec #151; tickets #154 and #155 so far), `features/goals`:
 
 - **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
   store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
-  local read, `false` with no row (never turned on) or `enabled: false`. `turn(enabled)` calls
+  local read, `false` with `enabled: false`, or with no row (never turned on) once the store has
+  had a pull (`usePulled()`; before it, `undefined`, so a screen opened by its address on a device
+  that hasn't synced yet doesn't go to Home). `turn(enabled)` calls
   `PUT /api/goals/switch` (`goalsApi.turnGoals`; online only, S4 exception, like the
   Notifications switch), resolves with whether it is on, then `requestSync()`, so the row the
   server wrote arrives; the Member's other devices get it on their next pull (the live update).
@@ -1107,11 +1112,23 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 - **Home** `GoalsRow`: a `GroupedSection` with one `ListRow` «Цели и сферы» to `/goals`, after
   «Медкарта», only while the switch is on.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
-  `NavMenu` «⋯» («Ещё») in the nav bar; empty for now, and the menu has no entries yet (disabled)
-  until later tickets add «Сферы» and «Все итоги». While the switch is off it goes to Home
+  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`; «Все итоги» comes later);
+  empty for now. While the switch is off it goes to Home
   (`Navigate replace`), also when it goes off on another device while the hub is open.
-- Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9);
-  `@/test/goals` has `goalsProfileRow(enabled)` and `goalsSwitchServer()`.
+- **Life areas** `useLifeAreas()` → `{load, add, rename, anchorTo, move, remove}` over `life_area`
+  (`useSyncedRows`, by position then id); each write sends only what it changes. The starter set
+  comes from the server with the first switch-on.
+- **«Сферы»** `LifeAreasPage` (`/goals/areas`, `GOALS_AREAS_PATH`, back «Цели и сферы»; to Home
+  while the switch is off, like the hub): a `GroupedSection` «Сферы» with «Изменить» and a
+  `SortableList` of `EditableRow`s, the name renamed in place (`Название сферы «…»`) and the Anchor
+  as its `secondary` line (placeholder «Подсказка», `Подсказка к сфере «…»`), both auto-saved;
+  delete after «Удалить «Деньги»?» (tickets 3, 4 and 7 add their counts as the message); «+
+  Добавить» opens `NewLifeAreaSheet` «Новая сфера» («Название» required, «Подсказка»), adding it
+  last. With none: «Сфер пока нет». No limit on their number.
+- Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9) and
+  `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10); `@/test/goals` has
+  `goalsProfileRow(enabled, areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `STARTER_AREAS` and
+  `goalsSwitchServer()` (which seeds the starter set the first time on).
 
 ## PWA
 

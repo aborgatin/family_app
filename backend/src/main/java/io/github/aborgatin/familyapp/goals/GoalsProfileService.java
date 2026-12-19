@@ -20,10 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 class GoalsProfileService implements SyncableTable {
 
   private final GoalsProfileRepository profiles;
+  private final LifeAreaService lifeAreas;
   private final FamilyLock familyLock;
 
-  GoalsProfileService(GoalsProfileRepository profiles, FamilyLock familyLock) {
+  GoalsProfileService(
+      GoalsProfileRepository profiles, LifeAreaService lifeAreas, FamilyLock familyLock) {
     this.profiles = profiles;
+    this.lifeAreas = lifeAreas;
     this.familyLock = familyLock;
   }
 
@@ -35,22 +38,28 @@ class GoalsProfileService implements SyncableTable {
   /**
    * Turns the Member's switch on or off, idempotently: the first time on creates their profile
    * (under the Family lock, so two devices never make two); off keeps it, switched off, and with no
-   * profile yet does nothing. Turning it off deletes nothing. Returns whether it is on.
+   * profile yet does nothing. Turning it on while the profile's {@code areasSeeded} is not set
+   * creates the starter Life areas and sets it, in the same transaction (#155), so they are created
+   * once. Turning it off deletes nothing. Returns whether it is on.
    */
   @Transactional
   boolean turn(UUID memberId, boolean enabled) {
     familyLock.lock();
     Optional<GoalsProfile> existing = profiles.findByMemberIdAndDeletedFalse(memberId);
-    if (existing.isEmpty()) {
-      if (enabled) {
-        // Created by the server, never by a client: its id is the server's (not a client row, S3).
-        profiles.saveAndFlush(new GoalsProfile(UUID.randomUUID(), memberId, true));
-      }
-      return enabled;
+    if (existing.isEmpty() && !enabled) {
+      return false;
     }
-    GoalsProfile profile = existing.get();
-    if (profile.enabled() != enabled) {
-      profile.switchTo(enabled);
+    // Created by the server, never by a client: its id is the server's (not a client row, S3).
+    GoalsProfile profile =
+        existing.orElseGet(() -> new GoalsProfile(UUID.randomUUID(), memberId, true));
+    boolean changed = existing.isEmpty() || profile.enabled() != enabled;
+    profile.switchTo(enabled);
+    if (enabled && !profile.areasSeeded()) {
+      lifeAreas.seed(profile.owner());
+      profile.markAreasSeeded();
+      changed = true;
+    }
+    if (changed) {
       profiles.saveAndFlush(profile);
     }
     return enabled;
@@ -79,6 +88,7 @@ class GoalsProfileService implements SyncableTable {
         (profile, fields) -> {
           fields.put("memberId", profile.owner().memberId());
           fields.put("enabled", profile.enabled());
+          fields.put("areasSeeded", profile.areasSeeded());
         });
   }
 }

@@ -42,6 +42,7 @@ table adds it here.
 | `medicine`    | `V22__medicine.sql`             | client (`crypto.randomUUID()`)                 | M5.5  |
 | `document`    | `V23__document.sql`             | client (`newDocumentId()`), sent with the upload, which creates the row (#133) | M5.5  |
 | `goals_profile` | `V25__goals_profile.sql`      | server, the first time the Member turns the Goals switch on (`PUT /api/goals/switch`; push: read-only) | R1.4  |
+| `life_area`   | `V26__life_area.sql`            | client (`newLifeAreaId()`); the starter set by the server, the first time the Goals switch goes on (#155) | R1.4  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -344,8 +345,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   fields. Operations on it are rejected with `list.not_found`, as if it
   didn't exist.
 - **Per-Member rows.** A Mute is pulled only by its own Member; the other Member's pull leaves it
-  out entirely (no tombstone either). So is every row of the `goals` module (`goals_profile`, spec
-  #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`.
+  out entirely (no tombstone either). So is every row of the `goals` module (`goals_profile`, `life_area`,
+  spec #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`.
 - **Visibility change.** Changing a List's Visibility gives all its Items a new Version (an UPDATE
   that changes nothing; the trigger still runs), and its Categories and Item history too, so the
   next pull sends them again: with their fields to a Member who may now see the List (a List

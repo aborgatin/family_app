@@ -27,6 +27,10 @@ class GoalsProfile implements SyncedRecord {
   @Column(nullable = false)
   private boolean enabled;
 
+  /** Whether the starter Life areas were created (the first time the switch went on). */
+  @Column(nullable = false)
+  private boolean areasSeeded;
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -50,6 +54,10 @@ class GoalsProfile implements SyncedRecord {
     this.enabled = enabled;
   }
 
+  void markAreasSeeded() {
+    this.areasSeeded = true;
+  }
+
   @Override
   public UUID id() {
     return id;
@@ -61,6 +69,10 @@ class GoalsProfile implements SyncedRecord {
 
   boolean enabled() {
     return enabled;
+  }
+
+  boolean areasSeeded() {
+    return areasSeeded;
   }
 
   @Override

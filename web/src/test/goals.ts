@@ -4,18 +4,48 @@ import { server } from './server';
 import { syncServer } from './syncServer';
 
 /*
- * The «Цели и сферы» fakes (spec #151): the Member's `goals_profile` row (the Goals switch) and
- * `PUT /api/goals/switch`, which writes it on the fake sync server as the real one does.
+ * The «Цели и сферы» fakes (spec #151): the Member's `goals_profile` row (the Goals switch),
+ * their `life_area` rows, and `PUT /api/goals/switch`, which writes them on the fake sync server as
+ * the real one does.
  */
 
 /** Anna's `goals_profile` row as the pull sends it (only the Member's own ever arrives). */
-export function goalsProfileRow(enabled: boolean) {
-  return { id: '90a15000-0000-4000-8000-000000000001', memberId: anna.id, enabled };
+export function goalsProfileRow(enabled: boolean, areasSeeded = enabled) {
+  return { id: '90a15000-0000-4000-8000-000000000001', memberId: anna.id, enabled, areasSeeded };
+}
+
+/** The starter Life areas the server creates the first time the switch goes on, in order. */
+export const STARTER_AREAS = [
+  'Здоровье и спорт',
+  'Семья и дети',
+  'Отношения',
+  'Работа',
+  'Деньги',
+  'Развитие',
+  'Друзья',
+  'Отдых и хобби',
+  'Дом',
+] as const;
+
+/** Anna's Life area number `n` (1–99), at position `n` unless given, without an Anchor. */
+export function lifeAreaRow(
+  n: number,
+  name: string,
+  more: { position?: number; anchor?: string | null } = {},
+) {
+  return {
+    id: `1a7e0000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
+    memberId: anna.id,
+    name,
+    anchor: more.anchor ?? null,
+    position: more.position ?? n,
+  };
 }
 
 /**
- * `PUT /api/goals/switch` answering like the server: the first time on creates the profile, later
- * calls switch it, off with no profile creates nothing. `received` lists the bodies.
+ * `PUT /api/goals/switch` answering like the server: the first time on creates the profile and the
+ * starter Life areas, later calls switch it (creating no second set), off with no profile creates
+ * nothing. `received` lists the bodies.
  */
 export function goalsSwitchServer() {
   const received: unknown[] = [];
@@ -24,10 +54,18 @@ export function goalsSwitchServer() {
       const body = (await request.json()) as { enabled: boolean };
       received.push(body);
       const row = goalsProfileRow(body.enabled);
-      if (syncServer.row('goals_profile', row.id) !== undefined) {
+      const stored = syncServer.row('goals_profile', row.id);
+      if (stored !== undefined) {
         syncServer.change('goals_profile', row.id, { enabled: body.enabled });
       } else if (body.enabled) {
         syncServer.seed('goals_profile', [row]);
+      }
+      if (body.enabled && stored?.areasSeeded !== true) {
+        syncServer.seed(
+          'life_area',
+          STARTER_AREAS.map((name, index) => lifeAreaRow(index + 1, name)),
+        );
+        syncServer.change('goals_profile', row.id, { areasSeeded: true });
       }
       return HttpResponse.json({ enabled: body.enabled });
     }),

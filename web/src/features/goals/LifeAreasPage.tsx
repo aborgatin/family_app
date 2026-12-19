@@ -1,0 +1,182 @@
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router';
+import {
+  EditableRow,
+  GroupedSection,
+  ListRow,
+  LoadingRow,
+  Page,
+  Sections,
+  SortableList,
+  useAutoSaveText,
+  useEditableList,
+  useFooterLines,
+  useReportFailure,
+  useRowFailures,
+  type ReportFailure,
+  type SortableRow,
+} from '@/shared/ui';
+import { GOALS_PATH } from './goalsPaths';
+import { NewLifeAreaSheet } from './NewLifeAreaSheet';
+import { newLifeAreaId, useLifeAreas, type LifeArea } from './useLifeAreas';
+import { useGoalsSwitch } from './useGoalsSwitch';
+
+interface LifeAreasPageProps {
+  /** Path of Home, where the screen goes while the Goals switch is off. */
+  homePath: string;
+}
+
+/**
+ * The Life area editor «Сферы» (`/goals/areas`, from «⋯» on the hub), back to the hub: the
+ * Member's Life areas in their order, each renamed in place with its Anchor («Подсказка») under
+ * the name, both auto-saved. «Изменить» deletes (⊖, after «Удалить «Деньги»?») and reorders
+ * (drag handle); a swipe or right-click deletes too. «+ Добавить» opens «Новая сфера». No limit on
+ * their number. Not reachable while the Goals switch is off: it goes to Home.
+ */
+export function LifeAreasPage({ homePath }: LifeAreasPageProps) {
+  const { t } = useTranslation();
+  const { enabled } = useGoalsSwitch();
+  if (enabled === false) return <Navigate to={homePath} replace />;
+  return (
+    <Page title={t('goals.areas.title')} back={{ to: GOALS_PATH, title: t('goals.title') }}>
+      <Sections>
+        <LifeAreasSection />
+      </Sections>
+    </Page>
+  );
+}
+
+function LifeAreasSection() {
+  const { t } = useTranslation();
+  const lines = useFooterLines();
+  const { load, add, rename, anchorTo, move, remove } = useLifeAreas();
+  const list = useEditableList();
+  const failures = useRowFailures();
+  // The id of the Life area being added, made once when the sheet opens (S3).
+  const [addingId, setAddingId] = useState<string>();
+
+  const areas = load.status === 'ready' ? load.value : [];
+
+  return (
+    <>
+      {addingId !== undefined && (
+        <NewLifeAreaSheet
+          key={addingId}
+          id={addingId}
+          add={add}
+          onClose={() => {
+            setAddingId(undefined);
+          }}
+        />
+      )}
+      <GroupedSection
+        header={t('goals.areas.title')}
+        {...(areas.length > 0 && { edit: list.edit })}
+        messages={[
+          ...failures.messages,
+          lines.failure(list.error),
+          load.status === 'ready' && areas.length === 0 && { text: t('goals.areas.empty') },
+        ]}
+        after={
+          load.status === 'loading' ? (
+            <LoadingRow />
+          ) : (
+            <ListRow
+              accent
+              title={t('goals.areas.add')}
+              onClick={() => {
+                setAddingId(newLifeAreaId());
+              }}
+            />
+          )
+        }
+      >
+        {areas.length > 0 && (
+          <SortableList
+            items={areas}
+            itemId={(area) => area.id}
+            itemTitle={(area) => area.name}
+            onMove={(area, to) => list.attempt(() => move(area, to))}
+          >
+            {(area, sortable) => (
+              <LifeAreaRow
+                area={area}
+                sortable={sortable}
+                rename={rename}
+                anchorTo={anchorTo}
+                onFailure={failures.report}
+                busy={list.deleting === area.id}
+                onDelete={() => {
+                  void list.remove(area.id, areas.length === 1, () => remove(area));
+                }}
+              />
+            )}
+          </SortableList>
+        )}
+      </GroupedSection>
+    </>
+  );
+}
+
+interface LifeAreaRowProps {
+  area: LifeArea;
+  sortable: SortableRow;
+  rename: (area: LifeArea, name: string) => Promise<void>;
+  anchorTo: (area: LifeArea, anchor: string) => Promise<void>;
+  /** Tells the section about this row's failed save (or that it cleared), for its footer. */
+  onFailure: ReportFailure;
+  busy: boolean;
+  onDelete: () => void;
+}
+
+function LifeAreaRow({
+  area,
+  sortable,
+  rename,
+  anchorTo,
+  onFailure,
+  busy,
+  onDelete,
+}: LifeAreaRowProps) {
+  const { t } = useTranslation();
+  const saveName = useCallback(
+    async (name: string) => {
+      await rename(area, name.trim());
+      return name.trim();
+    },
+    [area, rename],
+  );
+  const saveAnchor = useCallback(
+    async (anchor: string) => {
+      await anchorTo(area, anchor);
+      return anchor.trim();
+    },
+    [area, anchorTo],
+  );
+  const name = useAutoSaveText({ name: area.id, saved: area.name, save: saveName, required: true });
+  const anchor = useAutoSaveText({
+    name: `${area.id}-anchor`,
+    saved: area.anchor ?? '',
+    save: saveAnchor,
+  });
+
+  useReportFailure(onFailure, area.id, name.failure);
+  useReportFailure(onFailure, `${area.id}-anchor`, anchor.failure);
+
+  return (
+    <EditableRow
+      title={area.name}
+      busy={busy}
+      sortable={sortable}
+      input={{ ...name.input, label: t('goals.areas.nameOf', { name: area.name }) }}
+      secondary={{
+        ...anchor.input,
+        label: t('goals.areas.anchorOf', { name: area.name }),
+        placeholder: t('goals.areas.anchorPlaceholder'),
+      }}
+      confirm={{ title: t('goals.areas.confirmDelete', { name: area.name }) }}
+      onDelete={onDelete}
+    />
+  );
+}

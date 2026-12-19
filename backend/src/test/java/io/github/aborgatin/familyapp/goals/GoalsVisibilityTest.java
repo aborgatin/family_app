@@ -51,7 +51,11 @@ class GoalsVisibilityTest {
   static Stream<ModuleTable> tables() {
     return Stream.of(
         new ModuleTable(
-            "goals_profile", anna -> switchedTo(anna, true), anna -> switchedTo(anna, false)));
+            "goals_profile", anna -> switchedTo(anna, true), anna -> switchedTo(anna, false)),
+        new ModuleTable(
+            "life_area",
+            anna -> lifeArea(anna, "{\"name\":\"Спорт\",\"position\":1}"),
+            anna -> lifeArea(anna, "{\"name\":\"Здоровье\"}")));
   }
 
   @Autowired MockMvc mvc;
@@ -112,6 +116,14 @@ class GoalsVisibilityTest {
     GoalsSwitchTest.turn(anna, enabled);
     List<Map<String, Object>> profiles = GoalsSwitchTest.profiles(anna);
     return GoalsSwitchTest.idOf(profiles.get(0));
+  }
+
+  /** The id of Anna's one Life area, written with these fields: created first, then changed. */
+  static final UUID LIFE_AREA = UUID.fromString("1a7e0000-0000-4000-8000-000000000001");
+
+  static UUID lifeArea(Browser anna, String fields) throws Exception {
+    SyncRequests.pushApplied(anna, SyncRequests.upsert("life_area", LIFE_AREA, fields));
+    return LIFE_AREA;
   }
 
   static List<Map<String, Object>> changesOf(Browser device, String table) throws Exception {

@@ -2,7 +2,14 @@ import { liveQuery } from 'dexie';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { requestSync } from './engine';
 import { dismissSaveRejection } from './saveRejection';
-import { applyLocally, localStore, type Operation, type Row, type SyncedTable } from './localStore';
+import {
+  applyLocally,
+  localStore,
+  storedVersion,
+  type Operation,
+  type Row,
+  type SyncedTable,
+} from './localStore';
 
 /*
  * What features use to read and write synced data (S4). A write changes the local store at once
@@ -27,6 +34,26 @@ export function useRows(table: SyncedTable): Row[] | undefined {
     };
   }, [table]);
   return rows;
+}
+
+/**
+ * Whether the store has had a pull (its stored Version is above 0), kept up to date; `undefined`
+ * until the first read. Before it, a row missing from the store may just not have arrived yet (a
+ * screen opened by its address on a device that hasn't synced).
+ */
+export function usePulled(): boolean | undefined {
+  const [pulled, setPulled] = useState<boolean>();
+  useEffect(() => {
+    const subscription = liveQuery(storedVersion).subscribe({
+      next: (version) => {
+        setPulled(version > 0);
+      },
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+  return pulled;
 }
 
 /** The last tie-break of a synced table's order: by id, so every device agrees. */

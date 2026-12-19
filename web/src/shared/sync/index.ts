@@ -5,6 +5,7 @@ export { flushOutbox, stopSyncAndWipe } from './engine';
 export { claimLocalStore, ownerCopy, saveOwnerCopy } from './localStore';
 export {
   byId,
+  usePulled,
   useRows,
   useSyncedRows,
   upsertRow,

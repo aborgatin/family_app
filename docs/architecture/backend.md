@@ -98,7 +98,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility` | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController` |
+| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
 | `webapp`  | none                                                                                                   | `WebBundleConfig`                                                                         |
@@ -702,7 +702,7 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
 
 ### `goals`
 
-«Цели и сферы» (spec #151; ticket #154 so far: the Goals switch). Every row of the module belongs
+«Цели и сферы» (spec #151; tickets #154, the Goals switch, and #155, Life areas). Every row of the module belongs
 to one Member and carries `memberId`.
 
 - `Owner(memberId)`: the one place of the visibility rule, as `medical.Person` for a Member's card:
@@ -714,10 +714,21 @@ to one Member and carries `memberId`.
   `FamilyLock`; the first time on creates the Member's `goals_profile` row (its id the server's: no
   client creates one; a partial unique index on `member_id` backs "one per Member"); later calls
   switch `enabled`, and off with no row creates nothing. Idempotent; turning it off deletes nothing.
-  It is not a `member` column, because `member` rows go to every Member.
+  It is not a `member` column, because `member` rows go to every Member. Turning it on while the
+  profile's `areasSeeded` is not set creates the starter Life areas (`LifeAreaService.seed`: the
+  nine of `STARTER_SET` at positions 1–9, server ids, no Anchors) and sets it, in the same
+  transaction (#155): enabling again, or from two devices, creates nothing, and Life areas the
+  Member deleted never come back.
 - `GoalsProfileService` is also the pull-only `goals_profile` `SyncableTable` (`memberId`,
-  `enabled`): any push on it is `sync.read_only`, or `goals.not_found` on another Member's.
-- Tested by `goals.GoalsSwitchTest` and `goals.GoalsVisibilityTest`, a parameterized test with one
+  `enabled`, `areasSeeded`): any push on it is `sync.read_only`, or `goals.not_found` on another
+  Member's.
+- `LifeAreaService` (`life_area`, #155): an upsert of an unknown id creates the pusher's Life area
+  (`name` trimmed and `position` required, `anchor` optional; the Owner from `operation.memberId()`);
+  of a known one changes the `name` (required), `anchor` (blank clears it) and `position` it
+  carries; a delete soft-deletes it. Delete wins. No limit on their number. Another Member's is
+  `goals.not_found` (`params.lifeAreaId`); `changesSince` leaves out another Member's, with no
+  tombstone (`memberId`, `name`, `anchor`, `position`).
+- Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest` and `goals.GoalsVisibilityTest`, a parameterized test with one
   case per module table (a table added to the module adds its case to `tables()`).
 
 ### `command`
@@ -851,7 +862,7 @@ upsert changing an existing Child field's `valueType`) and for Lists `list.not_f
 `category.list_not_shopping` (`params.listId`), and for Items `item.category_not_found`
 (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field (a Due date, a Repeat or an Assignee) on an Item of a Shopping
 or Wish list; its client message names no field), `item.due_time_without_due_date` (a time of day without a Due date), `item.repeat_without_due_date` (a Repeat without a Due date), `item.assignee_on_private_list` (`params.listId`: an Assignee on an Item of a Private list) and
-`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`: a row of another Member's). An operation on a deleted Child, Child field, List,
+`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId` or `params.lifeAreaId`: a row of another Member's). An operation on a deleted Child, Child field, List,
 Item or Category, and creating an Item or Category in a deleted List, is `ignored`, not `409 child.deleted` / `child_field.deleted` any more.
 For Child field values: `child.not_found` (`params.childId`) and `child_field.not_found`
 (`params.childFieldId`) for an entry naming a Child or Child field that never existed; one naming a
@@ -972,6 +983,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V23__document.sql`             | `document` (syncable; person: `member_id` → `member` or `child_id` → `child`, exactly one; `illness_event_id` → `illness_event`, unique among rows not deleted (#134); `title`, `date`, `description`, `content_type`, `size`; indexed by Child): Documents (#133), their files in the file store |
 | `V24__list_keep_bought_in_place.sql` | `list.keep_bought_in_place` (not null, default `false`): Keep bought in place of a Shopping list (#147), checked in Java |
 | `V25__goals_profile.sql`        | `goals_profile` (syncable; Member → `member`, unique among rows not deleted; `enabled`): the Goals switch (#154) |
+| `V26__life_area.sql`            | `life_area` (syncable; Member → `member`; `name`, `anchor`, `position`): Life areas; `goals_profile.areas_seeded` (#155) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

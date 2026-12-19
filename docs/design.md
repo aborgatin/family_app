@@ -560,7 +560,9 @@ Children use it for delete only (`to` their screen), Child fields and Categories
 `chip` (the Category), and a `DoneToggle` as `leading` (Done Items `muted`: in a Done section
 without `input`, with `textTo`; in their Category on a list that keeps bought in place with `input`,
 `secondary`, `chip` and `details`, as the open ones),
-Invites plain, a Medical card's Conditions for reordering only (`to`, `subtitle`, `sortable`).
+Invites plain, a Medical card's Conditions for reordering only (`to`, `subtitle`, `sortable`),
+Life areas («Сферы», #155) with `input` (the name), `secondary` (the Anchor, placeholder
+«Подсказка») and `sortable`.
 
 `muted` (on `ListRow` and `EditableRow`) shows the title in `secondary-label`: something set
 aside, like a Done Item. With `input` the text field is in `secondary-label` too (red while
@@ -621,8 +623,8 @@ pointer: 28×28 around 20px. Same on narrow and wide windows. Used by the List s
 
 ### SortableList
 
-The rows of an edit-mode list that can be reordered (Child fields, Categories, a Medical card's
-Conditions, which can't be deleted there: no ⊖), on dnd-kit (used nowhere else):
+The rows of an edit-mode list that can be reordered (Child fields, Categories, Life areas, a
+Medical card's Conditions, which can't be deleted there: no ⊖), on dnd-kit (used nowhere else):
 `items` in order, `itemId`, `itemTitle` (names the handle «Переместить «<title>»» and the
 announcements), `onMove(item, to)` with the index after the move, and a render function that gets
 each item and its `sortable` for an `EditableRow`. Goes inside a `GroupedSection` with `edit`,
@@ -665,8 +667,8 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 «Ещё») that looks like an icon `Button` and opens a menu of the screen's less used places, each
 `{label, to}`, opening that screen. The menu opens under the button, aligned to its right edge, in
 `cell` with a hairline border, rows in `body`, the highlighted one `accent` with white text. With
-no entries the button is there but disabled (the Goals hub until its «Сферы» and «Все итоги»
-come). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes
+no entries the button is there but disabled. The Goals hub has «Сферы» (#155; «Все итоги» comes
+later). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes
 back to the button. Touch: 44px button and rows; fine pointer: compact. Built on Radix
 DropdownMenu (non-modal).
 

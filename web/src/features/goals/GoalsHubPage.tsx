@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 import { EmptyState, NavMenu, Page } from '@/shared/ui';
+import { GOALS_AREAS_PATH } from './goalsPaths';
 import { useGoalsSwitch } from './useGoalsSwitch';
 
 interface GoalsHubPageProps {
@@ -21,7 +22,12 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
     <Page
       title={t('goals.title')}
       back={{ to: homePath, title: t('app.name') }}
-      actions={<NavMenu label={t('goals.more')} items={[]} />}
+      actions={
+        <NavMenu
+          label={t('goals.more')}
+          items={[{ label: t('goals.areas.title'), to: GOALS_AREAS_PATH }]}
+        />
+      }
     >
       {enabled === undefined && <EmptyState role="status">{t('common.loading')}</EmptyState>}
     </Page>

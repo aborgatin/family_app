@@ -82,6 +82,26 @@ const goalsOn = [
   { click: 'role=link[name="Семья"]' },
   { waitFor: 'role=link[name="Цели и сферы"]' },
 ];
+/** Steps from /settings that turn «Цели и сферы» on and open «Сферы» from «⋯» on the hub (#155). */
+const goalsAreas = [
+  ...goalsOn,
+  { click: 'role=link[name="Цели и сферы"]' },
+  { click: 'role=button[name="Ещё"]' },
+  { click: 'role=menuitem[name="Сферы"]' },
+  { waitFor: 'role=list[name="Сферы"]' },
+];
+/** The starter Life areas, in order. */
+const STARTER_AREAS = [
+  "Здоровье и спорт",
+  "Семья и дети",
+  "Отношения",
+  "Работа",
+  "Деньги",
+  "Развитие",
+  "Друзья",
+  "Отдых и хобби",
+  "Дом",
+];
 const showInvites = async (page) => {
   await page.locator(INVITE).scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 200));
@@ -160,6 +180,73 @@ export default {
         ...goalsOn,
         { click: 'role=link[name="Цели и сферы"]' },
         { waitFor: 'role=heading[level=1][name="Цели и сферы"]' },
+      ],
+    },
+    // «Сферы» (#155): the starter set, the first Life area given an Anchor («Подсказка»).
+    {
+      name: "goals-areas",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsAreas,
+        { click: 'role=textbox[name="Название сферы «Здоровье и спорт»"]' },
+        {
+          fill: 'role=textbox[name="Подсказка к сфере «Здоровье и спорт»"]',
+          value: "8 — тренируюсь 3 раза в неделю",
+        },
+        { click: 'role=heading[level=1][name="Сферы"]' },
+        { waitFor: "text=8 — тренируюсь 3 раза в неделю" },
+      ],
+    },
+    // Edit mode: ⊖ and the drag handles.
+    {
+      name: "goals-areas-edit",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsAreas, editIn("Сферы")],
+    },
+    // Deleting a Life area asks «Удалить «Деньги»?».
+    {
+      name: "goals-areas-delete-confirm",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsAreas,
+        editIn("Сферы"),
+        { click: 'role=button[name="Удалить «Деньги»"]' },
+        { waitFor: "role=dialog" },
+        { wait: 400 },
+      ],
+    },
+    // Every Life area deleted: «Сфер пока нет», still «+ Добавить».
+    {
+      name: "goals-areas-empty",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsAreas,
+        editIn("Сферы"),
+        ...STARTER_AREAS.flatMap((name) => [
+          { click: `role=button[name="Удалить «${name}»"]` },
+          { click: 'role=dialog >> role=button[name="Удалить"]' },
+          { wait: 400 },
+        ]),
+        { waitFor: "text=Сфер пока нет" },
+      ],
+    },
+    // «+ Добавить»: the «Новая сфера» sheet.
+    {
+      name: "goals-areas-new",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsAreas,
+        { click: 'role=button[name="+ Добавить"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Творчество" },
+        { wait: 400 },
       ],
     },
     // No Children: no «Дети» section at all.
