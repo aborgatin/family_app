@@ -158,7 +158,7 @@ class ListService implements SyncableTable {
    */
   @Nullable
   private static UUID hideDone(Operation operation, ListDetails details) {
-    UUID press = operation.carriedNonNull("hideDone", operation::uuid);
+    UUID press = operation.optionalNonNull("hideDone", operation::uuid);
     if (press == null) {
       return null;
     }
@@ -178,7 +178,7 @@ class ListService implements SyncableTable {
    */
   @Nullable
   private static Boolean keepBoughtInPlace(Operation operation, ListDetails details) {
-    Boolean keep = operation.carriedNonNull("keepBoughtInPlace", operation::bool);
+    Boolean keep = operation.optionalNonNull("keepBoughtInPlace", operation::bool);
     if (Boolean.TRUE.equals(keep) && details.kind() != ListKind.SHOPPING) {
       throw new ApiException(
           HttpStatus.CONFLICT,

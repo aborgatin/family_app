@@ -33,7 +33,7 @@ public record Operation(UUID memberId, UUID id, Type type, Map<String, Object> f
    * 400 validation.failed} with {@code value.invalid} for the field.
    */
   @Nullable
-  public <T> T carriedNonNull(String field, Function<String, T> read) {
+  public <T> T optionalNonNull(String field, Function<String, T> read) {
     if (!has(field)) {
       return null;
     }
