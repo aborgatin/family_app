@@ -16,7 +16,8 @@ export function GoalsSection() {
     name: SWITCH_ROW,
     saved: enabled ?? false,
     save: turn,
-    offlineMessage: t('goals.needsInternet'),
+    // The save failed, so `enabled` is still the choice before the tap: the one being left.
+    offlineMessage: t(enabled === true ? 'goals.needsInternetToTurnOff' : 'goals.needsInternet'),
   });
   const failures = autoSaveMessages([toggle.failure]);
   const messages =

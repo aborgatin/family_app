@@ -1101,7 +1101,9 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   «Оформление», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
   and the footer «Колесо сфер, цели, привычки и итоги месяца. Видны только вам.»
   (`goals.settingsAbout`). Unreachable server: the switch goes back and the footer says «Нужен
-  интернет, чтобы включить» (`goals.needsInternet`) with «Повторить». Turning it off asks nothing.
+  интернет, чтобы включить» (`goals.needsInternet`), or «…чтобы выключить»
+  (`goals.needsInternetToTurnOff`) when turning it off, with «Повторить». Turning it off asks
+  nothing.
 - **Home** `GoalsRow`: a `GroupedSection` with one `ListRow` «Цели и сферы» to `/goals`, after
   «Медкарта», only while the switch is on.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a

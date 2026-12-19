@@ -23,6 +23,7 @@ import { syncServer } from '@/test/syncServer';
 const TITLE = 'Цели и сферы';
 const ABOUT = 'Колесо сфер, цели, привычки и итоги месяца. Видны только вам.';
 const NEEDS_INTERNET = 'Нужен интернет, чтобы включить';
+const NEEDS_INTERNET_TO_TURN_OFF = 'Нужен интернет, чтобы выключить';
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
@@ -103,6 +104,25 @@ describe('Settings «Цели и сферы»', () => {
 
     expect(await within(await goalsSection()).findByText(NEEDS_INTERNET)).toBeInTheDocument();
     expect(await goalsSwitch()).not.toBeChecked();
+    expect(saves.received).toEqual([]);
+  });
+
+  it('stays on offline and says turning it off needs the internet', async () => {
+    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
+    const saves = goalsSwitchServer();
+    const user = userEvent.setup();
+    renderApp('/settings');
+    await waitFor(async () => {
+      expect(await goalsSwitch()).toBeChecked();
+    });
+
+    network.goOffline();
+    await user.click(await goalsSwitch());
+
+    const section = await goalsSection();
+    expect(await within(section).findByText(NEEDS_INTERNET_TO_TURN_OFF)).toBeInTheDocument();
+    expect(within(section).queryByText(NEEDS_INTERNET)).not.toBeInTheDocument();
+    expect(await goalsSwitch()).toBeChecked();
     expect(saves.received).toEqual([]);
   });
 });
