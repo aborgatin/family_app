@@ -103,6 +103,15 @@ public final class SyncRequests {
     return anna;
   }
 
+  /** Another device Anna (set up by {@link #bootstrapAnna}) logs in on. */
+  public static Browser loginAnna(MockMvc mvc) throws Exception {
+    Browser anna = new Browser(mvc);
+    anna.openApp();
+    anna.postJson("/api/auth/login", "{\"email\":\"anna@example.com\",\"password\":\"secret123\"}")
+        .andExpect(status().isOk());
+    return anna;
+  }
+
   /** Adds Boris as a second Member and returns a device he is logged in on. */
   public static Browser loginBoris(MockMvc mvc, JdbcTemplate jdbc) throws Exception {
     FreshInstallation.addMember(jdbc, "boris@example.com", "boris-pass", "Борис", "MASCULINE");

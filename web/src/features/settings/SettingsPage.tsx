@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { LogoutSection } from '@/features/auth';
 import { ChildFieldsSettings } from '@/features/child-fields';
 import { ChildrenSettings } from '@/features/children';
+import { GoalsSection } from '@/features/goals';
 import { MedicinesSettings } from '@/features/medical';
 import { MembersSettings } from '@/features/members';
 import { NotificationsSection } from '@/features/notifications';
@@ -27,6 +28,7 @@ export function SettingsPage({ homePath }: SettingsPageProps) {
         <ChildFieldsSettings />
         <MedicinesSettings />
         <NotificationsSection />
+        <GoalsSection />
         <AppearanceSection />
         <LogoutSection />
       </Sections>

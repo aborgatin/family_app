@@ -12,7 +12,7 @@ step with the headings).
 
 - [Stack](#stack): Spring Boot, Java 21, Error Prone, Spotless, what the build copies from the web app
 - [Configuration](#configuration): the environment variables `application.yml` reads and their defaults
-- [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`, `command`, `webapp`), their public API and internals
+- [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`, `goals`, `command`, `webapp`), their public API and internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
 - [Security, sessions, CSRF](#security-sessions-csrf): the security chains, public endpoints, sessions, CSRF, login limits
@@ -98,6 +98,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility` | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
+| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController` |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
 | `webapp`  | none                                                                                                   | `WebBundleConfig`                                                                         |
@@ -106,7 +107,9 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
 `notifications → error`, `medical → sync`, `medical → family`
-(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`. (`lists` reaches Members through `Operation.memberId()`, and
+(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `goals → sync`,
+`goals → family` (`Members`, `FamilyLock`), `goals → error`; spec #151 also allows `goals → lists`
+and `goals → notifications`, never `lists → goals`. (`lists` reaches Members through `Operation.memberId()`, and
 `family` for the `FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child
 lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
 allows `FamilyLock` when a ticket needs it.) The Version
@@ -697,6 +700,26 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
   folder store, the required `DOCUMENTS_S3_*` values, the bucket store end to end against MinIO) and
   `medical.S3FileStoreTest` (put, get, delete, a missing key, a failing store, against MinIO).
 
+### `goals`
+
+«Цели и сферы» (spec #151; ticket #154 so far: the Goals switch). Every row of the module belongs
+to one Member and carries `memberId`.
+
+- `Owner(memberId)`: the one place of the visibility rule, as `medical.Person` for a Member's card:
+  `visibleTo(viewer)` (only its Member) and `notFound(param, id)`, the `goals.not_found` (404)
+  rejection. Every table of the module filters its pull with it (another Member's rows are left
+  out entirely, no tombstone) and rejects another Member's operation on a row with it.
+- The Goals switch: `PUT /api/goals/switch` `{enabled}` → `{enabled}` (`GoalsSwitchController`,
+  online only, S4 exception, like the Notifications switch). `GoalsProfileService.turn` takes the
+  `FamilyLock`; the first time on creates the Member's `goals_profile` row (its id the server's: no
+  client creates one; a partial unique index on `member_id` backs "one per Member"); later calls
+  switch `enabled`, and off with no row creates nothing. Idempotent; turning it off deletes nothing.
+  It is not a `member` column, because `member` rows go to every Member.
+- `GoalsProfileService` is also the pull-only `goals_profile` `SyncableTable` (`memberId`,
+  `enabled`): any push on it is `sync.read_only`, or `goals.not_found` on another Member's.
+- Tested by `goals.GoalsSwitchTest` and `goals.GoalsVisibilityTest`, a parameterized test with one
+  case per module table (a table added to the module adds its case to `tables()`).
+
 ### `command`
 
 Operator commands run from the same image. `FamilyAppApplication.main` checks
@@ -758,6 +781,7 @@ there):
 | `GET /api/sync/pull?since=N`                                   | `{changes, version}`; see [`sync.md`](sync.md)                                     |
 | `POST /api/documents`                                          | multipart: `id`, `memberId` or `childId`, `illnessEventId`?, `replaces`? (the id of the Document that event carries, which the new one replaces), `title`, `date`, `description`?, `file` (≤ 20 MB; PDF, JPEG, PNG, HEIC/HEIF by content) → `201` the Document (its pulled fields and `version`), also for a retry of the same `id` |
 | `GET /api/documents/{id}/file`                                 | the decrypted file with its stored `Content-Type`, `Content-Disposition: attachment` (the title and extension), `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
+| `PUT /api/goals/switch`                                        | `{enabled}` → `{enabled}`: the Member's Goals switch, idempotent; the `goals_profile` row comes through the pull |
 | `GET /api/sync/events`                                         | SSE: `changed` `{version}` on connect and after each syncable commit; heartbeats   |
 | `GET /api/password-resets/by-token/{token}` (public)           | `{expiresAt}` or the reset's state error                                           |
 | `POST /api/password-resets/by-token/{token}/complete` (public) | `200 Member`; ends all the Member's sessions (same transaction), then logs in      |
@@ -827,7 +851,7 @@ upsert changing an existing Child field's `valueType`) and for Lists `list.not_f
 `category.list_not_shopping` (`params.listId`), and for Items `item.category_not_found`
 (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field (a Due date, a Repeat or an Assignee) on an Item of a Shopping
 or Wish list; its client message names no field), `item.due_time_without_due_date` (a time of day without a Due date), `item.repeat_without_due_date` (a Repeat without a Due date), `item.assignee_on_private_list` (`params.listId`: an Assignee on an Item of a Private list) and
-`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition). An operation on a deleted Child, Child field, List,
+`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`: a row of another Member's). An operation on a deleted Child, Child field, List,
 Item or Category, and creating an Item or Category in a deleted List, is `ignored`, not `409 child.deleted` / `child_field.deleted` any more.
 For Child field values: `child.not_found` (`params.childId`) and `child_field.not_found`
 (`params.childFieldId`) for an entry naming a Child or Child field that never existed; one naming a
@@ -947,6 +971,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V22__medicine.sql`             | `medicine` (syncable; `name`, unique ignoring case among rows not deleted: partial unique index on `lower(name)`), and the `illness_event.medicine_id` → `medicine` foreign key V21 left out: Medicines (#130) |
 | `V23__document.sql`             | `document` (syncable; person: `member_id` → `member` or `child_id` → `child`, exactly one; `illness_event_id` → `illness_event`, unique among rows not deleted (#134); `title`, `date`, `description`, `content_type`, `size`; indexed by Child): Documents (#133), their files in the file store |
 | `V24__list_keep_bought_in_place.sql` | `list.keep_bought_in_place` (not null, default `false`): Keep bought in place of a Shopping list (#147), checked in Java |
+| `V25__goals_profile.sql`        | `goals_profile` (syncable; Member → `member`, unique among rows not deleted; `enabled`): the Goals switch (#154) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

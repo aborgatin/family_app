@@ -44,6 +44,7 @@ import {
 } from '@/features/medical';
 import { PASSWORD_PATH, PasswordPage } from '@/features/members';
 import { SettingsPage, SETTINGS_PATH } from '@/features/settings';
+import { GOALS_PATH, GoalsHubPage } from '@/features/goals';
 import { AppShell } from '@/shared/ui';
 import { SaveRejectedToast } from './SaveRejectedToast';
 
@@ -82,6 +83,7 @@ export const routes: RouteObject[] = [
           { path: CHILD_ILLNESS_DOCUMENTS_PATH, element: <DocumentsPage homePath={HOME_PATH} /> },
           { path: MY_ILLNESS_DOCUMENT_PATH, element: <DocumentPage homePath={HOME_PATH} /> },
           { path: CHILD_ILLNESS_DOCUMENT_PATH, element: <DocumentPage homePath={HOME_PATH} /> },
+          { path: GOALS_PATH, element: <GoalsHubPage homePath={HOME_PATH} /> },
           { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} /> },
           { path: LIST_SETTINGS_PATH, element: <ListSettingsPage homePath={HOME_PATH} /> },
           { path: LIST_CATEGORIES_PATH, element: <CategoriesPage homePath={HOME_PATH} /> },

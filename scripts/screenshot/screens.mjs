@@ -75,6 +75,13 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
+/** Steps on /settings that turn «Цели и сферы» on, then go back to Home, where its row shows. */
+const goalsOn = [
+  { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
+  { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
+  { click: 'role=link[name="Семья"]' },
+  { waitFor: 'role=link[name="Цели и сферы"]' },
+];
 const showInvites = async (page) => {
   await page.locator(INVITE).scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 200));
@@ -136,6 +143,24 @@ export default {
       name: "home",
       path: "/",
       steps: [{ waitFor: "text=Супермаркет" }, { waitFor: childCard("Соня") }],
+    },
+    // The Goals switch on: «Цели и сферы» after «Медкарта» (#154).
+    {
+      name: "home-goals",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsOn, { waitFor: "text=Супермаркет" }],
+    },
+    // The empty hub «Цели и сферы», its «⋯» (no entries yet).
+    {
+      name: "goals-hub",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsOn,
+        { click: 'role=link[name="Цели и сферы"]' },
+        { waitFor: 'role=heading[level=1][name="Цели и сферы"]' },
+      ],
     },
     // No Children: no «Дети» section at all.
     {
@@ -1144,6 +1169,37 @@ export default {
 
     // Settings
     { name: "settings", path: "/settings" },
+    // «Цели и сферы» (#154): off, between «Уведомления» and «Оформление».
+    {
+      name: "settings-goals",
+      path: "/settings",
+      fullPage: false,
+      steps: [toSection("Цели и сферы", 120)],
+    },
+    {
+      name: "settings-goals-on",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
+        { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
+        toSection("Цели и сферы", 120),
+      ],
+    },
+    {
+      // Offline the switch stays off and says why.
+      name: "settings-goals-offline",
+      path: "/settings",
+      offline: "afterLoad",
+      fullPage: false,
+      steps: [
+        { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
+        { waitFor: "text=Нужен интернет, чтобы включить" },
+        toSection("Цели и сферы", 120),
+        { wait: 400 },
+      ],
+    },
     {
       name: "settings-invites-edit",
       path: "/settings",

@@ -18,9 +18,10 @@ step with the headings).
 - [Data access](#data-access): one hook per synced feature, what each hook reads and writes, online-only screens
 - [i18n](#i18n): the `ru` resource file, key naming, plurals and gendered verbs (I2)
 - [Look and theme](#look-and-theme): Tailwind tokens, light and dark theme, where the UI kit is specified
-- [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and this device's push subscription, theme, Child fields, Medicines
+- [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and this device's push subscription, «Цели и сферы», theme, Child fields, Medicines
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache), «Лекарства» in Settings
+- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals`
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract, updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
 - [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests, clock and time zone, flaky tests
@@ -89,6 +90,8 @@ web/src/
                         names), medicalPaths, medicalTypes, illnessRules (the pure rules),
                         useMedicalCard(person), useMedicines(), DocumentsPage, DocumentPage,
                         DocumentSheet, documentsApi, useDocuments(person), useDocumentFile
+    goals/              GoalsSection (Settings «Цели и сферы»), GoalsRow (Home), GoalsHubPage
+                        (`/goals`), goalsApi (the switch, REST), useGoalsSwitch(), goalsPaths
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
@@ -166,6 +169,7 @@ frame around every screen and the place a sidebar goes later.
 | `/children/:id/medical/illnesses/:illnessId` | `IllnessPage` | logged in       |
 | `/medical/documents`, `/children/:id/medical/documents` | `DocumentsPage` | logged in |
 | `/medical/documents/:documentId`, `/children/:id/medical/documents/:documentId` | `DocumentPage` (the file full screen) | logged in |
+| `/goals`                 | `GoalsHubPage` (goes to Home while the Goals switch is off) | logged in |
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -255,13 +259,14 @@ code that touches IndexedDB or the sync API:
 
 - `localStore.ts`: the Dexie database `family-app`: a table per entry of `SYNCED_TABLES`
   (`member`, `child`, `child_field`, `child_field_value`, `list`, `item`, `category`, `item_history`, `mute`, `illness`,
-  `illness_event`, `medicine`, `document`; `child_field`
+  `illness_event`, `medicine`, `document`, `goals_profile`; `child_field`
   and `list` came with store version 2, `item`, indexed by `listId`, with version 3, `category`,
   indexed by `listId`, with version 4, `item_history`, indexed by `listId`, with version 5;
   version 6 indexes `list` by `childId`, for Child lists; `child_field_value`, indexed by
   `childId` and `childFieldId`, came with version 7; `mute`, indexed by `listId`, with version 8;
   the Medical card tables with version 9: `illness`, indexed by `childId`, `illness_event`,
-  indexed by `illnessId`, `medicine`, and `document`, indexed by `childId` and `illnessEventId`). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
+  indexed by `illnessId`, `medicine`, and `document`, indexed by `childId` and `illnessEventId`;
+  `goals_profile`, the Member's Goals switch, with version 10). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
   or on the server, marked `deleted: true` (sync.md, Client). A row holds the
   fields the pull sent and `version`, the Version it was pulled with (none on a row created here
   until the pull brings it back). Also there:
@@ -733,7 +738,7 @@ row per Member: initial, name, email, «(вы)» on the own one; not tappable; t
 `SegmentedControl`; each change `PATCH`es only its own field and updates the session and the
 Members list; then the «Изменить пароль» chevron row), «Дети» (below), «Поля профиля» (below),
 «Лекарства» (`MedicinesSettings` from `features/medical`, see [Medical cards](#medical-cards)),
-«Уведомления» (untitled, below), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
+«Уведомления» (untitled, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
 after logging out the guard shows `/login`). Logout sends the Outbox first; when that fails
 (other than `401`) a second `ActionSheet` warns «Нет соединения с сервером. Несохранённые
 изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить» (keep everything). A
@@ -839,7 +844,7 @@ the server's value again. Then a red «Удалить ребёнка» `ConfirmR
 
 ## Home «Дети» and the Child page
 
-Home (`HomePage`) is `Sections` of `ChildrenCards`, `MedicalCardRow` («Медкарта», see [Medical cards](#medical-cards)) and `ListsSection`. `ChildrenCards`
+Home (`HomePage`) is `Sections` of `ChildrenCards`, `MedicalCardRow` («Медкарта», see [Medical cards](#medical-cards)), `GoalsRow` («Цели и сферы» while the Goals switch is on, see [Goals](#goals)) and `ListsSection`. `ChildrenCards`
 (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a `CardGrid` above
 the Lists: a `Card` per Child in the Children order (oldest first), led by their `ChildAvatarOf` (the
 `ChildAvatar` from the stored codes: `childColor(code)?.hex`, grey for an unknown colour;
@@ -1082,6 +1087,30 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   checks an event upload as the server does: the event must be on the fake sync server, and carry
   no Document but the one it `replaces`, which it deletes.
 
+## Goals
+
+«Цели и сферы» (spec #151; ticket #154 so far), `features/goals`:
+
+- **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
+  store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
+  local read, `false` with no row (never turned on) or `enabled: false`. `turn(enabled)` calls
+  `PUT /api/goals/switch` (`goalsApi.turnGoals`; online only, S4 exception, like the
+  Notifications switch), resolves with whether it is on, then `requestSync()`, so the row the
+  server wrote arrives; the Member's other devices get it on their next pull (the live update).
+- **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Уведомления» and
+  «Оформление», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
+  and the footer «Колесо сфер, цели, привычки и итоги месяца. Видны только вам.»
+  (`goals.settingsAbout`). Unreachable server: the switch goes back and the footer says «Нужен
+  интернет, чтобы включить» (`goals.needsInternet`) with «Повторить». Turning it off asks nothing.
+- **Home** `GoalsRow`: a `GroupedSection` with one `ListRow` «Цели и сферы» to `/goals`, after
+  «Медкарта», only while the switch is on.
+- **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
+  `NavMenu` «⋯» («Ещё») in the nav bar; empty for now, and the menu has no entries yet (disabled)
+  until later tickets add «Сферы» and «Все итоги». While the switch is off it goes to Home
+  (`Navigate replace`), also when it goes off on another device while the hub is open.
+- Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9);
+  `@/test/goals` has `goalsProfileRow(enabled)` and `goalsSwitchServer()`.
+
 ## PWA
 
 All PWA configuration is in `web/vite.config.ts` (a second TS config file imported from it triggers
@@ -1197,6 +1226,7 @@ helper a second test file needs moves here.
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
+| `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
 | `readMultipart(request)` (`@/test/multipart`) | an MSW handler reading a `multipart/form-data` upload; `network.ts` encodes a `FormData` body as a browser does (jsdom's `FormData` is not Node's) |

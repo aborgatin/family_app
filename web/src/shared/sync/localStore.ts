@@ -27,6 +27,7 @@ export const SYNCED_TABLES = [
   'illness_event',
   'medicine',
   'document',
+  'goals_profile',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -123,6 +124,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
     medicine: 'id',
     document: 'id, childId, illnessEventId',
   },
+  // «Цели и сферы» (spec #151): the Member's Goals switch, their own row only.
+  { goals_profile: 'id' },
 ];
 
 interface Meta {

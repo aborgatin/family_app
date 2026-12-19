@@ -52,6 +52,8 @@ const REJECTION_KEYS = {
   'mute.not_found': 'sync.saveRejected',
   // A row on another Member's Medical card: the pull never brings one, so the app sends none.
   'medical.not_found': 'sync.rejected.medicalNotFound',
+  // A row of another Member's «Цели и сферы»: the pull never brings one, so the app sends none.
+  'goals.not_found': 'sync.saveRejected',
   // A Medicine renamed like one the other Member added meanwhile (the app checks its own list; a
   // new one with a taken name is kept deleted instead, so its doses stay).
   'medicine.duplicate': 'sync.rejected.medicineDuplicate',

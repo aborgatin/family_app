@@ -1,0 +1,29 @@
+import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router';
+import { EmptyState, NavMenu, Page } from '@/shared/ui';
+import { useGoalsSwitch } from './useGoalsSwitch';
+
+interface GoalsHubPageProps {
+  /** Path of Home, where the screen goes back to, and where it goes while the switch is off. */
+  homePath: string;
+}
+
+/**
+ * The hub «Цели и сферы» (`/goals`): empty for now; the wheel, today's Habits and the year's Goals
+ * come with later tickets, and so do the entries of its «⋯» menu. Not reachable while the Goals
+ * switch is off: it goes to Home, also when the switch goes off on another device.
+ */
+export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
+  const { t } = useTranslation();
+  const { enabled } = useGoalsSwitch();
+  if (enabled === false) return <Navigate to={homePath} replace />;
+  return (
+    <Page
+      title={t('goals.title')}
+      back={{ to: homePath, title: t('app.name') }}
+      actions={<NavMenu label={t('goals.more')} items={[]} />}
+    >
+      {enabled === undefined && <EmptyState role="status">{t('common.loading')}</EmptyState>}
+    </Page>
+  );
+}

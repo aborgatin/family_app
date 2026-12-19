@@ -17,7 +17,7 @@ step with the headings).
 - [Theme](#theme): «Авто», light and dark, the stored choice and the theme script
 - [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide, keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, Toast, Spinner
 
 ## Tokens
 
@@ -124,7 +124,9 @@ spacing `n`).
   after the sync push, is not a footer line: the screen may be gone by then, so a `Toast` says
   «Не удалось сохранить» once, wherever the Member is. A validation error (an empty
   name, with `required` on `useAutoSaveText()`) shows there and sends nothing. A failed choice goes back to the previous value with the
-  same message. Messages come from `errorMessage()` (I3).
+  same message; a choice that saves online only may say what it needs instead when the server
+  can't be reached (`useAutoSaveChoice`'s `offlineMessage`: «Нужен интернет, чтобы включить» for
+  the Goals switch). Messages come from `errorMessage()` (I3).
 - How: `useAutoSaveText()` / `useAutoSaveChoice()` from `shared/ui` hold all of this. A screen
   gives them the row's `name`, the saved value and a `save(value)` that resolves with the value
   as saved; spreads `input` onto an `InputRow` / `control` onto a `SegmentedControl`; and passes
@@ -207,7 +209,7 @@ navigating.
 ### Icon
 
 `<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `back`,
-`check` (the chosen colour), `chevron`, `clear` (a circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖),
+`check` (the chosen colour), `chevron`, `clear` (a circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a `NavMenu`),
 `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`), `offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `private` (a lock: a Private List), `reorder` (≡, a drag handle), `settings`, `shared` (two people: a Shared List), `spinner`; a new icon is added to the
 map in `Icon.tsx`. Decorative (`aria-hidden`) unless given a `label`. Takes the current text
 colour, or `secondary-label` with `secondary`; default size 22px.
@@ -656,6 +658,17 @@ choice is `secondary-label` («Без категории»), the highlighted one
 Picking calls the choice's `onSelect`. Tap, click, Enter or Space opens it; arrows move, Enter
 picks, Esc closes and the focus goes back to the chip. Touch: 28px chip, 44px menu rows; fine
 pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
+
+### NavMenu
+
+«⋯» in a `Page`'s nav bar (`actions`): an icon button (`more`, named by its translated `label`,
+«Ещё») that looks like an icon `Button` and opens a menu of the screen's less used places, each
+`{label, to}`, opening that screen. The menu opens under the button, aligned to its right edge, in
+`cell` with a hairline border, rows in `body`, the highlighted one `accent` with white text. With
+no entries the button is there but disabled (the Goals hub until its «Сферы» and «Все итоги»
+come). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes
+back to the button. Touch: 44px button and rows; fine pointer: compact. Built on Radix
+DropdownMenu (non-modal).
 
 ### RowContextMenu
 
