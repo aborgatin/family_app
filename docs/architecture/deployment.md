@@ -97,8 +97,9 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
 
 - One Hetzner VPS (Cost-Optimized ARM64, 2 vCPU / 4 GB / 40 GB, Nuremberg, Ubuntu 26.04 LTS) with
   Docker Engine and the Compose plugin. Firewall: 22, 80, 443 (TCP) and 443 (UDP, HTTP/3).
-- A copy of the repository's `deploy/` directory on the server, plus its `.env` (not in git). All
-  `docker compose` commands below run in that directory. `backup.sh` and `restore.sh` find the
+- A copy of the repository's `deploy/` directory on the server at `/opt/family-app`, plus its
+  `.env` (not in git). All `docker compose` commands below run in that directory. From the Mac:
+  `ssh family-vps` (an alias in `~/.ssh/config`: root, key `~/.ssh/family_app_vps`). `backup.sh` and `restore.sh` find the
   Compose file and `.env` next to themselves, so they run from anywhere.
 - Docker volumes: `postgres-data` (database), `caddy-data` (certificates, ACME account),
   `caddy-config`. Compose project name `family-app`.
