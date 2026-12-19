@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, boris, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -10,42 +10,16 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // «Куплено» asks first, then deletes every Done Item this device shows, one Item delete each,
 // offline too.
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
-const groceries = list(1, 'Супермаркет', 'SHOPPING');
-
-/** An open Item row as the pull sends it. */
+/** The `n`th open Item. */
 function item(n: number, text: string, listId = groceries.id) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    done: false,
-    doneById: null,
-    doneAt: null,
-    creatorId: boris.id,
-    createdAt: `2026-11-01T09:00:${String(n).padStart(2, '0')}Z`,
-  };
+  return itemRow(n, listId, text);
 }
 
-/** A Done Item row as the pull sends it, ticked off by Boris. */
+/** The `n`th Item, bought by Boris. */
 function doneItem(n: number, text: string, listId = groceries.id) {
-  return {
-    ...item(n, text, listId),
-    done: true,
-    doneById: boris.id,
-    doneAt: `2026-11-02T09:00:${String(n).padStart(2, '0')}Z`,
-  };
+  return itemRow(n, listId, text, { done: true });
 }
 
 /** The id of `item(n, …)`. */
@@ -87,7 +61,7 @@ describe('«Очистить» on the Bought section', () => {
   ] as const)('is not on a %s List’s «%s»', async (kind, done) => {
     // A Todo list shows only what was done in the last 7 days: the device's day is the next one.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-03T12:00:00Z') });
-    const shown = list(5, 'Мой список', kind);
+    const shown = listRow(5, 'Мой список', kind);
     syncServer.seed('list', [shown]);
     syncServer.seed('item', [doneItem(1, 'Первое', shown.id)]);
 
@@ -147,12 +121,12 @@ describe('«Очистить» on the Bought section', () => {
   });
 
   it('deletes every Done Item shown, offline at once, one Item delete each on reconnect', async () => {
-    syncServer.seed('list', [groceries, list(2, 'Аптека', 'SHOPPING')]);
+    syncServer.seed('list', [groceries, listRow(2, 'Аптека', 'SHOPPING')]);
     syncServer.seed('item', [
       item(1, 'Молоко'),
       doneItem(2, 'Хлеб'),
       doneItem(3, 'Сыр'),
-      doneItem(4, 'Аспирин', list(2, 'Аптека', 'SHOPPING').id),
+      doneItem(4, 'Аспирин', listRow(2, 'Аптека', 'SHOPPING').id),
     ]);
     const user = userEvent.setup();
 

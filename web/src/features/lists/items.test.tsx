@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -11,33 +11,11 @@ import { upgradeStoreFrom } from '@/test/olderStore';
 // bottom; adding from the last row, editing in place and deleting, all on the local store and
 // pushed through the Outbox, offline too.
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
-const groceries = list(1, 'Супермаркет', 'SHOPPING');
-
-/** An Item row as the pull sends it, added at `createdAt`. */
+/** The `n`th open Item, added at `createdAt`. */
 function item(n: number, text: string, createdAt: string, listId = groceries.id) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    description: null,
-    done: false,
-    doneById: null,
-    doneAt: null,
-    creatorId: boris.id,
-    createdAt,
-  };
+  return itemRow(n, listId, text, { createdAt });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -63,11 +41,11 @@ afterEach(() => {
 
 describe('The List screen’s Items', () => {
   it('lists the List’s open Items in the order added, newest at the bottom', async () => {
-    syncServer.seed('list', [groceries, list(2, 'Аптека', 'SHOPPING')]);
+    syncServer.seed('list', [groceries, listRow(2, 'Аптека', 'SHOPPING')]);
     syncServer.seed('item', [
       item(3, 'Хлеб', '2026-11-02T09:00:00Z'),
       item(1, 'Молоко', '2026-11-01T09:00:00Z'),
-      item(4, 'Аспирин', '2026-11-01T08:00:00Z', list(2, 'Аптека', 'SHOPPING').id),
+      item(4, 'Аспирин', '2026-11-01T08:00:00Z', listRow(2, 'Аптека', 'SHOPPING').id),
       item(2, 'Яйца', '2026-11-02T09:00:00Z'),
     ]);
 
@@ -103,7 +81,7 @@ describe('Adding an Item', () => {
     ['TODO', 'Новая задача', 'Задачи'],
     ['WISH', 'Новое желание', 'Желания'],
   ] as const)('a %s List’s last row is «%s»', async (kind, placeholder, header) => {
-    const shown = list(5, 'Мой список', kind);
+    const shown = listRow(5, 'Мой список', kind);
     syncServer.seed('list', [shown]);
 
     renderApp(`/lists/${shown.id}`);
@@ -443,7 +421,7 @@ describe('An Item’s Description', () => {
   });
 
   it('is there on a Todo item too', async () => {
-    const todo = list(6, 'Дела', 'TODO');
+    const todo = listRow(6, 'Дела', 'TODO');
     syncServer.seed('list', [todo]);
     syncServer.seed('item', [item(1, 'Позвонить врачу', '2026-11-01T09:00:00Z', todo.id)]);
     const user = userEvent.setup();
@@ -523,14 +501,9 @@ async function doneTexts(name = 'Куплено') {
   return rows.map((row) => row.textContent);
 }
 
-/** An Item row as the pull sends it, Done by Boris at `doneAt`. */
+/** The `n`th Item, bought by Boris at `doneAt`. */
 function doneItem(n: number, text: string, doneAt: string, listId = groceries.id) {
-  return {
-    ...item(n, text, '2026-11-01T09:00:00Z', listId),
-    done: true,
-    doneById: boris.id,
-    doneAt,
-  };
+  return itemRow(n, listId, text, { done: true, doneAt, createdAt: '2026-11-01T09:00:00Z' });
 }
 
 describe('Done', () => {
@@ -687,7 +660,7 @@ describe('Done', () => {
   ] as const)('a %s List’s Done Items are headed «%s»', async (kind, done, header) => {
     // A Todo list shows only what was done in the last 7 days: the device's day is the next one.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-03T12:00:00Z') });
-    const shown = list(5, 'Мой список', kind);
+    const shown = listRow(5, 'Мой список', kind);
     syncServer.seed('list', [shown]);
     syncServer.seed('item', [
       item(1, 'Первое', '2026-11-01T09:00:00Z', shown.id),

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, sessionHandler } from '@/test/fixtures';
+import { anna, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -10,21 +10,8 @@ import { syncServer } from '@/test/syncServer';
 // list's «Новый товар», up to 5 names from that list's history show under the field; tapping one
 // adds it. A Member removes a mistyped name with the × on its row (ticket #78).
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    unnamedCategoryPosition: 2,
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
-
-const groceries = list(1, 'Супермаркет', 'SHOPPING');
-const pharmacy = list(2, 'Аптека', 'SHOPPING');
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING', { unnamedCategoryPosition: 2 });
+const pharmacy = listRow(2, 'Аптека', 'SHOPPING', { unnamedCategoryPosition: 2 });
 
 /** An Item history row as the pull sends it. */
 function history(n: number, name: string, lastUsedAt: string, listId = groceries.id) {
@@ -186,7 +173,7 @@ describe('Suggestions from the Item history', () => {
   });
 
   it.each(['TODO', 'WISH'] as const)('suggests nothing on a %s List', async (kind) => {
-    const chores = list(3, 'Дела', kind);
+    const chores = listRow(3, 'Дела', kind, { unnamedCategoryPosition: 2 });
     syncServer.seed('list', [chores]);
     syncServer.seed('item_history', [
       history(1, 'Пропылесосить', '2026-11-05T10:00:00Z', chores.id),

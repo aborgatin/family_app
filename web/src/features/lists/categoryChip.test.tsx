@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, categoryRow, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -9,48 +9,14 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // The Category chip (spec #4, ticket #73): under a shopping Item being edited, when the List has
 // named Categories, a menu that moves the Item to another Category.
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH', unnamed = 0) {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    unnamedCategoryPosition: unnamed,
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING', { unnamedCategoryPosition: 2 });
 
-const groceries = list(1, 'Супермаркет', 'SHOPPING', 2);
+const food = categoryRow(1, groceries.id, 'Еда', 1);
+const chemicals = categoryRow(2, groceries.id, 'Бытовая химия', 3);
 
-/** A Category row as the pull sends it. */
-function category(n: number, name: string, position: number, listId = groceries.id) {
-  return {
-    id: `ca7e0000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    name,
-    position,
-  };
-}
-
-const food = category(1, 'Еда', 1);
-const chemicals = category(2, 'Бытовая химия', 3);
-
-/** An open Item row as the pull sends it, in a Category or the Unnamed one. */
+/** The `n`th open Item, in this Category. */
 function item(n: number, text: string, categoryId: string | null, listId = groceries.id) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    categoryId,
-    description: null,
-    done: false,
-    doneById: null,
-    doneAt: null,
-    creatorId: boris.id,
-    createdAt: `2026-11-01T09:0${String(n)}:00Z`,
-  };
+  return itemRow(n, listId, text, { categoryId });
 }
 
 /** The open Items' texts in the section named `name`, top to bottom. */
@@ -151,7 +117,7 @@ describe('The Category chip', () => {
   });
 
   it('is not shown on a Shopping list without named Categories', async () => {
-    const pharmacy = list(3, 'Аптека', 'SHOPPING');
+    const pharmacy = listRow(3, 'Аптека', 'SHOPPING');
     syncServer.seed('list', [pharmacy]);
     syncServer.seed('item', [item(1, 'Аспирин', null, pharmacy.id)]);
     const user = userEvent.setup();
@@ -167,9 +133,9 @@ describe('The Category chip', () => {
     ['TODO', 'Задача «Позвонить»'],
     ['WISH', 'Желание «Позвонить»'],
   ] as const)('is not shown on a %s item', async (kind, field) => {
-    const other = list(4, 'Другое', kind);
+    const other = listRow(4, 'Другое', kind);
     syncServer.seed('list', [other]);
-    syncServer.seed('category', [category(5, 'Дом', 1, other.id)]);
+    syncServer.seed('category', [categoryRow(5, other.id, 'Дом', 1)]);
     syncServer.seed('item', [item(1, 'Позвонить', null, other.id)]);
     const user = userEvent.setup();
 

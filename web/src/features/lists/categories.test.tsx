@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, categoryRow, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -10,48 +10,14 @@ import { upgradeStoreFrom } from '@/test/olderStore';
 // Categories on the Shopping list screen (spec #4, ticket #70): one section per Category and one
 // for the Unnamed category, in walking order, each with its own «Новый товар» field.
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH', unnamed = 0) {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    unnamedCategoryPosition: unnamed,
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING', { unnamedCategoryPosition: 2 });
 
-const groceries = list(1, 'Супермаркет', 'SHOPPING', 2);
+const food = categoryRow(1, groceries.id, 'Еда', 1);
+const chemicals = categoryRow(2, groceries.id, 'Бытовая химия', 3);
 
-/** A Category row as the pull sends it. */
-function category(n: number, name: string, position: number, listId = groceries.id) {
-  return {
-    id: `ca7e0000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    name,
-    position,
-  };
-}
-
-const food = category(1, 'Еда', 1);
-const chemicals = category(2, 'Бытовая химия', 3);
-
-/** An Item row as the pull sends it, added at `createdAt`, in a Category or the Unnamed one. */
+/** The `n`th open Item of «Супермаркет», in this Category, added at `createdAt`. */
 function item(n: number, text: string, categoryId: string | null, createdAt: string) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId: groceries.id,
-    text,
-    categoryId,
-    description: null,
-    done: false,
-    doneById: null,
-    doneAt: null,
-    creatorId: boris.id,
-    createdAt,
-  };
+  return itemRow(n, groceries.id, text, { categoryId, createdAt });
 }
 
 /** The open Items' texts in the section named `name`, top to bottom. */
@@ -85,9 +51,9 @@ beforeEach(() => {
 
 describe('A Shopping list without named Categories', () => {
   it('looks as before: one «Товары» section, «Товаров пока нет» while empty', async () => {
-    syncServer.seed('list', [list(3, 'Аптека', 'SHOPPING')]);
+    syncServer.seed('list', [listRow(3, 'Аптека', 'SHOPPING')]);
 
-    renderApp(`/lists/${list(3, '', 'SHOPPING').id}`);
+    renderApp(`/lists/${listRow(3, '', 'SHOPPING').id}`);
 
     expect(await screen.findByText('Товаров пока нет')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Товары' })).toBeInTheDocument();
@@ -96,9 +62,9 @@ describe('A Shopping list without named Categories', () => {
   });
 
   it.each(['TODO', 'WISH'] as const)('a %s List has no Categories', async (kind) => {
-    const chores = list(4, 'Дела', kind);
+    const chores = listRow(4, 'Дела', kind);
     syncServer.seed('list', [chores]);
-    syncServer.seed('category', [category(5, 'Дом', 1, chores.id)]);
+    syncServer.seed('category', [categoryRow(5, chores.id, 'Дом', 1)]);
 
     renderApp(`/lists/${chores.id}`);
 
@@ -303,7 +269,7 @@ describe('«Новая категория»', () => {
   });
 
   it('starts a list’s first Category after the Unnamed one, whose Items keep their place', async () => {
-    const pharmacy = list(3, 'Аптека', 'SHOPPING');
+    const pharmacy = listRow(3, 'Аптека', 'SHOPPING');
     syncServer.seed('list', [pharmacy]);
     syncServer.seed('item', [
       { ...item(1, 'Аспирин', null, '2026-11-01T09:00:00Z'), listId: pharmacy.id },
@@ -324,7 +290,7 @@ describe('«Новая категория»', () => {
   });
 
   it('looks as before again when the only Category added here is deleted elsewhere', async () => {
-    const pharmacy = list(3, 'Аптека', 'SHOPPING');
+    const pharmacy = listRow(3, 'Аптека', 'SHOPPING');
     syncServer.seed('list', [pharmacy]);
     const user = userEvent.setup();
 

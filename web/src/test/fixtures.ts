@@ -36,9 +36,9 @@ export function categoryRow(n: number, listId: string, name: string, position: n
 }
 
 /**
- * The `n`th Item row of a test as the pull sends it: open, in no Category, Boris's, added `n`
- * minutes after 9:00 on 1 November 2026, on the List `listId`; `fields` changes some. `done: true`
- * alone also gives it Boris as done by and a done at.
+ * The `n`th Item row of a test as the pull sends it: open, in no Category, with no Due date,
+ * Repeat or Assignee, Boris's, added `n` minutes after 9:00 on 1 November 2026, on the List
+ * `listId`; `fields` changes some. `done: true` alone also gives it Boris as done by and a done at.
  */
 export function itemRow(
   n: number,
@@ -53,6 +53,10 @@ export function itemRow(
     text,
     categoryId: null as string | null,
     description: null as string | null,
+    dueDate: null as string | null,
+    dueTime: null as string | null,
+    repeat: null as string | null,
+    assigneeId: null as string | null,
     done,
     doneById: done ? boris.id : (null as string | null),
     doneAt: done ? `2026-11-03T10:00:${String(n % 60).padStart(2, '0')}Z` : (null as string | null),
