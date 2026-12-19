@@ -10,6 +10,7 @@ import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -224,7 +225,7 @@ class LifeAreasSyncTest {
         .map(
             change -> {
               Map<String, Object> fields =
-                  new java.util.HashMap<>((Map<String, Object>) change.get("fields"));
+                  new HashMap<>((Map<String, Object>) change.get("fields"));
               fields.put("id", change.get("id"));
               return fields;
             })

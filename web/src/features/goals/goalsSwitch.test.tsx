@@ -213,6 +213,36 @@ describe('The hub /goals', () => {
     expect(screen.queryByRole('heading', { level: 1, name: TITLE })).not.toBeInTheDocument();
   });
 
+  it('goes to Home when the switch was never turned on, once the first sync has come', async () => {
+    syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
+
+    const app = renderApp('/goals');
+
+    await waitFor(() => {
+      expect(app.location()).toBe('/');
+    });
+  });
+
+  it('opened by its address before the device first synced, waits for the sync', async () => {
+    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
+    const release = syncServer.holdPulls();
+
+    const app = renderApp('/goals');
+
+    // The hub says «Загрузка…» while the first pull is under way, then shows the row it brings.
+    await waitFor(() => {
+      expect(syncServer.pulls).toHaveLength(1);
+    });
+    expect(app.location()).toBe('/goals');
+    expect(screen.getByText('Загрузка…')).toBeInTheDocument();
+    release();
+    await waitFor(() => {
+      expect(screen.queryByText('Загрузка…')).not.toBeInTheDocument();
+    });
+    expect(app.location()).toBe('/goals');
+    expect(screen.getByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
+  });
+
   it('goes to Home when the switch is turned off on another device', async () => {
     syncServer.seed('goals_profile', [goalsProfileRow(true)]);
     const app = renderApp('/goals');
