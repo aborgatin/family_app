@@ -46,6 +46,10 @@ jobs:
               - web/**
               # The catalog route test reads the backend's Announcement catalog.
               - backend/src/main/resources/announcements.json
+              # The web job runs the repeat-test.sh self-test.
+              - scripts/repeat-test.sh
+              - scripts/repeat-test-test.sh
+              - scripts/lib/toolchain.sh
             image:
               - *workflow
               - backend/**
