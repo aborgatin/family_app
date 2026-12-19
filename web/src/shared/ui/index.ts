@@ -49,3 +49,4 @@ export { Toast } from './Toast';
 export { Card, CardGrid } from './CardGrid';
 export { PictureChoice } from './PictureChoice';
 export { ChildAvatar } from './ChildAvatar';
+export { RadarWheel } from './RadarWheel';

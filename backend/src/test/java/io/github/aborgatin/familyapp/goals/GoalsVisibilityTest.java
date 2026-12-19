@@ -9,6 +9,8 @@ import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,7 +57,8 @@ class GoalsVisibilityTest {
         new ModuleTable(
             "life_area",
             anna -> lifeArea(anna, "{\"name\":\"Спорт\",\"position\":1}"),
-            anna -> lifeArea(anna, "{\"name\":\"Здоровье\"}")));
+            anna -> lifeArea(anna, "{\"name\":\"Здоровье\"}")),
+        new ModuleTable("area_rating", anna -> areaRating(anna, 7), anna -> areaRating(anna, 8)));
   }
 
   @Autowired MockMvc mvc;
@@ -124,6 +127,18 @@ class GoalsVisibilityTest {
   static UUID lifeArea(Browser anna, String fields) throws Exception {
     SyncRequests.pushApplied(anna, SyncRequests.upsert("life_area", LIFE_AREA, fields));
     return LIFE_AREA;
+  }
+
+  /** The id of Anna's one Area rating, of her Life area for this month. */
+  static final UUID AREA_RATING = UUID.fromString("a7a10000-0000-4000-8000-000000000001");
+
+  static UUID areaRating(Browser anna, int value) throws Exception {
+    lifeArea(anna, "{\"name\":\"Спорт\",\"position\":1}");
+    SyncRequests.pushApplied(
+        anna,
+        AreaRatingsSyncTest.rating(
+            AREA_RATING, LIFE_AREA, YearMonth.now(ZoneId.systemDefault()).toString(), value));
+    return AREA_RATING;
   }
 
   static List<Map<String, Object>> changesOf(Browser device, String table) throws Exception {

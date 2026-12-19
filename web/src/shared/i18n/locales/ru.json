@@ -25,7 +25,9 @@
       "mutePrivateList": "Не удалось сохранить: в личном списке уведомлений нет",
       "medicalNotFound": "Не удалось сохранить: такой записи в медкарте нет, возможно, её удалили",
       "medicineDuplicate": "Не удалось сохранить: такое лекарство уже есть",
-      "conditionTakesNotesOnly": "Не удалось сохранить: в диагноз или наблюдение можно добавить только заметку"
+      "conditionTakesNotesOnly": "Не удалось сохранить: в диагноз или наблюдение можно добавить только заметку",
+      "areaRatingValueOutOfRange": "Не удалось сохранить: оценка — от 1 до 10",
+      "areaRatingMonthOutOfRange": "Не удалось сохранить: оценить можно только текущий и прошлый месяц"
     }
   },
   "offline": {
@@ -453,7 +455,23 @@
       "anchorExample": "Например: 8 — тренируюсь 3 раза в неделю",
       "nameOf": "Название сферы «{{name}}»",
       "anchorOf": "Подсказка к сфере «{{name}}»",
-      "confirmDelete": "Удалить «{{name}}»?"
+      "confirmDelete": "Удалить «{{name}}»?",
+      "deleteRatings_one": "{{count}} оценка будет удалена",
+      "deleteRatings_few": "{{count}} оценки будут удалены",
+      "deleteRatings_many": "{{count}} оценок будут удалены",
+      "deleteRatings_other": "{{count}} оценки будут удалены"
+    },
+    "wheel": {
+      "title": "Колесо сфер",
+      "months": "{{latest}} · {{previous}}",
+      "none": "Оценок пока нет"
+    },
+    "review": {
+      "open": "Итоги месяца",
+      "title": "Итоги: {{month}}",
+      "ratings": "Оценки",
+      "unrated": "—",
+      "was": "было {{value}}"
     }
   },
   "medical": {

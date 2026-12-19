@@ -17,7 +17,7 @@ step with the headings).
 - [Theme](#theme): «Авто», light and dark, the stored choice and the theme script
 - [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide, keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, Toast, Spinner
 
 ## Tokens
 
@@ -458,7 +458,11 @@ A todo item's «Повтор» (#86, disabled without a «Срок») and «От
 **temperature wheel** of the Temperature sheet (#129) is one too: 91 options from «34,0 °C» to
 «43,0 °C», so the iPhone shows its wheel and the Mac a menu; «Добавить к» there is another. On
 a Medicine dose (#130) the wheel is optional: «—» sits right before «37,0 °C» and is chosen at
-first, so the wheel shows «—» until turned and then goes on from 37,0.
+first, so the wheel shows «—» until turned and then goes on from 37,0. An Area rating (#156) is
+one more: «—» then 1–10; there the row also has a `subtitle`, a second `subhead` line in
+`secondary-label` under the label, wrapped in full and not part of the select's name (the Life
+area's Anchor), and a `hint`, short `subhead` text in `secondary-label` right before the pill
+(«было 7»). A disabled row dims the subtitle with the label.
 
 ### ListRow
 
@@ -731,6 +735,21 @@ cards sit on the page `background`.
 - Wide windows: the cards keep that width (172px) and as many as fit go in a row, from the left.
 - Touch: the whole card is the target, dimmed while pressed. Fine pointer: dimmed on hover.
 - Keyboard: Tab reaches each card in order (accent outline, offset 2px), Enter opens it.
+
+### RadarWheel
+
+The wheel of Life areas (spec #151, #156): a row of a `GroupedSection` the whole cell wide, an
+SVG `img` named by its `label` («Колесо сфер») up to 448px wide, with its `caption` under it
+(`subhead`, `secondary-label`; the months shown, «ноябрь · октябрь»); without spokes only the
+caption. A spoke per name, the first straight up and the rest clockwise;
+values 1–10 on the radius, with rings at 2, 4, 6, 8 and 10 and the spokes in `separator` (hairlines,
+the rim a little heavier). The latest month is a 2px `accent` line, filled with `accent` at 15%
+when it closes; the month before is a 1.5px dashed `secondary-label` line under it, not filled. A
+spoke without a value breaks its month's line: the neighbours on either side are not joined
+across it, and a value alone between two gaps is a dot (`wheelLines` in `wheelGeometry.ts`). The
+names sit outside the rim in `secondary-label` at 12 units, anchored away from the centre; one
+longer than 11 characters wraps at its middle space. Only theme tokens, so light and dark follow
+the theme. It never takes input.
 
 ### Toast
 

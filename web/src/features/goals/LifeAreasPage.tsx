@@ -19,6 +19,7 @@ import {
 } from '@/shared/ui';
 import { GOALS_PATH } from './goalsPaths';
 import { NewLifeAreaSheet } from './NewLifeAreaSheet';
+import { useAreaRatings } from './useAreaRatings';
 import { newLifeAreaId, useLifeAreas, type LifeArea } from './useLifeAreas';
 import { useGoalsSwitch } from './useGoalsSwitch';
 
@@ -51,6 +52,7 @@ function LifeAreasSection() {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { load, add, rename, anchorTo, move, remove } = useLifeAreas();
+  const ratings = useAreaRatings().load;
   const list = useEditableList();
   const failures = useRowFailures();
   // The id of the Life area being added, made once when the sheet opens (S3).
@@ -107,6 +109,11 @@ function LifeAreasSection() {
                 anchorTo={anchorTo}
                 onFailure={failures.report}
                 busy={list.deleting === area.id}
+                ratings={
+                  ratings.status === 'ready'
+                    ? ratings.value.filter((rating) => rating.lifeAreaId === area.id).length
+                    : 0
+                }
                 onDelete={() => {
                   void list.remove(area.id, areas.length === 1, () => remove(area));
                 }}
@@ -127,6 +134,8 @@ interface LifeAreaRowProps {
   /** Tells the section about this row's failed save (or that it cleared), for its footer. */
   onFailure: ReportFailure;
   busy: boolean;
+  /** How many Area ratings it has, which go with it. */
+  ratings: number;
   onDelete: () => void;
 }
 
@@ -137,6 +146,7 @@ function LifeAreaRow({
   anchorTo,
   onFailure,
   busy,
+  ratings,
   onDelete,
 }: LifeAreaRowProps) {
   const { t } = useTranslation();
@@ -166,7 +176,10 @@ function LifeAreaRow({
         label: t('goals.areas.anchorOf', { name: area.name }),
         placeholder: t('goals.areas.anchorPlaceholder'),
       }}
-      confirm={{ title: t('goals.areas.confirmDelete', { name: area.name }) }}
+      confirm={{
+        title: t('goals.areas.confirmDelete', { name: area.name }),
+        ...(ratings > 0 && { message: t('goals.areas.deleteRatings', { count: ratings }) }),
+      }}
       onDelete={onDelete}
     />
   );

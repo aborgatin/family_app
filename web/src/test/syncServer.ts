@@ -60,7 +60,7 @@ type Rejecter = (
  * (`ListService.deleteWithContent`), and its Mutes (`lists.ListUnshared`, #111); a deleted Child
  * takes their Illnesses, and a deleted Illness its events (`medical.IllnessService`, #129); a
  * deleted Child takes their Documents, and a deleted event its Document (`medical.DocumentService`,
- * #133, #134).
+ * #133, #134); a deleted Life area takes its Area ratings (`goals.LifeAreaService`, #156).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -74,6 +74,7 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'illness', table: 'illness_event', key: 'illnessId' },
   { parent: 'child', table: 'document', key: 'childId' },
   { parent: 'illness_event', table: 'document', key: 'illnessEventId' },
+  { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
 ];
 
 /** The rejection used when `rejectWhen`'s predicate just answers `true`. */

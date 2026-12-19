@@ -71,3 +71,38 @@ export function timeOf(date: Date): string {
   const minutes = String(date.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
 }
+
+// Months written `YYYY-MM` (an Area rating's, a Monthly review's): calendar months, as written.
+
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+/** Whether `text` is a month written `YYYY-MM`. */
+export function isMonth(text: string): boolean {
+  return MONTH.test(text);
+}
+
+/** The month `date` is in, written `YYYY-MM` (its local calendar month). */
+export function monthOf(date: Date): string {
+  return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** The first day of `month` (`YYYY-MM`) at its local midnight. */
+function firstDayOf(month: string): Date {
+  return localDay(`${month}-01`);
+}
+
+/** The month before `month` (`YYYY-MM`), across a year boundary. */
+export function previousMonth(month: string): string {
+  const first = firstDayOf(month);
+  return monthOf(new Date(first.getFullYear(), first.getMonth() - 1, 1));
+}
+
+/** «ноябрь»: the month's name, as it stands alone. */
+export function monthName(month: string): string {
+  return new Intl.DateTimeFormat('ru', { month: 'long' }).format(firstDayOf(month));
+}
+
+/** «ноябрь 2026»: the month's name and its year, without the «г.» Intl adds. */
+export function monthAndYear(month: string): string {
+  return `${monthName(month)} ${String(firstDayOf(month).getFullYear())}`;
+}

@@ -31,9 +31,11 @@ class LifeAreaService implements SyncableTable {
           "Дом");
 
   private final LifeAreaRepository areas;
+  private final AreaRatingService ratings;
 
-  LifeAreaService(LifeAreaRepository areas) {
+  LifeAreaService(LifeAreaRepository areas, AreaRatingService ratings) {
     this.areas = areas;
+    this.ratings = ratings;
   }
 
   @Override
@@ -54,8 +56,8 @@ class LifeAreaService implements SyncableTable {
   /**
    * An upsert of an unknown id creates the pusher's Life area ({@code name} and {@code position}
    * required, {@code anchor} optional); of a known one changes the {@code name} (required), {@code
-   * anchor} and {@code position} it carries. A delete soft-deletes it. Delete wins. Another
-   * Member's Life area is {@code goals.not_found}.
+   * anchor} and {@code position} it carries. A delete soft-deletes it with its Area ratings. Delete
+   * wins. Another Member's Life area is {@code goals.not_found}.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -98,6 +100,7 @@ class LifeAreaService implements SyncableTable {
   }
 
   private Outcome delete(LifeArea area) {
+    ratings.deleteRatingsOf(area.id());
     area.markDeleted();
     areas.saveAndFlush(area);
     return Outcome.APPLIED;

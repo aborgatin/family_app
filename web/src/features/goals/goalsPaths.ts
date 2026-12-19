@@ -3,3 +3,11 @@ export const GOALS_PATH = '/goals';
 
 /** The Life area editor «Сферы», from «⋯» on the hub. */
 export const GOALS_AREAS_PATH = '/goals/areas';
+
+/** The route of a Monthly review «Итоги: ноябрь 2026». */
+export const GOALS_REVIEW_PATH = '/goals/reviews/:month';
+
+/** The Monthly review of `month` (`YYYY-MM`). */
+export function reviewPath(month: string): string {
+  return `/goals/reviews/${month}`;
+}

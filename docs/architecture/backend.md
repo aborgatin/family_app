@@ -98,7 +98,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility` | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`) |
+| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
 | `webapp`  | none                                                                                                   | `WebBundleConfig`                                                                         |
@@ -702,7 +702,7 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
 
 ### `goals`
 
-«Цели и сферы» (spec #151; tickets #154, the Goals switch, and #155, Life areas). Every row of the module belongs
+«Цели и сферы» (spec #151; tickets #154, the Goals switch, #155, Life areas, and #156, Area ratings). Every row of the module belongs
 to one Member and carries `memberId`.
 
 - `Owner(memberId)`: the one place of the visibility rule, as `medical.Person` for a Member's card:
@@ -727,8 +727,21 @@ to one Member and carries `memberId`.
   of a known one changes the `name` (required), `anchor` (blank clears it) and `position` it
   carries; a delete soft-deletes it. Delete wins. No limit on their number. Another Member's is
   `goals.not_found` (`params.lifeAreaId`); `changesSince` leaves out another Member's, with no
-  tombstone (`memberId`, `name`, `anchor`, `position`).
-- Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest` and `goals.GoalsVisibilityTest`, a parameterized test with one
+  tombstone (`memberId`, `name`, `anchor`, `position`). Deleting a Life area soft-deletes its Area
+  ratings of every month in the same operation (`AreaRatingService.deleteRatingsOf`, #156).
+- `AreaRatingService` (`area_rating`, #156): an upsert of an unknown id creates the pusher's
+  rating (`lifeAreaId`, `month` `YYYY-MM` and `value` required) and soft-deletes the live rating
+  another device wrote for that Life area and month (a partial unique index on (`life_area_id`,
+  `month`) among live rows), so saving again replaces; of a known one changes only `value`. A
+  delete soft-deletes it. `value` a whole number 1–10, else `area_rating.value_out_of_range`;
+  the month, also of a change or a delete, the current or the previous one by the injected
+  `Clock` in the installation's zone with a day's leeway either way (allowed: the months of
+  yesterday and of tomorrow and the month before each), else `area_rating.month_out_of_range`.
+  A rating of a deleted Life area is `ignored`; of another Member's or an unknown one
+  `goals.not_found` (`params.lifeAreaId`); any operation on another Member's rating
+  `goals.not_found` (`params.areaRatingId`). Pull: `memberId`, `lifeAreaId`, `month`, `value`.
+- Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest`, `goals.AreaRatingsSyncTest` (with a
+  `TestClock`) and `goals.GoalsVisibilityTest`, a parameterized test with one
   case per module table (a table added to the module adds its case to `tables()`).
 
 ### `command`
@@ -862,7 +875,7 @@ upsert changing an existing Child field's `valueType`) and for Lists `list.not_f
 `category.list_not_shopping` (`params.listId`), and for Items `item.category_not_found`
 (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field (a Due date, a Repeat or an Assignee) on an Item of a Shopping
 or Wish list; its client message names no field), `item.due_time_without_due_date` (a time of day without a Due date), `item.repeat_without_due_date` (a Repeat without a Due date), `item.assignee_on_private_list` (`params.listId`: an Assignee on an Item of a Private list) and
-`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId` or `params.lifeAreaId`: a row of another Member's). An operation on a deleted Child, Child field, List,
+`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId` or `params.areaRatingId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10) and `area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous one, ±1 day, in the installation's time zone). An operation on a deleted Child, Child field, List,
 Item or Category, and creating an Item or Category in a deleted List, is `ignored`, not `409 child.deleted` / `child_field.deleted` any more.
 For Child field values: `child.not_found` (`params.childId`) and `child_field.not_found`
 (`params.childFieldId`) for an entry naming a Child or Child field that never existed; one naming a
@@ -984,6 +997,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V24__list_keep_bought_in_place.sql` | `list.keep_bought_in_place` (not null, default `false`): Keep bought in place of a Shopping list (#147), checked in Java |
 | `V25__goals_profile.sql`        | `goals_profile` (syncable; Member → `member`, unique among rows not deleted; `enabled`): the Goals switch (#154) |
 | `V26__life_area.sql`            | `life_area` (syncable; Member → `member`; `name`, `anchor`, `position`): Life areas; `goals_profile.areas_seeded` (#155) |
+| `V27__area_rating.sql`          | `area_rating` (syncable; Member → `member`, Life area → `life_area`; `month` `YYYY-MM`, `value` 1–10; unique (`life_area_id`, `month`) among live rows): Area ratings (#156) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

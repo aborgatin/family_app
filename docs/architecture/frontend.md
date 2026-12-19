@@ -21,7 +21,7 @@ step with the headings).
 - [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and this device's push subscription, «Цели и сферы», theme, Child fields, Medicines
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache), «Лекарства» in Settings
-- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals`
+- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and its wheel, «Сферы», the Monthly review and Area ratings
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract, updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
 - [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests, clock and time zone, flaky tests
@@ -91,7 +91,9 @@ web/src/
                         useMedicalCard(person), useMedicines(), DocumentsPage, DocumentPage,
                         DocumentSheet, documentsApi, useDocuments(person), useDocumentFile
     goals/              GoalsSection (Settings «Цели и сферы»), GoalsRow (Home), GoalsHubPage
-                        (`/goals`), goalsApi (the switch, REST), useGoalsSwitch(), goalsPaths
+                        (`/goals`) with WheelSection, LifeAreasPage, MonthlyReviewPage, goalsApi
+                        (the switch, REST), useGoalsSwitch(), useLifeAreas(), useAreaRatings(),
+                        reviewMonth (the months' pure rules), goalsPaths
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
@@ -170,6 +172,8 @@ frame around every screen and the place a sidebar goes later.
 | `/medical/documents`, `/children/:id/medical/documents` | `DocumentsPage` | logged in |
 | `/medical/documents/:documentId`, `/children/:id/medical/documents/:documentId` | `DocumentPage` (the file full screen) | logged in |
 | `/goals`                 | `GoalsHubPage` (goes to Home while the Goals switch is off) | logged in |
+| `/goals/areas`           | `LifeAreasPage` (goes to Home while the Goals switch is off) | logged in |
+| `/goals/reviews/:month`  | `MonthlyReviewPage` (to Home while the switch is off; a path that is no `YYYY-MM` goes to the hub) | logged in |
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -259,7 +263,7 @@ code that touches IndexedDB or the sync API:
 
 - `localStore.ts`: the Dexie database `family-app`: a table per entry of `SYNCED_TABLES`
   (`member`, `child`, `child_field`, `child_field_value`, `list`, `item`, `category`, `item_history`, `mute`, `illness`,
-  `illness_event`, `medicine`, `document`, `goals_profile`; `child_field`
+  `illness_event`, `medicine`, `document`, `goals_profile`, `life_area`, `area_rating`; `child_field`
   and `list` came with store version 2, `item`, indexed by `listId`, with version 3, `category`,
   indexed by `listId`, with version 4, `item_history`, indexed by `listId`, with version 5;
   version 6 indexes `list` by `childId`, for Child lists; `child_field_value`, indexed by
@@ -267,7 +271,8 @@ code that touches IndexedDB or the sync API:
   the Medical card tables with version 9: `illness`, indexed by `childId`, `illness_event`,
   indexed by `illnessId`, `medicine`, and `document`, indexed by `childId` and `illnessEventId`;
   `goals_profile`, the Member's Goals switch, with version 10; `life_area`, the Member's Life
-  areas, with version 11). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
+  areas, with version 11; `area_rating`, indexed by `lifeAreaId` (a dependent table of its Life
+  area), with version 12). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
   or on the server, marked `deleted: true` (sync.md, Client). A row holds the
   fields the pull sent and `version`, the Version it was pulled with (none on a row created here
   until the pull brings it back). Also there:
@@ -1092,7 +1097,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Goals
 
-«Цели и сферы» (spec #151; tickets #154 and #155 so far), `features/goals`:
+«Цели и сферы» (spec #151; tickets #154, #155 and #156 so far), `features/goals`:
 
 - **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
   store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
@@ -1113,7 +1118,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   «Медкарта», only while the switch is on.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
   `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`; «Все итоги» comes later);
-  its body is empty for now. While the switch is off it goes to Home
+  its body is the wheel card `WheelSection` for now. While the switch is off it goes to Home
   (`Navigate replace`), also when it goes off on another device while the hub is open.
 - **Life areas** `useLifeAreas()` → `{load, add, rename, anchorTo, move, remove}` over `life_area`
   (`useSyncedRows`, by position then id); each write sends only what it changes. The starter set
@@ -1122,13 +1127,36 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   while the switch is off, like the hub): a `GroupedSection` «Сферы» with «Изменить» and a
   `SortableList` of `EditableRow`s, the name renamed in place (`Название сферы «…»`) and the Anchor
   as its `secondary` line (placeholder «Подсказка», `Подсказка к сфере «…»`), both auto-saved;
-  delete after «Удалить «Деньги»?» (tickets 3, 4 and 7 add their counts as the message); «+
+  delete after «Удалить «Деньги»?», with «2 оценки будут удалены» as the message when it has Area
+  ratings (`goals.areas.deleteRatings`, plural; tickets 4 and 7 add their counts too); «+
   Добавить» opens `NewLifeAreaSheet` «Новая сфера» («Название» required, «Подсказка»), adding it
   last. With none: «Сфер пока нет». No limit on their number.
-- Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9) and
-  `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10); `@/test/goals` has
-  `goalsProfileRow(enabled, areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `STARTER_AREAS` and
-  `goalsSwitchServer()` (which seeds the starter set the first time on).
+- **Area ratings** `useAreaRatings()` → `{load, rate}` over `area_rating` (#156): `rate(area,
+  month, value)` creates the month's rating (`lifeAreaId`, `month`, `value`, a new id), changes
+  only the `value` of the one there, or deletes it for `null` («—»). `valueOf(ratings, area,
+  month)` reads one. Months are `YYYY-MM` strings (`@/shared/dates`: `isMonth`, `monthOf`,
+  `previousMonth`, `monthName` «ноябрь», `monthAndYear` «ноябрь 2026»; `reviewMonth.ts`:
+  `isRatable` (the current or the previous month by the device's date) and
+  `defaultReviewMonth(today, ratedMonths)`: in days 1–7 the previous month if it has no rating,
+  otherwise the current month; unit-tested).
+- **Wheel card** `WheelSection` on the hub: a `GroupedSection` «Колесо сфер» with the
+  `RadarWheel` of the Life areas in order, the latest month with any rating solid over the month
+  before it dashed (only when it has ratings), its `caption` the months («декабрь · ноябрь», or
+  one month, or «Оценок пока нет»), and the accent row «Итоги месяца», which opens
+  `reviewPath(defaultReviewMonth(new Date(), ratedMonths))`.
+- **Monthly review** `MonthlyReviewPage` (`/goals/reviews/:month`, `GOALS_REVIEW_PATH`,
+  `reviewPath(month)`, back «Цели и сферы»): titled «Итоги: ноябрь 2026», with «Оценки», a
+  `SelectRow` per Life area in order («—», 1–10; `useAutoSaveChoice`, failures in the footer),
+  the Anchor as the row's `subtitle` and «было 7» from the previous month as its `hint`. Unrated
+  Life areas are fine. Months other than the current and the previous one are read-only (the
+  selects disabled). The answers and the summary come with ticket 6.
+- Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9),
+  `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10),
+  `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the
+  store upgrade from version 11; the device date fixed), `features/goals/reviewMonth.test.ts` and
+  `shared/ui/wheelGeometry.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
+  areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(n, area, month, value)`,
+  `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
 
 ## PWA
 

@@ -5,7 +5,7 @@ import { syncServer } from './syncServer';
 
 /*
  * The «Цели и сферы» fakes (spec #151): the Member's `goals_profile` row (the Goals switch),
- * their `life_area` rows, and `PUT /api/goals/switch`, which writes them on the fake sync server as
+ * their `life_area` and `area_rating` rows, and `PUT /api/goals/switch`, which writes them on the fake sync server as
  * the real one does.
  */
 
@@ -39,6 +39,17 @@ export function lifeAreaRow(
     name,
     anchor: more.anchor ?? null,
     position: more.position ?? n,
+  };
+}
+
+/** Anna's Area rating number `n` (1–99): `value` for the Life area `area` in `month` (`YYYY-MM`). */
+export function areaRatingRow(n: number, area: { id: string }, month: string, value: number) {
+  return {
+    id: `a7a10000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
+    memberId: anna.id,
+    lifeAreaId: area.id,
+    month,
+    value,
   };
 }
 

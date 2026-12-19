@@ -90,6 +90,61 @@ const goalsAreas = [
   { click: 'role=menuitem[name="Сферы"]' },
   { waitFor: 'role=list[name="Сферы"]' },
 ];
+/** Steps from /settings that turn «Цели и сферы» on and open the hub with its wheel card (#156). */
+const goalsHub = [
+  ...goalsOn,
+  { click: 'role=link[name="Цели и сферы"]' },
+  {
+    waitFor:
+      'role=region[name="Колесо сфер"] >> role=button[name="Итоги месяца"]',
+  },
+];
+/**
+ * Opens the Monthly review of the month `back` months before the current one by its address (no
+ * screen links to the previous month outside days 1–7 yet).
+ */
+const openReview = (back) => async (page) => {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
+  const month = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
+  await page.goto(new URL(`/goals/reviews/${month}`, page.url()).href);
+  await page.waitForSelector(
+    'role=region[name="Оценки"] >> role=combobox >> nth=0',
+  );
+};
+/** Rates the Life areas on the open review: `[name, value]` pairs. */
+const rate = (ratings) =>
+  ratings.map(([name, value]) => ({
+    select: `role=region[name="Оценки"] >> role=combobox[name="${name}"]`,
+    value,
+  }));
+/** Back from a review to the hub. */
+const toHub = [
+  { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+  { waitFor: 'role=region[name="Колесо сфер"] >> role=img' },
+];
+const LAST_MONTH = [
+  ["Здоровье и спорт", "6"],
+  ["Семья и дети", "8"],
+  ["Отношения", "7"],
+  ["Работа", "5"],
+  ["Деньги", "4"],
+  ["Развитие", "6"],
+  ["Друзья", "5"],
+  ["Отдых и хобби", "3"],
+  ["Дом", "7"],
+];
+/** This month: «Друзья» not rated yet, so the solid polygon breaks there. */
+const THIS_MONTH = [
+  ["Здоровье и спорт", "8"],
+  ["Семья и дети", "9"],
+  ["Отношения", "7"],
+  ["Работа", "7"],
+  ["Деньги", "5"],
+  ["Развитие", "4"],
+  ["Отдых и хобби", "6"],
+  ["Дом", "8"],
+];
 /** The starter Life areas, in order. */
 const STARTER_AREAS = [
   "Здоровье и спорт",
@@ -171,16 +226,64 @@ export default {
       isolate: true,
       steps: [...goalsOn, { waitFor: "text=Супермаркет" }],
     },
-    // The empty hub «Цели и сферы», its «⋯» (no entries yet).
+    // The hub «Цели и сферы» with nothing rated yet: the wheel's spokes, «Оценок пока нет» (#156).
     {
       name: "goals-hub",
       path: "/settings",
       isolate: true,
+      steps: [...goalsHub, { waitFor: "text=Оценок пока нет" }],
+    },
+    // One month rated, one Life area left out: a gap in the solid polygon, the month named.
+    {
+      name: "goals-hub-one-month",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHub, openReview(0), ...rate(THIS_MONTH), ...toHub],
+    },
+    // Two months: this month solid over last month dashed, «декабрь · ноябрь».
+    {
+      name: "goals-hub-two-months",
+      path: "/settings",
+      isolate: true,
       steps: [
-        ...goalsOn,
-        { click: 'role=link[name="Цели и сферы"]' },
-        { waitFor: 'role=heading[level=1][name="Цели и сферы"]' },
+        ...goalsHub,
+        openReview(1),
+        ...rate(LAST_MONTH),
+        openReview(0),
+        ...rate(THIS_MONTH),
+        ...toHub,
       ],
+    },
+    // «Итоги: <месяц>» (#156): «Оценки» with «было N» from last month, an Anchor under its Life
+    // area, «Друзья» still «—».
+    {
+      name: "goals-review",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsAreas,
+        { click: 'role=textbox[name="Название сферы «Здоровье и спорт»"]' },
+        {
+          fill: 'role=textbox[name="Подсказка к сфере «Здоровье и спорт»"]',
+          value: "8 — тренируюсь 3 раза в неделю",
+        },
+        { click: 'role=heading[level=1][name="Сферы"]' },
+        { waitFor: "text=8 — тренируюсь 3 раза в неделю" },
+        // The Anchor saves after the field is left: let it reach the store before the reload.
+        { wait: 800 },
+        openReview(1),
+        ...rate(LAST_MONTH),
+        openReview(0),
+        ...rate(THIS_MONTH),
+        { waitFor: "text=было 6" },
+      ],
+    },
+    // A month before last: read-only, every select dimmed.
+    {
+      name: "goals-review-read-only",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHub, openReview(2)],
     },
     // «Сферы» (#155): the starter set, the first Life area given an Anchor («Подсказка»).
     {
@@ -219,6 +322,28 @@ export default {
         { wait: 400 },
       ],
     },
+    // Deleting a rated Life area says how many ratings go with it: «2 оценки будут удалены» (#156).
+    {
+      name: "goals-areas-delete-ratings",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        openReview(1),
+        ...rate(LAST_MONTH),
+        openReview(0),
+        ...rate(THIS_MONTH),
+        ...toHub,
+        { click: 'role=button[name="Ещё"]' },
+        { click: 'role=menuitem[name="Сферы"]' },
+        { waitFor: 'role=list[name="Сферы"]' },
+        editIn("Сферы"),
+        { click: 'role=button[name="Удалить «Деньги»"]' },
+        { waitFor: "text=2 оценки будут удалены" },
+        { wait: 400 },
+      ],
+    },
     // Every Life area deleted: «Сфер пока нет», still «+ Добавить».
     {
       name: "goals-areas-empty",
@@ -245,7 +370,10 @@ export default {
         ...goalsAreas,
         { click: 'role=button[name="+ Добавить"]' },
         { waitFor: "role=dialog" },
-        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Творчество" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Творчество",
+        },
         { wait: 400 },
       ],
     },
@@ -1111,7 +1239,10 @@ export default {
       isolate: true,
       steps: [
         ...keepBoughtInPlaceOn,
-        { waitFor: 'role=region[name="Еда"] >> role=checkbox[name="Куплено «Яблоки»"]' },
+        {
+          waitFor:
+            'role=region[name="Еда"] >> role=checkbox[name="Куплено «Яблоки»"]',
+        },
         { click: 'role=checkbox[name="Куплено «Хлеб»"]' },
         { waitFor: 'role=checkbox[name="Куплено «Хлеб»"][checked]' },
         { wait: 400 },
@@ -1126,7 +1257,10 @@ export default {
       fullPage: false,
       steps: [
         ...keepBoughtInPlaceOn,
-        { click: 'role=region[name="Еда"] >> role=textbox[name="Товар «Яблоки»"]' },
+        {
+          click:
+            'role=region[name="Еда"] >> role=textbox[name="Товар «Яблоки»"]',
+        },
         { waitFor: 'role=button[name="Категория: Еда"]' },
         { wait: 400 },
       ],
@@ -1861,7 +1995,9 @@ export default {
       steps: [
         { click: childCard("Маша") },
         { click: 'role=link[name="Медкарта"]' },
-        { click: `${section("Болезни")} >> role=button[name="+ Новая болезнь"]` },
+        {
+          click: `${section("Болезни")} >> role=button[name="+ Новая болезнь"]`,
+        },
         { waitFor: 'role=dialog[name="Новая болезнь"]' },
         { wait: 400 },
       ],

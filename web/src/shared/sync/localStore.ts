@@ -29,6 +29,7 @@ export const SYNCED_TABLES = [
   'document',
   'goals_profile',
   'life_area',
+  'area_rating',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -85,6 +86,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'illness', table: 'illness_event', key: 'illnessId' },
     { parent: 'child', table: 'document', key: 'childId' },
     { parent: 'illness_event', table: 'document', key: 'illnessEventId' },
+    { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
   ];
 
 /**
@@ -129,6 +131,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { goals_profile: 'id' },
   // The Member's Life areas (#155).
   { life_area: 'id' },
+  // The Member's Area ratings (#156), dependent on their Life area.
+  { area_rating: 'id, lifeAreaId' },
 ];
 
 interface Meta {

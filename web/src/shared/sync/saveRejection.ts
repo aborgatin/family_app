@@ -54,6 +54,10 @@ const REJECTION_KEYS = {
   'medical.not_found': 'sync.rejected.medicalNotFound',
   // A row of another Member's «Цели и сферы»: the pull never brings one, so the app sends none.
   'goals.not_found': 'sync.saveRejected',
+  // A rating outside 1–10 is never offered; one for a month that is no longer the current or the
+  // previous one happens when the review stayed open across the turn of a month.
+  'area_rating.value_out_of_range': 'sync.rejected.areaRatingValueOutOfRange',
+  'area_rating.month_out_of_range': 'sync.rejected.areaRatingMonthOutOfRange',
   // A Medicine renamed like one the other Member added meanwhile (the app checks its own list; a
   // new one with a taken name is kept deleted instead, so its doses stay).
   'medicine.duplicate': 'sync.rejected.medicineDuplicate',

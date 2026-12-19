@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
-import { EmptyState, NavMenu, Page } from '@/shared/ui';
+import { EmptyState, NavMenu, Page, Sections } from '@/shared/ui';
 import { GOALS_AREAS_PATH } from './goalsPaths';
 import { useGoalsSwitch } from './useGoalsSwitch';
+import { WheelSection } from './WheelSection';
 
 interface GoalsHubPageProps {
   /** Path of Home, where the screen goes back to, and where it goes while the switch is off. */
@@ -10,8 +11,8 @@ interface GoalsHubPageProps {
 }
 
 /**
- * The hub «Цели и сферы» (`/goals`): empty for now; the wheel, today's Habits and the year's Goals
- * come with later tickets, and so do the entries of its «⋯» menu. Not reachable while the Goals
+ * The hub «Цели и сферы» (`/goals`): the wheel card (`WheelSection`) for now; today's Habits and
+ * the year's Goals come with later tickets, and so does «Все итоги» in its «⋯» menu. Not reachable while the Goals
  * switch is off: it goes to Home, also when the switch goes off on another device.
  */
 export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
@@ -29,7 +30,13 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
         />
       }
     >
-      {enabled === undefined && <EmptyState role="status">{t('common.loading')}</EmptyState>}
+      {enabled === undefined ? (
+        <EmptyState role="status">{t('common.loading')}</EmptyState>
+      ) : (
+        <Sections>
+          <WheelSection />
+        </Sections>
+      )}
     </Page>
   );
 }
