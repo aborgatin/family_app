@@ -555,11 +555,14 @@ layer (`data-highlighted`); unset, the tint fades out over 0.7 s. The caller uns
 
 Children use it for delete only (`to` their screen), Child fields and Categories with `input` and
 `sortable`, Items with `input`, `secondary` (the Description), `details` («Подробнее»), on a Todo list a `caption` (the Due date, the repeat mark and the Assignee), on a Shopping list with named Categories a
-`chip` (the Category), and a `DoneToggle` as `leading` (Done Items `muted`, without `input`, with `textTo`),
+`chip` (the Category), and a `DoneToggle` as `leading` (Done Items `muted`: in a Done section
+without `input`, with `textTo`; in their Category on a list that keeps bought in place with `input`,
+`secondary`, `chip` and `details`, as the open ones),
 Invites plain, a Medical card's Conditions for reordering only (`to`, `subtitle`, `sortable`).
 
 `muted` (on `ListRow` and `EditableRow`) shows the title in `secondary-label`: something set
-aside, like a Done Item.
+aside, like a Done Item. With `input` the text field is in `secondary-label` too (red while
+invalid); never struck through.
 
 ### AddRow
 

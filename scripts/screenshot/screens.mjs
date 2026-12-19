@@ -1001,6 +1001,25 @@ export default {
         { wait: 400 },
       ],
     },
+    // The same list, the Done «Яблоки» being edited in place (#150): its name a dimmed field,
+    // «Описание», the Category chip «Еда ⌄» and «Подробнее», still ticked.
+    {
+      name: "list-keep-bought-in-place-edit",
+      path: "/",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...listSettings("Гипермаркет"),
+        { click: "text=Переносить купленное вниз" },
+        { waitFor: 'role=switch[name="Переносить купленное вниз"][checked=false]' },
+        async (page) => {
+          await page.goBack();
+        },
+        { click: 'role=region[name="Еда"] >> role=textbox[name="Товар «Яблоки»"]' },
+        { waitFor: 'role=button[name="Категория: Еда"]' },
+        { wait: 400 },
+      ],
+    },
     // A Private list: no «Без уведомлений» (#111).
     { name: "list-settings-private", path: "/", steps: listSettings("Ремонт") },
     {

@@ -33,10 +33,10 @@ function section(name: string) {
 async function rowTexts(name: string) {
   const rows = within(await section(name)).queryAllByRole('listitem');
   return rows.map((row) => {
-    const field = within(row).queryByRole('textbox');
-    if (field !== null) return field.getAttribute('value') ?? '';
+    const field = within(row).queryByRole('textbox', { name: /^Товар/ });
+    const text = field === null ? row.textContent : (field.getAttribute('value') ?? '');
     const ticked = within(row).getByRole('checkbox').getAttribute('aria-checked') === 'true';
-    return `${row.textContent}${ticked ? ' ✓' : ''}`;
+    return `${text}${ticked ? ' ✓' : ''}`;
   });
 }
 
@@ -189,6 +189,122 @@ describe('A Shopping list that keeps bought in place', () => {
       expect(await rowTexts('От нас')).toEqual(['Книга', 'Пазл ✓', 'Санки ✓']);
     });
     expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Часы']);
+  });
+});
+
+describe('Editing a Done Item in place (ticket #150)', () => {
+  it('renames it in place, offline too, sending only the text; it stays Done', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    const text = await screen.findByRole('textbox', { name: 'Товар «Книга»' });
+    syncServer.goOffline();
+    await user.clear(text);
+    await user.type(text, 'Книга стихов{Enter}');
+
+    await waitFor(async () => {
+      expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Книга стихов ✓', 'Часы']);
+    });
+    expect(syncServer.pushes).toEqual([]);
+
+    reconnect();
+
+    await waitFor(() => {
+      expect(syncServer.operations('item')).toEqual([
+        { table: 'item', id: itemId(2), op: 'upsert', fields: { text: 'Книга стихов' } },
+      ]);
+    });
+  });
+
+  it('keeps its name dimmed, with no strike-through, unlike an open Item’s', async () => {
+    seedGifts();
+
+    renderApp(`/lists/${gifts.id}`);
+    const done = await screen.findByRole('textbox', { name: 'Товар «Книга»' });
+
+    expect(done).toHaveClass('text-secondary-label');
+    expect(done).not.toHaveClass('line-through');
+    expect(screen.getByRole('textbox', { name: 'Товар «Шарф»' })).toHaveClass('text-label');
+  });
+
+  it('refuses an empty name without sending anything, as on an open Item', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    const text = await screen.findByRole('textbox', { name: 'Товар «Пазл»' });
+    await user.clear(text);
+    await user.keyboard('{Enter}');
+
+    expect(text).toHaveAccessibleDescription('Заполните это поле');
+    expect(syncServer.operations('item')).toEqual([]);
+  });
+
+  it('edits its «Описание», offline too, sending only the Description', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    await user.click(await screen.findByRole('textbox', { name: 'Товар «Книга»' }));
+    syncServer.goOffline();
+    await user.type(screen.getByRole('textbox', { name: 'Описание «Книга»' }), 'В твёрдой обложке');
+    await user.tab();
+
+    reconnect();
+
+    await waitFor(() => {
+      expect(syncServer.operations('item')).toEqual([
+        {
+          table: 'item',
+          id: itemId(2),
+          op: 'upsert',
+          fields: { description: 'В твёрдой обложке' },
+        },
+      ]);
+    });
+    expect(screen.getByRole('checkbox', { name: 'Куплено «Книга»' })).toBeChecked();
+  });
+
+  it('moves it with the Category chip to another Category in the order added, still Done, offline too', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    await user.click(await screen.findByRole('textbox', { name: 'Товар «Книга»' }));
+    syncServer.goOffline();
+    await user.click(screen.getByRole('button', { name: 'Категория: Новый год' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'От нас' }));
+
+    await waitFor(async () => {
+      expect(await rowTexts('От нас')).toEqual(['Книга ✓', 'Пазл ✓', 'Санки ✓']);
+    });
+    expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Часы']);
+
+    reconnect();
+
+    await waitFor(() => {
+      expect(syncServer.operations('item')).toEqual([
+        { table: 'item', id: itemId(2), op: 'upsert', fields: { categoryId: fromUs.id } },
+      ]);
+    });
+  });
+
+  it('moves it to «Без категории» by sending a null `categoryId`', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    await user.click(await screen.findByRole('textbox', { name: 'Товар «Санки»' }));
+    await user.click(screen.getByRole('button', { name: 'Категория: От нас' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Без категории' }));
+
+    await waitFor(async () => {
+      expect(await rowTexts('Без категории')).toEqual(['Санки ✓', 'Открытка']);
+    });
+    await waitFor(() => {
+      expect(syncServer.operations('item').map((op) => op.fields)).toEqual([{ categoryId: null }]);
+    });
   });
 });
 

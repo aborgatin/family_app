@@ -274,7 +274,7 @@ interface OpenItemsProps extends ItemRowContext {
 
 /**
  * One section of open Items, ending with the field that adds one; on a Shopping list that keeps
- * bought in place, with its Done Items among them (`DoneItemRow`).
+ * bought in place, with its Done Items among them, edited the same way, ticked and dimmed.
  */
 function OpenItems({
   header,
@@ -342,9 +342,7 @@ function OpenItems({
             void editable.remove(item.id, shown.length === 1, () => remove(item));
           },
         };
-        return item.done ? (
-          <DoneItemRow key={item.id} {...rowProps} />
-        ) : (
+        return (
           <ItemRow
             key={item.id}
             {...rowProps}
@@ -461,9 +459,8 @@ interface DoneItemRowProps {
 }
 
 /**
- * A Done Item's row: ticked, its text dimmed and a link to the Item screen; unticking puts it back
- * among the open ones. In a Done section, or in its Category on a Shopping list that keeps bought
- * in place.
+ * A Done Item's row in a Done section: ticked, its text dimmed and a link to the Item screen;
+ * unticking puts it back among the open ones.
  */
 function DoneItemRow({ item, list, members, setDone, busy, onDelete }: DoneItemRowProps) {
   const { t } = useTranslation();
@@ -508,6 +505,11 @@ interface ItemRowProps {
   onDelete: () => void;
 }
 
+/**
+ * An Item's row among the open ones: its text and «Описание» edited in place and auto-saved, the
+ * Category chip, «Подробнее». A Done one (a Shopping list that keeps bought in place) is the same,
+ * ticked and dimmed.
+ */
 function ItemRow({
   item,
   list,
@@ -541,12 +543,13 @@ function ItemRow({
       leading={
         <DoneToggle
           label={t(KIND_TEXTS[list.kind].doneToggle, { text: item.text })}
-          done={false}
+          done={item.done}
           onChange={(done) => {
             void setDone(item, done);
           }}
         />
       }
+      muted={item.done}
       busy={busy}
       highlighted={highlighted}
       input={{ ...text.input, label: t(KIND_TEXTS[list.kind].itemText, { text: item.text }) }}

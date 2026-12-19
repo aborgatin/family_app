@@ -586,9 +586,12 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   the same order added (created at, ties by id), and leaves `doneItems` and `earlierDoneItems`
   empty, so there is no «Куплено» section and no «Очистить». Each section (a Category, the
   untitled «Без категории», or «Товары» with no named Categories) shows them where they are: a
-  Done Item is the same `DoneItemRow` as in «Куплено» (ticked `DoneToggle`, `muted`, its text a
-  link to the Item screen, no Description line or Category chip), deleted on its own the same
-  ways. Ticking or unticking an Item changes only `done`, so it stays in place, offline too; a
+  Done Item in place edits like an open one (#150), the same `ItemRow` with its `DoneToggle`
+  ticked and `muted` (dimmed, no strike-through): its name in place and «Описание» auto-saved,
+  the Category chip that moves it to another Category, where it shows in the order added, still
+  Done, and «Подробнее» for the Item screen; offline too, failed saves in the section's footer,
+  deleted on its own the same ways. «Куплено» keeps `DoneItemRow` (its text a link to the Item
+  screen, no Description line or Category chip). Ticking or unticking an Item changes only `done`, so it stays in place, offline too; a
   Category whose Items are all Done still shows them. Re-adding a Done Item's name reopens it as
   on any Shopping list: it keeps its created at, so in its own Category's field it reopens in
   place, and another field moves it there. The choice is read from the List in the local store, so
