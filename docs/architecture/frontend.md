@@ -34,6 +34,8 @@ React 19, TypeScript 6 (`strict`, `noUncheckedIndexedAccess`), Vite 8, `vite-plu
 `shared/ui`),
 `lucide-react` (only inside `shared/ui/Icon.tsx`), Vitest 5 + Testing
 Library + MSW 3 + `fake-indexeddb`, Dexie 4 (local store), ESLint 10 flat config, Prettier 3.
+Prettier formats code only: the root `.prettierrc.json` makes it skip every `*.md`, wherever it
+runs from, since it strips the indent of a `code` span that wraps and re-pads tables.
 Node 22 or newer.
 
 Scripts (`web/package.json`): `dev`, `build` (does not typecheck), `typecheck` (`tsc --noEmit`),

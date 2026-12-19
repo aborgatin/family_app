@@ -1112,6 +1112,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   one class: `--tests '*ItemSyncTest'`). The wrapper finds JDK 21 and Node 22 as `check.sh` does,
   so no `JAVA_HOME` or `source` is needed. CI runs `spotlessCheck`,
   `compileJava compileTestJava` and `test`.
+- A test that fails only sometimes is fixed test-first, as on the web:
+  `scripts/repeat-test.sh <path to the test class .java> [n]` red (some runs fail), fix, then n/n.
 - `scripts/check.sh` runs everything from any directory: the guards and the cheap web steps first
   (`format`, `lint`, `typecheck`), then `./gradlew spotlessApply build`, then the web `test` and
   `build` (`--image` adds the image build and smoke test).
