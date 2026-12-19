@@ -290,6 +290,39 @@ describe('Editing a Done Item in place (ticket #150)', () => {
     });
   });
 
+  it('says why a rejected rename wasn’t saved, as for an open Item, and shows the server’s name back, still Done', async () => {
+    seedGifts();
+    syncServer.rejectWhen((op) => op.table === 'item');
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    const text = await screen.findByRole('textbox', { name: 'Товар «Книга»' });
+    await user.clear(text);
+    await user.type(text, 'Книга стихов{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось сохранить');
+    await waitFor(async () => {
+      expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Книга ✓', 'Часы']);
+    });
+  });
+
+  it('says why a rejected move wasn’t saved and puts it back in its Category, still Done', async () => {
+    seedGifts();
+    syncServer.rejectWhen((op) => op.table === 'item' && { code: 'item.category_not_found' });
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    await user.click(await screen.findByRole('textbox', { name: 'Товар «Книга»' }));
+    await user.click(screen.getByRole('button', { name: 'Категория: Новый год' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'От нас' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось сохранить');
+    await waitFor(async () => {
+      expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Книга ✓', 'Часы']);
+    });
+    expect(await rowTexts('От нас')).toEqual(['Пазл ✓', 'Санки ✓']);
+  });
+
   it('moves it to «Без категории» by sending a null `categoryId`', async () => {
     seedGifts();
     const user = userEvent.setup();
