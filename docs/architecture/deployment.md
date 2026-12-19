@@ -90,7 +90,7 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
 | Script                                 | Checks                                                                                                                                                                                     |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `scripts/image-smoke-test.sh <image>`  | image + throwaway PostgreSQL 18: health UP, `/` and `/settings` return `index.html`, manifest, caching headers, `bootstrapRequired: true`                                                  |
-| `scripts/deploy-stack-test.sh <tag>`   | the production Compose stack with `DOMAIN=localhost` over real HTTPS through Caddy, real client IPs behind Caddy, data survives `down && up`. Needs host ports 80/443 free                 |
+| `scripts/deploy-stack-test.sh <tag>`   | the production Compose stack with `DOMAIN=localhost` over real HTTPS through Caddy, real client IPs behind Caddy, data survives `down && up`. Caddy on free host ports of `127.0.0.1` (a compose override for the test only), so 80/443 may be taken (#153) |
 | `scripts/backup-restore-test.sh <tag>` | app + PostgreSQL with folders on a local SFTP container as the targets: backup to every target, encryption, pruning, one failing target, cron entry, `--list`, wrong passphrase, scratch restore, live restore after wiping the volume. No host ports |
 
 ## Server layout
