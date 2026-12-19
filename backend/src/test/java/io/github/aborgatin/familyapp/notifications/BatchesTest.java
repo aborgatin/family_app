@@ -168,6 +168,9 @@ class BatchesTest {
   void keepingBoughtInPlaceIsAListChangeAndNotifiesNobody() throws Exception {
     UUID gifts = UUID.randomUUID();
     pushApplied(anna, list(gifts, "Подарки", "SHOPPING", "SHARED"));
+    pushApplied(anna, add(UUID.randomUUID(), gifts, "Шарф")); // a Notification names Items
+    later(Duration.ofMinutes(10));
+    gateway.reset();
 
     pushApplied(boris, SyncRequests.upsert("list", gifts, "{\"keepBoughtInPlace\":true}"));
     later(Duration.ofMinutes(10));
