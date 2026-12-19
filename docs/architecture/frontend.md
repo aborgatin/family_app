@@ -580,6 +580,19 @@ members)` in `assignees.ts`, which the Item screen uses too). It shows on a Shar
   lists get no suggestions. When `add` (Enter or a suggestion) resolves with an open Item of that
   name, `ItemsSection` highlights its row for 1.5 s (`EditableRow` `highlighted`: scrolled into
   view and tinted); the add field is emptied and keeps the focus as after any add.
+  **A Shopping list that keeps bought in place** (#148, `keepBoughtInPlace` true, set in
+  «Настройки списка», #147): `useItems()` puts its Done Items into `items` with the open ones, in
+  the same order added (created at, ties by id), and leaves `doneItems` and `earlierDoneItems`
+  empty, so there is no «Куплено» section and no «Очистить». Each section (a Category, the
+  untitled «Без категории», or «Товары» with no named Categories) shows them where they are: a
+  Done Item is the same `DoneItemRow` as in «Куплено» (ticked `DoneToggle`, `muted`, its text a
+  link to the Item screen, no Description line or Category chip), deleted on its own the same
+  ways. Ticking or unticking an Item changes only `done`, so it stays in place, offline too; a
+  Category whose Items are all Done still shows them. Re-adding a Done Item's name reopens it as
+  on any Shopping list: it keeps its created at, so in its own Category's field it reopens in
+  place, and another field moves it there. The choice is read from the List in the local store, so
+  the other Member's change, once pulled, switches the layout both ways; turned back off, every
+  Done Item is in «Куплено» again, with «Очистить».
   **The Item screen** (`ItemPage`, `/lists/:id/items/:itemId`, `listItemPath(listId, itemId)`,
   #83) is for an Item of every kind, back to its List (the back button shows the List's name),
   titled «Товар» / «Задача» / «Желание» (`KIND_TEXTS[kind].item`). It reads the List through

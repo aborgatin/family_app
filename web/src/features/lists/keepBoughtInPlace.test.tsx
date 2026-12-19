@@ -1,0 +1,264 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { FakeEventSource } from '@/test/eventSource';
+import { anna, boris, fixtureId, listRow, sessionHandler } from '@/test/fixtures';
+import { renderApp } from '@/test/renderApp';
+import { server } from '@/test/server';
+import { syncServer } from '@/test/syncServer';
+
+// Keep bought in place on the List screen (spec #145, ticket #148): a Shopping list that keeps
+// bought in place shows its Done Items where they are, in their Category among the open ones in
+// the order added, ticked and dimmed, with no «Куплено» section and no «Очистить».
+
+const gifts = listRow(1, 'Подарки', 'SHOPPING', {
+  unnamedCategoryPosition: 2,
+  keepBoughtInPlace: true,
+});
+
+const newYear = { id: fixtureId('ca7e0000', 1), listId: gifts.id, name: 'Новый год', position: 1 };
+const fromUs = { id: fixtureId('ca7e0000', 2), listId: gifts.id, name: 'От нас', position: 3 };
+
+/** The `n`th Item row as the pull sends it, added `n` minutes after 9:00. */
+function item(
+  n: number,
+  text: string,
+  more: { done?: boolean; categoryId?: string | null; listId?: string } = {},
+) {
+  const done = more.done ?? false;
+  return {
+    id: itemId(n),
+    listId: more.listId ?? gifts.id,
+    text,
+    categoryId: more.categoryId ?? null,
+    description: null,
+    done,
+    doneById: done ? boris.id : null,
+    doneAt: done ? `2026-11-03T10:00:${String(n).padStart(2, '0')}Z` : null,
+    creatorId: boris.id,
+    createdAt: `2026-11-01T09:${String(n).padStart(2, '0')}:00Z`,
+  };
+}
+
+function itemId(n: number) {
+  return fixtureId('17e40000', n);
+}
+
+/** The section named `name`. */
+function section(name: string) {
+  return screen.findByRole('region', { name });
+}
+
+/** The Items' texts in the section named `name`, top to bottom, a Done one marked «✓». */
+async function rowTexts(name: string) {
+  const rows = within(await section(name)).queryAllByRole('listitem');
+  return rows.map((row) => {
+    const field = within(row).queryByRole('textbox');
+    if (field !== null) return field.getAttribute('value') ?? '';
+    const ticked = within(row).getByRole('checkbox').getAttribute('aria-checked') === 'true';
+    return `${row.textContent}${ticked ? ' ✓' : ''}`;
+  });
+}
+
+/** The «Новый товар» field of the section named `name`. */
+async function addField(name: string) {
+  return within(await section(name)).findByRole('textbox', { name: 'Новый товар' });
+}
+
+/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
+function reconnect() {
+  syncServer.goOnline();
+  window.dispatchEvent(new Event('online'));
+}
+
+/** The live-update connection, open, once the app has made it. */
+async function liveUpdates() {
+  await waitFor(() => {
+    expect(FakeEventSource.instances).not.toHaveLength(0);
+  });
+  const sse = FakeEventSource.latest();
+  sse.open();
+  return sse;
+}
+
+/** Seeds the gift list: Новый год has Шарф, Книга (Done), Часы; От нас only Done Items. */
+function seedGifts(list: Record<string, unknown> = gifts) {
+  syncServer.seed('list', [{ ...gifts, ...list }]);
+  syncServer.seed('category', [newYear, fromUs]);
+  syncServer.seed('item', [
+    item(1, 'Шарф', { categoryId: newYear.id }),
+    item(2, 'Книга', { categoryId: newYear.id, done: true }),
+    item(3, 'Часы', { categoryId: newYear.id }),
+    item(4, 'Пазл', { categoryId: fromUs.id, done: true }),
+    item(5, 'Санки', { categoryId: fromUs.id, done: true }),
+    item(6, 'Открытка'),
+  ]);
+}
+
+beforeEach(() => {
+  document.cookie = 'XSRF-TOKEN=token-from-server';
+  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+});
+
+describe('A Shopping list that keeps bought in place', () => {
+  it('lists each Category’s open and Done Items together in the order added, with no «Куплено» and no «Очистить»', async () => {
+    seedGifts();
+
+    renderApp(`/lists/${gifts.id}`);
+
+    await waitFor(async () => {
+      expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Книга ✓', 'Часы']);
+    });
+    expect(await rowTexts('От нас')).toEqual(['Пазл ✓', 'Санки ✓']);
+    expect(await rowTexts('Без категории')).toEqual(['Открытка']);
+    expect(
+      within(await section('Новый год')).getByRole('checkbox', { name: 'Куплено «Книга»' }),
+    ).toBeChecked();
+    expect(screen.queryByRole('region', { name: 'Куплено' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Очистить' })).not.toBeInTheDocument();
+  });
+
+  it('keeps an Item in place when ticked, offline too, and when unticked', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    const newYearItems = await section('Новый год');
+    await within(newYearItems).findByRole('checkbox', { name: 'Куплено «Книга»' });
+    syncServer.goOffline();
+
+    await user.click(within(newYearItems).getByRole('checkbox', { name: 'Куплено «Шарф»' }));
+
+    await waitFor(async () => {
+      expect(await rowTexts('Новый год')).toEqual(['Шарф ✓', 'Книга ✓', 'Часы']);
+    });
+    expect(screen.queryByRole('region', { name: 'Куплено' })).not.toBeInTheDocument();
+
+    await user.click(within(newYearItems).getByRole('checkbox', { name: 'Куплено «Книга»' }));
+
+    await waitFor(async () => {
+      expect(await rowTexts('Новый год')).toEqual(['Шарф ✓', 'Книга', 'Часы']);
+    });
+
+    reconnect();
+
+    await waitFor(() => {
+      expect(syncServer.row('item', itemId(2))).toMatchObject({ done: false });
+    });
+    expect(syncServer.row('item', itemId(1))).toMatchObject({ done: true });
+    expect(await rowTexts('Новый год')).toEqual(['Шарф ✓', 'Книга', 'Часы']);
+  });
+
+  it('deletes a Done Item in place on its own, after the action sheet', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    const shown = await section('От нас');
+    await within(shown).findByRole('checkbox', { name: 'Куплено «Санки»' });
+    await user.click(within(shown).getByRole('button', { name: 'Изменить' }));
+    await user.click(within(shown).getByRole('button', { name: 'Удалить «Пазл»' }));
+    const sheet = screen.getByRole('dialog', { name: 'Удалить „Пазл“?' });
+    await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
+
+    await waitFor(() => {
+      expect(syncServer.operations('item')).toEqual([
+        { table: 'item', id: itemId(4), op: 'delete' },
+      ]);
+    });
+    expect(await rowTexts('От нас')).toEqual(['Санки ✓']);
+  });
+
+  it('works the same with only «Без категории»', async () => {
+    syncServer.seed('list', [gifts]);
+    syncServer.seed('item', [item(1, 'Шарф'), item(2, 'Книга', { done: true }), item(3, 'Часы')]);
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    await waitFor(async () => {
+      expect(await rowTexts('Товары')).toEqual(['Шарф', 'Книга ✓', 'Часы']);
+    });
+    await user.click(screen.getByRole('checkbox', { name: 'Куплено «Часы»' }));
+
+    await waitFor(async () => {
+      expect(await rowTexts('Товары')).toEqual(['Шарф', 'Книга ✓', 'Часы ✓']);
+    });
+    expect(screen.queryByRole('region', { name: 'Куплено' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Очистить' })).not.toBeInTheDocument();
+  });
+
+  it('reopens a Done Item re-added in its own Category’s field in place, offline too', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    await within(await section('Новый год')).findByRole('checkbox', { name: 'Куплено «Книга»' });
+    syncServer.goOffline();
+    await user.type(await addField('Новый год'), 'книга{Enter}');
+
+    await waitFor(async () => {
+      expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Книга', 'Часы']);
+    });
+
+    reconnect();
+
+    await waitFor(() => {
+      expect(syncServer.operations('item').map(({ id, fields }) => ({ id, fields }))).toEqual([
+        { id: itemId(2), fields: { done: false } },
+      ]);
+    });
+  });
+
+  it('moves a Done Item re-added in another Category’s field there', async () => {
+    seedGifts();
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    await within(await section('Новый год')).findByRole('checkbox', { name: 'Куплено «Книга»' });
+    await user.type(await addField('От нас'), 'Книга{Enter}');
+
+    await waitFor(async () => {
+      expect(await rowTexts('От нас')).toEqual(['Книга', 'Пазл ✓', 'Санки ✓']);
+    });
+    expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Часы']);
+  });
+});
+
+describe('The other Member’s change of the switch, pulled', () => {
+  it('switches the layout both ways; back on, every Done Item is in «Куплено», where «Очистить» works', async () => {
+    seedGifts({ keepBoughtInPlace: false });
+    const user = userEvent.setup();
+
+    renderApp(`/lists/${gifts.id}`);
+    await waitFor(async () => {
+      expect(await rowTexts('Куплено')).toHaveLength(3);
+    });
+    expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Часы']);
+    const sse = await liveUpdates();
+
+    syncServer.change('list', gifts.id, { keepBoughtInPlace: true });
+    sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
+
+    await waitFor(async () => {
+      expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Книга ✓', 'Часы']);
+    });
+    expect(screen.queryByRole('region', { name: 'Куплено' })).not.toBeInTheDocument();
+
+    syncServer.change('list', gifts.id, { keepBoughtInPlace: false });
+    sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
+
+    await waitFor(async () => {
+      expect(await rowTexts('Куплено')).toHaveLength(3);
+    });
+    expect(await rowTexts('Новый год')).toEqual(['Шарф', 'Часы']);
+    expect(await rowTexts('От нас')).toEqual([]);
+    await user.click(within(await section('Куплено')).getByRole('button', { name: 'Очистить' }));
+    const sheet = screen.getByRole('dialog', { name: 'Очистить 3 товара?' });
+    await user.click(within(sheet).getByRole('button', { name: 'Очистить' }));
+
+    await waitFor(() => {
+      expect(syncServer.operations('item')).toHaveLength(3);
+    });
+    expect(screen.queryByRole('region', { name: 'Куплено' })).not.toBeInTheDocument();
+  });
+});
