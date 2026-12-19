@@ -5,6 +5,31 @@ export function fixtureId(prefix: string, n: number): string {
   return `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
+/**
+ * The `n`th List row of a test as the pull sends it: a Shared list of Anna's, with every field the
+ * pull sends at its default; `fields` changes some.
+ */
+export function listRow(
+  n: number,
+  name: string,
+  kind: 'SHOPPING' | 'TODO' | 'WISH',
+  fields: Record<string, unknown> = {},
+) {
+  return {
+    id: fixtureId('1157a000', n),
+    name,
+    kind,
+    visibility: 'SHARED',
+    unnamedCategoryPosition: 0,
+    ownerId: anna.id,
+    childId: null as string | null,
+    createdAt: '2026-11-01T10:00:00Z',
+    doneHiddenAt: null as string | null,
+    keepBoughtInPlace: false,
+    ...fields,
+  };
+}
+
 /** A Member as the API returns it (spec #5, API contract). */
 export const anna = {
   id: '6f1c2c1e-0000-4000-8000-000000000001',

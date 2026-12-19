@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeEventSource } from '@/test/eventSource';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, boris, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -12,21 +12,7 @@ import { syncServer } from '@/test/syncServer';
 // «Переносить купленное вниз», which is its negation: on while the List does not keep bought in
 // place. It saves through the Outbox like the List's other settings, so it works offline.
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    unnamedCategoryPosition: 0,
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-    keepBoughtInPlace: false,
-  };
-}
-
-const gifts = list(1, 'Подарки', 'SHOPPING');
+const gifts = listRow(1, 'Подарки', 'SHOPPING');
 
 const FOOTER =
   'Выключите, чтобы купленное оставалось в своей категории — например, в списке подарков.';
@@ -81,8 +67,8 @@ describe('«Переносить купленное вниз» in «Настро
   });
 
   it.each([
-    ['a Todo list', list(2, 'Дом', 'TODO')],
-    ['a Wish list', list(3, 'Желания', 'WISH')],
+    ['a Todo list', listRow(2, 'Дом', 'TODO')],
+    ['a Wish list', listRow(3, 'Желания', 'WISH')],
   ])('is absent on %s', async (_, shown) => {
     syncServer.seed('list', [shown]);
 

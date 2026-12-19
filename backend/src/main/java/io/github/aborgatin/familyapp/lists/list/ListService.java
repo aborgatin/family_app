@@ -1,7 +1,6 @@
 package io.github.aborgatin.familyapp.lists.list;
 
 import io.github.aborgatin.familyapp.error.ApiException;
-import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.ChildDeleted;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.lists.ListKind;
@@ -159,12 +158,9 @@ class ListService implements SyncableTable {
    */
   @Nullable
   private static UUID hideDone(Operation operation, ListDetails details) {
-    if (!operation.has("hideDone")) {
-      return null;
-    }
-    UUID press = operation.uuid("hideDone");
+    UUID press = operation.carriedNonNull("hideDone", operation::uuid);
     if (press == null) {
-      new FieldErrors().add("hideDone", FieldErrors.VALUE_INVALID).throwIfAny();
+      return null;
     }
     if (details.kind() != ListKind.TODO) {
       throw new ApiException(
@@ -182,13 +178,7 @@ class ListService implements SyncableTable {
    */
   @Nullable
   private static Boolean keepBoughtInPlace(Operation operation, ListDetails details) {
-    if (!operation.has("keepBoughtInPlace")) {
-      return null;
-    }
-    Boolean keep = operation.bool("keepBoughtInPlace");
-    if (keep == null) {
-      new FieldErrors().add("keepBoughtInPlace", FieldErrors.VALUE_INVALID).throwIfAny();
-    }
+    Boolean keep = operation.carriedNonNull("keepBoughtInPlace", operation::bool);
     if (Boolean.TRUE.equals(keep) && details.kind() != ListKind.SHOPPING) {
       throw new ApiException(
           HttpStatus.CONFLICT,

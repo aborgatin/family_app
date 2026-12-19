@@ -172,7 +172,7 @@ class BatchesTest {
     later(Duration.ofMinutes(10));
     gateway.reset();
 
-    pushApplied(boris, SyncRequests.upsert("list", gifts, "{\"keepBoughtInPlace\":true}"));
+    pushApplied(boris, ListOperations.keepBoughtInPlace(gifts, true));
     later(Duration.ofMinutes(10));
 
     assertThat(gateway.pushes()).isEmpty();

@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.lists;
 
+import static io.github.aborgatin.familyapp.ListOperations.keepBoughtInPlace;
 import static io.github.aborgatin.familyapp.ListOperations.list;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -118,9 +119,5 @@ class KeepBoughtInPlaceSyncTest {
         .andExpect(
             jsonPath("$.results[1].params.errors[?(@.field=='keepBoughtInPlace')].code")
                 .value("value.invalid"));
-  }
-
-  static String keepBoughtInPlace(UUID listId, boolean keep) {
-    return SyncRequests.upsert("list", listId, "{\"keepBoughtInPlace\":%s}".formatted(keep));
   }
 }

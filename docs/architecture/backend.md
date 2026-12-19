@@ -245,7 +245,9 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
     put.
 - `Operation(memberId, id, type, fields)`: `type` `UPSERT` / `DELETE`; `has(field)`,
   `text(field)`, `number(field)`, `bool(field)` and `uuid(field)` (a value of another JSON type,
-  or text that isn't a UUID, is `validation.failed` / `value.invalid`) read the raw JSON fields.
+  or text that isn't a UUID, is `validation.failed` / `value.invalid`) read the raw JSON fields;
+  `carriedNonNull(field, read)` reads a field an upsert may leave out but never send as `null`
+  (`null` when absent, `value.invalid` when `null`), e.g. `hideDone` and `keepBoughtInPlace`.
 - `SyncLock`: the lock the push takes; `family.FamilyLock` implements it, so `sync` doesn't depend
   on `family`.
 - `SyncableWriteStarted`: the event the lock publishes inside every transaction that writes a

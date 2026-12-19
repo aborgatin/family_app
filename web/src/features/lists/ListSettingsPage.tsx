@@ -149,7 +149,7 @@ function MuteSection({ list }: { list: List }) {
 }
 
 /** The switch row's `name`. */
-const MOVE_BOUGHT_ROW = 'moveBought';
+const KEEP_BOUGHT_ROW = 'keepBoughtInPlace';
 
 /**
  * A Shopping list's «Категории» group: the row to the Categories screen and, under it,
@@ -165,8 +165,8 @@ function CategoriesSection({
 }) {
   const { t } = useTranslation();
   const { id } = list;
-  const moveBought = useAutoSaveChoice<boolean>({
-    name: MOVE_BOUGHT_ROW,
+  const keepBoughtSwitch = useAutoSaveChoice<boolean>({
+    name: KEEP_BOUGHT_ROW,
     saved: list.keepBoughtInPlace !== true,
     save: useCallback(
       async (value: boolean) => {
@@ -178,10 +178,13 @@ function CategoriesSection({
   });
   return (
     <GroupedSection
-      messages={[...autoSaveMessages([moveBought.failure]), { text: t('lists.moveBought.about') }]}
+      messages={[
+        ...autoSaveMessages([keepBoughtSwitch.failure]),
+        { text: t('lists.keepBoughtInPlace.about') },
+      ]}
     >
       <ListRow title={t('lists.categories')} to={listCategoriesPath(id)} />
-      <SwitchRow label={t('lists.moveBought.switch')} {...moveBought.control} />
+      <SwitchRow label={t('lists.keepBoughtInPlace.switch')} {...keepBoughtSwitch.control} />
     </GroupedSection>
   );
 }
