@@ -79,6 +79,11 @@ class ListService implements SyncableTable {
    * own clock, the way it sets an Item's {@code doneAt}, so the moment never comes from a device.
    * The press that set it, pushed again, changes nothing (S3). Either Member may hide a Shared
    * List.
+   *
+   * <p>Keep bought in place (ticket #147): an upsert may carry {@code keepBoughtInPlace}, a boolean
+   * ({@code validation.failed} otherwise) kept as it is when absent. Only a Shopping list may have
+   * it {@code true} ({@code list.keep_bought_not_shopping}). Any Member who sees the List may
+   * change it.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -106,6 +111,7 @@ class ListService implements SyncableTable {
       throw new ApiException(HttpStatus.BAD_REQUEST, "list.wish_shared_only");
     }
     UUID hideDonePress = hideDone(operation, details);
+    Boolean keepBoughtInPlace = keepBoughtInPlace(operation, details);
     UUID childId = childId(operation, existing);
     if (childId != null && !childListAllowed(childId, details, existing.isEmpty())) {
       // The Child was deleted meanwhile, and their Child lists with them: delete wins.
@@ -124,6 +130,9 @@ class ListService implements SyncableTable {
                 () ->
                     new ListEntity(
                         operation.id(), operation.memberId(), childId, clock.instant(), details));
+    if (keepBoughtInPlace != null) {
+      list.keepBoughtInPlace(keepBoughtInPlace);
+    }
     if (hideDonePress != null) {
       list.hideDone(hideDonePress, clock.instant());
     }
@@ -164,6 +173,29 @@ class ListService implements SyncableTable {
           Map.of("listId", operation.id().toString()));
     }
     return press;
+  }
+
+  /**
+   * Keep bought in place as the upsert sets it, or {@code null} when it does not carry it: only
+   * ever a boolean ({@code validation.failed} otherwise), and {@code true} only on a Shopping list
+   * ({@code list.keep_bought_not_shopping}).
+   */
+  @Nullable
+  private static Boolean keepBoughtInPlace(Operation operation, ListDetails details) {
+    if (!operation.has("keepBoughtInPlace")) {
+      return null;
+    }
+    Boolean keep = operation.bool("keepBoughtInPlace");
+    if (keep == null) {
+      new FieldErrors().add("keepBoughtInPlace", FieldErrors.VALUE_INVALID).throwIfAny();
+    }
+    if (Boolean.TRUE.equals(keep) && details.kind() != ListKind.SHOPPING) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "list.keep_bought_not_shopping",
+          Map.of("listId", operation.id().toString()));
+    }
+    return keep;
   }
 
   /**
@@ -282,6 +314,7 @@ class ListService implements SyncableTable {
           fields.put("childId", Objects.toString(list.childId(), null));
           fields.put("createdAt", list.createdAt().toString());
           fields.put("doneHiddenAt", Objects.toString(list.doneHiddenAt(), null));
+          fields.put("keepBoughtInPlace", list.keepBoughtInPlace());
         });
   }
 }

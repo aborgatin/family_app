@@ -38,7 +38,8 @@ interface ListSettingsPageProps {
  * «Настройки списка» (`/lists/:id/settings`), back to the List: «Название» for either Member,
  * Visibility («Личный» / «Общий») only for the Owner and never for a Wish list or a Child list
  * (the server enforces all three), «Без уведомлений» on a Shared list (Child lists included; Mute,
- * the Member's own, through `useMute`), and «Удалить список», only for the Owner (the server enforces
+ * the Member's own, through `useMute`), a Shopping list's «Категории» with «Переносить купленное
+ * вниз» (Keep bought in place), and «Удалить список», only for the Owner (the server enforces
  * it), which asks first and then goes back to Home, or to the Child page for a Child list
  * (`useListHome`). A List that disappears while open says so. Data only through `useLists()`.
  */
@@ -59,9 +60,7 @@ export function ListSettingsPage({ homePath }: ListSettingsPageProps) {
         <ListDetailsSection key={list.id} list={list} owned={owned} save={save} />
         {list.visibility === 'SHARED' && <MuteSection key={`mute-${list.id}`} list={list} />}
         {list.kind === 'SHOPPING' && (
-          <GroupedSection>
-            <ListRow title={t('lists.categories')} to={listCategoriesPath(list.id)} />
-          </GroupedSection>
+          <CategoriesSection key={`categories-${list.id}`} list={list} save={save} />
         )}
         {owned && <DeleteListSection list={list} remove={remove} homePath={homePath} />}
       </Sections>
@@ -145,6 +144,44 @@ function MuteSection({ list }: { list: List }) {
         value={muted}
         onChange={(value) => void setMuted(value)}
       />
+    </GroupedSection>
+  );
+}
+
+/** The switch row's `name`. */
+const MOVE_BOUGHT_ROW = 'moveBought';
+
+/**
+ * A Shopping list's «Категории» group: the row to the Categories screen and, under it,
+ * «Переносить купленное вниз», the negation of the List's Keep bought in place, auto-saved
+ * through the List upsert (offline too, through the Outbox). The footer says when to turn it off.
+ */
+function CategoriesSection({
+  list,
+  save,
+}: {
+  list: List;
+  save: (id: string, fields: Partial<ListDetails>) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const { id } = list;
+  const moveBought = useAutoSaveChoice<boolean>({
+    name: MOVE_BOUGHT_ROW,
+    saved: list.keepBoughtInPlace !== true,
+    save: useCallback(
+      async (value: boolean) => {
+        await save(id, { keepBoughtInPlace: !value });
+        return value;
+      },
+      [id, save],
+    ),
+  });
+  return (
+    <GroupedSection
+      messages={[...autoSaveMessages([moveBought.failure]), { text: t('lists.moveBought.about') }]}
+    >
+      <ListRow title={t('lists.categories')} to={listCategoriesPath(id)} />
+      <SwitchRow label={t('lists.moveBought.switch')} {...moveBought.control} />
     </GroupedSection>
   );
 }

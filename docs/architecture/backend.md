@@ -321,8 +321,14 @@ a create leaves it out) → `ListDetails`; `ListService`, the `list`
   and the press's id; a `doneHiddenAt` the push carries is ignored. The press that set the
   moment, pushed again, changes nothing, not even the Version (S3). Either Member may do it on a
   Shared List. `done_hidden_press` is never pulled.
+- Keep bought in place (#147; `list.keep_bought_in_place`, not null, default `false`, `V24`): an
+  upsert may carry `keepBoughtInPlace`, only ever a boolean (`null` or anything else is
+  `validation.failed`, `value.invalid`), kept as it is when absent; `true` only on a Shopping list
+  (409 `list.keep_bought_not_shopping`, `params.listId`, the pattern of
+  `category.list_not_shopping`). Any Member who sees the List may change it; no event is published.
 - `changesSince`: `name`, `kind`, `visibility`, `unnamedCategoryPosition`, `ownerId`, `childId`
-  (`null` for an ordinary List), `createdAt`, `doneHiddenAt` (`null` until hidden); a tombstone for a deleted List and for another Member's Private List
+  (`null` for an ordinary List), `createdAt`, `doneHiddenAt` (`null` until hidden),
+  `keepBoughtInPlace`; a tombstone for a deleted List and for another Member's Private List
   (`ListEntity.visibleTo(memberId)`).
 
 **Public API** (spec #104 "Events from lists", #109), for `notifications`:
@@ -814,7 +820,8 @@ upsert changing an existing Child field's `valueType`) and for Lists `list.not_f
 (`params.listId`; also for an Item or Category of such a List, or in an unknown one),
 `list.kind_immutable`, `list.wish_shared_only`, `list.owner_only`, for Child lists
 `list.child_not_shopping`, `list.child_shared_only`, `list.child_immutable` and
-`list.child_not_found` (`params.childId`), for Categories
+`list.child_not_found` (`params.childId`), `list.keep_bought_not_shopping` (`params.listId`:
+`keepBoughtInPlace: true` on a Todo or Wish list), for Categories
 `category.list_not_shopping` (`params.listId`), and for Items `item.category_not_found`
 (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field (a Due date, a Repeat or an Assignee) on an Item of a Shopping
 or Wish list; its client message names no field), `item.due_time_without_due_date` (a time of day without a Due date), `item.repeat_without_due_date` (a Repeat without a Due date), `item.assignee_on_private_list` (`params.listId`: an Assignee on an Item of a Private list) and
@@ -937,6 +944,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V21__illness.sql`              | `illness` (syncable; person: `member_id` → `member` or `child_id` → `child`, exactly one; `kind`, `name`, `description`, `ended`, `position`, `created_at`; indexed by Child) and `illness_event` (syncable; → `illness`; `kind`, `date`, `time`, `medicine_id`, `amount`, `temperature NUMERIC(3,1)`, `title`, `description`; indexed by Illness): Medical cards (#129) |
 | `V22__medicine.sql`             | `medicine` (syncable; `name`, unique ignoring case among rows not deleted: partial unique index on `lower(name)`), and the `illness_event.medicine_id` → `medicine` foreign key V21 left out: Medicines (#130) |
 | `V23__document.sql`             | `document` (syncable; person: `member_id` → `member` or `child_id` → `child`, exactly one; `illness_event_id` → `illness_event`, unique among rows not deleted (#134); `title`, `date`, `description`, `content_type`, `size`; indexed by Child): Documents (#133), their files in the file store |
+| `V24__list_keep_bought_in_place.sql` | `list.keep_bought_in_place` (not null, default `false`): Keep bought in place of a Shopping list (#147), checked in Java |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

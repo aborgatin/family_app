@@ -70,6 +70,13 @@ class ListEntity implements SyncedRecord {
    */
   @Nullable private UUID doneHiddenPress;
 
+  /**
+   * Keep bought in place (spec #145): a Shopping list's Done items stay in their Category instead
+   * of moving to «Куплено», for every Member. Only a Shopping list has it on; off for a new List.
+   */
+  @Column(nullable = false)
+  private boolean keepBoughtInPlace;
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -110,6 +117,11 @@ class ListEntity implements SyncedRecord {
     }
     this.doneHiddenPress = press;
     this.doneHiddenAt = now;
+  }
+
+  /** Turns Keep bought in place on or off; the caller checks that only a Shopping list has it. */
+  void keepBoughtInPlace(boolean keep) {
+    this.keepBoughtInPlace = keep;
   }
 
   /** Soft delete (S2): the row stays and its Version advances. */
@@ -168,6 +180,10 @@ class ListEntity implements SyncedRecord {
   @Nullable
   Instant doneHiddenAt() {
     return doneHiddenAt;
+  }
+
+  boolean keepBoughtInPlace() {
+    return keepBoughtInPlace;
   }
 
   @Override

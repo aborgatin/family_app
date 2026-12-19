@@ -437,7 +437,7 @@ reaches it, Space flips it, a tap anywhere on the row flips it. Touch: the iOS 5
 44px row. Fine pointer: a smaller 38×22 track. Its `name` links it to footer messages like an
 `InputRow`. Auto-saved with `useAutoSaveChoice()` (spread `control`): a flip saves at once, `busy`
 shows the `Spinner` before the switch, and a failed save flips it back. Settings «Уведомления» is
-the first.
+the first; a Shopping list's «Переносить купленное вниз» (#147) is another.
 
 ### SelectRow
 

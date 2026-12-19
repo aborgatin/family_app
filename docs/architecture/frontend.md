@@ -144,28 +144,28 @@ web/src/
 (`features/auth/AuthGuard.tsx`), which sits inside the layout route `AppShell` (`@/shared/ui`), the
 frame around every screen and the place a sidebar goes later.
 
-| Path                     | Screen              | Reachable                      |
-| ------------------------ | ------------------- | ------------------------------ |
-| `/setup`                 | `SetupPage`         | only while `bootstrapRequired` |
-| `/login`                 | `LoginPage`         | logged out                     |
-| `/invite/:token`         | `InvitePage`        | always (public)                |
-| `/reset-password/:token` | `ResetPasswordPage` | always (public)                |
-| `/`                      | `HomePage`          | logged in                      |
-| `/lists/:id`             | `ListPage`          | logged in                      |
-| `/lists/:id/settings`    | `ListSettingsPage`  | logged in                      |
-| `/lists/:id/categories`  | `CategoriesPage`    | logged in                      |
-| `/lists/:id/items/:itemId` | `ItemPage`        | logged in                      |
-| `/lists/:id/done-earlier` | `DoneEarlierPage`  | logged in                      |
-| `/settings`              | `SettingsPage`      | logged in                      |
-| `/settings/password`     | `PasswordPage`      | logged in                      |
-| `/settings/children/:id` | `ChildSettingsPage` | logged in                      |
-| `/children/:id`          | `ChildPage`         | logged in                      |
-| `/medical`               | `MedicalCardPage` (the Member's own) | logged in     |
-| `/children/:id/medical`  | `MedicalCardPage` (the Child's) | logged in          |
-| `/medical/illnesses/:illnessId` | `IllnessPage` | logged in                    |
-| `/children/:id/medical/illnesses/:illnessId` | `IllnessPage` | logged in       |
-| `/medical/documents`, `/children/:id/medical/documents` | `DocumentsPage` | logged in |
-| `/medical/documents/:documentId`, `/children/:id/medical/documents/:documentId` | `DocumentPage` (the file full screen) | logged in |
+| Path                                                                            | Screen                                | Reachable                      |
+| ------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------ |
+| `/setup`                                                                        | `SetupPage`                           | only while `bootstrapRequired` |
+| `/login`                                                                        | `LoginPage`                           | logged out                     |
+| `/invite/:token`                                                                | `InvitePage`                          | always (public)                |
+| `/reset-password/:token`                                                        | `ResetPasswordPage`                   | always (public)                |
+| `/`                                                                             | `HomePage`                            | logged in                      |
+| `/lists/:id`                                                                    | `ListPage`                            | logged in                      |
+| `/lists/:id/settings`                                                           | `ListSettingsPage`                    | logged in                      |
+| `/lists/:id/categories`                                                         | `CategoriesPage`                      | logged in                      |
+| `/lists/:id/items/:itemId`                                                      | `ItemPage`                            | logged in                      |
+| `/lists/:id/done-earlier`                                                       | `DoneEarlierPage`                     | logged in                      |
+| `/settings`                                                                     | `SettingsPage`                        | logged in                      |
+| `/settings/password`                                                            | `PasswordPage`                        | logged in                      |
+| `/settings/children/:id`                                                        | `ChildSettingsPage`                   | logged in                      |
+| `/children/:id`                                                                 | `ChildPage`                           | logged in                      |
+| `/medical`                                                                      | `MedicalCardPage` (the Member's own)  | logged in                      |
+| `/children/:id/medical`                                                         | `MedicalCardPage` (the Child's)       | logged in                      |
+| `/medical/illnesses/:illnessId`                                                 | `IllnessPage`                         | logged in                      |
+| `/children/:id/medical/illnesses/:illnessId`                                    | `IllnessPage`                         | logged in                      |
+| `/medical/documents`, `/children/:id/medical/documents`                         | `DocumentsPage`                       | logged in                      |
+| `/medical/documents/:documentId`, `/children/:id/medical/documents/:documentId` | `DocumentPage` (the file full screen) | logged in                      |
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -313,7 +313,8 @@ code that touches IndexedDB or the sync API:
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
     `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
     `item.assignee_on_private_list`,
-    `item.assignee_not_found`, `list.hide_done_not_todo`, `mute.private_list`, `medical.not_found`,
+    `item.assignee_not_found`, `list.hide_done_not_todo`, `list.keep_bought_not_shopping`,
+    `mute.private_list`, `medical.not_found`,
     `medicine.duplicate`, `illness.condition_takes_notes_only` map to
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
@@ -347,7 +348,7 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   only fields that differ from the local row are sent, so a change the other Member made meanwhile
   stays. `newChildId()` uses `crypto.randomUUID()`; the sheet gets its id once when it opens.
 - `useChildFields()` → `{load, add(id, name, valueType), rename(field, name),
-  move(field, to), remove(field)}` on the local store and the Outbox (`useSyncedRows`), like
+move(field, to), remove(field)}` on the local store and the Outbox (`useSyncedRows`), like
   `useChildren()`: every write resolves at once, offline too, and sends only what it changes
   (`rename` the name, `move` the position, `add` all three fields). `newChildFieldId()` makes the
   id once when the «Новое поле» sheet opens. `move` takes the field's index after the move;
@@ -386,8 +387,13 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   `KIND_TEXTS[kind].muteAbout`). It reads and writes through `useMute(listId)` (`useRows('mute')`,
   `upsertRow` / `deleteRow`), so it switches at once, offline too: on creates a Mute (`listId`,
   a new `crypto.randomUUID()`), off deletes every Mute of the List (two devices Muting offline
-  make two). The pull brings only the Member's own Mutes. Then on a Shopping list a «Категории» row
-  opening `CategoriesPage` (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page`
+  make two). The pull brings only the Member's own Mutes. Then on a Shopping list `CategoriesSection`:
+  a `GroupedSection` with a «Категории» row and under it the `SwitchRow` «Переносить купленное
+  вниз» (#147), the negation of the List's `keepBoughtInPlace` (on when it is `false` or absent),
+  auto-saved with `useAutoSaveChoice()` through `useLists().save(id, {keepBoughtInPlace})`, so a
+  flip is one List upsert, offline too; the footer reads «Выключите, чтобы купленное оставалось в
+  своей категории — например, в списке подарков.» Todo and Wish lists have neither. The
+  «Категории» row opens `CategoriesPage` (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page`
   «Категории» back to the settings, one `GroupedSection` with `edit` whose `SortableList` has the
   Categories and the Unnamed category («Без категории», `muted`, no `confirm`: it can only be
   moved) in `categoryOrder()`, each Category renamed in place (auto-saved, «Категория „…“») and
@@ -424,7 +430,7 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   Settings show no Visibility for a Child list (always Shared; the server enforces it). A missing
   List still goes back to Home (the row that knew its Child is gone).
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
-  undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
+undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the
   largest position of its Categories and its Unnamed category (`list.unnamedCategoryPosition`, 0
   when absent), so it goes last; `newCategoryId()` makes its id once its title starts being
@@ -446,8 +452,8 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   lower-cased, newest `lastUsedAt` first (fraction padded as for `createdAt`), ties by name. Only a
   Shopping list's screen uses it.
 - `useItems(list)` → `{items, doneItems, earlierDoneItems, add(text, categoryId?), rename(item, text),
-  describe(item, description), move(item, categoryId), setDueDate(item, day | null),
-  setDueTime(item, time | null), setRepeat(item, repeat | null), setAssignee(item, memberId | null), setDone(item, done), remove(item)}` on the local store, like `useLists()`: `items` / `doneItems` are
+describe(item, description), move(item, categoryId), setDueDate(item, day | null),
+setDueTime(item, time | null), setRepeat(item, repeat | null), setAssignee(item, memberId | null), setDone(item, done), remove(item)}` on the local store, like `useLists()`: `items` / `doneItems` are
   `undefined` until the first local read. `items` are the List's open Items in the order added:
   by the server's `createdAt`, ties by id; an Item not pulled back yet has no `createdAt` and goes
   after them, ordered by its id, which `newItemId()` makes time-ordered (UUID v7); an Item ticked
@@ -519,7 +525,7 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   (#85): «15 нояб. · Даша» (`lists.assignee.afterDueDate`, a part of its own, never red), or the
   name alone when there is no Due date; the name is the Member's `displayName` from
   `useFamilyMembers()`, read once per section and passed to the rows (`assigneeOf(list, item,
-  members)` in `assignees.ts`, which the Item screen uses too). It shows on a Shared list only: on a List just made Private the Items may still hold an `assigneeId` until the server's
+members)` in `assignees.ts`, which the Item screen uses too). It shows on a Shared list only: on a List just made Private the Items may still hold an `assigneeId` until the server's
   copies arrive, and the row leaves it out at once. Between the two, an open Item with a Repeat (#86)
   has the mark ↻ (a Done one, ticked here and not pulled back yet, may still hold its Repeat until
   the server hands it on, #87; the row leaves the mark out) (`lists.repeat.mark`, a part of its own, never red), shown only with a Due date:
@@ -617,7 +623,7 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   the only data access of `LogoutSection` (Outbox flush, logout request, pending logout, wipe;
   see "Local store and sync").
 - REST-backed `load` (`Load<T>`) is `{status: 'loading'} | {status: 'failed', error} |
-  {status: 'ready', value}`; a local-store `load` (`LocalLoad<T>`) has no `failed`.
+{status: 'ready', value}`; a local-store `load` (`LocalLoad<T>`) has no `failed`.
 
 The load / failed / retry part of REST-backed data is shared: `useLoad(fetch, key?)` from
 `@/shared/load` returns `{load, retry, update}`. It fetches on mount and when `key` changes, drops
@@ -955,10 +961,10 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   change it. The new Illness's name is «Болезнь » + the event's
   date as «2 декабря 2026» (`medical.newIllnessName`, `longDay` from `@/shared/dates`).
 - **Data**: `useMedicalCard(person)` → `{all, conditions, illnesses, ended, addIllness(id, name),
-  addCondition(id, name), moveCondition(condition, to), end(illness), resume(illness),
-  eventsOf(illnessId), lastAmountOf(medicineId),
-  saveTemperature(place, details), saveDose(…), saveNoteEvent(…), rename(illness, name),
-  describe(illness, description), removeIllness(illness), removeEvent(event)}` on
+addCondition(id, name), moveCondition(condition, to), end(illness), resume(illness),
+eventsOf(illnessId), lastAmountOf(medicineId),
+saveTemperature(place, details), saveDose(…), saveNoteEvent(…), rename(illness, name),
+describe(illness, description), removeIllness(illness), removeEvent(event)}` on
   `useRows('illness')` and `useRows('illness_event')`; `all` (every row on the card),
   `conditions`, `illnesses` and `ended` (the sections) are `undefined` until both are read. `addIllness` writes an
   empty ILLNESS (its kind, like every row's, never changes later). A
@@ -969,7 +975,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   (`memberId` or `childId`, `kind`, `name`) and the event in one Outbox batch (`upsertRows`); a
   dose of `{newMedicineName}` (a `MedicineChoice`) puts the Medicine first in that batch. They
   resolve at once, offline too, with the id of the event's Illness (a new one's too). `useMedicines()` → `{load (not deleted, by name), all, nameOf(id),
-  add, rename, remove}` on `useSyncedRows('medicine')`; `add` and `rename` reject with
+add, rename, remove}` on `useSyncedRows('medicine')`; `add` and `rename` reject with
   `ApiError` `medicine.duplicate` for a name the list has (ignoring case), writing nothing.
 - **Documents** (#133): the card's row «Документы (n)» (its own `GroupedSection`, after
   «Болезни») opens `DocumentsPage` (`…/medical/documents`, «Документы», back «Медкарта»): the
@@ -989,7 +995,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   (`medical.documentOfIllness`, `useMedicalCard().illnessOfEvent`).
   `DocumentPage` (`…/documents/:documentId`) shows the file in a `FileViewer`: a photo fitted
   full screen; a PDF behind «Открыть PDF», which opens its object URL with `window.open(url,
-  '_blank')` in a window of its own. Why not embedded: Safari on an iPhone (and a Home Screen app)
+'_blank')` in a window of its own. Why not embedded: Safari on an iPhone (and a Home Screen app)
   renders a PDF in an `iframe`, `object` or `embed` as its first page only, while a window of its
   own gets the full viewer (every page, zoom, share). The URL is a `blob:` of the decrypted
   download or the cached copy, so it opens offline too, and the tap is a real gesture, so no popup
@@ -998,7 +1004,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   server lost: «Файл недоступен» (`document.file_missing`); an unknown Document: «Такого
   документа нет: возможно, его удалили.».
 - **Documents data**: `useDocuments(person)` → `{documents, add(id, file, details), save(document,
-  details), remove(document)}` on `useRows('document')`. `add` uploads (`documentsApi.uploadDocument`,
+details), remove(document)}` on `useRows('document')`. `add` uploads (`documentsApi.uploadDocument`,
   `FormData` with `memberId` or `childId`) and then `requestSync()`: the row arrives with the pull,
   never written locally first; it rejects offline. `save` is `upsertRow` (only changed fields
   go), `remove` `deleteRow` and `forgetFile`. While it is mounted (the Documents and Document
@@ -1037,7 +1043,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   at once (`removeOfEvents`, through the Outbox, files forgotten), so they are gone offline too;
   the server does the same in the same operation. «Перенести в…» needs nothing more: a Document
   names its event, which moves. `useEventDocuments(person)` → `{of(eventId), ofEvents(events)
-  (newest first), attach(id, eventId, file, date), removeOfEvents(events)}`. `useDocumentCount`,
+(newest first), attach(id, eventId, file, date), removeOfEvents(events)}`. `useDocumentCount`,
   `useDocuments` and `useEventDocuments` read the card's rows one way (`useDocumentRows`, over
   `useRows('document')`) and delete one way (`removeDocument`: `deleteRow`, then `forgetFile`);
   `uploadFailureMessages(error, fields)` is what both `DocumentSheet` and `EventSheet` show for a
@@ -1159,21 +1165,21 @@ a Vite native-config-loader warning).
 Shared test helpers (in `src/test/`): reach for these before writing a helper of your own; a
 helper a second test file needs moves here.
 
-| Helper | Use it when |
-| --- | --- |
-| `renderApp(path, { offline })` (`@/test/renderApp`) | any screen test: mounts the whole app at `path`; render twice for an app restart |
-| `syncServer` (`@/test/syncServer`) | any synced data: `seed` rows, `change` as the other Member, read `row`/`pushes`, `goOffline`, `holdPulls` |
-| `server` (`@/test/server`) | a non-sync endpoint: `server.use(http.get(…))` for that test |
-| `network` (`@/test/network`) | a real loss of signal: every request fails, whatever handler would answer |
-| `FakeEventSource` (`@/test/eventSource`) | live updates: `latest().emit('changed', …)`, a dropped connection |
-| `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`) | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
-| `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
-| `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
-| `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
-| `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
-| `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
-| `readMultipart(request)` (`@/test/multipart`) | an MSW handler reading a `multipart/form-data` upload; `network.ts` encodes a `FormData` body as a browser does (jsdom's `FormData` is not Node's) |
-| `dayParts`, `localDay` (`@/shared/dates`, app code) | a `YYYY-MM-DD` day in a test or in code: lint rejects parsing one by hand elsewhere |
+| Helper                                                                                                                                       | Use it when                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renderApp(path, { offline })` (`@/test/renderApp`)                                                                                          | any screen test: mounts the whole app at `path`; render twice for an app restart                                                                                                                                                              |
+| `syncServer` (`@/test/syncServer`)                                                                                                           | any synced data: `seed` rows, `change` as the other Member, read `row`/`pushes`, `goOffline`, `holdPulls`                                                                                                                                     |
+| `server` (`@/test/server`)                                                                                                                   | a non-sync endpoint: `server.use(http.get(…))` for that test                                                                                                                                                                                  |
+| `network` (`@/test/network`)                                                                                                                 | a real loss of signal: every request fails, whatever handler would answer                                                                                                                                                                     |
+| `FakeEventSource` (`@/test/eventSource`)                                                                                                     | live updates: `latest().emit('changed', …)`, a dropped connection                                                                                                                                                                             |
+| `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`)                                                   | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
+| `upgradeStoreFrom(version, seed)` (`@/test/olderStore`)                                                                                      | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else)                                                                                 |
+| `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows                                                                                                                                         |
+| `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`)                                                  | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel                                                                                                            |
+| `documentRow`, `documentsServer()` (`@/test/medical`)                                                                                        | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)`                                        |
+| `fakeCaches` (`@/test/cacheStorage`)                                                                                                         | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)`                                                                                                                                |
+| `readMultipart(request)` (`@/test/multipart`)                                                                                                | an MSW handler reading a `multipart/form-data` upload; `network.ts` encodes a `FormData` body as a browser does (jsdom's `FormData` is not Node's)                                                                                            |
+| `dayParts`, `localDay` (`@/shared/dates`, app code)                                                                                          | a `YYYY-MM-DD` day in a test or in code: lint rejects parsing one by hand elsewhere                                                                                                                                                           |
 
 Run one file with `../scripts/with-toolchain.sh npx vitest run <file>` from `web/`; a test that
 fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
