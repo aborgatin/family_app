@@ -313,7 +313,8 @@ code that touches IndexedDB or the sync API:
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
     `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
     `item.assignee_on_private_list`,
-    `item.assignee_not_found`, `list.hide_done_not_todo`, `mute.private_list`, `medical.not_found`,
+    `item.assignee_not_found`, `list.hide_done_not_todo`, `list.keep_bought_not_shopping`,
+    `mute.private_list`, `medical.not_found`,
     `medicine.duplicate`, `illness.condition_takes_notes_only` map to
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
@@ -386,8 +387,13 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   `KIND_TEXTS[kind].muteAbout`). It reads and writes through `useMute(listId)` (`useRows('mute')`,
   `upsertRow` / `deleteRow`), so it switches at once, offline too: on creates a Mute (`listId`,
   a new `crypto.randomUUID()`), off deletes every Mute of the List (two devices Muting offline
-  make two). The pull brings only the Member's own Mutes. Then on a Shopping list a «Категории» row
-  opening `CategoriesPage` (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page`
+  make two). The pull brings only the Member's own Mutes. Then on a Shopping list `CategoriesSection`:
+  a `GroupedSection` with a «Категории» row and under it the `SwitchRow` «Переносить купленное
+  вниз» (#147), the negation of the List's `keepBoughtInPlace` (on when it is `false` or absent),
+  auto-saved with `useAutoSaveChoice()` through `useLists().save(id, {keepBoughtInPlace})`, so a
+  flip is one List upsert, offline too; the footer reads «Выключите, чтобы купленное оставалось в
+  своей категории — например, в списке подарков.» Todo and Wish lists have neither. The
+  «Категории» row opens `CategoriesPage` (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page`
   «Категории» back to the settings, one `GroupedSection` with `edit` whose `SortableList` has the
   Categories and the Unnamed category («Без категории», `muted`, no `confirm`: it can only be
   moved) in `categoryOrder()`, each Category renamed in place (auto-saved, «Категория „…“») and
@@ -445,10 +451,11 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   (the start of the name, or after a space) that starts with the typed text, both trimmed and
   lower-cased, newest `lastUsedAt` first (fraction padded as for `createdAt`), ties by name. Only a
   Shopping list's screen uses it.
-- `useItems(list)` → `{items, doneItems, earlierDoneItems, add(text, categoryId?), rename(item, text),
+- `useItems(list)` → `{itemsInCategories, doneItems, earlierDoneItems, add(text, categoryId?), rename(item, text),
   describe(item, description), move(item, categoryId), setDueDate(item, day | null),
-  setDueTime(item, time | null), setRepeat(item, repeat | null), setAssignee(item, memberId | null), setDone(item, done), remove(item)}` on the local store, like `useLists()`: `items` / `doneItems` are
-  `undefined` until the first local read. `items` are the List's open Items in the order added:
+  setDueTime(item, time | null), setRepeat(item, repeat | null), setAssignee(item, memberId | null), setDone(item, done), remove(item)}` on the local store, like `useLists()`: `itemsInCategories` / `doneItems` are
+  `undefined` until the first local read. `itemsInCategories` are the Items shown in their Category
+  (or the open section of a Todo or Wish list): the List's open Items in the order added:
   by the server's `createdAt`, ties by id; an Item not pulled back yet has no `createdAt` and goes
   after them, ordered by its id, which `newItemId()` makes time-ordered (UUID v7); an Item ticked
   back on returns to its place by the same rule. **On a Todo list** (#84) the open Items with a
@@ -481,7 +488,7 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   looks among the List's Items for one with the same name, both trimmed and lower-cased (#75; an
   open one first, so there are never two open ones): an open one is left as it is and `add`
   resolves with it, writing nothing; with none open, the most recently created Done one (as
-  `items` orders them) is set open in the add field's Category
+  `itemsInCategories` orders them) is set open in the add field's Category
   in one upsert (`done: false`, `categoryId`, `null` for none, and the typed `description` only
   when one was typed; the Outbox sends only what changed), clearing `doneById` / `doneAt` locally like `setDone`, and the server touches its Item
   history. Todo and Wish lists may have two Items with one name. `rename` sends only `text`,
@@ -574,6 +581,23 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   lists get no suggestions. When `add` (Enter or a suggestion) resolves with an open Item of that
   name, `ItemsSection` highlights its row for 1.5 s (`EditableRow` `highlighted`: scrolled into
   view and tinted); the add field is emptied and keeps the focus as after any add.
+  **A Shopping list that keeps bought in place** (#148, `keepBoughtInPlace` true, set in
+  «Настройки списка», #147): `useItems()` puts its Done Items into `itemsInCategories` with the open ones, in
+  the same order added (created at, ties by id), and leaves `doneItems` and `earlierDoneItems`
+  empty, so there is no «Куплено» section and no «Очистить». Each section (a Category, the
+  untitled «Без категории», or «Товары» with no named Categories) shows them where they are: a
+  Done Item in place edits like an open one (#150), the same `ItemRow` with its `DoneToggle`
+  ticked and `muted` (dimmed, no strike-through): its name in place and «Описание» auto-saved,
+  the Category chip that moves it to another Category, where it shows in the order added, still
+  Done, and «Подробнее» for the Item screen. Its saves go through the Outbox and its failures to
+  the section's footer, as an open row's; it is deleted on its own the same ways. «Куплено» keeps
+  `DoneItemRow` (its text a link to the Item screen, no Description line or Category chip).
+  Ticking or unticking an Item changes only `done`, so it stays in place, offline too; a Category
+  whose Items are all Done still shows them. Re-adding a Done Item's name reopens it as
+  on any Shopping list: it keeps its created at, so in its own Category's field it reopens in
+  place, and another field moves it there. The choice is read from the List in the local store, so
+  the other Member's change, once pulled, switches the layout both ways; turned back off, every
+  Done Item is in «Куплено» again, with «Очистить».
   **The Item screen** (`ItemPage`, `/lists/:id/items/:itemId`, `listItemPath(listId, itemId)`,
   #83) is for an Item of every kind, back to its List (the back button shows the List's name),
   titled «Товар» / «Задача» / «Желание» (`KIND_TEXTS[kind].item`). It reads the List through
@@ -1166,9 +1190,12 @@ helper a second test file needs moves here.
 | `server` (`@/test/server`) | a non-sync endpoint: `server.use(http.get(…))` for that test |
 | `network` (`@/test/network`) | a real loss of signal: every request fails, whatever handler would answer |
 | `FakeEventSource` (`@/test/eventSource`) | live updates: `latest().emit('changed', …)`, a dropped connection |
+| `reconnect()` (`@/test/syncServer`) | the connection is back after `goOffline()`: the app notices (`online` event) and sends what is waiting |
+| `liveUpdates()` (`@/test/eventSource`) | the live-update connection the app made, opened, to `emit` on |
 | `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`) | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
+| `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |

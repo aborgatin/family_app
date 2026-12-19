@@ -165,6 +165,20 @@ class BatchesTest {
   }
 
   @Test
+  void keepingBoughtInPlaceIsAListChangeAndNotifiesNobody() throws Exception {
+    UUID gifts = UUID.randomUUID();
+    pushApplied(anna, list(gifts, "Подарки", "SHOPPING", "SHARED"));
+    pushApplied(anna, add(UUID.randomUUID(), gifts, "Шарф")); // a Notification names Items
+    later(Duration.ofMinutes(10));
+    gateway.reset();
+
+    pushApplied(boris, ListOperations.keepBoughtInPlace(gifts, true));
+    later(Duration.ofMinutes(10));
+
+    assertThat(gateway.pushes()).isEmpty();
+  }
+
+  @Test
   void aChildListCountsAsShared() throws Exception {
     UUID masha = UUID.randomUUID();
     UUID school = UUID.randomUUID();

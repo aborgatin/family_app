@@ -56,7 +56,7 @@ function ListItem({ list }: { list: List }) {
   const { itemId } = useParams();
   const navigate = useNavigate();
   const {
-    items,
+    itemsInCategories,
     doneItems,
     earlierDoneItems,
     rename,
@@ -70,11 +70,12 @@ function ListItem({ list }: { list: List }) {
   } = useItems(list);
   const texts = KIND_TEXTS[list.kind];
   const back = listPath(list.id);
-  const loading = items === undefined || doneItems === undefined || earlierDoneItems === undefined;
+  const loading =
+    itemsInCategories === undefined || doneItems === undefined || earlierDoneItems === undefined;
   // Open, Done, or (a Todo list's) Done before the last 7 days: every Item has its screen.
   const item = loading
     ? undefined
-    : [...items, ...doneItems, ...earlierDoneItems].find(({ id }) => id === itemId);
+    : [...itemsInCategories, ...doneItems, ...earlierDoneItems].find(({ id }) => id === itemId);
 
   return (
     <Page title={t(texts.item)} back={{ to: back, title: list.name }}>

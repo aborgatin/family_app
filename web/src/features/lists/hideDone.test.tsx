@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
-import { anna, boris, masha, sessionHandler } from '@/test/fixtures';
+import { liveUpdates } from '@/test/eventSource';
+import { anna, boris, itemRow, listRow, masha, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Hide done on a Todo list (spec #81, ticket #93): «Скрыть» in the «Выполнено» header moves every
 // Done item there to «Выполненные ранее», for both Members. The List keeps one moment, set by the
@@ -20,46 +20,21 @@ function daysAgo(days: number, hours = 12, minutes = 0) {
   return new Date(2026, 10, 10 - days, hours, minutes).toISOString();
 }
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    unnamedCategoryPosition: 0,
-    ownerId: anna.id,
-    childId: null as string | null,
-    createdAt: '2026-10-01T10:00:00Z',
-    doneHiddenAt: null as string | null,
-  };
-}
-
-const chores = list(1, 'Дела по дому', 'TODO');
+const chores = listRow(1, 'Дела по дому', 'TODO');
 
 /** What a press of «Скрыть» carries: its own id, so the server applies each press once (S3). */
 const PRESS_ID: unknown = expect.stringMatching(
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
 );
 
-/** An open Item row as the pull sends it. */
+/** The `n`th open Item. */
 function item(n: number, text: string, listId = chores.id) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    description: null,
-    done: false,
-    doneById: null as string | null,
-    doneAt: null as string | null,
-    creatorId: boris.id,
-    createdAt: `2026-10-01T09:00:${String(n).padStart(2, '0')}Z`,
-  };
+  return itemRow(n, listId, text);
 }
 
-/** An Item row as the pull sends it, marked Done by Boris at `doneAt`. */
+/** The `n`th Item, marked Done by Boris at `doneAt`. */
 function doneItem(n: number, text: string, doneAt: string, listId = chores.id) {
-  return { ...item(n, text, listId), done: true, doneById: boris.id, doneAt };
+  return itemRow(n, listId, text, { done: true, doneAt });
 }
 
 /** The text of each row of the section with this name, top to bottom. */
@@ -72,22 +47,6 @@ async function rowTexts(name: string) {
 async function hideButton() {
   const done = await screen.findByRole('region', { name: 'Выполнено' });
   return within(done).findByRole('button', { name: 'Скрыть' });
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
-}
-
-/** The live-update connection, open, once the app has made it. */
-async function liveUpdates() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  return sse;
 }
 
 beforeEach(() => {
@@ -246,7 +205,7 @@ describe('«Скрыть» on a Todo list', () => {
 
   it('is there for the Member who is not the Owner, on a Child’s Todo list', async () => {
     server.use(sessionHandler({ bootstrapRequired: false, member: boris }).handler);
-    const school = { ...list(2, 'Школа', 'TODO'), childId: masha.id };
+    const school = listRow(2, 'Школа', 'TODO', { childId: masha.id });
     syncServer.seed('child', [masha]);
     syncServer.seed('list', [school]);
     syncServer.seed('item', [doneItem(1, 'Купить тетради', daysAgo(1), school.id)]);
@@ -280,7 +239,7 @@ describe('«Скрыть» on a Todo list', () => {
     ['SHOPPING', 'Супермаркет', 'Куплено'],
     ['WISH', 'Подарки', 'Исполнено'],
   ] as const)('is not on a %s List', async (kind, name, header) => {
-    const other = list(3, name, kind);
+    const other = listRow(3, name, kind);
     syncServer.seed('list', [other]);
     syncServer.seed('item', [doneItem(1, 'Вчера', daysAgo(1), other.id)]);
 

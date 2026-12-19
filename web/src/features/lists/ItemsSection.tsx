@@ -49,14 +49,16 @@ interface ItemsSectionProps {
  * the open ones; a Shopping list's are headed by «Очистить». A Todo list's «Выполнено» has only
  * those done in the last 7 days and not hidden, is headed by «Скрыть» while it has any (which
  * hides them all), and, while there are older or hidden ones, ends with the row «Выполненные
- * ранее», which opens them (`DoneEarlierPage`). All data access goes through
+ * ранее», which opens them (`DoneEarlierPage`). A Shopping list that keeps bought in place has no
+ * Done section: its Done Items stay ticked and dimmed among the open ones, in their Category in
+ * the order added (`useItems()` gives them with the open ones). All data access goes through
  * `useItems()` and `useCategories()` (the local store + Outbox).
  */
 export function ItemsSection({ list }: ItemsSectionProps) {
   const { t } = useTranslation();
   const texts = KIND_TEXTS[list.kind];
   const {
-    items,
+    itemsInCategories,
     doneItems,
     earlierDoneItems,
     add: addItem,
@@ -93,12 +95,12 @@ export function ItemsSection({ list }: ItemsSectionProps) {
   return (
     <>
       {list.kind === 'SHOPPING' ? (
-        <ShoppingItems {...rowProps} items={items} add={add} />
+        <ShoppingItems {...rowProps} items={itemsInCategories} add={add} />
       ) : (
         <OpenItems
           {...rowProps}
           header={t(texts.items)}
-          items={items}
+          items={itemsInCategories}
           showEmpty
           onAdd={(text, description) => {
             add(text, undefined, description);
@@ -270,7 +272,10 @@ interface OpenItemsProps extends ItemRowContext {
   categories?: readonly Category[];
 }
 
-/** One section of open Items, ending with the field that adds one. */
+/**
+ * One section of open Items, ending with the field that adds one; on a Shopping list that keeps
+ * bought in place, with its Done Items among them, edited the same way, ticked and dimmed.
+ */
 function OpenItems({
   header,
   label,
@@ -332,17 +337,17 @@ function OpenItems({
           item={item}
           list={list}
           members={members}
-          rename={rename}
-          describe={describe}
-          categories={categories}
-          move={move}
           setDone={setDone}
-          highlighted={highlighted === item.id}
-          onFailure={failures.report}
           busy={editable.deleting === item.id}
           onDelete={() => {
             void editable.remove(item.id, shown.length === 1, () => remove(item));
           }}
+          rename={rename}
+          describe={describe}
+          categories={categories}
+          move={move}
+          highlighted={highlighted === item.id}
+          onFailure={failures.report}
         />
       ))}
     </GroupedSection>
@@ -383,7 +388,6 @@ export function DoneItems({
 }: DoneItemsProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
-  const texts = KIND_TEXTS[list.kind];
   const editable = useEditableList();
   const [clearing, setClearing] = useState(false);
   const members = useFamilyMembers();
@@ -408,23 +412,13 @@ export function DoneItems({
         messages={[lines.failure(editable.error), ...messages]}
       >
         {items.map((item) => (
-          <EditableRow
+          <DoneItemRow
             key={item.id}
-            title={item.text}
-            textTo={listItemPath(list.id, item.id)}
-            muted
-            caption={itemCaption(list, item, members, t)}
-            leading={
-              <DoneToggle
-                label={t(texts.doneToggle, { text: item.text })}
-                done
-                onChange={(done) => {
-                  void setDone(item, done);
-                }}
-              />
-            }
+            item={item}
+            list={list}
+            members={members}
+            setDone={setDone}
             busy={editable.deleting === item.id}
-            confirm={{ title: t('lists.confirmDeleteItem', { text: item.text }) }}
             onDelete={() => {
               void editable.remove(item.id, items.length === 1, () => remove(item));
             }}
@@ -449,6 +443,44 @@ export function DoneItems({
   );
 }
 
+interface DoneItemRowProps {
+  item: Item;
+  list: List;
+  /** The Family's Members, for the Assignee's name on a todo item's row line. */
+  members: ReadonlyMap<string, FamilyMember> | undefined;
+  setDone: (item: Item, done: boolean) => Promise<void>;
+  busy: boolean;
+  onDelete: () => void;
+}
+
+/**
+ * A Done Item's row in a Done section: ticked, its text dimmed and a link to the Item screen;
+ * unticking puts it back among the open ones.
+ */
+function DoneItemRow({ item, list, members, setDone, busy, onDelete }: DoneItemRowProps) {
+  const { t } = useTranslation();
+  return (
+    <EditableRow
+      title={item.text}
+      textTo={listItemPath(list.id, item.id)}
+      muted
+      caption={itemCaption(list, item, members, t)}
+      leading={
+        <DoneToggle
+          label={t(KIND_TEXTS[list.kind].doneToggle, { text: item.text })}
+          done
+          onChange={(done) => {
+            void setDone(item, done);
+          }}
+        />
+      }
+      busy={busy}
+      confirm={{ title: t('lists.confirmDeleteItem', { text: item.text }) }}
+      onDelete={onDelete}
+    />
+  );
+}
+
 interface ItemRowProps {
   item: Item;
   list: List;
@@ -468,6 +500,11 @@ interface ItemRowProps {
   onDelete: () => void;
 }
 
+/**
+ * An Item's row among the open ones: its text and «Описание» edited in place and auto-saved, the
+ * Category chip, «Подробнее». A Done one (a Shopping list that keeps bought in place) is the same,
+ * ticked and dimmed.
+ */
 function ItemRow({
   item,
   list,
@@ -501,12 +538,13 @@ function ItemRow({
       leading={
         <DoneToggle
           label={t(KIND_TEXTS[list.kind].doneToggle, { text: item.text })}
-          done={false}
+          done={item.done}
           onChange={(done) => {
             void setDone(item, done);
           }}
         />
       }
+      muted={item.done}
       busy={busy}
       highlighted={highlighted}
       input={{ ...text.input, label: t(KIND_TEXTS[list.kind].itemText, { text: item.text }) }}

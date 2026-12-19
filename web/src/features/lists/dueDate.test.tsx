@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, masha, sessionHandler } from '@/test/fixtures';
+import { anna, itemRow, listRow, masha, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // A todo item's Due date (spec #81, ticket #84): a day, optionally with a time of day, set on the
@@ -14,23 +14,11 @@ import { upgradeStoreFrom } from '@/test/olderStore';
 /** The device's clock: the afternoon of Tuesday 10 November 2026, local time. */
 const NOW = new Date(2026, 10, 10, 15, 30);
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    ownerId: anna.id,
-    createdAt: '2026-10-01T10:00:00Z',
-  };
-}
+const chores = listRow(1, 'Дела по дому', 'TODO');
+const groceries = listRow(2, 'Супермаркет', 'SHOPPING');
+const gifts = listRow(3, 'Подарки', 'WISH');
 
-const chores = list(1, 'Дела по дому', 'TODO');
-const groceries = list(2, 'Супермаркет', 'SHOPPING');
-const gifts = list(3, 'Подарки', 'WISH');
-
-/** An open Item row as the pull sends it, the `n`th added, with this Due date (none: no date). */
+/** The `n`th open Item, with this Due date and time. */
 function item(
   n: number,
   text: string,
@@ -38,19 +26,7 @@ function item(
   dueTime: string | null = null,
   listId = chores.id,
 ) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    description: null as string | null,
-    dueDate,
-    dueTime,
-    done: false,
-    doneById: null as string | null,
-    doneAt: null as string | null,
-    creatorId: boris.id,
-    createdAt: `2026-10-01T09:00:${String(n).padStart(2, '0')}Z`,
-  };
+  return itemRow(n, listId, text, { dueDate, dueTime });
 }
 
 /** `row`, marked Done by Анна today. */
@@ -74,12 +50,6 @@ async function enabledTime() {
     expect(time).toBeEnabled();
   });
   return time;
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {
@@ -244,7 +214,7 @@ describe('«Срок» and «Время» on the Item screen of a todo item', ()
   });
 
   it('works the same on a Child’s Todo list, whose row shows the Due date too', async () => {
-    const school = { ...list(4, 'Школа', 'TODO'), childId: masha.id };
+    const school = listRow(4, 'Школа', 'TODO', { childId: masha.id });
     const homework = item(1, 'Сделать поделку', null, null, school.id);
     syncServer.seed('child', [masha]);
     syncServer.seed('list', [school]);

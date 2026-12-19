@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, sessionHandler } from '@/test/fixtures';
+import { anna, listRow, sessionHandler } from '@/test/fixtures';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -13,25 +13,8 @@ import { syncServer } from '@/test/syncServer';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** A List row as the pull sends it. */
-function list(
-  n: number,
-  name: string,
-  kind: 'SHOPPING' | 'TODO' | 'WISH',
-  visibility: 'PRIVATE' | 'SHARED' = 'SHARED',
-) {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility,
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
-
-const groceries = list(1, 'Супермаркет', 'SHOPPING');
-const chores = list(2, 'Дом', 'TODO');
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
+const chores = listRow(2, 'Дом', 'TODO');
 
 /** A Mute row as the pull sends it (only the Member's own ever arrive). */
 function mute(n: number, listId: string) {
@@ -56,7 +39,7 @@ describe('«Без уведомлений» in «Настройки списка
   it.each([
     ['a Shopping list', groceries, 'товарах'],
     ['a Todo list', chores, 'задачах'],
-    ['a Wish list', list(3, 'Подарки', 'WISH'), 'желаниях'],
+    ['a Wish list', listRow(3, 'Подарки', 'WISH'), 'желаниях'],
   ])('is off on %s, with a footer naming its Items', async (_, shown, noun) => {
     syncServer.seed('list', [shown]);
 
@@ -145,7 +128,10 @@ describe('«Без уведомлений» in «Настройки списка
   });
 
   it('is shown on a Child list, which is always Shared', async () => {
-    const school = { ...list(4, 'Школа', 'TODO'), childId: 'c41d0000-0000-4000-8000-000000000001' };
+    const school = {
+      ...listRow(4, 'Школа', 'TODO'),
+      childId: 'c41d0000-0000-4000-8000-000000000001',
+    };
     syncServer.seed('child', [
       { id: school.childId, name: 'Маша', color: 'coral', birthDate: null },
     ]);
@@ -157,7 +143,7 @@ describe('«Без уведомлений» in «Настройки списка
   });
 
   it('is absent on a Private list', async () => {
-    const mine = list(5, 'Моё', 'TODO', 'PRIVATE');
+    const mine = listRow(5, 'Моё', 'TODO', { visibility: 'PRIVATE' });
     syncServer.seed('list', [mine]);
 
     await openSettings(mine.id);

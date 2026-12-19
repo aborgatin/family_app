@@ -25,6 +25,15 @@ const listSettings = (name) => [
   { click: 'role=link[name="Настройки списка"]' },
   { waitFor: 'role=textbox[name="Название"]' },
 ];
+/** Steps from Home that turn «Переносить купленное вниз» off on «Гипермаркет» and go back to it. */
+const keepBoughtInPlaceOn = [
+  ...listSettings("Гипермаркет"),
+  { click: "text=Переносить купленное вниз" },
+  { waitFor: 'role=switch[name="Переносить купленное вниз"][checked=false]' },
+  async (page) => {
+    await page.goBack();
+  },
+];
 /** Steps from Home to the Documents of Маша's Medical card. */
 const mashasDocuments = [
   { click: childCard("Маша") },
@@ -979,6 +988,34 @@ export default {
         ...listSettings("Супермаркет"),
         { click: "text=Без уведомлений" },
         { waitFor: 'role=switch[name="Без уведомлений"][checked]' },
+        { wait: 400 },
+      ],
+    },
+    // «Переносить купленное вниз» turned off (#148): back on the List, the Done «Яблоки» stays in
+    // «Еда», and «Хлеб» ticked there stays in place too; no «Куплено» section, no «Очистить».
+    {
+      name: "list-keep-bought-in-place",
+      path: "/",
+      isolate: true,
+      steps: [
+        ...keepBoughtInPlaceOn,
+        { waitFor: 'role=region[name="Еда"] >> role=checkbox[name="Куплено «Яблоки»"]' },
+        { click: 'role=checkbox[name="Куплено «Хлеб»"]' },
+        { waitFor: 'role=checkbox[name="Куплено «Хлеб»"][checked]' },
+        { wait: 400 },
+      ],
+    },
+    // The same list, the Done «Яблоки» being edited in place (#150): its name a dimmed field,
+    // «Описание», the Category chip «Еда ⌄» and «Подробнее», still ticked.
+    {
+      name: "list-keep-bought-in-place-edit",
+      path: "/",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...keepBoughtInPlaceOn,
+        { click: 'role=region[name="Еда"] >> role=textbox[name="Товар «Яблоки»"]' },
+        { waitFor: 'role=button[name="Категория: Еда"]' },
         { wait: 400 },
       ],
     },

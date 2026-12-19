@@ -1,49 +1,32 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Re-adding a name a Shopping list already has (spec #4, ticket #75): an open Item with that name
 // is highlighted instead of a duplicate; a Done one moves back into the add field's Category.
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    unnamedCategoryPosition: 2,
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING', { unnamedCategoryPosition: 2 });
 
-const groceries = list(1, 'Супермаркет', 'SHOPPING');
-
-/** An Item row as the pull sends it, added at `createdAt`. */
+/**
+ * The `n`th Item, added at `createdAt`; `more` makes it Done (every Done one bought at the same
+ * moment, so only created at orders them), puts it in a Category or a List.
+ */
 function item(
   n: number,
   text: string,
   createdAt: string,
   more: { done?: boolean; categoryId?: string; listId?: string } = {},
 ) {
-  const done = more.done ?? false;
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId: more.listId ?? groceries.id,
-    text,
-    categoryId: more.categoryId ?? null,
-    description: null,
-    done,
-    doneById: done ? boris.id : null,
-    doneAt: done ? '2026-11-03T10:00:00Z' : null,
-    creatorId: boris.id,
+  const { listId = groceries.id, ...fields } = more;
+  return itemRow(n, listId, text, {
     createdAt,
-  };
+    ...fields,
+    ...(fields.done === true && { doneAt: '2026-11-03T10:00:00Z' }),
+  });
 }
 
 const food = { id: 'ca7e0000-0000-4000-8000-000000000001', listId: groceries.id, name: 'Еда' };
@@ -77,12 +60,6 @@ function boughtTexts() {
     : within(bought)
         .queryAllByRole('listitem')
         .map((row) => row.textContent);
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 /** The row of the open Item `text`. */
@@ -268,7 +245,7 @@ describe('Which name matches', () => {
   });
 
   it('lets a Todo list have two Items with one name', async () => {
-    const chores = list(2, 'Дела', 'TODO');
+    const chores = listRow(2, 'Дела', 'TODO', { unnamedCategoryPosition: 2 });
     syncServer.seed('list', [chores]);
     syncServer.seed('item', [item(1, 'Позвонить', '2026-11-01T09:00:00Z', { listId: chores.id })]);
     const user = userEvent.setup();

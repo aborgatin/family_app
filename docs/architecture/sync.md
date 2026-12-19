@@ -143,6 +143,12 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   (`params.listId`; the app never offers it). Either Member may hide a Shared List; a later
   press (a new id) moves the moment on (Last write wins). The press that set the moment, pushed
   again, changes nothing, not even the Version (S3: the server keeps that press's id).
+- **Keep bought in place** (`list`, ticket #147): the pull sends `keepBoughtInPlace` (a boolean,
+  `false` for a new List and every List made before it) for every List. A List upsert may carry it;
+  an upsert without it leaves it as it is (like `unnamedCategoryPosition`). Anything but `true` /
+  `false` is `validation.failed` (`value.invalid`); `true` on a Todo or Wish list is 409
+  `list.keep_bought_not_shopping` (`params.listId`; the app never offers it). Any Member who sees
+  the List may change it, as «Название». It is a List change: no Notification.
 - **Items** (`item`, tickets #57, #58, #69, #70, #84, #85, #86): an upsert carries `listId` (create only; a later upsert
   naming another List is `validation.failed`, `listId` `value.invalid`), `text` (1–1000 code
   points after trim), `description` (the Description: optional, ≤ 10000 code points, over is
@@ -415,7 +421,7 @@ auth.required` without one) tells open apps when to pull:
   server's `doneAt` arrives (no client timestamp is ever sent), and when «Скрыть» was pressed
   here (a List's `doneHiddenHereAt`, until its `doneHiddenAt` arrives; #93). Each press carries a
   new `hideDone` id, so `upsertRow` sends every press. A new
-  List field (`doneHiddenAt`, #93) needs no store version either.
+  List field (`doneHiddenAt`, #93; `keepBoughtInPlace`, #147) needs no store version either.
 - **Sync engine** (`engine.ts`): pushes the Outbox in order (batches of 100), drops what the server
   answered, then pulls. It runs at start, when the app returns to the foreground
   (`visibilitychange`), when the server becomes reachable again (any API answer, or the browser's
@@ -457,7 +463,7 @@ auth.required` without one) tells open apps when to pull:
   wherever the Member is by then (`useSaveRejection`, a `Toast` placed by the app), with the
   reason for the codes the Member can cause (`list.not_found`, `list.owner_only`,
   `list.kind_immutable`, `list.wish_shared_only`, the four `list.child_*` codes,
-  `list.hide_done_not_todo`,
+  `list.hide_done_not_todo`, `list.keep_bought_not_shopping`,
   `child_field.value_type_immutable`, `sync.read_only`, `item.list_not_todo`,
   `item.due_time_without_due_date`, `item.repeat_without_due_date`, `item.assignee_on_private_list`, `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`, `illness.condition_takes_notes_only`; anything else plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
   `item.category_not_found` and `mute.not_found`, which the app never sends), until closed or the Member's next change; and the next

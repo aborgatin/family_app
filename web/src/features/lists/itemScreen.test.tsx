@@ -1,48 +1,26 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { liveUpdates } from '@/test/eventSource';
+import { anna, boris, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // The Item screen (spec #81, ticket #83): every Item of every kind has its own screen, opened by
 // «Подробнее» on the row being edited, or by a tap on a Done row's text: the name, a large
 // «Описание», the Done toggle, who added it and who marked it Done, and «Удалить».
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
-
-const groceries = list(1, 'Супермаркет', 'SHOPPING');
-const chores = list(2, 'Дела', 'TODO');
-const gifts = list(3, 'Подарки', 'WISH');
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
+const chores = listRow(2, 'Дела', 'TODO');
+const gifts = listRow(3, 'Подарки', 'WISH');
 
 /** This year: a day in it is shown without the year. */
 const YEAR = new Date().getFullYear();
 
-/** An open Item row as the pull sends it, added by Борис on 12 November. */
+/** The `n`th open Item, added on 12 November. */
 function item(n: number, text: string, listId = groceries.id) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    description: null as string | null,
-    done: false,
-    doneById: null as string | null,
-    doneAt: null as string | null,
-    creatorId: boris.id,
-    createdAt: `${String(YEAR)}-11-12T10:00:00Z`,
-  };
+  return itemRow(n, listId, text, { createdAt: `${String(YEAR)}-11-12T10:00:00Z` });
 }
 
 const milk = item(1, 'Молоко');
@@ -54,12 +32,6 @@ function done<T extends object>(row: T, by = anna) {
 
 function itemPath(row: { id: string; listId: string }) {
   return `/lists/${row.listId}/items/${row.id}`;
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {
@@ -510,13 +482,3 @@ describe('An Item that is gone', () => {
     expect(screen.getByRole('link', { name: 'Семья' })).toHaveAttribute('href', '/');
   });
 });
-
-/** The app's live-update connection, open. */
-async function liveUpdates() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  return sse;
-}

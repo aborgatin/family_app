@@ -12,7 +12,7 @@ import {
 } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // Child lists (spec #81, ticket #90): Todo lists and Wish lists created on a Child page, always
@@ -49,12 +49,6 @@ function item(n: number, text: string, listId: string, done = false) {
     creatorId: anna.id,
     createdAt: '2026-11-01T09:00:00Z',
   };
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 async function listsSection() {

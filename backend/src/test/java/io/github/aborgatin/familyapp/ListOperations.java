@@ -34,4 +34,9 @@ public final class ListOperations {
   public static String mute(UUID id, UUID listId) {
     return SyncRequests.upsert("mute", id, "{\"listId\":\"%s\"}".formatted(listId));
   }
+
+  /** Turns Keep bought in place on or off on a List (#147), a partial List upsert. */
+  public static String keepBoughtInPlace(UUID listId, boolean keep) {
+    return SyncRequests.upsert("list", listId, "{\"keepBoughtInPlace\":%s}".formatted(keep));
+  }
 }

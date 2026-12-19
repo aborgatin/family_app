@@ -40,6 +40,12 @@ export interface List {
    * `doneHiddenAt` arrives; never sent (the server stamps the moment itself).
    */
   doneHiddenHereAt?: number;
+  /**
+   * Keep bought in place (ticket #147): a Shopping list's Done items stay in their Category
+   * instead of moving to «Куплено», for both Members. Off (`false`, or absent on a row pulled
+   * before it existed) unless a Member turns it on; only a Shopping list may have it on.
+   */
+  keepBoughtInPlace?: boolean;
 }
 
 /** What a Member writes: everything when creating, the changed fields afterwards. */
@@ -49,6 +55,8 @@ export interface ListDetails {
   visibility: Visibility;
   /** Only when creating a Child list: its Child. */
   childId?: string;
+  /** Keep bought in place: only a Shopping list's, set in «Настройки списка». */
+  keepBoughtInPlace?: boolean;
 }
 
 /** How often a todo item recurs (GLOSSARY: Repeat). */

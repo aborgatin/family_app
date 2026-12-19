@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { FakeEventSource, liveUpdates } from '@/test/eventSource';
+import { anna, boris, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // The Done window of a Todo list (spec #81, ticket #88): «Выполнено» shows the Items marked Done
 // today or in the six calendar days before, by the device clock; older ones are behind the row
@@ -19,38 +19,16 @@ function daysAgo(days: number, hours = 12, minutes = 0, seconds = 0) {
   return new Date(2026, 10, 10 - days, hours, minutes, seconds).toISOString();
 }
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    ownerId: anna.id,
-    createdAt: '2026-10-01T10:00:00Z',
-  };
-}
+const chores = listRow(1, 'Дела по дому', 'TODO');
 
-const chores = list(1, 'Дела по дому', 'TODO');
-
-/** An open Item row as the pull sends it. */
+/** The `n`th open Item. */
 function item(n: number, text: string, listId = chores.id) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    description: null,
-    done: false,
-    doneById: null,
-    doneAt: null,
-    creatorId: boris.id,
-    createdAt: `2026-10-01T09:00:${String(n).padStart(2, '0')}Z`,
-  };
+  return itemRow(n, listId, text);
 }
 
-/** An Item row as the pull sends it, marked Done by Boris at `doneAt`. */
+/** The `n`th Item, marked Done by Boris at `doneAt`. */
 function doneItem(n: number, text: string, doneAt: string, listId = chores.id) {
-  return { ...item(n, text, listId), done: true, doneById: boris.id, doneAt };
+  return itemRow(n, listId, text, { done: true, doneAt });
 }
 
 /** The id of `item(n, …)`. */
@@ -62,22 +40,6 @@ function itemId(n: number) {
 async function rowTexts(name: string) {
   const rows = within(await screen.findByRole('region', { name })).queryAllByRole('listitem');
   return rows.map((row) => row.textContent);
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
-}
-
-/** The live-update connection, open, once the app has made it. */
-async function liveUpdates() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  return sse;
 }
 
 /** The server announces its latest Version, as after a commit by the other Member. */
@@ -390,7 +352,7 @@ describe('The «Выполненные ранее» screen', () => {
     ['SHOPPING', 'Супермаркет'],
     ['WISH', 'Подарки'],
   ] as const)('is not there for a %s List', async (kind, name) => {
-    const other = list(2, name, kind);
+    const other = listRow(2, name, kind);
     syncServer.seed('list', [other]);
     syncServer.seed('item', [doneItem(1, 'Месяц назад', daysAgo(30), other.id)]);
 
@@ -415,7 +377,7 @@ describe('The «Выполненные ранее» screen', () => {
 
 describe('Other Lists’ Done Items', () => {
   it('are all in a Wish list’s «Исполнено», however old', async () => {
-    const gifts = list(3, 'Подарки', 'WISH');
+    const gifts = listRow(3, 'Подарки', 'WISH');
     syncServer.seed('list', [gifts]);
     syncServer.seed('item', [
       doneItem(1, 'Вчера', daysAgo(1), gifts.id),
@@ -433,7 +395,7 @@ describe('Other Lists’ Done Items', () => {
   });
 
   it('are all in a Shopping list’s «Куплено», and «Очистить» takes them all', async () => {
-    const groceries = list(4, 'Супермаркет', 'SHOPPING');
+    const groceries = listRow(4, 'Супермаркет', 'SHOPPING');
     syncServer.seed('list', [groceries]);
     syncServer.seed('item', [
       doneItem(1, 'Вчера', daysAgo(1), groceries.id),

@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, boris, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // A todo item's Repeat (spec #81, ticket #86): daily, weekly, monthly or yearly, only with a Due
@@ -14,28 +14,11 @@ import { upgradeStoreFrom } from '@/test/olderStore';
 /** The device's clock: the afternoon of Tuesday 10 November 2026, local time. */
 const NOW = new Date(2026, 10, 10, 15, 30);
 
-/** A List row as the pull sends it. */
-function list(
-  n: number,
-  name: string,
-  kind: 'SHOPPING' | 'TODO' | 'WISH',
-  visibility: 'SHARED' | 'PRIVATE' = 'SHARED',
-) {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility,
-    ownerId: anna.id,
-    createdAt: '2026-10-01T10:00:00Z',
-  };
-}
+const chores = listRow(1, 'Дела по дому', 'TODO');
+const groceries = listRow(2, 'Супермаркет', 'SHOPPING');
+const secrets = listRow(3, 'Сюрприз Борису', 'TODO', { visibility: 'PRIVATE' });
 
-const chores = list(1, 'Дела по дому', 'TODO');
-const groceries = list(2, 'Супермаркет', 'SHOPPING');
-const secrets = list(3, 'Сюрприз Борису', 'TODO', 'PRIVATE');
-
-/** An open Item row as the pull sends it, the `n`th added, with this Due date and Repeat. */
+/** The `n`th open Item, with this Due date and Repeat. */
 function item(
   n: number,
   text: string,
@@ -43,21 +26,7 @@ function item(
   repeat: string | null = null,
   listId = chores.id,
 ) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    description: null as string | null,
-    dueDate,
-    dueTime: null as string | null,
-    repeat,
-    assigneeId: null as string | null,
-    done: false,
-    doneById: null as string | null,
-    doneAt: null as string | null,
-    creatorId: boris.id,
-    createdAt: `2026-10-01T09:00:${String(n).padStart(2, '0')}Z`,
-  };
+  return itemRow(n, listId, text, { dueDate, repeat });
 }
 
 /** `row`, marked Done by Анна today. */
@@ -98,12 +67,6 @@ function choices(select: HTMLSelectElement) {
 /** The choice a select shows. */
 function chosen(select: HTMLSelectElement) {
   return select.selectedOptions[0]?.textContent;
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {

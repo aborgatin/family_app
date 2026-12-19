@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, boris, categoryRow, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -9,50 +9,19 @@ import { syncServer } from '@/test/syncServer';
 // The «Категории» screen of a Shopping list (spec #4, ticket #72): add, rename, reorder and delete
 // its Categories; the Unnamed category («Без категории») can only be moved.
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH', unnamed = 0) {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    unnamedCategoryPosition: unnamed,
-    ownerId: boris.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
-
-const groceries = list(1, 'Супермаркет', 'SHOPPING', 2);
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING', {
+  ownerId: boris.id,
+  unnamedCategoryPosition: 2,
+});
 const categoriesPath = `/lists/${groceries.id}/categories`;
 
-/** A Category row as the pull sends it. */
-function category(n: number, name: string, position: number, listId = groceries.id) {
-  return {
-    id: `ca7e0000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    name,
-    position,
-  };
-}
+const food = categoryRow(1, groceries.id, 'Еда', 1);
+const chemicals = categoryRow(2, groceries.id, 'Бытовая химия', 3);
+const pets = categoryRow(3, groceries.id, 'Для кошки', 4);
 
-const food = category(1, 'Еда', 1);
-const chemicals = category(2, 'Бытовая химия', 3);
-const pets = category(3, 'Для кошки', 4);
-
-/** An Item row as the pull sends it, in a Category or the Unnamed one. */
+/** The `n`th Item of «Супермаркет», in this Category. */
 function item(n: number, text: string, categoryId: string | null, done = false) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId: groceries.id,
-    text,
-    categoryId,
-    description: null,
-    done,
-    doneById: done ? boris.id : null,
-    doneAt: done ? '2026-11-01T09:30:00Z' : null,
-    creatorId: boris.id,
-    createdAt: `2026-11-01T09:0${String(n)}:00Z`,
-  };
+  return itemRow(n, groceries.id, text, { categoryId, done });
 }
 
 async function categoryList() {
@@ -101,7 +70,7 @@ describe('The «Категории» row in «Настройки списка»'
   });
 
   it.each(['TODO', 'WISH'] as const)('is not on a %s List', async (kind) => {
-    const chores = list(4, 'Дела', kind);
+    const chores = listRow(4, 'Дела', kind, { ownerId: boris.id });
     syncServer.seed('list', [chores]);
 
     renderApp(`/lists/${chores.id}/settings`);

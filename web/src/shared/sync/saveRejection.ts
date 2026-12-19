@@ -23,6 +23,8 @@ const REJECTION_KEYS = {
   'list.child_not_found': 'sync.rejected.listChildNotFound',
   // «Скрыть» on a Shopping or Wish list: never offered, but its own reason (ticket #93).
   'list.hide_done_not_todo': 'sync.rejected.listHideDoneNotTodo',
+  // Keep bought in place on a Todo or Wish list: never offered, but its own reason (ticket #147).
+  'list.keep_bought_not_shopping': 'sync.rejected.listKeepBoughtNotShopping',
   'child_field.value_type_immutable': 'sync.rejected.childFieldValueTypeImmutable',
   'sync.read_only': 'sync.rejected.readOnly',
   // A todo field (a Due date, an Assignee, a Repeat) on a shopping or wish Item is never

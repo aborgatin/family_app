@@ -12,7 +12,7 @@ import {
 } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // Children live in the local store and reach the server through the Outbox (spec #3, ticket
@@ -38,12 +38,6 @@ async function childrenSection() {
 
 async function childrenList() {
   return within(await childrenSection()).findByRole('list', { name: 'Дети' });
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 /** The app comes back to the foreground (e.g. switching back to it on the phone). */

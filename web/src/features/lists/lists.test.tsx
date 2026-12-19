@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, boris, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Lists live in the local store and reach the server through the Outbox (spec #3, tickets #55, #56):
 // Home lists them by kind, «Новый …» creates one (offline too), a List opens its own screen, and its
@@ -13,45 +13,7 @@ import { syncServer } from '@/test/syncServer';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** A List row as the pull sends it. */
-function list(
-  n: number,
-  name: string,
-  kind: 'SHOPPING' | 'TODO' | 'WISH',
-  visibility: 'PRIVATE' | 'SHARED' = 'SHARED',
-) {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility,
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
-
-const groceries = list(1, 'Супермаркет', 'SHOPPING');
-
-/** An open Item row as the pull sends it. */
-function openItem(n: number, text: string, listId: string) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    text,
-    description: null,
-    done: false,
-    doneById: null,
-    doneAt: null,
-    creatorId: boris.id,
-    createdAt: '2026-11-01T09:00:00Z',
-  };
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
-}
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
 /** Home's sections, one per List kind, top to bottom. */
 const SECTIONS = ['Покупки', 'TODO', 'Желания'];
@@ -85,13 +47,13 @@ beforeEach(() => {
 describe('«Списки» on Home', () => {
   it('groups the Lists by kind, Shared before Private, each by name, ties by id', async () => {
     syncServer.seed('list', [
-      list(4, 'Ёлка', 'TODO'),
-      list(2, 'Аптека', 'SHOPPING'),
-      list(3, 'Подарки', 'WISH'),
-      list(6, 'Дела', 'TODO', 'PRIVATE'),
-      list(5, 'Дела', 'SHOPPING'),
-      list(7, 'Елена', 'WISH'),
-      list(8, 'Аврал', 'TODO', 'PRIVATE'),
+      listRow(4, 'Ёлка', 'TODO'),
+      listRow(2, 'Аптека', 'SHOPPING'),
+      listRow(3, 'Подарки', 'WISH'),
+      listRow(6, 'Дела', 'TODO', { visibility: 'PRIVATE' }),
+      listRow(5, 'Дела', 'SHOPPING'),
+      listRow(7, 'Елена', 'WISH'),
+      listRow(8, 'Аврал', 'TODO', { visibility: 'PRIVATE' }),
     ]);
 
     renderApp('/');
@@ -110,13 +72,13 @@ describe('«Списки» on Home', () => {
   });
 
   it('shows each List’s count of open Items, following the Items as they change', async () => {
-    const pharmacy = list(2, 'Аптека', 'SHOPPING');
+    const pharmacy = listRow(2, 'Аптека', 'SHOPPING');
     syncServer.seed('list', [groceries, pharmacy]);
     syncServer.seed('item', [
-      openItem(1, 'Молоко', groceries.id),
-      openItem(2, 'Хлеб', groceries.id),
-      { ...openItem(3, 'Сыр', groceries.id), done: true, doneById: boris.id },
-      openItem(4, 'Аспирин', pharmacy.id),
+      itemRow(1, groceries.id, 'Молоко'),
+      itemRow(2, groceries.id, 'Хлеб'),
+      itemRow(3, groceries.id, 'Сыр', { done: true }),
+      itemRow(4, pharmacy.id, 'Аспирин'),
     ]);
 
     renderApp('/');
@@ -129,8 +91,8 @@ describe('«Списки» on Home', () => {
     });
 
     // Boris ticks Хлеб off and adds Йод to the pharmacy List.
-    syncServer.change('item', openItem(2, '', '').id, { done: true, doneById: boris.id });
-    syncServer.seed('item', [openItem(5, 'Йод', pharmacy.id)]);
+    syncServer.change('item', itemRow(2, '', '').id, { done: true, doneById: boris.id });
+    syncServer.seed('item', [itemRow(5, pharmacy.id, 'Йод')]);
     window.dispatchEvent(new Event('online'));
 
     await waitFor(async () => {
@@ -297,7 +259,7 @@ describe('The List screen', () => {
     ['TODO', 'Задач пока нет'],
     ['WISH', 'Желаний пока нет'],
   ] as const)('opens from Home: a %s List, still empty, says «%s»', async (kind, empty) => {
-    const opened = list(9, 'Мой список', kind);
+    const opened = listRow(9, 'Мой список', kind);
     syncServer.seed('list', [opened]);
     const user = userEvent.setup();
 
@@ -389,7 +351,7 @@ describe('The «Настройки списка» screen', () => {
 
   it.each([
     ['another Member’s List', { ...groceries, ownerId: boris.id }],
-    ['a Wish list', list(3, 'Подарки', 'WISH')],
+    ['a Wish list', listRow(3, 'Подарки', 'WISH')],
   ])('shows no Visibility for %s', async (_, shown) => {
     syncServer.seed('list', [shown]);
 
@@ -453,7 +415,7 @@ describe('The «Настройки списка» screen', () => {
   });
 
   it('deletes the List after the action sheet and goes back to Home', async () => {
-    syncServer.seed('list', [groceries, list(2, 'Аптека', 'SHOPPING')]);
+    syncServer.seed('list', [groceries, listRow(2, 'Аптека', 'SHOPPING')]);
     const user = userEvent.setup();
 
     const app = renderApp(settingsPath);
@@ -478,7 +440,10 @@ describe('The «Настройки списка» screen', () => {
   });
 
   it('doesn’t bring back a List deleted on the server with a change made during a full pull', async () => {
-    syncServer.seed('list', [{ ...groceries, ownerId: boris.id }, list(2, 'Аптека', 'SHOPPING')]);
+    syncServer.seed('list', [
+      { ...groceries, ownerId: boris.id },
+      listRow(2, 'Аптека', 'SHOPPING'),
+    ]);
     const user = userEvent.setup();
 
     const app = renderApp(`/lists/${groceries.id}`);

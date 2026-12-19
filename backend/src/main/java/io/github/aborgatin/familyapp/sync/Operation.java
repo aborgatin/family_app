@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.sync;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.lang.Nullable;
 
 /**
@@ -24,6 +25,23 @@ public record Operation(UUID memberId, UUID id, Type type, Map<String, Object> f
   /** Whether the upsert carries this field (even as {@code null}). */
   public boolean has(String field) {
     return fields.containsKey(field);
+  }
+
+  /**
+   * A field the upsert may leave out but never send as {@code null}: {@code null} when it is
+   * absent, else {@code read}'s value ({@link #uuid}, {@link #bool}…), where {@code null} is {@code
+   * 400 validation.failed} with {@code value.invalid} for the field.
+   */
+  @Nullable
+  public <T> T optionalNonNull(String field, Function<String, T> read) {
+    if (!has(field)) {
+      return null;
+    }
+    T value = read.apply(field);
+    if (value == null) {
+      new FieldErrors().add(field, FieldErrors.VALUE_INVALID).throwIfAny();
+    }
+    return value;
   }
 
   /**

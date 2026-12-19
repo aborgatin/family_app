@@ -1,44 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // A Description written while adding an Item (spec #67, ticket #79): ↓ in the add field, or its
 // icon button, opens a grey «Описание» line under the name; Enter adds the Item with both.
 
-/** A List row as the pull sends it. */
-function list(n: number, name: string, kind: 'SHOPPING' | 'TODO' | 'WISH') {
-  return {
-    id: `1157a000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    name,
-    kind,
-    visibility: 'SHARED',
-    unnamedCategoryPosition: 2,
-    ownerId: anna.id,
-    createdAt: '2026-11-01T10:00:00Z',
-  };
-}
+const groceries = listRow(1, 'Супермаркет', 'SHOPPING', { unnamedCategoryPosition: 2 });
 
-const groceries = list(1, 'Супермаркет', 'SHOPPING');
-
-/** An Item row as the pull sends it, added at `createdAt`. */
+/** The `n`th Item of the List, added at `createdAt`. */
 function item(n: number, text: string, createdAt: string, more: { done?: boolean } = {}) {
-  const done = more.done ?? false;
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId: groceries.id,
-    text,
-    categoryId: null,
-    description: null,
-    done,
-    doneById: done ? boris.id : null,
-    doneAt: done ? '2026-11-03T10:00:00Z' : null,
-    creatorId: boris.id,
-    createdAt,
-  };
+  return itemRow(n, groceries.id, text, { createdAt, ...more });
 }
 
 /** The «Товары» section. */
@@ -59,12 +34,6 @@ function descriptionButton() {
 /** The add row's «Описание» line, if open. */
 function descriptionField() {
   return screen.queryByRole('textbox', { name: 'Описание' });
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {
@@ -212,7 +181,7 @@ describe('Adding an Item with a Description', () => {
   });
 
   it('works on a Todo list too', async () => {
-    const chores = list(2, 'Дела', 'TODO');
+    const chores = listRow(2, 'Дела', 'TODO', { unnamedCategoryPosition: 2 });
     syncServer.seed('list', [chores]);
     const user = userEvent.setup();
 

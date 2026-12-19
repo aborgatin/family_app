@@ -5,23 +5,35 @@ import { compare, normalizedName, sortableTime } from './itemKeys';
 
 /**
  * One List's open and Done Items and the ways to change them: the only data access for Items. It reads the
- * local store and writes through the Outbox (S4), so it works the same offline. `items` is
- * `undefined` until the first local read. On a Todo list `doneItems` are only those marked Done
+ * local store and writes through the Outbox (S4), so it works the same offline.
+ * `itemsInCategories` are the Items shown in their Category (or the one open section of a Todo or
+ * Wish list): the open ones, `undefined` until the first local read. On a Shopping list that keeps
+ * bought in place (`keepBoughtInPlace`) they hold its Done Items too, among the open ones in the
+ * order added, and `doneItems` and `earlierDoneItems` are empty. On a Todo list `doneItems` are only those marked Done
  * today or in the six calendar days before, by the device clock, and not hidden by «Скрыть»
  * (`hideDone`, `hidden()`), and `earlierDoneItems` the rest («Выполненные ранее»); on other Lists `doneItems` are all of them and `earlierDoneItems` is empty. `saveFailure` is «Не удалось сохранить» after the server
  * rejected a change; the next pull has already put the server's copy back.
  */
-export function useItems(list: Pick<List, 'id' | 'kind' | 'doneHiddenAt' | 'doneHiddenHereAt'>) {
-  const { id: listId, kind, doneHiddenAt, doneHiddenHereAt } = list;
+export function useItems(
+  list: Pick<List, 'id' | 'kind' | 'doneHiddenAt' | 'doneHiddenHereAt' | 'keepBoughtInPlace'>,
+) {
+  const { id: listId, kind, doneHiddenAt, doneHiddenHereAt, keepBoughtInPlace } = list;
+  const inPlace = kind === 'SHOPPING' && keepBoughtInPlace === true;
   const rows = useRows('item') as Item[] | undefined;
 
-  const items = useMemo(
-    () => (rows === undefined ? undefined : openInOrder(rows, listId, kind)),
-    [rows, listId, kind],
+  const itemsInCategories = useMemo(
+    () =>
+      rows === undefined
+        ? undefined
+        : inListOrder(
+            rows.filter((item) => item.listId === listId && (inPlace || !item.done)),
+            kind,
+          ),
+    [rows, listId, kind, inPlace],
   );
   const allDoneItems = useMemo(
-    () => (rows === undefined ? undefined : doneInOrder(rows, listId)),
-    [rows, listId],
+    () => (rows === undefined ? undefined : inPlace ? [] : doneInOrder(rows, listId)),
+    [rows, listId, inPlace],
   );
   // A Todo list's Done window; a number, so the split below is redone only when the day changes.
   const windowStart = kind === 'TODO' ? doneWindowStart(new Date()) : undefined;
@@ -160,7 +172,7 @@ export function useItems(list: Pick<List, 'id' | 'kind' | 'doneHiddenAt' | 'done
   }, [listId]);
 
   return {
-    items,
+    itemsInCategories,
     doneItems,
     earlierDoneItems,
     add,
@@ -194,22 +206,21 @@ export function useOpenItemCounts(): ReadonlyMap<string, number> | undefined {
 }
 
 /**
- * The List's open Items. In the order added, newest at the bottom (spec #3, List screen): by the
- * server's created at, ties by id. An Item added on this device and not yet pulled back has no
+ * These Items of one List (the open ones, and the Done ones too on a Shopping list that keeps
+ * bought in place), sorted into a new array. In the order added, newest at the bottom (spec #3,
+ * List screen): by the server's created at, ties by id. An Item added on this device and not yet pulled back has no
  * created at; it is newer than every pulled one, and its time-ordered id keeps those in the order
  * they were added. On a Todo list (spec #81) the ones with a Due date come first, soonest on top:
  * by day, on one day those with a time before those without, by time, then in the order added;
  * the ones without a Due date follow in the order added.
  */
-function openInOrder(rows: Item[], listId: string, kind: ListKind): Item[] {
-  return rows
-    .filter((item) => item.listId === listId && !item.done)
-    .sort(
-      (a, b) =>
-        (kind === 'TODO' ? compare(dueKey(a), dueKey(b)) : 0) ||
-        compare(sortableTime(a.createdAt), sortableTime(b.createdAt)) ||
-        compare(a.id, b.id),
-    );
+function inListOrder(items: readonly Item[], kind: ListKind): Item[] {
+  return [...items].sort(
+    (a, b) =>
+      (kind === 'TODO' ? compare(dueKey(a), dueKey(b)) : 0) ||
+      compare(sortableTime(a.createdAt), sortableTime(b.createdAt)) ||
+      compare(a.id, b.id),
+  );
 }
 
 /**

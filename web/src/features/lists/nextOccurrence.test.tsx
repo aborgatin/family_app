@@ -2,10 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeEventSource } from '@/test/eventSource';
-import { anna, boris, sessionHandler } from '@/test/fixtures';
+import { anna, boris, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // The next occurrence of a repeating todo item (spec #81, ticket #87, ADR-0009): marked Done, the
 // item stays in «Выполнено» without its Repeat, and the server adds the next occurrence as a new
@@ -14,37 +14,16 @@ import { syncServer } from '@/test/syncServer';
 /** The device's clock (and the fake server's): the afternoon of Tuesday 10 November 2026. */
 const NOW = new Date(2026, 10, 10, 15, 30);
 
-const chores = {
-  id: '1157a000-0000-4000-8000-000000000001',
-  name: 'Дела по дому',
-  kind: 'TODO',
-  visibility: 'SHARED',
-  ownerId: anna.id,
-  createdAt: '2026-10-01T10:00:00Z',
-};
+const chores = listRow(1, 'Дела по дому', 'TODO');
 
-/** An open Item row as the pull sends it, the `n`th added, with this Due date and Repeat. */
+/** The `n`th open Item, with this Due date and Repeat. */
 function item(
   n: number,
   text: string,
   dueDate: string | null = null,
   repeat: string | null = null,
 ) {
-  return {
-    id: `17e40000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId: chores.id,
-    text,
-    description: null as string | null,
-    dueDate,
-    dueTime: null as string | null,
-    repeat,
-    assigneeId: null as string | null,
-    done: false,
-    doneById: null as string | null,
-    doneAt: null as string | null,
-    creatorId: boris.id,
-    createdAt: `2026-10-01T09:00:${String(n).padStart(2, '0')}Z`,
-  };
+  return itemRow(n, chores.id, text, { dueDate, repeat });
 }
 
 /** The names of the open items, top to bottom. */
@@ -65,12 +44,6 @@ function doneRows() {
 function rowLine(text: string) {
   const field = screen.getByRole('textbox', { name: `Задача «${text}»` });
   return field.closest('[role="listitem"]')?.textContent;
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {

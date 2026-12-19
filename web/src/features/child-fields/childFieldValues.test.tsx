@@ -16,7 +16,7 @@ import {
 } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // Child field values (spec #81, ticket #91; ADR-0007): «Профиль» on the Child page shows every
@@ -74,12 +74,6 @@ async function announce() {
   const sse = FakeEventSource.latest();
   sse.open();
   sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {
