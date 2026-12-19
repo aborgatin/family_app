@@ -1113,7 +1113,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   «Медкарта», only while the switch is on.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
   `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`; «Все итоги» comes later);
-  empty for now. While the switch is off it goes to Home
+  its body is empty for now. While the switch is off it goes to Home
   (`Navigate replace`), also when it goes off on another device while the hub is open.
 - **Life areas** `useLifeAreas()` → `{load, add, rename, anchorTo, move, remove}` over `life_area`
   (`useSyncedRows`, by position then id); each write sends only what it changes. The starter set

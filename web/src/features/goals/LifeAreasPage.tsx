@@ -122,8 +122,8 @@ function LifeAreasSection() {
 interface LifeAreaRowProps {
   area: LifeArea;
   sortable: SortableRow;
-  rename: (area: LifeArea, name: string) => Promise<void>;
-  anchorTo: (area: LifeArea, anchor: string) => Promise<void>;
+  rename: (area: LifeArea, name: string) => Promise<LifeArea>;
+  anchorTo: (area: LifeArea, anchor: string) => Promise<LifeArea>;
   /** Tells the section about this row's failed save (or that it cleared), for its footer. */
   onFailure: ReportFailure;
   busy: boolean;
@@ -140,29 +140,20 @@ function LifeAreaRow({
   onDelete,
 }: LifeAreaRowProps) {
   const { t } = useTranslation();
+  const anchorField = `${area.id}-anchor`;
   const saveName = useCallback(
-    async (name: string) => {
-      await rename(area, name.trim());
-      return name.trim();
-    },
+    async (name: string) => (await rename(area, name)).name,
     [area, rename],
   );
   const saveAnchor = useCallback(
-    async (anchor: string) => {
-      await anchorTo(area, anchor);
-      return anchor.trim();
-    },
+    async (anchor: string) => (await anchorTo(area, anchor)).anchor ?? '',
     [area, anchorTo],
   );
   const name = useAutoSaveText({ name: area.id, saved: area.name, save: saveName, required: true });
-  const anchor = useAutoSaveText({
-    name: `${area.id}-anchor`,
-    saved: area.anchor ?? '',
-    save: saveAnchor,
-  });
+  const anchor = useAutoSaveText({ name: anchorField, saved: area.anchor ?? '', save: saveAnchor });
 
   useReportFailure(onFailure, area.id, name.failure);
-  useReportFailure(onFailure, `${area.id}-anchor`, anchor.failure);
+  useReportFailure(onFailure, anchorField, anchor.failure);
 
   return (
     <EditableRow

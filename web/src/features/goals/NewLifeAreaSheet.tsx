@@ -14,7 +14,7 @@ const FIELDS: readonly Field[] = ['name', 'anchor'];
 interface NewLifeAreaSheetProps {
   /** The new Life area's id, made once when the sheet opened, so a retried save repeats it. */
   id: string;
-  /** Adds it last; rejects when the save failed. */
+  /** Adds it last, trimmed; rejects when the save failed. */
   add: (id: string, name: string, anchor: string) => Promise<unknown>;
   /** Closes the sheet: after «Отмена», Esc, or once saved. */
   onClose: () => void;
@@ -35,15 +35,14 @@ export function NewLifeAreaSheet({ id, add, onClose }: NewLifeAreaSheetProps) {
 
   async function done() {
     setFormError(undefined);
-    const trimmed = name.trim();
-    if (trimmed === '') {
+    if (name.trim() === '') {
       setFieldErrors({ name: fieldMessageKey('required') });
       return;
     }
     setFieldErrors({});
     setSaving(true);
     try {
-      await add(id, trimmed, anchor);
+      await add(id, name, anchor);
       onClose();
     } catch (error: unknown) {
       const { fieldMessages, formMessage } = failureMessages(error, FIELDS);

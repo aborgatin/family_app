@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useSyncedRows, type LocalLoad } from '@/shared/sync';
+import { byId, useSyncedRows } from '@/shared/sync';
 import { positionAfterMove } from '@/shared/ui';
 
 /** A Life area (GLOSSARY): one part of the Member's life on their wheel. */
@@ -12,13 +12,9 @@ export interface LifeArea {
   position: number;
 }
 
-export type LifeAreasLoad = LocalLoad<LifeArea>;
-
 /** Display order: by position, ties broken by id. */
 function inOrder(areas: LifeArea[]): LifeArea[] {
-  return [...areas].sort((a, b) =>
-    a.position === b.position ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.position - b.position,
-  );
+  return [...areas].sort((a, b) => a.position - b.position || byId(a, b));
 }
 
 /** A new Life area's id, made on the device (S3) once when its sheet opens. */
@@ -36,26 +32,34 @@ export function useLifeAreas() {
   const { load, save, remove: removeRow } = useSyncedRows<LifeArea>('life_area', inOrder);
   const areas = load.status === 'ready' ? load.value : [];
 
-  /** Adds a Life area at the end, with an id from `newLifeAreaId()`; a blank Anchor is none. */
+  /**
+   * Adds a Life area at the end, with an id from `newLifeAreaId()`; both fields trimmed, a blank
+   * Anchor is none.
+   */
   async function add(id: string, name: string, anchor: string) {
     const last = areas.at(-1);
     const position = last === undefined ? 1 : last.position + 1;
     const trimmed = anchor.trim();
-    await save(id, { name, ...(trimmed !== '' && { anchor: trimmed }), position });
+    await save(id, { name: name.trim(), ...(trimmed !== '' && { anchor: trimmed }), position });
   }
 
+  /** Renames it, trimmed; resolves with the Life area as saved. */
   const rename = useCallback(
-    async (area: LifeArea, name: string) => {
-      await save(area.id, { name });
+    async (area: LifeArea, name: string): Promise<LifeArea> => {
+      const trimmed = name.trim();
+      await save(area.id, { name: trimmed });
+      return { ...area, name: trimmed };
     },
     [save],
   );
 
-  /** Sets the Anchor, trimmed; blank clears it. */
+  /** Sets the Anchor, trimmed; blank clears it. Resolves with the Life area as saved. */
   const anchorTo = useCallback(
-    async (area: LifeArea, anchor: string) => {
+    async (area: LifeArea, anchor: string): Promise<LifeArea> => {
       const trimmed = anchor.trim();
-      await save(area.id, { anchor: trimmed === '' ? null : trimmed });
+      const saved = trimmed === '' ? null : trimmed;
+      await save(area.id, { anchor: saved });
+      return { ...area, anchor: saved };
     },
     [save],
   );

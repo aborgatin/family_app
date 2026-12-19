@@ -35,6 +35,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class LifeAreasSyncTest {
 
   static final String AREA = "life_area";
+
+  /** Written out, not {@code LifeAreaService.STARTER_SET}: the spec's list, checked against it. */
   static final List<String> STARTER_SET =
       List.of(
           "Здоровье и спорт",
