@@ -982,6 +982,25 @@ export default {
         { wait: 400 },
       ],
     },
+    // «Переносить купленное вниз» turned off (#148): back on the List, the Done «Яблоки» stays in
+    // «Еда», and «Хлеб» ticked there stays in place too; no «Куплено» section, no «Очистить».
+    {
+      name: "list-keep-bought-in-place",
+      path: "/",
+      isolate: true,
+      steps: [
+        ...listSettings("Гипермаркет"),
+        { click: "text=Переносить купленное вниз" },
+        { waitFor: 'role=switch[name="Переносить купленное вниз"][checked=false]' },
+        async (page) => {
+          await page.goBack();
+        },
+        { waitFor: 'role=region[name="Еда"] >> role=checkbox[name="Куплено «Яблоки»"]' },
+        { click: 'role=checkbox[name="Куплено «Хлеб»"]' },
+        { waitFor: 'role=checkbox[name="Куплено «Хлеб»"][checked]' },
+        { wait: 400 },
+      ],
+    },
     // A Private list: no «Без уведомлений» (#111).
     { name: "list-settings-private", path: "/", steps: listSettings("Ремонт") },
     {
