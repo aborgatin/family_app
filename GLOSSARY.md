@@ -1,6 +1,6 @@
 # Family App
 
-A private app for one family: shopping lists, todos, wish lists and children's pages, used by the adults of the family.
+A private app for one family: shopping lists, todos, wish lists, children's pages, medical cards and each adult's own goals, used by the adults of the family.
 Canonical names are English (code, API, tickets); the UI is Russian only, so each term also gives its Russian UI label.
 
 Format: **Term** — UI label «…». "—" means the term never appears in the UI.
@@ -197,6 +197,58 @@ _Avoid_: Custom record, comment, symptom
 A medicine in the Family's list, named with its strength as one line of text («Ибупрофен 20 мг/мл»). It holds no dosing data: the amount suggested for a person is the amount of their latest Medicine dose of it.
 _Avoid_: Drug, medication, preparation
 
+## Goals
+
+Everything in this section belongs to one Member and is seen only by that Member.
+
+**Goals switch** — «Цели и сферы»:
+A Member's own choice, off until they turn it on, to use Life areas, Goals, Habits and Monthly reviews. While it is off they are hidden and send nothing, but none is deleted; turning it on again brings everything back.
+_Avoid_: Module flag, feature toggle
+
+**Life area** — «Сфера»:
+One part of a Member's life they rate and set Goals in (health, family, work, money, …). A Member starts with a Russian starter set and renames, reorders, deletes and adds to it.
+_Avoid_: Area (that word is a Condition's avoided synonym), category, domain, sphere
+
+**Anchor** — «Подсказка»:
+A Life area's optional text in the Member's own words saying what a rating means for it («8 — тренируюсь 3 раза в неделю»).
+_Avoid_: Description, hint, scale
+
+**Area rating** — «Оценка»:
+How satisfied a Member is with one Life area in one calendar month, from 1 to 10; at most one per Life area per month, and saving again replaces it. A month may leave Life areas unrated.
+_Avoid_: Score, grade, mark, value
+
+**Monthly review** — «Итоги месяца»:
+A Member's look back at one calendar month: their Area ratings for it, what changed in it, and three optional answers (what worked, what didn't, the focus for next month). Only the month just ended and the current month can be reviewed.
+_Avoid_: Retro, reflection, report, check-in
+
+**Goal** — «Цель»:
+Something a Member means to reach within one calendar year, optionally in a Life area, with a reason why. Carrying it over to the next year copies it; it never spans years.
+_Avoid_: Objective, target, resolution, OKR
+
+**Goal status** — «В работе» / «Достигнута» / «На паузе» / «Отменена»:
+Whether a Goal is active, achieved, paused or dropped; only the Member changes it, never the app on its own.
+_Avoid_: Done, ended, completed, closed (for goals)
+
+**Progress kind** — «Как считать»:
+How a Goal's progress is counted: Number (a value moving from a start towards a target, either way), From habit (Check-ins of one Habit in the Goal's year), By tasks (the share of Done items in its Goal list) or None (status only). Chosen when the Goal is created; it changes only when the app turns a From habit Goal into a Number one because its Habit was deleted.
+_Avoid_: Goal type, metric, measure
+
+**Goal list** — —:
+The Todo list every Goal has, holding the steps towards it; tied to that Goal for good and deleted with it. A step with a Due date is the Goal's checkpoint. Its items never Repeat: an action repeated on a schedule is a Habit.
+_Avoid_: Checkpoint list, milestones, subtasks
+
+**Habit** — «Привычка»:
+Something a Member means to do N times per day, week or month, optionally in a Life area. It can be stopped and resumed, keeping its Check-ins. Not a todo item with a Repeat: it keeps a history of Check-ins instead of copies.
+_Avoid_: Routine, recurring task, ritual
+
+**Check-in** — «Отметка»:
+A record that a Habit was done on one day; at most one per Habit per day, and past days can be checked in too.
+_Avoid_: Log, tick, completion, skip
+
+**Streak** — «Серия»:
+How many periods in a row, up to now, a Habit was done its N times. The current period does not break it until it is over; the first period that falls short ends it. Periods while the Habit is stopped count neither way, and its first period (of its earliest Check-in or of its creation, whichever is earlier) counts only if it was done.
+_Avoid_: Chain, run, strength
+
 ## Settings
 
 **Settings** — «Настройки»:
@@ -218,7 +270,7 @@ A push message telling a Member about another Member's change: to a Shared list 
 _Avoid_: Alert, push, message, reminder
 
 **Reminder** — «Напоминание»:
-A push message telling a Member that a todo item's Due date has arrived: at its time, or in the morning of the day when it has none. It goes to the Assignee, or, without one, to everyone who sees the List (the Owner of a private list, both Members on a Shared one). One per Due date; an item Done before then gets none.
+A push message telling a Member that a todo item's Due date has arrived: at its time, or in the morning of the day when it has none. It goes to the Assignee, or, without one, to everyone who sees the List (the Owner of a private list, both Members on a Shared one). One per Due date; an item Done before then gets none. An item in a Goal list gets one only while its Goal is active and the Goals switch is on; none missed meanwhile is sent later. Also the push on the morning of the 1st telling a Member with the Goals switch on that the month just ended has no Area rating yet («Пора оценить ноябрь»).
 _Avoid_: Notification, alert, due notification
 
 **Announcement** — «Что нового»:
