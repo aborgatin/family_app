@@ -165,6 +165,8 @@ function CategoriesSection({
 }) {
   const { t } = useTranslation();
   const { id } = list;
+  // The switch «Переносить купленное вниз» is on when the List does not keep bought in place:
+  // `saved` and `save` both negate `keepBoughtInPlace`.
   const keepBoughtSwitch = useAutoSaveChoice<boolean>({
     name: KEEP_BOUGHT_ROW,
     saved: list.keepBoughtInPlace !== true,
