@@ -84,12 +84,16 @@ The one Category every Shopping list has without a name. It holds the Items that
 _Avoid_: Default category, uncategorised, other
 
 **Bought section** — «Куплено»:
-The part of a Shopping list holding its Done items until someone clears them.
+The part of a Shopping list holding its Done items until someone clears them. A list that keeps bought in place has none.
 _Avoid_: Done section, history, archive, cart
 
 **Clear** — «Очистить»:
 Removing all Done items from a Shopping list's Bought section at once. Only a Shopping list has it: a Done todo item is kept until someone deletes it.
 _Avoid_: Reset, archive, empty
+
+**Keep bought in place** — «Переносить купленное вниз» (off):
+A Shopping list's choice, the same for every Member, to leave its Done items where they are, in their Category, instead of moving them to the Bought section, so a list such as gifts shows what each Category holds and what is already bought. Such a list has no Bought section and no Clear: its Done items stay until someone deletes them or the list stops keeping them in place, and then they all move to the Bought section. Off for every list unless someone turns it on.
+_Avoid_: Done in place, pin done, keep checked, sticky items
 
 **Item history** — —:
 The item names remembered per Shopping list, kept after their Items are cleared; the source of autocomplete. It remembers names only: no Category, no Description. Any Member who sees the list can remove a name from it (a typo); the name comes back the next time it is used.
