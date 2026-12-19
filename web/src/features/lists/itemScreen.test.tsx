@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
+import { liveUpdates } from '@/test/eventSource';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // The Item screen (spec #81, ticket #83): every Item of every kind has its own screen, opened by
 // «Подробнее» on the row being edited, or by a tap on a Done row's text: the name, a large
@@ -54,12 +54,6 @@ function done<T extends object>(row: T, by = anna) {
 
 function itemPath(row: { id: string; listId: string }) {
   return `/lists/${row.listId}/items/${row.id}`;
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {
@@ -510,13 +504,3 @@ describe('An Item that is gone', () => {
     expect(screen.getByRole('link', { name: 'Семья' })).toHaveAttribute('href', '/');
   });
 });
-
-/** The app's live-update connection, open. */
-async function liveUpdates() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  return sse;
-}

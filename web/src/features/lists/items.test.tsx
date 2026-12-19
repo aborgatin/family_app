@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // Items on the List screen (spec #3, ticket #57): open Items in the order added, newest at the
@@ -45,12 +45,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 /** The id of `item(n, …)`. */
 function itemId(n: number) {
   return item(n, '', '').id;
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 /** The text of each Item row, top to bottom. */

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, boris, masha, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // A todo item's Assignee (spec #81, ticket #85): a Member, on a Shared Todo list only, chosen on
@@ -85,12 +85,6 @@ function choices(select: HTMLSelectElement) {
 /** The choice «Ответственный» shows. */
 function chosen(select: HTMLSelectElement) {
   return select.selectedOptions[0]?.textContent;
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {

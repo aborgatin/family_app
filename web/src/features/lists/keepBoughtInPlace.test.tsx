@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
-import { anna, boris, fixtureId, listRow, sessionHandler } from '@/test/fixtures';
+import { liveUpdates } from '@/test/eventSource';
+import { anna, categoryRow, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Keep bought in place on the List screen (spec #145, ticket #148): a Shopping list that keeps
 // bought in place shows its Done Items where they are, in their Category among the open ones in
@@ -16,32 +16,12 @@ const gifts = listRow(1, 'Подарки', 'SHOPPING', {
   keepBoughtInPlace: true,
 });
 
-const newYear = { id: fixtureId('ca7e0000', 1), listId: gifts.id, name: 'Новый год', position: 1 };
-const fromUs = { id: fixtureId('ca7e0000', 2), listId: gifts.id, name: 'От нас', position: 3 };
+const newYear = categoryRow(1, gifts.id, 'Новый год', 1);
+const fromUs = categoryRow(2, gifts.id, 'От нас', 3);
 
-/** The `n`th Item row as the pull sends it, added `n` minutes after 9:00. */
-function item(
-  n: number,
-  text: string,
-  more: { done?: boolean; categoryId?: string | null; listId?: string } = {},
-) {
-  const done = more.done ?? false;
-  return {
-    id: itemId(n),
-    listId: more.listId ?? gifts.id,
-    text,
-    categoryId: more.categoryId ?? null,
-    description: null,
-    done,
-    doneById: done ? boris.id : null,
-    doneAt: done ? `2026-11-03T10:00:${String(n).padStart(2, '0')}Z` : null,
-    creatorId: boris.id,
-    createdAt: `2026-11-01T09:${String(n).padStart(2, '0')}:00Z`,
-  };
-}
-
+/** The id of the `n`th Item row (`itemRow`). */
 function itemId(n: number) {
-  return fixtureId('17e40000', n);
+  return itemRow(n, gifts.id, '').id;
 }
 
 /** The section named `name`. */
@@ -65,33 +45,17 @@ async function addField(name: string) {
   return within(await section(name)).findByRole('textbox', { name: 'Новый товар' });
 }
 
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
-}
-
-/** The live-update connection, open, once the app has made it. */
-async function liveUpdates() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  return sse;
-}
-
 /** Seeds the gift list: Новый год has Шарф, Книга (Done), Часы; От нас only Done Items. */
 function seedGifts(list: Record<string, unknown> = gifts) {
   syncServer.seed('list', [{ ...gifts, ...list }]);
   syncServer.seed('category', [newYear, fromUs]);
   syncServer.seed('item', [
-    item(1, 'Шарф', { categoryId: newYear.id }),
-    item(2, 'Книга', { categoryId: newYear.id, done: true }),
-    item(3, 'Часы', { categoryId: newYear.id }),
-    item(4, 'Пазл', { categoryId: fromUs.id, done: true }),
-    item(5, 'Санки', { categoryId: fromUs.id, done: true }),
-    item(6, 'Открытка'),
+    itemRow(1, gifts.id, 'Шарф', { categoryId: newYear.id }),
+    itemRow(2, gifts.id, 'Книга', { categoryId: newYear.id, done: true }),
+    itemRow(3, gifts.id, 'Часы', { categoryId: newYear.id }),
+    itemRow(4, gifts.id, 'Пазл', { categoryId: fromUs.id, done: true }),
+    itemRow(5, gifts.id, 'Санки', { categoryId: fromUs.id, done: true }),
+    itemRow(6, gifts.id, 'Открытка'),
   ]);
 }
 
@@ -171,7 +135,11 @@ describe('A Shopping list that keeps bought in place', () => {
 
   it('works the same with only «Без категории»', async () => {
     syncServer.seed('list', [gifts]);
-    syncServer.seed('item', [item(1, 'Шарф'), item(2, 'Книга', { done: true }), item(3, 'Часы')]);
+    syncServer.seed('item', [
+      itemRow(1, gifts.id, 'Шарф'),
+      itemRow(2, gifts.id, 'Книга', { done: true }),
+      itemRow(3, gifts.id, 'Часы'),
+    ]);
     const user = userEvent.setup();
 
     renderApp(`/lists/${gifts.id}`);

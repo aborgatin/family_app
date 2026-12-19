@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // The Category chip (spec #4, ticket #73): under a shopping Item being edited, when the List has
 // named Categories, a menu that moves the Item to another Category.
@@ -57,12 +57,6 @@ function item(n: number, text: string, categoryId: string | null, listId = groce
 async function itemTexts(name: string) {
   const rows = within(await screen.findByRole('region', { name })).queryAllByRole('listitem');
   return rows.map((row) => within(row).queryByRole('textbox')?.getAttribute('value') ?? '');
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {

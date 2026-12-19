@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Lists live in the local store and reach the server through the Outbox (spec #3, tickets #55, #56):
 // Home lists them by kind, «Новый …» creates one (offline too), a List opens its own screen, and its
@@ -45,12 +45,6 @@ function openItem(n: number, text: string, listId: string) {
     creatorId: boris.id,
     createdAt: '2026-11-01T09:00:00Z',
   };
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 /** Home's sections, one per List kind, top to bottom. */

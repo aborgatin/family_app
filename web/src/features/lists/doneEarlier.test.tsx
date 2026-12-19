@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
+import { FakeEventSource, liveUpdates } from '@/test/eventSource';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // The Done window of a Todo list (spec #81, ticket #88): «Выполнено» shows the Items marked Done
 // today or in the six calendar days before, by the device clock; older ones are behind the row
@@ -62,22 +62,6 @@ function itemId(n: number) {
 async function rowTexts(name: string) {
   const rows = within(await screen.findByRole('region', { name })).queryAllByRole('listitem');
   return rows.map((row) => row.textContent);
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
-}
-
-/** The live-update connection, open, once the app has made it. */
-async function liveUpdates() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  return sse;
 }
 
 /** The server announces its latest Version, as after a commit by the other Member. */

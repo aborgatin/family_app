@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Re-adding a name a Shopping list already has (spec #4, ticket #75): an open Item with that name
 // is highlighted instead of a duplicate; a Done one moves back into the add field's Category.
@@ -77,12 +77,6 @@ function boughtTexts() {
     : within(bought)
         .queryAllByRole('listitem')
         .map((row) => row.textContent);
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 /** The row of the open Item `text`. */

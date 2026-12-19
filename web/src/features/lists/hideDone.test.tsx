@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
+import { liveUpdates } from '@/test/eventSource';
 import { anna, boris, masha, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Hide done on a Todo list (spec #81, ticket #93): «Скрыть» in the «Выполнено» header moves every
 // Done item there to «Выполненные ранее», for both Members. The List keeps one moment, set by the
@@ -72,22 +72,6 @@ async function rowTexts(name: string) {
 async function hideButton() {
   const done = await screen.findByRole('region', { name: 'Выполнено' });
   return within(done).findByRole('button', { name: 'Скрыть' });
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
-}
-
-/** The live-update connection, open, once the app has made it. */
-async function liveUpdates() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  return sse;
 }
 
 beforeEach(() => {

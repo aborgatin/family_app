@@ -16,12 +16,18 @@ import { compare, normalizedName, sortableTime } from './itemKeys';
 export function useItems(
   list: Pick<List, 'id' | 'kind' | 'doneHiddenAt' | 'doneHiddenHereAt' | 'keepBoughtInPlace'>,
 ) {
-  const { id: listId, kind, doneHiddenAt, doneHiddenHereAt } = list;
-  const inPlace = kind === 'SHOPPING' && list.keepBoughtInPlace === true;
+  const { id: listId, kind, doneHiddenAt, doneHiddenHereAt, keepBoughtInPlace } = list;
+  const inPlace = kind === 'SHOPPING' && keepBoughtInPlace === true;
   const rows = useRows('item') as Item[] | undefined;
 
   const items = useMemo(
-    () => (rows === undefined ? undefined : inOrderAdded(rows, listId, kind, inPlace)),
+    () =>
+      rows === undefined
+        ? undefined
+        : inOrder(
+            rows.filter((item) => item.listId === listId && (inPlace || !item.done)),
+            kind,
+          ),
     [rows, listId, kind, inPlace],
   );
   const allDoneItems = useMemo(
@@ -199,22 +205,21 @@ export function useOpenItemCounts(): ReadonlyMap<string, number> | undefined {
 }
 
 /**
- * The List's open Items, and its Done ones too `withDone`. In the order added, newest at the bottom (spec #3, List screen): by the
+ * These Items of one List (the open ones, and the Done ones too on a Shopping list that keeps
+ * bought in place), sorted. In the order added, newest at the bottom (spec #3, List screen): by the
  * server's created at, ties by id. An Item added on this device and not yet pulled back has no
  * created at; it is newer than every pulled one, and its time-ordered id keeps those in the order
  * they were added. On a Todo list (spec #81) the ones with a Due date come first, soonest on top:
  * by day, on one day those with a time before those without, by time, then in the order added;
  * the ones without a Due date follow in the order added.
  */
-function inOrderAdded(rows: Item[], listId: string, kind: ListKind, withDone: boolean): Item[] {
-  return rows
-    .filter((item) => item.listId === listId && (withDone || !item.done))
-    .sort(
-      (a, b) =>
-        (kind === 'TODO' ? compare(dueKey(a), dueKey(b)) : 0) ||
-        compare(sortableTime(a.createdAt), sortableTime(b.createdAt)) ||
-        compare(a.id, b.id),
-    );
+function inOrder(items: Item[], kind: ListKind): Item[] {
+  return items.sort(
+    (a, b) =>
+      (kind === 'TODO' ? compare(dueKey(a), dueKey(b)) : 0) ||
+      compare(sortableTime(a.createdAt), sortableTime(b.createdAt)) ||
+      compare(a.id, b.id),
+  );
 }
 
 /**

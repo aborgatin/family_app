@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Clearing the Bought section (spec #67, ticket #71): «Очистить» at the top of a Shopping list's
 // «Куплено» asks first, then deletes every Done Item this device shows, one Item delete each,
@@ -58,12 +58,6 @@ function doneItems(count: number) {
   return Array.from({ length: count }, (_, index) =>
     doneItem(index + 1, `Товар ${String(index + 1)}`),
   );
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {

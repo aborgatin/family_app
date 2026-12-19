@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // A Description written while adding an Item (spec #67, ticket #79): ↓ in the add field, or its
 // icon button, opens a grey «Описание» line under the name; Enter adds the Item with both.
@@ -59,12 +59,6 @@ function descriptionButton() {
 /** The add row's «Описание» line, if open. */
 function descriptionField() {
   return screen.queryByRole('textbox', { name: 'Описание' });
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {

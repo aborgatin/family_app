@@ -30,6 +30,38 @@ export function listRow(
   };
 }
 
+/** The `n`th Category row of a test as the pull sends it, in the List `listId` at `position`. */
+export function categoryRow(n: number, listId: string, name: string, position: number) {
+  return { id: fixtureId('ca7e0000', n), listId, name, position };
+}
+
+/**
+ * The `n`th Item row of a test as the pull sends it: open, in no Category, Boris's, added `n`
+ * minutes after 9:00 on 1 November 2026, on the List `listId`; `fields` changes some. `done: true`
+ * alone also gives it Boris as done by and a done at.
+ */
+export function itemRow(
+  n: number,
+  listId: string,
+  text: string,
+  fields: Record<string, unknown> = {},
+) {
+  const done = fields.done === true;
+  return {
+    id: fixtureId('17e40000', n),
+    listId,
+    text,
+    categoryId: null as string | null,
+    description: null as string | null,
+    done,
+    doneById: done ? boris.id : (null as string | null),
+    doneAt: done ? `2026-11-03T10:00:${String(n % 60).padStart(2, '0')}Z` : (null as string | null),
+    creatorId: boris.id,
+    createdAt: `2026-11-01T09:${String(n % 60).padStart(2, '0')}:00Z`,
+    ...fields,
+  };
+}
+
 /** A Member as the API returns it (spec #5, API contract). */
 export const anna = {
   id: '6f1c2c1e-0000-4000-8000-000000000001',

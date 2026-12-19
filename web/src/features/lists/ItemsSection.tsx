@@ -333,7 +333,6 @@ function OpenItems({
     >
       {shown.map((item) => {
         const rowProps = {
-          key: item.id,
           item,
           list,
           members,
@@ -344,9 +343,10 @@ function OpenItems({
           },
         };
         return item.done ? (
-          <DoneItemRow {...rowProps} />
+          <DoneItemRow key={item.id} {...rowProps} />
         ) : (
           <ItemRow
+            key={item.id}
             {...rowProps}
             rename={rename}
             describe={describe}

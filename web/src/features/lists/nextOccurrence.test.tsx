@@ -5,7 +5,7 @@ import { FakeEventSource } from '@/test/eventSource';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // The next occurrence of a repeating todo item (spec #81, ticket #87, ADR-0009): marked Done, the
 // item stays in «Выполнено» without its Repeat, and the server adds the next occurrence as a new
@@ -65,12 +65,6 @@ function doneRows() {
 function rowLine(text: string) {
   const field = screen.getByRole('textbox', { name: `Задача «${text}»` });
   return field.closest('[role="listitem"]')?.textContent;
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {

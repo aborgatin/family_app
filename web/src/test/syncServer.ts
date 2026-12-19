@@ -465,3 +465,9 @@ function key(table: string, id: string) {
 }
 
 export const syncServer = new FakeSyncServer();
+
+/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
+export function reconnect() {
+  syncServer.goOnline();
+  window.dispatchEvent(new Event('online'));
+}

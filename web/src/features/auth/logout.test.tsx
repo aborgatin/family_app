@@ -14,7 +14,7 @@ import {
 import { renderApp } from '@/test/renderApp';
 import { network } from '@/test/network';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 
 // Logging out never loses unsent changes silently and never leaves the Member's data on the device
 // (spec #3 "Client → Logout", ticket #59).
@@ -110,11 +110,6 @@ async function logIn(user: User, email: string) {
   await user.type(await screen.findByLabelText('Электронная почта'), email);
   await user.type(screen.getByLabelText('Пароль'), 'secret123');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
-}
-
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 beforeEach(() => {

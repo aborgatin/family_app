@@ -1,3 +1,5 @@
+import { waitFor } from '@testing-library/react';
+import { expect } from 'vitest';
 /*
  * A controllable `EventSource` for tests (jsdom has none). `setup.ts` installs it as the global
  * `EventSource` before every test and forgets every instance after it. A test drives the
@@ -81,4 +83,14 @@ export class FakeEventSource extends EventTarget {
       throw new Error(`Can't ${what} an EventSource the app closed; use FakeEventSource.latest()`);
     }
   }
+}
+
+/** The live-update connection, open, once the app has made it. */
+export async function liveUpdates() {
+  await waitFor(() => {
+    expect(FakeEventSource.instances).not.toHaveLength(0);
+  });
+  const sse = FakeEventSource.latest();
+  sse.open();
+  return sse;
 }

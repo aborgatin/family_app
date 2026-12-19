@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // Categories on the Shopping list screen (spec #4, ticket #70): one section per Category and one
@@ -58,12 +58,6 @@ function item(n: number, text: string, categoryId: string | null, createdAt: str
 async function itemTexts(name: string) {
   const rows = within(await screen.findByRole('region', { name })).queryAllByRole('listitem');
   return rows.map((row) => within(row).queryByRole('textbox')?.getAttribute('value') ?? '');
-}
-
-/** The connection is back: the app notices (browser `online` event) and sends what is waiting. */
-function reconnect() {
-  syncServer.goOnline();
-  window.dispatchEvent(new Event('online'));
 }
 
 /** The «Новый товар» field of the section named `name`. */
