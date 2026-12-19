@@ -40,6 +40,18 @@ async function rowTexts(name: string) {
   });
 }
 
+/** Moves the Item `text` from Category `from` to `to` with its Category chip, in edit mode. */
+async function moveTo(
+  user: ReturnType<typeof userEvent.setup>,
+  text: string,
+  from: string,
+  to: string,
+) {
+  await user.click(await screen.findByRole('textbox', { name: `Товар «${text}»` }));
+  await user.click(screen.getByRole('button', { name: `Категория: ${from}` }));
+  await user.click(await screen.findByRole('menuitemradio', { name: to }));
+}
+
 /** The «Новый товар» field of the section named `name`. */
 async function addField(name: string) {
   return within(await section(name)).findByRole('textbox', { name: 'Новый товар' });
@@ -271,10 +283,9 @@ describe('Editing a Done Item in place (ticket #150)', () => {
     const user = userEvent.setup();
 
     renderApp(`/lists/${gifts.id}`);
-    await user.click(await screen.findByRole('textbox', { name: 'Товар «Книга»' }));
+    await screen.findByRole('textbox', { name: 'Товар «Книга»' });
     syncServer.goOffline();
-    await user.click(screen.getByRole('button', { name: 'Категория: Новый год' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: 'От нас' }));
+    await moveTo(user, 'Книга', 'Новый год', 'От нас');
 
     await waitFor(async () => {
       expect(await rowTexts('От нас')).toEqual(['Книга ✓', 'Пазл ✓', 'Санки ✓']);
@@ -312,9 +323,7 @@ describe('Editing a Done Item in place (ticket #150)', () => {
     const user = userEvent.setup();
 
     renderApp(`/lists/${gifts.id}`);
-    await user.click(await screen.findByRole('textbox', { name: 'Товар «Книга»' }));
-    await user.click(screen.getByRole('button', { name: 'Категория: Новый год' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: 'От нас' }));
+    await moveTo(user, 'Книга', 'Новый год', 'От нас');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось сохранить');
     await waitFor(async () => {
@@ -328,9 +337,7 @@ describe('Editing a Done Item in place (ticket #150)', () => {
     const user = userEvent.setup();
 
     renderApp(`/lists/${gifts.id}`);
-    await user.click(await screen.findByRole('textbox', { name: 'Товар «Санки»' }));
-    await user.click(screen.getByRole('button', { name: 'Категория: От нас' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Без категории' }));
+    await moveTo(user, 'Санки', 'От нас', 'Без категории');
 
     await waitFor(async () => {
       expect(await rowTexts('Без категории')).toEqual(['Санки ✓', 'Открытка']);

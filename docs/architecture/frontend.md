@@ -589,10 +589,11 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   Done Item in place edits like an open one (#150), the same `ItemRow` with its `DoneToggle`
   ticked and `muted` (dimmed, no strike-through): its name in place and «Описание» auto-saved,
   the Category chip that moves it to another Category, where it shows in the order added, still
-  Done, and «Подробнее» for the Item screen; offline too, failed saves in the section's footer,
-  deleted on its own the same ways. «Куплено» keeps `DoneItemRow` (its text a link to the Item
-  screen, no Description line or Category chip). Ticking or unticking an Item changes only `done`, so it stays in place, offline too; a
-  Category whose Items are all Done still shows them. Re-adding a Done Item's name reopens it as
+  Done, and «Подробнее» for the Item screen. Its saves go through the Outbox and its failures to
+  the section's footer, as an open row's; it is deleted on its own the same ways. «Куплено» keeps
+  `DoneItemRow` (its text a link to the Item screen, no Description line or Category chip).
+  Ticking or unticking an Item changes only `done`, so it stays in place, offline too; a Category
+  whose Items are all Done still shows them. Re-adding a Done Item's name reopens it as
   on any Shopping list: it keeps its created at, so in its own Category's field it reopens in
   place, and another field moves it there. The choice is read from the List in the local store, so
   the other Member's change, once pulled, switches the layout both ways; turned back off, every

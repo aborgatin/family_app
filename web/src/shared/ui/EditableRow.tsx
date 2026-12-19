@@ -183,7 +183,7 @@ export function EditableRow({
     ) : (
       <RowInside
         {...content}
-        title={<RowInput {...input} muted={content.muted === true} />}
+        title={<RowInput {...input} muted={content.muted} />}
         below={
           <>
             {withSecondary &&
@@ -370,9 +370,10 @@ function RowInput({
   onChange,
   onCommit,
   onRevert,
-  muted,
-}: RowInputProps & { muted: boolean }) {
+  muted = false,
+}: RowInputProps & { muted?: boolean | undefined }) {
   const { describedBy, invalid } = useSectionRow(name);
+  const tone = invalid ? 'text-destructive' : muted ? 'text-secondary-label' : 'text-label';
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') {
@@ -400,7 +401,7 @@ function RowInput({
       className={
         '-mx-1 block w-[calc(100%+0.5rem)] min-w-0 rounded-md bg-transparent px-1 text-body ' +
         `${FIELD_FOCUS} ` +
-        (invalid ? 'text-destructive' : muted ? 'text-secondary-label' : 'text-label')
+        tone
       }
     />
   );

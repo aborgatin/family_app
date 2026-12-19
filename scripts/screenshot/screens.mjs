@@ -25,6 +25,15 @@ const listSettings = (name) => [
   { click: 'role=link[name="Настройки списка"]' },
   { waitFor: 'role=textbox[name="Название"]' },
 ];
+/** Steps from Home that turn «Переносить купленное вниз» off on «Гипермаркет» and go back to it. */
+const keepBoughtInPlaceOn = [
+  ...listSettings("Гипермаркет"),
+  { click: "text=Переносить купленное вниз" },
+  { waitFor: 'role=switch[name="Переносить купленное вниз"][checked=false]' },
+  async (page) => {
+    await page.goBack();
+  },
+];
 /** Steps from Home to the Documents of Маша's Medical card. */
 const mashasDocuments = [
   { click: childCard("Маша") },
@@ -989,12 +998,7 @@ export default {
       path: "/",
       isolate: true,
       steps: [
-        ...listSettings("Гипермаркет"),
-        { click: "text=Переносить купленное вниз" },
-        { waitFor: 'role=switch[name="Переносить купленное вниз"][checked=false]' },
-        async (page) => {
-          await page.goBack();
-        },
+        ...keepBoughtInPlaceOn,
         { waitFor: 'role=region[name="Еда"] >> role=checkbox[name="Куплено «Яблоки»"]' },
         { click: 'role=checkbox[name="Куплено «Хлеб»"]' },
         { waitFor: 'role=checkbox[name="Куплено «Хлеб»"][checked]' },
@@ -1009,12 +1013,7 @@ export default {
       isolate: true,
       fullPage: false,
       steps: [
-        ...listSettings("Гипермаркет"),
-        { click: "text=Переносить купленное вниз" },
-        { waitFor: 'role=switch[name="Переносить купленное вниз"][checked=false]' },
-        async (page) => {
-          await page.goBack();
-        },
+        ...keepBoughtInPlaceOn,
         { click: 'role=region[name="Еда"] >> role=textbox[name="Товар «Яблоки»"]' },
         { waitFor: 'role=button[name="Категория: Еда"]' },
         { wait: 400 },

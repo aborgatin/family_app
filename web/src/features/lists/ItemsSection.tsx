@@ -331,30 +331,25 @@ function OpenItems({
         )
       }
     >
-      {shown.map((item) => {
-        const rowProps = {
-          item,
-          list,
-          members,
-          setDone,
-          busy: editable.deleting === item.id,
-          onDelete: () => {
+      {shown.map((item) => (
+        <ItemRow
+          key={item.id}
+          item={item}
+          list={list}
+          members={members}
+          setDone={setDone}
+          busy={editable.deleting === item.id}
+          onDelete={() => {
             void editable.remove(item.id, shown.length === 1, () => remove(item));
-          },
-        };
-        return (
-          <ItemRow
-            key={item.id}
-            {...rowProps}
-            rename={rename}
-            describe={describe}
-            categories={categories}
-            move={move}
-            highlighted={highlighted === item.id}
-            onFailure={failures.report}
-          />
-        );
-      })}
+          }}
+          rename={rename}
+          describe={describe}
+          categories={categories}
+          move={move}
+          highlighted={highlighted === item.id}
+          onFailure={failures.report}
+        />
+      ))}
     </GroupedSection>
   );
 }
