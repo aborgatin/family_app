@@ -2,7 +2,9 @@
 # Deploy stack test (spec #5, Deployment): runs the production Compose stack from /deploy
 # (app + PostgreSQL 18 + Caddy) with DOMAIN=localhost, so Caddy serves HTTPS with its local CA,
 # and checks it over real HTTPS, then restarts it with `down && up` and checks data survived.
-# Used by the CI "image" job; runs locally too (needs ports 80 and 443 free):
+# Caddy is published on free host ports on 127.0.0.1 (a compose override for this test only), not
+# on 80/443 as in production: a CI runner, or a local web server, may already hold those (#153).
+# Used by the CI "image" job; runs locally too:
 #
 #   docker build -t ghcr.io/aborgatin/family_app:local . && scripts/deploy-stack-test.sh local
 #
@@ -13,7 +15,10 @@ tag="${1:?usage: $0 <app-image-tag>}"
 deploy_dir="$(cd "$(dirname "$0")/../deploy" && pwd)"
 work="$(mktemp -d)"
 project="family-app-stack-test-$$"
-base="https://localhost"
+# Set by start_stack from the host ports Docker picked, e.g. https://localhost:55001.
+base=""
+http_base=""
+https_port=""
 
 cat >"$work/.env" <<EOF
 DOMAIN=localhost
@@ -32,9 +37,18 @@ EOF
 mkdir -p "$work/sites"
 cat "$(dirname "$0")/lib/dev-secrets.env" >>"$work/.env"
 
+# Replaces Caddy's production ports with free ones Docker picks. HTTP/3 (443/udp) is not tested.
+cat >"$work/ports.yml" <<'EOF'
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1::80"
+      - "127.0.0.1::443"
+EOF
+
 compose() {
   docker compose --project-name "$project" --project-directory "$deploy_dir" \
-    --env-file "$work/.env" -f "$deploy_dir/docker-compose.yml" "$@"
+    --env-file "$work/.env" -f "$deploy_dir/docker-compose.yml" -f "$work/ports.yml" "$@"
 }
 
 cleanup() {
@@ -50,8 +64,20 @@ fail() {
   exit 1
 }
 
+# The host port Docker published Caddy's container port on, e.g. 55001.
+caddy_host_port() {
+  local address
+  address="$(compose port caddy "$1")" || fail "Caddy does not publish port $1"
+  echo "${address##*:}"
+}
+
+# Docker picks new host ports on every start.
 start_stack() {
   compose up -d --wait --wait-timeout 180 || fail "stack did not become healthy"
+  https_port="$(caddy_host_port 443)"
+  base="https://localhost:$https_port"
+  http_base="http://localhost:$(caddy_host_port 80)"
+  echo "Caddy at $base and $http_base"
 }
 
 psql_value() {
@@ -60,7 +86,10 @@ psql_value() {
 
 # s_client exits non-zero on some OpenSSL/LibreSSL versions even after printing the certificate.
 cert_fingerprint() {
-  { openssl s_client -connect localhost:443 -servername localhost </dev/null 2>/dev/null || true; } |
+  {
+    openssl s_client -connect "127.0.0.1:$https_port" -servername localhost </dev/null 2>/dev/null ||
+      true
+  } |
     openssl x509 -noout -fingerprint -sha256 || fail "could not read Caddy's certificate"
 }
 
@@ -72,7 +101,7 @@ wait_for_https() {
     case "$health" in *'"status":"UP"'*) return 0 ;; esac
     sleep 2
   done
-  fail "https://localhost/actuator/health never reported UP (last: ${health:-no response})"
+  fail "$base/actuator/health never reported UP (last: ${health:-no response})"
 }
 
 check_https_health() {
@@ -82,7 +111,7 @@ check_https_health() {
 
 check_http_redirects_to_https() {
   local location
-  location="$(curl -sS -o /dev/null -w '%{redirect_url}' "http://localhost/")"
+  location="$(curl -sS -o /dev/null -w '%{redirect_url}' "$http_base/")"
   case "$location" in
     https://localhost/*) echo "ok   HTTP redirects to HTTPS" ;;
     *) fail "HTTP did not redirect to HTTPS (got '${location}')" ;;

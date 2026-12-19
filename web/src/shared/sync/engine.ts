@@ -243,6 +243,9 @@ async function pull(current: () => boolean) {
   const full =
     fullPullNeeded || (await storedVersion()) === 0 || !(await storedVersionCoversEveryTable());
   const since = full ? 0 : await storedVersion();
+  // Stopped while reading the store (logout, unmount): send nothing, as pushOutbox does. A stopped
+  // run's pull would otherwise reach the server after the stop, alongside the next run's (#153).
+  if (!current()) return;
   const response = await api.get<PullResponse>(`/api/sync/pull?since=${String(since)}`);
   if (!current()) return;
   await localStore.transaction(

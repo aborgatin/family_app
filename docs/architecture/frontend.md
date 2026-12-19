@@ -278,7 +278,9 @@ code that touches IndexedDB or the sync API:
   Member id; not while started offline from the device) and stops it otherwise. When a push or
   pull gets a `401` the engine stops and `onSessionEnded` listeners are told: `AuthGuard` then
   sets the session's Member to none, so `/login` shows with `state.from` = where the Member was,
-  store and Outbox kept; logging in as the same Member goes back there and resumes.
+  store and Outbox kept; logging in as the same Member goes back there and resumes. A stopped
+  engine sends nothing more: a run in progress checks before each push and pull request that its
+  start is still the current one (#153).
 - Logout (`useLogout()` in `features/auth`, used by `LogoutSection`): `flushOutbox()` sends the
   whole Outbox now (pausing the engine meanwhile; it resumes afterwards, except after a `401`) and
   rejects with the `ApiError` when it can't. Any failure, an unreachable server or a `401` (the
