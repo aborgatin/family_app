@@ -1812,7 +1812,11 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
 - **Real-port tests**: `HttpDevice` (public) also works in a `RANDOM_PORT` `@SpringBootTest` via
   `new HttpDevice().at(context)`; `openLines(path)` streams a long response line
   by line. `sync.LiveUpdatesTest` reads `/api/sync/events` that way with `EventStream` (heartbeat
-  set to `200ms`), and so does `mcp.McpWriteToolsTest` for a write through an Assistant.
+  set to `200ms`), and so does `mcp.McpWriteToolsTest` for a write through an Assistant. A test's
+  real server listens on `127.0.0.1` only (`server.address` in the test config): on macOS a later
+  bind of `127.0.0.1` to a port Tomcat holds on the wildcard address succeeds (another worktree's
+  Docker publishing `127.0.0.1::80`) and takes every request to `localhost`, which failed
+  `WebBundleServingTest` in full runs (`noOtherSocketCanTakeTheServersLoopbackPort` checks it).
 - **Assistants** (`mcp` tests): `mcp.Assistants` registers a client, builds an `Attempt` (a PKCE
   pair, the authorize URL with `resource`, the code exchange and refresh forms), answers the
   consent screen as the web app does (`consent`), and `connect`s a logged-in Member to tokens.

@@ -1,12 +1,18 @@
 package io.github.aborgatin.familyapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.net.BindException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -25,6 +31,7 @@ class WebBundleServingTest {
   private static final String SHELL = "data-test=\"spa-shell\"";
 
   @Autowired TestRestTemplate http;
+  @LocalServerPort int port;
 
   @Test
   void rootServesIndexHtmlWithoutASession() {
@@ -91,6 +98,26 @@ class WebBundleServingTest {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     assertThat(String.valueOf(response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL)))
         .doesNotContain("immutable");
+  }
+
+  /**
+   * The flake of #179's merge: every bundle request failed at once, as when another local process
+   * answers the test's port. On macOS a server on the wildcard address (Tomcat's default) shares
+   * its port with a later bind of {@code 127.0.0.1} to that port (any process, with {@code
+   * SO_REUSEADDR}: Docker publishing {@code 127.0.0.1::80} for another worktree's stack test), and
+   * that one then gets every request to {@code localhost}. Tests' servers listen on loopback only
+   * ({@code server.address} in the test config), so such a bind fails.
+   */
+  @Test
+  void noOtherSocketCanTakeTheServersLoopbackPort() {
+    assertThatThrownBy(
+            () -> {
+              try (ServerSocket thief = new ServerSocket()) {
+                thief.setReuseAddress(true);
+                thief.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
+              }
+            })
+        .isInstanceOf(BindException.class);
   }
 
   private static void assertServesShell(ResponseEntity<String> response) {
