@@ -31,7 +31,9 @@ import org.junit.jupiter.api.Test;
  * TASK_LIMIT}) fails. The words are the web's: this reads {@code GLOSSARY_AVOID} from {@code
  * web/eslint.config.js} (the {@code n1/glossary-names} rule) and matches them the same way, so the
  * two lists never drift. Methods a library type declares (an override of Spring's {@code
- * loadUserByUsername}) are not the app's names and are skipped.
+ * loadUserByUsername}) are not the app's names and are skipped. An entry marked {@code notInIdeas}
+ * (an Idea's author, GLOSSARY "Idea") is the term inside the {@code ideas} module, as it is in the
+ * web's Ideas folder.
  */
 class GlossaryNamesTest {
 
@@ -57,7 +59,9 @@ class GlossaryNamesTest {
           .importPackages("io.github.aborgatin.familyapp");
 
   /** One {@code GLOSSARY_AVOID} entry. */
-  record AvoidWord(String word, String use, Pattern name) {}
+  record AvoidWord(String word, String use, Pattern name, boolean notInIdeas) {}
+
+  private static final String IDEAS = "io.github.aborgatin.familyapp.ideas";
 
   @Test
   void backendNamesUseTheGlossaryTerms() throws IOException {
@@ -69,13 +73,17 @@ class GlossaryNamesTest {
       if (type.getSimpleName().isEmpty()) {
         continue; // an anonymous class: its members are checked, its name is the compiler's
       }
-      check(words, type.getSimpleName(), type.getName(), found);
+      List<AvoidWord> here =
+          type.getPackageName().startsWith(IDEAS)
+              ? words.stream().filter(avoid -> !avoid.notInIdeas()).toList()
+              : words;
+      check(here, type.getSimpleName(), type.getName(), found);
       Stream.<JavaMember>concat(type.getFields().stream(), type.getMethods().stream())
           .filter(member -> !member.getModifiers().contains(JavaModifier.SYNTHETIC))
           .filter(member -> !(member instanceof JavaMethod method && declaredByLibrary(method)))
           .forEach(
               member ->
-                  check(words, member.getName(), type.getName() + "." + member.getName(), found));
+                  check(here, member.getName(), type.getName() + "." + member.getName(), found));
     }
     assertThat(found)
         .as("names with a GLOSSARY.md avoid-word (CODING_STANDARDS N1); rename to the term")
@@ -128,7 +136,8 @@ class GlossaryNamesTest {
               key(text, "use").orElseThrow(),
               Pattern.compile(
                   identifierWord(
-                      entry.group(1), key(text, "unlessAfter"), key(text, "unlessBefore")))));
+                      entry.group(1), key(text, "unlessAfter"), key(text, "unlessBefore"))),
+              text.matches("(?s).*notInIdeas:\\s*true.*")));
     }
     return words;
   }
