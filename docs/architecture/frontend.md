@@ -106,7 +106,7 @@ web/src/
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
                         habitTexts, useGoalCounts() (what each Goal's progress is counted from)
-    ideas/              IdeasRow (Home), IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet, IdeaPage
+    ideas/              IdeasRow (Home), IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
                         (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), ideaTexts («Анна · вчера»), ideasPaths
   shared/
     api/                API client, error-code mapping, form error helpers
@@ -1501,8 +1501,12 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   a `discussing` or `declined` Idea has the `Badge` «Обсуждаем» / «Не будем» (`ListRow`'s
   `badges`). An empty segment: the `EmptyState` «Новых идей нет» / «В работе ничего нет» /
   «Закрытых пока нет». None at all yet: the `EmptyState` «Идей пока нет. Что хочется улучшить в
-  приложении?» with «Предложить идею», no segments.
-- **«Новая идея»** `NewIdeaSheet`: a `Sheet` with `doneLabel` «Отправить», `doneDisabled` until
+  приложении?» with «Предложить идею», no segments. The footer about who sees them shows in both
+  too, under the `EmptyState` (a `GroupedSection` with no rows, its footer alone).
+- **«Новая идея»** `NewIdeaSheet`, opened through `useNewIdeaSheet(onSent?)` → `{open, sheet}`
+  (the list's «+» and «Предложить идею», Settings' row): `open` makes the id (`newIdeaId()`) once
+  per opening, `sheet` is the open sheet to render; it adds the Idea as the signed-in Member, then
+  calls `onSent`. A `Sheet` with `doneLabel` «Отправить», `doneDisabled` until
   «Коротко» (`InputRow`) has more than spaces; «Подробнее» (`TextAreaRow`) with the footer «Пишите
   как есть, в двух словах. Детали уточним в обсуждении.». «Отправить» writes and closes at once,
   offline too; «Отмена» drops what was typed.

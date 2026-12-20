@@ -154,7 +154,9 @@ spacing `n`).
 All in `web/src/shared/ui`, exported from its `index.ts` (except `OfflineIndicator`,
 `Spinner`, `RowContextMenu` and `LinkedText`, which only other components place; `SuggestionRows`
 is exported for the dose sheet's picker, #130). Text fields
-share their focus sign (`FIELD_FOCUS`), and rows their hairline (`ROW_SEPARATOR`, part of
+share their focus sign (`FIELD_FOCUS`), controls drawn outside `Button` (Composer's chip and
+send button, the close of Toast and OfflineIndicator, `CardGrid`'s cards) the one `Button` has
+(`CONTROL_FOCUS`, beside it), and rows their hairline (`ROW_SEPARATOR`, part of
 `ROW_FRAME`). Feature code uses nothing
 else to draw: no raw `button` / `input` / `select` / `textarea` / `form` / `a`, no `className` or
 `style`, no UI library (CODING_STANDARDS U1, enforced by lint). The auto-save hooks

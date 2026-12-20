@@ -10,8 +10,7 @@ import {
   useAutoSaveChoice,
   type SectionMessage,
 } from '@/shared/ui';
-import { NewIdeaSheet } from './NewIdeaSheet';
-import { newIdeaId, useIdeas } from './useIdeas';
+import { useNewIdeaSheet } from './NewIdeaSheet';
 
 /** The switch row's `name`, which its footer messages refer to. */
 const SWITCH_ROW = 'developer';
@@ -26,10 +25,12 @@ export function IdeasSection() {
   const { session, memberChanged } = useSession();
   const member = session.member;
   const enabled = member?.developer ?? false;
-  const ideas = useIdeas();
-  // The open sheet's new Idea id, made once per opening.
-  const [newId, setNewId] = useState<string>();
   const [sent, setSent] = useState(false);
+  const newIdea = useNewIdeaSheet(
+    useCallback(() => {
+      setSent(true);
+    }, []),
+  );
 
   const save = useCallback(
     async (value: boolean) => {
@@ -59,28 +60,10 @@ export function IdeasSection() {
   return (
     <>
       <GroupedSection header={t('ideas.title')} messages={messages}>
-        <ListRow
-          title={t('ideas.suggest')}
-          accent
-          onClick={() => {
-            setNewId(newIdeaId());
-          }}
-        />
+        <ListRow title={t('ideas.suggest')} accent onClick={newIdea.open} />
         <SwitchRow label={t('ideas.developer')} {...toggle.control} />
       </GroupedSection>
-      {newId !== undefined && member !== null && (
-        <NewIdeaSheet
-          key={newId}
-          id={newId}
-          add={async (id, title, details) => {
-            await ideas.add(id, member.id, title, details);
-            setSent(true);
-          }}
-          onClose={() => {
-            setNewId(undefined);
-          }}
-        />
-      )}
+      {newIdea.sheet}
     </>
   );
 }

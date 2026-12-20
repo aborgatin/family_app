@@ -185,6 +185,24 @@ describe('The Ideas', () => {
     expect(await rows()).toEqual(['ЧатАнна · вчераНе будем', 'Виджет погодыАнна · вчера']);
   });
 
+  const FOOTER =
+    'Идеи видят оба взрослых. О новых идеях узнаёт тот, у кого в Настройках включён «Разработчик». Автору приходит уведомление, когда меняется статус.';
+
+  it('says who sees them and who is told also with none yet', async () => {
+    renderApp('/ideas');
+
+    await screen.findByText('Идей пока нет. Что хочется улучшить в приложении?');
+    expect(screen.getByText(FOOTER)).toBeInTheDocument();
+  });
+
+  it('says who sees them and who is told also on an empty segment', async () => {
+    syncServer.seed('idea', [ideaRow('Чат', { status: 'declined' })]);
+    renderApp('/ideas');
+
+    expect(await screen.findByText('Новых идей нет')).toBeInTheDocument();
+    expect(screen.getByText(FOOTER)).toBeInTheDocument();
+  });
+
   it('says when a segment is empty', async () => {
     syncServer.seed('idea', [ideaRow('Чат', { status: 'declined' })]);
     const user = userEvent.setup();

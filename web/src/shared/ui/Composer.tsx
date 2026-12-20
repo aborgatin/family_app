@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react';
-import { FIELD_FOCUS } from './fieldFocus';
+import { CONTROL_FOCUS, FIELD_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
 
 /** A chip above the field that marks what is written («Вопрос к автору»). */
@@ -53,7 +53,7 @@ export function Composer({ label, sendLabel, value, onChange, onSend, toggle }: 
             'relative rounded-full px-3 py-1 text-footnote font-semibold pointer-coarse:min-h-8 ' +
             'pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 ' +
             'pointer-coarse:before:-inset-y-1.5 ' +
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+            `${CONTROL_FOCUS} ` +
             (toggle.pressed ? 'bg-accent-fill text-on-accent' : 'bg-fill text-label')
           }
         >
@@ -83,8 +83,7 @@ export function Composer({ label, sendLabel, value, onChange, onSend, toggle }: 
           onClick={onSend}
           className={
             'flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-fill ' +
-            'text-on-accent disabled:opacity-40 focus-visible:outline-2 ' +
-            'focus-visible:outline-offset-2 focus-visible:outline-accent'
+            `text-on-accent disabled:opacity-40 ${CONTROL_FOCUS}`
           }
         >
           <Icon name="send" />

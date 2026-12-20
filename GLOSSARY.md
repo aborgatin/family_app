@@ -47,7 +47,7 @@ _Avoid_: Task, product, wish, entry, todo (as a noun for an item)
 
 **Description** — «Описание»:
 Optional plain text under an Item's name, of any length: details, links.
-_Avoid_: Note, comment, details
+_Avoid_: Note, comment, details (but an Idea's details are its own term, see Idea)
 
 **Done** — «Куплено» (shopping) / «Выполнено» (todo) / «Исполнено» (wish):
 The checked-off state of an Item, recorded together with who marked it done.
@@ -63,7 +63,7 @@ _Avoid_: Author, creator (for lists)
 
 **Creator** — «Добавил(а)»:
 The Member who added an Item.
-_Avoid_: Author, added by, owner (for items)
+_Avoid_: Author (but an Idea's author is its own term, see Idea), added by, owner (for items)
 
 **Wish list** — «Список желаний»:
 A List of kind wish; always Shared. Whose wishes it holds is said by its name («Желания Даши»), unless it is a Child list.
@@ -278,7 +278,7 @@ _Avoid_: Batch (that is a Notification's), bulk upload, migration
 ## Ideas
 
 **Idea** — «Идея»:
-A Member's suggestion for the app itself (a wish or something broken), with a short title, an optional text and its Discussion; seen by all Members. Only its author changes its title and text or deletes it, and only while it is New.
+A Member's suggestion for the app itself (a wish or something broken), with a short title, optional details («Подробнее») and its Discussion; seen by all Members. Its **author** is the Member who suggested it; only the author changes its title and details or deletes it, and only while it is New. A comment's author is the Member who wrote it. For Ideas, author and details are the terms, not an Item's Creator and Description.
 _Avoid_: Feedback, request, ticket, issue, suggestion
 
 **Idea status** — «Новая» / «Обсуждаем» / «В работе» / «Готово» / «Не будем»:

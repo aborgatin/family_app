@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSession } from '@/features/auth';
 import { useFamilyMembers } from '@/features/members';
 import {
   Badge,
@@ -15,16 +14,9 @@ import {
 } from '@/shared/ui';
 import { ideaRowByline } from './ideaTexts';
 import { ideaPath } from './ideasPaths';
-import { NewIdeaSheet } from './NewIdeaSheet';
+import { useNewIdeaSheet } from './NewIdeaSheet';
 import { awaitedQuestion, discussionsByIdea, useIdeaComments } from './useIdeaComments';
-import {
-  hasStatusBadge,
-  newIdeaId,
-  segmentOf,
-  useIdeas,
-  type Idea,
-  type IdeaSegment,
-} from './useIdeas';
+import { hasStatusBadge, segmentOf, useIdeas, type Idea, type IdeaSegment } from './useIdeas';
 
 const EMPTY_SEGMENT = {
   new: 'ideas.emptyNew',
@@ -43,25 +35,23 @@ interface IdeasPageProps {
  * activity first, each its title, «<Имя> · вчера · 2 комментария», a Badge «Ждёт ответа» while a
  * Question to the author awaits an answer and a Badge «Обсуждаем» or «Не будем», opening
  * its screen; the footer about who sees them; «Предложить идею» under them and as «+» in the nav
- * bar, opening «Новая идея». With none yet, an invitation to suggest the first.
+ * bar, opening «Новая идея». With none yet, an invitation to suggest the first. The footer shows on
+ * an empty segment and with none yet too.
  */
 export function IdeasPage({ homePath }: IdeasPageProps) {
   const { t } = useTranslation();
-  const ideas = useIdeas();
+  const { load } = useIdeas();
   const comments = useIdeaComments().load;
   const members = useFamilyMembers();
-  const memberId = useSession().session.member?.id;
-  // The open sheet's new Idea id, made once per opening.
-  const [newId, setNewId] = useState<string>();
+  const newIdea = useNewIdeaSheet();
+  const suggest = newIdea.open;
   const [segment, setSegment] = useState<IdeaSegment>('new');
-  const suggest = () => {
-    setNewId(newIdeaId());
-  };
-  const { load } = ideas;
   const now = new Date();
   const bySegment = inSegments(load.status === 'ready' ? load.value : []);
   const shown = bySegment[segment];
   const discussions = discussionsByIdea(comments.status === 'ready' ? comments.value : []);
+  // Who sees the Ideas and who is told: under the list, an empty segment and none at all.
+  const footer = <GroupedSection messages={[{ text: t('ideas.footer') }]} />;
 
   return (
     <Page
@@ -72,15 +62,18 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
       {load.status === 'loading' ? (
         <EmptyState role="status">{t('common.loading')}</EmptyState>
       ) : load.value.length === 0 ? (
-        <EmptyState
-          action={
-            <Button variant="primary" onClick={suggest}>
-              {t('ideas.suggest')}
-            </Button>
-          }
-        >
-          {t('ideas.empty')}
-        </EmptyState>
+        <Sections>
+          <EmptyState
+            action={
+              <Button variant="primary" onClick={suggest}>
+                {t('ideas.suggest')}
+              </Button>
+            }
+          >
+            {t('ideas.empty')}
+          </EmptyState>
+          {footer}
+        </Sections>
       ) : (
         <Sections>
           <GroupedSection>
@@ -101,7 +94,10 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
             />
           </GroupedSection>
           {shown.length === 0 ? (
-            <EmptyState>{t(EMPTY_SEGMENT[segment])}</EmptyState>
+            <>
+              <EmptyState>{t(EMPTY_SEGMENT[segment])}</EmptyState>
+              {footer}
+            </>
           ) : (
             <GroupedSection label={t('ideas.title')} messages={[{ text: t('ideas.footer') }]}>
               {shown.map((idea) => {
@@ -136,16 +132,7 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
           </Button>
         </Sections>
       )}
-      {newId !== undefined && memberId !== undefined && (
-        <NewIdeaSheet
-          key={newId}
-          id={newId}
-          add={(id, title, details) => ideas.add(id, memberId, title, details)}
-          onClose={() => {
-            setNewId(undefined);
-          }}
-        />
-      )}
+      {newIdea.sheet}
     </Page>
   );
 }

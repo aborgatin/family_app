@@ -70,8 +70,8 @@ const GLOSSARY_AVOID = [
   { word: 'wishlist', use: 'WishList' },
   { word: 'recurrence', use: 'Repeat' },
   { word: 'completed', use: 'Done' },
-  // An Idea's author is the glossary's own term (GLOSSARY "Ideas", the spec's `author_id`), so
-  // the Ideas' folder may say it (`IDEAS`); everywhere else it is a List's or an Item's Creator.
+  // An Idea's author is the glossary's own term (GLOSSARY "Idea", CODING_STANDARDS N1's
+  // exception), so the Ideas' folder may say it (`IDEAS`); everywhere else it is a Creator.
   { word: 'author', use: 'Creator (or Owner)', notInIdeas: true },
   // «Note event» (an Illness event, GLOSSARY) is a term of its own.
   { word: 'note', use: 'Description', unlessBefore: 'Event' },

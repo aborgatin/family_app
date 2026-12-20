@@ -188,3 +188,8 @@ that have no other meaning in code (the list in `web/eslint.config.js`); review 
 that are also ordinary words, like section or entry, and anything in `/backend`), and a canonical
 term used for something else (a `ChildPage` that isn't the glossary's Child page). A new domain
 concept with no glossary entry is a finding asking for a GLOSSARY.md update in the same PR.
+_Exception_: for Ideas, `author` and `details` are the canonical terms (GLOSSARY "Idea": an Idea's
+or a comment's author, an Idea's details), not avoid-words: in the `ideas` module, its events as
+`notifications.idea` reads them, and `web/src/features/ideas`; the lint allows `author` in that
+folder only (`n1/ideas-say-author`, tested in `web/src/test/lintRules.test.ts`). Anywhere else
+they still are findings.

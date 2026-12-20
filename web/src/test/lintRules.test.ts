@@ -134,7 +134,7 @@ describe('the service worker imports only shared (M3)', () => {
   });
 });
 
-describe('n1: "author" is the Ideas’ own term (GLOSSARY "Ideas")', () => {
+describe('n1: "author" is the Ideas’ own term (GLOSSARY "Idea", N1’s exception)', () => {
   const RULE = 'no-restricted-syntax';
   const named = `export const authorId = 'x';\n`;
 
