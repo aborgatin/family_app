@@ -192,6 +192,29 @@ class AssistantConnectionsTest {
   }
 
   @Test
+  void writeShowsOnlyWhenOneAuthorizationGrantsItWithRead() throws Exception {
+    String every = "family medical medical_write offline_access";
+    Assistants.connect(
+        mvc,
+        anna,
+        attempt(CLAUDE_AI, "claudeai").asking(every),
+        "family",
+        "medical",
+        "offline_access");
+    Assistants.connect(
+        mvc,
+        anna,
+        attempt(CLAUDE_CODE, "Claude Code").asking(every),
+        "family",
+        "medical_write",
+        "offline_access");
+
+    anna.get("/api/assistants")
+        .andExpect(jsonPath("$.connections[0].assistant").value("CLAUDE"))
+        .andExpect(jsonPath("$.connections[0].medical", contains("read")));
+  }
+
+  @Test
   void aConnectionWhoseTokensHaveExpiredIsNoLongerListed() throws Exception {
     connect(anna, CLAUDE_AI);
 

@@ -15,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
  * authorization whose tokens still work (its access or refresh token unexpired); an Assistant is
  * connected when at least one of its clients has one, so claude.ai and every Claude Code install
  * are one «Claude». Each call to {@code /mcp} records the time on its authorization; an Assistant's
- * last call is the latest over all of them, and its Medical permissions are those of any of them.
+ * last call is the latest over all of them, and its Medical permissions are those any one of them
+ * holds.
  */
 @Component
 class Connections {
@@ -23,7 +24,8 @@ class Connections {
   /**
    * One connected Assistant, its last call ({@code null} before its first), and its Medical
    * permissions: {@code read} when one of its authorizations has the {@code medical} scope, {@code
-   * write} too when one has {@code medical_write}.
+   * write} too when one has {@code medical_write} with it, the write the {@code /mcp} chain honours
+   * ({@link Scopes#grantable}): {@code medical_write} alone on an authorization writes nothing.
    */
   record Connection(Assistant assistant, @Nullable Instant lastCall, List<String> medical) {}
 
@@ -42,7 +44,8 @@ class Connections {
         """
         SELECT c.assistant, max(k.called_at) AS last_call,
                bool_or(? = ANY(string_to_array(a.authorized_scopes, ','))) AS medical,
-               bool_or(? = ANY(string_to_array(a.authorized_scopes, ','))) AS medical_write
+               bool_or(? = ANY(string_to_array(a.authorized_scopes, ','))
+                       AND ? = ANY(string_to_array(a.authorized_scopes, ','))) AS medical_write
         FROM oauth2_authorization a
         JOIN assistant_client c ON c.registered_client_id = a.registered_client_id
         LEFT JOIN assistant_call k ON k.authorization_id = a.id
@@ -59,6 +62,7 @@ class Connections {
               Scopes.medicalPermissions(
                   row.getBoolean("medical"), row.getBoolean("medical_write")));
         },
+        Scopes.MEDICAL,
         Scopes.MEDICAL,
         Scopes.MEDICAL_WRITE,
         member.toString(),

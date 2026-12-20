@@ -1080,7 +1080,8 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     `hasActions` whether the Member's Assistant actions log has a row, `connections`
     the signed-in Member's own connected Assistants, `[{assistant, lastCall, medical}]` by Assistant
     code, `medical` `["read"]` when any of its authorizations has the `medical` scope (#178),
-    `["read", "write"]` when one has `medical_write` too (#179), else `[]`.
+    `["read", "write"]` when one has both `medical` and `medical_write`, the write the `/mcp` chain
+    honours (`Scopes.grantable`; #179), else `[]`.
     An Assistant is connected while one of its authorizations of the Member has an unexpired access
     or refresh token (by the `Clock`), so claude.ai and every Claude Code install are one `CLAUDE`;
     `lastCall` is the latest `assistant_call` over all of them (an instant, or `null` before the
