@@ -206,7 +206,7 @@ A Member's own choice, off until they turn it on, to use Life areas, Goals, Habi
 _Avoid_: Module flag, feature toggle
 
 **Life area** — «Сфера»:
-One part of a Member's life they rate and set Goals in (health, family, work, money, …). A Member starts with a Russian starter set and renames, reorders, deletes and adds to it.
+One part of a Member's life they rate and set Goals in (health, family, work, money, …). A Member starts with a Russian starter set and renames, reorders, deletes and adds to it. A Goal or Habit in no Life area is shown under «Без сферы» (also where deleting its Life area leaves it); «Без сферы» is not a Life area itself.
 _Avoid_: Area (that word is a Condition's avoided synonym), category, domain, sphere
 
 **Anchor** — «Подсказка»:
@@ -214,11 +214,11 @@ A Life area's optional text in the Member's own words saying what a rating means
 _Avoid_: Description, hint, scale
 
 **Area rating** — «Оценка»:
-How satisfied a Member is with one Life area in one calendar month, from 1 to 10; at most one per Life area per month, and saving again replaces it. A month may leave Life areas unrated.
+How satisfied a Member is with one Life area in one calendar month, from 1 to 10; at most one per Life area per month, and saving again replaces it. A month may leave Life areas unrated. In code the number itself is the rating's `value` (`area_rating.value`); the rating is never called a value.
 _Avoid_: Score, grade, mark, value
 
 **Monthly review** — «Итоги месяца»:
-A Member's look back at one calendar month: their Area ratings for it, what changed in it, and three optional answers (what worked, what didn't, the focus for next month). Only the month just ended and the current month can be reviewed.
+A Member's look back at one calendar month: their Area ratings for it, what changed in it, and three optional answers (what worked, what didn't, the focus for next month). Only the month just ended and the current month can be reviewed. The archive «Итоги» lists the reviewed months, newest first; older ones open read-only there (not the archive of a Bought section).
 _Avoid_: Retro, reflection, report, check-in
 
 **Goal** — «Цель»:
@@ -233,6 +233,10 @@ _Avoid_: Done, ended, completed, closed (for goals)
 How a Goal's progress is counted: Number (a value moving from a start towards a target, either way), From habit (Check-ins of one Habit in the Goal's year), By tasks (the share of Done items in its Goal list) or None (status only). Chosen when the Goal is created; it changes only when the app turns a From habit Goal into a Number one because its Habit was deleted.
 _Avoid_: Goal type, metric, measure
 
+**Year marker** — —:
+The upright line across a Goal's progress bar showing how far through the Goal's year we are, so the Member sees whether the Goal keeps pace: for the current year the day of the year over the days in it, by the device's date; a past year at the end, the next year at the start.
+_Avoid_: Time marker, today line, pace
+
 **Goal list** — —:
 The Todo list every Goal has, holding the steps towards it; tied to that Goal for good and deleted with it. A step with a Due date is the Goal's checkpoint. Its items never Repeat: an action repeated on a schedule is a Habit.
 _Avoid_: Checkpoint list, milestones, subtasks
@@ -246,7 +250,7 @@ A record that a Habit was done on one day; at most one per Habit per day, and pa
 _Avoid_: Log, tick, completion, skip
 
 **Streak** — «Серия»:
-How many periods in a row, up to now, a Habit was done its N times. The current period does not break it until it is over; the first period that falls short ends it. Periods while the Habit is stopped count neither way, and its first period (of its earliest Check-in or of its creation, whichever is earlier) counts only if it was done.
+How many periods in a row, up to now, a Habit was done its N times. The current period does not break it until it is over; the first period that falls short ends it. A period the Habit was stopped on any day of counts neither way, and its first period (of its earliest Check-in or of its creation, whichever is earlier) counts only if it was done.
 _Avoid_: Chain, run, strength
 
 ## Settings

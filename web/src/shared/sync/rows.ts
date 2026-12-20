@@ -2,7 +2,14 @@ import { liveQuery } from 'dexie';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { requestSync } from './engine';
 import { dismissSaveRejection } from './saveRejection';
-import { applyLocally, localStore, type Operation, type Row, type SyncedTable } from './localStore';
+import {
+  applyLocally,
+  localStore,
+  storedVersion,
+  type Operation,
+  type Row,
+  type SyncedTable,
+} from './localStore';
 
 /*
  * What features use to read and write synced data (S4). A write changes the local store at once
@@ -27,6 +34,26 @@ export function useRows(table: SyncedTable): Row[] | undefined {
     };
   }, [table]);
   return rows;
+}
+
+/**
+ * Whether the store has had a pull (its stored Version is above 0), kept up to date; `undefined`
+ * until the first read. Before it, a row missing from the store may just not have arrived yet (a
+ * screen opened by its address on a device that hasn't synced).
+ */
+export function usePulled(): boolean | undefined {
+  const [pulled, setPulled] = useState<boolean>();
+  useEffect(() => {
+    const subscription = liveQuery(storedVersion).subscribe({
+      next: (version) => {
+        setPulled(version > 0);
+      },
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+  return pulled;
 }
 
 /** The last tie-break of a synced table's order: by id, so every device agrees. */
@@ -94,23 +121,49 @@ function upsertOperation(
   return { table, id, op: 'upsert', fields: changed, ...(local !== undefined && { local }) };
 }
 
+/** One `upsertRow` of an `upsertRows` batch, its `local` fields as there. */
+export interface RowWrite {
+  table: SyncedTable;
+  id: string;
+  fields: Record<string, unknown>;
+  local?: Record<string, unknown>;
+}
+
+/** One `deleteRow` of a `writeRows` batch. */
+export interface RowDelete {
+  table: SyncedTable;
+  id: string;
+  delete: true;
+}
+
 /**
  * Several `upsertRow`s in one transaction: their Outbox operations are written together, in this
- * order, or not at all, so the push sends them together (e.g. a new Illness, then its first event).
+ * order, or not at all, so the push sends them together (e.g. a new Illness, then its first event;
+ * a new Goal, then its Goal list).
  */
-export async function upsertRows(
-  writes: readonly { table: SyncedTable; id: string; fields: Record<string, unknown> }[],
-): Promise<void> {
+export async function upsertRows(writes: readonly RowWrite[]): Promise<void> {
+  await writeRows(writes);
+}
+
+/**
+ * `upsertRows` with deletes among the writes (`deleteRow`s), in this order: e.g. a Habit's delete,
+ * then the unit of each Goal the server turns into a Number Goal with it.
+ */
+export async function writeRows(writes: readonly (RowWrite | RowDelete)[]): Promise<void> {
   dismissSaveRejection();
   const tables = [...new Set(writes.map(({ table }) => table))].map((table) =>
     localStore.rows(table),
   );
   const written = await localStore.transaction('rw', [...tables, localStore.outbox], async () => {
     let any = false;
-    for (const { table, id, fields } of writes) {
+    for (const row of writes) {
+      const { table, id } = row;
       any =
-        (await writeIn(table, id, (existing) => upsertOperation(table, id, fields, existing))) ||
-        any;
+        (await writeIn(table, id, (existing) =>
+          'delete' in row
+            ? { table, id, op: 'delete' }
+            : upsertOperation(table, id, row.fields, existing, row.local),
+        )) || any;
     }
     return any;
   });

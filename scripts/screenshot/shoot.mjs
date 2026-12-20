@@ -789,7 +789,8 @@ async function seed(browser, baseUrl, pg) {
  * "value": option label}, {"press": key},
  * {"hover": sel}, {"waitFor": sel}, {"wait": ms}, {"eval": "js expression"}, {"scroll": sel}.
  * Selectors are Playwright selectors, e.g. `role=button[name="Добавить ребёнка"]`, `text=Дети`.
- * In a .mjs config a step may also be `async (page, ctx) => {...}`.
+ * In a .mjs config a step may also be `async (page, ctx) => {...}`; `ctx.sql(input)` runs psql on
+ * the database (for an `isolate` route's data no screen can make, e.g. a past year's Goal).
  */
 async function runStep(page, step, ctx) {
   if (typeof step === 'function') return step(page, ctx);
@@ -817,7 +818,7 @@ async function settle(page) {
 const blockApi = (ctx) =>
   ctx.route((url) => url.pathname.startsWith('/api/'), (r) => r.abort('internetdisconnected'));
 
-async function shootRoute(browser, baseUrl, route, state, variant) {
+async function shootRoute(browser, baseUrl, route, state, variant, pg) {
   const { storageState, tokens } = state;
   const auth = route.auth ?? 'member';
   const ctx = await browser.newContext({
@@ -855,7 +856,7 @@ async function shootRoute(browser, baseUrl, route, state, variant) {
     }
     for (const step of route.steps ?? []) {
       try {
-        await runStep(page, step, { variant, ...VARIANTS[variant] });
+        await runStep(page, step, { variant, ...VARIANTS[variant], sql: (input) => psql(pg, input) });
       } catch (e) {
         errors.push(`step ${JSON.stringify(step)}: ${e.message.split('\n')[0]}`);
         break;
@@ -907,7 +908,7 @@ try {
           await restoreMigratedData(pg, migrated);
           if (route.auth !== 'fresh') s = await seedState([route]);
         }
-        const r = await shootRoute(browser, vite.url, route, s, variant);
+        const r = await shootRoute(browser, vite.url, route, s, variant, pg);
         results.push(r);
         log(`${r.errors.length ? 'WARN' : 'ok  '} ${path.basename(r.file)}  (${r.url})${r.errors.length ? '  ' + r.errors.join('; ') : ''}`);
       }

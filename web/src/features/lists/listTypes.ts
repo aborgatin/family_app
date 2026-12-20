@@ -30,6 +30,12 @@ export interface List {
    */
   childId?: string | null;
   /**
+   * The Goal a Goal list holds the steps of (spec #151), set when it is created with its Goal, for
+   * good; none (`null`, or absent on a row pulled before Goal lists existed) for every other List.
+   * A Goal list is a Private Todo list shown only on its Goal page, with no name of its own.
+   */
+  goalId?: string | null;
+  /**
    * Hide done (ticket #93): a Todo list's Done items marked Done up to this moment (ISO-8601, the
    * server's clock) are hidden from «Выполнено». None (`null`, or absent on a row pulled before it
    * existed) until a Member presses «Скрыть».

@@ -13,6 +13,7 @@ import {
   InputRow,
   ListRow,
   Page,
+  type PageBack,
   Sections,
   SelectRow,
   TextAreaRow,
@@ -24,12 +25,15 @@ import { dueDayText } from './dueDates';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listPath } from './listPaths';
 import { KIND_TEXTS, type Item, type List, type Repeat } from './listTypes';
+import { isGoalList, type GoalHome } from './useGoalLists';
 import { useItems } from './useItems';
 import { useLists } from './useLists';
 
 interface ItemPageProps {
   /** Path of Home, the way back when the List is gone. */
   homePath: string;
+  /** Where a Goal list's Item goes back to: its Goal page. */
+  useGoalHome: GoalHome;
 }
 
 /**
@@ -37,21 +41,23 @@ interface ItemPageProps {
  * «Товар» / «Задача» / «Желание», with the name and the large «Описание» (auto-saved like the
  * row's), the Done toggle with who added the Item and who marked it Done under it, and «Удалить»,
  * which asks and then goes back to the List. An Item that is unknown or disappears while open
- * (deleted, also by the other Member) says so, as does a List that is gone. Data only through
+ * (deleted, also by the other Member) says so, as does a List that is gone. A Goal list's Item (a
+ * Goal's step) goes back to its Goal page instead, and has no «Повтор». Data only through
  * `useLists()`, `useItems()` and `useFamilyMembers()`.
  */
-export function ItemPage({ homePath }: ItemPageProps) {
+export function ItemPage({ homePath, useGoalHome }: ItemPageProps) {
   const { load } = useLists();
   const list = useRouteList(load);
+  const goalHome = useGoalHome(list?.goalId ?? undefined);
 
   if (list === undefined) {
     return <ListMissing load={load} homePath={homePath} />;
   }
-  return <ListItem list={list} />;
+  return <ListItem list={list} back={goalHome ?? { to: listPath(list.id), title: list.name }} />;
 }
 
 /** The Item screen once its List is there. */
-function ListItem({ list }: { list: List }) {
+function ListItem({ list, back }: { list: List; back: PageBack }) {
   const { t } = useTranslation();
   const { itemId } = useParams();
   const navigate = useNavigate();
@@ -69,7 +75,6 @@ function ListItem({ list }: { list: List }) {
     remove,
   } = useItems(list);
   const texts = KIND_TEXTS[list.kind];
-  const back = listPath(list.id);
   const loading =
     itemsInCategories === undefined || doneItems === undefined || earlierDoneItems === undefined;
   // Open, Done, or (a Todo list's) Done before the last 7 days: every Item has its screen.
@@ -78,7 +83,7 @@ function ListItem({ list }: { list: List }) {
     : [...itemsInCategories, ...doneItems, ...earlierDoneItems].find(({ id }) => id === itemId);
 
   return (
-    <Page title={t(texts.item)} back={{ to: back, title: list.name }}>
+    <Page title={t(texts.item)} back={back}>
       {item === undefined ? (
         loading ? (
           <EmptyState role="status">{t('common.loading')}</EmptyState>
@@ -97,6 +102,7 @@ function ListItem({ list }: { list: List }) {
                 key={`${item.id}-todo`}
                 item={item}
                 assignable={assignable(list)}
+                repeatable={!isGoalList(list)}
                 setDueDate={setDueDate}
                 setDueTime={setDueTime}
                 setRepeat={setRepeat}
@@ -112,7 +118,7 @@ function ListItem({ list }: { list: List }) {
               }}
               onConfirm={() => {
                 // Leave first: the Item is gone from the local store as soon as it is deleted.
-                void navigate(back, { replace: true });
+                void navigate(back.to, { replace: true });
                 void remove(item);
               }}
             />
@@ -156,6 +162,8 @@ interface TodoFieldsProps {
   item: Item;
   /** Whether «Ответственный» is offered. */
   assignable: boolean;
+  /** Whether «Повтор» is offered: not in a Goal list, whose Items never repeat (spec #151). */
+  repeatable: boolean;
   setDueDate: (item: Item, dueDate: string | null) => Promise<void>;
   setDueTime: (item: Item, dueTime: string | null) => Promise<void>;
   setRepeat: (item: Item, repeat: Repeat | null) => Promise<void>;
@@ -171,6 +179,7 @@ interface TodoFieldsProps {
 function TodoFields({
   item,
   assignable,
+  repeatable,
   setDueDate,
   setDueTime,
   setRepeat,
@@ -250,12 +259,14 @@ function TodoFields({
         disabled={item.dueDate == null}
         {...dueTime.input}
       />
-      <SelectRow
-        label={t('lists.repeat.label')}
-        options={repeats}
-        disabled={item.dueDate == null}
-        {...repeat.control}
-      />
+      {repeatable && (
+        <SelectRow
+          label={t('lists.repeat.label')}
+          options={repeats}
+          disabled={item.dueDate == null}
+          {...repeat.control}
+        />
+      )}
       {assignable && (
         <SelectRow label={t('lists.assignee.label')} options={assignees} {...assignee.control} />
       )}

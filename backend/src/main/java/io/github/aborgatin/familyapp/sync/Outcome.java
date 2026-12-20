@@ -35,4 +35,21 @@ public enum Outcome {
       case DELETE -> existing.map(delete).orElse(IGNORED);
     };
   }
+
+  /**
+   * The skeleton of {@link SyncableTable#apply} for a row with a name-based id (sync.md "Client
+   * UUIDs": an Area rating, a Check-in, a Monthly review), which is not delete-wins: its id is
+   * derived from what it is, so the same id comes back when the Member rates the month, checks the
+   * day in or answers the month again, and a deleted record must be restorable. An upsert goes to
+   * {@code upsert} whether the record is deleted or not (with the record, or empty to create it); a
+   * delete of a live record to {@code delete}; deleting an unknown or deleted one is {@link
+   * #IGNORED}. Whether a record deleted with its parent stays deleted is {@code upsert}'s to check.
+   */
+  public static <R extends SyncedRecord> Outcome upsertRestores(
+      Operation operation, Optional<R> existing, Upsert<R> upsert, Function<R, Outcome> delete) {
+    return switch (operation.type()) {
+      case UPSERT -> upsert.apply(operation, existing);
+      case DELETE -> existing.filter(record -> !record.deleted()).map(delete).orElse(IGNORED);
+    };
+  }
 }

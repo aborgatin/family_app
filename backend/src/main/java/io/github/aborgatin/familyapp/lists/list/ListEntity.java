@@ -56,6 +56,14 @@ class ListEntity implements SyncedRecord {
   @Nullable
   private UUID childId;
 
+  /**
+   * The Goal a Goal list holds the steps of (spec #151), for good; none for every other List. A
+   * Goal list is a Private Todo list of the Goal's Member, which nobody else pulls at all.
+   */
+  @Column(updatable = false)
+  @Nullable
+  private UUID goalId;
+
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -91,10 +99,16 @@ class ListEntity implements SyncedRecord {
   protected ListEntity() {}
 
   ListEntity(
-      UUID id, UUID ownerId, @Nullable UUID childId, Instant createdAt, ListDetails details) {
+      UUID id,
+      UUID ownerId,
+      @Nullable UUID childId,
+      @Nullable UUID goalId,
+      Instant createdAt,
+      ListDetails details) {
     this.id = id;
     this.ownerId = ownerId;
     this.childId = childId;
+    this.goalId = goalId;
     this.createdAt = createdAt;
     this.kind = details.kind();
     replace(details);
@@ -143,6 +157,14 @@ class ListEntity implements SyncedRecord {
     return visibility == Visibility.SHARED || ownerId.equals(memberId);
   }
 
+  /**
+   * Whether a pull leaves the List out for this Member entirely, without even a tombstone: another
+   * Member's Goal list (spec #151), unlike other Private Lists, whose tombstones a pull sends.
+   */
+  boolean leftOutFor(UUID memberId) {
+    return goalId != null && !visibleTo(memberId);
+  }
+
   @Override
   public UUID id() {
     return id;
@@ -171,6 +193,11 @@ class ListEntity implements SyncedRecord {
   @Nullable
   UUID childId() {
     return childId;
+  }
+
+  @Nullable
+  UUID goalId() {
+    return goalId;
   }
 
   Instant createdAt() {

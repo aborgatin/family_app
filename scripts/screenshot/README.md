@@ -80,7 +80,10 @@ or update its route there, so the next change shoots it too. A route has:
 - `fullPage`: default `true`; `false` shoots the viewport only (sheets, dialogs, scrolled states).
 - `steps`, run in order: `{click: sel}`, `{tap: sel}`, `{fill: sel, value}`, `{select: sel, value}` (a native `<select>`, by the option's label), `{press: 'Enter'}`,
   `{hover: sel}`, `{waitFor: sel}`, `{scroll: sel}`, `{wait: ms}`, `{eval: 'js'}`, or in a `.mjs`
-  file `async (page, ctx) => {}` with `ctx.hasTouch` etc. `helpers.mjs` has `editIn(section)`,
+  file `async (page, ctx) => {}` with `ctx.hasTouch` etc. and `ctx.sql(input)`, which runs psql on
+  the database: only for data no screen can make, in an `isolate` route (`toLastYear` in
+  `screens.mjs` moves Goals to last year, since next year takes new Goals only from November and
+  the screens must shoot on any day). `helpers.mjs` has `editIn(section)`,
   `toSection(section, by)`, `rowActions(section)` (swipe on touch, right-click on mouse) and
   `slowPut(prefix, ms)`. Interactions are real Playwright clicks, taps and keys,
   enforced by `scripts/check-screens.sh` (in `check.sh` and CI; its header lists what it rejects).

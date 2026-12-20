@@ -17,6 +17,13 @@ interface SelectRowProps<T extends string> {
   busy?: boolean;
   /** Can't be chosen now: dimmed. */
   disabled?: boolean;
+  /**
+   * A second, smaller line under the label, wrapped in full (a Life area's Anchor). Not part of
+   * the select's name.
+   */
+  subtitle?: string;
+  /** A short secondary text right before the pill (an Area rating's «было 7»). */
+  hint?: string;
 }
 
 /**
@@ -32,20 +39,27 @@ export function SelectRow<T extends string>({
   onChange,
   busy = false,
   disabled = false,
+  subtitle,
+  hint,
 }: SelectRowProps<T>) {
   const id = useId();
   const { describedBy, invalid } = useSectionRow(name);
 
   return (
     <div className={ROW_CLASSES}>
-      <label
-        htmlFor={id}
-        className={`py-2.5 wrap-break-word ${invalid ? 'text-destructive' : ''} ${disabled ? 'opacity-40' : ''}`}
-      >
-        {label}
-      </label>
+      <span className={`flex min-w-0 flex-col py-2.5 ${disabled ? 'opacity-40' : ''}`}>
+        <label htmlFor={id} className={`wrap-break-word ${invalid ? 'text-destructive' : ''}`}>
+          {label}
+        </label>
+        {subtitle !== undefined && (
+          <span className="text-subhead wrap-break-word text-secondary-label">{subtitle}</span>
+        )}
+      </span>
       <span className="flex min-w-0 items-center justify-end gap-2">
         {busy && <Spinner />}
+        {hint !== undefined && (
+          <span className="text-subhead whitespace-nowrap text-secondary-label">{hint}</span>
+        )}
         <span className="relative flex min-w-0">
           <select
             id={id}

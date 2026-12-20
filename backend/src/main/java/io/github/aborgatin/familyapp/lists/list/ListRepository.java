@@ -19,6 +19,9 @@ interface ListRepository extends Repository<ListEntity, UUID> {
   /** The Child's Child lists not deleted yet (deleting the Child deletes them). */
   List<ListEntity> findByChildIdAndDeletedFalse(UUID childId);
 
+  /** The Goal's Goal lists not deleted yet (deleting the Goal deletes them). */
+  List<ListEntity> findByGoalIdAndDeletedFalse(UUID goalId);
+
   /** Every List written after this Version, deleted ones included (the sync pull). */
   List<ListEntity> findByVersionGreaterThan(long version);
 }

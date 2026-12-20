@@ -44,6 +44,21 @@ import {
 } from '@/features/medical';
 import { PASSWORD_PATH, PasswordPage } from '@/features/members';
 import { SettingsPage, SETTINGS_PATH } from '@/features/settings';
+import {
+  GOAL_PATH,
+  GOALS_AREAS_PATH,
+  GOALS_HABITS_PATH,
+  GOALS_PATH,
+  GOALS_REVIEW_PATH,
+  GOALS_REVIEWS_PATH,
+  GoalPage,
+  GoalsHubPage,
+  HabitsPage,
+  useGoalHome,
+  LifeAreasPage,
+  MonthlyReviewPage,
+  ReviewsArchivePage,
+} from '@/features/goals';
 import { AppShell } from '@/shared/ui';
 import { SaveRejectedToast } from './SaveRejectedToast';
 
@@ -82,11 +97,26 @@ export const routes: RouteObject[] = [
           { path: CHILD_ILLNESS_DOCUMENTS_PATH, element: <DocumentsPage homePath={HOME_PATH} /> },
           { path: MY_ILLNESS_DOCUMENT_PATH, element: <DocumentPage homePath={HOME_PATH} /> },
           { path: CHILD_ILLNESS_DOCUMENT_PATH, element: <DocumentPage homePath={HOME_PATH} /> },
-          { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} /> },
-          { path: LIST_SETTINGS_PATH, element: <ListSettingsPage homePath={HOME_PATH} /> },
+          { path: GOALS_PATH, element: <GoalsHubPage homePath={HOME_PATH} /> },
+          { path: GOALS_AREAS_PATH, element: <LifeAreasPage homePath={HOME_PATH} /> },
+          { path: GOALS_HABITS_PATH, element: <HabitsPage homePath={HOME_PATH} /> },
+          { path: GOALS_REVIEWS_PATH, element: <ReviewsArchivePage homePath={HOME_PATH} /> },
+          { path: GOALS_REVIEW_PATH, element: <MonthlyReviewPage homePath={HOME_PATH} /> },
+          { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
+          { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} /> },
+          {
+            path: LIST_SETTINGS_PATH,
+            element: <ListSettingsPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+          },
           { path: LIST_CATEGORIES_PATH, element: <CategoriesPage homePath={HOME_PATH} /> },
-          { path: LIST_ITEM_PATH, element: <ItemPage homePath={HOME_PATH} /> },
-          { path: LIST_DONE_EARLIER_PATH, element: <DoneEarlierPage homePath={HOME_PATH} /> },
+          {
+            path: LIST_ITEM_PATH,
+            element: <ItemPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+          },
+          {
+            path: LIST_DONE_EARLIER_PATH,
+            element: <DoneEarlierPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+          },
           { path: '/setup', element: <SetupPage /> },
           { path: '/login', element: <LoginPage /> },
           { path: RESET_PASSWORD_PATH, element: <ResetPasswordPage /> },

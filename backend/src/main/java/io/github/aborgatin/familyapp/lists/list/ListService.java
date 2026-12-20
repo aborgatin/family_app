@@ -3,6 +3,8 @@ package io.github.aborgatin.familyapp.lists.list;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.ChildDeleted;
 import io.github.aborgatin.familyapp.family.Children;
+import io.github.aborgatin.familyapp.lists.GoalDeleted;
+import io.github.aborgatin.familyapp.lists.GoalListGoals;
 import io.github.aborgatin.familyapp.lists.ListKind;
 import io.github.aborgatin.familyapp.lists.ListUnshared;
 import io.github.aborgatin.familyapp.lists.Visibility;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -35,6 +38,7 @@ class ListService implements SyncableTable {
   private final CategoryRepository categories;
   private final ItemHistoryRepository history;
   private final Children children;
+  private final GoalListGoals goals;
   private final ApplicationEventPublisher events;
 
   ListService(
@@ -43,6 +47,7 @@ class ListService implements SyncableTable {
       CategoryRepository categories,
       ItemHistoryRepository history,
       Children children,
+      GoalListGoals goals,
       ApplicationEventPublisher events,
       Clock clock) {
     this.clock = clock;
@@ -52,6 +57,7 @@ class ListService implements SyncableTable {
     this.categories = categories;
     this.history = history;
     this.children = children;
+    this.goals = goals;
   }
 
   @Override
@@ -71,6 +77,12 @@ class ListService implements SyncableTable {
    * the create is ignored), and the List must be {@code TODO} or {@code WISH} ({@code
    * list.child_not_shopping}) and stay Shared ({@code list.child_shared_only}). Owner rules are the
    * same as for any List.
+   *
+   * <p>A Goal list (spec #151) carries {@code goalId} on create only, the same way: it never
+   * changes ({@code list.goal_immutable}), must name a Goal of the pusher ({@code
+   * list.goal_not_found}; one deleted meanwhile: the create is ignored), and the List must be
+   * {@code TODO} ({@code list.goal_todo_only}) and stay Private ({@code list.goal_private_only}).
+   * Its pusher, the Goal's Member, is its Owner.
    *
    * <p>Hide done (ticket #93): an upsert of a Todo list may carry {@code hideDone}, the id of one
    * press of «Скрыть» (anything but a UUID is {@code validation.failed}, on another kind {@code
@@ -116,6 +128,12 @@ class ListService implements SyncableTable {
       // The Child was deleted meanwhile, and their Child lists with them: delete wins.
       return Outcome.IGNORED;
     }
+    UUID goalId = goalId(operation, existing);
+    if (goalId != null
+        && !goalListAllowed(goalId, details, existing.isEmpty(), operation.memberId())) {
+      // The Goal was deleted meanwhile, and its Goal list with it: delete wins.
+      return Outcome.IGNORED;
+    }
     boolean visibilityChanged =
         existing.isPresent() && existing.get().visibility() != details.visibility();
     ListEntity list =
@@ -128,7 +146,12 @@ class ListService implements SyncableTable {
             .orElseGet(
                 () ->
                     new ListEntity(
-                        operation.id(), operation.memberId(), childId, clock.instant(), details));
+                        operation.id(),
+                        operation.memberId(),
+                        childId,
+                        goalId,
+                        clock.instant(),
+                        details));
     if (keepBoughtInPlace != null) {
       list.keepBoughtInPlace(keepBoughtInPlace);
     }
@@ -194,15 +217,35 @@ class ListService implements SyncableTable {
    */
   @Nullable
   private static UUID childId(Operation operation, Optional<ListEntity> existing) {
-    UUID carried = operation.uuid("childId");
+    return setOnCreate(operation, existing, "childId", ListEntity::childId, "list.child_immutable");
+  }
+
+  /** The List's Goal after the operation, the same way ({@code list.goal_immutable} otherwise). */
+  @Nullable
+  private static UUID goalId(Operation operation, Optional<ListEntity> existing) {
+    return setOnCreate(operation, existing, "goalId", ListEntity::goalId, "list.goal_immutable");
+  }
+
+  /**
+   * A List's link to its Child or Goal after the operation: the create's {@code field}, and for a
+   * known List the stored one, which an upsert may only repeat ({@code immutableCode} otherwise).
+   */
+  @Nullable
+  private static UUID setOnCreate(
+      Operation operation,
+      Optional<ListEntity> existing,
+      String field,
+      Function<ListEntity, UUID> stored,
+      String immutableCode) {
+    UUID carried = operation.uuid(field);
     if (existing.isEmpty()) {
       return carried;
     }
-    UUID stored = existing.get().childId();
-    if (operation.has("childId") && !Objects.equals(carried, stored)) {
-      throw new ApiException(HttpStatus.CONFLICT, "list.child_immutable");
+    UUID current = stored.apply(existing.get());
+    if (operation.has(field) && !Objects.equals(carried, current)) {
+      throw new ApiException(HttpStatus.CONFLICT, immutableCode);
     }
-    return stored;
+    return current;
   }
 
   /**
@@ -227,6 +270,31 @@ class ListService implements SyncableTable {
     return false;
   }
 
+  /**
+   * The rules of a Goal list (spec #151): a Todo list, Private for good, of the Goal's Member.
+   * Whether the create goes on: not when the Goal was deleted meanwhile (delete wins); a Goal that
+   * never existed, or another Member's, is {@code list.goal_not_found}.
+   */
+  private boolean goalListAllowed(
+      UUID goalId, ListDetails details, boolean creating, UUID memberId) {
+    if (details.kind() != ListKind.TODO) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "list.goal_todo_only");
+    }
+    if (details.visibility() != Visibility.PRIVATE) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "list.goal_private_only");
+    }
+    if (!creating) {
+      return true;
+    }
+    return switch (goals.presence(goalId, memberId)) {
+      case PRESENT -> true;
+      case DELETED -> false;
+      case UNKNOWN ->
+          throw new ApiException(
+              HttpStatus.NOT_FOUND, "list.goal_not_found", Map.of("goalId", goalId.toString()));
+    };
+  }
+
   private Outcome delete(ListEntity list, UUID memberId) {
     if (!list.ownerId().equals(memberId)) {
       throw ownerOnly();
@@ -243,6 +311,15 @@ class ListService implements SyncableTable {
   @EventListener
   void onChildDeleted(ChildDeleted event) {
     lists.findByChildIdAndDeletedFalse(event.childId()).forEach(this::deleteWithContent);
+  }
+
+  /**
+   * Deleting a Goal deletes its Goal list with its Items (spec #151), in the push operation that
+   * deletes the Goal, through {@link #deleteWithContent} like a List delete.
+   */
+  @EventListener
+  void onGoalDeleted(GoalDeleted event) {
+    lists.findByGoalIdAndDeletedFalse(event.goalId()).forEach(this::deleteWithContent);
   }
 
   /**
@@ -288,12 +365,15 @@ class ListService implements SyncableTable {
   /**
    * Lists changed since {@code version}. Another Member's Private List is never sent with its
    * content (A1): it comes as a tombstone, so a List made Private disappears from the other
-   * Member's phone, and a first sync (which drops tombstones) leaves it out.
+   * Member's phone, and a first sync (which drops tombstones) leaves it out. Another Member's Goal
+   * list, which never was theirs to see, is left out entirely (spec #151).
    */
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(
-        lists.findByVersionGreaterThan(version),
+        lists.findByVersionGreaterThan(version).stream()
+            .filter(list -> !list.leftOutFor(memberId))
+            .toList(),
         list -> list.visibleTo(memberId),
         (list, fields) -> {
           fields.put("name", list.name());
@@ -302,6 +382,7 @@ class ListService implements SyncableTable {
           fields.put("unnamedCategoryPosition", list.unnamedCategoryPosition());
           fields.put("ownerId", list.ownerId().toString());
           fields.put("childId", Objects.toString(list.childId(), null));
+          fields.put("goalId", Objects.toString(list.goalId(), null));
           fields.put("createdAt", list.createdAt().toString());
           fields.put("doneHiddenAt", Objects.toString(list.doneHiddenAt(), null));
           fields.put("keepBoughtInPlace", list.keepBoughtInPlace());

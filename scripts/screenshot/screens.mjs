@@ -75,6 +75,279 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
+/**
+ * Sets the phone's clock to `day` of this month at 10:00 and reloads (the server's clock stays):
+ * for the Home row's «Оцените» (days 1–7, #163), which a route shoots on a day of its own.
+ */
+const phoneDay = (day) => async (page) => {
+  const now = new Date();
+  await page.clock.setFixedTime(
+    new Date(now.getFullYear(), now.getMonth(), day, 10, 0),
+  );
+  await page.reload();
+};
+/** Steps on /settings that turn «Цели и сферы» on, then go back to Home, where its row shows. */
+const goalsOn = [
+  { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
+  { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
+  { click: 'role=link[name="Семья"]' },
+  { waitFor: 'role=link[name="Цели и сферы"]' },
+];
+/** Steps from /settings that turn «Цели и сферы» on and open «Сферы» from «⋯» on the hub (#155). */
+const goalsAreas = [
+  ...goalsOn,
+  { click: 'role=link[name="Цели и сферы"]' },
+  { click: 'role=button[name="Ещё"]' },
+  { click: 'role=menuitem[name="Сферы"]' },
+  { waitFor: 'role=list[name="Сферы"]' },
+];
+/** Steps from /settings that turn «Цели и сферы» on and open the hub with its wheel card (#156). */
+const goalsHub = [
+  ...goalsOn,
+  { click: 'role=link[name="Цели и сферы"]' },
+  {
+    waitFor:
+      'role=region[name="Колесо сфер"] >> role=button[name="Итоги месяца"]',
+  },
+];
+/**
+ * Opens the Monthly review of the month `back` months before the current one by its address
+ * (quicker than through the archive «Итоги»).
+ */
+const openReview = (back) => async (page) => {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
+  const month = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
+  await page.goto(new URL(`/goals/reviews/${month}`, page.url()).href);
+  await page.waitForSelector(
+    'role=region[name="Оценки"] >> role=combobox >> nth=0',
+  );
+};
+/** Rates the Life areas on the open review: `[name, value]` pairs. */
+const rate = (ratings) =>
+  ratings.map(([name, value]) => ({
+    select: `role=region[name="Оценки"] >> role=combobox[name="${name}"]`,
+    value,
+  }));
+/** Back from a review to the hub. */
+const toHub = [
+  { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+  { waitFor: 'role=region[name="Колесо сфер"] >> role=img' },
+];
+/**
+ * Steps on the hub that add a Goal through «+ Новая цель»: `name`, a Life area (`area`, or «Без
+ * сферы»), optionally next year (`year`), and for a Number its `start`, `target` and `unit`, for
+ * a From habit its `habit` and `checkIns` (#161), else «По задачам» with `byTasks` (#158), else
+ * «Без прогресса» (#157).
+ */
+const newGoal = ({ name, area, year, start, target, unit, habit, checkIns, byTasks = false }) => [
+  { click: 'role=button[name="+ Новая цель"]' },
+  { waitFor: "role=dialog" },
+  { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
+  ...(area === undefined
+    ? []
+    : [{ select: 'role=dialog >> role=combobox[name="Сфера"]', value: area }]),
+  ...(year === undefined ? [] : [{ click: `role=dialog >> text="${year}"` }]),
+  ...(habit !== undefined
+    ? [
+        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
+        { select: 'role=dialog >> role=combobox[name="Привычка"]', value: habit },
+        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: checkIns },
+      ]
+    : start === undefined
+    ? [
+        {
+          select: 'role=dialog >> role=combobox[name="Как считать"]',
+          value: byTasks ? "По задачам" : "Без прогресса",
+        },
+      ]
+    : [
+        { fill: 'role=dialog >> role=textbox[name="Старт"]', value: start },
+        { fill: 'role=dialog >> role=textbox[name="Цель"]', value: target },
+        { fill: 'role=dialog >> role=textbox[name="Единица"]', value: unit },
+      ]),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: `role=link[name=/${name}/]` },
+];
+/** Steps on a Goal's page that set «Текущее значение». */
+const setCurrent = (value) => [
+  { fill: 'role=textbox[name="Текущее значение"]', value },
+  { press: "Enter" },
+  { wait: 400 },
+];
+/** Steps from /settings that turn «Цели и сферы» on and open «Привычки» from the hub (#160). */
+const goalsHabits = [
+  ...goalsHub,
+  { click: 'role=link[name="Все привычки"]' },
+  { waitFor: 'role=heading[level=1][name="Привычки"]' },
+];
+/**
+ * Steps on «Привычки» that add a Habit through «+ Новая привычка»: `name`, a Life area (`area`,
+ * or «Без сферы»), and `times` a week or a month (`period` «В неделю» / «В месяц»), else daily.
+ */
+const newHabit = ({ name, area, period, times }) => [
+  { click: 'role=button[name="+ Новая привычка"]' },
+  { waitFor: "role=dialog" },
+  { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
+  ...(area === undefined
+    ? []
+    : [{ select: 'role=dialog >> role=combobox[name="Сфера"]', value: area }]),
+  ...(period === undefined
+    ? []
+    : [
+        { click: `role=dialog >> text="${period}"` },
+        { select: 'role=dialog >> role=combobox[name="Сколько раз"]', value: times },
+      ]),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: `role=region[name="${name}"]` },
+];
+/** Steps on «Привычки» that check `name` in on the days `days` (0 Monday … 6 Sunday) of the week. */
+const checkInOn = (name, days) =>
+  days.flatMap((day) => [
+    { click: `role=group[name="Неделя «${name}»"] >> role=checkbox >> nth=${day}` },
+    { wait: 200 },
+  ]);
+/** Steps from /settings to «Привычки» with three Habits, two checked in this week (#160). */
+const goalsWithHabits = [
+  ...goalsHabits,
+  ...newHabit({ name: "Бег", area: "Здоровье и спорт", period: "В неделю", times: "3 раза в неделю" }),
+  ...newHabit({ name: "Вода" }),
+  ...newHabit({ name: "Читать", area: "Развитие", period: "В месяц", times: "8 раз в месяц" }),
+  ...checkInOn("Бег", [0, 2]),
+  ...checkInOn("Вода", [0, 1, 2, 3]),
+];
+/** This and last calendar year by the device's date, as the hub's switcher «Год» shows them. */
+const THIS_YEAR = String(new Date().getFullYear());
+const LAST_YEAR = String(new Date().getFullYear() - 1);
+/**
+ * A step that moves the Goals with these names to last year in the database, then reloads so the
+ * app pulls them (the trigger gives each a new Version). No screen makes a past year's Goal, and
+ * next year takes new Goals only from November, so a screen with another year than this one uses
+ * last year's: the switcher offers it, and its Goals carry over to this year, on any day.
+ */
+const toLastYear = (...names) => async (page, { sql }) => {
+  const quoted = names.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
+  await sql(`UPDATE goal SET year = ${LAST_YEAR} WHERE name IN (${quoted});`);
+  await page.reload();
+  await page.waitForSelector('role=combobox[name="Год"]');
+};
+/** Steps on «Привычки», with `goalsWithHabits`, back to the hub. */
+const habitsToHub = [
+  { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+  { waitFor: 'role=button[name="+ Новая цель"]' },
+];
+/** Steps on the hub to «Привычки». */
+const hubToHabits = [
+  { click: 'role=link[name="Все привычки"]' },
+  { waitFor: 'role=heading[level=1][name="Привычки"]' },
+];
+/**
+ * Steps from /settings to «Привычки» whose «Бег» two Goals count (#161): «Полумарафон» this year
+ * and «Бег <last year>»; «Вода» counted by none.
+ */
+const goalsWithHabitGoals = [
+  ...goalsWithHabits,
+  ...habitsToHub,
+  ...newGoal({ name: "Полумарафон", area: "Здоровье и спорт", habit: "Бег", checkIns: "100" }),
+  ...newGoal({ name: `Бег ${LAST_YEAR}`, habit: "Бег", checkIns: "150" }),
+  toLastYear(`Бег ${LAST_YEAR}`),
+  ...hubToHabits,
+];
+/** Steps on «Привычки» that open the actions of the Habit `name` and pick `action`. */
+const habitAction = (name, action) => [
+  { click: `role=button[name=/^${name}/]` },
+  { click: `role=dialog[name="${name}"] >> role=button[name="${action}"]` },
+];
+/** Steps from /settings to the hub with three Goals of this year, one on its way (#157). */
+const goalsHubWithGoals = [
+  ...goalsHub,
+  ...newGoal({
+    name: "Полумарафон",
+    area: "Здоровье и спорт",
+    start: "0",
+    target: "21,1",
+    unit: "км",
+  }),
+  ...newGoal({ name: "Вес", area: "Здоровье и спорт", start: "90", target: "80", unit: "кг" }),
+  ...newGoal({ name: "Читать книги" }),
+  { click: "role=link[name=/Вес/]" },
+  { waitFor: 'role=heading[level=1][name="Вес"]' },
+  ...setCurrent("85,5"),
+  { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+  { waitFor: "role=link[name=/Полумарафон/]" },
+];
+/** Steps on a Goal's page that add these steps in «Задачи» with «+ Добавить» (#158). */
+const addSteps = (texts) => [
+  ...texts.flatMap((text) => [
+    { fill: 'role=region[name="Задачи"] >> role=textbox[name="+ Добавить"]', value: text },
+    { press: "Enter" },
+    { waitFor: `role=checkbox[name="Выполнено «${text}»"]` },
+  ]),
+];
+/** Steps on a Goal's page that tick these steps off. */
+const tickSteps = (texts) => [
+  ...texts.flatMap((text) => [
+    { click: `role=checkbox[name="Выполнено «${text}»"]` },
+    { wait: 300 },
+  ]),
+];
+/**
+ * Steps on a Goal's page that give its step `text` a «Срок» `days` days from today on the item
+ * screen, then go back to the Goal page (#159).
+ */
+const dueStep = (text, days) => [
+  { click: `role=textbox[name="Задача «${text}»"]` },
+  { click: 'role=link[name="Подробнее"]' },
+  { waitFor: 'role=textbox[name="Название"]' },
+  async (page) => {
+    const day = new Date();
+    day.setDate(day.getDate() + days);
+    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    await page.fill("input[type=date] >> nth=0", iso);
+    await page.waitForTimeout(400);
+  },
+  { click: "role=banner >> role=link" },
+  { waitFor: 'role=region[name="Задачи"]' },
+];
+/** Opens the Goal with this name from the hub. */
+const openGoal = (name) => [
+  { click: `role=link[name=/${name}/]` },
+  { waitFor: `role=heading[level=1][name="${name}"]` },
+];
+const LAST_MONTH = [
+  ["Здоровье и спорт", "6"],
+  ["Семья и дети", "8"],
+  ["Отношения", "7"],
+  ["Работа", "5"],
+  ["Деньги", "4"],
+  ["Развитие", "6"],
+  ["Друзья", "5"],
+  ["Отдых и хобби", "3"],
+  ["Дом", "7"],
+];
+/** This month: «Друзья» not rated yet, so the solid polygon breaks there. */
+const THIS_MONTH = [
+  ["Здоровье и спорт", "8"],
+  ["Семья и дети", "9"],
+  ["Отношения", "7"],
+  ["Работа", "7"],
+  ["Деньги", "5"],
+  ["Развитие", "4"],
+  ["Отдых и хобби", "6"],
+  ["Дом", "8"],
+];
+/** The starter Life areas, in order. */
+const STARTER_AREAS = [
+  "Здоровье и спорт",
+  "Семья и дети",
+  "Отношения",
+  "Работа",
+  "Деньги",
+  "Развитие",
+  "Друзья",
+  "Отдых и хобби",
+  "Дом",
+];
 const showInvites = async (page) => {
   await page.locator(INVITE).scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 200));
@@ -136,6 +409,526 @@ export default {
       name: "home",
       path: "/",
       steps: [{ waitFor: "text=Супермаркет" }, { waitFor: childCard("Соня") }],
+    },
+    // The Goals switch on: «Цели и сферы» after «Медкарта» (#154).
+    {
+      name: "home-goals",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsOn, { waitFor: "text=Супермаркет" }],
+    },
+    // The hub «Цели и сферы» with nothing rated yet: the wheel's spokes, «Оценок пока нет» (#156),
+    // and no Goals yet: «Целей пока нет», «+ Новая цель» (#157).
+    {
+      name: "goals-hub",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHub, { waitFor: "text=Оценок пока нет" }],
+    },
+    // One month rated, one Life area left out: a gap in the solid polygon, the month named.
+    {
+      name: "goals-hub-one-month",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHub, openReview(0), ...rate(THIS_MONTH), ...toHub],
+    },
+    // Two months: this month solid over last month dashed, «декабрь · ноябрь».
+    {
+      name: "goals-hub-two-months",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        openReview(1),
+        ...rate(LAST_MONTH),
+        openReview(0),
+        ...rate(THIS_MONTH),
+        ...toHub,
+      ],
+    },
+    // «Цели <год>» (#157): Goals by Life area, «Без сферы» last, the progress bars with the year
+    // marker, a None Goal's status.
+    {
+      name: "goals-hub-goals",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHubWithGoals, { waitFor: "text=Без сферы" }],
+    },
+    // «+ Новая цель»: the «Новая цель» sheet, a Number Goal filled in.
+    {
+      name: "goals-new",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Вес" },
+        { fill: 'role=dialog >> role=textbox[name="Зачем"]', value: "Бегать легче" },
+        { select: 'role=dialog >> role=combobox[name="Сфера"]', value: "Здоровье и спорт" },
+        { fill: 'role=dialog >> role=textbox[name="Старт"]', value: "85,5" },
+        { fill: 'role=dialog >> role=textbox[name="Цель"]', value: "80" },
+        { fill: 'role=dialog >> role=textbox[name="Единица"]', value: "кг" },
+        { wait: 400 },
+      ],
+    },
+    // The sheet's error: «Цель должна отличаться от старта».
+    {
+      name: "goals-new-error",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Вес" },
+        { fill: 'role=dialog >> role=textbox[name="Старт"]', value: "80" },
+        { fill: 'role=dialog >> role=textbox[name="Цель"]', value: "80" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "text=Цель должна отличаться от старта" },
+      ],
+    },
+    // A Goal's page, a Number counting down: «85,5 → 80 кг», 45 %, «Текущее значение».
+    {
+      name: "goal-number",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHubWithGoals, ...openGoal("Вес")],
+    },
+    // A Goal without progress: the year bar alone, and its steps «Задачи» empty: «Задач пока нет»
+    // above «+ Добавить» (#158).
+    {
+      name: "goal-none",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHubWithGoals, ...openGoal("Читать книги")],
+    },
+    // A Goal's steps (#158): open ones in «Задачи», one ticked off in «Выполнено».
+    {
+      name: "goal-steps",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        ...openGoal("Полумарафон"),
+        ...addSteps(["Записаться на забег", "Купить кроссовки", "Пробежать 15 км"]),
+        ...tickSteps(["Записаться на забег"]),
+      ],
+    },
+    // A By tasks Goal (#158): «1 из 4 задач», 25 %, its bar; the steps under it.
+    {
+      name: "goal-by-tasks",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
+        ...openGoal("Ремонт"),
+        ...addSteps(["Смета", "Найти мастера", "Обои", "Свет"]),
+        ...tickSteps(["Смета"]),
+        { waitFor: "text=1 из 4 задач" },
+      ],
+    },
+    // Deleting a Goal with steps: «Вместе с ней удалятся 4 задачи.» (#158).
+    {
+      name: "goal-delete-steps",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
+        ...openGoal("Ремонт"),
+        ...addSteps(["Смета", "Найти мастера", "Обои", "Свет"]),
+        { click: 'role=button[name="Удалить"]' },
+        { waitFor: 'role=dialog >> text=Вместе с ней удалятся 4 задачи.' },
+      ],
+    },
+    // At 100 %: «Отметить достигнутой», tapped: «Достигнута».
+    {
+      name: "goal-achieved",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        ...openGoal("Полумарафон"),
+        ...setCurrent("21,1"),
+        { click: 'role=button[name="Отметить достигнутой"]' },
+        { wait: 600 },
+      ],
+    },
+    // Home's «Цели и сферы» with the nearest checkpoint as its subtitle (#159): «Записаться на
+    // забег · <день>», the earliest open step with a Due date of an active Goal.
+    {
+      name: "home-goals-checkpoint",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        // Past the 7th, so «Оцените» doesn't take the subtitle (#163).
+        phoneDay(15),
+        ...goalsHubWithGoals,
+        ...openGoal("Полумарафон"),
+        ...addSteps(["Купить кроссовки", "Записаться на забег"]),
+        ...dueStep("Купить кроссовки", 20),
+        ...dueStep("Записаться на забег", 5),
+        { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+        { click: 'role=banner >> role=link[name="Семья"]' },
+        { waitFor: 'role=link[name=/Записаться на забег ·/]' },
+      ],
+    },
+    // Home's «Цели и сферы» in the first week of a month with last month unrated (#163): «Оцените
+    // <месяц>». The phone's clock is set to the 3rd of this month, the server's left as it is.
+    {
+      name: "home-goals-rate",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsOn,
+        phoneDay(3),
+        { waitFor: "role=link[name=/Оцените/]" },
+      ],
+    },
+    // The hub's year switcher «Год» (#159) offering last year, whose Goals these are, on this
+    // year: «Целей пока нет».
+    {
+      name: "goals-hub-year",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        toLastYear("Полумарафон", "Вес", "Читать книги"),
+        { waitFor: `role=region[name="Цели ${THIS_YEAR}"] >> text=Целей пока нет` },
+        // An <option> is never visible: wait for it attached.
+        (page) =>
+          page
+            .locator(`role=combobox[name="Год"] >> role=option[name="${LAST_YEAR}"]`)
+            .waitFor({ state: "attached", timeout: 10_000 }),
+      ],
+    },
+    // A Goal carried over (#159): «Перенести в <этот год>» on last year's «Вес» with two open
+    // steps and a Done one opens the new Goal: «85,5 → 80 кг» from its current value, the open
+    // steps without Due dates.
+    {
+      name: "goal-carried-over",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        toLastYear("Вес"),
+        { select: 'role=combobox[name="Год"]', value: LAST_YEAR },
+        { waitFor: `role=region[name="Цели ${LAST_YEAR}"]` },
+        ...openGoal("Вес"),
+        ...addSteps(["Записаться в зал", "Купить весы", "Меньше сладкого"]),
+        ...dueStep("Записаться в зал", 3),
+        ...tickSteps(["Купить весы"]),
+        { click: `role=button[name="Перенести в ${THIS_YEAR}"]` },
+        { waitFor: 'role=checkbox[name="Выполнено «Меньше сладкого»"]' },
+        { wait: 400 },
+      ],
+    },
+    // A From habit Goal's page (#161): «2 из 100 отметок · Бег», its percentage and bar.
+    {
+      name: "goal-from-habit",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsWithHabits,
+        ...habitsToHub,
+        ...newGoal({ name: "Полумарафон", area: "Здоровье и спорт", habit: "Бег", checkIns: "100" }),
+        ...openGoal("Полумарафон"),
+        { waitFor: "text=/отметок · Бег/" },
+      ],
+    },
+    // «Новая цель» «По привычке» (#161): «Привычка» and «Сколько отметок» filled in.
+    {
+      name: "goals-new-from-habit",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsWithHabits,
+        ...habitsToHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Полумарафон" },
+        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
+        { select: 'role=dialog >> role=combobox[name="Привычка"]', value: "Бег" },
+        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: "100" },
+        { wait: 400 },
+      ],
+    },
+    // Its error: «Выберите привычку» while none is chosen.
+    {
+      name: "goals-new-from-habit-error",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Полумарафон" },
+        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
+        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: "100" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "text=Выберите привычку" },
+      ],
+    },
+    // «Итоги: <месяц>» (#156): «Оценки» with «было N» from last month, an Anchor under its Life
+    // area, «Друзья» still «—».
+    {
+      name: "goals-review",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsAreas,
+        { click: 'role=textbox[name="Название сферы «Здоровье и спорт»"]' },
+        {
+          fill: 'role=textbox[name="Подсказка к сфере «Здоровье и спорт»"]',
+          value: "8 — тренируюсь 3 раза в неделю",
+        },
+        { click: 'role=heading[level=1][name="Сферы"]' },
+        { waitFor: "text=8 — тренируюсь 3 раза в неделю" },
+        // The Anchor saves after the field is left: let it reach the store before the reload.
+        { wait: 800 },
+        openReview(1),
+        ...rate(LAST_MONTH),
+        openReview(0),
+        ...rate(THIS_MONTH),
+        { waitFor: "text=было 6" },
+        // «Как прошёл месяц» (#162) with each rating's change, then the answers.
+        {
+          fill: 'role=textbox[name="Что получилось"]',
+          value: "Бегала три раза в неделю.\nСпала по 8 часов.",
+        },
+        { fill: 'role=textbox[name="Фокус на следующий месяц"]', value: "Сон до 23:00" },
+        { click: 'role=heading[level=1]' },
+        { waitFor: 'role=region[name="Как прошёл месяц"] >> text=/↑|↓|=/' },
+        { wait: 400 },
+      ],
+    },
+    // A month before last: read-only, every select dimmed, the answers not editable.
+    {
+      name: "goals-review-read-only",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHub, openReview(2)],
+    },
+    // An answer over 2000 characters: «Слишком длинно» (#162).
+    {
+      name: "goals-review-too-long",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        openReview(0),
+        { fill: 'role=textbox[name="Что не получилось"]', value: "Не успела. ".repeat(190) },
+        { click: 'role=heading[level=1]' },
+        { waitFor: "text=Слишком длинно" },
+      ],
+    },
+    // The archive «Итоги» from «⋯» → «Все итоги» (#162): the months, newest first.
+    {
+      name: "goals-reviews",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        { click: 'role=banner >> role=button[name="Ещё"]' },
+        { click: 'role=menuitem[name="Все итоги"]' },
+        { waitFor: 'role=region[name="Итоги"] >> role=link >> nth=1' },
+      ],
+    },
+    // «Привычки сегодня» on the hub (#160): a toggle per active Habit, «1 из 3 на этой неделе».
+    {
+      name: "goals-hub-habits",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsWithHabits,
+        { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+        { waitFor: 'role=checkbox[name="Сегодня «Вода»"]' },
+      ],
+    },
+    // «Привычки» with none yet: «Привычек пока нет», «+ Новая привычка».
+    {
+      name: "goals-habits-empty",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHabits, { waitFor: "text=Привычек пока нет" }],
+    },
+    // Three Habits, each with its Streak and week grid.
+    {
+      name: "goals-habits",
+      path: "/settings",
+      isolate: true,
+      steps: goalsWithHabits,
+    },
+    // A stopped Habit in «Остановленные», shown.
+    {
+      name: "goals-habits-stopped",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsWithHabits,
+        ...habitAction("Читать", "Остановить"),
+        { click: 'role=button[name="Показать"]' },
+        { waitFor: 'role=region[name="Остановленные"] >> role=button[name=/^Читать/]' },
+      ],
+    },
+    // «+ Новая привычка»: the sheet, a weekly Habit filled in.
+    {
+      name: "goals-habits-new",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHabits,
+        { click: 'role=button[name="+ Новая привычка"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Бег" },
+        { select: 'role=dialog >> role=combobox[name="Сфера"]', value: "Здоровье и спорт" },
+        { click: 'role=dialog >> text="В неделю"' },
+        { select: 'role=dialog >> role=combobox[name="Сколько раз"]', value: "3 раза в неделю" },
+        { wait: 400 },
+      ],
+    },
+    // Deleting a Habit no Goal counts asks «Удалить «Бег»? Отметки удалятся.», with «Удалить»,
+    // «Остановить» (#161) and «Отменить».
+    {
+      name: "goals-habits-delete-confirm",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsWithHabits,
+        ...habitAction("Бег", "Удалить"),
+        { waitFor: 'role=dialog[name="Удалить «Бег»?"]' },
+        { wait: 400 },
+      ],
+    },
+    // Deleting a Habit two Goals count names them (#161): «Цели «Полумарафон», «Бег <прошлый год>»
+    // сохранят набранное…».
+    {
+      name: "goals-habits-delete-goals",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsWithHabitGoals,
+        ...habitAction("Бег", "Удалить"),
+        { waitFor: "text=/сохранят набранное/" },
+        { wait: 400 },
+      ],
+    },
+    // Deleting a Habit one Goal counts: «Цель «Полумарафон» сохранит 2 отметки…» (#161).
+    {
+      name: "goals-habits-delete-one-goal",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsWithHabits,
+        ...habitsToHub,
+        ...newGoal({ name: "Полумарафон", habit: "Бег", checkIns: "100" }),
+        ...hubToHabits,
+        ...habitAction("Бег", "Удалить"),
+        { waitFor: "text=/сохранит/" },
+        { wait: 400 },
+      ],
+    },
+    // «Сферы» (#155): the starter set, the first Life area given an Anchor («Подсказка»).
+    {
+      name: "goals-areas",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsAreas,
+        { click: 'role=textbox[name="Название сферы «Здоровье и спорт»"]' },
+        {
+          fill: 'role=textbox[name="Подсказка к сфере «Здоровье и спорт»"]',
+          value: "8 — тренируюсь 3 раза в неделю",
+        },
+        { click: 'role=heading[level=1][name="Сферы"]' },
+        { waitFor: "text=8 — тренируюсь 3 раза в неделю" },
+      ],
+    },
+    // Edit mode: ⊖ and the drag handles.
+    {
+      name: "goals-areas-edit",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsAreas, editIn("Сферы")],
+    },
+    // Deleting a Life area asks «Удалить «Деньги»?».
+    {
+      name: "goals-areas-delete-confirm",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsAreas,
+        editIn("Сферы"),
+        { click: 'role=button[name="Удалить «Деньги»"]' },
+        { waitFor: "role=dialog" },
+        { wait: 400 },
+      ],
+    },
+    // Deleting a rated Life area says how many ratings go with it: «2 оценки будут удалены» (#156).
+    {
+      name: "goals-areas-delete-ratings",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        openReview(1),
+        ...rate(LAST_MONTH),
+        openReview(0),
+        ...rate(THIS_MONTH),
+        ...toHub,
+        { click: 'role=button[name="Ещё"]' },
+        { click: 'role=menuitem[name="Сферы"]' },
+        { waitFor: 'role=list[name="Сферы"]' },
+        editIn("Сферы"),
+        { click: 'role=button[name="Удалить «Деньги»"]' },
+        { waitFor: "text=2 оценки будут удалены" },
+        { wait: 400 },
+      ],
+    },
+    // Every Life area deleted: «Сфер пока нет», still «+ Добавить».
+    {
+      name: "goals-areas-empty",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsAreas,
+        editIn("Сферы"),
+        ...STARTER_AREAS.flatMap((name) => [
+          { click: `role=button[name="Удалить «${name}»"]` },
+          { click: 'role=dialog >> role=button[name="Удалить"]' },
+          { wait: 400 },
+        ]),
+        { waitFor: "text=Сфер пока нет" },
+      ],
+    },
+    // «+ Добавить»: the «Новая сфера» sheet.
+    {
+      name: "goals-areas-new",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsAreas,
+        { click: 'role=button[name="+ Добавить"]' },
+        { waitFor: "role=dialog" },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Творчество",
+        },
+        { wait: 400 },
+      ],
     },
     // No Children: no «Дети» section at all.
     {
@@ -999,7 +1792,10 @@ export default {
       isolate: true,
       steps: [
         ...keepBoughtInPlaceOn,
-        { waitFor: 'role=region[name="Еда"] >> role=checkbox[name="Куплено «Яблоки»"]' },
+        {
+          waitFor:
+            'role=region[name="Еда"] >> role=checkbox[name="Куплено «Яблоки»"]',
+        },
         { click: 'role=checkbox[name="Куплено «Хлеб»"]' },
         { waitFor: 'role=checkbox[name="Куплено «Хлеб»"][checked]' },
         { wait: 400 },
@@ -1014,7 +1810,10 @@ export default {
       fullPage: false,
       steps: [
         ...keepBoughtInPlaceOn,
-        { click: 'role=region[name="Еда"] >> role=textbox[name="Товар «Яблоки»"]' },
+        {
+          click:
+            'role=region[name="Еда"] >> role=textbox[name="Товар «Яблоки»"]',
+        },
         { waitFor: 'role=button[name="Категория: Еда"]' },
         { wait: 400 },
       ],
@@ -1144,6 +1943,37 @@ export default {
 
     // Settings
     { name: "settings", path: "/settings" },
+    // «Цели и сферы» (#154): off, between «Уведомления» and «Оформление».
+    {
+      name: "settings-goals",
+      path: "/settings",
+      fullPage: false,
+      steps: [toSection("Цели и сферы", 120)],
+    },
+    {
+      name: "settings-goals-on",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
+        { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
+        toSection("Цели и сферы", 120),
+      ],
+    },
+    {
+      // Offline the switch stays off and says why.
+      name: "settings-goals-offline",
+      path: "/settings",
+      offline: "afterLoad",
+      fullPage: false,
+      steps: [
+        { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
+        { waitFor: "text=Нужен интернет, чтобы включить" },
+        toSection("Цели и сферы", 120),
+        { wait: 400 },
+      ],
+    },
     {
       name: "settings-invites-edit",
       path: "/settings",
@@ -1718,7 +2548,9 @@ export default {
       steps: [
         { click: childCard("Маша") },
         { click: 'role=link[name="Медкарта"]' },
-        { click: `${section("Болезни")} >> role=button[name="+ Новая болезнь"]` },
+        {
+          click: `${section("Болезни")} >> role=button[name="+ Новая болезнь"]`,
+        },
         { waitFor: 'role=dialog[name="Новая болезнь"]' },
         { wait: 400 },
       ],

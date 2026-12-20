@@ -35,6 +35,8 @@ import { useItems } from './useItems';
 
 interface ItemsSectionProps {
   list: List;
+  /** The open Items' add field, already translated; the kind's «Новая задача» without it. */
+  newItemLabel?: string;
 }
 
 /**
@@ -54,7 +56,7 @@ interface ItemsSectionProps {
  * the order added (`useItems()` gives them with the open ones). All data access goes through
  * `useItems()` and `useCategories()` (the local store + Outbox).
  */
-export function ItemsSection({ list }: ItemsSectionProps) {
+export function ItemsSection({ list, newItemLabel }: ItemsSectionProps) {
   const { t } = useTranslation();
   const texts = KIND_TEXTS[list.kind];
   const {
@@ -102,6 +104,7 @@ export function ItemsSection({ list }: ItemsSectionProps) {
           header={t(texts.items)}
           items={itemsInCategories}
           showEmpty
+          newItemLabel={newItemLabel}
           onAdd={(text, description) => {
             add(text, undefined, description);
           }}
@@ -263,6 +266,8 @@ interface OpenItemsProps extends ItemRowContext {
   items: Item[] | undefined;
   /** «Товаров пока нет» in the footer while there are no open Items. */
   showEmpty?: boolean;
+  /** The add field's label, already translated; the kind's «Новый товар» without it. */
+  newItemLabel?: string;
   onAdd: (text: string, description?: string) => void;
   /** The add field takes the focus when it appears. */
   focusAdd?: boolean;
@@ -281,6 +286,7 @@ function OpenItems({
   label,
   items,
   showEmpty = false,
+  newItemLabel,
   onAdd,
   focusAdd = false,
   history,
@@ -317,7 +323,7 @@ function OpenItems({
           <LoadingRow />
         ) : (
           <AddRow
-            label={t(texts.newItem)}
+            label={newItemLabel ?? t(texts.newItem)}
             onAdd={onAdd}
             focus={focusAdd}
             descriptionLabel={t('lists.description')}

@@ -6,10 +6,11 @@ import { network } from './network';
 /*
  * A fake of the server's sync API (`POST /api/sync/push`, `GET /api/sync/pull`) for MSW, installed
  * for every test by `server.ts` and emptied after each. It behaves like the real one where the
- * client can tell: a global Version, per-field Last write wins by arrival, delete wins, tombstones
+ * client can tell: a global Version, per-field Last write wins by arrival, delete wins (but an Area
+ * rating rated again after «—» comes back, #156), tombstones
  * after a first sync, and the table rules a screen relies on: a deleted row takes the rows that
  * belong to it (`CASCADES`: a Child its Child lists, Child field values, Illnesses and Documents, a List its Items,
- * Categories and Item history), and a Child field value is a timeline entry (stamped with `recordedAt`, never
+ * Categories and Item history, a Goal its Goal list), and a Child field value is a timeline entry (stamped with `recordedAt`, never
  * changed, ignored for a deleted Child or Child field), a List made Private loses the Assignee
  * of every one of its Items, and a repeating Item turned Done (pushed, or by `change`) hands its
  * Repeat on to its next occurrence, a new open Item (ADR-0009); a pushed `done` change stamps
@@ -60,7 +61,10 @@ type Rejecter = (
  * (`ListService.deleteWithContent`), and its Mutes (`lists.ListUnshared`, #111); a deleted Child
  * takes their Illnesses, and a deleted Illness its events (`medical.IllnessService`, #129); a
  * deleted Child takes their Documents, and a deleted event its Document (`medical.DocumentService`,
- * #133, #134).
+ * #133, #134); a deleted Life area takes its Area ratings (`goals.LifeAreaService`, #156); a
+ * deleted Goal takes its Goal list (`lists.GoalDeleted`, #158), and with it the list's Items; a
+ * deleted Habit takes its Check-ins (`goals.HabitService`, #160), after turning the Goals counting
+ * it into Number Goals (`countManually`, #161).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -74,6 +78,28 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'illness', table: 'illness_event', key: 'illnessId' },
   { parent: 'child', table: 'document', key: 'childId' },
   { parent: 'illness_event', table: 'document', key: 'illnessEventId' },
+  { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
+  { parent: 'goal', table: 'list', key: 'goalId' },
+  { parent: 'habit', table: 'check_in', key: 'habitId' },
+];
+
+/**
+ * Rows that only point at a row of another table (`key` holds its id): when it is deleted, the key
+ * is cleared and the row stays. A deleted Life area leaves its Goals and Habits in «Без сферы»
+ * (`goals.GoalService`, #157; `goals.HabitService`, #160).
+ */
+const DETACHES: readonly { parent: string; table: string; key: string }[] = [
+  { parent: 'life_area', table: 'goal', key: 'lifeAreaId' },
+  { parent: 'life_area', table: 'habit', key: 'lifeAreaId' },
+];
+
+/**
+ * Rows whose id is derived from what they record (UUID v5): deleted, an upsert of the same id
+ * restores them while the row `key` points at is there.
+ */
+const RESTORED_WITH: readonly { parent: string; table: string; key: string }[] = [
+  { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
+  { parent: 'habit', table: 'check_in', key: 'habitId' },
 ];
 
 /** The rejection used when `rejectWhen`'s predicate just answers `true`. */
@@ -235,7 +261,18 @@ class FakeSyncServer {
     }
     const current = this.stored.get(key(operation.table, operation.id));
     if (operation.table === 'medicine') return this.applyToMedicine(operation, current);
-    if (current?.deleted === true || (operation.op === 'delete' && current === undefined)) {
+    // An Area rating taken back comes back when rated again, unless its Life area is gone (#156);
+    // a Check-in unchecked, when checked in again, unless its Habit is gone (#160).
+    const parent = RESTORED_WITH.find(({ table }) => table === operation.table);
+    const restored =
+      parent !== undefined &&
+      operation.op === 'upsert' &&
+      current !== undefined &&
+      !this.gone(parent.parent, current.fields[parent.key]);
+    if (
+      (current?.deleted === true && !restored) ||
+      (operation.op === 'delete' && current === undefined)
+    ) {
       return { status: 'ignored' };
     }
     if (operation.op === 'delete') {
@@ -348,12 +385,47 @@ class FakeSyncServer {
    */
   private delete(table: string, id: string) {
     this.write(table, id, this.stored.get(key(table, id))?.fields ?? {}, true);
+    if (table === 'habit') this.countManually(id);
     for (const cascade of CASCADES.filter(({ parent }) => parent === table)) {
       for (const row of [...this.stored.values()]) {
         if (row.table === cascade.table && !row.deleted && row.fields[cascade.key] === id) {
           this.delete(row.table, row.id);
         }
       }
+    }
+    for (const detach of DETACHES.filter(({ parent }) => parent === table)) {
+      for (const row of [...this.stored.values()]) {
+        if (row.table === detach.table && !row.deleted && row.fields[detach.key] === id) {
+          this.write(row.table, row.id, { ...row.fields, [detach.key]: null }, false);
+        }
+      }
+    }
+  }
+
+  /**
+   * Turns the live FROM_HABIT Goals counting the Habit into NUMBER Goals from 0 to their target, at
+   * its live Check-ins in their year, before they go (`goals.GoalService.countManually`, #161).
+   */
+  private countManually(habitId: string) {
+    const rows = [...this.stored.values()].filter((row) => !row.deleted);
+    const days = rows
+      .filter((row) => row.table === 'check_in' && row.fields.habitId === habitId)
+      .map((row) => String(row.fields.day));
+    for (const goal of rows) {
+      if (goal.table !== 'goal' || goal.fields.habitId !== habitId) continue;
+      this.write(
+        'goal',
+        goal.id,
+        {
+          ...goal.fields,
+          progressKind: 'NUMBER',
+          start: 0,
+          current: days.filter((day) => dayParts(day).year === goal.fields.year).length,
+          unit: null,
+          habitId: null,
+        },
+        false,
+      );
     }
   }
 

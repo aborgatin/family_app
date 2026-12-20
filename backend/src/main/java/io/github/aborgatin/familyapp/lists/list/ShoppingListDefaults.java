@@ -44,6 +44,7 @@ class ShoppingListDefaults {
             UUID.randomUUID(),
             ownerId,
             null,
+            null,
             clock.instant(),
             new ListDetails(name, ListKind.SHOPPING, Visibility.SHARED, unnamedCategoryPosition));
     return lists.saveAndFlush(list).id();

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { ApiError } from '@/shared/api';
+import { throwIfTooLong } from '@/shared/api';
 import { upsertRow, useRows } from '@/shared/sync';
 import type { ChildField, ChildFieldValue } from './childFieldTypes';
 
@@ -41,11 +41,7 @@ export function useChildFieldValues(childId: string) {
     async (field: ChildField, value: string): Promise<string> => {
       const saved = value.trim();
       if (saved === (values?.get(field.id) ?? '')) return saved;
-      if (field.valueType === 'TEXT' && Array.from(saved).length > MAX_TEXT_LENGTH) {
-        throw new ApiError(400, 'validation.failed', {
-          errors: [{ field: 'value', code: 'too_long' }],
-        });
-      }
+      if (field.valueType === 'TEXT') throwIfTooLong('value', saved, MAX_TEXT_LENGTH);
       await upsertRow(
         'child_field_value',
         crypto.randomUUID(),

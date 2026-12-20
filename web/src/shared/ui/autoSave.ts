@@ -109,6 +109,14 @@ interface AutoSaveOptions<T> {
   save: (value: T) => Promise<T>;
 }
 
+interface AutoSaveChoiceOptions<T> extends AutoSaveOptions<T> {
+  /**
+   * Already translated: what the footer says when the server can't be reached, for a choice that
+   * saves online only (e.g. «Нужен интернет, чтобы включить»), instead of «Не удалось сохранить».
+   */
+  offlineMessage?: string;
+}
+
 interface AutoSaveTextOptions extends AutoSaveOptions<string> {
   /** An empty (or blank) value isn't sent: the row says «Заполните это поле» instead. */
   required?: boolean;
@@ -181,10 +189,15 @@ export function useAutoSaveText({ name, saved, save, required = false }: AutoSav
  * A choice that saves on tap. While saving it shows the new choice; when the save fails it goes
  * back to the previous one and `failure` offers «Повторить».
  */
-export function useAutoSaveChoice<T>({ name, saved, save }: AutoSaveOptions<T>) {
+export function useAutoSaveChoice<T>({
+  name,
+  saved,
+  save,
+  offlineMessage,
+}: AutoSaveChoiceOptions<T>) {
   const [value, setValue] = useState(saved);
   const savedRef = useRef(saved);
-  const { busy, failure, clear, run } = useSaving(name);
+  const { busy, failure, clear, run } = useSaving(name, offlineMessage);
 
   useEffect(() => {
     // Showing the last saved choice: follow the saved value.
@@ -229,7 +242,7 @@ interface Attempt<R> {
 }
 
 /** The spinner after ~400 ms, and the failure message, shared by both hooks. */
-function useSaving(row: string) {
+function useSaving(row: string, offlineMessage?: string) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<SaveFailure>();
@@ -279,7 +292,7 @@ function useSaving(row: string) {
           const apiError = asApiError(error);
           const field = apiError.fieldErrors[0];
           if (apiError.code === NETWORK_UNAVAILABLE) {
-            fail(t('ui.saveFailed'), retry);
+            fail(offlineMessage ?? t('ui.saveFailed'), retry);
           } else if (field !== undefined) {
             // The server finds the value invalid: sending it again won't help.
             fail(t(fieldErrorMessageKey(field.code)));
@@ -294,7 +307,7 @@ function useSaving(row: string) {
       }
       void attempt();
     },
-    [fail, t],
+    [fail, offlineMessage, t],
   );
 
   return { busy, failure, fail, clear, run };

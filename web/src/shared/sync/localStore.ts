@@ -27,6 +27,13 @@ export const SYNCED_TABLES = [
   'illness_event',
   'medicine',
   'document',
+  'goals_profile',
+  'life_area',
+  'area_rating',
+  'goal',
+  'habit',
+  'check_in',
+  'monthly_review',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -83,6 +90,9 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'illness', table: 'illness_event', key: 'illnessId' },
     { parent: 'child', table: 'document', key: 'childId' },
     { parent: 'illness_event', table: 'document', key: 'illnessEventId' },
+    { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
+    { parent: 'goal', table: 'list', key: 'goalId' },
+    { parent: 'habit', table: 'check_in', key: 'habitId' },
   ];
 
 /**
@@ -123,6 +133,23 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
     medicine: 'id',
     document: 'id, childId, illnessEventId',
   },
+  // «Цели и сферы» (spec #151): the Member's Goals switch, their own row only.
+  { goals_profile: 'id' },
+  // The Member's Life areas (#155).
+  { life_area: 'id' },
+  // The Member's Area ratings (#156), dependent on their Life area.
+  { area_rating: 'id, lifeAreaId' },
+  // The Member's Goals (#157). Not dependent on their Life area: deleting it leaves them in «Без
+  // сферы» (the server clears their `lifeAreaId`; until its copy arrives they show there anyway).
+  { goal: 'id' },
+  // Goal lists (#158): a List may hold a Goal's steps, so Lists are indexed by it too (a dependent
+  // table of the Goal).
+  { list: 'id, childId, goalId' },
+  // The Member's Habits (#160), not dependent on their Life area (as Goals), and their Check-ins,
+  // dependent on their Habit.
+  { habit: 'id', check_in: 'id, habitId' },
+  // The Member's Monthly reviews (#162), one per month, its id from the Member and the month.
+  { monthly_review: 'id' },
 ];
 
 interface Meta {

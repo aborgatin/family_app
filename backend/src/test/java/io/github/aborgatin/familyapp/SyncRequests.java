@@ -75,6 +75,12 @@ public final class SyncRequests {
     return found.isEmpty() ? null : found.get(0);
   }
 
+  /** Every change of {@code table} a first pull (since 0) returns. */
+  public static List<Map<String, Object>> changes(Browser device, String table) throws Exception {
+    String body = pull(device, 0).andReturn().getResponse().getContentAsString();
+    return JsonPath.read(body, "$.changes[?(@.table=='" + table + "')]");
+  }
+
   /** The fields of the row as a first pull (since 0) returns them; {@code null} when absent. */
   @Nullable
   @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
@@ -100,6 +106,15 @@ public final class SyncRequests {
              "grammaticalGender":"FEMININE"}
             """)
         .andExpect(status().isCreated());
+    return anna;
+  }
+
+  /** Another device Anna (set up by {@link #bootstrapAnna}) logs in on. */
+  public static Browser loginAnna(MockMvc mvc) throws Exception {
+    Browser anna = new Browser(mvc);
+    anna.openApp();
+    anna.postJson("/api/auth/login", "{\"email\":\"anna@example.com\",\"password\":\"secret123\"}")
+        .andExpect(status().isOk());
     return anna;
   }
 

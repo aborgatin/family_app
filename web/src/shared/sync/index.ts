@@ -5,12 +5,17 @@ export { flushOutbox, stopSyncAndWipe } from './engine';
 export { claimLocalStore, ownerCopy, saveOwnerCopy } from './localStore';
 export {
   byId,
+  usePulled,
   useRows,
   useSyncedRows,
   upsertRow,
   upsertRows,
+  writeRows,
   deleteRow,
   type LocalLoad,
+  type RowDelete,
+  type RowWrite,
 } from './rows';
+export { nameBasedId } from './nameBasedId';
 export { useSaveRejection } from './saveRejection';
 export type { Row, SyncedTable } from './localStore';

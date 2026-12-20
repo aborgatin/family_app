@@ -1,0 +1,141 @@
+package io.github.aborgatin.familyapp.goals;
+
+import io.github.aborgatin.familyapp.error.ApiException;
+import io.github.aborgatin.familyapp.error.FieldErrors;
+import io.github.aborgatin.familyapp.sync.Operation;
+import io.github.aborgatin.familyapp.sync.Outcome;
+import io.github.aborgatin.familyapp.sync.SyncRow;
+import io.github.aborgatin.familyapp.sync.SyncableTable;
+import java.time.Clock;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+/**
+ * The {@code area_rating} table of the sync push and pull (spec #151 "Rating and the wheel", ticket
+ * #156): a Member's 1–10 for one of their Life areas in the current or the previous month. One row
+ * per Life area and month, its id derived from both: saving again replaces the value.
+ */
+@Service
+class AreaRatingService implements SyncableTable {
+
+  private final AreaRatingRepository ratings;
+  private final LiveLifeAreas areas;
+  private final Clock clock;
+
+  AreaRatingService(AreaRatingRepository ratings, LiveLifeAreas areas, Clock clock) {
+    this.ratings = ratings;
+    this.areas = areas;
+    this.clock = clock;
+  }
+
+  @Override
+  public String name() {
+    return "area_rating";
+  }
+
+  /**
+   * The id is the client's UUID v5 of the Life area and the month (sync.md), so every device rates
+   * a Life area's month as the same row and the last write wins. An upsert of an unknown id creates
+   * the pusher's rating ({@code lifeAreaId} and {@code month} required); of a known one, deleted or
+   * not, sets its {@code value} (the Life area and month stay), restoring a rating taken back. A
+   * delete soft-deletes it. The value, always required, is a whole number from 1 to 10 ({@code
+   * area_rating.value_out_of_range}); the month, written {@code YYYY-MM}, the current or the
+   * previous one ({@code area_rating.month_out_of_range}), also for a change or a delete. A rating
+   * of a deleted Life area is ignored; of another Member's, or of none, {@code goals.not_found}, as
+   * is any operation on another Member's rating. Not delete-wins, its id being name-based ({@link
+   * Outcome#upsertRestores}).
+   */
+  @Override
+  public Outcome apply(Operation operation) {
+    Optional<AreaRating> existing =
+        OwnedRow.ofPusher(ratings.findById(operation.id()), operation, "areaRatingId");
+    return Outcome.upsertRestores(operation, existing, this::upsert, this::delete);
+  }
+
+  private Outcome upsert(Operation operation, Optional<AreaRating> existing) {
+    return existing.map(rating -> change(operation, rating)).orElseGet(() -> create(operation));
+  }
+
+  private Outcome create(Operation operation) {
+    FieldErrors errors = new FieldErrors();
+    UUID lifeAreaId = errors.requiredUuid("lifeAreaId", operation.text("lifeAreaId"));
+    YearMonth month = errors.requiredParsed("month", operation.text("month"), YearMonth::parse);
+    int value = requiredValue(operation, errors);
+    LifeArea area = areas.visible(lifeAreaId, operation.memberId());
+    if (area.deleted()) {
+      return Outcome.IGNORED;
+    }
+    checkMonth(month);
+    ratings.saveAndFlush(
+        new AreaRating(operation.id(), new Owner(operation.memberId()), lifeAreaId, month, value));
+    return Outcome.APPLIED;
+  }
+
+  private Outcome change(Operation operation, AreaRating rating) {
+    int value = requiredValue(operation, new FieldErrors());
+    // Deleted with its Life area: it stays deleted.
+    if (areas.deleted(rating.lifeAreaId())) {
+      return Outcome.IGNORED;
+    }
+    checkMonth(rating.month());
+    rating.rate(value);
+    ratings.saveAndFlush(rating);
+    return Outcome.APPLIED;
+  }
+
+  private Outcome delete(AreaRating rating) {
+    checkMonth(rating.month());
+    markDeleted(rating);
+    return Outcome.APPLIED;
+  }
+
+  /**
+   * The operation's {@code value}, after every other field's error collected in {@code errors}:
+   * required, a whole number from 1 to 10.
+   */
+  private static int requiredValue(Operation operation, FieldErrors errors) {
+    Double value = operation.number("value");
+    if (value == null) {
+      errors.add("value", FieldErrors.REQUIRED);
+    }
+    errors.throwIfAny();
+    if (!WholeNumbers.isWhole(value) || value < 1 || value > 10) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "area_rating.value_out_of_range");
+    }
+    return value.intValue();
+  }
+
+  /**
+   * Soft-deletes the Life area's ratings, of every month: called by {@code LifeAreaService} when it
+   * deletes the Life area, in the same push.
+   */
+  void deleteRatingsOf(UUID lifeAreaId) {
+    ratings.findByLifeAreaIdAndDeletedFalse(lifeAreaId).forEach(this::markDeleted);
+  }
+
+  private void markDeleted(AreaRating rating) {
+    rating.markDeleted();
+    ratings.saveAndFlush(rating);
+  }
+
+  private void checkMonth(YearMonth month) {
+    ReviewableMonth.check(month, clock);
+  }
+
+  /** Only the Member's own ratings: another Member's are left out, not even tombstoned. */
+  @Override
+  public List<SyncRow> changesSince(long version, UUID memberId) {
+    return SyncRow.changes(
+        OwnedRow.visibleTo(ratings.findByVersionGreaterThan(version), memberId),
+        (rating, fields) -> {
+          fields.put("memberId", rating.owner().memberId());
+          fields.put("lifeAreaId", rating.lifeAreaId());
+          fields.put("month", rating.month().toString());
+          fields.put("value", rating.value());
+        });
+  }
+}

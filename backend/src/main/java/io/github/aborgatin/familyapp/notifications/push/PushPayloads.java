@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.notifications.push;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.YearMonth;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -36,6 +37,11 @@ public class PushPayloads {
   /** The Item's screen: {@code /lists/:id/items/:itemId}. */
   public static String itemUrl(UUID listId, UUID itemId) {
     return listUrl(listId) + "/items/" + itemId;
+  }
+
+  /** A month's Monthly review: {@code /goals/reviews/YYYY-MM}. */
+  public static String monthlyReviewUrl(YearMonth month) {
+    return "/goals/reviews/" + month;
   }
 
   /** An Illness on a Child's Medical card: {@code /children/:id/medical/illnesses/:illnessId}. */

@@ -23,6 +23,8 @@ interface InputRowProps {
   autoComplete?: string;
   /** Already translated; an example of what to type, shown while the field is empty. */
   placeholder?: string;
+  /** `decimal`: a number, maybe with a decimal comma; touch keyboards show digits and a comma. */
+  inputMode?: 'decimal';
 }
 
 /**
@@ -40,6 +42,7 @@ export function InputRow({
   type = 'text',
   autoComplete,
   placeholder,
+  inputMode,
 }: InputRowProps) {
   const id = useId();
   const { describedBy, invalid } = useSectionRow(name);
@@ -65,6 +68,7 @@ export function InputRow({
         type={type}
         autoComplete={autoComplete}
         placeholder={placeholder}
+        inputMode={inputMode}
         value={value}
         onChange={(event) => {
           onChange(event.target.value);

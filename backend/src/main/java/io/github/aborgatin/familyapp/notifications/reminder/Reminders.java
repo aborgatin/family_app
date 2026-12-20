@@ -5,10 +5,13 @@ import io.github.aborgatin.familyapp.lists.DueItem;
 import io.github.aborgatin.familyapp.lists.ListSummary;
 import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.notifications.PushMessage;
+import io.github.aborgatin.familyapp.notifications.UnratedMonths;
 import io.github.aborgatin.familyapp.notifications.push.NotificationsProperties;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * The Reminders due in a scheduler step's window (spec #104 "Reminders by a scheduler step"): the
  * open todo items whose due moment is after the previous step and at or before now. There are no
  * per-Item jobs, so each Due date falls into exactly one window: a moved one fires again at its new
- * moment, and one set to a moment already past never fires.
+ * moment, and one set to a moment already past never fires. The month Reminder (spec #151) works
+ * the same way, its moment the 1st of each month at the morning time: so it is sent once a month.
  */
 @Service
 public class Reminders {
@@ -45,12 +49,30 @@ public class Reminders {
     }
   }
 
+  /**
+   * The push payload of the month Reminder, as the service worker reads it ({@code
+   * pushPayload.ts}): the month to rate, {@code YYYY-MM}; the worker writes the text.
+   */
+  record MonthReminderPayload(String month, String url) {
+
+    @JsonProperty
+    String type() {
+      return "monthReminder";
+    }
+  }
+
   private final Lists lists;
+  private final UnratedMonths unratedMonths;
   private final NotificationsProperties properties;
   private final PushPayloads payloads;
 
-  Reminders(Lists lists, NotificationsProperties properties, PushPayloads payloads) {
+  Reminders(
+      Lists lists,
+      UnratedMonths unratedMonths,
+      NotificationsProperties properties,
+      PushPayloads payloads) {
     this.lists = lists;
+    this.unratedMonths = unratedMonths;
     this.properties = properties;
     this.payloads = payloads;
   }
@@ -76,7 +98,31 @@ public class Reminders {
         reminders.add(PushMessage.reminder(recipient, payload));
       }
     }
+    reminders.addAll(monthReminders(after, now));
     return reminders;
+  }
+
+  /**
+   * The month Reminders, when their moment, the 1st of {@code now}'s month at the morning time in
+   * the installation's time zone, is after {@code after} and at or before {@code now}: one per
+   * Member to remind to rate the month just ended. The window spans at most {@link #CATCH_UP}, so
+   * an earlier month's 1st is never in it.
+   */
+  private List<PushMessage> monthReminders(Instant after, Instant now) {
+    ZoneId zone = ZoneId.systemDefault();
+    YearMonth month = YearMonth.from(now.atZone(zone));
+    Instant moment =
+        month.atDay(1).atTime(properties.reminderMorningTime()).atZone(zone).toInstant();
+    if (!moment.isAfter(after) || moment.isAfter(now)) {
+      return List.of();
+    }
+    YearMonth ended = month.minusMonths(1);
+    String payload =
+        payloads.write(
+            new MonthReminderPayload(ended.toString(), PushPayloads.monthlyReviewUrl(ended)));
+    return unratedMonths.membersToRemind(ended).stream()
+        .map(recipient -> PushMessage.reminder(recipient, payload))
+        .toList();
   }
 
   /** The Assignee alone, otherwise everyone who sees the List. */

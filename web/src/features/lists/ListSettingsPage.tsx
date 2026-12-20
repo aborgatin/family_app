@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { useSession } from '@/features/auth';
 import {
   autoSaveMessages,
@@ -25,6 +25,7 @@ import {
   type Visibility,
   VISIBILITY_CHOICES,
 } from './listTypes';
+import type { GoalHome } from './useGoalLists';
 import { useListHome } from './useListHome';
 import { useLists } from './useLists';
 import { useMute } from './useMute';
@@ -32,6 +33,8 @@ import { useMute } from './useMute';
 interface ListSettingsPageProps {
   /** Path of Home, where the screen goes after deleting the List, or when the List is gone. */
   homePath: string;
+  /** A Goal list's Goal page, which stands for its settings too. */
+  useGoalHome: GoalHome;
 }
 
 /**
@@ -41,16 +44,22 @@ interface ListSettingsPageProps {
  * the Member's own, through `useMute`), a Shopping list's «Категории» with «Переносить купленное
  * вниз» (Keep bought in place), and «Удалить список», only for the Owner (the server enforces
  * it), which asks first and then goes back to Home, or to the Child page for a Child list
- * (`useListHome`). A List that disappears while open says so. Data only through `useLists()`.
+ * (`useListHome`). A List that disappears while open says so. A Goal list has no settings
+ * (always Private, deleted with its Goal; the server refuses a Visibility change), so the screen,
+ * reachable only by its address, goes to its Goal page. Data only through `useLists()`.
  */
-export function ListSettingsPage({ homePath }: ListSettingsPageProps) {
+export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProps) {
   const { t } = useTranslation();
   const { session } = useSession();
   const { load, save, remove } = useLists();
   const list = useRouteList(load);
+  const goalHome = useGoalHome(list?.goalId ?? undefined);
 
   if (list === undefined) {
     return <ListMissing load={load} homePath={homePath} />;
+  }
+  if (goalHome !== undefined) {
+    return <Navigate to={goalHome.to} replace />;
   }
   // Until the pull after creating it, a List has no Owner yet: only its creator has it.
   const owned = list.ownerId === undefined || list.ownerId === session.member?.id;

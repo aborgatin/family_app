@@ -270,6 +270,12 @@ switch on, telling them what is new. The catalog is
   so that every phone had a service worker that reads the `announcement` payload before the first
   one was sent. A future new kind of push message follows the same rule: ship the worker that reads
   it one release before anything sends it.
+- **The one exception, the month Reminder** (`monthReminder`, spec #151, ticket #163): its worker
+  ships in the same release as the server that sends it. Nothing sends one until the morning of the
+  next 1st (`REMINDER_MORNING_TIME`), so the phones have days to update their worker first. A phone
+  whose worker is still the old one by then shows the generic «Семья» notification, which opens
+  `/` instead of the month's review; nothing is lost but the one tap. So don't install that release
+  on a 1st: a step on the 1st sends the month's Reminders at once, catching up the morning time.
 
 ## Password reset
 

@@ -79,14 +79,16 @@ class ItemHistoryService implements SyncableTable {
 
   /**
    * History changed since {@code version}. A row of another Member's Private List is never sent
-   * with its content (A1): it comes as a tombstone, like its List.
+   * with its content (A1): it comes as a tombstone, like its List, and one of another Member's Goal
+   * list not at all.
    */
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     List<ItemHistoryEntity> changed = history.findByVersionGreaterThan(version);
-    return SyncRow.changes(
+    return visibleLists.changes(
+        memberId,
         changed,
-        visibleLists.rowsVisibleTo(memberId, changed, ItemHistoryEntity::listId),
+        ItemHistoryEntity::listId,
         (row, fields) -> {
           fields.put("listId", row.listId().toString());
           fields.put("name", row.name());

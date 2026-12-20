@@ -21,6 +21,15 @@ const REJECTION_KEYS = {
   'list.child_shared_only': 'sync.rejected.listChildSharedOnly',
   'list.child_immutable': 'sync.rejected.listChildImmutable',
   'list.child_not_found': 'sync.rejected.listChildNotFound',
+  // A Goal list (#158) is made by the app with its Goal, a Private Todo list that never changes
+  // Goal: never offered otherwise, but each its own reason, like a Child list's. Its Goal deleted
+  // meanwhile makes the server ignore the create, not reject it.
+  'list.goal_todo_only': 'sync.rejected.listGoalTodoOnly',
+  'list.goal_private_only': 'sync.rejected.listGoalPrivateOnly',
+  'list.goal_immutable': 'sync.rejected.listGoalImmutable',
+  'list.goal_not_found': 'sync.rejected.listGoalNotFound',
+  // The item screen offers no «Повтор» in a Goal list; one chosen on an older app version.
+  'goal_list.repeat_not_allowed': 'sync.rejected.goalListRepeatNotAllowed',
   // «Скрыть» on a Shopping or Wish list: never offered, but its own reason (ticket #93).
   'list.hide_done_not_todo': 'sync.rejected.listHideDoneNotTodo',
   // Keep bought in place on a Todo or Wish list: never offered, but its own reason (ticket #147).
@@ -52,6 +61,26 @@ const REJECTION_KEYS = {
   'mute.not_found': 'sync.saveRejected',
   // A row on another Member's Medical card: the pull never brings one, so the app sends none.
   'medical.not_found': 'sync.rejected.medicalNotFound',
+  // A row of another Member's «Цели и сферы»: the pull never brings one, so the app sends none.
+  'goals.not_found': 'sync.saveRejected',
+  // A rating outside 1–10 is never offered; one for a month that is no longer the current or the
+  // previous one happens when the review stayed open across the turn of a month.
+  'area_rating.value_out_of_range': 'sync.rejected.areaRatingValueOutOfRange',
+  'area_rating.month_out_of_range': 'sync.rejected.areaRatingMonthOutOfRange',
+  // The «Новая цель» sheet checks the target against the start, and offers this year and next by
+  // the device's date; these come from another device's change or a year turned meanwhile.
+  'goal.target_equals_start': 'sync.rejected.goalTargetEqualsStart',
+  'goal.year_out_of_range': 'sync.rejected.goalYearOutOfRange',
+  // The app never sends another Progress kind for a Goal.
+  'goal.progress_kind_immutable': 'sync.rejected.goalProgressKindImmutable',
+  // «Новая цель» needs a Habit for «По привычке»; this comes from a Habit another device deleted
+  // meanwhile.
+  'goal.habit_required': 'sync.rejected.goalHabitRequired',
+  // «Новая привычка» offers only the allowed times per period; these come from another device's
+  // change of the period meanwhile, and from a day checked in that the server's date says is still
+  // to come.
+  'habit.target_out_of_range': 'sync.rejected.habitTargetOutOfRange',
+  'check_in.day_out_of_range': 'sync.rejected.checkInDayOutOfRange',
   // A Medicine renamed like one the other Member added meanwhile (the app checks its own list; a
   // new one with a taken name is kept deleted instead, so its doses stay).
   'medicine.duplicate': 'sync.rejected.medicineDuplicate',
