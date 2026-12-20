@@ -21,7 +21,8 @@ import org.springframework.http.ResponseEntity;
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
     properties = "TRUSTED_PROXIES=127\\.0\\.0\\.1")
-@Import(PostgresTestcontainer.class)
+// The same context as ForwardedHeadersTest.FromTheTrustedProxy, so the run starts no new one.
+@Import({PostgresTestcontainer.class, ForwardedHeadersTest.RequestEcho.class})
 class StrictTransportSecurityTest {
 
   @Autowired TestRestTemplate http;
