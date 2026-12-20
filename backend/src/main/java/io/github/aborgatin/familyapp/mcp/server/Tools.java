@@ -101,7 +101,9 @@ class Tools {
                 "One list with its items: name, description, due date (YYYY-MM-DD) and time"
                     + " (HH:mm), assignee, repeat, done (by whom, date and time) and url. A"
                     + " shopping list's items are grouped by category in store order; «Без"
-                    + " категории» holds those without one. Done items only with includeDone.",
+                    + " категории» holds those without one. Done items only with includeDone. A"
+                    + " Goal list (a Goal's steps) only while «Цели и сферы» is on (goals.disabled"
+                    + " otherwise).",
                 schema(
                     Map.of(
                         "listId",

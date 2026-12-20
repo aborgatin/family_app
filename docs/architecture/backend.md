@@ -1116,7 +1116,8 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     `null` while open) and `url`. `list_lists` leaves Goal lists out, as Home does; `get_list` of a
     Shopping list answers `categories [{name, items}]` in its order, the Unnamed category as «Без
     категории», empty ones left out, other Lists `items`; another Member's Private List or Goal list
-    is `list.not_found`, the app's own. `get_upcoming` answers `today`, `until` (today + days) and
+    is `list.not_found`, the app's own, and the Member's own Goal list is `goals.disabled` while
+    their Goals switch is off (spec #167 story 22). `get_upcoming` answers `today`, `until` (today + days) and
     the open items due up to `until`, overdue ones marked `overdue`, each with `list {id, name}` and
     `goal` (the Goal's name on a Goal list, else `null`); Goal lists count in it and in
     `search_items` only while the Member's Goals switch is on (`GoalsSwitch`). Every list, item and

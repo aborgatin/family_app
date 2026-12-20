@@ -81,13 +81,17 @@ class ListReads {
 
   /**
    * {@code get_list(listId, includeDone?=false)}: a Shopping list's items grouped by Category in
-   * its order (empty Categories left out), other Lists' items in one list.
+   * its order (empty Categories left out), other Lists' items in one list. The Member's own Goal
+   * list is {@code goals.disabled} while their Goals switch is off.
    */
   Map<String, Object> getList(ToolArguments arguments) {
     UUID listId = arguments.requiredUuid("listId");
     boolean includeDone = arguments.flag("includeDone", false);
     UUID memberId = members.current().id();
     ListContents contents = lists.contents(listId, memberId, includeDone);
+    if (contents.list().goalId() != null) {
+      goalsSwitch.requireOn(memberId);
+    }
     Map<UUID, String> names = memberNames();
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("list", list(contents.list()));

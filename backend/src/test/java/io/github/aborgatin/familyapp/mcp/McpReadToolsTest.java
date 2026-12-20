@@ -275,11 +275,33 @@ class McpReadToolsTest {
       assertThat(JsonPath.<String>read(error, "$.code")).isEqualTo("list.not_found");
       assertThat(JsonPath.<String>read(error, "$.params.listId")).isEqualTo(hidden.toString());
     }
+  }
+
+  @Test
+  void theMembersGoalListIsGoalsDisabledAndUnsearchedWhileGoalsIsOff() throws Exception {
+    UUID steps = goalListOf(anna, "Марафон");
+    SyncRequests.pushApplied(anna, item(UUID.randomUUID(), steps, "\"text\":\"Пробежка\""));
+    McpSyncClient claude = clients.assistantOf(anna);
+
+    String error = McpClients.error(claude, "get_list", Map.of("listId", steps.toString()));
+    assertThat(JsonPath.<String>read(error, "$.code")).isEqualTo("goals.disabled");
+    assertThat(JsonPath.<String>read(error, "$.message"))
+        .isEqualTo(McpGoalsToolsTest.DISABLED_MESSAGE);
+    assertThat(
+            JsonPath.<List<Object>>read(
+                call(claude, "search_items", Map.of("text", "пробеж")), "$.items"))
+        .isEmpty();
+
+    McpClients.switchGoals(anna, true);
+
     assertThat(
             JsonPath.<List<String>>read(
-                call(clients.assistantOf(anna), "get_list", Map.of("listId", steps.toString())),
-                "$.items"))
-        .isEmpty();
+                call(claude, "get_list", Map.of("listId", steps.toString())), "$.items[*].name"))
+        .containsExactly("Пробежка");
+    assertThat(
+            JsonPath.<List<String>>read(
+                call(claude, "search_items", Map.of("text", "пробеж")), "$.items[*].name"))
+        .containsExactly("Пробежка");
   }
 
   @Test
