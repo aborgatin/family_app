@@ -18,8 +18,11 @@ public interface GoalsOverview {
   /** The {@code goals.disabled} code: the Member's Goals switch is off. */
   String DISABLED = "goals.disabled";
 
-  /** The Member's Life areas, Goals of {@code year} with their progress, and Habits. */
-  Overview overview(UUID memberId, int year);
+  /**
+   * The Member's Life areas, Goals of {@code year} (this year for {@code null}) with their
+   * progress, and Habits.
+   */
+  Overview overview(UUID memberId, @Nullable Integer year);
 
   /**
    * The Member's Monthly review of {@code month}, or of the month the review screen opens on for
@@ -37,18 +40,18 @@ public interface GoalsOverview {
       int year,
       double yearMarker,
       List<Area> lifeAreas,
-      List<GoalOf> goals,
-      List<HabitOf> habits) {}
+      List<GoalSummary> goals,
+      List<HabitSummary> habits) {}
 
   /** A Life area with its Anchor. */
   record Area(UUID id, String name, @Nullable String anchor) {}
 
   /**
-   * A Goal: {@code status} and {@code progressKind} are the codes of the app ({@code ACTIVE},
-   * {@code NUMBER}, …); {@code progress} {@code null} for a Goal of Progress kind None; {@code
+   * A Goal: {@code status} and {@code progressKind} are lower-case codes ({@code active}, {@code
+   * from_habit}, …); {@code progress} {@code null} for a Goal of Progress kind None; {@code
    * openSteps} its Goal list's open items in the List screen's order (none without a Goal list).
    */
-  record GoalOf(
+  record GoalSummary(
       UUID id,
       String name,
       @Nullable String why,
@@ -74,10 +77,10 @@ public interface GoalsOverview {
       boolean ahead) {}
 
   /**
-   * A Habit: {@code period} {@code DAY}, {@code WEEK} or {@code MONTH}, its N times per period, the
+   * A Habit: {@code period} {@code day}, {@code week} or {@code month}, its N times per period, the
    * Check-ins in the current period and its Streak.
    */
-  record HabitOf(
+  record HabitSummary(
       UUID id,
       String name,
       @Nullable UUID lifeAreaId,

@@ -3,12 +3,8 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.github.aborgatin.familyapp.lists.SeenItem;
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
@@ -24,23 +20,22 @@ import org.springframework.stereotype.Component;
 @Component
 class GoalReads {
 
+  private static final String NUMBER = "number";
+
   private final Members members;
   private final GoalsOverview goals;
   private final AppUrls urls;
-  private final Clock clock;
 
-  GoalReads(Members members, GoalsOverview goals, AppUrls urls, Clock clock) {
+  GoalReads(Members members, GoalsOverview goals, AppUrls urls) {
     this.members = members;
     this.goals = goals;
     this.urls = urls;
-    this.clock = clock;
   }
 
   /** {@code get_goals_overview(year?=current)}. */
   Map<String, Object> overview(ToolArguments arguments) {
-    int thisYear = LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault()).getYear();
-    int year = arguments.number("year", thisYear, 2000, 2100);
-    GoalsOverview.Overview overview = goals.overview(members.current().id(), year);
+    GoalsOverview.Overview overview =
+        goals.overview(members.current().id(), arguments.number("year", 2000, 2100).orElse(null));
     Map<UUID, GoalsOverview.Area> areas = new HashMap<>();
     overview.lifeAreas().forEach(area -> areas.put(area.id(), area));
     Map<UUID, String> habitNames = new HashMap<>();
@@ -54,9 +49,9 @@ class GoalReads {
         overview.lifeAreas().stream()
             .map(
                 area -> {
-                  Map<String, Object> written = area(area);
-                  written.put("anchor", area.anchor());
-                  return written;
+                  Map<String, Object> json = area(area);
+                  json.put("anchor", area.anchor());
+                  return json;
                 })
             .toList());
     answer.put(
@@ -66,16 +61,16 @@ class GoalReads {
         overview.habits().stream()
             .map(
                 habit -> {
-                  Map<String, Object> written = new LinkedHashMap<>();
-                  written.put("id", habit.id().toString());
-                  written.put("name", habit.name());
-                  written.put("lifeArea", areaOf(habit.lifeAreaId(), areas));
-                  written.put("period", code(habit.period()));
-                  written.put("timesPerPeriod", habit.timesPerPeriod());
-                  written.put("thisPeriod", habit.thisPeriod());
-                  written.put("streak", habit.streak());
-                  written.put("stopped", habit.stopped());
-                  return written;
+                  Map<String, Object> json = new LinkedHashMap<>();
+                  json.put("id", habit.id().toString());
+                  json.put("name", habit.name());
+                  json.put("lifeArea", areaOf(habit.lifeAreaId(), areas));
+                  json.put("period", habit.period());
+                  json.put("timesPerPeriod", habit.timesPerPeriod());
+                  json.put("thisPeriod", habit.thisPeriod());
+                  json.put("streak", habit.streak());
+                  json.put("stopped", habit.stopped());
+                  return json;
                 })
             .toList());
     return answer;
@@ -92,14 +87,14 @@ class GoalReads {
         review.ratings().stream()
             .map(
                 rating -> {
-                  Map<String, Object> written = new LinkedHashMap<>();
-                  written.put("lifeArea", area(rating.lifeArea()));
-                  written.put("value", rating.value());
-                  written.put("previous", rating.previous());
-                  written.put(
+                  Map<String, Object> json = new LinkedHashMap<>();
+                  json.put("lifeArea", area(rating.lifeArea()));
+                  json.put("value", rating.value());
+                  json.put("previous", rating.previous());
+                  json.put(
                       "change",
                       rating.previous() == null ? null : rating.value() - rating.previous());
-                  return written;
+                  return json;
                 })
             .toList());
     answer.put(
@@ -134,39 +129,42 @@ class GoalReads {
   }
 
   private Map<String, Object> goal(
-      GoalsOverview.GoalOf goal,
+      GoalsOverview.GoalSummary goal,
       Map<UUID, GoalsOverview.Area> areas,
       Map<UUID, String> habitNames) {
-    Map<String, Object> written = new LinkedHashMap<>();
-    written.put("id", goal.id().toString());
-    written.put("name", goal.name());
-    written.put("why", goal.why());
-    written.put("lifeArea", areaOf(goal.lifeAreaId(), areas));
-    written.put("status", code(goal.status()));
-    written.put("progressKind", code(goal.progressKind()));
-    written.put("progress", progress(goal.progress(), habitNames));
-    written.put("openSteps", goal.openSteps().stream().map(this::step).toList());
-    written.put("url", urls.goal(goal.id()));
-    return written;
+    Map<String, Object> json = new LinkedHashMap<>();
+    json.put("id", goal.id().toString());
+    json.put("name", goal.name());
+    json.put("why", goal.why());
+    json.put("lifeArea", areaOf(goal.lifeAreaId(), areas));
+    json.put("status", goal.status());
+    json.put("progressKind", goal.progressKind());
+    json.put("progress", progress(goal.progressKind(), goal.progress(), habitNames));
+    json.put("openSteps", goal.openSteps().stream().map(this::step).toList());
+    json.put("url", urls.goal(goal.id()));
+    return json;
   }
 
   @Nullable
   private static Map<String, Object> progress(
-      @Nullable GoalsOverview.GoalProgress progress, Map<UUID, String> habitNames) {
+      String progressKind,
+      @Nullable GoalsOverview.GoalProgress progress,
+      Map<UUID, String> habitNames) {
     if (progress == null) {
       return null;
     }
-    Map<String, Object> written = new LinkedHashMap<>();
-    if (progress.start() != null) {
-      written.put("start", progress.start());
+    Map<String, Object> json = new LinkedHashMap<>();
+    boolean number = NUMBER.equals(progressKind);
+    if (number) {
+      json.put("start", progress.start());
     }
-    written.put("value", progress.value());
-    written.put("target", progress.target());
-    if (progress.start() != null) {
-      written.put("unit", progress.unit());
+    json.put("value", progress.value());
+    json.put("target", progress.target());
+    if (number) {
+      json.put("unit", progress.unit());
     }
     if (progress.habitId() != null) {
-      written.put(
+      json.put(
           "habit",
           Map.of(
               "id",
@@ -174,25 +172,25 @@ class GoalReads {
               "name",
               habitNames.getOrDefault(progress.habitId(), "")));
     }
-    written.put("percent", rounded(progress.percent()));
-    written.put("pace", progress.ahead() ? "ahead" : "behind");
-    return written;
+    json.put("percent", rounded(progress.percent()));
+    json.put("pace", progress.ahead() ? "ahead" : "behind");
+    return json;
   }
 
   private Map<String, Object> step(SeenItem item) {
-    Map<String, Object> written = new LinkedHashMap<>();
-    written.put("id", item.id().toString());
-    written.put("name", item.name());
-    written.put("dueDate", item.dueDate() == null ? null : item.dueDate().toString());
-    written.put("url", urls.item(item.listId(), item.id()));
-    return written;
+    Map<String, Object> json = new LinkedHashMap<>();
+    json.put("id", item.id().toString());
+    json.put("name", item.name());
+    json.put("dueDate", item.dueDate() == null ? null : item.dueDate().toString());
+    json.put("url", urls.item(item.listId(), item.id()));
+    return json;
   }
 
   private static Map<String, Object> area(GoalsOverview.Area area) {
-    Map<String, Object> written = new LinkedHashMap<>();
-    written.put("id", area.id().toString());
-    written.put("name", area.name());
-    return written;
+    Map<String, Object> json = new LinkedHashMap<>();
+    json.put("id", area.id().toString());
+    json.put("name", area.name());
+    return json;
   }
 
   /** The Life area's id and name; {@code null} for none («Без сферы»). */
@@ -201,10 +199,6 @@ class GoalReads {
       @Nullable UUID lifeAreaId, Map<UUID, GoalsOverview.Area> areas) {
     GoalsOverview.Area area = lifeAreaId == null ? null : areas.get(lifeAreaId);
     return area == null ? null : area(area);
-  }
-
-  private static String code(String name) {
-    return name.toLowerCase(Locale.ROOT);
   }
 
   /** A percentage to one decimal. */

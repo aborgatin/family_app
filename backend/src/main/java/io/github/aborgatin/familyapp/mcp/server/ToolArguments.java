@@ -63,15 +63,20 @@ final class ToolArguments {
 
   /** A whole number from {@code min} to {@code max}, or {@code otherwise} when left out. */
   int number(String name, int otherwise, int min, int max) {
+    return number(name, min, max).orElse(otherwise);
+  }
+
+  /** A whole number from {@code min} to {@code max}; empty when the argument is left out. */
+  Optional<Integer> number(String name, int min, int max) {
     Object value = arguments.get(name);
     if (value == null) {
-      return otherwise;
+      return Optional.empty();
     }
     if (value instanceof Number number
         && number.doubleValue() == Math.rint(number.doubleValue())
         && number.doubleValue() >= min
         && number.doubleValue() <= max) {
-      return number.intValue();
+      return Optional.of(number.intValue());
     }
     throw failed(name, FieldErrors.VALUE_INVALID);
   }

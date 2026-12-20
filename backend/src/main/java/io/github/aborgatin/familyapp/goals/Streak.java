@@ -84,10 +84,6 @@ final class Streak {
   /** Whether the Habit was stopped on any day of the span (a stop still lasting: till today). */
   private static boolean stoppedIn(Rule rule, Span span, LocalDate today) {
     return rule.stoppedPeriods().stream()
-        .anyMatch(
-            stop ->
-                !LocalDate.parse(stop.from()).isAfter(span.last())
-                    && !(stop.to() == null ? today : LocalDate.parse(stop.to()))
-                        .isBefore(span.first()));
+        .anyMatch(stop -> stop.overlaps(span.first(), span.last(), today));
   }
 }

@@ -925,7 +925,7 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
 - `GoalsOverview` (#176, spec #167), the module's read for other modules (an Assistant's
   `get_goals_overview` and `get_month_review`), implemented by `GoalsOverviewOfGoals`: only the
   Member's own rows, and only while their Goals switch is on, else `goals.disabled` (409, no
-  params). `overview(memberId, year)`: the Life areas in order with Anchors; the year's Goals in the
+  params). `overview(memberId, year)` (`null`: this year): the Life areas in order with Anchors; the year's Goals in the
   hub's order (by Life area, «Без сферы» last, then active, paused, achieved, dropped, then by
   creation), each with its progress (`value` of `target`, `percent`, `ahead` of the Year marker or
   not; `null` for None) and the open steps of its Goal list; the Habits by creation with this
@@ -1036,7 +1036,9 @@ public API; nothing depends on it.
     Child has `url` (`AppUrls`: the web app's routes on the issuer's origin, `AssistantsIssuer`).
     `get_goals_overview(year?=current)` and `get_month_review(month?)` (`GoalReads`, #176, on
     `goals.GoalsOverview`): Goal statuses, Progress kinds and Habit periods as lower-case codes
-    (`active`, `from_habit`, `week`), percentages and the `yearMarker` to one decimal, `pace`
+    (`active`, `from_habit`, `week`, given so by `GoalsOverview`, as `list_lists` gives `kind`),
+    `year` left out is this year by the installation's day (`GoalsOverview` picks it), a Number
+    Goal's progress with `start` and `unit` too, percentages and the `yearMarker` to one decimal, `pace`
     `ahead` (at or past the Year marker) or `behind`, a Life area as `{id, name}` (`null` for
     «Без сферы»), every Goal, step and review with its `url` (`/goals/<id>`,
     `/goals/reviews/<YYYY-MM>`); a rating has `value`, `previous` and `change`. While the Member's
@@ -1496,6 +1498,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `wait_event_type = 'Lock'`; `LockWaits.waitUntil`). **The one exception to "through HTTP only"
   (T1)**: no HTTP answer can tell a request blocked on the Family lock from a slow one, so the
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
+- **Shared rule cases** (`goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules
+  (`Progress`, `YearMarker`, `Streak`) are called directly on the web's case files, not through
+  HTTP, because the cases are the contract both sides keep (spec #167 "Java ports"); what an
+  Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
 - **Restart tests**: `HttpDevice` (real port, cookies survive restarts) with
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);
@@ -1524,6 +1530,14 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   one class: `--tests '*ItemSyncTest'`). The wrapper finds JDK 21 and Node 22 as `check.sh` does,
   so no `JAVA_HOME` or `source` is needed. CI runs `spotlessCheck`,
   `compileJava compileTestJava` and `test`.
+- **Heap**: the test JVM has Gradle's default 512 MB. Spring keeps each test context it starts
+  (one per distinct test configuration: `@Import`s, `properties`, `@DynamicPropertySource`);
+  `src/test/resources/spring.properties` caps that cache at the 8 most recently used
+  (`spring.test.context.cache.maxSize`), so a new test configuration does not raise what the suite
+  needs. Unbounded, the heap still live when `medical.DocumentUploadOverHttpTest` started was
+  ~270 MB and its 20 MB upload (copied several times on its way to the file store) ran out (#176);
+  capped, ~220 MB. Reuse an existing test configuration where a test can; a test that sends a
+  large body streams it (`BodyPublishers.concat`) rather than copying it.
 - A test that fails only sometimes is fixed test-first, as on the web:
   `scripts/repeat-test.sh <path to the test class .java> [n]` red (some runs fail), fix, then n/n.
 - `scripts/check.sh` runs everything from any directory: the guards and the cheap web steps first
