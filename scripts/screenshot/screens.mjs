@@ -2048,7 +2048,7 @@ export default {
 
     // Settings
     { name: "settings", path: "/settings" },
-    // «Цели и сферы» (#154): off, between «Уведомления» and «Оформление».
+    // «Цели и сферы» (#154): off, between «Ассистенты» and «Оформление».
     {
       name: "settings-goals",
       path: "/settings",

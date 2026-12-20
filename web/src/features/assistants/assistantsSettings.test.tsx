@@ -65,7 +65,7 @@ describe('Settings «Ассистенты»', () => {
     const region = await assistantsSection();
     const regions = screen.getAllByRole('region');
     const index = regions.indexOf(region);
-    expect(within(regions[index - 1]).getByText('Уведомления')).toBeInTheDocument();
+    expect(regions[index - 1]).toBe(screen.getByRole('region', { name: 'Уведомления' }));
     expect(regions[index + 1]).toBe(screen.getByRole('region', { name: 'Цели и сферы' }));
     expect(within(region).getByText('Адрес')).toBeInTheDocument();
     expect(within(region).getByText(MCP_ADDRESS)).toBeInTheDocument();

@@ -1170,7 +1170,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `PUT /api/goals/switch` (`goalsApi.turnGoals`; online only, S4 exception, like the
   Notifications switch), resolves with whether it is on, then `requestSync()`, so the row the
   server wrote arrives; the Member's other devices get it on their next pull (the live update).
-- **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Уведомления» and
+- **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Ассистенты» and
   «Оформление», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
   and the footer «Колесо сфер, цели, привычки и итоги месяца. Видны только вам.»
   (`goals.settingsAbout`). Unreachable server: the switch goes back and the footer says «Нужен
