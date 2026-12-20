@@ -148,12 +148,7 @@ class MedicalCardReads implements MedicalCards {
             .findById(illnessId)
             .filter(found -> !found.deleted() && found.person().visibleTo(viewer))
             .orElseThrow(() -> Person.notFound("illnessId", illnessId));
-    return new IllnessOnCard(
-        illness.id(),
-        illness.person().childId(),
-        code(illness.kind()),
-        illness.name(),
-        illness.ended());
+    return new IllnessOnCard(illness.id(), illness.person().childId(), illness.name());
   }
 
   /** The card of {@code childId}, or the viewer's own; a Child that isn't there is not found. */

@@ -39,7 +39,7 @@ public interface MedicalCards {
   IllnessOnCard illness(UUID viewer, UUID illnessId);
 
   /** An Illness or Condition and its card: {@code childId} {@code null} on the viewer's own. */
-  record IllnessOnCard(UUID id, @Nullable UUID childId, String kind, String name, boolean ended) {}
+  record IllnessOnCard(UUID id, @Nullable UUID childId, String name) {}
 
   /** A card's Illnesses and Conditions, and the Family's Medicines. */
   record MedicalHistory(

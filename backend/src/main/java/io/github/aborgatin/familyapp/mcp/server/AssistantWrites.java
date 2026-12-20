@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantImports;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.ImportedRecord;
+import io.github.aborgatin.familyapp.mcp.actions.ImportKey;
 import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.Write;
@@ -104,15 +105,9 @@ class AssistantWrites {
       String tool,
       Function<Map<String, Integer>, String> summarize,
       String url) {
-    String assistant = CallingAssistant.current().code();
-    imports.record(memberId, assistant, importId, records);
-    actions.logImport(
-        memberId,
-        assistant,
-        importId,
-        tool,
-        summarize.apply(imports.counts(memberId, assistant, importId)),
-        url);
+    ImportKey key = new ImportKey(memberId, CallingAssistant.current().code(), importId);
+    imports.record(key, records);
+    actions.logImport(key, tool, summarize.apply(imports.counts(key)), url);
   }
 
   /** Logs what the tool changed: its Russian summary, what it points at and the app screen. */

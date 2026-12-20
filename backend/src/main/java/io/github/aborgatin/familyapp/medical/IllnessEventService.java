@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.medical;
 
+import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
@@ -13,7 +14,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -125,8 +125,7 @@ class IllnessEventService implements SyncableTable {
   private boolean datedMoreThanADayBack(IllnessEvent.Details details) {
     LocalDateTime at =
         details.date().atTime(details.time() == null ? LocalTime.MAX : details.time());
-    LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
-    return at.isBefore(now.minus(NOTIFY_WINDOW));
+    return at.isBefore(InstallationTime.now(clock).minus(NOTIFY_WINDOW));
   }
 
   /**

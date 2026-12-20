@@ -66,9 +66,8 @@ public class AssistantActions {
    * the tool's push, like {@link #log}; the push's lock keeps two writes of one import apart.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void logImport(
-      UUID memberId, String assistant, String importId, String tool, String summary, String url) {
-    String target = "import:" + importId;
+  public void logImport(ImportKey key, String tool, String summary, String url) {
+    String target = "import:" + key.importId();
     Timestamp now = Timestamp.from(clock.instant());
     int updated =
         jdbc.update(
@@ -80,11 +79,11 @@ public class AssistantActions {
             tool,
             summary,
             url,
-            memberId,
-            assistant,
+            key.memberId(),
+            key.assistant(),
             target);
     if (updated == 0) {
-      log(memberId, assistant, tool, summary, target, url);
+      log(key.memberId(), key.assistant(), tool, summary, target, url);
     }
   }
 

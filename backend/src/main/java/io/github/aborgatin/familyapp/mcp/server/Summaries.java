@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.lang.Nullable;
@@ -111,7 +111,7 @@ final class Summaries {
     List<String> parts = new ArrayList<>();
     IMPORT_NOUNS.forEach(
         (kind, forms) -> {
-          Integer count = counts.get(kind);
+          Integer count = counts.get(kind.code());
           if (count != null && count > 0) {
             parts.add(count + " " + plural(count, forms[0], forms[1], forms[2]));
           }
@@ -128,15 +128,19 @@ final class Summaries {
         .formatted(day.getDayOfMonth(), MONTHS_OF[day.getMonthValue() - 1], day.getYear());
   }
 
-  private static final Map<String, String[]> IMPORT_NOUNS = new LinkedHashMap<>();
-
-  static {
-    IMPORT_NOUNS.put("illness", new String[] {"болезнь", "болезни", "болезней"});
-    IMPORT_NOUNS.put("condition", new String[] {"наблюдение", "наблюдения", "наблюдений"});
-    IMPORT_NOUNS.put("medicine_dose", new String[] {"приём", "приёма", "приёмов"});
-    IMPORT_NOUNS.put("temperature", new String[] {"температура", "температуры", "температур"});
-    IMPORT_NOUNS.put("note", new String[] {"заметка", "заметки", "заметок"});
-  }
+  private static final Map<MedicalRecordKind, String[]> IMPORT_NOUNS =
+      new EnumMap<>(
+          Map.of(
+              MedicalRecordKind.ILLNESS,
+              new String[] {"болезнь", "болезни", "болезней"},
+              MedicalRecordKind.CONDITION,
+              new String[] {"наблюдение", "наблюдения", "наблюдений"},
+              MedicalRecordKind.MEDICINE_DOSE,
+              new String[] {"приём", "приёма", "приёмов"},
+              MedicalRecordKind.TEMPERATURE,
+              new String[] {"температура", "температуры", "температур"},
+              MedicalRecordKind.NOTE,
+              new String[] {"заметка", "заметки", "заметок"}));
 
   /** «38,5 °C», as the app writes a Temperature. */
   static String temperatureText(BigDecimal value) {

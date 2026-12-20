@@ -710,7 +710,7 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   more than a day back, or a quiet operation: an Assistant import, #179). "More than a day back"
   is `IllnessEventService`'s rule for every push, a device's or an Assistant's: the dose's date
   and time as written (an untimed one at the end of its day) before now − 24 h in the
-  installation's zone (`DoseNotificationTest`). `via`
+  installation's zone (`InstallationTime.now`; `DoseNotificationTest`). `via`
   (the Assistant, `null` from a device) goes into the payload as `via`, left out when `null`. A
   `@TransactionalEventListener` (after commit, so a rolled-back push sends nothing; once per
   commit, so sent once) reads the recipients and payload and hands the sends to the class's own
@@ -1234,7 +1234,7 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     Note event's title; its card is the Illness's, `MedicalCards.illness`). `at` is `YYYY-MM-DD` or
     `YYYY-MM-DDTHH:mm`. Without `illnessId` a dose or Temperature joins the not-Ended Illness with
     the latest event when that is at or after now − 48 h (the web's `illnessToJoin`, now in the
-    installation's zone, an untimed event at 00:00), else starts one named «Болезнь 19 декабря
+    installation's zone by `InstallationTime.now`, an untimed event at 00:00), else starts one named «Болезнь 19 декабря
     2026» after the event's day (`Summaries.newIllnessName`, the web's `medical.newIllnessName`).
     Every one takes `importId?` and `dryRun?`:
     - `dryRun`: the same checks and the same push, then the transaction is marked rollback-only
@@ -1244,10 +1244,12 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     - `importId` (the Assistant's own text, up to 64 characters): an Assistant import. `illnessId`
       is required for a dose or Temperature (the 48-hour rule doesn't apply); the push is quiet
       (`Writes.pushQuietly`: no Notifications); each record is recorded in
-      `assistant_import_record` (`AssistantImports.record`: Member, Assistant code, `importId`,
-      table, id, kind, created at, for the undo of #180), and the import is one log row
-      (`AssistantActions.logImport`, target `import:<importId>`), its summary remade from
-      `AssistantImports.counts` on every write: «Импорт: 1 наблюдение, 23 заметки».
+      `assistant_import_record` (`AssistantImports.record`: Member, Assistant code, `importId` (the
+      three an `ImportKey`), table, id, kind, created at, for the undo of #180), and the import is
+      one log row (`AssistantActions.logImport`, target `import:<importId>`), its summary remade
+      from `AssistantImports.counts` on every write: «Импорт: 1 наблюдение, 23 заметки». The kinds
+      are `MedicalRecordKind`'s codes (`illness`, `condition`, `medicine_dose`, `temperature`,
+      `note`), which also name the `kind` of the answers.
     - Outside an import the push is an ordinary one: a Child's dose now sends the dose
       Notification with `via`, and one dated more than a day back sends none, by the dose
       Notification's own rule (as from a device).

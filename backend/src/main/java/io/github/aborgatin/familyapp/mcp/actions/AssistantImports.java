@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Assistant imports (spec #167 "Medical write"; ticket #179): which records an Assistant added to
  * Medical cards for a Member with one {@code importId}, and when, so that its undo (ticket #180)
- * deletes exactly those. An import is keyed by the Member, the Assistant and the {@code importId}:
- * another Member's or Assistant's import with the same id is another import.
+ * deletes exactly those. An import is keyed by the Member, the Assistant and the {@code importId}
+ * ({@link ImportKey}).
  */
 @Component
 public class AssistantImports {
@@ -36,8 +36,7 @@ public class AssistantImports {
    * tool's push, so a record is recorded exactly when it is there.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void record(
-      UUID memberId, String assistant, String importId, List<ImportedRecord> records) {
+  public void record(ImportKey key, List<ImportedRecord> records) {
     Timestamp now = Timestamp.from(clock.instant());
     for (ImportedRecord record : records) {
       jdbc.update(
@@ -47,9 +46,9 @@ public class AssistantImports {
           VALUES (?, ?, ?, ?, ?, ?, ?)
           """,
           record.id(),
-          memberId,
-          assistant,
-          importId,
+          key.memberId(),
+          key.assistant(),
+          key.importId(),
           record.table(),
           record.kind(),
           now);
@@ -58,7 +57,7 @@ public class AssistantImports {
 
   /** How many records of each kind the import holds, in the order the kinds first came. */
   @Transactional(propagation = Propagation.MANDATORY)
-  public Map<String, Integer> counts(UUID memberId, String assistant, String importId) {
+  public Map<String, Integer> counts(ImportKey key) {
     Map<String, Integer> counts = new LinkedHashMap<>();
     jdbc.query(
         """
@@ -69,9 +68,9 @@ public class AssistantImports {
         row -> {
           counts.put(row.getString("kind"), row.getInt("records"));
         },
-        memberId,
-        assistant,
-        importId);
+        key.memberId(),
+        key.assistant(),
+        key.importId());
     return counts;
   }
 }

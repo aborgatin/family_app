@@ -36,6 +36,9 @@ final class ToolErrors {
    */
   static final String MEDICINE_NOT_FOUND = "medical.medicine_not_found";
 
+  /** A dose or Temperature for a Condition, which takes Note events only ({@code medical}). */
+  static final String CONDITION_TAKES_NOTES_ONLY = "illness.condition_takes_notes_only";
+
   private static final Map<String, String> MESSAGES =
       Map.ofEntries(
           Map.entry(
@@ -44,7 +47,7 @@ final class ToolErrors {
                   + " params.medicines и передайте его medicineId; новое лекарство добавляют в"
                   + " Настройках приложения."),
           Map.entry(
-              "illness.condition_takes_notes_only",
+              CONDITION_TAKES_NOTES_ONLY,
               "В наблюдение можно добавлять только заметки. Приём и температуру записывайте в"
                   + " болезнь."),
           Map.entry(

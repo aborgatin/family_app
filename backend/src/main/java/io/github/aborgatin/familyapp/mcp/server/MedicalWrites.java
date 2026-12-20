@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.Children;
@@ -18,7 +19,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -62,9 +62,6 @@ class MedicalWrites {
   /** How recent an Illness's latest event must be for a new dose or Temperature to join it. */
   static final Duration JOIN_WINDOW = Duration.ofDays(2); // 48 hours
 
-  private static final String ILLNESS = "illness";
-  private static final String CONDITION = "condition";
-
   private final Members members;
   private final Children children;
   private final MedicalCards cards;
@@ -107,36 +104,33 @@ class MedicalWrites {
     String name = arguments.requiredText("name");
     String description = condition ? arguments.optionalText("description") : null;
     boolean ended = !condition && arguments.flag("ended", false);
-    Call call = Call.of(arguments);
-    UUID memberId = members.current().id();
-    lock.lock();
-    cards.history(memberId, childId); // the card is one the Member sees
+    Call call = begin(arguments);
+    cards.history(call.memberId(), childId); // the card is one the Member sees
     UUID id = UUID.randomUUID();
-    Map<String, Object> fields = newIllness(memberId, childId, condition, name);
+    MedicalRecordKind kind = condition ? MedicalRecordKind.CONDITION : MedicalRecordKind.ILLNESS;
+    Map<String, Object> fields = newIllness(call.memberId(), childId, kind, name);
     if (description != null) {
       fields.put("description", description);
     }
     List<Write> toWrite = new ArrayList<>();
-    toWrite.add(Write.upsert("illness", id, fields));
+    toWrite.add(Write.upsert(kind.table(), id, fields));
     if (ended) {
-      toWrite.add(Write.upsert("illness", id, Map.of("ended", true)));
+      toWrite.add(Write.upsert(kind.table(), id, Map.of("ended", true)));
     }
-    push(memberId, call, toWrite);
-    String kind = condition ? CONDITION : ILLNESS;
+    push(call, toWrite);
     String url = urls.illness(childId, id);
     if (!call.dryRun()) {
       log(
-          memberId,
           call,
           condition ? "create_condition" : "create_illness",
           Summaries.illnessCreated(condition, name, childName(childId)),
           Target.illness(id),
           url,
-          List.of(new ImportedRecord("illness", id, kind)));
+          List.of(imported(kind, id)));
     }
     Map<String, Object> illness = new LinkedHashMap<>();
     illness.put("id", id.toString());
-    illness.put("kind", kind);
+    illness.put("kind", kind.code());
     illness.put("name", name);
     illness.put("description", description);
     illness.put("ended", ended);
@@ -158,14 +152,16 @@ class MedicalWrites {
     String amount = arguments.requiredText("amount");
     DayAndTime at = arguments.requiredDayAndTime("at");
     Optional<Double> temperature = arguments.decimal("temperature");
-    Placed placed = place(arguments, childId);
-    MedicineName medicine =
-        medicine(Objects.requireNonNull(placed.history()).medicines(), medicineId, medicineName);
-    Map<String, Object> fields = event(placed.illnessId(), "MEDICINE_DOSE", at);
+    UUID illnessId = arguments.uuid("illnessId");
+    Call call = begin(arguments);
+    MedicalCards.MedicalHistory history = cards.history(call.memberId(), childId);
+    Placed placed = place(call, history, childId, illnessId, at);
+    MedicineName medicine = medicine(history.medicines(), medicineId, medicineName);
+    Map<String, Object> fields = event(placed.illnessId(), MedicalRecordKind.MEDICINE_DOSE, at);
     fields.put("medicineId", medicine.id().toString());
     fields.put("amount", amount);
     temperature.ifPresent(value -> fields.put("temperature", value));
-    Map<String, Object> event = eventAnswer("medicine_dose", at);
+    Map<String, Object> event = eventAnswer(MedicalRecordKind.MEDICINE_DOSE, at);
     event.put("medicine", Map.of("id", medicine.id().toString(), "name", medicine.name()));
     event.put("amount", amount);
     temperature.ifPresent(value -> event.put("temperature", value));
@@ -174,7 +170,7 @@ class MedicalWrites {
         fields,
         event,
         "log_dose",
-        "medicine_dose",
+        MedicalRecordKind.MEDICINE_DOSE,
         Summaries.dose(medicine.name(), amount, childName(childId)));
   }
 
@@ -184,17 +180,19 @@ class MedicalWrites {
     UUID childId = arguments.person("person");
     double value = arguments.requiredDecimal("value");
     DayAndTime at = arguments.requiredDayAndTime("at");
-    Placed placed = place(arguments, childId);
-    Map<String, Object> fields = event(placed.illnessId(), "TEMPERATURE", at);
+    UUID illnessId = arguments.uuid("illnessId");
+    Call call = begin(arguments);
+    Placed placed = place(call, cards.history(call.memberId(), childId), childId, illnessId, at);
+    Map<String, Object> fields = event(placed.illnessId(), MedicalRecordKind.TEMPERATURE, at);
     fields.put("temperature", value);
-    Map<String, Object> event = eventAnswer("temperature", at);
+    Map<String, Object> event = eventAnswer(MedicalRecordKind.TEMPERATURE, at);
     event.put("temperature", value);
     return logEvent(
         placed,
         fields,
         event,
         "log_temperature",
-        "temperature",
+        MedicalRecordKind.TEMPERATURE,
         Summaries.temperature(BigDecimal.valueOf(value), childName(childId)));
   }
 
@@ -208,16 +206,12 @@ class MedicalWrites {
     DayAndTime at = new DayAndTime(arguments.requiredDate("date"), arguments.time("time"));
     String text = arguments.requiredText("text");
     String description = arguments.optionalText("description");
-    Call call = Call.of(arguments);
-    UUID memberId = members.current().id();
-    lock.lock();
-    MedicalCards.IllnessOnCard illness = cards.illness(memberId, illnessId);
-    Placed placed =
-        new Placed(
-            memberId, illness.childId(), call, null, illnessId, illness.name(), false, List.of());
-    Map<String, Object> fields = event(illnessId, "NOTE", at);
+    Call call = begin(arguments);
+    MedicalCards.IllnessOnCard illness = cards.illness(call.memberId(), illnessId);
+    Placed placed = Placed.existing(call, illness.childId(), illnessId, illness.name());
+    Map<String, Object> fields = event(illnessId, MedicalRecordKind.NOTE, at);
     fields.put("title", text);
-    Map<String, Object> event = eventAnswer("note", at);
+    Map<String, Object> event = eventAnswer(MedicalRecordKind.NOTE, at);
     event.put("title", text);
     if (description != null) {
       fields.put("description", description);
@@ -228,65 +222,63 @@ class MedicalWrites {
         fields,
         event,
         "add_note",
-        "note",
+        MedicalRecordKind.NOTE,
         Summaries.note(text, illness.name(), childName(illness.childId())));
   }
 
   /**
-   * Where a dose or Temperature goes: the {@code illnessId} the call names, on the card of {@code
-   * person} ({@code medical.not_found} else), required with an {@code importId}; else the Illness
-   * of the 48-hour rule, or a new one.
+   * The current Member's call, its import and dry run read from the arguments; then the lock is
+   * taken, before the card is read. Every tool checks its own arguments first.
    */
-  private Placed place(ToolArguments arguments, @Nullable UUID childId) {
-    UUID illnessId = arguments.uuid("illnessId");
-    Call call = Call.of(arguments);
+  private Call begin(ToolArguments arguments) {
+    Call call =
+        new Call(
+            members.current().id(),
+            arguments.importId("importId"),
+            arguments.flag("dryRun", false));
+    lock.lock();
+    return call;
+  }
+
+  /**
+   * Where a dose or Temperature goes: the {@code illnessId} the call names, on the card of {@code
+   * childId} ({@code medical.not_found} else: the sync alone would take one on any card the Member
+   * sees), required with an {@code importId}; else the Illness of the 48-hour rule, or a new one.
+   */
+  private Placed place(
+      Call call,
+      MedicalCards.MedicalHistory history,
+      @Nullable UUID childId,
+      @Nullable UUID illnessId,
+      DayAndTime at) {
     if (call.importId() != null && illnessId == null) {
       new FieldErrors().add("illnessId", FieldErrors.REQUIRED).throwIfAny();
     }
-    DayAndTime at = arguments.requiredDayAndTime("at");
-    UUID memberId = members.current().id();
-    lock.lock();
-    MedicalCards.MedicalHistory history = cards.history(memberId, childId);
-    List<IllnessOrCondition> onCard =
-        Stream.concat(history.illnesses().stream(), history.conditions().stream()).toList();
     if (illnessId != null) {
-      UUID named = illnessId;
       IllnessOrCondition illness =
-          onCard.stream()
-              .filter(found -> found.id().equals(named))
+          Stream.concat(history.illnesses().stream(), history.conditions().stream())
+              .filter(found -> found.id().equals(illnessId))
               .findFirst()
               .orElseThrow(
                   () ->
                       new ApiException(
                           HttpStatus.NOT_FOUND,
                           "medical.not_found",
-                          Map.of("illnessId", named.toString())));
-      return new Placed(
-          memberId, childId, call, history, illness.id(), illness.name(), false, List.of());
+                          Map.of("illnessId", illnessId.toString())));
+      return Placed.existing(call, childId, illness.id(), illness.name());
     }
     Optional<IllnessOrCondition> toJoin = illnessToJoin(history.illnesses());
     if (toJoin.isPresent()) {
-      return new Placed(
-          memberId,
-          childId,
-          call,
-          history,
-          toJoin.get().id(),
-          toJoin.get().name(),
-          false,
-          List.of());
+      return Placed.existing(call, childId, toJoin.get().id(), toJoin.get().name());
     }
     UUID id = UUID.randomUUID();
     String name = Summaries.newIllnessName(at.date());
-    return new Placed(
-        memberId,
-        childId,
-        call,
-        history,
-        id,
-        name,
-        true,
-        List.of(Write.upsert("illness", id, newIllness(memberId, childId, false, name))));
+    Write start =
+        Write.upsert(
+            MedicalRecordKind.ILLNESS.table(),
+            id,
+            newIllness(call.memberId(), childId, MedicalRecordKind.ILLNESS, name));
+    return new Placed(call, childId, id, name, Optional.of(start));
   }
 
   /**
@@ -294,7 +286,7 @@ class MedicalWrites {
    * is at or after now − 48 hours (an event without a time at 00:00).
    */
   private Optional<IllnessOrCondition> illnessToJoin(List<IllnessOrCondition> illnesses) {
-    LocalDateTime since = now().minus(JOIN_WINDOW);
+    LocalDateTime since = InstallationTime.now(clock).minus(JOIN_WINDOW);
     return illnesses.stream()
         .filter(illness -> !illness.ended() && !illness.events().isEmpty())
         .max(Comparator.comparing(MedicalWrites::latestEvent))
@@ -308,37 +300,27 @@ class MedicalWrites {
         .orElseThrow();
   }
 
-  private LocalDateTime now() {
-    return LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
-  }
-
   /** Writes the event (and the Illness it starts), logs it and answers. */
   private Map<String, Object> logEvent(
       Placed placed,
       Map<String, Object> fields,
       Map<String, Object> event,
       String tool,
-      String kind,
+      MedicalRecordKind kind,
       String summary) {
     UUID eventId = UUID.randomUUID();
-    List<Write> toWrite = new ArrayList<>(placed.illnessWrites());
-    toWrite.add(Write.upsert("illness_event", eventId, fields));
-    push(placed.memberId(), placed.call(), toWrite);
+    List<Write> toWrite = new ArrayList<>();
+    placed.start().ifPresent(toWrite::add);
+    toWrite.add(Write.upsert(kind.table(), eventId, fields));
+    push(placed.call(), toWrite);
     String url = urls.illness(placed.childId(), placed.illnessId());
     if (!placed.call().dryRun()) {
       List<ImportedRecord> records = new ArrayList<>();
       if (placed.isNew()) {
-        records.add(new ImportedRecord("illness", placed.illnessId(), ILLNESS));
+        records.add(imported(MedicalRecordKind.ILLNESS, placed.illnessId()));
       }
-      records.add(new ImportedRecord("illness_event", eventId, kind));
-      log(
-          placed.memberId(),
-          placed.call(),
-          tool,
-          summary,
-          Target.illnessEvent(eventId),
-          url,
-          records);
+      records.add(imported(kind, eventId));
+      log(placed.call(), tool, summary, Target.illnessEvent(eventId), url, records);
     }
     Map<String, Object> illness = new LinkedHashMap<>();
     illness.put("id", placed.illnessId().toString());
@@ -354,11 +336,11 @@ class MedicalWrites {
    * The push: quiet (no Notifications) for an import; a dry run rolls the tool's transaction back
    * after it, so nothing stays and nothing is sent.
    */
-  private void push(UUID memberId, Call call, List<Write> toWrite) {
+  private void push(Call call, List<Write> toWrite) {
     if (call.importId() != null) {
-      writes.pushQuietly(memberId, toWrite);
+      writes.pushQuietly(call.memberId(), toWrite);
     } else {
-      writes.push(memberId, toWrite);
+      writes.push(call.memberId(), toWrite);
     }
     if (call.dryRun()) {
       TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
@@ -367,7 +349,6 @@ class MedicalWrites {
 
   /** One log row for a write, or the import's row, updated, for a write of an import. */
   private void log(
-      UUID memberId,
       Call call,
       String tool,
       String summary,
@@ -375,10 +356,14 @@ class MedicalWrites {
       String url,
       List<ImportedRecord> records) {
     if (call.importId() == null) {
-      writes.log(memberId, tool, summary, target, url);
+      writes.log(call.memberId(), tool, summary, target, url);
     } else {
-      writes.logImport(memberId, call.importId(), records, tool, Summaries::imported, url);
+      writes.logImport(call.memberId(), call.importId(), records, tool, Summaries::imported, url);
     }
+  }
+
+  private static ImportedRecord imported(MedicalRecordKind kind, UUID id) {
+    return new ImportedRecord(kind.table(), id, kind.code());
   }
 
   private static Map<String, Object> answer(
@@ -396,23 +381,23 @@ class MedicalWrites {
 
   /** A new Illness's or Condition's fields: its card, kind and name. */
   private static Map<String, Object> newIllness(
-      UUID memberId, @Nullable UUID childId, boolean condition, String name) {
+      UUID memberId, @Nullable UUID childId, MedicalRecordKind kind, String name) {
     Map<String, Object> fields = new HashMap<>();
     if (childId == null) {
       fields.put("memberId", memberId.toString());
     } else {
       fields.put("childId", childId.toString());
     }
-    fields.put("kind", condition ? "CONDITION" : "ILLNESS");
+    fields.put("kind", kind.name());
     fields.put("name", name);
     return fields;
   }
 
   /** A new event's fields: its Illness, kind, date and time. */
-  private static Map<String, Object> event(UUID illnessId, String kind, DayAndTime at) {
+  private static Map<String, Object> event(UUID illnessId, MedicalRecordKind kind, DayAndTime at) {
     Map<String, Object> fields = new HashMap<>();
     fields.put("illnessId", illnessId.toString());
-    fields.put("kind", kind);
+    fields.put("kind", kind.name());
     fields.put("date", at.date().toString());
     if (at.time() != null) {
       fields.put("time", TimeOfDay.format(at.time()));
@@ -420,9 +405,9 @@ class MedicalWrites {
     return fields;
   }
 
-  private static Map<String, Object> eventAnswer(String kind, DayAndTime at) {
+  private static Map<String, Object> eventAnswer(MedicalRecordKind kind, DayAndTime at) {
     Map<String, Object> event = new LinkedHashMap<>();
-    event.put("kind", kind);
+    event.put("kind", kind.code());
     event.put("date", at.date().toString());
     event.put("time", at.time() == null ? null : TimeOfDay.format(at.time()));
     return event;
@@ -463,24 +448,30 @@ class MedicalWrites {
     return childId == null ? null : children.name(childId).orElse(null);
   }
 
-  /** What every Medical write call carries: its import, if any, and whether it is a dry run. */
-  private record Call(@Nullable String importId, boolean dryRun) {
-    static Call of(ToolArguments arguments) {
-      return new Call(arguments.importId("importId"), arguments.flag("dryRun", false));
-    }
-  }
+  /**
+   * What every Medical write call carries: the Member it writes as, its import, if any, and whether
+   * it is a dry run.
+   */
+  private record Call(UUID memberId, @Nullable String importId, boolean dryRun) {}
 
   /**
-   * Where an event goes: the Illness (and the writes that start it, when {@code isNew}), on the
-   * card of {@code childId} ({@code null}: the Member's own).
+   * Where an event goes: the Illness, on the card of {@code childId} ({@code null}: the Member's
+   * own), and the write that starts it when it is new.
    */
   private record Placed(
-      UUID memberId,
-      @Nullable UUID childId,
       Call call,
-      @Nullable MedicalCards.MedicalHistory history,
+      @Nullable UUID childId,
       UUID illnessId,
       String illnessName,
-      boolean isNew,
-      List<Write> illnessWrites) {}
+      Optional<Write> start) {
+
+    /** An Illness or Condition already on the card. */
+    static Placed existing(Call call, @Nullable UUID childId, UUID illnessId, String name) {
+      return new Placed(call, childId, illnessId, name, Optional.empty());
+    }
+
+    boolean isNew() {
+      return start.isPresent();
+    }
+  }
 }
