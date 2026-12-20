@@ -25,7 +25,7 @@ const DECEMBER_10 = new Date(2026, 11, 10, 10, 0);
 const health = lifeAreaRow(1, 'Здоровье и спорт');
 const money = lifeAreaRow(3, 'Деньги');
 
-const run = habitRow(1, 'Бег', { period: 'WEEK', timesPerPeriod: 2, lifeAreaId: health.id });
+const jogging = habitRow(1, 'Бег', { period: 'WEEK', timesPerPeriod: 2, lifeAreaId: health.id });
 const water = habitRow(2, 'Вода', { createdOn: '2026-11-02' });
 
 beforeEach(() => {
@@ -102,15 +102,15 @@ describe('`/goals/habits`', () => {
       createdOn: '2026-10-01',
     });
     seed(
-      [reading, water, run],
+      [reading, water, jogging],
       [
         checkInRow(water, '2026-12-07'),
         checkInRow(water, '2026-12-08'),
         checkInRow(water, '2026-12-09'),
-        checkInRow(run, '2026-11-24'),
-        checkInRow(run, '2026-11-26'),
-        checkInRow(run, '2026-12-01'),
-        checkInRow(run, '2026-12-03'),
+        checkInRow(jogging, '2026-11-24'),
+        checkInRow(jogging, '2026-11-26'),
+        checkInRow(jogging, '2026-12-01'),
+        checkInRow(jogging, '2026-12-03'),
         checkInRow(reading, '2026-10-12'),
         checkInRow(reading, '2026-11-12'),
       ],
@@ -325,10 +325,10 @@ describe('«Привычки сегодня» on the hub', () => {
     const reading = habitRow(3, 'Чтение', { period: 'MONTH', timesPerPeriod: 8 });
     const stoppedOne = habitRow(4, 'Медитация', { stopped: true });
     seed(
-      [water, run, reading, stoppedOne],
+      [water, jogging, reading, stoppedOne],
       [
         checkInRow(water, '2026-12-10'),
-        checkInRow(run, '2026-12-08'),
+        checkInRow(jogging, '2026-12-08'),
         checkInRow(reading, '2026-12-01'),
         checkInRow(reading, '2026-12-02'),
         checkInRow(reading, '2026-12-03'),
@@ -350,16 +350,19 @@ describe('«Привычки сегодня» on the hub', () => {
   });
 
   it('checks in today with a tap and removes it with a second, without asking', async () => {
-    seed([run], [checkInRow(run, '2026-12-08')]);
+    seed([jogging], [checkInRow(jogging, '2026-12-08')]);
     const user = userEvent.setup();
     renderApp('/goals');
     const section = await todaysHabits();
     const toggle = await within(section).findByRole('checkbox', { name: 'Сегодня «Бег»' });
-    const id = checkInRow(run, '2026-12-10').id;
+    const id = checkInRow(jogging, '2026-12-10').id;
 
     await user.click(toggle);
     await waitFor(() => {
-      expect(syncServer.row('check_in', id)).toMatchObject({ habitId: run.id, day: '2026-12-10' });
+      expect(syncServer.row('check_in', id)).toMatchObject({
+        habitId: jogging.id,
+        day: '2026-12-10',
+      });
     });
     expect(within(section).getByText('2 из 2 на этой неделе')).toBeInTheDocument();
 

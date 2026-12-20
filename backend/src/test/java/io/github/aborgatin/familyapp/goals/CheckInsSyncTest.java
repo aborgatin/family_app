@@ -39,26 +39,26 @@ class CheckInsSyncTest {
   @Autowired TestClock clock;
 
   Browser anna;
-  UUID run;
+  UUID jogging;
 
   @BeforeEach
   void annaWithAHabit() throws Exception {
     FreshInstallation.reset(jdbc);
     clock.setToday(LocalDate.of(2026, 12, 10));
     anna = SyncRequests.bootstrapAnna(mvc);
-    run = UUID.randomUUID();
-    SyncRequests.pushApplied(anna, HabitsSyncTest.habit(run, "WEEK", 3));
+    jogging = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, HabitsSyncTest.habit(jogging, "WEEK", 3));
   }
 
   @Test
   void aCheckInIsAHabitDoneOnADay() throws Exception {
     UUID id = UUID.randomUUID();
 
-    SyncRequests.pushApplied(anna, checkIn(id, run, "2026-12-09"));
+    SyncRequests.pushApplied(anna, checkIn(id, jogging, "2026-12-09"));
 
     assertThat(SyncRequests.fields(anna, CHECK_IN, id))
         .containsEntry("memberId", SyncRequests.memberId(anna))
-        .containsEntry("habitId", run.toString())
+        .containsEntry("habitId", jogging.toString())
         .containsEntry("day", "2026-12-09");
   }
 
@@ -68,8 +68,8 @@ class CheckInsSyncTest {
     Browser annasLaptop = SyncRequests.loginAnna(mvc);
     UUID id = UUID.randomUUID();
 
-    SyncRequests.pushApplied(anna, checkIn(id, run, "2026-12-09"));
-    SyncRequests.pushApplied(annasLaptop, checkIn(id, run, "2026-12-09"));
+    SyncRequests.pushApplied(anna, checkIn(id, jogging, "2026-12-09"));
+    SyncRequests.pushApplied(annasLaptop, checkIn(id, jogging, "2026-12-09"));
 
     assertThat(GoalsVisibilityTest.changesOf(anna, CHECK_IN)).hasSize(1);
     assertThat(SyncRequests.fields(annasLaptop, CHECK_IN, id)).containsEntry("day", "2026-12-09");
@@ -78,22 +78,22 @@ class CheckInsSyncTest {
   @Test
   void uncheckingDeletesItAndCheckingInAgainRestoresIt() throws Exception {
     UUID id = UUID.randomUUID();
-    SyncRequests.pushApplied(anna, checkIn(id, run, "2026-12-09"));
+    SyncRequests.pushApplied(anna, checkIn(id, jogging, "2026-12-09"));
     long before = SyncRequests.version(SyncRequests.pull(anna, 0));
 
     SyncRequests.pushApplied(anna, SyncRequests.delete(CHECK_IN, id));
     assertThat(SyncRequests.change(anna, before, CHECK_IN, id)).containsEntry("deleted", true);
 
-    SyncRequests.pushApplied(anna, checkIn(id, run, "2026-12-09"));
+    SyncRequests.pushApplied(anna, checkIn(id, jogging, "2026-12-09"));
     assertThat(SyncRequests.fields(anna, CHECK_IN, id)).containsEntry("day", "2026-12-09");
   }
 
   @Test
   void aSecondCheckInOfTheSameDayUnderAnotherIdIsIgnored() throws Exception {
-    SyncRequests.pushApplied(anna, checkIn(UUID.randomUUID(), run, "2026-12-09"));
+    SyncRequests.pushApplied(anna, checkIn(UUID.randomUUID(), jogging, "2026-12-09"));
     UUID other = UUID.randomUUID();
 
-    SyncRequests.push(anna, checkIn(other, run, "2026-12-09"))
+    SyncRequests.push(anna, checkIn(other, jogging, "2026-12-09"))
         .andExpect(jsonPath("$.results[0].status").value("ignored"));
 
     assertThat(SyncRequests.change(anna, 0, CHECK_IN, other)).isNull();
@@ -103,10 +103,10 @@ class CheckInsSyncTest {
   void anyPastDayAndTodayWithADaysLeewayCanBeCheckedInButNotTheFuture() throws Exception {
     SyncRequests.push(
             anna,
-            checkIn(UUID.randomUUID(), run, "2020-01-01"),
-            checkIn(UUID.randomUUID(), run, "2026-12-10"),
-            checkIn(UUID.randomUUID(), run, "2026-12-11"),
-            checkIn(UUID.randomUUID(), run, "2026-12-12"))
+            checkIn(UUID.randomUUID(), jogging, "2020-01-01"),
+            checkIn(UUID.randomUUID(), jogging, "2026-12-10"),
+            checkIn(UUID.randomUUID(), jogging, "2026-12-11"),
+            checkIn(UUID.randomUUID(), jogging, "2026-12-12"))
         .andExpect(
             jsonPath("$.results[*].status", contains("applied", "applied", "applied", "rejected")))
         .andExpect(jsonPath("$.results[3].code").value("check_in.day_out_of_range"));
@@ -120,7 +120,7 @@ class CheckInsSyncTest {
             SyncRequests.upsert(
                 CHECK_IN,
                 UUID.randomUUID(),
-                "{\"habitId\":\"%s\",\"day\":\"9 дек\"}".formatted(run)))
+                "{\"habitId\":\"%s\",\"day\":\"9 дек\"}".formatted(jogging)))
         .andExpect(
             jsonPath("$.results[0].params.errors[*].field")
                 .value(containsInAnyOrder("habitId", "day")))
@@ -131,19 +131,19 @@ class CheckInsSyncTest {
   void aCheckInOfADeletedHabitIsIgnoredAndOneOfAnotherMembersOrAnUnknownOneIsNotFound()
       throws Exception {
     UUID checkedIn = UUID.randomUUID();
-    SyncRequests.pushApplied(anna, checkIn(checkedIn, run, "2026-12-09"));
-    SyncRequests.pushApplied(anna, SyncRequests.delete("habit", run));
+    SyncRequests.pushApplied(anna, checkIn(checkedIn, jogging, "2026-12-09"));
+    SyncRequests.pushApplied(anna, SyncRequests.delete("habit", jogging));
     Browser boris = SyncRequests.loginBoris(mvc, jdbc);
     UUID unknown = UUID.randomUUID();
 
     SyncRequests.push(
             anna,
-            checkIn(UUID.randomUUID(), run, "2026-12-10"),
-            checkIn(checkedIn, run, "2026-12-09"))
+            checkIn(UUID.randomUUID(), jogging, "2026-12-10"),
+            checkIn(checkedIn, jogging, "2026-12-09"))
         .andExpect(jsonPath("$.results[*].status", contains("ignored", "ignored")));
     SyncRequests.push(
             boris,
-            checkIn(UUID.randomUUID(), run, "2026-12-10"),
+            checkIn(UUID.randomUUID(), jogging, "2026-12-10"),
             checkIn(UUID.randomUUID(), unknown, "2026-12-10"))
         .andExpect(jsonPath("$.results[*].code", contains("goals.not_found", "goals.not_found")))
         .andExpect(jsonPath("$.results[1].params.habitId").value(unknown.toString()));

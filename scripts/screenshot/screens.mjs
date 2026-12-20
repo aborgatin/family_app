@@ -171,7 +171,7 @@ const newHabit = ({ name, area, period, times }) => [
   ...(period === undefined
     ? []
     : [
-        { click: `role=dialog >> role=radio[name="${period}"]` },
+        { click: `role=dialog >> text="${period}"` },
         { select: 'role=dialog >> role=combobox[name="Сколько раз"]', value: times },
       ]),
   { click: 'role=dialog >> role=button[name="Готово"]' },
@@ -626,7 +626,7 @@ export default {
         { waitFor: "role=dialog" },
         { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Бег" },
         { select: 'role=dialog >> role=combobox[name="Сфера"]', value: "Здоровье и спорт" },
-        { click: 'role=dialog >> role=radio[name="В неделю"]' },
+        { click: 'role=dialog >> text="В неделю"' },
         { select: 'role=dialog >> role=combobox[name="Сколько раз"]', value: "3 раза в неделю" },
         { wait: 400 },
       ],

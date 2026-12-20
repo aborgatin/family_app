@@ -203,25 +203,25 @@ class HabitsSyncTest {
 
   @Test
   void deletingAHabitDeletesItsCheckIns() throws Exception {
-    UUID run = UUID.randomUUID();
+    UUID jogging = UUID.randomUUID();
     UUID read = UUID.randomUUID();
-    SyncRequests.pushApplied(anna, habit(run, "DAY", 1), habit(read, "DAY", 1));
-    UUID ranMonday = UUID.randomUUID();
-    UUID ranTuesday = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, habit(jogging, "DAY", 1), habit(read, "DAY", 1));
+    UUID joggedMonday = UUID.randomUUID();
+    UUID joggedTuesday = UUID.randomUUID();
     UUID readMonday = UUID.randomUUID();
     SyncRequests.pushApplied(
         anna,
-        CheckInsSyncTest.checkIn(ranMonday, run, "2026-12-07"),
-        CheckInsSyncTest.checkIn(ranTuesday, run, "2026-12-08"),
+        CheckInsSyncTest.checkIn(joggedMonday, jogging, "2026-12-07"),
+        CheckInsSyncTest.checkIn(joggedTuesday, jogging, "2026-12-08"),
         CheckInsSyncTest.checkIn(readMonday, read, "2026-12-07"));
     long before = SyncRequests.version(SyncRequests.pull(anna, 0));
 
-    SyncRequests.pushApplied(anna, SyncRequests.delete(HABIT, run));
+    SyncRequests.pushApplied(anna, SyncRequests.delete(HABIT, jogging));
 
-    assertThat(SyncRequests.change(anna, before, HABIT, run)).containsEntry("deleted", true);
-    assertThat(SyncRequests.change(anna, before, "check_in", ranMonday))
+    assertThat(SyncRequests.change(anna, before, HABIT, jogging)).containsEntry("deleted", true);
+    assertThat(SyncRequests.change(anna, before, "check_in", joggedMonday))
         .containsEntry("deleted", true);
-    assertThat(SyncRequests.change(anna, before, "check_in", ranTuesday))
+    assertThat(SyncRequests.change(anna, before, "check_in", joggedTuesday))
         .containsEntry("deleted", true);
     assertThat(SyncRequests.change(anna, before, "check_in", readMonday)).isNull();
   }
