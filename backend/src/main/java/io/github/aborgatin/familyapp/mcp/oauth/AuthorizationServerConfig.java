@@ -180,7 +180,7 @@ class AuthorizationServerConfig {
 
   @Bean
   RegisteredClientRepository registeredClientRepository(JdbcOperations jdbc) {
-    return new JdbcRegisteredClientRepository(jdbc);
+    return new AnyScopeClients(new JdbcRegisteredClientRepository(jdbc));
   }
 
   @Bean

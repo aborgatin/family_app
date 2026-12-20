@@ -1,10 +1,9 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.lang.Nullable;
@@ -28,30 +27,48 @@ final class ToolErrors {
   /** A List that is not there, or that the Member doesn't see: the app's own code. */
   static final String LIST_NOT_FOUND = "list.not_found";
 
+  /** A Document's PDF that PDFBox can't open: broken, or locked with a password. */
+  static final String DOCUMENT_UNREADABLE = "document.unreadable";
+
   private static final Map<String, String> MESSAGES =
-      Map.of(
-          ITEM_NOT_FOUND,
-          "Такой задачи или товара нет: возможно, его удалили. Найдите его через search_items.",
-          LIST_NOT_FOUND,
-          "Такого списка нет или он вам не виден. Возьмите id из list_lists.",
-          MEDICAL_SCOPE_REQUIRED,
-          "Доступ к медкартам не выдан. Попросите Взрослого отключить ассистента в Настройках и"
-              + " подключить снова, включив «Медкарты»",
-          RATE_LIMITED,
-          "Слишком много запросов к приложению. Подождите минуту и попробуйте снова.",
-          GoalsOverview.DISABLED,
-          "«Цели и сферы» выключены. Их можно включить в Настройках приложения.",
-          GoalWrites.GOAL_NOT_NUMBER,
-          "У этой цели нет числа: её прогресс считается иначе. Число можно записать только цели"
-              + " с прогрессом «Число».",
-          GoalWrites.MONTH_OUT_OF_RANGE,
-          "Можно записать только текущий месяц или только что закончившийся.",
-          GoalWrites.DAY_OUT_OF_RANGE,
-          "Отметить привычку можно только за прошедший день или сегодня.");
+      Map.ofEntries(
+          Map.entry(
+              "medical.not_found",
+              "Такой медкарты или записи нет, или она вам не видна: медкарта другого Взрослого"
+                  + " недоступна. person — \"me\" или id ребёнка из get_family."),
+          Map.entry(
+              "document.file_missing",
+              "Файл документа недоступен в хранилище. Его можно загрузить заново в приложении."),
+          Map.entry(
+              DOCUMENT_UNREADABLE,
+              "PDF не открывается: он повреждён или защищён паролем. Откройте его в приложении."),
+          Map.entry(
+              ITEM_NOT_FOUND,
+              "Такой задачи или товара нет: возможно, его удалили. Найдите его через search_items."),
+          Map.entry(
+              LIST_NOT_FOUND, "Такого списка нет или он вам не виден. Возьмите id из list_lists."),
+          Map.entry(
+              MEDICAL_SCOPE_REQUIRED,
+              "Доступ к медкартам не выдан. Попросите Взрослого отключить ассистента в Настройках и"
+                  + " подключить снова, включив «Медкарты»"),
+          Map.entry(
+              RATE_LIMITED,
+              "Слишком много запросов к приложению. Подождите минуту и попробуйте снова."),
+          Map.entry(
+              GoalsOverview.DISABLED,
+              "«Цели и сферы» выключены. Их можно включить в Настройках приложения."),
+          Map.entry(
+              GoalWrites.GOAL_NOT_NUMBER,
+              "У этой цели нет числа: её прогресс считается иначе. Число можно записать только цели"
+                  + " с прогрессом «Число»."),
+          Map.entry(
+              GoalWrites.MONTH_OUT_OF_RANGE,
+              "Можно записать только текущий месяц или только что закончившийся."),
+          Map.entry(
+              GoalWrites.DAY_OUT_OF_RANGE,
+              "Отметить привычку можно только за прошедший день или сегодня."));
 
   private static final String OTHER = "Не получилось. Попробуйте ещё раз или откройте приложение.";
-
-  private static final ObjectMapper json = new ObjectMapper();
 
   private ToolErrors() {}
 
@@ -60,13 +77,9 @@ final class ToolErrors {
     body.put("code", code);
     body.put("params", Optional.ofNullable(params).orElse(Map.of()));
     body.put("message", MESSAGES.getOrDefault(code, OTHER));
-    try {
-      return McpSchema.CallToolResult.builder()
-          .addTextContent(json.writeValueAsString(body))
-          .isError(true)
-          .build();
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
+    return McpSchema.CallToolResult.builder()
+        .content(List.of(JsonText.of(body)))
+        .isError(true)
+        .build();
   }
 }

@@ -9,14 +9,21 @@ export interface ConsentClient {
   loopback: boolean;
 }
 
+/** A Medical permission of a connection: `read` with the `medical` scope (ticket #178). */
+export type MedicalPermission = 'read';
+
 export function fetchConsentClient(clientId: string): Promise<ConsentClient> {
   return api.get<ConsentClient>(`/api/assistants/clients/${encodeURIComponent(clientId)}`);
 }
 
-/** A connected Assistant and its last call to `/mcp` (`null` before its first). */
+/**
+ * A connected Assistant, its last call to `/mcp` (`null` before its first), and its Medical
+ * permissions over all its authorizations.
+ */
 export interface Connection {
   assistant: Assistant;
   lastCall: string | null;
+  medical: MedicalPermission[];
 }
 
 /**

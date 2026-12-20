@@ -4,6 +4,7 @@ import static io.github.aborgatin.familyapp.SyncRequests.bootstrapAnna;
 import static io.github.aborgatin.familyapp.SyncRequests.loginBoris;
 import static io.github.aborgatin.familyapp.mcp.Assistants.CLAUDE_AI;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -151,6 +152,28 @@ class AssistantConnectionsTest {
     mcpPost(annas.accessToken()).andExpect(status().isUnauthorized());
     mcpPost(boriss.accessToken()).andExpect(status().isOk());
     boris.get("/api/assistants").andExpect(jsonPath("$.connections.length()").value(2));
+  }
+
+  @Test
+  void anAssistantWithMedicalReadOnOneOfItsClientsShowsIt() throws Exception {
+    String medical = "family medical offline_access";
+    Assistants.connect(
+        mvc,
+        anna,
+        attempt(CLAUDE_AI, "claudeai").asking(medical),
+        "family",
+        "medical",
+        "offline_access");
+    Assistants.connect(
+        mvc, anna, attempt(CLAUDE_CODE, "Claude Code").asking(medical), "family", "offline_access");
+    Assistants.connect(
+        mvc, anna, attempt(CHATGPT, "chatgpt").asking(medical), "family", "offline_access");
+
+    anna.get("/api/assistants")
+        .andExpect(jsonPath("$.connections[0].assistant").value("CHATGPT"))
+        .andExpect(jsonPath("$.connections[0].medical").isEmpty())
+        .andExpect(jsonPath("$.connections[1].assistant").value("CLAUDE"))
+        .andExpect(jsonPath("$.connections[1].medical", contains("read")));
   }
 
   @Test

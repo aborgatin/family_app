@@ -24,6 +24,9 @@ import org.springframework.lang.Nullable;
  */
 final class ToolArguments {
 
+  /** The {@code person} of one's own Medical card. */
+  static final String ME = "me";
+
   private final Map<String, Object> arguments;
 
   /** What field names start with: empty at the top, {@code items[2].} in an array's object. */
@@ -184,6 +187,46 @@ final class ToolArguments {
     throw failed(field(name), FieldErrors.VALUE_INVALID);
   }
 
+  /**
+   * Whose Medical card (spec #167 "Tools"): {@code "me"}, the Member's own, as {@code null}; else a
+   * Child's id. {@code required} when left out, {@code value.invalid} when neither.
+   */
+  @Nullable
+  UUID person(String name) {
+    String value = requiredText(name);
+    if (ME.equalsIgnoreCase(value)) {
+      return null;
+    }
+    return requiredUuid(name);
+  }
+
+  /**
+   * Distinct whole numbers from 1 up, at most {@code max} of them, in the order sent; {@code null}
+   * when the argument is left out, {@code value.invalid} when anything else.
+   */
+  @Nullable
+  List<Integer> pages(String name, int max) {
+    Object value = arguments.get(name);
+    if (value == null) {
+      return null;
+    }
+    if (!(value instanceof List<?> list) || list.isEmpty() || list.size() > max) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+    List<Integer> pages = new ArrayList<>();
+    for (Object page : list) {
+      if (!(page instanceof Number number)
+          || number.doubleValue() != Math.rint(number.doubleValue())
+          || number.doubleValue() < 1
+          || number.doubleValue() > Integer.MAX_VALUE
+          || pages.contains(number.intValue())) {
+        throw failed(field(name), FieldErrors.VALUE_INVALID);
+      }
+      pages.add(number.intValue());
+    }
+    return pages;
+  }
+
   /** A month as {@code YYYY-MM}; empty when the argument is left out. */
   Optional<YearMonth> month(String name) {
     String text = text(name);
@@ -235,9 +278,16 @@ final class ToolArguments {
 
   /** {@code validation.failed} with this one field error. */
   private static ApiException failed(String name, String code) {
-    return new ApiException(
-        HttpStatus.BAD_REQUEST,
-        "validation.failed",
-        Map.of("errors", List.of(Map.of("field", name, "code", code))));
+    return failed(name, code, Map.of());
+  }
+
+  /**
+   * {@code validation.failed} with this one field error and more params, for a value the tool
+   * itself finds invalid (a page past a PDF's last, with {@code pageCount}).
+   */
+  static ApiException failed(String name, String code, Map<String, Object> more) {
+    Map<String, Object> params = new LinkedHashMap<>(more);
+    params.put("errors", List.of(Map.of("field", name, "code", code)));
+    return new ApiException(HttpStatus.BAD_REQUEST, "validation.failed", params);
   }
 }

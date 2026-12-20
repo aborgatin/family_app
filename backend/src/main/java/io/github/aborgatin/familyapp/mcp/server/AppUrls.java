@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.mcp.oauth.AssistantsIssuer;
 import java.time.YearMonth;
 import java.util.UUID;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -38,6 +39,24 @@ class AppUrls {
   /** The Monthly review of the month ({@code YYYY-MM}). */
   String review(YearMonth month) {
     return origin + "/goals/reviews/" + month;
+  }
+
+  /** A Medical card: the Member's own ({@code /medical}) for {@code null}, else the Child's. */
+  String medicalCard(@Nullable UUID childId) {
+    return origin + (childId == null ? "" : "/children/" + childId) + "/medical";
+  }
+
+  String illness(@Nullable UUID childId, UUID illnessId) {
+    return medicalCard(childId) + "/illnesses/" + illnessId;
+  }
+
+  /** The card's «Документы». */
+  String documents(@Nullable UUID childId) {
+    return medicalCard(childId) + "/documents";
+  }
+
+  String document(@Nullable UUID childId, UUID documentId) {
+    return documents(childId) + "/" + documentId;
   }
 
   String item(UUID listId, UUID itemId) {

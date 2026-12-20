@@ -41,6 +41,11 @@ step with the headings).
   JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty clients it would
   bring are excluded. MinIO's Java client was the alternative: it pulls OkHttp and Kotlin's
   standard library for the same three calls.
+- Apache PDFBox 3 (#178), for an Assistant reading a PDF Document (`get_document`): a page's text
+  layer as text, a scan's page rendered as an image. Its `commons-logging` jar is excluded (Spring's
+  `spring-jcl` provides that API); `jbig2-imageio` decodes JBIG2 scans. JPEG 2000's decoder
+  (`jai-imageio-jpeg2000`) has a licence of its own and is left out, so such a page renders blank:
+  acceptable for v1.
 
 ## Configuration
 
@@ -719,9 +724,9 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
 
 Medical cards (spec #128, tickets #129, #130, #131, #132, #133, #136): everything goes through the
 sync push and pull, except uploading and downloading a Document's file (`/api/documents`); the one
-public type is the event `MedicineDoseLogged`, published by `IllnessEventService`
+public API is the event `MedicineDoseLogged`, published by `IllnessEventService`
 for a new dose on a Child's card, never for an edit or a move (`notifications` sends the dose
-Notification). A card is not a row: `illness` and `illness_event` rows name their person. The
+Notification), and the read `MedicalCards` (below). A card is not a row: `illness` and `illness_event` rows name their person. The
 Family's Medicines (`medicine`) belong to no card: every Member sees them.
 
 - `Person(memberId, childId)`: exactly one is set. The one place of the visibility rule:
@@ -789,6 +794,15 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
   `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API, path-style
   addressing, region `auto`; a missing object is empty, any other failure throws). `DocumentsConfig`
   selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- `MedicalCards` (#178), the public read for an Assistant (`mcp`), implemented by
+  `MedicalCardReads`: for a viewer, their own card (`childId` `null`) or a Child's that is there
+  (else `medical.not_found`, `params.person`, which is also what another Member's id gets): `history`
+  (Illnesses by their latest event, newest first; Conditions by `position`; each with its events
+  by date and time, a dose with its Medicine's name, an event with its Document's id; and the
+  Family's Medicines that aren't deleted, by name), `documents` (newest first, each with its
+  Illness event and that event's Illness) and `document` (one the viewer sees, with its decrypted
+  file; `medical.not_found` or `document.file_missing` as the download). Kinds are lower-case codes
+  (`illness`, `condition`, `medicine_dose`, `pdf`…); deleted rows are left out.
 - Tested by `medical.MedicalCardSyncTest`, `medical.MedicineSyncTest`, `medical.DocumentsTest`
   (the upload and download, retries, limits, types, visibility, editing, deletion and the Child
   cascade removing files), `medical.DocumentUploadOverHttpTest` (on a real port: the multipart
@@ -974,7 +988,8 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
 
 Assistants (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 server, through which an
 Assistant (Claude, ChatGPT) connects as a Member, the stateless MCP server on `/mcp`, and the
-Assistant actions log. It has no public API; nothing depends on it.
+Assistant actions log. It has no public API; nothing depends on it. It reads Medical cards through
+`medical.MedicalCards` (#178).
 
 - `mcp.oauth`, the OAuth server (Spring Authorization Server 1.5.8, the line for Boot 3.5):
   - `AuthorizationServerConfig`: its `SecurityFilterChain` (Security, below) over Spring's
@@ -986,7 +1001,8 @@ Assistant actions log. It has no public API; nothing depends on it.
     there: `iss` on every authorization response, success and error (RFC 9207; the metadata says
     `authorization_response_iss_parameter_supported`); a refresh-token generator and a client
     authentication for public clients (Spring issues none to a client without a secret, and every
-    Assistant is one); the metadata's `scopes_supported` (`family`, `offline_access`),
+    Assistant is one); the metadata's `scopes_supported` (`family`, `medical`, `offline_access`;
+    `Scopes`),
     `registration_endpoint`, `none` as the only method of the token and revocation endpoints (a
     public client revokes with its `client_id` alone), and only the code and refresh grants. The
     metadata keeps only the keys in `ADVERTISED_METADATA`: no device flow, introspection,
@@ -1000,6 +1016,9 @@ Assistant actions log. It has no public API; nothing depends on it.
     (`assistant_client`). Every client is public, PKCE S256 only, asks for consent (once per client
     and scopes), and gets opaque access tokens for 1 hour and refresh tokens for 90 days, a new one
     on every use (the old one is then `invalid_grant`).
+  - `AnyScopeClients`, around the JDBC client repository: every registered client may ask for every
+    scope in `Scopes.SUPPORTED`, whatever its stored row says, so a client registered before a
+    scope existed (claude.ai before `medical`) can ask for it; the consent screen grants it.
   - `ClientRegistrationController` (`POST /oauth2/register`, RFC 7591, open: Spring's own needs an
     initial access token): only redirect URIs of `RedirectTable`: claude.ai's callback;
     chatgpt.com's `connector_platform_oauth_redirect` and `connector/oauth/<id>`; loopback
@@ -1017,12 +1036,17 @@ Assistant actions log. It has no public API; nothing depends on it.
     memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
   - `ProtectedResourceMetadataController`: RFC 9728 at `/.well-known/oauth-protected-resource` and
     `…/mcp`: `resource` `<issuer>/mcp`, the app as the authorization server, `scopes_supported`
-    `family`.
+    `family` and `medical` (so an Assistant asks for both and the Member decides on the consent
+    screen).
   - `OAuthRequestCache`, `OAuthContinueController` (`GET /api/assistants/oauth-continue`): the
     authorization request saved before login, handed to the web app once (`{url}`, a path on this
     origin), or `204`.
   - `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
     `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
+    The screen grants `medical` only with «Медкарты» «Чтение» on; Spring asks for consent again
+    when an authorization asks for a scope the stored consent lacks («other scopes than last
+    time»), and a disconnect deletes the consent, so changing Medical permissions is disconnecting
+    and connecting again (ADR-0012).
   - `McpSecurityConfig`: the `/mcp` chain and its token check (Security, below). Every accepted
     token records the call on its authorization (`Connections.recordCall`, `assistant_call`) and
     carries its client's Assistant as the principal's `assistant` attribute, which
@@ -1030,7 +1054,9 @@ Assistant actions log. It has no public API; nothing depends on it.
   - `Connections`, `ConnectionsController` (Settings «Ассистенты», #172, online only):
     `GET /api/assistants` is `{address, connections, hasActions}`: `address` is `<issuer>/mcp`,
     `hasActions` whether the Member's Assistant actions log has a row, `connections`
-    the signed-in Member's own connected Assistants, `[{assistant, lastCall}]` by Assistant code.
+    the signed-in Member's own connected Assistants, `[{assistant, lastCall, medical}]` by Assistant
+    code, `medical` `["read"]` when any of its authorizations has the `medical` scope (#178), else
+    `[]`.
     An Assistant is connected while one of its authorizations of the Member has an unexpired access
     or refresh token (by the `Clock`), so claude.ai and every Claude Code install are one `CLAUDE`;
     `lastCall` is the latest `assistant_call` over all of them (an instant, or `null` before the
@@ -1051,7 +1077,7 @@ Assistant actions log. It has no public API; nothing depends on it.
     MCP side's own table (the web app's are in `web/`); a tool that can answer a new code adds its
     message there, and a code without one gets a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
     (the installation's day, `TZ`), the family's Members and Children by name (`family.members`, `family.children`), `goalsEnabled` and
-    `medicalPermissions` (empty until the Medical scopes).
+    `medicalPermissions` (`["read"]` with the token's `medical` scope, else `[]`).
   - The read tools (#173), all `family` scope, read-only, each reading its Member with
     `Members.current()` and seeing what they see: `get_family` (`FamilyRead`: `adults` from
     `Members.all`, `children` from `Children.overview` with `fields [{id, name, value}]` and `url`;
@@ -1080,6 +1106,29 @@ Assistant actions log. It has no public API; nothing depends on it.
     Goals switch is off both answer `goals.disabled`, whose message is in `ToolErrors`.
     Arguments are read by `ToolArguments`: a missing or wrong one is `validation.failed` with the
     argument's name as the field.
+  - The Medical read tools (#178), scope `medical`, read-only (`MedicalReads`, on
+    `medical.MedicalCards`): `person` is `"me"` or a Child's id (`ToolArguments.person`; another
+    Member's id is `medical.not_found`, the app's own). `get_medical_history(person)`: `illnesses`
+    and `conditions` `[{id, name, description, ended, events, url}]`, an event `{id, kind, date,
+    time}` plus what it has of `medicine {id, name}`, `amount`, `temperature`, `title`,
+    `description`, `documentId`; `medicines [{id, name}]`; the card's `url`.
+    `list_documents(person)`: `documents [{id, title, date, description, type, size, event, url}]`,
+    `event` `{id, kind, date, illness {id, name}}` or `null`. `get_document(documentId, pages?)`
+    (`DocumentContents`, a `contentTool` in `Tools`; every result's and error's JSON goes through
+    `JsonText`) answers several contents: first the Document's JSON with `content`
+    (`image`, `pages` or `none`), then a JPEG or PNG photo as an MCP image (as stored, or scaled to
+    1500 px on its long edge as a JPEG when larger); a PDF (PDFBox) page by page, a page with at
+    least 20 letters or digits of text layer as its text («Page N:»), any other (a scan) rendered to
+    1500 px on its long edge as a JPEG image, two renders at a time over the server; `pages` (1 to
+    10 distinct page numbers, else the first 10) and `pageCount`, `pages [{page, as}]` in the JSON;
+    a page past the end is `validation.failed` with `params.pageCount`; a PDF that doesn't open is
+    `document.unreadable`. A HEIC photo has no content (`content` `none` and a note): neither
+    `ImageIO` nor the Assistants read it. URLs: `/medical…` for the Member's own card,
+    `/children/<id>/medical…` for a Child's (`AppUrls`). What the Assistants take (#178, as far as
+    their docs say): Claude reads MCP image content (JPEG, PNG, GIF, WebP; up to 10 MB, downscaled
+    above 1568 px, so 1500 px), and Claude Code shows it inline; OpenAI's Apps SDK docs name only
+    text and "other MCP content", and developers report ChatGPT dropping image blocks, so a scan may
+    reach ChatGPT as nothing but the JSON (unverified until the manual check).
   - `ToolCallLimits` (spec #167 "Limits"): 120 tool calls per Member per sliding minute, over all
     their Assistants, counted in memory like `RegistrationLimits`. `ScopedTransport` counts each
     `tools/call` (after the scope check); over the limit the call doesn't run and answers
@@ -1091,7 +1140,8 @@ Assistant actions log. It has no public API; nothing depends on it.
     needs `family`; every registered tool must have its scope in `ToolScopes`, or the context fails
     to start). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
     per-request filter (ADR-0012), so the server's request handler is wrapped on the transport (a
-    `@Primary` `McpStatelessServerTransport` around Spring AI's `WebMvcStatelessServerTransport`):
+    `@Primary` `McpStatelessServerTransport` around Spring AI's `WebMvcStatelessServerTransport`;
+    the Medical read tools need `medical`):
     `tools/list` leaves out what the token can't use, and a call to such a tool answers
     `medical.scope_required` (`params.scope`; the `/mcp` chain already requires `family`, so the
     missing scope is a Medical one) without running it. A tool reads its Member with
@@ -1324,9 +1374,11 @@ set code or `null`; `birthday`
 
 MCP tool errors (`mcp.server.ToolErrors`, spec #167 "Tools") carry the same `{code, params}` and a
 Russian `message`, as a tool result, not an HTTP status: the app's codes above pass through
-unchanged, and three are the MCP server's own, listed as `SERVER_ONLY` in
-`scripts/check-error-codes.sh`: `medical.scope_required`, `mcp.rate_limited` and `item.not_found`
-(`params.itemId`: `update_item` of an Item that is not there, #174).
+unchanged, and four are the MCP server's own, listed as `SERVER_ONLY` in
+`scripts/check-error-codes.sh`: `medical.scope_required`, `mcp.rate_limited`, `item.not_found`
+(`params.itemId`: `update_item` of an Item that is not there, #174) and `document.unreadable`
+(`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken or locked with a
+password, #178).
 
 A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 [`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.

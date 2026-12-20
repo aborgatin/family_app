@@ -19,23 +19,25 @@ export const failFetch = (part) =>
 
 /**
  * A step connecting Анна's Assistants straight in the database (no screen makes a connection: it
- * takes an Assistant's OAuth flow), then reloading. `connections` are `{client, called}`: the seed's
- * registered client by name (`claudeai`, `ChatGPT`, `Claude Code (family)`, `Codex`) and its last
- * call to /mcp, minutes before the run's now, or `null` for none yet. For an `isolate` route.
+ * takes an Assistant's OAuth flow), then reloading. `connections` are `{client, called, medical?}`:
+ * the seed's registered client by name (`claudeai`, `ChatGPT`, `Claude Code (family)`, `Codex`), its
+ * last call to /mcp, minutes before the run's now, or `null` for none yet, and whether it may read
+ * Medical cards (the `medical` scope). For an `isolate` route.
  */
 export const connectAssistants =
   (...connections) =>
   async (page, { sql }) => {
     const now = today().getTime();
     const at = (minutes) => `'${new Date(now + minutes * 60_000).toISOString()}'`;
-    const statements = connections.map(({ client, called }, i) => {
+    const statements = connections.map(({ client, called, medical = false }, i) => {
       const id = `shot-connection-${i}`;
       const name = client.replaceAll("'", "''");
+      const scopes = medical ? 'family,medical,offline_access' : 'family,offline_access';
       return `
         INSERT INTO oauth2_authorization (id, registered_client_id, principal_name,
-          authorization_grant_type, access_token_value, access_token_issued_at,
+          authorization_grant_type, authorized_scopes, access_token_value, access_token_issued_at,
           access_token_expires_at, refresh_token_value, refresh_token_expires_at)
-        SELECT '${id}', c.id, m.id::text, 'authorization_code', '${id}-access', ${at(0)},
+        SELECT '${id}', c.id, m.id::text, 'authorization_code', '${scopes}', '${id}-access', ${at(0)},
           ${at(60)}, '${id}-refresh', ${at(90 * 24 * 60)}
         FROM oauth2_registered_client c, member m
         WHERE c.client_name = '${name}' AND m.email = 'anna@example.com';

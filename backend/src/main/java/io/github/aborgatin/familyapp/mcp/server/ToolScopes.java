@@ -31,7 +31,10 @@ final class ToolScopes {
           Map.entry("check_in", Scopes.FAMILY),
           Map.entry("rate_month", Scopes.FAMILY),
           Map.entry("set_goal_value", Scopes.FAMILY),
-          Map.entry("save_review_answers", Scopes.FAMILY));
+          Map.entry("save_review_answers", Scopes.FAMILY),
+          Map.entry("get_medical_history", Scopes.MEDICAL),
+          Map.entry("list_documents", Scopes.MEDICAL),
+          Map.entry("get_document", Scopes.MEDICAL));
 
   private ToolScopes() {}
 
@@ -44,12 +47,15 @@ final class ToolScopes {
     if (scope == null) {
       return Optional.empty();
     }
+    return granted(scope) ? Optional.empty() : Optional.of(scope);
+  }
+
+  /** Whether the caller's token has the scope. */
+  static boolean granted(String scope) {
     Authentication caller = SecurityContextHolder.getContext().getAuthentication();
-    boolean granted =
-        caller != null
-            && caller.getAuthorities().stream()
-                .anyMatch(authority -> Scopes.authority(scope).equals(authority.getAuthority()));
-    return granted ? Optional.empty() : Optional.of(scope);
+    return caller != null
+        && caller.getAuthorities().stream()
+            .anyMatch(authority -> Scopes.authority(scope).equals(authority.getAuthority()));
   }
 
   static boolean visible(String tool) {
