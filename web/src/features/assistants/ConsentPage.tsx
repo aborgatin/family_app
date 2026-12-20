@@ -101,7 +101,7 @@ export function ConsentPage() {
 
   return (
     <CenteredPage
-      title={t('assistants.consent.title', { assistant: t(ASSISTANT_TEXTS[assistant].name) })}
+      title={t('assistants.consent.title', { assistant: assistantName })}
       intro={
         loopback
           ? t('assistants.consent.signedInOnThisComputer', {
@@ -115,9 +115,9 @@ export function ConsentPage() {
       }
     >
       <GroupedSection
-        label={t('assistants.consent.title', { assistant: t(ASSISTANT_TEXTS[assistant].name) })}
+        label={t('assistants.consent.title', { assistant: assistantName })}
         messages={[
-          { text: t('assistants.consent.body', { assistant: t(ASSISTANT_TEXTS[assistant].name) }) },
+          { text: t('assistants.consent.body', { assistant: assistantName }) },
         ]}
       />
       {asksMedical && (

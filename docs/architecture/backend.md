@@ -1109,7 +1109,8 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     `description`, `documentId`; `medicines [{id, name}]`; the card's `url`.
     `list_documents(person)`: `documents [{id, title, date, description, type, size, event, url}]`,
     `event` `{id, kind, date, illness {id, name}}` or `null`. `get_document(documentId, pages?)`
-    (`DocumentContents`) answers several contents: first the Document's JSON with `content`
+    (`DocumentContents`, a `contentTool` in `Tools`; every result's and error's JSON goes through
+    `JsonText`) answers several contents: first the Document's JSON with `content`
     (`image`, `pages` or `none`), then a JPEG or PNG photo as an MCP image (as stored, or scaled to
     1500 px on its long edge as a JPEG when larger); a PDF (PDFBox) page by page, a page with at
     least 20 letters or digits of text layer as its text («Page N:»), any other (a scan) rendered to

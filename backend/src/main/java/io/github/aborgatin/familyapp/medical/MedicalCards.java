@@ -20,7 +20,7 @@ public interface MedicalCards {
    * The card's Illnesses (latest event first) and Conditions (in their order), each with its events
    * by date and time, and the Family's Medicines by name.
    */
-  History history(UUID viewer, @Nullable UUID childId);
+  MedicalHistory history(UUID viewer, @Nullable UUID childId);
 
   /** The card's Documents, newest first. */
   List<DocumentSummary> documents(UUID viewer, @Nullable UUID childId);
@@ -32,10 +32,13 @@ public interface MedicalCards {
   DocumentFile document(UUID viewer, UUID documentId);
 
   /** A card's Illnesses and Conditions, and the Family's Medicines. */
-  record History(List<Entry> illnesses, List<Entry> conditions, List<MedicineName> medicines) {}
+  record MedicalHistory(
+      List<IllnessOrCondition> illnesses,
+      List<IllnessOrCondition> conditions,
+      List<MedicineName> medicines) {}
 
   /** An Illness or Condition ({@code kind} {@code illness} or {@code condition}). */
-  record Entry(
+  record IllnessOrCondition(
       UUID id,
       String kind,
       String name,

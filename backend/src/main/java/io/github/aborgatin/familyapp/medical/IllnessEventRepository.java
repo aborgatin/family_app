@@ -20,6 +20,9 @@ interface IllnessEventRepository extends Repository<IllnessEvent, UUID> {
   /** Every event written after this Version, deleted ones included (for the pull). */
   List<IllnessEvent> findByVersionGreaterThan(long version);
 
+  /** These events, deleted ones included (the events Documents belong to). */
+  List<IllnessEvent> findByIdIn(Collection<UUID> ids);
+
   /** The events of these Illnesses that aren't deleted. */
   List<IllnessEvent> findByIllnessIdInAndDeletedFalse(Collection<UUID> illnessIds);
 

@@ -26,9 +26,6 @@ class Connections {
    */
   record Connection(Assistant assistant, @Nullable Instant lastCall, List<String> medical) {}
 
-  /** The Medical permission of the {@code medical} scope. */
-  static final String READ = "read";
-
   private final JdbcTemplate jdbc;
   private final Clock clock;
 
@@ -57,7 +54,7 @@ class Connections {
           return new Connection(
               Assistant.valueOf(row.getString("assistant")),
               lastCall == null ? null : lastCall.toInstant(),
-              row.getBoolean("medical") ? List.of(READ) : List.of());
+              Scopes.medicalPermissions(row.getBoolean("medical")));
         },
         Scopes.MEDICAL,
         member.toString(),

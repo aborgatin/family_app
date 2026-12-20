@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -54,14 +54,11 @@ class MedicalCardReads implements MedicalCards {
   }
 
   @Override
-  public History history(UUID viewer, @Nullable UUID childId) {
+  public MedicalHistory history(UUID viewer, @Nullable UUID childId) {
     Person person = card(viewer, childId);
-    List<Illness> entries =
-        person.childId() == null
-            ? illnesses.findByMemberIdAndDeletedFalse(viewer)
-            : illnesses.findByChildIdAndDeletedFalse(person.childId());
+    List<Illness> onCard = cardIllnesses(person);
     Map<UUID, List<IllnessEvent>> eventsOf =
-        events.findByIllnessIdInAndDeletedFalse(entries.stream().map(Illness::id).toList()).stream()
+        events.findByIllnessIdInAndDeletedFalse(onCard.stream().map(Illness::id).toList()).stream()
             .sorted(BY_DATE_AND_TIME)
             .collect(Collectors.groupingBy(IllnessEvent::illnessId));
     Map<UUID, Medicine> medicineById =
@@ -70,9 +67,9 @@ class MedicalCardReads implements MedicalCards {
     cardDocuments(person).stream()
         .filter(document -> document.illnessEventId() != null)
         .forEach(document -> documentOf.put(document.illnessEventId(), document.id()));
-    Function<Illness, Entry> entry =
+    Function<Illness, IllnessOrCondition> withEvents =
         illness ->
-            new Entry(
+            new IllnessOrCondition(
                 illness.id(),
                 code(illness.kind()),
                 illness.name(),
@@ -81,24 +78,24 @@ class MedicalCardReads implements MedicalCards {
                 eventsOf.getOrDefault(illness.id(), List.of()).stream()
                     .map(event -> event(event, medicineById, documentOf))
                     .toList());
-    List<Entry> illnessEntries =
-        entries.stream()
+    List<IllnessOrCondition> illnessesOnCard =
+        onCard.stream()
             .filter(illness -> illness.kind() == Illness.Kind.ILLNESS)
             .sorted(
                 Comparator.comparing(
                         (Illness illness) -> latest(eventsOf.get(illness.id())),
                         Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(Illness::createdAt, Comparator.reverseOrder()))
-            .map(entry)
+            .map(withEvents)
             .toList();
-    List<Entry> conditions =
-        entries.stream()
+    List<IllnessOrCondition> conditions =
+        onCard.stream()
             .filter(illness -> illness.kind() == Illness.Kind.CONDITION)
             .sorted(
                 Comparator.comparing(
                         Illness::position, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(Illness::createdAt))
-            .map(entry)
+            .map(withEvents)
             .toList();
     List<MedicineName> family =
         medicineById.values().stream()
@@ -106,17 +103,20 @@ class MedicalCardReads implements MedicalCards {
             .sorted(Comparator.comparing(Medicine::name, String.CASE_INSENSITIVE_ORDER))
             .map(medicine -> new MedicineName(medicine.id(), medicine.name()))
             .toList();
-    return new History(illnessEntries, conditions, family);
+    return new MedicalHistory(illnessesOnCard, conditions, family);
   }
 
   @Override
   public List<DocumentSummary> documents(UUID viewer, @Nullable UUID childId) {
-    return cardDocuments(card(viewer, childId)).stream()
+    List<Document> onCard = cardDocuments(card(viewer, childId));
+    Map<UUID, EventOf> eventsOf =
+        eventsOf(onCard.stream().map(Document::illnessEventId).filter(Objects::nonNull).toList());
+    return onCard.stream()
         .sorted(
             Comparator.comparing((Document document) -> document.details().date())
                 .reversed()
                 .thenComparing(document -> document.details().title()))
-        .map(this::summary)
+        .map(document -> summary(document, eventsOf))
         .toList();
   }
 
@@ -136,7 +136,9 @@ class MedicalCardReads implements MedicalCards {
                         HttpStatus.NOT_FOUND,
                         "document.file_missing",
                         Map.of("documentId", documentId.toString())));
-    return new DocumentFile(summary(document), bytes);
+    List<UUID> eventIds =
+        document.illnessEventId() == null ? List.of() : List.of(document.illnessEventId());
+    return new DocumentFile(summary(document, eventsOf(eventIds)), bytes);
   }
 
   /** The card of {@code childId}, or the viewer's own; a Child that isn't there is not found. */
@@ -150,13 +152,19 @@ class MedicalCardReads implements MedicalCards {
     return new Person(null, childId);
   }
 
+  private List<Illness> cardIllnesses(Person person) {
+    return person.childId() == null
+        ? illnesses.findByMemberIdAndDeletedFalse(person.memberId())
+        : illnesses.findByChildIdAndDeletedFalse(person.childId());
+  }
+
   private List<Document> cardDocuments(Person person) {
     return person.childId() == null
         ? documents.findByMemberIdAndDeletedFalse(person.memberId())
         : documents.findByChildIdAndDeletedFalse(person.childId());
   }
 
-  private DocumentSummary summary(Document document) {
+  private static DocumentSummary summary(Document document, Map<UUID, EventOf> eventsOf) {
     Document.Details details = document.details();
     return new DocumentSummary(
         document.id(),
@@ -167,26 +175,32 @@ class MedicalCardReads implements MedicalCards {
         code(DocumentType.ofContentType(document.contentType())),
         document.contentType(),
         document.size(),
-        eventOf(document.illnessEventId()));
+        document.illnessEventId() == null ? null : eventsOf.get(document.illnessEventId()));
   }
 
-  @Nullable
-  private EventOf eventOf(@Nullable UUID illnessEventId) {
-    if (illnessEventId == null) {
-      return null;
+  /** The Illness events Documents belong to, by id, with their Illness or Condition. */
+  private Map<UUID, EventOf> eventsOf(List<UUID> illnessEventIds) {
+    if (illnessEventIds.isEmpty()) {
+      return Map.of();
     }
-    Optional<IllnessEvent> event = events.findById(illnessEventId);
-    Optional<Illness> illness = event.flatMap(found -> illnesses.findById(found.illnessId()));
-    if (event.isEmpty() || illness.isEmpty()) {
-      return null;
+    List<IllnessEvent> found = events.findByIdIn(illnessEventIds);
+    Map<UUID, Illness> illnessById =
+        illnesses
+            .findByIdIn(found.stream().map(IllnessEvent::illnessId).distinct().toList())
+            .stream()
+            .collect(Collectors.toMap(Illness::id, Function.identity()));
+    Map<UUID, EventOf> eventsOf = new HashMap<>();
+    for (IllnessEvent event : found) {
+      Illness illness = illnessById.get(event.illnessId());
+      if (illness != null) {
+        IllnessEvent.Details details = event.details();
+        eventsOf.put(
+            event.id(),
+            new EventOf(
+                event.id(), code(details.kind()), details.date(), illness.id(), illness.name()));
+      }
     }
-    IllnessEvent.Details details = event.get().details();
-    return new EventOf(
-        illnessEventId,
-        code(details.kind()),
-        details.date(),
-        illness.get().id(),
-        illness.get().name());
+    return eventsOf;
   }
 
   private static Event event(

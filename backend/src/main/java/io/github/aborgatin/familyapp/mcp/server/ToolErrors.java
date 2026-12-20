@@ -1,10 +1,9 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.lang.Nullable;
@@ -54,8 +53,6 @@ final class ToolErrors {
 
   private static final String OTHER = "Не получилось. Попробуйте ещё раз или откройте приложение.";
 
-  private static final ObjectMapper json = new ObjectMapper();
-
   private ToolErrors() {}
 
   static McpSchema.CallToolResult result(String code, @Nullable Map<String, ?> params) {
@@ -63,13 +60,9 @@ final class ToolErrors {
     body.put("code", code);
     body.put("params", Optional.ofNullable(params).orElse(Map.of()));
     body.put("message", MESSAGES.getOrDefault(code, OTHER));
-    try {
-      return McpSchema.CallToolResult.builder()
-          .addTextContent(json.writeValueAsString(body))
-          .isError(true)
-          .build();
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
+    return McpSchema.CallToolResult.builder()
+        .content(List.of(JsonText.of(body)))
+        .isError(true)
+        .build();
   }
 }

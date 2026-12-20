@@ -200,13 +200,14 @@ final class ToolArguments {
   }
 
   /**
-   * Distinct whole numbers from 1 up, at most {@code max} of them, in the order sent; empty when
-   * the argument is left out, {@code value.invalid} when anything else.
+   * Distinct whole numbers from 1 up, at most {@code max} of them, in the order sent; {@code null}
+   * when the argument is left out, {@code value.invalid} when anything else.
    */
-  Optional<List<Integer>> pages(String name, int max) {
+  @Nullable
+  List<Integer> pages(String name, int max) {
     Object value = arguments.get(name);
     if (value == null) {
-      return Optional.empty();
+      return null;
     }
     if (!(value instanceof List<?> list) || list.isEmpty() || list.size() > max) {
       throw failed(field(name), FieldErrors.VALUE_INVALID);
@@ -222,7 +223,7 @@ final class ToolArguments {
       }
       pages.add(number.intValue());
     }
-    return Optional.of(pages);
+    return pages;
   }
 
   /** A month as {@code YYYY-MM}; empty when the argument is left out. */
@@ -249,9 +250,16 @@ final class ToolArguments {
 
   /** {@code validation.failed} with this one field error. */
   private static ApiException failed(String name, String code) {
-    return new ApiException(
-        HttpStatus.BAD_REQUEST,
-        "validation.failed",
-        Map.of("errors", List.of(Map.of("field", name, "code", code))));
+    return failed(name, code, Map.of());
+  }
+
+  /**
+   * {@code validation.failed} with this one field error and more params, for a value the tool
+   * itself finds invalid (a page past a PDF's last, with {@code pageCount}).
+   */
+  static ApiException failed(String name, String code, Map<String, Object> more) {
+    Map<String, Object> params = new LinkedHashMap<>(more);
+    params.put("errors", List.of(Map.of("field", name, "code", code)));
+    return new ApiException(HttpStatus.BAD_REQUEST, "validation.failed", params);
   }
 }

@@ -22,6 +22,14 @@ public final class Scopes {
 
   private Scopes() {}
 
+  /**
+   * The Medical permissions a connection holds, as Settings and {@code whoami} name them: {@code
+   * read} with the {@code medical} scope.
+   */
+  public static List<String> medicalPermissions(boolean medical) {
+    return medical ? List.of("read") : List.of();
+  }
+
   /** The authority a token's scope becomes on the {@code /mcp} chain. */
   public static String authority(String scope) {
     return "SCOPE_" + scope;

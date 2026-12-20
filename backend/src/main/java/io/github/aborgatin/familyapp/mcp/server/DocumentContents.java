@@ -1,9 +1,8 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import io.github.aborgatin.familyapp.medical.MedicalCards;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -14,9 +13,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
@@ -51,54 +51,54 @@ final class DocumentContents {
   /** Renders at a time over the whole server: a page image is ~10 MB while it is drawn. */
   private static final Semaphore renders = new Semaphore(2);
 
+  private static final String PDF = "application/pdf";
   private static final String JPEG = "image/jpeg";
-
-  private static final ObjectMapper json = new ObjectMapper();
+  private static final String PNG = "image/png";
 
   private DocumentContents() {}
 
-  /** What a photo or a PDF's pages hold, after {@code head} (the Document's JSON). */
-  static List<McpSchema.Content> of(
-      String type, byte[] file, Optional<List<Integer>> pages, Map<String, Object> head) {
-    return switch (type) {
-      case "pdf" -> pdf(file, pages, head);
-      case "jpeg", "png" -> photo(file, type, head);
-      default -> {
-        head.put("content", "none");
-        head.put(
-            "note",
-            "A HEIC photo can't be shown to an Assistant; the Member can open it in the app (url).");
-        yield List.of(json(head));
-      }
+  /**
+   * What the Document's content adds to its JSON (how it is shown, and for a PDF {@code pageCount}
+   * and {@code pages}; a {@code note}), and the image or text parts themselves.
+   */
+  record Read(Map<String, Object> about, List<McpSchema.Content> contents) {}
+
+  /** The file's content: {@code wanted} pages of a PDF, or its first ones when {@code null}. */
+  static Read of(MedicalCards.DocumentFile file, @Nullable List<Integer> wanted) {
+    String contentType = file.document().contentType();
+    return switch (contentType) {
+      case PDF -> pdf(file.document().id(), file.bytes(), wanted);
+      case JPEG, PNG -> photo(file.bytes(), contentType);
+      default ->
+          new Read(
+              Map.of(
+                  "content",
+                  "none",
+                  "note",
+                  "A HEIC photo can't be shown to an Assistant; the Member can open it in the app"
+                      + " (url)."),
+              List.of());
     };
   }
 
-  private static List<McpSchema.Content> photo(byte[] file, String type, Map<String, Object> head) {
-    head.put("content", "image");
+  private static Read photo(byte[] file, String contentType) {
     BufferedImage image = read(file);
     McpSchema.Content content =
         image == null || longEdge(image) <= LONG_EDGE
-            ? image(file, "image/" + type)
+            ? image(file, contentType)
             : image(encode(scaled(image), "jpeg"), JPEG);
-    return List.of(json(head), content);
+    return new Read(Map.of("content", "image"), List.of(content));
   }
 
-  private static List<McpSchema.Content> pdf(
-      byte[] file, Optional<List<Integer>> wanted, Map<String, Object> head) {
+  private static Read pdf(UUID documentId, byte[] file, @Nullable List<Integer> wanted) {
     try (PDDocument pdf = Loader.loadPDF(file)) {
       int count = pdf.getNumberOfPages();
       List<Integer> pages =
-          wanted.orElseGet(
-              () -> IntStream.rangeClosed(1, Math.min(count, MAX_PAGES)).boxed().toList());
+          wanted != null
+              ? wanted
+              : IntStream.rangeClosed(1, Math.min(count, MAX_PAGES)).boxed().toList();
       if (pages.stream().anyMatch(page -> page > count)) {
-        throw new ApiException(
-            HttpStatus.BAD_REQUEST,
-            "validation.failed",
-            Map.of(
-                "errors",
-                List.of(Map.of("field", "pages", "code", FieldErrors.VALUE_INVALID)),
-                "pageCount",
-                count));
+        throw ToolArguments.failed("pages", FieldErrors.VALUE_INVALID, Map.of("pageCount", count));
       }
       List<McpSchema.Content> contents = new ArrayList<>();
       List<Map<String, Object>> shown = new ArrayList<>();
@@ -117,11 +117,12 @@ final class DocumentContents {
                 ? new McpSchema.TextContent("Page " + page + ":\n" + text)
                 : image(encode(render(renderer, pdf, page), "jpeg"), JPEG));
       }
-      head.put("content", "pages");
-      head.put("pageCount", count);
-      head.put("pages", shown);
-      if (wanted.isEmpty() && count > MAX_PAGES) {
-        head.put(
+      Map<String, Object> about = new LinkedHashMap<>();
+      about.put("content", "pages");
+      about.put("pageCount", count);
+      about.put("pages", shown);
+      if (wanted == null && count > MAX_PAGES) {
+        about.put(
             "note",
             "Only the first "
                 + MAX_PAGES
@@ -129,18 +130,13 @@ final class DocumentContents {
                 + MAX_PAGES
                 + " a call).");
       }
-      contents.add(0, json(head));
-      return contents;
+      return new Read(about, contents);
     } catch (IOException e) { // A broken PDF, or one with a password (InvalidPasswordException).
-      throw unreadable(head);
+      throw new ApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          ToolErrors.DOCUMENT_UNREADABLE,
+          Map.of("documentId", documentId.toString()));
     }
-  }
-
-  private static ApiException unreadable(Map<String, Object> head) {
-    return new ApiException(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        ToolErrors.DOCUMENT_UNREADABLE,
-        Map.of("documentId", String.valueOf(head.get("id"))));
   }
 
   private static BufferedImage render(PDFRenderer renderer, PDDocument pdf, int page)
@@ -196,13 +192,5 @@ final class DocumentContents {
 
   private static McpSchema.ImageContent image(byte[] bytes, String mimeType) {
     return new McpSchema.ImageContent(null, Base64.getEncoder().encodeToString(bytes), mimeType);
-  }
-
-  private static McpSchema.TextContent json(Map<String, Object> head) {
-    try {
-      return new McpSchema.TextContent(json.writeValueAsString(head));
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
   }
 }

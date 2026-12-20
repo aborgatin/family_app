@@ -1,7 +1,5 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
@@ -25,7 +23,6 @@ import org.springframework.context.annotation.Primary;
 @Configuration(proxyBeanMethods = false)
 class Tools {
 
-  private static final ObjectMapper json = new ObjectMapper();
   private static final McpSchema.JsonSchema NO_ARGUMENTS =
       new McpSchema.JsonSchema("object", Map.of(), List.of(), false, null, null);
 
@@ -308,7 +305,7 @@ class Tools {
                     + " the url. Read one with get_document.",
                 schema(Map.of("person", PERSON), List.of("person"))),
             medical::documents),
-        tool(
+        contentTool(
             read(
                 "get_document",
                 "Medical document",
@@ -374,30 +371,30 @@ class Tools {
         .build();
   }
 
+  /** A tool whose result is its answer as JSON text. */
   private static SyncToolSpecification tool(
       McpSchema.Tool tool, Function<ToolArguments, Object> answer) {
+    return contentTool(tool, arguments -> List.of(JsonText.of(answer.apply(arguments))));
+  }
+
+  /** A tool whose result is these contents, such as a Document's JSON and its pages. */
+  private static SyncToolSpecification contentTool(
+      McpSchema.Tool tool, Function<ToolArguments, List<McpSchema.Content>> contents) {
     ToolScopes.checked(tool.name());
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler(
             (context, request) ->
-                result(answer, new ToolArguments(request.arguments(), NullArguments.current())))
+                result(contents, new ToolArguments(request.arguments(), NullArguments.current())))
         .build();
   }
 
   private static McpSchema.CallToolResult result(
-      Function<ToolArguments, Object> answer, ToolArguments arguments) {
+      Function<ToolArguments, List<McpSchema.Content>> contents, ToolArguments arguments) {
     try {
-      Object value = answer.apply(arguments);
-      return value instanceof McpSchema.CallToolResult content
-          ? content
-          : McpSchema.CallToolResult.builder()
-              .addTextContent(json.writeValueAsString(value))
-              .build();
+      return McpSchema.CallToolResult.builder().content(contents.apply(arguments)).build();
     } catch (ApiException e) {
       return ToolErrors.result(e.error().code(), e.error().params());
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
     }
   }
 }

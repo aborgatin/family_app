@@ -9,7 +9,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
@@ -21,9 +20,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 class Whoami {
-
-  /** The Medical permission of the {@code medical} scope. */
-  private static final String READ = "read";
 
   private final Members members;
   private final Children children;
@@ -48,8 +44,7 @@ class Whoami {
             "members", members.all().stream().map(m -> named(m.displayName())).toList(),
             "children", children.names().stream().map(Whoami::named).toList()));
     answer.put("goalsEnabled", goalsSwitch.isOn(member.id()));
-    answer.put(
-        "medicalPermissions", ToolScopes.granted(Scopes.MEDICAL) ? List.of(READ) : List.of());
+    answer.put("medicalPermissions", Scopes.medicalPermissions(ToolScopes.granted(Scopes.MEDICAL)));
     return answer;
   }
 

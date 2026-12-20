@@ -4,7 +4,9 @@ import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.medical.MedicalCards;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
@@ -36,12 +38,12 @@ class MedicalReads {
   /** {@code get_medical_history(person)}. */
   Map<String, Object> history(ToolArguments arguments) {
     UUID childId = arguments.person("person");
-    MedicalCards.History history = cards.history(members.current().id(), childId);
+    MedicalCards.MedicalHistory history = cards.history(members.current().id(), childId);
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put(
-        "illnesses", history.illnesses().stream().map(entry -> entry(entry, childId)).toList());
+        "illnesses", history.illnesses().stream().map(found -> illness(found, childId)).toList());
     answer.put(
-        "conditions", history.conditions().stream().map(entry -> entry(entry, childId)).toList());
+        "conditions", history.conditions().stream().map(found -> illness(found, childId)).toList());
     answer.put("medicines", history.medicines().stream().map(MedicalReads::medicine).toList());
     answer.put("url", urls.medicalCard(childId));
     return answer;
@@ -58,27 +60,28 @@ class MedicalReads {
   }
 
   /** {@code get_document(documentId, pages?)}: the Document's JSON, then its content. */
-  McpSchema.CallToolResult content(ToolArguments arguments) {
+  List<McpSchema.Content> content(ToolArguments arguments) {
     UUID documentId = arguments.requiredUuid("documentId");
+    List<Integer> pages = arguments.pages("pages", DocumentContents.MAX_PAGES);
     MedicalCards.DocumentFile file = cards.document(members.current().id(), documentId);
-    return McpSchema.CallToolResult.builder()
-        .content(
-            DocumentContents.of(
-                file.document().type(),
-                file.bytes(),
-                arguments.pages("pages", DocumentContents.MAX_PAGES),
-                document(file.document())))
-        .build();
+    DocumentContents.Read read = DocumentContents.of(file, pages);
+    Map<String, Object> head = document(file.document());
+    head.putAll(read.about());
+    List<McpSchema.Content> contents = new ArrayList<>();
+    contents.add(JsonText.of(head));
+    contents.addAll(read.contents());
+    return contents;
   }
 
-  private Map<String, Object> entry(MedicalCards.Entry entry, @Nullable UUID childId) {
+  private Map<String, Object> illness(
+      MedicalCards.IllnessOrCondition illness, @Nullable UUID childId) {
     Map<String, Object> json = new LinkedHashMap<>();
-    json.put("id", entry.id().toString());
-    json.put("name", entry.name());
-    json.put("description", entry.description());
-    json.put("ended", entry.ended());
-    json.put("events", entry.events().stream().map(MedicalReads::event).toList());
-    json.put("url", urls.illness(childId, entry.id()));
+    json.put("id", illness.id().toString());
+    json.put("name", illness.name());
+    json.put("description", illness.description());
+    json.put("ended", illness.ended());
+    json.put("events", illness.events().stream().map(MedicalReads::event).toList());
+    json.put("url", urls.illness(childId, illness.id()));
     return json;
   }
 
