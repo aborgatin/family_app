@@ -73,6 +73,7 @@ export const anna = {
   displayName: 'Анна',
   grammaticalGender: 'FEMININE',
   notificationsEnabled: false,
+  developer: false,
   version: 1,
   updatedAt: '2026-11-07T10:00:00Z',
 };
@@ -84,6 +85,7 @@ export const boris: typeof anna = {
   displayName: 'Борис',
   grammaticalGender: 'MASCULINE',
   notificationsEnabled: false,
+  developer: false,
   version: 2,
   updatedAt: '2026-11-07T10:05:00Z',
 };

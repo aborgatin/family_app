@@ -40,6 +40,7 @@ describe('Settings', () => {
       'Лекарства',
       'Уведомления',
       'Цели и сферы',
+      'Идеи',
       'Оформление',
     ]);
     expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();

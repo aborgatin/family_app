@@ -10,6 +10,7 @@ public record MemberResponse(
     String displayName,
     GrammaticalGender grammaticalGender,
     boolean notificationsEnabled,
+    boolean developer,
     long version,
     Instant updatedAt) {
 
@@ -20,6 +21,7 @@ public record MemberResponse(
         member.displayName(),
         member.grammaticalGender(),
         member.notificationsEnabled(),
+        member.developer(),
         member.version(),
         member.updatedAt());
   }

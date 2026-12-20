@@ -2077,7 +2077,7 @@ export default {
 
     // Settings
     { name: "settings", path: "/settings" },
-    // «Цели и сферы» (#154): off, between «Уведомления» and «Оформление».
+    // «Цели и сферы» (#154): off, between «Уведомления» and «Идеи».
     {
       name: "settings-goals",
       path: "/settings",
@@ -2105,6 +2105,53 @@ export default {
         { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
         { waitFor: "text=Нужен интернет, чтобы включить" },
         toSection("Цели и сферы", 120),
+        { wait: 400 },
+      ],
+    },
+    // «Идеи» (#195): «Предложить идею» and the Developer switch «Разработчик», off, after «Цели и
+    // сферы».
+    {
+      name: "settings-ideas",
+      path: "/settings",
+      fullPage: false,
+      steps: [toSection("Идеи", 120)],
+    },
+    {
+      name: "settings-ideas-on",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        { click: `${section("Идеи")} >> text=Разработчик` },
+        { waitFor: 'role=switch[name="Разработчик"][checked=true]' },
+        toSection("Идеи", 120),
+      ],
+    },
+    {
+      // Offline the switch stays off and says why.
+      name: "settings-ideas-offline",
+      path: "/settings",
+      offline: "afterLoad",
+      fullPage: false,
+      steps: [
+        { click: `${section("Идеи")} >> text=Разработчик` },
+        { waitFor: `${section("Идеи")} >> text=Нужен интернет, чтобы включить` },
+        toSection("Идеи", 120),
+        { wait: 400 },
+      ],
+    },
+    {
+      // An Idea sent from Settings: Settings stays, the footer says where it went.
+      name: "settings-ideas-sent",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        { click: `${section("Идеи")} >> role=button[name="Предложить идею"]` },
+        { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: "Тёмная тема по расписанию" },
+        { click: 'role=dialog >> role=button[name="Отправить"]' },
+        { waitFor: "text=Идея отправлена — она в разделе «Идеи»" },
+        toSection("Идеи", 120),
         { wait: 400 },
       ],
     },

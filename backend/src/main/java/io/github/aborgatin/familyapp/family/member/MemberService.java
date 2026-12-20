@@ -54,6 +54,9 @@ public class MemberService {
     if (change.notificationsEnabled() != null) {
       member.switchNotifications(change.notificationsEnabled());
     }
+    if (change.developer() != null) {
+      member.switchDeveloper(change.developer());
+    }
     return members.saveAndFlush(member);
   }
 
