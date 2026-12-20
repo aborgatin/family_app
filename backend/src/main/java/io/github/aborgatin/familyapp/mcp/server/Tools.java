@@ -721,7 +721,7 @@ class Tools {
                         "dryRun",
                         DRY_RUN),
                     List.of("illnessOrConditionId", "date", "text"))),
-            medical::addNote));
+            medical::addNoteEvent));
   }
 
   /** An object schema with these optional properties. */
