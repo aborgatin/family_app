@@ -44,7 +44,8 @@ step with the headings).
 - Apache PDFBox 3 (#178), for an Assistant reading a PDF Document (`get_document`): a page's text
   layer as text, a scan's page rendered as an image. Its `commons-logging` jar is excluded (Spring's
   `spring-jcl` provides that API); `jbig2-imageio` decodes JBIG2 scans. JPEG 2000's decoder
-  (`jai-imageio-jpeg2000`) has a licence of its own and is left out, so such a page renders blank.
+  (`jai-imageio-jpeg2000`) has a licence of its own and is left out, so such a page renders blank:
+  acceptable for v1.
 
 ## Configuration
 
@@ -1009,6 +1010,9 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     (`assistant_client`). Every client is public, PKCE S256 only, asks for consent (once per client
     and scopes), and gets opaque access tokens for 1 hour and refresh tokens for 90 days, a new one
     on every use (the old one is then `invalid_grant`).
+  - `AnyScopeClients`, around the JDBC client repository: every registered client may ask for every
+    scope in `Scopes.SUPPORTED`, whatever its stored row says, so a client registered before a
+    scope existed (claude.ai before `medical`) can ask for it; the consent screen grants it.
   - `ClientRegistrationController` (`POST /oauth2/register`, RFC 7591, open: Spring's own needs an
     initial access token): only redirect URIs of `RedirectTable`: claude.ai's callback;
     chatgpt.com's `connector_platform_oauth_redirect` and `connector/oauth/<id>`; loopback

@@ -185,6 +185,23 @@ class OAuthFlowTest {
   }
 
   @Test
+  void aClientRegisteredBeforeMedicalCanAskForItAndGetsTheSwitch() throws Exception {
+    String clientId = Assistants.register(mvc, "claudeai", CLAUDE_AI);
+    jdbc.update(
+        "UPDATE oauth2_registered_client SET scopes = 'family,offline_access' WHERE client_id = ?",
+        clientId);
+    Attempt claude = Attempt.of(clientId, CLAUDE_AI).asking("family medical offline_access");
+    Browser anna = loggedInAnna();
+
+    String consentUrl = redirect(anna.get(claude.authorizeUrl("old")));
+
+    assertThat(consentUrl).startsWith("http://localhost/oauth/consent?");
+    assertThat(query(consentUrl).get("scope").get(0).split(" ")).contains("medical");
+    String callback = redirect(consent(anna, consentUrl, "family", "medical", "offline_access"));
+    assertThat(query(callback).get("code")).hasSize(1);
+  }
+
+  @Test
   void aRefreshTokenRotatesOnEveryUseAndAUsedOneIsInvalidGrant() throws Exception {
     Attempt claude = Attempt.of(Assistants.register(mvc, "claudeai", CLAUDE_AI), CLAUDE_AI);
     Tokens first = Assistants.connect(mvc, loggedInAnna(), claude);
