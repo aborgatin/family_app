@@ -1,9 +1,8 @@
 package io.github.aborgatin.familyapp.mcp.oauth;
 
 import io.github.aborgatin.familyapp.family.Members;
-import java.util.LinkedHashMap;
+import io.github.aborgatin.familyapp.mcp.oauth.Connections.Connection;
 import java.util.List;
-import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,19 +32,12 @@ class ConnectionsController {
     this.members = members;
   }
 
+  /** The section: the address to add as a connector and the Member's connected Assistants. */
+  record Overview(String address, List<Connection> connections) {}
+
   @GetMapping("/api/assistants")
-  Map<String, Object> assistants() {
-    List<Map<String, Object>> connected =
-        connections.of(members.current().id()).stream()
-            .map(
-                connection -> {
-                  Map<String, Object> row = new LinkedHashMap<>();
-                  row.put("assistant", connection.assistant().name());
-                  row.put("lastCall", connection.lastCall());
-                  return row;
-                })
-            .toList();
-    return Map.of("address", issuer.resource(), "connections", connected);
+  Overview assistants() {
+    return new Overview(issuer.resource(), connections.of(members.current().id()));
   }
 
   /** «Отключить»: the Assistant loses access at once on all the Member's devices. */

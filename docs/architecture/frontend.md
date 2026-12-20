@@ -857,8 +857,8 @@ Settings opens, `LoadingRow` meanwhile, and without the server only the failure 
 subtitle and a «Скопировать» `Button` (`navigator.clipboard.writeText`; the footer then says «Адрес
 скопирован» for 3 s, or «Не удалось скопировать адрес»), then one `ListRow` per connected
 Assistant (`ASSISTANT_TEXTS` names it; every client of it is one row), its value the last call:
-«сегодня в 18:20», «вчера в 9:05», else «12 дек. в 9:05» (`shortDay`), none before the first
-call. The footer is «Добавьте в Claude или ChatGPT коннектор с этим адресом…»
+«сегодня в 18:20», «вчера в 9:05», else «12 дек. в 9:05» (`shortDay`). A connected Assistant
+that has not called yet shows no value, by design. The footer is «Добавьте в Claude или ChatGPT коннектор с этим адресом…»
 (`assistants.settings.about`). Tapping an Assistant's row opens the `ActionSheet` «Отключить
 Claude?» / «Он сразу потеряет доступ. Подключить снова можно в самом Claude.» with the red
 «Отключить»: `DELETE /api/assistants/connections/{assistant}` (`disconnectAssistant`), the row

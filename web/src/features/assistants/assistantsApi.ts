@@ -29,7 +29,7 @@ export function fetchAssistants(): Promise<AssistantsOverview> {
   return api.get<AssistantsOverview>('/api/assistants');
 }
 
-/** «Отключить»: ends every authorization of this Member for the Assistant. Idempotent. */
+/** «Отключить»: ends this Member's Assistant connection on all their devices. Idempotent. */
 export function disconnectAssistant(assistant: Assistant): Promise<void> {
   return api.delete<undefined>(`/api/assistants/connections/${assistant}`);
 }

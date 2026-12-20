@@ -28,24 +28,21 @@ class ConnectionsEnd {
   /** Settings «Отключить»: every authorization and consent of the Member for this Assistant. */
   @Transactional
   void disconnect(UUID memberId, Assistant assistant) {
-    String member = memberId.toString();
-    String ofAssistant =
-        " AND registered_client_id IN"
-            + " (SELECT registered_client_id FROM assistant_client WHERE assistant = ?)";
-    jdbc.update(
-        "DELETE FROM oauth2_authorization WHERE principal_name = ?" + ofAssistant,
-        member,
-        assistant.name());
-    jdbc.update(
-        "DELETE FROM oauth2_authorization_consent WHERE principal_name = ?" + ofAssistant,
-        member,
+    deleteWhere(
+        "principal_name = ? AND registered_client_id IN"
+            + " (SELECT registered_client_id FROM assistant_client WHERE assistant = ?)",
+        memberId.toString(),
         assistant.name());
   }
 
   @EventListener
   void passwordReset(PasswordResetCompleted reset) {
-    String member = reset.memberId().toString();
-    jdbc.update("DELETE FROM oauth2_authorization WHERE principal_name = ?", member);
-    jdbc.update("DELETE FROM oauth2_authorization_consent WHERE principal_name = ?", member);
+    deleteWhere("principal_name = ?", reset.memberId().toString());
+  }
+
+  /** Deletes the authorizations and the consents matching {@code where}. */
+  private void deleteWhere(String where, Object... args) {
+    jdbc.update("DELETE FROM oauth2_authorization WHERE " + where, args);
+    jdbc.update("DELETE FROM oauth2_authorization_consent WHERE " + where, args);
   }
 }

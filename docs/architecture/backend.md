@@ -951,7 +951,7 @@ public API; nothing depends on it.
   - `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
     `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
   - `McpSecurityConfig`: the `/mcp` chain and its token check (Security, below). Every accepted
-    token records the call on its authorization (`Connections.called`, `assistant_call`).
+    token records the call on its authorization (`Connections.recordCall`, `assistant_call`).
   - `Connections`, `ConnectionsController` (Settings «Ассистенты», #172, online only):
     `GET /api/assistants` is `{address, connections}`: `address` is `<issuer>/mcp`, `connections`
     the signed-in Member's own connected Assistants, `[{assistant, lastCall}]` by Assistant code.

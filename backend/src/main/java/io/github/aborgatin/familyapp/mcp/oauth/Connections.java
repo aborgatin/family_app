@@ -58,7 +58,7 @@ class Connections {
 
   /** Records a call to {@code /mcp} with the token of {@code authorizationId}, now. */
   @Transactional
-  void called(String authorizationId) {
+  void recordCall(String authorizationId) {
     jdbc.update(
         """
         INSERT INTO assistant_call (authorization_id, called_at) VALUES (?, ?)

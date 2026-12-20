@@ -127,7 +127,7 @@ class McpSecurityConfig {
       if (members.byId(UUID.fromString(memberId)).isEmpty()) {
         throw new BadOpaqueTokenException("the Member is gone");
       }
-      connections.called(authorization.getId());
+      connections.recordCall(authorization.getId());
       claims.put(OAuth2TokenIntrospectionClaimNames.ACTIVE, true);
       claims.put(
           OAuth2TokenIntrospectionClaimNames.CLIENT_ID, authorization.getRegisteredClientId());
