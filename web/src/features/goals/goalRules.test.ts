@@ -3,6 +3,7 @@ import {
   canCarryOver,
   hubYear,
   hubYears,
+  newGoalYear,
   numberProgress,
   parseDecimal,
   stepsProgress,
@@ -45,6 +46,16 @@ describe('canCarryOver', () => {
 
   it('is not allowed into a past year, which the server takes no new Goal for', () => {
     expect(canCarryOver(2024, new Date(2026, 5, 10))).toBe(false);
+  });
+});
+
+describe('newGoalYear', () => {
+  it('is the year shown when it takes new Goals, else the nearest that does', () => {
+    const june = new Date(2026, 5, 10);
+    expect(newGoalYear(2026, june)).toBe(2026);
+    expect(newGoalYear(2027, june)).toBe(2027);
+    expect(newGoalYear(2024, june)).toBe(2026);
+    expect(newGoalYear(2028, june)).toBe(2027);
   });
 });
 

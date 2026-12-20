@@ -29,7 +29,7 @@ class GoalsOfGoalLists implements GoalListGoals {
   }
 
   @Override
-  public boolean reminds(UUID goalId) {
+  public boolean checkpointsRemind(UUID goalId) {
     return goals
         .findById(goalId)
         .filter(goal -> !goal.deleted() && goal.details().status() == Goal.Status.ACTIVE)

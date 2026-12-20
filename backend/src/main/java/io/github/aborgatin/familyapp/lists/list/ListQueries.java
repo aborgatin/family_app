@@ -61,8 +61,9 @@ class ListQueries implements Lists {
   /**
    * {@inheritDoc}
    *
-   * <p>An item of a Goal list is left out unless its Goal {@linkplain GoalListGoals#reminds
-   * reminds} (spec #151 "Reminders"); its window passes, so it is not sent later.
+   * <p>An item of a Goal list is left out unless its Goal {@linkplain
+   * GoalListGoals#checkpointsRemind checkpoints remind} (spec #151 "Reminders"); its window passes,
+   * so it is not sent later.
    */
   @Override
   public List<DueItem> dueBetween(Instant after, Instant until, LocalTime morningTime) {
@@ -73,7 +74,7 @@ class ListQueries implements Lists {
         .stream()
         .map(item -> Map.entry(dueMoment(item.dueDate(), morningTime, zone), item))
         .filter(due -> due.getKey().isAfter(after) && !due.getKey().isAfter(until))
-        .filter(due -> listReminds.computeIfAbsent(due.getValue().listId(), this::reminds))
+        .filter(due -> listReminds.computeIfAbsent(due.getValue().listId(), this::itemsRemind))
         .sorted(Map.Entry.comparingByKey())
         .map(Map.Entry::getValue)
         .map(
@@ -94,9 +95,16 @@ class ListQueries implements Lists {
     return dueDate.day().atTime(time).atZone(zone).toInstant();
   }
 
-  /** Whether the List's items remind: any List but a Goal list whose Goal doesn't remind. */
-  private boolean reminds(UUID listId) {
-    return lists.findById(listId).map(ListEntity::goalId).map(goals::reminds).orElse(true);
+  /**
+   * Whether the List's items remind: any List but a Goal list whose Goal's checkpoints don't
+   * remind.
+   */
+  private boolean itemsRemind(UUID listId) {
+    return lists
+        .findById(listId)
+        .map(ListEntity::goalId)
+        .map(goals::checkpointsRemind)
+        .orElse(true);
   }
 
   /** The List, unless it is unknown or deleted. */

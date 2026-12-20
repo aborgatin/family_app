@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { GoalListSection, useGoalListCopy, useGoalSteps, type GoalSteps } from '@/features/lists';
+import { GoalListSection, useGoalSteps, type GoalSteps } from '@/features/lists';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -29,14 +29,8 @@ import {
   progressOf,
   stepsText,
 } from './goalTexts';
-import {
-  GOAL_STATUSES,
-  isNumberGoal,
-  newGoalId,
-  useGoals,
-  type Goal,
-  type NumberGoal,
-} from './useGoals';
+import { useCarryOver } from './useCarryOver';
+import { GOAL_STATUSES, isNumberGoal, useGoals, type Goal, type NumberGoal } from './useGoals';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { useLifeAreas, type LifeArea } from './useLifeAreas';
 
@@ -65,7 +59,7 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const goals = useGoals();
   const areas = useLifeAreas().load;
   const allSteps = useGoalSteps();
-  const copyGoalList = useGoalListCopy();
+  const carryOver = useCarryOver();
   const navigate = useNavigate();
   const back = { to: GOALS_PATH, title: t('goals.title') };
 
@@ -95,8 +89,7 @@ export function GoalPage({ homePath }: GoalPageProps) {
               accent
               title={t('goals.goal.carryOver', { year: goal.year + 1 })}
               onClick={() => {
-                const id = newGoalId();
-                void goals.carryOver(goal, id, copyGoalList(goal.id, id)).then(() => {
+                void carryOver(goal).then((id) => {
                   void navigate(goalPath(id));
                 });
               }}

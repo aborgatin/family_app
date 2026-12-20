@@ -17,12 +17,26 @@ export function hubYears(today: Date, years: ReadonlySet<number>): number[] {
 }
 
 /**
+ * Whether `year` takes a new Goal on `today`: this or next calendar year, as the server allows
+ * (`goal.year_out_of_range`).
+ */
+export function takesNewGoals(year: number, today: Date): boolean {
+  const thisYear = today.getFullYear();
+  return year >= thisYear && year <= thisYear + 1;
+}
+
+/** The year «Новая цель» starts on while the hub shows `shown`: it, or the nearest that takes one. */
+export function newGoalYear(shown: number, today: Date): number {
+  const thisYear = today.getFullYear();
+  return Math.min(Math.max(shown, thisYear), thisYear + 1);
+}
+
+/**
  * Whether a Goal of `year` can be carried over to `year + 1` on `today`: up to next calendar
- * year, and not into a past one, which takes no new Goal (`goal.year_out_of_range`).
+ * year, and not into a past one, which takes no new Goal (`takesNewGoals`).
  */
 export function canCarryOver(year: number, today: Date): boolean {
-  const next = year + 1;
-  return next >= today.getFullYear() && next <= today.getFullYear() + 1;
+  return takesNewGoals(year + 1, today);
 }
 
 /**

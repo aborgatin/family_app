@@ -1188,7 +1188,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   rejects one that is no number as a `value.invalid` field error. Each other write sends only its
   field. Rules (`goalRules.ts`,
   unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
-  `hubYears(today, years)`, `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
+  `hubYears(today, years)`, `takesNewGoals(year, today)` (this or next year), `newGoalYear(shown, today)` and `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
   past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
   counts down too), `stepsProgress` (By tasks, #158: Done items / all items of the Goal list,
   hidden ones counted, 0 for none) and `parseDecimal` (a decimal comma or point, spaces between digits; else
@@ -1197,14 +1197,14 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `progressOf(goal, steps)` counts a BY_TASKS Goal by `useGoalSteps()` (`features/lists`: each
   Goal's Done and all items, by Goal id), as the hub's rows and the Goal page do.
 - **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year
-  switcher «Год» (#159; a `SelectRow` of `hubYears(today, years)`: the years with Goals plus this
+  switcher «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals plus this
   and next year, oldest first), on `hubYear` until another is chosen (kept while the hub is open),
   with a `GroupedSection` per Life area that has Goals that year, in
   the Life areas' order, then «Без сферы» (also a Goal whose Life area is gone here); within one,
   ACTIVE, PAUSED, ACHIEVED, DROPPED, each by creation. A Goal's row (to its page) shows its name,
   the `GoalProgressBar` under it, and its percentage, or its status for a Goal without progress.
   Then «+ Новая цель», with «Целей пока нет» in the footer while the year has none; its sheet
-  starts on the year shown, or the nearest year that takes new Goals (this or next).
+  starts on `newGoalYear`: the year shown, or the nearest year that takes new Goals (this or next).
 - **«Новая цель»** `NewGoalSheet`: «Название» (required), «Зачем» (`TextAreaRow`), «Сфера»
   (`SelectRow`, «Без сферы» first and default), «Год» (`SegmentedControl`, this year and next by
   the device's date, the hub's year chosen) and «Как считать» («Число» / «По задачам» / «Без
@@ -1230,7 +1230,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   accent row «Перенести в 2027» (#159; `goals.goal.carryOver`) while `canCarryOver(year, today)`:
   `year + 1` is this or next calendar year (up to next year, by the spec; not into a past year,
   which the server refuses, `goal.year_out_of_range`). It writes, in one Outbox batch
-  (`useGoals().carryOver(goal, id, writes)`), a new ACTIVE Goal for `year + 1` with the same
+  (`useCarryOver()(goal)`, resolving with the new id), a new ACTIVE Goal for `year + 1` with the same
   name, «Зачем», Life area, Progress kind, target and unit (a Number's `start` and `current` =
   the original's `current`), then `useGoalListCopy()(fromGoalId, toGoalId)` from
   `features/lists`: the new Goal list (`goalListWrite`) and copies of the original's open steps

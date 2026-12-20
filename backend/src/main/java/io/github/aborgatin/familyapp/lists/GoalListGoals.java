@@ -16,7 +16,7 @@ public interface GoalListGoals {
    * ACTIVE and its Member's Goals switch is on. A Reminder whose moment comes while they don't is
    * skipped for good.
    */
-  boolean reminds(UUID goalId);
+  boolean checkpointsRemind(UUID goalId);
 
   /** A Goal as one Member sees it. */
   enum Presence {

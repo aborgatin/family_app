@@ -35,8 +35,7 @@ export function goalListWrite(goalId: string): RowWrite {
  * that creates the new Goal, after it. Reads this device's rows.
  */
 export function useGoalListCopy(): (fromGoalId: string, toGoalId: string) => RowWrite[] {
-  const goalLists = useGoalLists();
-  const items = useRows('item') as Item[] | undefined;
+  const { goalLists, items } = useGoalListRows();
   return useCallback(
     (fromGoalId, toGoalId) => {
       const listWrite = goalListWrite(toGoalId);
@@ -82,6 +81,17 @@ export function useGoalLists(): ReadonlyMap<string, List> | undefined {
   }, [load]);
 }
 
+/**
+ * What the Goal-list hooks read: each Goal's Goal list (`useGoalLists`) and this device's items,
+ * each `undefined` until its first local read.
+ */
+function useGoalListRows(): {
+  goalLists: ReadonlyMap<string, List> | undefined;
+  items: Item[] | undefined;
+} {
+  return { goalLists: useGoalLists(), items: useRows('item') as Item[] | undefined };
+}
+
 /** How many of a Goal's steps are Done, out of all of them (hidden ones included). */
 export interface GoalSteps {
   done: number;
@@ -94,8 +104,7 @@ export interface GoalSteps {
  * read. Follows local writes and pulls.
  */
 export function useGoalSteps(): ReadonlyMap<string, GoalSteps> | undefined {
-  const goalLists = useGoalLists();
-  const items = useRows('item') as Item[] | undefined;
+  const { goalLists, items } = useGoalListRows();
   return useMemo(() => {
     if (goalLists === undefined || items === undefined) return undefined;
     const goalOfList = new Map([...goalLists].map(([goalId, list]) => [list.id, goalId]));
@@ -131,8 +140,7 @@ export interface GoalCheckpoint {
  * local read. Follows local writes and pulls.
  */
 export function useNextCheckpoint(goalIds: ReadonlySet<string>): GoalCheckpoint | undefined {
-  const goalLists = useGoalLists();
-  const items = useRows('item') as Item[] | undefined;
+  const { goalLists, items } = useGoalListRows();
   return useMemo(() => {
     if (goalLists === undefined || items === undefined) return undefined;
     const listIds = new Set(

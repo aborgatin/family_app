@@ -11,7 +11,7 @@ import {
 } from '@/shared/ui';
 import { shownLifeAreaId } from './goalLifeArea';
 import { goalPath } from './goalsPaths';
-import { hubYear, hubYears } from './goalRules';
+import { hubYear, hubYears, newGoalYear } from './goalRules';
 import { percentText, progressBar, progressOf } from './goalTexts';
 import { NewGoalSheet } from './NewGoalSheet';
 import { GOAL_STATUSES, newGoalId, useGoals, type Goal } from './useGoals';
@@ -68,7 +68,6 @@ export function GoalsOfYear() {
   const today = new Date();
   const years = new Set(goals.load.value.map((goal) => goal.year));
   const year = chosenYear ?? hubYear(today, years);
-  const thisYear = today.getFullYear();
   const groups = groupsOf(goals.load.value, areas.value, year);
 
   return (
@@ -77,7 +76,7 @@ export function GoalsOfYear() {
         <NewGoalSheet
           key={addingId}
           id={addingId}
-          year={Math.min(Math.max(year, thisYear), thisYear + 1)}
+          year={newGoalYear(year, today)}
           areas={areas.value}
           create={goals.create}
           onClose={() => {
@@ -87,7 +86,7 @@ export function GoalsOfYear() {
       )}
       <GroupedSection>
         <SelectRow
-          label={t('goals.goal.year')}
+          label={t('goals.yearSwitcher')}
           name="year"
           options={hubYears(today, years).map((value) => ({
             value: String(value),

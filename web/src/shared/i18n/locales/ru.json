@@ -455,6 +455,7 @@
     "needsInternet": "Нужен интернет, чтобы включить",
     "needsInternetToTurnOff": "Нужен интернет, чтобы выключить",
     "more": "Ещё",
+    "yearSwitcher": "Год",
     "home": {
       "checkpoint": "{{text}} · {{day}}"
     },

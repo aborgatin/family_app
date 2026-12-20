@@ -613,7 +613,7 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   Assignee alone, otherwise `ListSummary.seenBy` (the Owner of a Private list, every Member for a
   Shared or Child one; a Private list's Items have no Assignee); `Pushes.sendTo` leaves out those
   whose switch is off. Mute does not apply. An Item of a Goal list (spec #151, #159) is left out
-  by `dueBetween` unless `lists.GoalListGoals.reminds(goalId)`: its Goal is ACTIVE and its
+  by `dueBetween` unless `lists.GoalListGoals.checkpointsRemind(goalId)`: its Goal is ACTIVE and its
   Member's Goals switch is on (`goals.GoalsOfGoalLists`); its window passes meanwhile, so it is
   not sent later, even once the Goal is ACTIVE again (`notifications.GoalListRemindersTest`). The payload is the `reminder` of the contract in
   `web/src/serviceWorker/pushPayload.ts`: `itemName`, `listName`, `dueDate` (`YYYY-MM-DD`),
@@ -780,7 +780,7 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals â†
   none. Any operation on another Member's Goal is `goals.not_found` (`params.goalId`). A delete
   soft-deletes it (delete wins) and publishes `lists.GoalDeleted`, so its Goal list goes in the
   same operation. `GoalsOfGoalLists` answers `lists.GoalListGoals`: `presence`, the Member's own
-  Goal, deleted or not, else unknown; `reminds` (#159), whether the Goal is live and ACTIVE and its
+  Goal, deleted or not, else unknown; `checkpointsRemind` (#159), whether the Goal is live and ACTIVE and its
   Member's Goals switch is on, for the Reminders of its checkpoints. Deleting a Life area clears `lifeAreaId` on its Goals of every
   year in the same operation (`GoalService.leaveLifeArea`). Pull: `memberId`, `year`, `name`,
   `why`, `lifeAreaId`, `status`, `achievedOn`, `progressKind`, `start`, `target`, `current`,
