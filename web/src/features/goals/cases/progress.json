@@ -1,0 +1,128 @@
+{
+  "_about": "Goal progress in percent (GLOSSARY \"Progress kind\"; goalRules.ts), run by the web's goalRules.test.ts and the server's goals.ProgressCasesTest; compared to 1e-9.",
+  "number": [
+    {
+      "name": "is how far the current value went from the start towards the target",
+      "start": 0,
+      "target": 80,
+      "current": 34,
+      "percent": 42.5
+    },
+    {
+      "name": "is 0 at the start",
+      "start": 10,
+      "target": 20,
+      "current": 10,
+      "percent": 0
+    },
+    {
+      "name": "is 100 at the target",
+      "start": 10,
+      "target": 20,
+      "current": 20,
+      "percent": 100
+    },
+    {
+      "name": "counts down when the target is below the start",
+      "start": 90,
+      "target": 80,
+      "current": 85.5,
+      "percent": 45
+    },
+    {
+      "name": "is 100 at a target below the start",
+      "start": 90,
+      "target": 80,
+      "current": 80,
+      "percent": 100
+    },
+    {
+      "name": "is clamped to 100 past the target",
+      "start": 0,
+      "target": 80,
+      "current": 100,
+      "percent": 100
+    },
+    {
+      "name": "is clamped to 0 before the start",
+      "start": 0,
+      "target": 80,
+      "current": -5,
+      "percent": 0
+    },
+    {
+      "name": "is clamped to 0 the wrong way from a start above the target",
+      "start": 90,
+      "target": 80,
+      "current": 92,
+      "percent": 0
+    },
+    {
+      "name": "is clamped to 100 past a target below the start",
+      "start": 90,
+      "target": 80,
+      "current": 75,
+      "percent": 100
+    }
+  ],
+  "steps": [
+    {
+      "name": "is the Done steps out of all of them",
+      "done": 3,
+      "all": 8,
+      "percent": 37.5
+    },
+    {
+      "name": "is 100 with every step Done",
+      "done": 8,
+      "all": 8,
+      "percent": 100
+    },
+    {
+      "name": "is 0 with none Done",
+      "done": 0,
+      "all": 2,
+      "percent": 0
+    },
+    {
+      "name": "is 0 with no steps",
+      "done": 0,
+      "all": 0,
+      "percent": 0
+    }
+  ],
+  "checkInsIn": [
+    {
+      "name": "counts the Check-ins dated in the Goal's year",
+      "year": 2026,
+      "days": ["2025-12-31", "2026-01-01", "2026-06-15", "2026-12-31", "2027-01-01"],
+      "counted": 3
+    },
+    {
+      "name": "counts none in a year without Check-ins",
+      "year": 2028,
+      "days": ["2025-12-31", "2026-01-01", "2026-06-15", "2026-12-31", "2027-01-01"],
+      "counted": 0
+    }
+  ],
+  "habit": [
+    {
+      "name": "is the Check-ins counted out of the target",
+      "counted": 34,
+      "target": 100,
+      "percent": 34
+    },
+    {
+      "name": "is 0 without Check-ins",
+      "counted": 0,
+      "target": 100,
+      "percent": 0
+    },
+    {
+      "name": "is clamped to 100",
+      "counted": 120,
+      "target": 100,
+      "percent": 100
+    }
+  ]
+}

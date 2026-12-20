@@ -94,6 +94,10 @@ tasks.processResources {
   from("../web/src/shared/palette/childAvatars.json") { into("palette") }
 }
 
+// Progress, the Year marker and the Streak are computed on both sides (spec #167 "Java ports"):
+// the server's ports run the web's case files, kept next to the web rules.
+tasks.processTestResources { from("../web/src/features/goals/cases") { into("goals/cases") } }
+
 spotless {
   java {
     googleJavaFormat()
