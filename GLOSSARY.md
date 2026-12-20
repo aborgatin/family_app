@@ -28,7 +28,7 @@ A link a Member sends to another adult so they can register and become a Member.
 _Avoid_: Invitation code, referral, share link
 
 **Password reset** — «Сброс пароля»:
-A one-time link, created by the operator's server command, with which a Member who forgot their password sets a new one; using it logs the Member out on every other device.
+A one-time link, created by the operator's server command, with which a Member who forgot their password sets a new one; using it logs the Member out on every other device and ends their Assistant connections.
 _Avoid_: Password recovery, forgot-password token, reset code
 
 ## Lists & items
@@ -253,6 +253,24 @@ _Avoid_: Log, tick, completion, skip
 How many periods in a row, up to now, a Habit was done its N times. The current period does not break it until it is over; the first period that falls short ends it. A period the Habit was stopped on any day of counts neither way, and its first period (of its earliest Check-in or of its creation, whichever is earlier) counts only if it was done.
 _Avoid_: Chain, run, strength
 
+## Assistants
+
+**Assistant** — «Ассистент»; shown by its own name («Claude», «ChatGPT»):
+An AI chat app from a fixed list that a Member can let act as them in the app. Its local coding tool counts as the same Assistant (Claude Code is Claude).
+_Avoid_: Bot, AI, agent, integration, connector, client
+
+**Assistant connection** — «Подключение ассистента»:
+A Member's permission for one Assistant, signed in to their own account of it, to act as them: it sees what they see and can add and change, but never deletes, except undoing its own Assistant import within 7 days. One per Assistant per Member, whatever the devices; it ends when the Member disconnects it or resets their password. It reaches Medical cards only if the Member allowed that when connecting.
+_Avoid_: Token, session, integration, authorization, link
+
+**Assistant action** — «Действие ассистента»:
+One change an Assistant made as a Member, recorded with which Assistant made it, for that Member to look through.
+_Avoid_: Log entry, audit record, activity
+
+**Assistant import** — «Импорт»:
+The records an Assistant added to Medical cards in one go for a Member (an Illness's history, a folder of Documents). Only that Assistant can undo it, whole, within 7 days; records changed since stay. It sends no Notifications.
+_Avoid_: Batch (that is a Notification's), bulk upload, migration
+
 ## Settings
 
 **Settings** — «Настройки»:
@@ -270,7 +288,7 @@ What the server sends to a Member's device through Web Push: a Notification, a R
 _Avoid_: Alert, notification (for the transport)
 
 **Notification** — «Уведомление»:
-A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine. Never sent for one's own changes.
+A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
 _Avoid_: Alert, push, message, reminder
 
 **Reminder** — «Напоминание»:

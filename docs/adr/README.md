@@ -16,3 +16,4 @@ Add a new file (next number) instead of editing an accepted decision; mark the o
 | [0009](0009-repeat-by-server-made-copy.md) | Repeat: the server adds a copy when the item is marked Done | Accepted |
 | [0010](0010-files-in-object-storage-without-backup.md) | Files in object storage, encrypted by the server, not backed up | Accepted |
 | [0011](0011-habits-are-their-own-model.md) | Habits are their own model with Check-ins, not repeating todo items | Accepted |
+| [0012](0012-assistants-connect-through-app-oauth.md) | Assistants connect through OAuth served by the app and write through the sync push | Accepted |
