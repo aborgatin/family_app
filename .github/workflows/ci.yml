@@ -95,6 +95,10 @@ jobs:
         run: scripts/check-doc-index-test.sh
       - name: Doc indexes match their headings
         run: scripts/check-doc-index.sh
+      - name: Doc width guard self-test
+        run: scripts/check-doc-width-test.sh
+      - name: Doc prose lines within 100 characters
+        run: scripts/check-doc-width.sh
       - name: Screenshot guard self-test
         run: scripts/check-screens-test.sh
       - name: Screenshot routes click for real
