@@ -455,6 +455,9 @@
     "needsInternet": "Нужен интернет, чтобы включить",
     "needsInternetToTurnOff": "Нужен интернет, чтобы выключить",
     "more": "Ещё",
+    "home": {
+      "checkpoint": "{{text}} · {{day}}"
+    },
     "areas": {
       "title": "Сферы",
       "empty": "Сфер пока нет",

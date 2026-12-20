@@ -204,6 +204,56 @@ describe('Goal lists elsewhere', () => {
   });
 });
 
+describe('The Home row «Цели и сферы»', () => {
+  const paused = goalRow(4, 'Ремонт', 2026, { status: 'PAUSED' });
+  const pausedSteps = goalListRow(4, paused);
+
+  /** The Home row «Цели и сферы». */
+  async function homeRow() {
+    return screen.findByRole('link', { name: /^Цели и сферы/ });
+  }
+
+  it('shows the earliest open step with a Due date of an active Goal, overdue included', async () => {
+    syncServer.seed('goal', [marathon, paused]);
+    syncServer.seed('list', [steps, pausedSteps]);
+    syncServer.seed('item', [
+      itemRow(1, steps.id, 'Купить кроссовки', { creatorId: anna.id, dueDate: '2026-06-20' }),
+      itemRow(2, steps.id, 'Записаться на забег', { creatorId: anna.id, dueDate: '2026-06-05' }),
+      itemRow(3, steps.id, 'Без срока', { creatorId: anna.id }),
+      itemRow(4, steps.id, 'Уже сделано', {
+        creatorId: anna.id,
+        dueDate: '2026-06-01',
+        done: true,
+        doneById: anna.id,
+      }),
+      itemRow(5, pausedSteps.id, 'Купить обои', { creatorId: anna.id, dueDate: '2026-06-02' }),
+    ]);
+
+    renderApp('/');
+
+    expect(
+      await within(await homeRow()).findByText('Записаться на забег · 5 июн.'),
+    ).toBeInTheDocument();
+  });
+
+  it('has no subtitle without such a step', async () => {
+    syncServer.seed('goal', [marathon, paused]);
+    const chores = listRow(2, 'Дела', 'TODO');
+    syncServer.seed('list', [steps, pausedSteps, chores]);
+    syncServer.seed('item', [
+      itemRow(1, steps.id, 'Без срока', { creatorId: anna.id }),
+      itemRow(2, pausedSteps.id, 'Купить обои', { creatorId: anna.id, dueDate: '2026-06-02' }),
+      itemRow(3, chores.id, 'Позвонить маме', { dueDate: '2026-06-02' }),
+    ]);
+
+    renderApp('/');
+
+    // The first pull has come: its List is on Home.
+    await screen.findByRole('link', { name: /Дела/ });
+    expect((await homeRow()).textContent).toBe('Цели и сферы');
+  });
+});
+
 describe('«По задачам»', () => {
   const repairs = goalRow(3, 'Ремонт', 2026, { progressKind: 'BY_TASKS' });
   const repairSteps = goalListRow(3, repairs);
