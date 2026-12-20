@@ -15,13 +15,19 @@ import org.springframework.transaction.annotation.Transactional;
  * authorization whose tokens still work (its access or refresh token unexpired); an Assistant is
  * connected when at least one of its clients has one, so claude.ai and every Claude Code install
  * are one «Claude». Each call to {@code /mcp} records the time on its authorization; an Assistant's
- * last call is the latest over all of them.
+ * last call is the latest over all of them, and its Medical permissions are those of any of them.
  */
 @Component
 class Connections {
 
-  /** One connected Assistant and its last call ({@code null} before its first). */
-  record Connection(Assistant assistant, @Nullable Instant lastCall) {}
+  /**
+   * One connected Assistant, its last call ({@code null} before its first), and its Medical
+   * permissions: {@code read} when one of its authorizations has the {@code medical} scope.
+   */
+  record Connection(Assistant assistant, @Nullable Instant lastCall, List<String> medical) {}
+
+  /** The Medical permission of the {@code medical} scope. */
+  static final String READ = "read";
 
   private final JdbcTemplate jdbc;
   private final Clock clock;
@@ -36,7 +42,8 @@ class Connections {
     Timestamp now = Timestamp.from(clock.instant());
     return jdbc.query(
         """
-        SELECT c.assistant, max(k.called_at) AS last_call
+        SELECT c.assistant, max(k.called_at) AS last_call,
+               bool_or(? = ANY(string_to_array(a.authorized_scopes, ','))) AS medical
         FROM oauth2_authorization a
         JOIN assistant_client c ON c.registered_client_id = a.registered_client_id
         LEFT JOIN assistant_call k ON k.authorization_id = a.id
@@ -49,8 +56,10 @@ class Connections {
           Timestamp lastCall = row.getTimestamp("last_call");
           return new Connection(
               Assistant.valueOf(row.getString("assistant")),
-              lastCall == null ? null : lastCall.toInstant());
+              lastCall == null ? null : lastCall.toInstant(),
+              row.getBoolean("medical") ? List.of(READ) : List.of());
         },
+        Scopes.MEDICAL,
         member.toString(),
         now,
         now);

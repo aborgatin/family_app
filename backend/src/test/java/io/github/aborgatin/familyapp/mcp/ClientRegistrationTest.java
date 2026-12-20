@@ -67,7 +67,7 @@ class ClientRegistrationTest {
                   .andExpect(
                       jsonPath("$.grant_types", contains("authorization_code", "refresh_token")))
                   .andExpect(jsonPath("$.response_types", contains("code")))
-                  .andExpect(jsonPath("$.scope").value("family offline_access")));
+                  .andExpect(jsonPath("$.scope").value("family medical offline_access")));
 
       expectAssistant(clientId, "CLAUDE", false);
       assertThat(log.getAll()).contains("client_name=\"claudeai\"");
@@ -169,7 +169,8 @@ class ClientRegistrationTest {
       anna.get("/api/assistants/clients/" + clientId)
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.assistant").value(assistant))
-          .andExpect(jsonPath("$.loopback").value(loopback));
+          .andExpect(jsonPath("$.loopback").value(loopback))
+          .andExpect(jsonPath("$.otherMembers").isEmpty());
     }
   }
 

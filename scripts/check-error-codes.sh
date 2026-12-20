@@ -35,6 +35,7 @@ medical.scope_required  an MCP tool result for an Assistant, never an answer the
 mcp.rate_limited     an MCP tool result for an Assistant (its message is in mcp.server.ToolErrors)
 item.not_found       an MCP tool result for an Assistant (update_item of an unknown Item; mcp.server.ToolErrors)
 goals.disabled       an MCP tool result for an Assistant (its message is in mcp.server.ToolErrors)
+document.unreadable  an MCP tool result for an Assistant (get_document of a broken or locked PDF; mcp.server.ToolErrors)
 "
 
 # Codes only the client produces (no server literal). Same format.

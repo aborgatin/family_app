@@ -18,10 +18,15 @@ const NO_CONNECTION = 'Нет связи с сервером. Проверьте
 
 // 18:20 in Moscow, where every test runs.
 const NOW = new Date('2026-12-20T15:20:00Z');
-const claudeToday: ConnectionFixture = { assistant: 'CLAUDE', lastCall: '2026-12-20T15:20:00Z' };
+const claudeToday: ConnectionFixture = {
+  assistant: 'CLAUDE',
+  lastCall: '2026-12-20T15:20:00Z',
+  medical: [],
+};
 const chatGptYesterday: ConnectionFixture = {
   assistant: 'CHATGPT',
   lastCall: '2026-12-19T09:05:00Z',
+  medical: [],
 };
 
 beforeEach(() => {
@@ -89,6 +94,19 @@ describe('Settings «Ассистенты»', () => {
     expect(row).toHaveTextContent('сегодня в 18:20');
   });
 
+  it('shows «Медкарты: чтение» under an Assistant that may read Medical cards', async () => {
+    connected({ ...claudeToday, medical: ['read'] }, chatGptYesterday);
+    renderApp('/settings');
+
+    const region = await assistantsSection();
+    expect(await within(region).findByRole('button', { name: /Claude/ })).toHaveTextContent(
+      'Медкарты: чтение',
+    );
+    expect(within(region).getByRole('button', { name: /ChatGPT/ })).not.toHaveTextContent(
+      'Медкарты',
+    );
+  });
+
   it('shows two Assistants, each with its own last call', async () => {
     connected(chatGptYesterday, claudeToday);
     renderApp('/settings');
@@ -104,8 +122,8 @@ describe('Settings «Ассистенты»', () => {
 
   it('shows an older last call by its day, and none before the first call', async () => {
     connected(
-      { assistant: 'CLAUDE', lastCall: '2026-12-12T09:05:00Z' },
-      { assistant: 'CHATGPT', lastCall: null },
+      { assistant: 'CLAUDE', lastCall: '2026-12-12T09:05:00Z', medical: [] },
+      { assistant: 'CHATGPT', lastCall: null, medical: [] },
     );
     renderApp('/settings');
 

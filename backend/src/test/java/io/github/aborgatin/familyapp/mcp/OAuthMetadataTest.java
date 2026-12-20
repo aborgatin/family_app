@@ -45,7 +45,8 @@ class OAuthMetadataTest {
             .andExpect(jsonPath("$.revocation_endpoint").value("https://localhost/oauth2/revoke"))
             .andExpect(jsonPath("$.code_challenge_methods_supported", contains("S256")))
             .andExpect(jsonPath("$.authorization_response_iss_parameter_supported").value(true))
-            .andExpect(jsonPath("$.scopes_supported", contains("family", "offline_access")))
+            .andExpect(
+                jsonPath("$.scopes_supported", contains("family", "medical", "offline_access")))
             .andExpect(jsonPath("$.response_types_supported", contains("code")))
             .andExpect(
                 jsonPath(
@@ -109,7 +110,7 @@ class OAuthMetadataTest {
           .andExpect(jsonPath("$.resource").value("https://localhost/mcp"))
           .andExpect(jsonPath("$.authorization_servers", contains("https://localhost")))
           .andExpect(jsonPath("$.bearer_methods_supported", contains("header")))
-          .andExpect(jsonPath("$.scopes_supported", contains("family")));
+          .andExpect(jsonPath("$.scopes_supported", contains("family", "medical")));
     }
   }
 }

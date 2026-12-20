@@ -63,6 +63,14 @@ dependencies {
     exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
   }
   implementation("software.amazon.awssdk:url-connection-client")
+  // An Assistant reading a PDF Document (ticket #178): its text layer as text, a scan's pages as
+  // images. JBIG2, common in scans, decodes only with its plugin (Apache 2.0); JPEG 2000's plugin
+  // has a licence of its own and is left out, so such a page renders blank.
+  // Spring's spring-jcl already provides commons-logging's API, so its own jar stays out.
+  implementation("org.apache.pdfbox:pdfbox:3.0.8") {
+    exclude(group = "commons-logging", module = "commons-logging")
+  }
+  runtimeOnly("org.apache.pdfbox:jbig2-imageio:3.0.5")
 
   errorprone("com.google.errorprone:error_prone_core:2.52.0")
 

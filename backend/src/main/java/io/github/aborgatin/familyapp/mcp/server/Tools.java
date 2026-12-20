@@ -39,6 +39,13 @@ class Tools {
           "Only lists of this kind.");
 
   private static final Map<String, Object> UUID_TEXT = Map.of("type", "string", "format", "uuid");
+
+  private static final Map<String, Object> PERSON =
+      Map.of(
+          "type",
+          "string",
+          "description",
+          "Whose Medical card: \"me\" (the Member's own) or a child's id (see get_family).");
   private static final Map<String, Object> NULLABLE_TEXT =
       Map.of("type", List.of("string", "null"));
 
@@ -275,6 +282,61 @@ class Tools {
             childField::setChildField));
   }
 
+  @Bean
+  List<SyncToolSpecification> medicalTools(MedicalReads medical) {
+    return List.of(
+        tool(
+            read(
+                "get_medical_history",
+                "Medical history",
+                "A Medical card «Медкарта»: the Member's own (person \"me\") or a child's. Its"
+                    + " illnesses «Болезни» (latest first) and conditions «Диагнозы/наблюдения»"
+                    + " (long-running matters such as vision or asthma), each with ended (marked"
+                    + " «Завершена») and its events by date (YYYY-MM-DD) and time (HH:mm):"
+                    + " medicine_dose (medicine, amount, temperature if measured), temperature,"
+                    + " note (title); description and documentId when present. Then the family's"
+                    + " medicines «Лекарства». Another adult's card can't be read.",
+                schema(Map.of("person", PERSON), List.of("person"))),
+            medical::history),
+        tool(
+            read(
+                "list_documents",
+                "Medical documents",
+                "The documents «Документы» on a Medical card (person \"me\" or a child's id),"
+                    + " newest first: id, title, date, description, type (pdf, jpeg, png, heic),"
+                    + " size in bytes, the event it belongs to with its illness or condition, and"
+                    + " the url. Read one with get_document.",
+                schema(Map.of("person", PERSON), List.of("person"))),
+            medical::documents),
+        tool(
+            read(
+                "get_document",
+                "Medical document",
+                "One document's metadata (as list_documents gives it) and its content: a photo as"
+                    + " an image; a PDF page by page, a page with text as its text and a scanned"
+                    + " page as an image, at most "
+                    + DocumentContents.MAX_PAGES
+                    + " pages a call (pages: the page numbers, from 1; default the first "
+                    + DocumentContents.MAX_PAGES
+                    + "); pageCount says how many there are. A HEIC photo has no content here.",
+                schema(
+                    Map.of(
+                        "documentId",
+                        UUID_TEXT,
+                        "pages",
+                        Map.of(
+                            "type",
+                            "array",
+                            "items",
+                            Map.of("type", "integer", "minimum", 1),
+                            "minItems",
+                            1,
+                            "maxItems",
+                            DocumentContents.MAX_PAGES)),
+                    List.of("documentId"))),
+            medical::content));
+  }
+
   /** An object schema with these optional properties. */
   private static McpSchema.JsonSchema schema(Map<String, Object> properties) {
     return schema(properties, List.of());
@@ -326,9 +388,12 @@ class Tools {
   private static McpSchema.CallToolResult result(
       Function<ToolArguments, Object> answer, ToolArguments arguments) {
     try {
-      return McpSchema.CallToolResult.builder()
-          .addTextContent(json.writeValueAsString(answer.apply(arguments)))
-          .build();
+      Object value = answer.apply(arguments);
+      return value instanceof McpSchema.CallToolResult content
+          ? content
+          : McpSchema.CallToolResult.builder()
+              .addTextContent(json.writeValueAsString(value))
+              .build();
     } catch (ApiException e) {
       return ToolErrors.result(e.error().code(), e.error().params());
     } catch (JsonProcessingException e) {

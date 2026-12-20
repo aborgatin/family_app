@@ -23,6 +23,9 @@ import org.springframework.lang.Nullable;
  */
 final class ToolArguments {
 
+  /** The {@code person} of one's own Medical card. */
+  static final String ME = "me";
+
   private final Map<String, Object> arguments;
 
   /** What field names start with: empty at the top, {@code items[2].} in an array's object. */
@@ -181,6 +184,45 @@ final class ToolArguments {
       return Optional.of(number.intValue());
     }
     throw failed(field(name), FieldErrors.VALUE_INVALID);
+  }
+
+  /**
+   * Whose Medical card (spec #167 "Tools"): {@code "me"}, the Member's own, as {@code null}; else a
+   * Child's id. {@code required} when left out, {@code value.invalid} when neither.
+   */
+  @Nullable
+  UUID person(String name) {
+    String value = requiredText(name);
+    if (ME.equalsIgnoreCase(value)) {
+      return null;
+    }
+    return requiredUuid(name);
+  }
+
+  /**
+   * Distinct whole numbers from 1 up, at most {@code max} of them, in the order sent; empty when
+   * the argument is left out, {@code value.invalid} when anything else.
+   */
+  Optional<List<Integer>> pages(String name, int max) {
+    Object value = arguments.get(name);
+    if (value == null) {
+      return Optional.empty();
+    }
+    if (!(value instanceof List<?> list) || list.isEmpty() || list.size() > max) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+    List<Integer> pages = new ArrayList<>();
+    for (Object page : list) {
+      if (!(page instanceof Number number)
+          || number.doubleValue() != Math.rint(number.doubleValue())
+          || number.doubleValue() < 1
+          || number.doubleValue() > Integer.MAX_VALUE
+          || pages.contains(number.intValue())) {
+        throw failed(field(name), FieldErrors.VALUE_INVALID);
+      }
+      pages.add(number.intValue());
+    }
+    return Optional.of(pages);
   }
 
   /** A month as {@code YYYY-MM}; empty when the argument is left out. */
