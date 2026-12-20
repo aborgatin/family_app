@@ -12,7 +12,7 @@ import {
   useFooterLines,
   type SectionMessage,
 } from '@/shared/ui';
-import { ASSISTANT_TEXTS } from './assistantNames';
+import { ASSISTANT_TEXTS } from './assistantTexts';
 import { type AssistantAction, fetchActions } from './assistantsApi';
 
 /** Path of «Действия ассистентов», opened from Settings «Ассистенты». */

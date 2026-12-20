@@ -13,7 +13,7 @@ import {
   type SectionMessage,
 } from '@/shared/ui';
 import { ACTIONS_PATH } from './AssistantActionsPage';
-import { ASSISTANT_TEXTS } from './assistantNames';
+import { ASSISTANT_TEXTS } from './assistantTexts';
 import {
   type Assistant,
   type Connection,
