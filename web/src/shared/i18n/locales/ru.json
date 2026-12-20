@@ -461,7 +461,8 @@
     "more": "Ещё",
     "yearSwitcher": "Год",
     "home": {
-      "checkpoint": "{{text}} · {{day}}"
+      "checkpoint": "{{text}} · {{day}}",
+      "rate": "Оцените {{month}}"
     },
     "areas": {
       "title": "Сферы",

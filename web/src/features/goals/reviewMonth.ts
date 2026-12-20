@@ -10,13 +10,20 @@ export function isReviewable(month: string, today: Date): boolean {
 }
 
 /**
- * The Monthly review's month by default (spec #151 "Client-side rules"): in days 1–7 the previous
- * month if it has no Area rating (`rated`: the months that have one), otherwise the current month.
+ * The month the Member is asked to rate (spec #151 "Client-side rules"): in days 1–7 the previous
+ * month if it has no Area rating (`rated`: the months that have one), otherwise none.
+ */
+export function monthToRate(today: Date, rated: ReadonlySet<string>): string | undefined {
+  const previous = previousMonth(monthOf(today));
+  return today.getDate() <= 7 && !rated.has(previous) ? previous : undefined;
+}
+
+/**
+ * The Monthly review's month by default (spec #151 "Client-side rules"): the month to rate
+ * ({@link monthToRate}), otherwise the current month.
  */
 export function defaultReviewMonth(today: Date, rated: ReadonlySet<string>): string {
-  const current = monthOf(today);
-  const previous = previousMonth(current);
-  return today.getDate() <= 7 && !rated.has(previous) ? previous : current;
+  return monthToRate(today, rated) ?? monthOf(today);
 }
 
 /**

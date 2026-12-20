@@ -10,7 +10,7 @@ import {
   membersHandler,
   sessionHandler,
 } from '@/test/fixtures';
-import { goalListRow, goalRow, goalsProfileRow, lifeAreaRow } from '@/test/goals';
+import { areaRatingRow, goalListRow, goalRow, goalsProfileRow, lifeAreaRow } from '@/test/goals';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -251,6 +251,63 @@ describe('The Home row «Цели и сферы»', () => {
     // The first pull has come: its List is on Home.
     await screen.findByRole('link', { name: /Дела/ });
     expect((await homeRow()).textContent).toBe('Цели и сферы');
+  });
+});
+
+describe('The Home row in the first week of a month (ticket #163)', () => {
+  const DECEMBER_3 = new Date(2026, 11, 3, 10, 0);
+
+  beforeEach(() => {
+    vi.setSystemTime(DECEMBER_3);
+    syncServer.seed('goal', [marathon]);
+    syncServer.seed('list', [steps]);
+    syncServer.seed('item', [
+      itemRow(1, steps.id, 'Купить кроссовки', { creatorId: anna.id, dueDate: '2026-12-05' }),
+    ]);
+  });
+
+  async function homeRow() {
+    return screen.findByRole('link', { name: /^Цели и сферы/ });
+  }
+
+  it('asks to rate last month while it has no rating, over the nearest step, notifications off as they are here', async () => {
+    renderApp('/');
+
+    expect(await within(await homeRow()).findByText('Оцените ноябрь')).toBeInTheDocument();
+    expect(within(await homeRow()).queryByText(/Купить кроссовки/)).not.toBeInTheDocument();
+  });
+
+  it('shows the nearest step once last month has a rating', async () => {
+    syncServer.seed('area_rating', [areaRatingRow(health, '2026-11', 7)]);
+
+    renderApp('/');
+
+    expect(
+      await within(await homeRow()).findByText('Купить кроссовки · 5 дек.'),
+    ).toBeInTheDocument();
+    expect(within(await homeRow()).queryByText('Оцените ноябрь')).not.toBeInTheDocument();
+  });
+
+  it('asks no more after the 7th', async () => {
+    vi.setSystemTime(new Date(2026, 11, 8, 10, 0));
+    syncServer.seed('item', [
+      itemRow(1, steps.id, 'Купить кроссовки', { creatorId: anna.id, dueDate: '2026-12-10' }),
+    ]);
+
+    renderApp('/');
+
+    expect(
+      await within(await homeRow()).findByText('Купить кроссовки · 10 дек.'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks on the 7th, and about December in the first week of January', async () => {
+    vi.setSystemTime(new Date(2027, 0, 7, 10, 0));
+    syncServer.seed('area_rating', [areaRatingRow(health, '2026-11', 7)]);
+
+    renderApp('/');
+
+    expect(await within(await homeRow()).findByText('Оцените декабрь')).toBeInTheDocument();
   });
 });
 
