@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.goals;
 
 import io.github.aborgatin.familyapp.lists.GoalListGoals;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -26,6 +27,14 @@ class GoalsOfGoalLists implements GoalListGoals {
         .filter(goal -> goal.owner().visibleTo(memberId))
         .map(goal -> goal.deleted() ? Presence.DELETED : Presence.PRESENT)
         .orElse(Presence.UNKNOWN);
+  }
+
+  @Override
+  public Optional<String> name(UUID goalId) {
+    return goals
+        .findById(goalId)
+        .filter(goal -> !goal.deleted())
+        .map(goal -> goal.details().name());
   }
 
   @Override

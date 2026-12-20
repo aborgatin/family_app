@@ -18,11 +18,16 @@ final class ToolErrors {
   /** A Medical tool called without its scope (spec #167 "Tools"). */
   static final String MEDICAL_SCOPE_REQUIRED = "medical.scope_required";
 
+  /** Over the Member's tool calls a minute (spec #167 "Limits"); the app's status would be 429. */
+  static final String RATE_LIMITED = "mcp.rate_limited";
+
   private static final Map<String, String> MESSAGES =
       Map.of(
           MEDICAL_SCOPE_REQUIRED,
           "Доступ к медкартам не выдан. Попросите Взрослого отключить ассистента в Настройках и"
-              + " подключить снова, включив «Медкарты»");
+              + " подключить снова, включив «Медкарты»",
+          RATE_LIMITED,
+          "Слишком много запросов к приложению. Подождите минуту и попробуйте снова.");
 
   private static final String OTHER = "Не получилось. Попробуйте ещё раз или откройте приложение.";
 

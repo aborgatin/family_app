@@ -14,7 +14,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
  */
 final class ToolScopes {
 
-  private static final Map<String, String> REQUIRED = Map.of("whoami", Scopes.FAMILY);
+  private static final Map<String, String> REQUIRED =
+      Map.of(
+          "whoami", Scopes.FAMILY,
+          "get_family", Scopes.FAMILY,
+          "list_lists", Scopes.FAMILY,
+          "get_list", Scopes.FAMILY,
+          "get_upcoming", Scopes.FAMILY,
+          "search_items", Scopes.FAMILY);
 
   private ToolScopes() {}
 

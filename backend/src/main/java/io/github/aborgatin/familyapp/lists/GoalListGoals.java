@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.lists;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -17,6 +18,12 @@ public interface GoalListGoals {
    * skipped for good.
    */
   boolean checkpointsRemind(UUID goalId);
+
+  /**
+   * The Goal's name while it is there (not deleted), for an Assistant's reads (spec #167). It
+   * checks no owner: the caller asks only for a Goal list the Member already sees (Visibility, A1).
+   */
+  Optional<String> name(UUID goalId);
 
   /** A Goal as one Member sees it. */
   enum Presence {
