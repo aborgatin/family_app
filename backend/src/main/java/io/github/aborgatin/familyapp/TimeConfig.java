@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -43,7 +42,7 @@ class TimeConfig {
               + SCREENSHOT_PROFILE
               + " is not active: only scripts/screenshot.sh shifts the clock");
     }
-    Instant target = LocalDateTime.parse(start).atZone(ZoneId.systemDefault()).toInstant();
+    Instant target = LocalDateTime.parse(start).atZone(InstallationTime.zone()).toInstant();
     log.warn("Clock shifted for screenshots: it read {} at startup", target);
     return Clock.offset(system, Duration.between(system.instant(), target));
   }

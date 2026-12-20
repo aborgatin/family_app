@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.notifications.reminder;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.lists.DueItem;
 import io.github.aborgatin.familyapp.lists.ListSummary;
 import io.github.aborgatin.familyapp.lists.Lists;
@@ -109,7 +110,7 @@ public class Reminders {
    * an earlier month's 1st is never in it.
    */
   private List<PushMessage> monthReminders(Instant after, Instant now) {
-    ZoneId zone = ZoneId.systemDefault();
+    ZoneId zone = InstallationTime.zone();
     YearMonth month = YearMonth.from(now.atZone(zone));
     Instant moment =
         month.atDay(1).atTime(properties.reminderMorningTime()).atZone(zone).toInstant();

@@ -1,10 +1,10 @@
 package io.github.aborgatin.familyapp.family;
 
+import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,7 +73,7 @@ public class Children {
    * there, the latest being the one with the highest Version, as on the Child page).
    */
   public List<ChildOverview> overview() {
-    LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
+    LocalDate today = InstallationTime.today(clock);
     List<ProfileRow> values =
         jdbc.query(
             """

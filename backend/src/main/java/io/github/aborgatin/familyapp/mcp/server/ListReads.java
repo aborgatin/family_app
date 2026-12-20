@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
@@ -12,7 +13,6 @@ import io.github.aborgatin.familyapp.lists.SeenList;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -127,7 +127,7 @@ class ListReads {
   Map<String, Object> getUpcoming(ToolArguments arguments) {
     int days = arguments.number("days", 7, 0, 366);
     UUID memberId = members.current().id();
-    LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
+    LocalDate today = InstallationTime.today(clock);
     LocalDate until = today.plusDays(days);
     boolean goalsOn = goalsSwitch.isOn(memberId);
     Map<UUID, SeenList> seen = seenLists(memberId, goalsOn);
@@ -211,7 +211,7 @@ class ListReads {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("by", item.doneById() == null ? null : names.get(item.doneById()));
     if (item.doneAt() != null) {
-      LocalDateTime at = LocalDateTime.ofInstant(item.doneAt(), ZoneId.systemDefault());
+      LocalDateTime at = InstallationTime.at(item.doneAt());
       answer.put("date", at.toLocalDate().toString());
       answer.put("time", HH_MM.format(at));
     }

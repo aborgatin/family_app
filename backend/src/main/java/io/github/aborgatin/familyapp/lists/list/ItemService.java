@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.lists.list;
 
+import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.Members;
@@ -16,7 +17,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -178,7 +178,7 @@ class ItemService implements SyncableTable {
    * container's {@code TZ} sets (deployment.md).
    */
   private LocalDate today() {
-    return LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
+    return InstallationTime.today(clock);
   }
 
   private Outcome delete(ItemEntity item) {

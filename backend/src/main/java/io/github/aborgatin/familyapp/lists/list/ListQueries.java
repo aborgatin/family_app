@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.lists.list;
 
+import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.lists.DueItem;
@@ -109,7 +110,7 @@ class ListQueries implements Lists {
    */
   @Override
   public List<DueItem> dueBetween(Instant after, Instant until, LocalTime morningTime) {
-    ZoneId zone = ZoneId.systemDefault();
+    ZoneId zone = InstallationTime.zone();
     Map<UUID, Boolean> listReminds = new HashMap<>();
     return items
         .findOpenDueBetween(LocalDate.ofInstant(after, zone), LocalDate.ofInstant(until, zone))
