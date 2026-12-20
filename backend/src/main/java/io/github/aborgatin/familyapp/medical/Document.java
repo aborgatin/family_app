@@ -90,7 +90,7 @@ class Document implements SyncedRecord {
   }
 
   /** Puts the Document, which is on no Illness event, on this one. */
-  void attachTo(UUID eventId) {
+  void putOn(UUID eventId) {
     this.illnessEventId = eventId;
   }
 

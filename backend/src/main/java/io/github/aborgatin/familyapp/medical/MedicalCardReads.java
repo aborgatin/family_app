@@ -75,7 +75,7 @@ class MedicalCardReads implements MedicalCards {
             found.add(
                 new RecordState(
                     illness.id(),
-                    "illness",
+                    RecordTable.ILLNESS,
                     illness.version(),
                     illness.deleted(),
                     illness.person().childId(),
@@ -91,7 +91,7 @@ class MedicalCardReads implements MedicalCards {
         found.add(
             new RecordState(
                 event.id(),
-                "illness_event",
+                RecordTable.ILLNESS_EVENT,
                 event.version(),
                 event.deleted(),
                 illness.person().childId(),
@@ -111,7 +111,7 @@ class MedicalCardReads implements MedicalCards {
                   found.add(
                       new RecordState(
                           document.id(),
-                          "document",
+                          RecordTable.DOCUMENT,
                           document.version(),
                           document.deleted(),
                           document.person().childId(),

@@ -2,12 +2,14 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
+import io.github.aborgatin.familyapp.medical.DocumentUploads;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.transport.WebMvcStatelessServerTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpStatelessServerTransport;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.function.Function;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -479,10 +481,12 @@ class Tools {
                         + " a Medical card. Answers a one-time uploadUrl, valid 10 minutes: step 2"
                         + " is an HTTP PUT of the file's bytes to it, from a shell on the computer"
                         + " with the file: curl -sS -T <file> <uploadUrl>. The PUT answers"
-                        + " documentId (and title, url); pass it to add_note to attach it to a"
-                        + " note. Only where you have a shell and network access to this app (Claude"
-                        + " Code, Codex CLI); a plain chat can't upload. A used or expired URL is"
-                        + " 410: start again. Give importId to make the Document part of an import.")
+                        + " documentId (and title, url); pass it to add_note to put it on a note."
+                        + " Only where you have a shell and network access to this app (Claude Code,"
+                        + " Codex CLI); a plain chat can't upload. Every PUT uses the URL up, even"
+                        + " one that fails (too large, another type): call start_upload again for a"
+                        + " new URL. A used or expired URL is 410: start again. Give importId to"
+                        + " make the Document part of an import.")
                 .inputSchema(
                     schema(
                         Map.of(
@@ -495,7 +499,7 @@ class Tools {
                                 "type",
                                 "string",
                                 "enum",
-                                List.of("application/pdf", "image/jpeg", "image/png")),
+                                List.copyOf(new TreeSet<>(DocumentUploads.PDF_JPEG_PNG))),
                             "size",
                             Map.of(
                                 "type",
@@ -651,7 +655,7 @@ class Tools {
                             "format",
                             "uuid",
                             "description",
-                            "A Document to attach to the note: the documentId an upload of"
+                            "A Document to put on the note: the documentId an upload of"
                                 + " start_upload answered, on the same card and on no other"
                                 + " note. It takes the note's date."),
                         "importId",

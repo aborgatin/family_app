@@ -14,7 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
  * synchronously), so the reset and the revocation commit or fail together. Logout ends none, as it
  * ends no other session either. Deleting the authorizations is enough: tokens are looked up in that
  * table on every request, and refreshing a deleted one is {@code invalid_grant}. The Member's
- * consents go too, so connecting again asks again.
+ * consents go too, so connecting again asks again, and so do the Assistant's upload URLs not used
+ * yet (#180), so a PUT within their 10 minutes is {@code 410} too.
  */
 @Component
 class ConnectionsEnd {
@@ -25,7 +26,10 @@ class ConnectionsEnd {
     this.jdbc = jdbc;
   }
 
-  /** Settings «Отключить»: every authorization and consent of the Member for this Assistant. */
+  /**
+   * Settings «Отключить»: every authorization, consent and unused upload URL of the Member for this
+   * Assistant.
+   */
   @Transactional
   void disconnect(UUID memberId, Assistant assistant) {
     deleteWhere(
@@ -33,11 +37,17 @@ class ConnectionsEnd {
             + " (SELECT registered_client_id FROM assistant_client WHERE assistant = ?)",
         memberId.toString(),
         assistant.name());
+    jdbc.update(
+        "DELETE FROM assistant_upload WHERE member_id = ? AND assistant = ? AND used_at IS NULL",
+        memberId,
+        assistant.name());
   }
 
   @EventListener
   void passwordReset(PasswordResetCompleted reset) {
     deleteWhere("principal_name = ?", reset.memberId().toString());
+    jdbc.update(
+        "DELETE FROM assistant_upload WHERE member_id = ? AND used_at IS NULL", reset.memberId());
   }
 
   /** Deletes the authorizations and the consents matching {@code where}. */

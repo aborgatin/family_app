@@ -9,6 +9,7 @@ import io.github.aborgatin.familyapp.mcp.actions.ImportKey;
 import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.medical.MedicalCards;
 import io.github.aborgatin.familyapp.medical.MedicalCards.RecordState;
+import io.github.aborgatin.familyapp.medical.MedicalCards.RecordTable;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
 import java.time.Clock;
@@ -123,11 +124,12 @@ class ImportUndo {
     }
     keepWhatStays(toDelete, kept, states);
     List<Write> deletes = new ArrayList<>();
-    for (String table : List.of("document", "illness_event", "illness")) {
+    for (RecordTable table :
+        List.of(RecordTable.DOCUMENT, RecordTable.ILLNESS_EVENT, RecordTable.ILLNESS)) {
       records.stream()
-          .map(stored -> stored.record())
-          .filter(record -> record.table().equals(table) && toDelete.contains(record.id()))
-          .forEach(record -> deletes.add(Write.delete(table, record.id())));
+          .map(StoredRecord::record)
+          .filter(record -> record.table().equals(table.code()) && toDelete.contains(record.id()))
+          .forEach(record -> deletes.add(Write.delete(table.code(), record.id())));
     }
     writes.pushQuietly(memberId, deletes);
     List<UUID> forgotten = new ArrayList<>(gone);
@@ -176,7 +178,7 @@ class ImportUndo {
         String reason = null;
         if (!toDelete.containsAll(state.holds())) {
           reason = HOLDS_OTHER_RECORDS;
-        } else if (state.table().equals("document")
+        } else if (state.table() == RecordTable.DOCUMENT
             && state.on() != null
             && !toDelete.contains(state.on())) {
           reason = ON_KEPT_RECORD;
@@ -196,9 +198,9 @@ class ImportUndo {
       return null;
     }
     return switch (state.table()) {
-      case "illness" -> urls.illness(state.childId(), state.id());
-      case "illness_event" -> urls.illness(state.childId(), state.on());
-      default -> urls.document(state.childId(), state.id());
+      case ILLNESS -> urls.illness(state.childId(), state.id());
+      case ILLNESS_EVENT -> urls.illness(state.childId(), state.on());
+      case DOCUMENT -> urls.document(state.childId(), state.id());
     };
   }
 }

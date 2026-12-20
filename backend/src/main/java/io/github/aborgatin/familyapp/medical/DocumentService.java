@@ -345,7 +345,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
                 : current.description());
     errors.throwIfAny();
     if (operation.has("illnessEventId")) {
-      attach(
+      putOnEvent(
           document,
           operation.memberId(),
           errors.uuid("illnessEventId", operation.text("illnessEventId")),
@@ -364,7 +364,8 @@ class DocumentService implements SyncableTable, DocumentUploads {
    * Document's event never changes once set: another one, or none, is {@code value.invalid}; the
    * same one changes nothing.
    */
-  private void attach(Document document, UUID pusher, @Nullable UUID eventId, FieldErrors errors) {
+  private void putOnEvent(
+      Document document, UUID pusher, @Nullable UUID eventId, FieldErrors errors) {
     if (eventId != null && eventId.equals(document.illnessEventId())) {
       return;
     }
@@ -373,7 +374,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
       return;
     }
     checkCanAdd(document.person(), pusher, eventId, null);
-    document.attachTo(eventId);
+    document.putOn(eventId);
   }
 
   /** The Details, with a title required ({@code date} is checked by the caller). */

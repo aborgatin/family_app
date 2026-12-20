@@ -1090,10 +1090,11 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     keeps the session's principal as JSON, and `family`'s type is internal).
   - `ConnectionsEnd`: «Отключить» deletes the Member's authorizations and consents of every client
     of that Assistant (the next `/mcp` call is `401`, a refresh `invalid_grant`, and connecting again
-    asks for consent again); other Assistants and the other Member keep theirs. On
+    asks for consent again), and the Member's upload URLs of that Assistant not used yet (#180: a
+    PUT within their 10 minutes is `410`); other Assistants and the other Member keep theirs. On
     `family.PasswordResetCompleted`, published inside the reset's transaction, it deletes all the
-    Member's authorizations and consents, so the reset and the revocation commit together. Logout
-    revokes nothing. An authorization's `assistant_call` row goes with it (cascade).
+    Member's authorizations, consents and unused upload URLs, so the reset and the revocation commit
+    together. Logout revokes nothing. An authorization's `assistant_call` row goes with it (cascade).
 - `mcp.server`, the MCP server (Spring AI 1.1.8's stateless WebMVC server, MCP Java SDK 0.18.3):
   - `Tools`: the tools as `SyncToolSpecification` beans, each result JSON text; an error
     (`ToolErrors`) is a result with `isError` and `{code, params, message}`: the app's code and
@@ -1270,7 +1271,7 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
       Маша», «Добавил заметку «…» в «Отит» — Маша»; targets `illness:<id>`,
       `illness_event:<id>`. The tools are annotated not idempotent: a retry adds another record.
     - `add_note`'s `documentId?` (#180): the same push puts that Document (an upload's) on the new
-      Note event, dated like it (`illnessEventId` and `date`: the sync's attach-once rule, so a
+      Note event, dated like it (`illnessEventId` and `date`: the sync's put-on-once rule, so a
       Document on another card is `medical.not_found`, on another event `validation.failed`); the
       answer's `event` has `documentId`. In an import, the Document's recorded Version moves on
       with this write (`AssistantImports.rerecord`), so it doesn't count as changed since.
@@ -1281,10 +1282,14 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     `params.maxSize`); answers `{uploadUrl, method: "PUT", expiresAt, maxSize, importId}`. The URL is
     `<issuer>/api/assistants/uploads/<token>`, a random 32-byte token (base64url) of which only the
     SHA-256 is kept in `assistant_upload` with the Member, the Assistant's code, the card, the file's
-    name, type and declared size and the `importId`; valid 10 minutes by the `Clock`. `PUT` (only:
+    name, type and declared size and the `importId`; valid 10 minutes by the `Clock` (the module's
+    daily job deletes expired rows, `McpPruneSchedule`). `PUT` (only:
     any other method is `405`; no session, no CSRF token) uses the URL up first, in its own
     transaction (`UPDATE … WHERE used_at IS NULL AND expires_at > now`), whatever comes of the
-    upload: a used, expired or unknown one is `410 assistant_upload.gone`. It then reads at most the
+    upload: a used, expired or unknown one is `410 assistant_upload.gone`, and so is one ended by a
+    disconnect or a Password reset (`ConnectionsEnd`). A PUT that fails (too large, another type)
+    has used its URL up all the same: the Assistant calls `start_upload` again for a new one, as the
+    tool's description says. It then reads at most the
     declared size (one byte more is `413 document.too_large`) and stores the file through
     `medical.DocumentUploads` (the type by its signature, PDF, JPEG or PNG only, else `415
     document.unsupported_type`), titled after the file's name without its extension and dated
@@ -1322,8 +1327,11 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
   - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
     Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
     url}], more}`.
-  - `ActionsPruneSchedule`: the module's own daily job (04:10, `@Scheduled`), web-only, off in tests
-    (`mcp.actions.prune.enabled: false`), which call `AssistantActions.prune()` with `TestClock`.
+- `McpPruneSchedule` (in `mcp` itself, as it reaches `mcp.actions` and `mcp.server`): the module's
+  own daily job (04:10, `@Scheduled`, web-only; `mcp.prune.enabled: false` turns it off), which
+  calls `AssistantActions.prune()` and `AssistantUploads.prune()` (#180: deletes the upload URLs
+  past their expiry, used or not). Tests call it, or `AssistantActions.prune()`, with `TestClock`;
+  its cron never fires in a test.
 
 ### `command`
 

@@ -26,8 +26,8 @@ class AssistantWrites {
   /**
    * What a log row points at: {@code list:<id>}, {@code item:<id>}, {@code child:<id>}, {@code
    * goal:<id>}, {@code habit:<id>}, {@code month:<YYYY-MM>}, {@code illness:<id>}, {@code
-   * illness_event:<id>}, {@code import_undo:<importId>}; an Assistant import's row is {@code
-   * import:<importId>} ({@link #logImport}).
+   * illness_event:<id>}, {@code document:<id>}, {@code import_undo:<importId>}; an Assistant
+   * import's row is {@code import:<importId>} ({@link #logImport}).
    */
   record Target(String kind, String id) {
 
@@ -63,6 +63,11 @@ class AssistantWrites {
 
     static Target illnessEvent(UUID id) {
       return new Target("illness_event", id.toString());
+    }
+
+    /** A Document an Assistant uploaded outside an import (#180). */
+    static Target document(UUID id) {
+      return new Target("document", id.toString());
     }
 
     /** The undo of an Assistant import: a row of its own, apart from the import's. */
@@ -110,7 +115,24 @@ class AssistantWrites {
       String tool,
       Function<Map<String, Integer>, String> summarize,
       String url) {
-    ImportKey key = new ImportKey(memberId, CallingAssistant.current().code(), importId);
+    logImport(
+        new ImportKey(memberId, CallingAssistant.current().code(), importId),
+        records,
+        tool,
+        summarize,
+        url);
+  }
+
+  /**
+   * {@link #logImport(UUID, String, List, String, Function, String)} for an import named in full:
+   * outside an {@code /mcp} call (an upload URL's PUT, which has no calling Assistant).
+   */
+  void logImport(
+      ImportKey key,
+      List<ImportedRecord> records,
+      String tool,
+      Function<Map<String, Integer>, String> summarize,
+      String url) {
     imports.record(key, records);
     actions.logImport(key, tool, summarize.apply(imports.counts(key)), url);
   }
@@ -125,6 +147,15 @@ class AssistantWrites {
 
   /** Logs what the tool changed: its Russian summary, what it points at and the app screen. */
   void log(UUID memberId, String tool, String summary, Target target, String url) {
-    actions.log(memberId, CallingAssistant.current().code(), tool, summary, target.toString(), url);
+    log(memberId, CallingAssistant.current().code(), tool, summary, target, url);
+  }
+
+  /**
+   * {@link #log(UUID, String, String, Target, String)} by an Assistant's code, outside an {@code
+   * /mcp} call.
+   */
+  void log(
+      UUID memberId, String assistant, String tool, String summary, Target target, String url) {
+    actions.log(memberId, assistant, tool, summary, target.toString(), url);
   }
 }

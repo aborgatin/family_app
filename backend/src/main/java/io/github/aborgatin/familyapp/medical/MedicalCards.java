@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 
@@ -46,6 +47,18 @@ public interface MedicalCards {
    */
   List<RecordState> records(UUID viewer, Collection<UUID> ids);
 
+  /** The tables of a Medical card's records, as the sync names them ({@link #code}). */
+  enum RecordTable {
+    ILLNESS,
+    ILLNESS_EVENT,
+    DOCUMENT;
+
+    /** The sync's table name: {@code illness}, {@code illness_event}, {@code document}. */
+    public String code() {
+      return name().toLowerCase(Locale.ROOT);
+    }
+  }
+
   /**
    * A record's {@code table} ({@code illness}, {@code illness_event}, {@code document}), Version
    * and whether it is deleted; its card ({@code childId} {@code null} on the viewer's own); what it
@@ -55,7 +68,7 @@ public interface MedicalCards {
    */
   record RecordState(
       UUID id,
-      String table,
+      RecordTable table,
       long version,
       boolean deleted,
       @Nullable UUID childId,

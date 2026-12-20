@@ -126,7 +126,7 @@ class MedicalWrites {
           Summaries.illnessCreated(condition, name, childName(childId)),
           Target.illness(id),
           url,
-          List.of(imported(kind, id)));
+          List.of(new Imported(kind, id)));
     }
     Map<String, Object> illness = new LinkedHashMap<>();
     illness.put("id", id.toString());
@@ -337,15 +337,15 @@ class MedicalWrites {
       writes.importedAgain(
           placed.call().memberId(),
           placed.call().importId(),
-          versioned(placed.call(), List.of(imported(MedicalRecordKind.DOCUMENT, documentId))));
+          versioned(placed.call(), List.of(new Imported(MedicalRecordKind.DOCUMENT, documentId))));
     }
     String url = urls.illness(placed.childId(), placed.illnessId());
     if (!placed.call().dryRun()) {
-      List<ImportedRecord> records = new ArrayList<>();
+      List<Imported> records = new ArrayList<>();
       if (placed.isNew()) {
-        records.add(imported(MedicalRecordKind.ILLNESS, placed.illnessId()));
+        records.add(new Imported(MedicalRecordKind.ILLNESS, placed.illnessId()));
       }
-      records.add(imported(kind, eventId));
+      records.add(new Imported(kind, eventId));
       log(placed.call(), tool, summary, Target.illnessEvent(eventId), url, records);
     }
     Map<String, Object> illness = new LinkedHashMap<>();
@@ -375,12 +375,7 @@ class MedicalWrites {
 
   /** One log row for a write, or the import's row, updated, for a write of an import. */
   private void log(
-      Call call,
-      String tool,
-      String summary,
-      Target target,
-      String url,
-      List<ImportedRecord> records) {
+      Call call, String tool, String summary, Target target, String url, List<Imported> records) {
     if (call.importId() == null) {
       writes.log(call.memberId(), tool, summary, target, url);
     } else {
@@ -395,26 +390,22 @@ class MedicalWrites {
   }
 
   /** The records with their Versions as this call's push left them. */
-  private List<ImportedRecord> versioned(Call call, List<ImportedRecord> records) {
+  private List<ImportedRecord> versioned(Call call, List<Imported> records) {
     Map<UUID, Long> versions = new HashMap<>();
     cards
-        .records(call.memberId(), records.stream().map(ImportedRecord::id).toList())
+        .records(call.memberId(), records.stream().map(Imported::id).toList())
         .forEach(state -> versions.put(state.id(), state.version()));
     return records.stream()
         .map(
             record ->
-                new ImportedRecord(
-                    record.table(),
-                    record.id(),
-                    record.kind(),
-                    Objects.requireNonNull(versions.get(record.id()))))
+                record
+                    .kind()
+                    .imported(record.id(), Objects.requireNonNull(versions.get(record.id()))))
         .toList();
   }
 
-  /** A record of an import, its Version to be read once it is written. */
-  private static ImportedRecord imported(MedicalRecordKind kind, UUID id) {
-    return new ImportedRecord(kind.table(), id, kind.code(), 0);
-  }
+  /** A record a write of an import made, before its Version is read ({@link #versioned}). */
+  private record Imported(MedicalRecordKind kind, UUID id) {}
 
   private static Map<String, Object> answer(
       Call call, Map<String, Object> illness, @Nullable Map<String, Object> event, String url) {

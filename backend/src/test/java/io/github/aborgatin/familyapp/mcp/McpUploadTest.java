@@ -6,6 +6,7 @@ import static io.github.aborgatin.familyapp.mcp.McpMedicalWriteToolsTest.argumen
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
@@ -13,6 +14,7 @@ import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
+import io.github.aborgatin.familyapp.family.PasswordResets;
 import io.github.aborgatin.familyapp.medical.InMemoryFileStore;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.net.URI;
@@ -63,6 +65,8 @@ class McpUploadTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired TestClock clock;
   @Autowired InMemoryFileStore files;
+  @Autowired PasswordResets passwordResets;
+  @Autowired McpPruneSchedule prune;
   @LocalServerPort int port;
 
   Browser anna;
@@ -157,6 +161,57 @@ class McpUploadTest {
 
     assertThat(files.keys()).isEmpty();
     assertThat(put(url, PDF).statusCode()).as("still unused").isEqualTo(201);
+  }
+
+  @Test
+  void aDisconnectEndsThatAssistantsUploadUrlsAtOnce() throws Exception {
+    String claudes = uploadUrl(claude(), "Анализ.pdf", "application/pdf", PDF.length);
+    String chatGpts = uploadUrl(chatGpt(), "Анализ.pdf", "application/pdf", PDF.length);
+
+    anna.delete("/api/assistants/connections/CLAUDE").andExpect(status().isNoContent());
+
+    HttpResponse<String> ended = put(claudes, PDF);
+    assertThat(ended.statusCode()).isEqualTo(410);
+    assertThat(JsonPath.<String>read(ended.body(), "$.code")).isEqualTo("assistant_upload.gone");
+    assertThat(put(chatGpts, PDF).statusCode()).as("another Assistant's").isEqualTo(201);
+    assertThat(files.keys()).hasSize(1);
+  }
+
+  @Test
+  void aPasswordResetEndsEveryUploadUrlOfTheMember() throws Exception {
+    String claudes = uploadUrl(claude(), "Анализ.pdf", "application/pdf", PDF.length);
+    String chatGpts = uploadUrl(chatGpt(), "Анализ.pdf", "application/pdf", PDF.length);
+
+    String reset = passwordResets.createForEmail("anna@example.com").orElseThrow().url();
+    Browser phone = new Browser(mvc);
+    phone.openApp();
+    phone
+        .postJson(
+            "/api/password-resets/by-token/"
+                + reset.substring(reset.lastIndexOf('/') + 1)
+                + "/complete",
+            "{\"newPassword\":\"brand-new-secret\"}")
+        .andExpect(status().isOk());
+
+    assertThat(put(claudes, PDF).statusCode()).isEqualTo(410);
+    assertThat(put(chatGpts, PDF).statusCode()).isEqualTo(410);
+    assertThat(files.keys()).isEmpty();
+  }
+
+  @Test
+  void theDailyJobPrunesExpiredUploadUrls() throws Exception {
+    McpSyncClient claude = claude();
+    uploadUrl(claude, "Старый.pdf", "application/pdf", PDF.length);
+    put(uploadUrl(claude, "Загруженный.pdf", "application/pdf", PDF.length), PDF);
+    clock.set(clock.instant().plus(Duration.ofMinutes(5)));
+    String fresh = uploadUrl(claude, "Новый.pdf", "application/pdf", PDF.length);
+
+    clock.set(clock.instant().plus(Duration.ofMinutes(5)).plusSeconds(1));
+    prune.prune();
+
+    assertThat(jdbc.queryForList("SELECT file_name FROM assistant_upload", String.class))
+        .containsExactly("Новый.pdf");
+    assertThat(put(fresh, PDF).statusCode()).isEqualTo(201);
   }
 
   @Test
@@ -375,6 +430,13 @@ class McpUploadTest {
 
   McpSyncClient claude() throws Exception {
     McpSyncClient client = McpClients.claudeWritingMedicalOf(mvc, anna, port);
+    clients.add(client);
+    return client;
+  }
+
+  McpSyncClient chatGpt() throws Exception {
+    McpSyncClient client =
+        McpClients.writingMedicalOf(mvc, anna, port, "ChatGPT", AssistantConnectionsTest.CHATGPT);
     clients.add(client);
     return client;
   }

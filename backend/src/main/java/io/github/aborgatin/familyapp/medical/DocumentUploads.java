@@ -9,7 +9,7 @@ import org.springframework.lang.Nullable;
  * Adding a Document to a Medical card from another module (an Assistant's upload, spec #167 "Upload
  * in two steps"; ticket #180): the app's own upload, with the same checks and the same storage
  * (encrypted, in the file store), for a file whose bytes arrived some other way than the web app's
- * form. The Document is on no Illness event; a sync upsert attaches it to one.
+ * form. The Document is on no Illness event; a sync upsert puts it on one.
  */
 public interface DocumentUploads {
 

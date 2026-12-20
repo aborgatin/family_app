@@ -525,20 +525,24 @@ class DocumentsTest {
     onCarrying.put("illnessEventId", carrying.toString());
     upload(anna, onCarrying, pdf()).andExpect(status().isCreated());
 
-    SyncRequests.push(anna, attach(id, annasEvent))
+    SyncRequests.push(anna, SyncRequests.upsert(DOCUMENT, id, "{\"illnessEventId\":null}"))
+        .andExpect(jsonPath("$.results[0].code").value("validation.failed"));
+    SyncRequests.push(anna, putOn(id, annasEvent))
         .andExpect(jsonPath("$.results[0].code").value("medical.not_found"));
-    SyncRequests.push(anna, attach(id, carrying))
+    SyncRequests.push(anna, putOn(id, carrying))
         .andExpect(jsonPath("$.results[0].code").value("document.event_has_document"));
-    pushApplied(boris, attach(id, event));
-    pushApplied(boris, attach(id, event));
-    SyncRequests.push(anna, attach(id, other))
+    pushApplied(boris, putOn(id, event));
+    pushApplied(boris, putOn(id, event));
+    SyncRequests.push(anna, putOn(id, other))
+        .andExpect(jsonPath("$.results[0].code").value("validation.failed"));
+    SyncRequests.push(anna, SyncRequests.upsert(DOCUMENT, id, "{\"illnessEventId\":null}"))
         .andExpect(jsonPath("$.results[0].code").value("validation.failed"));
 
     assertThat(SyncRequests.fields(anna, DOCUMENT, id))
         .containsEntry("illnessEventId", event.toString());
   }
 
-  static String attach(UUID document, UUID event) {
+  static String putOn(UUID document, UUID event) {
     return SyncRequests.upsert(DOCUMENT, document, "{\"illnessEventId\":\"%s\"}".formatted(event));
   }
 

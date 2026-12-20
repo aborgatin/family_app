@@ -5,12 +5,10 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.Members;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantImports;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.ImportedRecord;
 import io.github.aborgatin.familyapp.mcp.actions.ImportKey;
 import io.github.aborgatin.familyapp.mcp.oauth.AssistantsIssuer;
 import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
+import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
 import io.github.aborgatin.familyapp.medical.MedicalCards;
 import java.io.IOException;
@@ -48,10 +46,13 @@ import org.springframework.transaction.support.TransactionTemplate;
  * documentId}, for {@code add_note}.
  *
  * <p>The URL's secret is a random token in its path; only its SHA-256 is kept. The first PUT uses
- * it up, whatever comes of it: a used or expired URL is {@link #GONE} ({@code 410}).
+ * it up, whatever comes of it: a used or expired URL is {@link #GONE} ({@code 410}), and so is one
+ * whose Assistant was disconnected, or whose Member reset their password, before it was used
+ * ({@code oauth.ConnectionsEnd} deletes it). The module's daily job deletes expired ones ({@link
+ * #prune}).
  */
 @Component
-class AssistantUploads {
+public class AssistantUploads {
 
   /** How long an upload URL is valid. */
   static final Duration VALID_FOR = Duration.ofMinutes(10);
@@ -69,8 +70,7 @@ class AssistantUploads {
   private final Children children;
   private final MedicalCards cards;
   private final DocumentUploads documents;
-  private final AssistantActions actions;
-  private final AssistantImports imports;
+  private final AssistantWrites writes;
   private final AssistantsIssuer issuer;
   private final AppUrls urls;
   private final JdbcTemplate jdbc;
@@ -83,8 +83,7 @@ class AssistantUploads {
       Children children,
       MedicalCards cards,
       DocumentUploads documents,
-      AssistantActions actions,
-      AssistantImports imports,
+      AssistantWrites writes,
       AssistantsIssuer issuer,
       AppUrls urls,
       JdbcTemplate jdbc,
@@ -94,8 +93,7 @@ class AssistantUploads {
     this.children = children;
     this.cards = cards;
     this.documents = documents;
-    this.actions = actions;
-    this.imports = imports;
+    this.writes = writes;
     this.issuer = issuer;
     this.urls = urls;
     this.jdbc = jdbc;
@@ -161,6 +159,16 @@ class AssistantUploads {
     answer.put("maxSize", size);
     answer.put("importId", importId);
     return answer;
+  }
+
+  /**
+   * Deletes the upload URLs past their expiry by the app's clock, used or not; the module's daily
+   * job calls it.
+   */
+  @Transactional
+  public int prune() {
+    return jdbc.update(
+        "DELETE FROM assistant_upload WHERE expires_at <= ?", Timestamp.from(clock.instant()));
   }
 
   /** What {@code start_upload} bound an upload URL to. */
@@ -235,23 +243,19 @@ class AssistantUploads {
         uploaded.id(),
         hash(token));
     if (started.importId() != null) {
-      ImportKey key = new ImportKey(started.memberId(), started.assistant(), started.importId());
-      imports.record(
-          key,
-          List.of(
-              new ImportedRecord(
-                  MedicalRecordKind.DOCUMENT.table(),
-                  uploaded.id(),
-                  MedicalRecordKind.DOCUMENT.code(),
-                  uploaded.version())));
-      actions.logImport(key, "start_upload", Summaries.imported(imports.counts(key)), url);
+      writes.logImport(
+          new ImportKey(started.memberId(), started.assistant(), started.importId()),
+          List.of(MedicalRecordKind.DOCUMENT.imported(uploaded.id(), uploaded.version())),
+          "start_upload",
+          Summaries::imported,
+          url);
     } else {
-      actions.log(
+      writes.log(
           started.memberId(),
           started.assistant(),
           "start_upload",
           Summaries.uploaded(title, childName(started.childId())),
-          "document:" + uploaded.id(),
+          Target.document(uploaded.id()),
           url);
     }
   }
