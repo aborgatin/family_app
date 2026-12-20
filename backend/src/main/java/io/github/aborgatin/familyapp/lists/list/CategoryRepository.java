@@ -19,6 +19,9 @@ interface CategoryRepository extends Repository<CategoryEntity, UUID> {
   /** The Category with this id, deleted or not, so an operation can tell "deleted" from "new". */
   Optional<CategoryEntity> findById(UUID id);
 
+  /** The List's Categories not deleted. */
+  List<CategoryEntity> findByListIdAndDeletedFalse(UUID listId);
+
   /** Every Category written after this Version, deleted ones included (the sync pull). */
   List<CategoryEntity> findByVersionGreaterThan(long version);
 
