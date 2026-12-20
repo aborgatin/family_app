@@ -218,7 +218,7 @@ How satisfied a Member is with one Life area in one calendar month, from 1 to 10
 _Avoid_: Score, grade, mark, value
 
 **Monthly review** — «Итоги месяца»:
-A Member's look back at one calendar month: their Area ratings for it, what changed in it, and three optional answers (what worked, what didn't, the focus for next month). Only the month just ended and the current month can be reviewed.
+A Member's look back at one calendar month: their Area ratings for it, what changed in it, and three optional answers (what worked, what didn't, the focus for next month). Only the month just ended and the current month can be reviewed. The archive «Итоги» lists the reviewed months, newest first; older ones open read-only there (not the archive of a Bought section).
 _Avoid_: Retro, reflection, report, check-in
 
 **Goal** — «Цель»:

@@ -1,4 +1,11 @@
-export { api, ApiError, asApiError, NETWORK_UNAVAILABLE, type FieldError } from './apiClient';
+export {
+  api,
+  ApiError,
+  asApiError,
+  NETWORK_UNAVAILABLE,
+  throwIfTooLong,
+  type FieldError,
+} from './apiClient';
 export {
   errorMessage,
   errorMessageKey,

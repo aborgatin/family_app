@@ -221,6 +221,20 @@ class MonthlyReviewsSyncTest {
         .containsEntry("focus", "Сон");
   }
 
+  @Test
+  void restoringADeletedReviewOfAMonthAnsweredUnderAnotherIdIsIgnored() throws Exception {
+    UUID first = UUID.randomUUID();
+    UUID second = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, review(first, "2026-12", "\"worked\":\"Бегала\""));
+    SyncRequests.pushApplied(anna, SyncRequests.delete(REVIEW, first));
+    SyncRequests.pushApplied(anna, review(second, "2026-12", "\"worked\":\"Плавала\""));
+
+    SyncRequests.push(anna, SyncRequests.upsert(REVIEW, first, "{\"focus\":\"Сон\"}"))
+        .andExpect(jsonPath("$.results[0].status").value("ignored"));
+
+    assertThat(SyncRequests.fields(anna, REVIEW, second)).containsEntry("worked", "Плавала");
+  }
+
   /** Anna's review of {@code month} with these answers ({@code "worked":"…"}, comma-separated). */
   static String review(UUID id, String month, String answers) {
     return SyncRequests.upsert(REVIEW, id, "{\"month\":\"" + month + "\"," + answers + "}");

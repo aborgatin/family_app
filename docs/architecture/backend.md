@@ -834,7 +834,8 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals â†
   unique index on (`member_id`, `month`) among live rows backs it; a second id for a month that
   has a live review is `ignored`). An upsert of an unknown id creates the pusher's review (`month`
   `YYYY-MM` required); of a known one sets the answers it carries (Last write wins per field; the
-  month never changes), restoring a deleted one with only those answers (not delete-wins). Each
+  month never changes), restoring a deleted one with only those answers (not delete-wins; `ignored` when the month
+  has a live review under another id). Each
   answer, `worked`, `didnt` and `focus`, is optional, trimmed (blank is none) and at most 2000
   code points (`too_long`). The month, also for a change or a delete, is the current or the
   previous one with a day's leeway (`ReviewableMonth`, shared with `AreaRatingService`), else

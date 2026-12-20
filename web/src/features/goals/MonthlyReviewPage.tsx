@@ -19,7 +19,7 @@ import {
   type ReportFailure,
 } from '@/shared/ui';
 import { GOALS_PATH } from './goalsPaths';
-import { isRatable } from './reviewMonth';
+import { isReviewable } from './reviewMonth';
 import { reviewSummary } from './reviewSummary';
 import { useAreaRatings, valueOf } from './useAreaRatings';
 import { useCheckIns } from './useCheckIns';
@@ -78,7 +78,7 @@ function RatingsSection({ month }: { month: string }) {
   const { load: ratings, rate } = useAreaRatings();
   const failures = useRowFailures();
   const options = useRatingOptions();
-  const ratable = isRatable(month, new Date());
+  const ratable = isReviewable(month, new Date());
 
   const loaded = areas.status === 'ready' && ratings.status === 'ready';
   const lifeAreas = areas.status === 'ready' ? areas.value : [];
@@ -211,14 +211,7 @@ function SummarySection({ month }: { month: string }) {
           value={
             change === null
               ? String(value)
-              : t(
-                  change > 0
-                    ? 'goals.review.up'
-                    : change < 0
-                      ? 'goals.review.down'
-                      : 'goals.review.same',
-                  { value, change: Math.abs(change) },
-                )
+              : t(changeKey(change), { value, change: Math.abs(change) })
           }
         />
       ))}
@@ -235,6 +228,12 @@ function SummarySection({ month }: { month: string }) {
   );
 }
 
+/** The text of a rating's change: «7 ↑2», «4 ↓1», «6 =». */
+function changeKey(change: number) {
+  if (change > 0) return 'goals.review.up';
+  return change < 0 ? 'goals.review.down' : 'goals.review.same';
+}
+
 /**
  * «Что получилось», «Что не получилось» and «Фокус на следующий месяц»: a `TextAreaRow` each, saved
  * on its own when left; read-only in a month other than the current and the previous one, where an
@@ -244,7 +243,7 @@ function AnswersSections({ month }: { month: string }) {
   const { load, answer } = useMonthlyReviews();
   const review =
     load.status === 'ready' ? load.value.find((found) => found.month === month) : undefined;
-  const editable = isRatable(month, new Date());
+  const editable = isReviewable(month, new Date());
   return REVIEW_ANSWERS.flatMap((field) => {
     const saved = review?.[field] ?? '';
     if (!editable && saved === '') return [];

@@ -1171,7 +1171,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   deletes it. `valueOf(ratings, area,
   month)` reads one. Months are `YYYY-MM` strings (`@/shared/dates`: `isMonth`, `monthOf`,
   `previousMonth`, `monthName` «ноябрь», `monthAndYear` «ноябрь 2026»; `reviewMonth.ts`:
-  `isRatable` (the current or the previous month by the device's date) and
+  `isReviewable` (the current or the previous month by the device's date) and
   `defaultReviewMonth(today, ratedMonths)`: in days 1–7 the previous month if it has no rating,
   otherwise the current month; unit-tested).
 - **Wheel card** `WheelSection` on the hub: a `GroupedSection` «Колесо сфер» with the

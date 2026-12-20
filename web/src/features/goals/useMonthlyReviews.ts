@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useSession } from '@/features/auth';
-import { ApiError } from '@/shared/api';
+import { throwIfTooLong } from '@/shared/api';
 import { byId, nameBasedId, useSyncedRows } from '@/shared/sync';
 
 /** The three answers of a Monthly review, as the sync API names them. */
@@ -43,9 +43,7 @@ export function useMonthlyReviews() {
   const answer = useCallback(
     async (month: string, field: ReviewAnswer, text: string): Promise<string> => {
       const trimmed = text.trim();
-      if (Array.from(trimmed).length > MAX_ANSWER_LENGTH) {
-        throw new ApiError(400, 'validation.failed', { errors: [{ field, code: 'too_long' }] });
-      }
+      throwIfTooLong(field, trimmed, MAX_ANSWER_LENGTH);
       if (memberId === undefined) throw new Error('No Member logged in');
       await save(nameBasedId(memberId, month), {
         month,

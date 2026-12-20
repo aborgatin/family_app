@@ -42,9 +42,10 @@ class MonthlyReviewService implements SyncableTable {
    * id creates the pusher's review ({@code month} required, written {@code YYYY-MM}); one of a
    * month that already has a live review under another id is ignored. An upsert of a known one,
    * deleted or not, sets the answers it carries (Last write wins per field; the month stays),
-   * restoring a deleted review with only those answers. Each answer, {@code worked}, {@code didnt}
-   * and {@code focus}, is optional, trimmed, blank being none, and at most 2000 characters ({@code
-   * too_long}). A delete soft-deletes it. The month is the current or the previous one ({@code
+   * restoring a deleted review with only those answers, unless its month has a live review under
+   * another id (ignored). Each answer, {@code worked}, {@code didnt} and {@code focus}, is
+   * optional, trimmed, blank being none, and at most 2000 characters ({@code too_long}). A delete
+   * soft-deletes it. The month is the current or the previous one ({@code
    * area_rating.month_out_of_range}), also for a change or a delete. Any operation on another
    * Member's review is {@code goals.not_found}.
    */
@@ -68,7 +69,7 @@ class MonthlyReviewService implements SyncableTable {
     MonthlyReview.Answers answers = answers(operation, MonthlyReview.Answers.NONE, errors);
     errors.throwIfAny();
     ReviewableMonth.check(month, clock);
-    if (reviews.existsByMemberIdAndMonthAndDeletedFalse(operation.memberId(), month.toString())) {
+    if (liveReviewOf(operation, month)) {
       return Outcome.IGNORED;
     }
     MonthlyReview review =
@@ -84,6 +85,9 @@ class MonthlyReviewService implements SyncableTable {
     MonthlyReview.Answers answers = answers(operation, kept, errors);
     errors.throwIfAny();
     ReviewableMonth.check(review.month(), clock);
+    if (review.deleted() && liveReviewOf(operation, review.month())) {
+      return Outcome.IGNORED;
+    }
     review.answer(answers);
     reviews.saveAndFlush(review);
     return Outcome.APPLIED;
@@ -94,6 +98,11 @@ class MonthlyReviewService implements SyncableTable {
     review.markDeleted();
     reviews.saveAndFlush(review);
     return Outcome.APPLIED;
+  }
+
+  /** Whether the pusher already has a live review of the month. */
+  private boolean liveReviewOf(Operation operation, YearMonth month) {
+    return reviews.existsByMemberIdAndMonthAndDeletedFalse(operation.memberId(), month.toString());
   }
 
   /** The answers the operation carries, over the {@code kept} ones. */

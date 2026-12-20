@@ -1,7 +1,10 @@
 import { monthOf, previousMonth } from '@/shared/dates';
 
-/** Whether `month` can be rated on `today`: the current or the previous month (spec #151). */
-export function isRatable(month: string, today: Date): boolean {
+/**
+ * Whether `month` can be rated and answered on `today`: the current or the previous month (spec
+ * #151).
+ */
+export function isReviewable(month: string, today: Date): boolean {
   const current = monthOf(today);
   return month === current || month === previousMonth(current);
 }

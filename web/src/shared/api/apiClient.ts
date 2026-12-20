@@ -31,6 +31,16 @@ export class ApiError extends Error {
 }
 
 /**
+ * Refuses `text` over `max` code points before it is sent, with the `too_long` field error the
+ * server would answer (`validation.failed`), so the field shows «Слишком длинно» offline too.
+ */
+export function throwIfTooLong(field: string, text: string, max: number): void {
+  if (Array.from(text).length > max) {
+    throw new ApiError(400, 'validation.failed', { errors: [{ field, code: 'too_long' }] });
+  }
+}
+
+/**
  * Whatever a failed call threw, as an `ApiError`: the error itself when it is one, otherwise an
  * `unknown` error (status 0), which shows the generic message.
  */

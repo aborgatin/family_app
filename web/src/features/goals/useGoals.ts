@@ -117,8 +117,9 @@ export function newGoalId(): string {
  * The Member's Goals and every change to them: reads the local store and writes through the
  * Outbox (S4), so it works the same offline. Each write sends only what it changes (Last write
  * wins per field). The server sets `createdAt`, and clears `achievedOn` when a Goal leaves
- * ACHIEVED; until its copy arrives the local row has this device's. Deleting a Goal deletes its Goal list on the server; the local one goes
- * when the Goal's tombstone arrives (`DEPENDENT_TABLES`).
+ * ACHIEVED; until its copy arrives the local row has this device's. Deleting a Goal deletes its
+ * Goal list on the server; the local one goes when the Goal's tombstone arrives
+ * (`DEPENDENT_TABLES`).
  */
 export function useGoals() {
   const { load, save, remove: removeRow } = useSyncedRows<Goal>('goal', inOrder);
