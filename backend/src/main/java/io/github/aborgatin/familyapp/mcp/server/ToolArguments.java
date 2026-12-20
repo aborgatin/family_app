@@ -129,6 +129,17 @@ final class ToolArguments {
     return value;
   }
 
+  /**
+   * The text as sent, untrimmed and possibly empty; {@code required} when left out, {@code
+   * value_invalid} when it is not text ({@code null} included).
+   */
+  String requiredString(String name) {
+    if (!(raw(name) instanceof String value)) {
+      throw failed(field(name), has(name) ? FieldErrors.VALUE_INVALID : FieldErrors.REQUIRED);
+    }
+    return value;
+  }
+
   /** The enum constant by its name, case ignored; empty when the argument is left out. */
   <E extends Enum<E>> Optional<E> choice(String name, E[] values) {
     String text = text(name);

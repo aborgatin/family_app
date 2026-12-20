@@ -9,12 +9,10 @@ import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
 import io.github.aborgatin.familyapp.lists.Visibility;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
-import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
+import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
-import io.github.aborgatin.familyapp.sync.Writes;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -46,25 +44,22 @@ class ListWrites {
 
   private final Members members;
   private final Lists lists;
-  private final Writes writes;
+  private final AssistantWrites writes;
   private final SyncLock lock;
-  private final AssistantActions actions;
   private final ListReads reads;
   private final AppUrls urls;
 
   ListWrites(
       Members members,
       Lists lists,
-      Writes writes,
+      AssistantWrites writes,
       SyncLock lock,
-      AssistantActions actions,
       ListReads reads,
       AppUrls urls) {
     this.members = members;
     this.lists = lists;
     this.writes = writes;
     this.lock = lock;
-    this.actions = actions;
     this.reads = reads;
     this.urls = urls;
   }
@@ -88,7 +83,7 @@ class ListWrites {
     UUID memberId = members.current().id();
     lock.lock();
     Optional<SeenList> existing =
-        seen(memberId).stream()
+        reads.listsOf(memberId).stream()
             .filter(list -> list.kind() == kind && sameName(list.name(), name))
             .findFirst();
     if (existing.isPresent()) {
@@ -102,21 +97,18 @@ class ListWrites {
     if (childId != null) {
       fields.put("childId", childId.toString());
     }
-    CallingAssistant assistant = CallingAssistant.current();
-    List<Outcome> outcomes =
-        writes.push(memberId, assistant.name(), List.of(Write.upsert("list", listId, fields)));
+    List<Outcome> outcomes = writes.push(memberId, List.of(Write.upsert("list", listId, fields)));
     if (outcomes.get(0) == Outcome.IGNORED) {
       // The Child was deleted meanwhile, and their Child lists with them: delete wins.
       throw new ApiException(
           HttpStatus.NOT_FOUND, "list.child_not_found", Map.of("childId", String.valueOf(childId)));
     }
     SeenList created = visible(memberId, listId);
-    actions.log(
+    writes.log(
         memberId,
-        assistant.code(),
         "create_list",
-        "Создал список «%s»".formatted(created.name()),
-        "list:" + listId,
+        Summaries.created(created.name()),
+        Target.list(listId),
         urls.list(listId));
     return answer(created, false);
   }
@@ -144,6 +136,7 @@ class ListWrites {
 
     List<Write> toWrite = new ArrayList<>();
     List<Map<String, Object>> added = new ArrayList<>();
+    List<String> addedNames = new ArrayList<>();
     List<String> skipped = new ArrayList<>();
     List<String> unknownCategories = new ArrayList<>();
     for (ToolArguments item : items) {
@@ -176,16 +169,15 @@ class ListWrites {
       answer.put("name", name);
       answer.put("url", urls.item(listId, itemId));
       added.add(answer);
+      addedNames.add(name);
     }
     if (!toWrite.isEmpty()) {
-      CallingAssistant assistant = CallingAssistant.current();
-      writes.push(memberId, assistant.name(), toWrite);
-      actions.log(
+      writes.push(memberId, toWrite);
+      writes.log(
           memberId,
-          assistant.code(),
           "add_items",
-          Summaries.added(list.kind(), added, skipped.size(), list.name()),
-          "list:" + listId,
+          Summaries.added(list.kind(), addedNames, skipped.size(), list.name()),
+          Target.list(listId),
           urls.list(listId));
     }
     Map<String, Object> answer = new LinkedHashMap<>();
@@ -220,14 +212,14 @@ class ListWrites {
       }
     }
     if (!fields.isEmpty()) {
-      CallingAssistant assistant = CallingAssistant.current();
-      writes.push(memberId, assistant.name(), List.of(Write.upsert("item", itemId, fields)));
-      actions.log(
+      writes.push(memberId, List.of(Write.upsert("item", itemId, fields)));
+      // After the push, so a done that isn't a boolean was already rejected.
+      Boolean done = fields.get("done") instanceof Boolean value ? value : null;
+      writes.log(
           memberId,
-          assistant.code(),
           "update_item",
-          Summaries.updated(fields.get("done"), item.name(), list.name()),
-          "item:" + itemId,
+          Summaries.updated(done, item.name(), list.name()),
+          Target.item(itemId),
           urls.item(list.id(), itemId));
     }
     SeenItem updated =
@@ -238,20 +230,17 @@ class ListWrites {
     return Map.of("item", reads.item(updated, reads.memberNames()));
   }
 
-  /** The Lists the Member sees that an Assistant may write to: Goal lists left out for now. */
-  private List<SeenList> seen(UUID memberId) {
-    return lists.seenBy(memberId).stream().filter(list -> list.goalId() == null).toList();
-  }
-
   /** The List as the Member sees it; {@code list.not_found} as in the app otherwise. */
   private SeenList visible(UUID memberId, UUID listId) {
-    return seen(memberId).stream()
+    return reads.listsOf(memberId).stream()
         .filter(list -> list.id().equals(listId))
         .findFirst()
         .orElseThrow(
             () ->
                 new ApiException(
-                    HttpStatus.NOT_FOUND, "list.not_found", Map.of("listId", listId.toString())));
+                    HttpStatus.NOT_FOUND,
+                    ToolErrors.LIST_NOT_FOUND,
+                    Map.of("listId", listId.toString())));
   }
 
   private Map<String, Object> answer(SeenList list, boolean existing) {

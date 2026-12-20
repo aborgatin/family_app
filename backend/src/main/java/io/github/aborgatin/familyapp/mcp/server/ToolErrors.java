@@ -24,11 +24,14 @@ final class ToolErrors {
   /** {@code update_item} of an Item that is not there (spec #167 "Tools" Write). */
   static final String ITEM_NOT_FOUND = "item.not_found";
 
+  /** A List that is not there, or that the Member doesn't see: the app's own code. */
+  static final String LIST_NOT_FOUND = "list.not_found";
+
   private static final Map<String, String> MESSAGES =
       Map.of(
           ITEM_NOT_FOUND,
           "Такой задачи или товара нет: возможно, его удалили. Найдите его через search_items.",
-          "list.not_found",
+          LIST_NOT_FOUND,
           "Такого списка нет или он вам не виден. Возьмите id из list_lists.",
           MEDICAL_SCOPE_REQUIRED,
           "Доступ к медкартам не выдан. Попросите Взрослого отключить ассистента в Настройках и"

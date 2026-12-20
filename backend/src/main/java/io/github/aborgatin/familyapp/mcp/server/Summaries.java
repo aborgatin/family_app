@@ -2,7 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.lists.ListKind;
 import java.util.List;
-import java.util.Map;
+import org.springframework.lang.Nullable;
 
 /**
  * The Russian sentences of the Assistant actions log (spec #167 "UI and Copy": «Добавил 12 товаров
@@ -13,19 +13,23 @@ final class Summaries {
 
   private Summaries() {}
 
+  /** {@code create_list}. */
+  static String created(String listName) {
+    return "Создал список «%s»".formatted(listName);
+  }
+
   /** {@code add_items}: one Item by its name, several by their count; skipped ones counted. */
-  static String added(
-      ListKind kind, List<Map<String, Object>> added, int skipped, String listName) {
+  static String added(ListKind kind, List<String> names, int skipped, String listName) {
     String what =
-        added.size() == 1
-            ? "«%s»".formatted(added.get(0).get("name"))
-            : added.size() + " " + noun(kind, added.size());
+        names.size() == 1
+            ? "«%s»".formatted(names.get(0))
+            : names.size() + " " + noun(kind, names.size());
     String summary = "Добавил %s в «%s»".formatted(what, listName);
     return skipped == 0 ? summary : summary + ", %d пропустил".formatted(skipped);
   }
 
   /** {@code update_item}: marked Done, open again, or changed otherwise. */
-  static String updated(Object done, String itemName, String listName) {
+  static String updated(@Nullable Boolean done, String itemName, String listName) {
     String verb =
         Boolean.TRUE.equals(done)
             ? "Отметил"

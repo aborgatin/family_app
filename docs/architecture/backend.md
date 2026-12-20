@@ -1043,7 +1043,7 @@ Assistant actions log. It has no public API; nothing depends on it.
     `@Transactional` method that takes the `SyncLock` before it reads (so a retry running at the
     same time sees the first call's write), makes one `sync.Writes.push` as the Member `via` the
     calling Assistant, and, when it wrote something, one `AssistantActions.log` row in the same
-    transaction. A rejection is the app's own code and params, and rolls the whole call back, so a
+    transaction; `AssistantWrites` does both for every tool (`push`, `log` with a `Target`). A rejection is the app's own code and params, and rolls the whole call back, so a
     failed call writes and logs nothing. New ids are random UUIDs. There is no delete.
     - `create_list(kind, name, visibility?, childId?)`: a List the Member sees (Goal lists left
       out) of that kind and name, ignoring case, is answered with `existing: true` and nothing is

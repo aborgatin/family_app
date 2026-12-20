@@ -84,7 +84,7 @@ public class AssistantActions {
 
   /** Whether the Member's log has a row (Settings shows «Действия ассистентов» then). */
   @Transactional(readOnly = true)
-  public boolean any(UUID memberId) {
+  public boolean hasRows(UUID memberId) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
             "SELECT EXISTS (SELECT 1 FROM assistant_action WHERE member_id = ?)",

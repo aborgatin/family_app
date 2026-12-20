@@ -49,7 +49,7 @@ class ConnectionsController {
   @GetMapping("/api/assistants")
   Overview assistants() {
     UUID memberId = members.current().id();
-    return new Overview(issuer.resource(), connections.of(memberId), actions.any(memberId));
+    return new Overview(issuer.resource(), connections.of(memberId), actions.hasRows(memberId));
   }
 
   /** «Отключить»: the Assistant loses access at once on all the Member's devices. */

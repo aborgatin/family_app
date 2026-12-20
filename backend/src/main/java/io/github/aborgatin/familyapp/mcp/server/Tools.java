@@ -38,6 +38,10 @@ class Tools {
           "description",
           "Only lists of this kind.");
 
+  private static final Map<String, Object> UUID_TEXT = Map.of("type", "string", "format", "uuid");
+  private static final Map<String, Object> NULLABLE_TEXT =
+      Map.of("type", List.of("string", "null"));
+
   /** Wraps the transport Spring AI made for {@code /mcp}; the server is built on this one. */
   @Bean
   @Primary
@@ -130,10 +134,6 @@ class Tools {
                     List.of("text"))),
             lists::searchItems));
   }
-
-  private static final Map<String, Object> UUID_TEXT = Map.of("type", "string", "format", "uuid");
-  private static final Map<String, Object> NULLABLE_TEXT =
-      Map.of("type", List.of("string", "null"));
 
   @Bean
   List<SyncToolSpecification> writeTools(ListWrites lists, ChildFieldWrite childField) {
@@ -240,7 +240,7 @@ class Tools {
                         "value",
                         Map.of("type", "string")),
                     List.of("childId", "fieldId", "value"))),
-            childField::answer));
+            childField::setChildField));
   }
 
   /** An object schema with these optional properties. */

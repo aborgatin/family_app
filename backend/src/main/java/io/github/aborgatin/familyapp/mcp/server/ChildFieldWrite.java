@@ -1,15 +1,12 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
-import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.ChildOverview;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.Members;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
-import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
+import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
-import io.github.aborgatin.familyapp.sync.Writes;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,44 +27,24 @@ class ChildFieldWrite {
 
   private final Members members;
   private final Children children;
-  private final Writes writes;
+  private final AssistantWrites writes;
   private final SyncLock lock;
-  private final AssistantActions actions;
   private final AppUrls urls;
 
   ChildFieldWrite(
-      Members members,
-      Children children,
-      Writes writes,
-      SyncLock lock,
-      AssistantActions actions,
-      AppUrls urls) {
+      Members members, Children children, AssistantWrites writes, SyncLock lock, AppUrls urls) {
     this.members = members;
     this.children = children;
     this.writes = writes;
     this.lock = lock;
-    this.actions = actions;
     this.urls = urls;
   }
 
   @Transactional
-  Map<String, Object> answer(ToolArguments arguments) {
+  Map<String, Object> setChildField(ToolArguments arguments) {
     UUID childId = arguments.requiredUuid("childId");
     UUID fieldId = arguments.requiredUuid("fieldId");
-    if (!(arguments.raw("value") instanceof String raw)) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST,
-          "validation.failed",
-          Map.of(
-              "errors",
-              List.of(
-                  Map.of(
-                      "field",
-                      "value",
-                      "code",
-                      arguments.has("value") ? FieldErrors.VALUE_INVALID : FieldErrors.REQUIRED))));
-    }
-    String value = raw.trim();
+    String value = arguments.requiredString("value").trim();
     UUID memberId = members.current().id();
     lock.lock();
     ChildOverview child = child(childId);
@@ -81,10 +58,8 @@ class ChildFieldWrite {
     }
     boolean unchanged = value.equals(latest);
     if (!unchanged) {
-      CallingAssistant assistant = CallingAssistant.current();
       writes.push(
           memberId,
-          assistant.name(),
           List.of(
               Write.upsert(
                   "child_field_value",
@@ -97,12 +72,11 @@ class ChildFieldWrite {
                       "value",
                       value))));
       latest = latest(child(childId), fieldId);
-      actions.log(
+      writes.log(
           memberId,
-          assistant.code(),
           "set_child_field",
           Summaries.childField(fieldName, latest, child.name()),
-          "child:" + childId,
+          Target.child(childId),
           urls.child(childId));
     }
     Map<String, Object> answer = new LinkedHashMap<>();

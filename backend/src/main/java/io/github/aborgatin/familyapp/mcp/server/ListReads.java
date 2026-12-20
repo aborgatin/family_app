@@ -68,11 +68,15 @@ class ListReads {
     UUID memberId = members.current().id();
     return Map.of(
         "lists",
-        lists.seenBy(memberId).stream()
-            .filter(list -> list.goalId() == null)
+        listsOf(memberId).stream()
             .filter(list -> kind.isEmpty() || kind.get() == list.kind())
             .map(this::list)
             .toList());
+  }
+
+  /** The Lists the Member sees, as an Assistant sees them: Goal lists left out for now. */
+  List<SeenList> listsOf(UUID memberId) {
+    return lists.seenBy(memberId).stream().filter(list -> list.goalId() == null).toList();
   }
 
   /**
