@@ -121,7 +121,7 @@ public class AssistantUploads {
     String importId = arguments.importId("importId");
     UUID memberId = members.current().id();
     cards.history(memberId, childId); // the card is one the Member sees
-    if (!DocumentUploads.PDF_JPEG_PNG.contains(mimeType)) {
+    if (!DocumentUploads.ASSISTANT_TYPES.contains(mimeType)) {
       throw new ApiException(
           HttpStatus.UNSUPPORTED_MEDIA_TYPE,
           "document.unsupported_type",
@@ -204,8 +204,7 @@ public class AssistantUploads {
             id,
             title,
             InstallationTime.now(clock).toLocalDate(),
-            file,
-            DocumentUploads.PDF_JPEG_PNG);
+            file);
     String url = urls.document(started.childId(), id);
     transaction.executeWithoutResult(status -> logged(token, started, uploaded, title, url));
     return new Stored(id, title, url);

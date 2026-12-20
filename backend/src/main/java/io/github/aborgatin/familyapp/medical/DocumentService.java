@@ -109,13 +109,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
 
   @Override
   public Uploaded upload(
-      UUID uploader,
-      @Nullable UUID childId,
-      UUID id,
-      String title,
-      LocalDate date,
-      byte[] file,
-      Set<String> accepted) {
+      UUID uploader, @Nullable UUID childId, UUID id, String title, LocalDate date, byte[] file) {
     Document document =
         upload(
             uploader,
@@ -140,7 +134,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
                   }
                 }),
             Arrays.stream(DocumentType.values())
-                .filter(type -> accepted.contains(type.contentType()))
+                .filter(type -> ASSISTANT_TYPES.contains(type.contentType()))
                 .collect(Collectors.toSet()));
     return new Uploaded(document.id(), document.version());
   }

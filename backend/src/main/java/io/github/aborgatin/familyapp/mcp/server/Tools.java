@@ -499,7 +499,7 @@ class Tools {
                                 "type",
                                 "string",
                                 "enum",
-                                List.copyOf(new TreeSet<>(DocumentUploads.PDF_JPEG_PNG))),
+                                List.copyOf(new TreeSet<>(DocumentUploads.ASSISTANT_TYPES))),
                             "size",
                             Map.of(
                                 "type",

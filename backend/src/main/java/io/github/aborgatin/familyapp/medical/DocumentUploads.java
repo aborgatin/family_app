@@ -13,24 +13,21 @@ import org.springframework.lang.Nullable;
  */
 public interface DocumentUploads {
 
-  /** The content types of PDF, JPEG and PNG files: what an Assistant may upload. */
-  Set<String> PDF_JPEG_PNG = Set.of("application/pdf", "image/jpeg", "image/png");
+  /**
+   * The content types an Assistant may upload: PDF, JPEG and PNG (a HEIC photo has no content an
+   * Assistant can read back).
+   */
+  Set<String> ASSISTANT_TYPES = Set.of("application/pdf", "image/jpeg", "image/png");
 
   /**
    * Adds the file as the Document {@code id} on the uploader's own card ({@code childId} {@code
    * null}) or a Child's, titled and dated so. The type is told by the file's content; one not in
-   * {@code accepted} (content types) is {@code document.unsupported_type} (415), a file over the
-   * app's limit {@code document.too_large} (413), a card the uploader doesn't see {@code
+   * {@link #ASSISTANT_TYPES} is {@code document.unsupported_type} (415), a file over the app's
+   * limit {@code document.too_large} (413), a card the uploader doesn't see {@code
    * medical.not_found}. Answers the Document's id and Version.
    */
   Uploaded upload(
-      UUID uploader,
-      @Nullable UUID childId,
-      UUID id,
-      String title,
-      LocalDate date,
-      byte[] file,
-      Set<String> accepted);
+      UUID uploader, @Nullable UUID childId, UUID id, String title, LocalDate date, byte[] file);
 
   /** The largest file a Document may have, in bytes (20 MB). */
   long maxSize();

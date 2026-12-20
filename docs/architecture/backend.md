@@ -804,8 +804,8 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
   selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
 - `DocumentUploads` (#180), implemented by `DocumentService`: the app's own upload for a file whose
   bytes arrived another way (an Assistant's PUT): the same checks, storage and row, on the
-  uploader's own card or a Child's, on no Illness event, and only of the `accepted` content types
-  (`PDF_JPEG_PNG` for an Assistant: a HEIC is `document.unsupported_type`); answers the id and
+  uploader's own card or a Child's, on no Illness event, and only of `ASSISTANT_TYPES` (PDF, JPEG,
+  PNG: a HEIC is `document.unsupported_type`); answers the id and
   Version. `maxSize()` is the multipart limit (20 MB). A sync upsert then puts the Document on an
   event once (`illnessEventId`, sync.md, Push).
 - `MedicalCards` (#178), the public read for an Assistant (`mcp`), implemented by
