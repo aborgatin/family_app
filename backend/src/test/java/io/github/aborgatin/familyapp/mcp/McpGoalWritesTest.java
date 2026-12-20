@@ -143,7 +143,7 @@ class McpGoalWritesTest {
             Map.of("habitId", JOGGING.toString(), "day", "2026-12-22"));
     assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("check_in.day_out_of_range");
     assertThat(JsonPath.<String>read(refused, "$.message"))
-        .isEqualTo("Отметить привычку можно только за прошедший день или сегодня.");
+        .isEqualTo("Отметить привычку можно не позже завтрашнего дня.");
     assertThat(SyncRequests.changes(anna, "check_in")).isEmpty();
     assertThat(summaries(anna)).isEmpty();
   }
