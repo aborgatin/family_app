@@ -57,7 +57,8 @@ final class ScopedTransport implements McpStatelessServerTransport {
       if (McpSchema.METHOD_TOOLS_CALL.equals(request.method())) {
         Optional<String> missing = ToolScopes.missingFor(toolName(request.params()));
         if (missing.isPresent()) {
-          return refused(request, ToolErrors.MEDICAL_SCOPE_REQUIRED, Map.of("scope", missing.get()));
+          return refused(
+              request, ToolErrors.MEDICAL_SCOPE_REQUIRED, Map.of("scope", missing.get()));
         }
         Optional<Duration> wait = limits.call(members.current().id());
         if (wait.isPresent()) {
