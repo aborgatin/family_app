@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,11 +12,14 @@ vi.mock('@/shared/browser', () => ({ leavePage: vi.fn(), postPage: vi.fn() }));
 
 const CONSENT = '/oauth/consent?scope=family%20offline_access&client_id=client-1&state=st-1';
 
-function client(answer: { assistant: string; loopback: boolean }) {
+const MEDICAL_CONSENT =
+  '/oauth/consent?scope=family%20medical%20offline_access&client_id=client-1&state=st-1';
+
+function client(answer: { assistant: string; loopback: boolean; otherMembers?: string[] }) {
   server.use(
     http.get('/api/assistants/clients/:clientId', ({ params }) =>
       params.clientId === 'client-1'
-        ? HttpResponse.json(answer)
+        ? HttpResponse.json({ otherMembers: [], ...answer })
         : HttpResponse.json({ code: 'assistant_client.not_found', params: {} }, { status: 404 }),
     ),
   );
@@ -90,6 +93,68 @@ describe('Connecting an Assistant', () => {
       client_id: 'client-1',
       state: 'st-1',
       scope: ['family', 'offline_access'],
+    });
+  });
+
+  it('has no «Медкарты» group when the Assistant doesn’t ask for Medical cards', async () => {
+    client({ assistant: 'CLAUDE', loopback: false, otherMembers: ['Борис'] });
+
+    renderApp(CONSENT);
+
+    expect(await screen.findByRole('heading', { name: 'Подключить Claude?' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Чтение' })).not.toBeInTheDocument();
+  });
+
+  it('asks about Medical cards with «Чтение» off, naming the other Member', async () => {
+    client({ assistant: 'CLAUDE', loopback: false, otherMembers: ['Борис'] });
+
+    renderApp(MEDICAL_CONSENT);
+
+    const group = await screen.findByRole('region', { name: 'Медкарты' });
+    expect(within(group).getByRole('switch', { name: 'Чтение' })).not.toBeChecked();
+    expect(
+      screen.getByText(
+        'Ваша медкарта и медкарты детей, с документами. Медкарту Борис Claude не увидит.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves the other Member’s sentence out when there is none', async () => {
+    client({ assistant: 'CHATGPT', loopback: false });
+
+    renderApp(MEDICAL_CONSENT);
+
+    expect(
+      await screen.findByText('Ваша медкарта и медкарты детей, с документами.', { exact: true }),
+    ).toBeInTheDocument();
+  });
+
+  it('«Разрешить» with «Чтение» off leaves Medical cards out', async () => {
+    client({ assistant: 'CLAUDE', loopback: false, otherMembers: ['Борис'] });
+    const user = userEvent.setup();
+
+    renderApp(MEDICAL_CONSENT);
+    await user.click(await screen.findByRole('button', { name: 'Разрешить' }));
+
+    expect(postPage).toHaveBeenCalledWith('/oauth2/authorize', {
+      client_id: 'client-1',
+      state: 'st-1',
+      scope: ['family', 'offline_access'],
+    });
+  });
+
+  it('«Разрешить» with «Чтение» on lets the Assistant read Medical cards', async () => {
+    client({ assistant: 'CLAUDE', loopback: false, otherMembers: ['Борис'] });
+    const user = userEvent.setup();
+
+    renderApp(MEDICAL_CONSENT);
+    await user.click(await screen.findByRole('switch', { name: 'Чтение' }));
+    await user.click(screen.getByRole('button', { name: 'Разрешить' }));
+
+    expect(postPage).toHaveBeenCalledWith('/oauth2/authorize', {
+      client_id: 'client-1',
+      state: 'st-1',
+      scope: ['family', 'medical', 'offline_access'],
     });
   });
 

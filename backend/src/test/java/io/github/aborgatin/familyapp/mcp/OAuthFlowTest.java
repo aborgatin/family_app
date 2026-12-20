@@ -171,6 +171,20 @@ class OAuthFlowTest {
   }
 
   @Test
+  void otherScopesThanLastTimeAskForConsentAgain() throws Exception {
+    Attempt claude = Attempt.of(Assistants.register(mvc, "claudeai", CLAUDE_AI), CLAUDE_AI);
+    Browser anna = loggedInAnna();
+    Assistants.connect(mvc, anna, claude);
+
+    String again =
+        redirect(anna.get(claude.asking("family medical offline_access").authorizeUrl("more")));
+
+    assertThat(again).contains("/oauth/consent?");
+    assertThat(query(again).get("scope").get(0).split(" "))
+        .containsExactlyInAnyOrder("family", "medical", "offline_access");
+  }
+
+  @Test
   void aRefreshTokenRotatesOnEveryUseAndAUsedOneIsInvalidGrant() throws Exception {
     Attempt claude = Attempt.of(Assistants.register(mvc, "claudeai", CLAUDE_AI), CLAUDE_AI);
     Tokens first = Assistants.connect(mvc, loggedInAnna(), claude);

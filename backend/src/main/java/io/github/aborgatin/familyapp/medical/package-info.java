@@ -3,8 +3,9 @@
  * illness}), Illness events ({@code illness_event}) and Documents ({@code document}), as syncable
  * tables, and the Medicines ({@code medicine}). Everything reaches clients through the sync push
  * and pull, except a Document's file: uploaded and downloaded through {@code /api/documents}, kept
- * encrypted in a file store. Its one public type is the {@link
- * io.github.aborgatin.familyapp.medical.MedicineDoseLogged} event (the dose Notification). Who sees
+ * encrypted in a file store. Its public API is the {@link
+ * io.github.aborgatin.familyapp.medical.MedicineDoseLogged} event (the dose Notification) and the
+ * read {@link io.github.aborgatin.familyapp.medical.MedicalCards} (an Assistant's). Who sees
  * a card's rows is decided in one place, {@link io.github.aborgatin.familyapp.medical.Person}.
  * Dependencies: {@code medical → sync}, {@code medical → family} ({@code Children}, {@code
  * ChildDeleted}, {@code Members}, {@code FamilyLock}), {@code medical → error}.

@@ -3,20 +3,31 @@ import { api } from '@/shared/api';
 /** An Assistant's code as the server sends it (GLOSSARY "Assistant"). */
 export type Assistant = 'CLAUDE' | 'CHATGPT' | 'INSPECTOR';
 
-/** The client asking for a connection: its Assistant, and whether it runs on this computer. */
+/**
+ * The client asking for a connection: its Assistant, whether it runs on this computer, and the
+ * other Members by name, whose Medical cards it won't see.
+ */
 export interface ConsentClient {
   assistant: Assistant;
   loopback: boolean;
+  otherMembers: string[];
 }
+
+/** A Medical permission of a connection: `read` with the `medical` scope (ticket #178). */
+export type MedicalPermission = 'read';
 
 export function fetchConsentClient(clientId: string): Promise<ConsentClient> {
   return api.get<ConsentClient>(`/api/assistants/clients/${encodeURIComponent(clientId)}`);
 }
 
-/** A connected Assistant and its last call to `/mcp` (`null` before its first). */
+/**
+ * A connected Assistant, its last call to `/mcp` (`null` before its first), and its Medical
+ * permissions over all its authorizations.
+ */
 export interface Connection {
   assistant: Assistant;
   lastCall: string | null;
+  medical: MedicalPermission[];
 }
 
 /**

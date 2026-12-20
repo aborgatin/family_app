@@ -28,8 +28,18 @@ final class ToolErrors {
   /** A List that is not there, or that the Member doesn't see: the app's own code. */
   static final String LIST_NOT_FOUND = "list.not_found";
 
+  /** A Document's PDF that PDFBox can't open: broken, or locked with a password. */
+  static final String DOCUMENT_UNREADABLE = "document.unreadable";
+
   private static final Map<String, String> MESSAGES =
       Map.of(
+          "medical.not_found",
+          "Такой медкарты или записи нет, или она вам не видна: медкарта другого Взрослого"
+              + " недоступна. person — \"me\" или id ребёнка из get_family.",
+          "document.file_missing",
+          "Файл документа недоступен в хранилище. Его можно загрузить заново в приложении.",
+          DOCUMENT_UNREADABLE,
+          "PDF не открывается: он повреждён или защищён паролем. Откройте его в приложении.",
           ITEM_NOT_FOUND,
           "Такой задачи или товара нет: возможно, его удалили. Найдите его через search_items.",
           LIST_NOT_FOUND,

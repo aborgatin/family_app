@@ -207,11 +207,15 @@ meanwhile a `StatusScreen` shows «Загрузка…», or the failure with «
 
 **Consent screen** (`features/assistants/ConsentPage`, spec #167 "UI and Copy"). The OAuth server
 redirects here with `client_id`, `scope` and `state`. The screen asks
-`GET /api/assistants/clients/{clientId}` for the client's Assistant and whether it is loopback,
-then shows «Подключить <Assistant>?», «Вы вошли как <name> · запрос от claude.ai» (chatgpt.com;
-for loopback «…запрос от программы на этом компьютере (Claude Code)» or «(Codex)»), the body, and
-«Разрешить» / «Отмена». Both post the form to `/oauth2/authorize` as a whole page (`postPage`):
-«Разрешить» with every requested scope, «Отмена» with none, which the OAuth server answers to the
+`GET /api/assistants/clients/{clientId}` for the client's Assistant, whether it is loopback and
+the other Members' names, then shows «Подключить <Assistant>?», «Вы вошли как <name> · запрос от
+claude.ai» (chatgpt.com; for loopback «…запрос от программы на этом компьютере (Claude Code)» or
+«(Codex)»), the body, and «Разрешить» / «Отмена». When the request's `scope` has `medical` (#178),
+a `GroupedSection` «Медкарты» follows the body with the `SwitchRow` «Чтение», off by default, and
+the footer «Ваша медкарта и медкарты детей, с документами. Медкарту <other Member> <Assistant> не
+увидит.» (the second sentence left out without another Member; the name as written, not
+declined). Both buttons post the form to `/oauth2/authorize` as a whole page (`postPage`):
+«Разрешить» with the requested scopes, `medical` only with «Чтение» on, «Отмена» with none, which the OAuth server answers to the
 Assistant as `access_denied`. Missing parameters or an unknown client: «Запрос на подключение не
 найден…», no buttons; no connection: the failure with «Повторить». It is a logged-in route, so a
 logged-out Member logs in and comes back to it.
@@ -864,8 +868,9 @@ that has not called yet shows no value, by design. The footer is «Добавь�
 (`assistants.settings.about`). Tapping an Assistant's row opens the `ActionSheet` «Отключить
 Claude?» / «Он сразу потеряет доступ. Подключить снова можно в самом Claude.» with the red
 «Отключить»: `DELETE /api/assistants/connections/{assistant}` (`disconnectAssistant`), the row
-spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. The Medical
-permissions line comes with a later ticket of #167. When the Member's Assistant actions log has a
+spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. An
+Assistant whose connection may read Medical cards (`medical` `["read"]`, #178) has the subtitle
+«Медкарты: чтение». When the Member's Assistant actions log has a
 row (`hasActions` of `GET /api/assistants`), the last row is «Действия ассистентов ›», opening
 `/settings/assistants/actions` (#174).
 

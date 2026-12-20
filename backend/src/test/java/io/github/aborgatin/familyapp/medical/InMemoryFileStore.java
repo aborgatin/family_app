@@ -13,9 +13,9 @@ import org.springframework.context.annotation.Primary;
  * stored ({@link #object}), loses an object as a provider could ({@link #lose}), and makes deletes
  * fail ({@link #failDeletes}), and looks around while an upload is being stored ({@link
  * #whilePutting}). Import {@link Config} and call {@link #reset} in {@code @BeforeEach}: the
- * context is shared.
+ * context is shared. Public for the {@code mcp} tests, whose Assistants read Documents.
  */
-final class InMemoryFileStore implements FileStore {
+public final class InMemoryFileStore implements FileStore {
 
   private final Map<String, byte[]> objects = new ConcurrentHashMap<>();
   private volatile boolean failingDeletes;
@@ -65,7 +65,7 @@ final class InMemoryFileStore implements FileStore {
     onPut = check;
   }
 
-  void reset() {
+  public void reset() {
     objects.clear();
     failingDeletes = false;
     onPut = () -> {};
@@ -73,7 +73,7 @@ final class InMemoryFileStore implements FileStore {
 
   /** Puts an {@code InMemoryFileStore} in the context, in place of the configured store. */
   @TestConfiguration(proxyBeanMethods = false)
-  static class Config {
+  public static class Config {
 
     @Bean
     @Primary

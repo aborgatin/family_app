@@ -9,6 +9,7 @@ import {
   logAssistantActions,
   noChildFields,
   noLists,
+  noOtherMembers,
   onlyChildren,
   pushDevice,
   rejectPushes,
@@ -442,6 +443,22 @@ export default {
     {
       name: "consent-codex",
       path: "/oauth/consent?scope=family%20offline_access&client_id={codexClient}&state=s",
+    },
+    // «Медкарты» (#178) when the Assistant asks for `medical`: «Чтение» off, then on; and the
+    // footer without another Member.
+    {
+      name: "consent-medical",
+      path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={claudeClient}&state=s",
+    },
+    {
+      name: "consent-medical-on",
+      path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={claudeClient}&state=s",
+      steps: [{ click: "text=Чтение" }, { waitFor: 'role=switch[name="Чтение"][checked=true]' }],
+    },
+    {
+      name: "consent-medical-alone",
+      path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={chatGptClient}&state=s",
+      initScript: noOtherMembers,
     },
     {
       name: "consent-loading",
@@ -2092,6 +2109,21 @@ export default {
         connectAssistants(
           { client: "claudeai", called: 25 },
           { client: "Claude Code (family)", called: 3 * 60 },
+          { client: "ChatGPT", called: 26 * 60 },
+        ),
+        { waitFor: `${section("Ассистенты")} >> role=button[name=/ChatGPT/]` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    // «Медкарты: чтение» (#178) under an Assistant that may read Medical cards.
+    {
+      name: "settings-assistants-medical",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants(
+          { client: "claudeai", called: 25, medical: true },
           { client: "ChatGPT", called: 26 * 60 },
         ),
         { waitFor: `${section("Ассистенты")} >> role=button[name=/ChatGPT/]` },
