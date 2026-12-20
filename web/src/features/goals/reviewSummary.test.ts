@@ -9,12 +9,14 @@ const health = { id: 'a1', name: 'Здоровье' };
 const work = { id: 'a2', name: 'Работа' };
 const money = { id: 'a3', name: 'Деньги' };
 
-const run = { id: 'h1', name: 'Бег', createdOn: '2026-10-01' };
-const read = { id: 'h2', name: 'Чтение', createdOn: '2026-11-30' };
+const run = { id: 'h1', name: 'Бег', createdOn: '2026-10-01', stoppedPeriods: [] };
+const read = { id: 'h2', name: 'Чтение', createdOn: '2026-11-30', stoppedPeriods: [] };
+
+type StoppedPeriod = { from: string; to: string | null };
 
 type Rows = SummaryRows<
   { id: string; name: string },
-  { id: string; name: string; createdOn: string },
+  { id: string; name: string; createdOn: string; stoppedPeriods: readonly StoppedPeriod[] },
   { id: string; name: string; achievedOn: string | null }
 >;
 
@@ -91,6 +93,32 @@ describe('reviewSummary', () => {
     expect(summary.habits).toEqual([
       { habit: run, checkIns: 0 },
       { habit: read, checkIns: 0 },
+    ]);
+  });
+
+  it('leaves out a Habit stopped for the whole month with no Check-ins in it', () => {
+    const stopped = (n: number, name: string, stoppedPeriods: StoppedPeriod[]) => ({
+      id: `h${String(n)}`,
+      name,
+      createdOn: '2026-09-01',
+      stoppedPeriods,
+    });
+    const allMonth = stopped(3, 'Плавание', [{ from: '2026-10-20', to: '2026-12-02' }]);
+    const exactly = stopped(7, 'Бассейн', [{ from: '2026-11-01', to: '2026-11-30' }]);
+    const stillStopped = stopped(4, 'Йога', [{ from: '2026-11-01', to: null }]);
+    const partly = stopped(5, 'Растяжка', [{ from: '2026-11-02', to: null }]);
+    const checkedIn = stopped(6, 'Зарядка', [{ from: '2026-11-01', to: '2026-11-30' }]);
+    const summary = reviewSummary(
+      '2026-11',
+      rows({
+        habits: [allMonth, exactly, stillStopped, partly, checkedIn],
+        checkInDays: new Map([['h6', ['2026-11-01']]]),
+      }),
+    );
+
+    expect(summary.habits).toEqual([
+      { habit: partly, checkIns: 0 },
+      { habit: checkedIn, checkIns: 1 },
     ]);
   });
 

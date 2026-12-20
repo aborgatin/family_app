@@ -50,8 +50,13 @@ async function answer(name: string) {
   return screen.findByRole('textbox', { name });
 }
 
-async function summary() {
-  return screen.findByRole('region', { name: 'Как прошёл месяц' });
+/**
+ * «Как прошёл месяц» once it shows `shown`: it is left out while the store is still empty, so the
+ * section is looked up after the text appears.
+ */
+async function summary(shown: string) {
+  await screen.findByText(shown);
+  return screen.getByRole('region', { name: 'Как прошёл месяц' });
 }
 
 describe('The answers', () => {
@@ -140,7 +145,9 @@ describe('The answers', () => {
   });
 
   it('can’t be changed in a month other than the current and the previous one', async () => {
-    syncServer.seed('monthly_review', [monthlyReviewRow('2026-10', { worked: 'Бегала' })]);
+    syncServer.seed('monthly_review', [
+      monthlyReviewRow('2026-10', { worked: 'Бегала', didnt: 'Не читала' }),
+    ]);
     renderApp('/goals/reviews/2026-10');
 
     const worked = await answer('Что получилось');
@@ -149,6 +156,19 @@ describe('The answers', () => {
     });
     expect(worked).toHaveAttribute('readonly');
     expect(await answer('Что не получилось')).toHaveAttribute('readonly');
+  });
+
+  it('hides an answer left empty in a month that can’t be changed', async () => {
+    syncServer.seed('monthly_review', [monthlyReviewRow('2026-10', { worked: 'Бегала' })]);
+    renderApp('/goals/reviews/2026-10');
+
+    await waitFor(async () => {
+      expect(await answer('Что получилось')).toHaveValue('Бегала');
+    });
+    expect(screen.queryByRole('textbox', { name: 'Что не получилось' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Фокус на следующий месяц' }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -165,8 +185,8 @@ describe('«Как прошёл месяц»', () => {
     ]);
     renderApp('/goals/reviews/2026-11');
 
-    const section = await summary();
-    expect(await within(section).findByText('7 ↑2')).toBeInTheDocument();
+    const section = await summary('7 ↑2');
+    expect(within(section).getByText('7 ↑2')).toBeInTheDocument();
     expect(within(section).getByText('4 ↓1')).toBeInTheDocument();
     expect(within(section).getByText('6 =')).toBeInTheDocument();
   });
@@ -181,8 +201,8 @@ describe('«Как прошёл месяц»', () => {
     ]);
     renderApp('/goals/reviews/2026-11');
 
-    const section = await summary();
-    expect(await within(section).findByText('Бег')).toBeInTheDocument();
+    const section = await summary('2 отметки');
+    expect(within(section).getByText('Бег')).toBeInTheDocument();
     expect(within(section).getByText('2 отметки')).toBeInTheDocument();
   });
 
@@ -200,10 +220,29 @@ describe('«Как прошёл месяц»', () => {
     ]);
     renderApp('/goals/reviews/2026-11');
 
-    const section = await summary();
-    expect(await within(section).findByText('Марафон')).toBeInTheDocument();
+    const section = await summary('Выполнено задач: 2');
+    expect(within(section).getByText('Марафон')).toBeInTheDocument();
     expect(within(section).queryByText('Книга')).not.toBeInTheDocument();
     expect(within(section).getByText('Выполнено задач: 2')).toBeInTheDocument();
+  });
+
+  it('leaves out «Выполнено задач» when no step was done in the month', async () => {
+    const run = habitRow(1, 'Бег');
+    syncServer.seed('habit', [run]);
+    renderApp('/goals/reviews/2026-11');
+
+    const section = await summary('0 отметок');
+    expect(within(section).getByText('Бег')).toBeInTheDocument();
+    expect(within(section).queryByText(/Выполнено задач/)).not.toBeInTheDocument();
+  });
+
+  it('is left out when the month has nothing to show', async () => {
+    renderApp('/goals/reviews/2026-11');
+
+    expect(await answer('Что получилось')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Как прошёл месяц' })).not.toBeInTheDocument();
+    });
   });
 });
 

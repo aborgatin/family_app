@@ -1189,17 +1189,21 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   rated in the month, in order, its value and change against the previous month («7 ↑2», «4 ↓1»,
   «6 =», `goals.review.up|down|same`; the value alone when the previous month has no rating); each
   Habit created by the month's end with its Check-ins dated in the month («2 отметки»,
-  `goals.review.checkIns`, plural); each Goal whose `achievedOn` falls in the month
+  `goals.review.checkIns`, plural), except one stopped for the whole month (a stop still lasting
+  covers it) with no Check-ins in it; each Goal whose `achievedOn` falls in the month
   («достигнута»); and «Выполнено задач: 5», the Goal list items Done in the month by the device's
   calendar (`useGoalStepsDoneAt()` from `features/lists`: each Done step's `doneAt`, or its
-  `doneHereAt` until the server's copy arrives). Then the answers «Что получилось», «Что не
+  `doneHereAt` until the server's copy arrives), left out when it is 0. A month with none of these
+  has no «Как прошёл месяц» at all. Then the answers «Что получилось», «Что не
   получилось» and «Фокус на следующий месяц», a `GroupedSection` each, headed by the question,
   with a `TextAreaRow` (`useAutoSaveText`, saved when left): `useMonthlyReviews()` → `{load,
   answer}` over `monthly_review`; `answer(month, field, text)` upserts `month` and the one answer
   (trimmed, blank `null`) with the id every device gives it (the UUID v5 of the month in the
   Member's id, `useSession()`), and refuses over 2000 characters as the server would (`too_long`,
   «Слишком длинно» in the footer, nothing sent). Months other than the current and the previous
-  one are read-only (the selects disabled, the `TextAreaRow`s `readOnly`).
+  one are read-only (the selects disabled, the `TextAreaRow`s `readOnly`, an answer left empty not
+  shown). The client never deletes a review: a month's answers all cleared leave its row with
+  three `null`s.
 - **Archive «Итоги»** `ReviewsArchivePage` (`/goals/reviews`, `GOALS_REVIEWS_PATH`, back «Цели и
   сферы»; to Home while the switch is off; #162): a `GroupedSection` (labelled «Итоги») with a
   `ListRow` per month to its review, «Декабрь 2026», newest first: `archiveMonths(today,

@@ -162,8 +162,8 @@ function choiceOf(value: number | null): string {
 
 /**
  * «Как прошёл месяц»: each Life area rated in the month with its change («7 ↑2», «4 ↓1», «6 =»),
- * each Habit's Check-ins in it, the Goals achieved in it and the Goal list steps done in it,
- * computed on the device (`reviewSummary`).
+ * each Habit's Check-ins in it, the Goals achieved in it and the Goal list steps done in it (left
+ * out when none), computed on the device (`reviewSummary`). Left out when there is nothing of these.
  */
 function SummarySection({ month }: { month: string }) {
   const { t } = useTranslation();
@@ -196,6 +196,12 @@ function SummarySection({ month }: { month: string }) {
     goals: goals.value,
     stepsDoneAt,
   });
+  const empty =
+    summary.ratings.length === 0 &&
+    summary.habits.length === 0 &&
+    summary.achieved.length === 0 &&
+    summary.stepsDone === 0;
+  if (empty) return null;
   return (
     <GroupedSection header={t('goals.review.summary')}>
       {summary.ratings.map(({ area, value, change }) => (
@@ -222,30 +228,37 @@ function SummarySection({ month }: { month: string }) {
       {summary.achieved.map((goal) => (
         <ListRow key={goal.id} title={goal.name} value={t('goals.review.achieved')} />
       ))}
-      <ListRow title={t('goals.review.stepsDone', { count: summary.stepsDone })} />
+      {summary.stepsDone > 0 && (
+        <ListRow title={t('goals.review.stepsDone', { count: summary.stepsDone })} />
+      )}
     </GroupedSection>
   );
 }
 
 /**
  * «Что получилось», «Что не получилось» and «Фокус на следующий месяц»: a `TextAreaRow` each, saved
- * on its own when left; read-only in a month other than the current and the previous one.
+ * on its own when left; read-only in a month other than the current and the previous one, where an
+ * answer left empty is not shown.
  */
 function AnswersSections({ month }: { month: string }) {
   const { load, answer } = useMonthlyReviews();
   const review =
     load.status === 'ready' ? load.value.find((found) => found.month === month) : undefined;
   const editable = isRatable(month, new Date());
-  return REVIEW_ANSWERS.map((field) => (
-    <AnswerSection
-      key={field}
-      month={month}
-      field={field}
-      saved={review?.[field] ?? ''}
-      readOnly={!editable}
-      answer={answer}
-    />
-  ));
+  return REVIEW_ANSWERS.flatMap((field) => {
+    const saved = review?.[field] ?? '';
+    if (!editable && saved === '') return [];
+    return [
+      <AnswerSection
+        key={field}
+        month={month}
+        field={field}
+        saved={saved}
+        readOnly={!editable}
+        answer={answer}
+      />,
+    ];
+  });
 }
 
 interface AnswerSectionProps {
