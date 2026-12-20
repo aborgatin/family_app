@@ -364,6 +364,37 @@ const showInvites = async (page) => {
   await page.evaluate(() => window.scrollBy(0, 200));
 };
 
+/** The «+» of «Идеи», named «Предложить идею». */
+const SUGGEST = 'role=banner >> role=button[name="Предложить идею"]';
+/** Steps on /ideas that suggest an Idea through «Новая идея», back on the list. */
+const suggestIdea = (title, details) => [
+  { click: SUGGEST },
+  { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: title },
+  ...(details ? [{ fill: 'role=dialog >> role=textbox[name="Подробнее"]', value: details }] : []),
+  { click: 'role=dialog >> role=button[name="Отправить"]' },
+  { waitFor: `role=region[name="Идеи"] >> role=link[name=/^${title}/]` },
+];
+/** Steps on /ideas that suggest two Ideas, the second the newest. */
+const twoIdeas = [
+  ...suggestIdea("Напоминать, когда заканчивается лекарство"),
+  ...suggestIdea(
+    "Подарки ко дням рождения детей",
+    "Хочу видеть, у кого из детей скоро день рождения, и сразу список идей подарков, чтобы не придумывать в последний день.",
+  ),
+];
+/**
+ * An Idea of Борис's, which no screen of Анна's can make: written by SQL, made yesterday, then the
+ * list reloaded.
+ */
+const borisIdea = async (page, { sql }) => {
+  await sql(`INSERT INTO idea (id, author_id, title, details, status, created_at, last_activity_at)
+    SELECT gen_random_uuid(), id, 'Тёмная тема по расписанию', 'Вечером экран слепит, днём тёмная не нужна.',
+      'new', now() - interval '1 day', now() - interval '1 day'
+    FROM member WHERE email = 'boris@example.com';`);
+  await page.reload();
+  await page.waitForSelector('role=link[name=/^Тёмная тема/]');
+};
+
 export default {
   routes: [
     // Auth
@@ -3018,6 +3049,67 @@ export default {
         { click: 'role=button[name="Удалить ребёнка"]' },
         { waitFor: "role=dialog" },
         { wait: 400 },
+      ],
+    },
+    // «Идеи» on Home, after «Цели и сферы» (#191).
+    {
+      name: "home-ideas",
+      group: "Ideas",
+      path: "/",
+      steps: [{ waitFor: 'role=link[name="Идеи"]' }],
+    },
+    // No Ideas yet: the invitation and «Предложить идею» (#191).
+    {
+      name: "ideas-empty",
+      group: "Ideas",
+      path: "/ideas",
+      steps: [{ waitFor: "text=Идей пока нет. Что хочется улучшить в приложении?" }],
+    },
+    // Two of Анна's Ideas and one of Борис's, newest first, the footer and «Предложить идею» (#191).
+    {
+      name: "ideas-list",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [{ waitFor: "text=Идей пока нет" }, borisIdea, ...twoIdeas],
+    },
+    // «+»: the «Новая идея» sheet, «Коротко» and «Подробнее» filled in (#191).
+    {
+      name: "ideas-new",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      steps: [
+        { click: SUGGEST },
+        { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: "Тёмная тема по расписанию" },
+        { fill: 'role=dialog >> role=textbox[name="Подробнее"]', value: "Вечером экран слепит." },
+        { wait: 300 },
+      ],
+    },
+    // The author's own Idea while «Новая»: «Коротко» and «Подробнее» to fix, «Удалить идею» (#191).
+    {
+      name: "idea-author",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...twoIdeas,
+        { click: 'role=link[name=/^Подарки ко дням рождения/]' },
+        { waitFor: 'role=button[name="Удалить идею"]' },
+      ],
+    },
+    // Борис's Idea, as Анна sees it: text only (#191).
+    {
+      name: "idea-other",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        borisIdea,
+        { click: 'role=link[name=/^Тёмная тема/]' },
+        { waitFor: 'role=heading[level=1][name="Тёмная тема по расписанию"]' },
       ],
     },
     {

@@ -133,3 +133,32 @@ describe('the service worker imports only shared (M3)', () => {
     expect(found).toEqual([]);
   });
 });
+
+describe('n1: "author" is the Ideas’ own term (GLOSSARY "Ideas")', () => {
+  const RULE = 'no-restricted-syntax';
+  const named = `export const authorId = 'x';\n`;
+
+  it('rejects it elsewhere, naming Creator', async () => {
+    const found = await messages(named, FEATURE_FILE, RULE);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('Creator');
+  });
+
+  it('allows it in the Ideas, code and tests', async () => {
+    expect(await messages(named, 'src/features/ideas/useIdeas.ts', RULE)).toEqual([]);
+    expect(await messages(named, 'src/features/ideas/ideas.test.tsx', RULE)).toEqual([]);
+  });
+
+  it('still rejects the other avoid-words and the screen rules there', async () => {
+    expect(
+      await messages(`export const userId = 'x';\n`, 'src/features/ideas/useIdeas.ts', RULE),
+    ).toHaveLength(1);
+    expect(
+      await messages(
+        `export const X = () => <button />;\n`,
+        'src/features/ideas/IdeasRow.tsx',
+        RULE,
+      ),
+    ).toHaveLength(1);
+  });
+});

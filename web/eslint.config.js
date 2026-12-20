@@ -70,7 +70,9 @@ const GLOSSARY_AVOID = [
   { word: 'wishlist', use: 'WishList' },
   { word: 'recurrence', use: 'Repeat' },
   { word: 'completed', use: 'Done' },
-  { word: 'author', use: 'Creator (or Owner)' },
+  // An Idea's author is the glossary's own term (GLOSSARY "Ideas", the spec's `author_id`), so
+  // the Ideas' folder may say it (`IDEAS`); everywhere else it is a List's or an Item's Creator.
+  { word: 'author', use: 'Creator (or Owner)', notInIdeas: true },
   // «Note event» (an Illness event, GLOSSARY) is a term of its own.
   { word: 'note', use: 'Description', unlessBefore: 'Event' },
 ];
@@ -97,6 +99,33 @@ const glossaryNames = (entries) =>
   }));
 const GLOSSARY_NAMES = glossaryNames(GLOSSARY_AVOID);
 const GLOSSARY_NAMES_IN_TESTS = glossaryNames(GLOSSARY_AVOID.filter((e) => e.inTests !== false));
+const IDEAS_GLOSSARY = GLOSSARY_AVOID.filter((e) => e.notInIdeas !== true);
+const GLOSSARY_NAMES_IN_IDEAS = glossaryNames(IDEAS_GLOSSARY);
+const GLOSSARY_NAMES_IN_IDEAS_TESTS = glossaryNames(
+  IDEAS_GLOSSARY.filter((e) => e.inTests !== false),
+);
+/** The Ideas' feature folder, where "author" is the canonical term. */
+const IDEAS = 'src/features/ideas/**';
+
+// U1's selectors (the block 'u1/features-only-shared-ui' below), repeated by the Ideas' block.
+const U1_SELECTORS = [
+  {
+    selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea|form|a)$/]',
+    message:
+      'Build screens only from `@/shared/ui` (Button, Link, InputRow, Form, …); add a new look there first (U1).',
+  },
+  {
+    selector: 'JSXAttribute[name.name=/^(className|style)$/]',
+    message:
+      'No className or style in features: styling lives in `@/shared/ui` components and their props (U1).',
+  },
+  {
+    selector:
+      'CallExpression[callee.name=/^(createElement|cloneElement)$/], CallExpression[callee.property.name=/^(createElement|cloneElement)$/]',
+    message:
+      'No createElement / cloneElement in features: render `@/shared/ui` components in JSX (U1).',
+  },
+];
 
 // Design tokens — every colour is a token in shared/ui/theme.css (docs/design.md "Tokens"). A
 // colour written into code (a Tailwind arbitrary value like `shadow-[0_0_1px_rgb(0_0_0/0.5)]`, a
@@ -279,28 +308,28 @@ export default defineConfig([
     files: ['src/features/**/*.{ts,tsx}'],
     ignores: TEST_FILES,
     rules: {
+      'no-restricted-syntax': ['error', ...GLOSSARY_NAMES, ...RAW_COLOURS, ...U1_SELECTORS],
+    },
+  },
+
+  // The same rules in the Ideas' folder, without "author", the Ideas' own term (GLOSSARY_AVOID).
+  {
+    name: 'n1/ideas-say-author',
+    files: [`${IDEAS}.{ts,tsx}`],
+    ignores: TEST_FILES,
+    rules: {
       'no-restricted-syntax': [
         'error',
-        ...GLOSSARY_NAMES,
+        ...GLOSSARY_NAMES_IN_IDEAS,
         ...RAW_COLOURS,
-        {
-          selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea|form|a)$/]',
-          message:
-            'Build screens only from `@/shared/ui` (Button, Link, InputRow, Form, …); add a new look there first (U1).',
-        },
-        {
-          selector: 'JSXAttribute[name.name=/^(className|style)$/]',
-          message:
-            'No className or style in features: styling lives in `@/shared/ui` components and their props (U1).',
-        },
-        {
-          selector:
-            'CallExpression[callee.name=/^(createElement|cloneElement)$/], CallExpression[callee.property.name=/^(createElement|cloneElement)$/]',
-          message:
-            'No createElement / cloneElement in features: render `@/shared/ui` components in JSX (U1).',
-        },
+        ...U1_SELECTORS,
       ],
     },
+  },
+  {
+    name: 'n1/ideas-say-author-in-tests',
+    files: [`${IDEAS}.test.{ts,tsx}`],
+    rules: { 'no-restricted-syntax': ['error', ...GLOSSARY_NAMES_IN_IDEAS_TESTS] },
   },
 
   // Data access (docs/architecture/frontend.md "Data access"): a component reads and writes synced

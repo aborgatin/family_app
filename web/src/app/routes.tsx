@@ -11,6 +11,7 @@ import {
 } from '@/features/auth';
 import { CHILD_PATH, CHILD_SETTINGS_PATH, ChildPage, ChildSettingsPage } from '@/features/children';
 import { HOME_PATH, HomePage } from '@/features/home';
+import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
 import {
   CategoriesPage,
   DoneEarlierPage,
@@ -104,6 +105,8 @@ export const routes: RouteObject[] = [
           { path: GOALS_REVIEWS_PATH, element: <ReviewsArchivePage homePath={HOME_PATH} /> },
           { path: GOALS_REVIEW_PATH, element: <MonthlyReviewPage homePath={HOME_PATH} /> },
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
+          { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
+          { path: IDEA_PATH, element: <IdeaPage /> },
           { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} /> },
           {
             path: LIST_SETTINGS_PATH,

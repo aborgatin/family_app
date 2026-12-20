@@ -178,7 +178,9 @@ layout adds a sidebar next to it here, so screens don't change. Screens never us
 ### Page
 
 Every logged-in screen is one `Page`: `title`, optional `back` (`{to, title}` of the previous
-screen) and `actions` (the nav bar's trailing slot), then the content.
+screen) and `actions` (the nav bar's trailing slot), then the content. Optional `subtitle`: a
+line in `subhead` `secondary-label` under the large title, scrolling away with it (an Idea's
+«Анна · вчера»).
 
 - The nav bar is sticky. At the top it is transparent; once content scrolls under it, it turns
   translucent (`bar` + backdrop blur) with a hairline. The large title (`h1`) scrolls away with the
@@ -208,7 +210,7 @@ navigating.
 
 ### Icon
 
-`<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `back`,
+`<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `add` (+, «Предложить идею» in the Ideas' nav bar), `back`,
 `check` (the chosen colour), `chevron`, `clear` (a circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a `NavMenu`),
 `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`), `offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `private` (a lock: a Private List), `reorder` (≡, a drag handle), `settings`, `shared` (two people: a Shared List), `spinner`; a new icon is added to the
 map in `Icon.tsx`. Decorative (`aria-hidden`) unless given a `label`. Takes the current text
@@ -369,7 +371,9 @@ an `EmptyState`. No large title: the file gets the room.
 Creates something with an explicit «Готово» (the «Новый ребёнок», «Новое поле» sheets): `title`
 (names the dialog), `onDone`, `onOpenChange` (`false` on «Отмена» or Esc), `busy` (disables
 «Готово» while saving), and the `GroupedSection`s as children. A header «Отмена» · title ·
-«Готово» (semibold), the content on the grouped `background` under it. The sheet is a `form`:
+«Готово» (semibold), the content on the grouped `background` under it. `doneLabel` names the
+confirming button otherwise («Отправить» on «Новая идея»); `doneDisabled` keeps it disabled, and
+Enter doing nothing, until what it needs is filled in («Коротко»). The sheet is a `form`:
 Enter in a text field is «Готово». Narrow windows: slides up from the bottom and fills the
 window but a strip at the top, rounded top corners. Wide windows: a centred dialog at most 540px
 wide. Built on Radix Dialog: focus starts in the first field and goes back to the trigger; Esc
@@ -400,7 +404,9 @@ auto-saves: with `onCommit` (from `useAutoSaveText()`), leaving the field or Ent
 `placeholder` shows an example of what to type in `tertiary-label` while the field is empty
 («Ибупрофен 20 мг/мл», «например, 5 мл»); the label stays the field's name. `inputMode`
 `decimal` asks touch keyboards for digits and a decimal separator (a Goal's numbers); the text
-stays as typed, a decimal comma included.
+stays as typed, a decimal comma included. `labelHidden`: under a group header that already names the field
+(«Коротко» on «Новая идея»), the label names it for assistive technology only and the field takes
+the whole row.
 
 ### TextAreaRow
 

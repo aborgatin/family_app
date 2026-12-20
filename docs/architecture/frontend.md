@@ -22,6 +22,7 @@ step with the headings).
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache), «Лекарства» in Settings
 - [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
+- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas`, the sheet «Новая идея», an Idea's screen `/ideas/:ideaId`
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract, updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
 - [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests, clock and time zone, flaky tests
@@ -104,6 +105,8 @@ web/src/
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
                         habitTexts, useGoalCounts() (what each Goal's progress is counted from)
+    ideas/              IdeasRow (Home), IdeasPage (`/ideas`), NewIdeaSheet, IdeaPage
+                        (`/ideas/:ideaId`), useIdeas(), ideaTexts («Анна · вчера»), ideasPaths
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
@@ -189,6 +192,8 @@ frame around every screen and the place a sidebar goes later.
 | `/goals/reviews`         | `ReviewsArchivePage` «Итоги» (to Home while the switch is off) | logged in |
 | `/goals/reviews/:month`  | `MonthlyReviewPage` (to Home while the switch is off; a path that is no `YYYY-MM` goes to the hub) | logged in |
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
+| `/ideas`                 | `IdeasPage` «Идеи» | logged in |
+| `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -306,7 +311,8 @@ code that touches IndexedDB or the sync API:
   indexes `list` by `goalId`, for Goal lists (#158), a dependent table of the Goal; version 15
   adds `habit`, the Member's Habits, not a dependent table of their Life area (as Goals), and
   `check_in`, indexed by `habitId`, a dependent table of its Habit, #160; version 16 adds
-  `monthly_review`, the Member's Monthly reviews, #162). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
+  `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
+  Ideas, #191). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
   or on the server, marked `deleted: true` (sync.md, Client). A row holds the
   fields the pull sent and `version`, the Version it was pulled with (none on a row created here
   until the pull brings it back). Also there:
@@ -370,7 +376,8 @@ code that touches IndexedDB or the sync API:
     `item.assignee_on_private_list`,
     `item.assignee_not_found`, `list.hide_done_not_todo`, `list.keep_bought_not_shopping`,
     `mute.private_list`, `medical.not_found`,
-    `medicine.duplicate`, `illness.condition_takes_notes_only` map to
+    `medicine.duplicate`, `illness.condition_takes_notes_only`, `idea.not_author`,
+    `idea.not_new`, `idea.title_blank`, `idea.too_long` map to
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
     cleared by the Member's next change, `dismiss()` or a logout. Its one user is
@@ -1405,6 +1412,41 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   v5 the app gives it),
   `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app gives it),
   `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
+
+## Ideas
+
+«Идеи» (spec #189, ticket #191), `features/ideas`:
+
+- **Data**: `useIdeas()` → `{load, add(id, authorId, title, details), retitle(idea, title),
+  describe(idea, details), remove(idea)}` on the local store and the Outbox
+  (`useSyncedRows('idea', …)`), offline too. `load` is every Idea, newest `lastActivityAt` first,
+  then id. `add` sends `authorId` (the session's Member), the trimmed `title`, `details` when not
+  blank and `status: 'new'`; until the pull brings the server's copy, `createdAt` and
+  `lastActivityAt` are this device's now (`upsertRow`'s `local`), so the new Idea is on top with
+  «сегодня». `retitle` and `describe` send only that field (blank details clear them).
+  `canChange(idea, memberId)`: its author, while `status` is `new`; the server holds the same
+  rule (backend.md "`ideas`"). `newIdeaId()` makes the id once when the sheet opens.
+- **Home** `IdeasRow`: a `GroupedSection` with the row «Идеи» (no count) after «Цели и сферы»,
+  to `/ideas`.
+- **The list** `IdeasPage` (`/ideas`, back to «Семья»): «+» in the nav bar (`Button` `icon="add"`,
+  named «Предложить идею»); the Ideas as `ListRow`s (the author's `Initials`, the title wrapped,
+  «Анна · вчера» as the subtitle: `ideaByline`, «сегодня», «вчера», «3 дня назад» within a week,
+  else «12 нояб.»; just the day while the author's row isn't on the device) opening the Idea;
+  the footer about who sees them; then the `primary` «Предложить идею». None yet: the
+  `EmptyState` «Идей пока нет. Что хочется улучшить в приложении?» with «Предложить идею».
+  (Segments come with #194.)
+- **«Новая идея»** `NewIdeaSheet`: a `Sheet` with `doneLabel` «Отправить», `doneDisabled` until
+  «Коротко» (`InputRow`) has more than spaces; «Подробнее» (`TextAreaRow`) with the footer «Пишите
+  как есть, в двух словах. Детали уточним в обсуждении.». «Отправить» writes and closes at once,
+  offline too; «Отмена» drops what was typed.
+- **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title,
+  `Page`'s `subtitle` «Анна · вчера». While `canChange`: «Коротко» and «Подробнее», auto-saved
+  (`useAutoSaveText`, the title `required`), and the `ConfirmRow` «Удалить идею» asking «Удалить
+  идею „Подарки“ вместе с обсуждением?», which leaves for `/ideas` first, then deletes. Otherwise
+  the details, if any, as a `readOnly` `TextAreaRow`.
+- Tested by `ideas/ideas.test.tsx` (the Home row, the list and its order, the sheet online and
+  offline, editing and deleting by the author, read-only for the other Member and once not new,
+  a rejection's message, the store upgrade from version 16).
 
 ## PWA
 

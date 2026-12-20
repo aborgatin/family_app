@@ -34,6 +34,7 @@ export const SYNCED_TABLES = [
   'habit',
   'check_in',
   'monthly_review',
+  'idea',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -150,6 +151,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { habit: 'id', check_in: 'id, habitId' },
   // The Member's Monthly reviews (#162), one per month, its id from the Member and the month.
   { monthly_review: 'id' },
+  // Ideas «Идеи» (spec #189, #191): every Member's suggestions for the app.
+  { idea: 'id' },
 ];
 
 interface Meta {

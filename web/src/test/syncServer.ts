@@ -319,6 +319,15 @@ class FakeSyncServer {
         { ...operation.fields, recordedAt: new Date().toISOString() },
         false,
       );
+    } else if (operation.table === 'idea' && current === undefined) {
+      // A new Idea (#191): the server stamps when it was made, its last activity then too.
+      const now = this.now();
+      this.write(
+        operation.table,
+        operation.id,
+        { status: 'new', ...operation.fields, createdAt: now, lastActivityAt: now },
+        false,
+      );
     } else {
       this.write(operation.table, operation.id, { ...current?.fields, ...operation.fields }, false);
     }

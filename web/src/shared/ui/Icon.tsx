@@ -13,6 +13,7 @@ import {
   Menu,
   Minus,
   Paperclip,
+  Plus,
   Settings,
   TextAlignStart,
   // eslint-disable-next-line no-restricted-syntax -- lucide's own icon name
@@ -25,6 +26,7 @@ import {
  * else (ADR-0008: SF Symbols may not be used on the web). A new icon is added here first.
  */
 const ICONS = {
+  add: Plus,
   back: ChevronLeft,
   check: Check,
   chevron: ChevronRight,

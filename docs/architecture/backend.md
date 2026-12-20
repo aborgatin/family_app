@@ -12,7 +12,7 @@ step with the headings).
 
 - [Stack](#stack): Spring Boot, Java 21, Error Prone, Spotless, what the build copies from the web app
 - [Configuration](#configuration): the environment variables `application.yml` reads and their defaults, the screenshot clock
-- [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`, `goals`, `mcp`, `command`, `webapp`), their public API and internals
+- [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`, `goals`, `ideas`, `mcp`, `command`, `webapp`), their public API and internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
 - [Security, sessions, CSRF](#security-sessions-csrf): the security chains (the OAuth server's and `/mcp`'s too), public endpoints, sessions, CSRF, login limits
@@ -118,6 +118,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on)                                                  | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `ideas`   | none (nothing depends on it yet)                                                                       | `Idea`, `IdeaRepository`, `IdeaService` (`idea`)                                          |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
@@ -127,7 +128,8 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
 `notifications → error`, `medical → sync`, `medical → family`
-(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `goals → sync`,
+(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas → sync`,
+`ideas → error`, `goals → sync`,
 `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
 `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
 (it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
@@ -908,6 +910,23 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   to the module adds its case to `tables()`), plus the Goal list's `list` and `item` cases (their
   Member field `ownerId` / `creatorId`, the rejection `list.not_found`).
 
+### `ideas`
+
+Ideas «Идеи» (spec #189, ADR-0013): Members' suggestions for the app, written only by the push and
+read only by the pull, no REST endpoints.
+
+- `idea` (`IdeaService`, #191): every Member pulls every Idea, a deleted Member's included (its
+  `authorId` still names them). An upsert of an unknown id creates it: `authorId` must be the
+  pushing Member (else `idea.not_author`), `status` absent or `new` (else `idea.not_new`),
+  `title` trimmed and non-blank (`idea.title_blank`), at most 120 code points, `details` trimmed
+  (blank is none), at most 4000 (`idea.too_long`); the server sets `createdAt` and
+  `lastActivityAt` from the `Clock`. An upsert of a known one carrying `title` or `details`
+  changes them only when the pusher is the author (`idea.not_author`) and the stored status is
+  `new` (`idea.not_new`), with the same checks; anything else it carries is ignored (statuses
+  come with #194). A delete follows the same two rules; delete wins. Pull: `authorId`, `title`,
+  `details`, `status`, `createdAt`, `lastActivityAt`.
+- Tested by `ideas.IdeasSyncTest` (two Members, with a `TestClock`).
+
 ### `mcp`
 
 Assistants (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 server, through which an
@@ -1109,7 +1128,7 @@ that never existed, or another Member's), `list.keep_bought_not_shopping` (`para
 `category.list_not_shopping` (`params.listId`), and for Items `item.category_not_found`
 (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field (a Due date, a Repeat or an Assignee) on an Item of a Shopping
 or Wish list; its client message names no field), `item.due_time_without_due_date` (a time of day without a Due date), `item.repeat_without_due_date` (a Repeat without a Due date), `item.assignee_on_private_list` (`params.listId`: an Assignee on an Item of a Private list) and
-`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), `goal_list.repeat_not_allowed` (409, `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous one, ±1 day, in the installation's time zone; Monthly reviews use the same code for their month, as named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than this, or next from 1 November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another `progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a deleted one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone) being `value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day after tomorrow, today ±1 day in the installation's time zone). An operation on a deleted Child, Child field, List,
+`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), `goal_list.repeat_not_allowed` (409, `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous one, ±1 day, in the installation's time zone; Monthly reviews use the same code for their month, as named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than this, or next from 1 November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another `progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a deleted one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone) being `value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author` (403: an Idea created for another Member, or changed or deleted by someone other than its author), `idea.not_new` (409: an Idea created in another status, or changed or deleted once it is no longer `new`), `idea.title_blank` (400) and `idea.too_long` (400: a title over 120 or details over 4000 characters). An operation on a deleted Child, Child field, List,
 Item or Category, and creating an Item or Category in a deleted List, is `ignored`, not `409 child.deleted` / `child_field.deleted` any more.
 For Child field values: `child.not_found` (`params.childId`) and `child_field.not_found`
 (`params.childFieldId`) for an entry naming a Child or Child field that never existed; one naming a
@@ -1262,6 +1281,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V31__goal_habit.sql`           | `goal.habit_id` (→ `habit`, set exactly for FROM_HABIT, whose `target` is 1 or more), index on it: Goals counted from a Habit (#161) |
 | `V32__monthly_review.sql`       | `monthly_review` (syncable; Member → `member`; `month` `YYYY-MM`, `worked`, `didnt`, `focus` (nullable text, at most 2000 characters, checked by the server); unique (`member_id`, `month`) among live rows): Monthly reviews (#162) |
 | `V33__oauth.sql`                | Spring Authorization Server's tables for PostgreSQL (`blob` → `text`, `timestamp` → `timestamptz`): `oauth2_registered_client` (`redirect_uris` widened to 4000), `oauth2_authorization` (indexes on `principal_name`, `state` and the code, access and refresh token values), `oauth2_authorization_consent`; and `assistant_client` (→ `oauth2_registered_client` cascading: the client's `assistant` and `loopback`): Assistants (#171) |
+| `V34__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
