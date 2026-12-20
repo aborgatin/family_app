@@ -1003,8 +1003,10 @@ public API; nothing depends on it.
   - `ToolCallLimits` (spec #167 "Limits"): 120 tool calls per Member per sliding minute, over all
     their Assistants, counted in memory like `RegistrationLimits`. `ScopedTransport` counts each
     `tools/call` (after the scope check); over the limit the call doesn't run and answers
-    `mcp.rate_limited` (`params.retryAfterSeconds`, the app's status for it would be 429) with its
-    message in `ToolErrors`. Listing tools isn't counted.
+    `mcp.rate_limited` with `params.retryAfterSeconds` and its message in `ToolErrors`. Like every
+    tool error it is a tool error result (`isError`) in a JSON-RPC response over HTTP 200, not an
+    HTTP 429: MCP clients show tool errors to the model, which can then wait and retry (the spec's
+    "429" is the status the code would have in the app). Listing tools isn't counted.
   - `ScopedTransport`, `ToolScopes`: `tools/list` and `tools/call` by the token's scopes (`whoami`
     needs `family`; every registered tool must have its scope in `ToolScopes`, or the context fails
     to start). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no

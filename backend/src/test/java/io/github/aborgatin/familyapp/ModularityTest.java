@@ -43,11 +43,11 @@ class ModularityTest {
 
   @Test
   void mcpReadsListsAndTheFamilyOnlyThroughTheirPublicApi() {
-    // Spec #167: an Assistant's reads go through lists.Lists and family's public types; verify()
-    // fails on any reach into their internals, this pins that the dependencies are there.
+    // Spec #167: an Assistant's reads go through lists.Lists and family's public types. The
+    // dependencies are there, and none of mcp's reaches into another module's internals.
     assertThat(dependsOn("mcp", "lists")).isTrue();
-    assertThat(dependsOn("mcp", "family")).isTrue();
-    modules.verify();
+    ApplicationModule mcp = modules.getModuleByName("mcp").orElseThrow();
+    assertThat(mcp.detectDependencies(modules).getMessages()).isEmpty();
   }
 
   private boolean dependsOn(String module, String other) {

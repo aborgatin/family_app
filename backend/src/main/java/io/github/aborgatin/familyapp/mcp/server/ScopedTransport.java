@@ -57,23 +57,12 @@ final class ScopedTransport implements McpStatelessServerTransport {
       if (McpSchema.METHOD_TOOLS_CALL.equals(request.method())) {
         Optional<String> missing = ToolScopes.missingFor(toolName(request.params()));
         if (missing.isPresent()) {
-          return Mono.just(
-              new McpSchema.JSONRPCResponse(
-                  McpSchema.JSONRPC_VERSION,
-                  request.id(),
-                  ToolErrors.result(
-                      ToolErrors.MEDICAL_SCOPE_REQUIRED, Map.of("scope", missing.get())),
-                  null));
+          return refused(request, ToolErrors.MEDICAL_SCOPE_REQUIRED, Map.of("scope", missing.get()));
         }
         Optional<Duration> wait = limits.call(members.current().id());
         if (wait.isPresent()) {
-          return Mono.just(
-              new McpSchema.JSONRPCResponse(
-                  McpSchema.JSONRPC_VERSION,
-                  request.id(),
-                  ToolErrors.result(
-                      ToolErrors.RATE_LIMITED, Map.of("retryAfterSeconds", seconds(wait.get()))),
-                  null));
+          return refused(
+              request, ToolErrors.RATE_LIMITED, Map.of("retryAfterSeconds", seconds(wait.get())));
         }
       }
       Mono<McpSchema.JSONRPCResponse> response = handler.handleRequest(context, request);
@@ -100,6 +89,17 @@ final class ScopedTransport implements McpStatelessServerTransport {
     public Mono<Void> handleNotification(
         McpTransportContext context, McpSchema.JSONRPCNotification notification) {
       return handler.handleNotification(context, notification);
+    }
+
+    /**
+     * A tool call answered with a tool error result instead of running: a JSON-RPC result over HTTP
+     * 200, as MCP clients show a tool's errors to the model, not an HTTP error status.
+     */
+    private static Mono<McpSchema.JSONRPCResponse> refused(
+        McpSchema.JSONRPCRequest request, String code, Map<String, ?> params) {
+      return Mono.just(
+          new McpSchema.JSONRPCResponse(
+              McpSchema.JSONRPC_VERSION, request.id(), ToolErrors.result(code, params), null));
     }
 
     /** Whole seconds, rounded up, at least 1. */
