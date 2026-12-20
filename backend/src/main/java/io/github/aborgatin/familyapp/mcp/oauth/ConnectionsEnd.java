@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.mcp.oauth;
 
 import io.github.aborgatin.familyapp.family.PasswordResetCompleted;
+import io.github.aborgatin.familyapp.mcp.server.AssistantUploads;
 import java.util.UUID;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,9 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 class ConnectionsEnd {
 
   private final JdbcTemplate jdbc;
+  private final AssistantUploads uploads;
 
-  ConnectionsEnd(JdbcTemplate jdbc) {
+  ConnectionsEnd(JdbcTemplate jdbc, AssistantUploads uploads) {
     this.jdbc = jdbc;
+    this.uploads = uploads;
   }
 
   /**
@@ -37,17 +40,13 @@ class ConnectionsEnd {
             + " (SELECT registered_client_id FROM assistant_client WHERE assistant = ?)",
         memberId.toString(),
         assistant.name());
-    jdbc.update(
-        "DELETE FROM assistant_upload WHERE member_id = ? AND assistant = ? AND used_at IS NULL",
-        memberId,
-        assistant.name());
+    uploads.forgetUnused(memberId, assistant.name());
   }
 
   @EventListener
   void passwordReset(PasswordResetCompleted reset) {
     deleteWhere("principal_name = ?", reset.memberId().toString());
-    jdbc.update(
-        "DELETE FROM assistant_upload WHERE member_id = ? AND used_at IS NULL", reset.memberId());
+    uploads.forgetUnused(reset.memberId(), null);
   }
 
   /** Deletes the authorizations and the consents matching {@code where}. */

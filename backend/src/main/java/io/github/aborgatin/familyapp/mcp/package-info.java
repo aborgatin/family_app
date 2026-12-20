@@ -3,11 +3,11 @@
  * Assistant connect as a Member ({@code mcp.oauth}: Spring Authorization Server, open client
  * registration from a fixed list of redirect URIs, the protected resource's metadata, the {@code
  * /mcp} security chain), the stateless MCP server on {@code /mcp} with its tools ({@code
- * mcp.server}), and the Assistant actions log ({@code mcp.actions}). It has no public API: nothing
- * depends on it. Dependencies: {@code mcp → family} ({@code Members}, {@code Children}, {@code
- * PasswordResetCompleted}), {@code mcp → lists} ({@code Lists}), {@code mcp → goals} ({@code
- * GoalsSwitch}), {@code mcp → medical} ({@code MedicalCards}), {@code mcp → sync} ({@code Writes},
- * {@code SyncLock}).
+ * mcp.server}), the Assistant actions log ({@code mcp.actions}) and Assistant imports ({@code
+ * mcp.imports}). It has no public API: nothing depends on it. Dependencies: {@code mcp → family}
+ * ({@code Members}, {@code Children}, {@code PasswordResetCompleted}), {@code mcp → lists} ({@code
+ * Lists}), {@code mcp → goals} ({@code GoalsSwitch}), {@code mcp → medical} ({@code MedicalCards}),
+ * {@code mcp → sync} ({@code Writes}, {@code SyncLock}).
  */
 @ApplicationModule(displayName = "Assistants (MCP)")
 package io.github.aborgatin.familyapp.mcp;

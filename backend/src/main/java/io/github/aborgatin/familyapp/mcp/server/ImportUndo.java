@@ -2,9 +2,9 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantImports;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.StoredRecord;
-import io.github.aborgatin.familyapp.mcp.actions.ImportKey;
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports;
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.StoredRecord;
+import io.github.aborgatin.familyapp.mcp.imports.ImportKey;
 import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.medical.MedicalCards;
 import io.github.aborgatin.familyapp.medical.MedicalCards.RecordState;

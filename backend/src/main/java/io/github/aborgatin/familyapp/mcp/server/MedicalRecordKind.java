@@ -1,6 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.ImportedRecord;
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.ImportedRecord;
 import io.github.aborgatin.familyapp.medical.MedicalCards.RecordTable;
 import java.util.Locale;
 import java.util.UUID;

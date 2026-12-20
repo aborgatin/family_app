@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp.mcp.actions;
+package io.github.aborgatin.familyapp.mcp.imports;
 
 import java.util.UUID;
 

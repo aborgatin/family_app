@@ -5,7 +5,7 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.Members;
-import io.github.aborgatin.familyapp.mcp.actions.ImportKey;
+import io.github.aborgatin.familyapp.mcp.imports.ImportKey;
 import io.github.aborgatin.familyapp.mcp.oauth.AssistantsIssuer;
 import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
@@ -156,6 +156,22 @@ public class AssistantUploads {
     answer.put("maxSize", size);
     answer.put("importId", importId);
     return answer;
+  }
+
+  /**
+   * Deletes the Member's upload URLs not used yet, of one Assistant (its code, {@code CLAUDE};
+   * {@code null}: of every Assistant), so a PUT to one is {@code 410}: its connection ended ({@code
+   * oauth.ConnectionsEnd}). Needs the caller's transaction.
+   */
+  public void forgetUnused(UUID memberId, @Nullable String assistant) {
+    if (assistant == null) {
+      jdbc.update("DELETE FROM assistant_upload WHERE member_id = ? AND used_at IS NULL", memberId);
+    } else {
+      jdbc.update(
+          "DELETE FROM assistant_upload WHERE member_id = ? AND assistant = ? AND used_at IS NULL",
+          memberId,
+          assistant);
+    }
   }
 
   /**

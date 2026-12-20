@@ -1091,8 +1091,8 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     keeps the session's principal as JSON, and `family`'s type is internal).
   - `ConnectionsEnd`: «Отключить» deletes the Member's authorizations and consents of every client
     of that Assistant (the next `/mcp` call is `401`, a refresh `invalid_grant`, and connecting again
-    asks for consent again), and the Member's upload URLs of that Assistant not used yet (#180: a
-    PUT within their 10 minutes is `410`); other Assistants and the other Member keep theirs. On
+    asks for consent again), and has `AssistantUploads.forgetUnused` delete the Member's upload
+    URLs of that Assistant not used yet (#180: a PUT within their 10 minutes is `410`); other Assistants and the other Member keep theirs. On
     `family.PasswordResetCompleted`, published inside the reset's transaction, it deletes all the
     Member's authorizations, consents and unused upload URLs, so the reset and the revocation commit
     together. Logout revokes nothing. An authorization's `assistant_call` row goes with it (cascade).
@@ -1328,9 +1328,10 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     are forgotten from the import. One log row, target `import_undo:<importId>` (apart from the
     import's own row): «Отмена импорта: удалено 45, оставлено 2». Answers `{importId, deleted,
     kept [{id, kind, reason, url}], url}`.
-- `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174), and
-  `AssistantImports` (#179: an import's records, `record` and `counts`; #180: each with the
-  Version its import left it at, `records`, `rerecord` and `forget` for the undo):
+- `mcp.imports`, Assistant imports: `AssistantImports` (#179: an import's records, `record` and
+  `counts`; #180: each with the Version its import left it at, `records`, `rerecord` and `forget`
+  for the undo), keyed by `ImportKey` (Member, Assistant, `importId`).
+- `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174):
   - `AssistantActions`: `log(member, assistant, tool, summary, target, url)` inserts an
     `assistant_action` row (needs the caller's transaction: `MANDATORY`); `logImport(member,
     assistant, importId, tool, summary, url)` updates the import's one row (`import:<importId>`,

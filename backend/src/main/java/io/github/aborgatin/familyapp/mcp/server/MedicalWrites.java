@@ -4,7 +4,7 @@ import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.Children;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.ImportedRecord;
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.ImportedRecord;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.mcp.server.ToolArguments.DayAndTime;
 import io.github.aborgatin.familyapp.medical.MedicalCards;

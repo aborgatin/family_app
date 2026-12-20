@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp.mcp.actions;
+package io.github.aborgatin.familyapp.mcp.imports;
 
 import java.sql.Timestamp;
 import java.time.Clock;

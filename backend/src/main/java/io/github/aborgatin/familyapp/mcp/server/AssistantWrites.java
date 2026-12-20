@@ -2,9 +2,9 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantImports;
-import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.ImportedRecord;
-import io.github.aborgatin.familyapp.mcp.actions.ImportKey;
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports;
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.ImportedRecord;
+import io.github.aborgatin.familyapp.mcp.imports.ImportKey;
 import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncLock;
