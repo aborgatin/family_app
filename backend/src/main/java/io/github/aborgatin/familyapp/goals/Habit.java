@@ -45,7 +45,10 @@ class Habit implements OwnedRow {
    */
   record StoppedPeriod(String from, @Nullable String to) {
 
-    /** Whether the Habit was stopped on any day from {@code first} to {@code last} (a stop still lasting: till {@code today}). */
+    /**
+     * Whether the Habit was stopped on any day from {@code first} to {@code last} (a stop still
+     * lasting: till {@code today}).
+     */
     boolean overlaps(LocalDate first, LocalDate last, LocalDate today) {
       return !LocalDate.parse(from).isAfter(last)
           && !(to == null ? today : LocalDate.parse(to)).isBefore(first);
@@ -53,7 +56,8 @@ class Habit implements OwnedRow {
 
     /** Whether the Habit was stopped on every day from {@code first} to {@code last}. */
     boolean covers(LocalDate first, LocalDate last) {
-      return !LocalDate.parse(from).isAfter(first) && (to == null || !LocalDate.parse(to).isBefore(last));
+      return !LocalDate.parse(from).isAfter(first)
+          && (to == null || !LocalDate.parse(to).isBefore(last));
     }
   }
 
