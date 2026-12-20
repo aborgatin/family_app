@@ -12,9 +12,11 @@ import org.springframework.stereotype.Component;
 class GoalsOfGoalLists implements GoalListGoals {
 
   private final GoalRepository goals;
+  private final GoalsProfileRepository profiles;
 
-  GoalsOfGoalLists(GoalRepository goals) {
+  GoalsOfGoalLists(GoalRepository goals, GoalsProfileRepository profiles) {
     this.goals = goals;
+    this.profiles = profiles;
   }
 
   @Override
@@ -24,5 +26,15 @@ class GoalsOfGoalLists implements GoalListGoals {
         .filter(goal -> goal.owner().visibleTo(memberId))
         .map(goal -> goal.deleted() ? Presence.DELETED : Presence.PRESENT)
         .orElse(Presence.UNKNOWN);
+  }
+
+  @Override
+  public boolean reminds(UUID goalId) {
+    return goals
+        .findById(goalId)
+        .filter(goal -> !goal.deleted() && goal.details().status() == Goal.Status.ACTIVE)
+        .flatMap(goal -> profiles.findByMemberIdAndDeletedFalse(goal.owner().memberId()))
+        .filter(GoalsProfile::enabled)
+        .isPresent();
   }
 }

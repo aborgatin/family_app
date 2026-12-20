@@ -11,6 +11,13 @@ public interface GoalListGoals {
   /** Whether the Goal is there for the Member, as their own. */
   Presence presence(UUID goalId, UUID memberId);
 
+  /**
+   * Whether the Goal's checkpoints (its Goal list's items with a Due date) remind now: the Goal is
+   * ACTIVE and its Member's Goals switch is on. A Reminder whose moment comes while they don't is
+   * skipped for good.
+   */
+  boolean reminds(UUID goalId);
+
   /** A Goal as one Member sees it. */
   enum Presence {
     /** The Member's own Goal, not deleted. */

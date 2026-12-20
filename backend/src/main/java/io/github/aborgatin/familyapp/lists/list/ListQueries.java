@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.lists.list;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.lists.DueItem;
+import io.github.aborgatin.familyapp.lists.GoalListGoals;
 import io.github.aborgatin.familyapp.lists.ItemSummary;
 import io.github.aborgatin.familyapp.lists.ListSummary;
 import io.github.aborgatin.familyapp.lists.Lists;
@@ -12,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,11 +31,13 @@ class ListQueries implements Lists {
   private final ListRepository lists;
   private final ItemRepository items;
   private final Members members;
+  private final GoalListGoals goals;
 
-  ListQueries(ListRepository lists, ItemRepository items, Members members) {
+  ListQueries(ListRepository lists, ItemRepository items, Members members, GoalListGoals goals) {
     this.lists = lists;
     this.items = items;
     this.members = members;
+    this.goals = goals;
   }
 
   @Override
@@ -54,14 +58,22 @@ class ListQueries implements Lists {
         .collect(Collectors.toMap(ItemSummary::id, Function.identity()));
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>An item of a Goal list is left out unless its Goal {@linkplain GoalListGoals#reminds
+   * reminds} (spec #151 "Reminders"); its window passes, so it is not sent later.
+   */
   @Override
   public List<DueItem> dueBetween(Instant after, Instant until, LocalTime morningTime) {
     ZoneId zone = ZoneId.systemDefault();
+    Map<UUID, Boolean> listReminds = new HashMap<>();
     return items
         .findOpenDueBetween(LocalDate.ofInstant(after, zone), LocalDate.ofInstant(until, zone))
         .stream()
         .map(item -> Map.entry(dueMoment(item.dueDate(), morningTime, zone), item))
         .filter(due -> due.getKey().isAfter(after) && !due.getKey().isAfter(until))
+        .filter(due -> listReminds.computeIfAbsent(due.getValue().listId(), this::reminds))
         .sorted(Map.Entry.comparingByKey())
         .map(Map.Entry::getValue)
         .map(
@@ -80,6 +92,11 @@ class ListQueries implements Lists {
   private static Instant dueMoment(DueDate dueDate, LocalTime morningTime, ZoneId zone) {
     LocalTime time = dueDate.time() == null ? morningTime : dueDate.time();
     return dueDate.day().atTime(time).atZone(zone).toInstant();
+  }
+
+  /** Whether the List's items remind: any List but a Goal list whose Goal doesn't remind. */
+  private boolean reminds(UUID listId) {
+    return lists.findById(listId).map(ListEntity::goalId).map(goals::reminds).orElse(true);
   }
 
   /** The List, unless it is unknown or deleted. */
