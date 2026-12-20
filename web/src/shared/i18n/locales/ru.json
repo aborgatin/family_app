@@ -51,6 +51,11 @@
     "checkingLink": "Проверяем ссылку…",
     "close": "Закрыть"
   },
+  "dates": {
+    "today": "Сегодня",
+    "tomorrow": "Завтра",
+    "yesterday": "Вчера"
+  },
   "lists": {
     "title": "Списки",
     "empty": "Списков пока нет",
@@ -61,9 +66,6 @@
     "dueTime": "Время",
     "due": {
       "none": "Нет",
-      "today": "Сегодня",
-      "tomorrow": "Завтра",
-      "yesterday": "Вчера",
       "dayAndTime": "{{day}}, {{time}}"
     },
     "repeat": {
@@ -774,8 +776,6 @@
       "lastCall": "{{day}} в {{time}}",
       "medicalRead": "Медкарты: чтение",
       "medicalReadWrite": "Медкарты: чтение и запись",
-      "today": "сегодня",
-      "yesterday": "вчера",
       "disconnect": {
         "title": "Отключить {{assistant}}?",
         "message": "Он сразу потеряет доступ. Подключить снова можно в самом {{assistant}}.",

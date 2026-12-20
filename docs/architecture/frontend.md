@@ -589,7 +589,8 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   the Description, the Due date in a small grey line, on open and Done rows, also while the row is
   edited: the day as «Сегодня» / «Завтра» / «Вчера», else «15 нояб.», with the year when it isn't
   this one («5 янв. 2027 г.»), and the time after a comma («15 нояб., 15:00»; `dueDates.ts`:
-  `dueDayText`, `dueDateText`, i18n `lists.due.*`). On an open Item an overdue Due date is red
+  `dueDateText`, i18n `lists.due.*`; the day is `dayText` from `@/shared/dates`, i18n `dates.*`,
+  shared with Settings «Ассистенты»). On an open Item an overdue Due date is red
   (`tone: 'destructive'`; `isOverdue`: without a time from the next day's midnight, with a time
   once the clock is past it); a Done Item's is never red. Everything is by the device's clock and
   time zone, read when the row renders, so a row turns red at its next render after the moment
@@ -868,7 +869,8 @@ Settings opens, `LoadingRow` meanwhile, and without the server only the failure 
 subtitle and a «Скопировать» `Button` (`navigator.clipboard.writeText`; the footer then says «Адрес
 скопирован» for 3 s, or «Не удалось скопировать адрес»), then one `ListRow` per connected
 Assistant (`ASSISTANT_TEXTS` names it; every client of it is one row), its value the last call:
-«сегодня в 18:20», «вчера в 9:05», else «12 дек. в 9:05» (`shortDay`). A connected Assistant
+«Сегодня в 18:20», «Вчера в 09:05», else «12 дек. в 09:05» (`dayAndTime` from `@/shared/dates`,
+the day by `dayText` as a Due date's). A connected Assistant
 that has not called yet shows no value, by design. The footer is «Добавьте в Claude или ChatGPT коннектор с этим адресом…»
 (`assistants.settings.about`). Tapping an Assistant's row opens the `ActionSheet` «Отключить
 Claude?» / «Он сразу потеряет доступ. Подключить снова можно в самом Claude.» with the red
@@ -882,13 +884,14 @@ row (`hasActions` of `GET /api/assistants`), the last row is «Действия 
 
 «Действия ассистентов» (`AssistantActionsPage`, `ACTIONS_PATH`, #174), back to Settings, online
 only like the section: `GET /api/assistants/actions?page=N` (`fetchActions`), 50 rows a page,
-newest first. Each row is one wrapped `ListRow` title «сегодня, 18:20 · Claude · Добавил 12 товаров
-в «Mercadona», 2 пропустил» (the day as in the section: «сегодня», «вчера», «12 дек.»; the
+newest first. Each row is one wrapped `ListRow` title «Сегодня, 18:20 · Claude · Добавил 12 товаров
+в «Mercadona», 2 пропустил» (the day as in the section: «Сегодня», «Вчера», «12 дек.»; the
 Assistant by `ASSISTANT_TEXTS`; the sentence is the server's, shown as it is), opening the path of
 its `url` (what it changed: a List, an Item, a Child). «Показать ещё» (an accent row) appends the
 next page while the server says `more`. Empty: `EmptyState` «Ассистенты пока ничего не меняли.»;
-without the server, the failure footer with «Повторить». `useMomentText` writes both the section's
-and the log's moments.
+without the server, the failure footer with «Повторить». Both the section's and the log's moments
+are `dayAndTime` (`@/shared/dates`) in their own message (`assistants.settings.lastCall`,
+`assistants.actions.at`).
 
 The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from
 `features/members`) is a `Page` «Изменить пароль», back to «Настройки»: «Текущий пароль» and
