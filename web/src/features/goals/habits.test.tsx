@@ -405,7 +405,9 @@ describe('Deleting a Life area with Habits', () => {
     const { sheet } = await confirmDeleting('Деньги');
 
     expect(
-      within(sheet).getByText('1 оценка будет удалена, 2 цели и 1 привычка перейдут в «Без сферы».'),
+      within(sheet).getByText(
+        '1 оценка будет удалена, 2 цели и 1 привычка перейдут в «Без сферы».',
+      ),
     ).toBeInTheDocument();
   });
 

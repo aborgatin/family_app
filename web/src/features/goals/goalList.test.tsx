@@ -202,6 +202,18 @@ describe('Goal lists elsewhere', () => {
       expect(app.location()).toBe(`/goals/${marathon.id}`);
     });
   });
+
+  it('take the List settings, which offer no Visibility, to their Goal page', async () => {
+    syncServer.seed('goal', [marathon]);
+    syncServer.seed('list', [steps]);
+
+    const app = renderApp(`/lists/${steps.id}/settings`);
+
+    await waitFor(() => {
+      expect(app.location()).toBe(`/goals/${marathon.id}`);
+    });
+    expect(screen.queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
+  });
 });
 
 describe('The Home row «Цели и сферы»', () => {

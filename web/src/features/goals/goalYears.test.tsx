@@ -154,7 +154,9 @@ describe('«Перенести в <год>»', () => {
   it('copies the Goal once when tapped twice quickly', async () => {
     syncServer.seed('goal', [weight]);
     syncServer.seed('list', [weightSteps]);
-    syncServer.seed('item', [itemRow(1, weightSteps.id, 'Меньше сладкого', { creatorId: anna.id })]);
+    syncServer.seed('item', [
+      itemRow(1, weightSteps.id, 'Меньше сладкого', { creatorId: anna.id }),
+    ]);
     const user = userEvent.setup();
     const app = renderApp(`/goals/${weight.id}`);
 

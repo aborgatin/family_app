@@ -104,7 +104,10 @@ export const routes: RouteObject[] = [
           { path: GOALS_REVIEW_PATH, element: <MonthlyReviewPage homePath={HOME_PATH} /> },
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} /> },
-          { path: LIST_SETTINGS_PATH, element: <ListSettingsPage homePath={HOME_PATH} /> },
+          {
+            path: LIST_SETTINGS_PATH,
+            element: <ListSettingsPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+          },
           { path: LIST_CATEGORIES_PATH, element: <CategoriesPage homePath={HOME_PATH} /> },
           {
             path: LIST_ITEM_PATH,
