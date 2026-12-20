@@ -1151,9 +1151,14 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     (`image`, `pages` or `none`), then a JPEG or PNG photo as an MCP image (as stored, or scaled to
     1500 px on its long edge as a JPEG when larger); a PDF (PDFBox) page by page, a page with at
     least 20 letters or digits of text layer as its text («Page N:»), any other (a scan) rendered to
-    1500 px on its long edge as a JPEG image, two renders at a time over the server; `pages` (1 to
-    10 distinct page numbers, else the first 10) and `pageCount`, `pages [{page, as}]` in the JSON;
-    a page past the end is `validation.failed` with `params.pageCount`; a PDF that doesn't open is
+    1500 px on its long edge as a JPEG image, two renders at a time over the server. A call gives
+    the pages of `pages` (distinct page numbers, else all of them) up to two caps: at most 100,000
+    characters of text (`MAX_TEXT`; a page that would pass it is left out, a single page over it
+    alone is cut, `cut: true`) and at most 10 scans (`MAX_PAGES`; later scans are left out). The
+    JSON has `pageCount`, `pages [{page, as}]` shown, `truncated`, and when truncated `notShown`
+    (the page numbers left out, to ask for with `pages`) and a `note`. So a text PDF comes whole in
+    one call however many pages it has, and only scans are paged.
+    A page past the end is `validation.failed` with `params.pageCount`; a PDF that doesn't open is
     `document.unreadable`. A HEIC photo has no content (`content` `none` and a note): neither
     `ImageIO` nor the Assistants read it. URLs: `/medical…` for the Member's own card,
     `/children/<id>/medical…` for a Child's (`AppUrls`). What the Assistants take (#178, as far as

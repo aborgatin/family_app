@@ -203,16 +203,16 @@ final class ToolArguments {
   }
 
   /**
-   * Distinct whole numbers from 1 up, at most {@code max} of them, in the order sent; {@code null}
-   * when the argument is left out, {@code value.invalid} when anything else.
+   * Distinct whole numbers from 1 up, in the order sent; {@code null} when the argument is left
+   * out, {@code value.invalid} when anything else.
    */
   @Nullable
-  List<Integer> pages(String name, int max) {
+  List<Integer> pages(String name) {
     Object value = arguments.get(name);
     if (value == null) {
       return null;
     }
-    if (!(value instanceof List<?> list) || list.isEmpty() || list.size() > max) {
+    if (!(value instanceof List<?> list) || list.isEmpty()) {
       throw failed(field(name), FieldErrors.VALUE_INVALID);
     }
     List<Integer> pages = new ArrayList<>();

@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -302,18 +303,71 @@ class McpMedicalToolsTest {
         .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
     assertThat(JsonPath.<List<String>>read(head, "$.pages[*].as")).containsOnly("image");
 
+    assertThat(JsonPath.<Boolean>read(head, "$.truncated")).isTrue();
+    assertThat(JsonPath.<List<Integer>>read(head, "$.notShown")).containsExactly(11, 12);
+
     McpSchema.CallToolResult rest = document(client, id, List.of(11, 12));
     assertThat(rest.content()).hasSize(3);
     assertThat(JsonPath.<List<Integer>>read(McpClients.text(rest), "$.pages[*].page"))
         .containsExactly(11, 12);
+    assertThat(JsonPath.<Boolean>read(McpClients.text(rest), "$.truncated")).isFalse();
 
     assertThat(JsonPath.<String>read(McpClients.text(document(client, id, List.of(13))), "$.code"))
         .isEqualTo("validation.failed");
+    String eleven =
+        McpClients.text(document(client, id, List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)));
+    assertThat(JsonPath.<List<Integer>>read(eleven, "$.notShown")).containsExactly(11);
+  }
+
+  @Test
+  void aPdfsWholeTextLayerComesInOneCallWhateverItsPageCount() throws Exception {
+    List<String> lines =
+        IntStream.rangeClosed(1, 14)
+            .mapToObj(page -> "Blood test: Hemoglobin 128 g/L, page " + page)
+            .toList();
+    UUID id = upload(anna, "childId", masha.toString(), textPdf(lines), null);
+
+    McpSchema.CallToolResult result = document(withMedical(anna), id, null);
+
+    assertThat(result.content()).hasSize(15).allMatch(McpSchema.TextContent.class::isInstance);
+    String head = McpClients.text(result);
+    assertThat(JsonPath.<Integer>read(head, "$.pageCount")).isEqualTo(14);
+    assertThat(JsonPath.<List<Integer>>read(head, "$.pages[*].page"))
+        .containsExactlyElementsOf(IntStream.rangeClosed(1, 14).boxed().toList());
+    assertThat(JsonPath.<Boolean>read(head, "$.truncated")).isFalse();
+    assertThat(((McpSchema.TextContent) result.content().get(14)).text())
+        .startsWith("Page 14:")
+        .contains("Hemoglobin 128 g/L, page 14");
+  }
+
+  @Test
+  void aHugeTextIsCutAtACharacterCapAndTheRestReadWithPages() throws Exception {
+    // 40 pages of 50 lines of 70 characters: 140,000 characters, over the 100,000 a call.
+    String line = "x".repeat(60) + " 0123456";
+    List<String> pages = IntStream.rangeClosed(1, 40).mapToObj(page -> line).toList();
+    UUID id = upload(anna, "childId", masha.toString(), textPdf(pages, 50), null);
+    McpSyncClient client = withMedical(anna);
+
+    McpSchema.CallToolResult first = document(client, id, null);
+
+    String head = McpClients.text(first);
+    assertThat(JsonPath.<Boolean>read(head, "$.truncated")).isTrue();
+    List<Integer> shown = JsonPath.read(head, "$.pages[*].page");
+    List<Integer> notShown = JsonPath.read(head, "$.notShown");
+    assertThat(shown).isNotEmpty().startsWith(1);
+    assertThat(notShown).isNotEmpty().endsWith(40);
+    assertThat(shown.size() + notShown.size()).isEqualTo(40);
     assertThat(
-            JsonPath.<String>read(
-                McpClients.text(document(client, id, List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11))),
-                "$.code"))
-        .isEqualTo("validation.failed");
+            first.content().subList(1, first.content().size()).stream()
+                .mapToInt(content -> ((McpSchema.TextContent) content).text().length())
+                .sum())
+        .isLessThanOrEqualTo(100_000);
+    assertThat(JsonPath.<String>read(head, "$.note")).contains("pages");
+
+    String rest = McpClients.text(document(client, id, notShown));
+    assertThat(JsonPath.<List<Integer>>read(rest, "$.pages[*].page"))
+        .containsExactlyElementsOf(notShown);
+    assertThat(JsonPath.<Boolean>read(rest, "$.truncated")).isFalse();
   }
 
   @Test
@@ -371,15 +425,29 @@ class McpMedicalToolsTest {
 
   /** A two-page PDF with a text layer. */
   static byte[] textPdf() throws IOException {
+    return textPdf(List.of("Blood test: Hemoglobin 128 g/L", "Blood test: Leukocytes 6.1"));
+  }
+
+  /** A PDF with a text layer: a page of each line. */
+  static byte[] textPdf(List<String> pages) throws IOException {
+    return textPdf(pages, 1);
+  }
+
+  /** A PDF with a text layer: a page of each line, written {@code times} times down the page. */
+  static byte[] textPdf(List<String> pages, int times) throws IOException {
     try (PDDocument pdf = new PDDocument()) {
-      for (String line : List.of("Blood test: Hemoglobin 128 g/L", "Blood test: Leukocytes 6.1")) {
+      for (String line : pages) {
         PDPage page = new PDPage(PDRectangle.A4);
         pdf.addPage(page);
         try (PDPageContentStream content = new PDPageContentStream(pdf, page)) {
           content.beginText();
-          content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 14);
-          content.newLineAtOffset(72, 700);
-          content.showText(line);
+          content.setFont(new PDType1Font(Standard14Fonts.FontName.COURIER), 7);
+          content.setLeading(9);
+          content.newLineAtOffset(36, 780);
+          for (int i = 0; i < times; i++) {
+            content.showText(line);
+            content.newLine();
+          }
           content.endText();
         }
       }

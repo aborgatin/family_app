@@ -403,11 +403,13 @@ class Tools {
                 "Medical document",
                 "One document's metadata (as list_documents gives it) and its content: a photo as"
                     + " an image; a PDF page by page, a page with text as its text and a scanned"
-                    + " page as an image, at most "
+                    + " page as an image. A call gives the whole text, up to "
+                    + DocumentContents.MAX_TEXT
+                    + " characters, and at most "
                     + DocumentContents.MAX_PAGES
-                    + " pages a call (pages: the page numbers, from 1; default the first "
-                    + DocumentContents.MAX_PAGES
-                    + "); pageCount says how many there are. A HEIC photo has no content here.",
+                    + " scanned pages; truncated: true lists the pages left out in notShown, to"
+                    + " ask for with pages (page numbers from 1; default all). pageCount says how"
+                    + " many there are. A HEIC photo has no content here.",
                 schema(
                     Map.of(
                         "documentId",
@@ -419,9 +421,7 @@ class Tools {
                             "items",
                             Map.of("type", "integer", "minimum", 1),
                             "minItems",
-                            1,
-                            "maxItems",
-                            DocumentContents.MAX_PAGES)),
+                            1)),
                     List.of("documentId"))),
             medical::content));
   }

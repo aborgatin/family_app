@@ -32,15 +32,22 @@ import org.springframework.lang.Nullable;
 /**
  * A Document's content as an Assistant reads it ({@code get_document}, spec #167 "Tools" Medical
  * read): a JPEG or PNG photo as an image; a PDF page by page, a page with a text layer as its text
- * and a page without one (a scan) as an image rendered with PDFBox, at most {@link #MAX_PAGES}
- * pages a call. Images are at most {@link #LONG_EDGE} pixels on their long edge, the size Claude
- * reads without downscaling. A HEIC photo has no content here: neither Java nor the Assistants read
- * it.
+ * and a page without one (a scan) as an image rendered with PDFBox. A call gives the whole text
+ * layer, at most {@link #MAX_TEXT} characters of it, and at most {@link #MAX_PAGES} scanned pages;
+ * the pages left out are listed ({@code truncated}, {@code notShown}) for a call with {@code
+ * pages}. Images are at most {@link #LONG_EDGE} pixels on their long edge, the size Claude reads
+ * without downscaling. A HEIC photo has no content here: neither Java nor the Assistants read it.
  */
 final class DocumentContents {
 
-  /** Pages a call returns at most. */
+  /** Scanned pages (images) a call returns at most. */
   static final int MAX_PAGES = 10;
+
+  /**
+   * Characters of text a call returns at most: about 25,000 tokens, a long lab report or discharge
+   * summary whole.
+   */
+  static final int MAX_TEXT = 100_000;
 
   /** The long edge of an image, in pixels. */
   static final int LONG_EDGE = 1500;
@@ -63,7 +70,7 @@ final class DocumentContents {
    */
   record Read(Map<String, Object> about, List<McpSchema.Content> contents) {}
 
-  /** The file's content: {@code wanted} pages of a PDF, or its first ones when {@code null}. */
+  /** The file's content: {@code wanted} pages of a PDF, or all of them when {@code null}. */
   static Read of(MedicalCards.DocumentFile file, @Nullable List<Integer> wanted) {
     String contentType = file.document().contentType();
     return switch (contentType) {
@@ -94,14 +101,15 @@ final class DocumentContents {
     try (PDDocument pdf = Loader.loadPDF(file)) {
       int count = pdf.getNumberOfPages();
       List<Integer> pages =
-          wanted != null
-              ? wanted
-              : IntStream.rangeClosed(1, Math.min(count, MAX_PAGES)).boxed().toList();
+          wanted != null ? wanted : IntStream.rangeClosed(1, count).boxed().toList();
       if (pages.stream().anyMatch(page -> page > count)) {
         throw ToolArguments.failed("pages", FieldErrors.VALUE_INVALID, Map.of("pageCount", count));
       }
       List<McpSchema.Content> contents = new ArrayList<>();
       List<Map<String, Object>> shown = new ArrayList<>();
+      List<Integer> notShown = new ArrayList<>();
+      int images = 0;
+      int characters = 0;
       PDFTextStripper stripper = new PDFTextStripper();
       stripper.setSortByPosition(true);
       PDFRenderer renderer = new PDFRenderer(pdf);
@@ -111,24 +119,43 @@ final class DocumentContents {
         stripper.setEndPage(page);
         String text = stripper.getText(pdf).strip();
         boolean hasText = text.codePoints().filter(Character::isLetterOrDigit).count() >= TEXT_PAGE;
-        shown.add(Map.of("page", page, "as", hasText ? "text" : "image"));
-        contents.add(
-            hasText
-                ? new McpSchema.TextContent("Page " + page + ":\n" + text)
-                : image(encode(render(renderer, pdf, page), "jpeg"), JPEG));
+        String part = "Page " + page + ":\n" + text;
+        if (hasText && characters + part.length() > MAX_TEXT && !contents.isEmpty()) {
+          notShown.add(page);
+          continue;
+        }
+        if (!hasText && images == MAX_PAGES) {
+          notShown.add(page);
+          continue;
+        }
+        if (hasText) {
+          boolean cut = part.length() > MAX_TEXT; // one page alone over the cap
+          String given = cut ? part.substring(0, MAX_TEXT) : part;
+          characters += given.length();
+          contents.add(new McpSchema.TextContent(given));
+          shown.add(cut ? Map.of("page", page, "as", "text", "cut", true) : textPage(page));
+        } else {
+          images++;
+          contents.add(image(encode(render(renderer, pdf, page), "jpeg"), JPEG));
+          shown.add(Map.of("page", page, "as", "image"));
+        }
       }
+      boolean truncated =
+          !notShown.isEmpty() || shown.stream().anyMatch(page -> page.containsKey("cut"));
       Map<String, Object> about = new LinkedHashMap<>();
       about.put("content", "pages");
       about.put("pageCount", count);
       about.put("pages", shown);
-      if (wanted == null && count > MAX_PAGES) {
+      about.put("truncated", truncated);
+      if (truncated) {
+        about.put("notShown", notShown);
         about.put(
             "note",
-            "Only the first "
+            "A call gives at most "
+                + MAX_TEXT
+                + " characters of text and "
                 + MAX_PAGES
-                + " pages; ask for others with pages (at most "
-                + MAX_PAGES
-                + " a call).");
+                + " scanned pages (images): ask for the pages in notShown with pages.");
       }
       return new Read(about, contents);
     } catch (IOException e) { // A broken PDF, or one with a password (InvalidPasswordException).
@@ -137,6 +164,10 @@ final class DocumentContents {
           ToolErrors.DOCUMENT_UNREADABLE,
           Map.of("documentId", documentId.toString()));
     }
+  }
+
+  private static Map<String, Object> textPage(int page) {
+    return Map.of("page", page, "as", "text");
   }
 
   private static BufferedImage render(PDFRenderer renderer, PDDocument pdf, int page)

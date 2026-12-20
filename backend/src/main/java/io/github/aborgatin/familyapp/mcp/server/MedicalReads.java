@@ -62,7 +62,7 @@ class MedicalReads {
   /** {@code get_document(documentId, pages?)}: the Document's JSON, then its content. */
   List<McpSchema.Content> content(ToolArguments arguments) {
     UUID documentId = arguments.requiredUuid("documentId");
-    List<Integer> pages = arguments.pages("pages", DocumentContents.MAX_PAGES);
+    List<Integer> pages = arguments.pages("pages");
     MedicalCards.DocumentFile file = cards.document(members.current().id(), documentId);
     DocumentContents.Read read = DocumentContents.of(file, pages);
     Map<String, Object> head = document(file.document());
