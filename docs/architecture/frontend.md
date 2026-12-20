@@ -212,9 +212,8 @@ the other Members' names, then shows «Подключить <Assistant>?», «В
 claude.ai» (chatgpt.com; for loopback «…запрос от программы на этом компьютере (Claude Code)» or
 «(Codex)»), the body, and «Разрешить» / «Отмена». When the request's `scope` has `medical` (#178),
 a `GroupedSection` «Медкарты» follows the body with the `SwitchRow` «Чтение», off by default, and
-the footer «Ваша медкарта и медкарты детей, с документами. Медкарту <other Member> <Assistant> не
-увидит.» (the second sentence left out without another Member; the name as written, not
-declined). Both buttons post the form to `/oauth2/authorize` as a whole page (`postPage`):
+the footer «Ваша медкарта и медкарты детей, с документами. Медкарту другого взрослого <Assistant>
+не увидит.» (always: no Member is named, as a name in Latin script can't be declined). Both buttons post the form to `/oauth2/authorize` as a whole page (`postPage`):
 «Разрешить» with the requested scopes, `medical` only with «Чтение» on, «Отмена» with none, which the OAuth server answers to the
 Assistant as `access_denied`. Missing parameters or an unknown client: «Запрос на подключение не
 найден…», no buttons; no connection: the failure with «Повторить». It is a logged-in route, so a

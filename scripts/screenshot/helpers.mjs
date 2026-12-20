@@ -72,21 +72,6 @@ export const logAssistantActions =
     await page.reload();
   };
 
-/**
- * Init script: the consent screen's client answers with no other Member, as in a Family of one
- * (the «Медкарты» footer then leaves out whose card the Assistant won't see).
- */
-export const noOtherMembers = `
-  const f = window.fetch;
-  window.fetch = async (i, o) => {
-    const r = await f(i, o);
-    if (!String(i && i.url ? i.url : i).includes('/api/assistants/clients/')) return r;
-    const body = await r.json();
-    body.otherMembers = [];
-    return new Response(JSON.stringify(body), { status: r.status, headers: r.headers });
-  };
-`;
-
 /** Init script: every sync pull answers without Lists, as if the Family had none yet. */
 export const noLists = `
   const f = window.fetch;

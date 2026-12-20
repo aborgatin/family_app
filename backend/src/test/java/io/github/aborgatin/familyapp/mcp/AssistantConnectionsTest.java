@@ -177,17 +177,6 @@ class AssistantConnectionsTest {
   }
 
   @Test
-  void theConsentScreenNamesTheOtherMembers() throws Exception {
-    String clientId = Assistants.register(mvc, "claudeai", CLAUDE_AI);
-
-    anna.get("/api/assistants/clients/" + clientId)
-        .andExpect(jsonPath("$.otherMembers", contains("Борис")));
-    boris
-        .get("/api/assistants/clients/" + clientId)
-        .andExpect(jsonPath("$.otherMembers", contains("Анна")));
-  }
-
-  @Test
   void aConnectionWhoseTokensHaveExpiredIsNoLongerListed() throws Exception {
     connect(anna, CLAUDE_AI);
 

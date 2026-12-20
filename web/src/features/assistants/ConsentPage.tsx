@@ -42,7 +42,7 @@ function consentRequest(search: URLSearchParams): ConsentRequest | undefined {
  * authorization server sends the Member here with the asking client, its scopes and a state. The
  * screen names the Assistant (from the redirect table, via the server) and where the request comes
  * from. When the Assistant asks for `medical`, the group «Медкарты» has the switch «Чтение», off by
- * default, whose footer names the other Members whose cards the Assistant won't see. «Разрешить»
+ * default, whose footer says another adult's card stays hidden from the Assistant. «Разрешить»
  * posts the requested scopes back to the authorization server, `medical` only with «Чтение» on;
  * «Отмена» none, which the Assistant receives as a refusal. Both leave the app as a full page load.
  */
@@ -86,7 +86,7 @@ export function ConsentPage() {
     );
   }
 
-  const { assistant, loopback, otherMembers } = load.value;
+  const { assistant, loopback } = load.value;
   const name = session.member?.displayName ?? '';
   const assistantName = t(ASSISTANT_TEXTS[assistant].name);
   const asksMedical = request.scopes.includes(MEDICAL);
@@ -116,26 +116,14 @@ export function ConsentPage() {
     >
       <GroupedSection
         label={t('assistants.consent.title', { assistant: assistantName })}
-        messages={[
-          { text: t('assistants.consent.body', { assistant: assistantName }) },
-        ]}
+        messages={[{ text: t('assistants.consent.body', { assistant: assistantName }) }]}
       />
       {asksMedical && (
         <GroupedSection
           header={t('assistants.consent.medical.title')}
           messages={[
             {
-              text: [
-                t('assistants.consent.medical.readAbout'),
-                ...(otherMembers.length > 0
-                  ? [
-                      t('assistants.consent.medical.readHidden', {
-                        member: otherMembers.join(', '),
-                        assistant: assistantName,
-                      }),
-                    ]
-                  : []),
-              ].join(' '),
+              text: t('assistants.consent.medical.readAbout', { assistant: assistantName }),
               row: READ_ROW,
             },
           ]}

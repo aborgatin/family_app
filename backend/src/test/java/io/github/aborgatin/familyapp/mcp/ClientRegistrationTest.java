@@ -169,8 +169,7 @@ class ClientRegistrationTest {
       anna.get("/api/assistants/clients/" + clientId)
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.assistant").value(assistant))
-          .andExpect(jsonPath("$.loopback").value(loopback))
-          .andExpect(jsonPath("$.otherMembers").isEmpty());
+          .andExpect(jsonPath("$.loopback").value(loopback));
     }
   }
 

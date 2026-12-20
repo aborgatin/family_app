@@ -3,14 +3,10 @@ import { api } from '@/shared/api';
 /** An Assistant's code as the server sends it (GLOSSARY "Assistant"). */
 export type Assistant = 'CLAUDE' | 'CHATGPT' | 'INSPECTOR';
 
-/**
- * The client asking for a connection: its Assistant, whether it runs on this computer, and the
- * other Members by name, whose Medical cards it won't see.
- */
+/** The client asking for a connection: its Assistant, and whether it runs on this computer. */
 export interface ConsentClient {
   assistant: Assistant;
   loopback: boolean;
-  otherMembers: string[];
 }
 
 /** A Medical permission of a connection: `read` with the `medical` scope (ticket #178). */

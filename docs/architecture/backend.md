@@ -1036,8 +1036,7 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     authorization request saved before login, handed to the web app once (`{url}`, a path on this
     origin), or `204`.
   - `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
-    `{assistant, loopback, otherMembers}` (`otherMembers` the other Members' display names, whose
-    Medical cards the Assistant won't see); an unknown client is `404 assistant_client.not_found`.
+    `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
     The screen grants `medical` only with «Медкарты» «Чтение» on; Spring asks for consent again
     when an authorization asks for a scope the stored consent lacks («other scopes than last
     time»), and a disconnect deletes the consent, so changing Medical permissions is disconnecting

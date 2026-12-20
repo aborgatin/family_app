@@ -9,7 +9,6 @@ import {
   logAssistantActions,
   noChildFields,
   noLists,
-  noOtherMembers,
   onlyChildren,
   pushDevice,
   rejectPushes,
@@ -444,8 +443,7 @@ export default {
       name: "consent-codex",
       path: "/oauth/consent?scope=family%20offline_access&client_id={codexClient}&state=s",
     },
-    // «Медкарты» (#178) when the Assistant asks for `medical`: «Чтение» off, then on; and the
-    // footer without another Member.
+    // «Медкарты» (#178) when the Assistant asks for `medical`: «Чтение» off, then on.
     {
       name: "consent-medical",
       path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={claudeClient}&state=s",
@@ -454,11 +452,6 @@ export default {
       name: "consent-medical-on",
       path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={claudeClient}&state=s",
       steps: [{ click: "text=Чтение" }, { waitFor: 'role=switch[name="Чтение"][checked=true]' }],
-    },
-    {
-      name: "consent-medical-alone",
-      path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={chatGptClient}&state=s",
-      initScript: noOtherMembers,
     },
     {
       name: "consent-loading",
