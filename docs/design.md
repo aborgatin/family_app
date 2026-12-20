@@ -699,10 +699,10 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 
 «⋯» in a `Page`'s nav bar (`actions`): an icon button (`more`, named by its translated `label`,
 «Ещё») that looks like an icon `Button` and opens a menu of the screen's less used places, each
-`{label, to}`, opening that screen. The menu opens under the button, aligned to its right edge, in
+`{label, to}`, opening that screen, or its actions, each `{label, onSelect}` (a copy says it
+worked in a section footer for a few seconds, as every copy does). The menu opens under the button, aligned to its right edge, in
 `cell` with a hairline border, rows in `body`, the highlighted one `accent` with white text. With
-no entries the button is there but disabled. The Goals hub has «Сферы» (#155; «Все итоги» comes
-later). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes
+no entries the button is there but disabled. The Goals hub has «Сферы» and «Все итоги»; an Idea has «Скопировать ссылку» (#193). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes
 back to the button. Touch: 44px button and rows; fine pointer: compact. Built on Radix
 DropdownMenu (non-modal).
 

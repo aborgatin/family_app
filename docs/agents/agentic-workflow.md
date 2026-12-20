@@ -41,6 +41,9 @@ each with a recommended answer ("yes" accepts it).
 
 `/grill-me` is the same interview without the docs.
 
+`/grill-with-docs idea <link>` or `/grill-with-docs idea` starts from an Idea in the app instead
+of a brief: see [Work from an Idea](#work-from-an-idea).
+
 ## 2. Spec: `/to-spec` (user-only)
 
 Turns the grilled conversation into one GitHub issue, titled `Spec #N: <name> (<milestone>)`,
@@ -144,6 +147,41 @@ becomes a lint or CI check, not prose), coding standards, tool economy, informat
 accepted ones become one tooling issue, implemented like any ticket. Example: #32 (migration
 guard, `scripts/check.sh`, `scripts/db.sh`, the `CLAUDE.md` pointers); the usage budget in step 6
 also came from the M1 retro.
+
+## Work from an Idea
+
+Members suggest changes as Ideas in the app (`/ideas`); an Idea and its Discussion stay there
+(ADR-0013). The skills reach them through the app's MCP tools on an Assistant connection:
+`list_ideas(status?)`, `get_idea(id)` (with the whole Discussion and the Issue link),
+`comment_idea(id, text, ask_author?)`, `set_idea_status(id, status?, issue_url?, reason?)`.
+The Idea's link is its app link, `<app origin>/ideas/<id>` («⋯» → «Скопировать ссылку» on the
+Idea); the id is its last segment.
+
+Each step keeps the Idea current:
+
+| Step | Call | The Idea shows |
+|---|---|---|
+| `/grill-with-docs idea …` starts | `set_idea_status(id, status: "discussing")` | «Обсуждаем» |
+| `/to-spec` publishes the spec | `set_idea_status(id, issue_url: <spec issue URL>)`, no status | «Issue #N», status unchanged |
+| `/implement` or `/implement-spec` starts the spec's first ticket | `set_idea_status(id, status: "in_progress")` | «В работе» |
+| the operator, after the release is deployed | «Готово» in the app, or `set_idea_status(id, status: "done")` | «Готово» |
+| declining it, at any step | `set_idea_status(id, status: "declined", reason: …)`, the reason in Russian for the family | «Не будем» |
+
+A call that sets what the Idea already has writes nothing, so a repeated step is safe.
+
+**Which work came from an Idea.** The spec's first line is `Grilled from an Idea in the app.`:
+no id, no title, no link. That line is the marker every later skill reads (a ticket, through its
+parent spec). The Idea's id lives only in the grill's conversation and in the Idea's own Issue
+link; a later session finds the Idea by that link: `list_ideas()`, then `get_idea` on each until
+its Issue link is the spec's issue.
+
+### Privacy rule
+
+When the work started from an Idea, everything written to the repository or GitHub (spec,
+tickets, comments, GLOSSARY, ADRs, code, tests, commits, PRs) is in your own words: the change
+the app needs, said as the developer would say it. No quotes from the Idea or its Discussion, no
+names, no family details, no link or id leading back to the Idea; the marker line above is its
+only trace. Every skill that writes there points here.
 
 ## Other skills
 

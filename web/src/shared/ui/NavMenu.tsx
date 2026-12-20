@@ -3,13 +3,20 @@ import { useNavigate } from 'react-router';
 import { controlClasses } from './controlStyles';
 import { Icon } from './Icon';
 
-/** One entry of a `NavMenu`: a screen it opens. */
-export interface NavMenuItem {
-  /** Already translated. */
-  label: string;
-  /** The in-app path it opens. */
-  to: string;
-}
+/** One entry of a `NavMenu`: a screen it opens, or an action it runs. */
+export type NavMenuItem =
+  | {
+      /** Already translated. */
+      label: string;
+      /** The in-app path it opens. */
+      to: string;
+    }
+  | {
+      /** Already translated. */
+      label: string;
+      /** What picking it does («Скопировать ссылку»). */
+      onSelect: () => void;
+    };
 
 interface NavMenuProps {
   /** Already translated: the button's accessible name («Ещё»). */
@@ -20,7 +27,7 @@ interface NavMenuProps {
 
 /**
  * «⋯» in a `Page`'s nav bar (its `actions`): an icon button opening a menu of the screen's less
- * used places (Radix DropdownMenu, aligned to the button's right edge). Tap, click, Enter or Space
+ * used places, or an action such as «Скопировать ссылку» (Radix DropdownMenu, aligned to the button's right edge). Tap, click, Enter or Space
  * opens it; arrows move, Enter picks, Esc closes and the focus goes back to the button.
  */
 export function NavMenu({ label, items }: NavMenuProps) {
@@ -42,9 +49,10 @@ export function NavMenu({ label, items }: NavMenuProps) {
         >
           {items.map((item) => (
             <DropdownMenu.Item
-              key={item.to}
+              key={item.label}
               onSelect={() => {
-                void navigate(item.to);
+                if ('to' in item) void navigate(item.to);
+                else item.onSelect();
               }}
               className={
                 'flex cursor-pointer items-center rounded-md px-3 py-1.5 text-label outline-none ' +

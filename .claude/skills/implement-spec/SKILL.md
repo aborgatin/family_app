@@ -32,6 +32,8 @@ A run spans hours, so it is **budgeted**:
 
 1. Read the spec and tickets to understand the task graph.
 
+   If the spec starts with `Grilled from an Idea in the app.`, set its Idea «В работе» when the first ticket starts (`docs/agents/agentic-workflow.md` "Work from an Idea": find the Idea by its Issue link, then `set_idea_status(id, status: "in_progress")`). Every commit, PR and comment of the run follows the **privacy rule** in `docs/agents/agentic-workflow.md` "Work from an Idea", and every subagent brief points to it.
+
 2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
 
 3. Create the integration branch on the remote straight from `origin/main`, without a local branch or checkout: `git push origin origin/main:refs/heads/<integration>`. It fails if the name is already taken on the remote; pick another name rather than reuse it. A branch checked out in one worktree can't be checked out in another, and every merger needs it. Mergers work on a local branch from `origin/<integration>` and push with `git push origin HEAD:<integration>`. If the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of main can't open one), marked as closing the spec and tickets.

@@ -138,6 +138,45 @@ describe('An Idea through an Assistant', () => {
   });
 });
 
+describe('«Скопировать ссылку»', () => {
+  async function copyLink(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      within(await screen.findByRole('banner')).getByRole('button', { name: 'Ещё' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Скопировать ссылку' }));
+  }
+
+  it("copies the Idea's app link and says so under its status", async () => {
+    const gifts = ideaRow('Подарки');
+    syncServer.seed('idea', [gifts]);
+    const user = userEvent.setup();
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+    renderApp(`/ideas/${gifts.id}`);
+    await screen.findByRole('heading', { name: 'Подарки' });
+
+    await copyLink(user);
+
+    expect(writeText).toHaveBeenCalledWith(`http://localhost:3000/ideas/${gifts.id}`);
+    const status = await screen.findByRole('region', { name: 'Статус' });
+    expect(await within(status).findByRole('status')).toHaveTextContent('Ссылка скопирована');
+  });
+
+  it('says so when the link could not be copied', async () => {
+    const gifts = ideaRow('Подарки');
+    syncServer.seed('idea', [gifts]);
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+    renderApp(`/ideas/${gifts.id}`);
+    await screen.findByRole('heading', { name: 'Подарки' });
+
+    await copyLink(user);
+
+    const status = await screen.findByRole('region', { name: 'Статус' });
+    expect(await within(status).findByText('Не удалось скопировать ссылку')).toBeInTheDocument();
+  });
+});
+
 describe('«Новая идея» and Assistants', () => {
   async function openSheet(user: ReturnType<typeof userEvent.setup>) {
     await user.click(

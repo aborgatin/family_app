@@ -1464,7 +1464,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Ideas
 
-«Идеи» (spec #189, tickets #191, #192, #194 and #197), `features/ideas`:
+«Идеи» (spec #189, tickets #191, #192, #194, #197 and #193), `features/ideas`:
 
 - **Data**: `useIdeas()` → `{load, add(id, authorId, title, details), retitle(idea, title),
   describe(idea, details), move(idea, status), remove(idea)}` on the local store and the Outbox
@@ -1524,7 +1524,11 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   the sheet (`useNewIdeaSheet` keeps the location it was opened at).
 - **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title,
   `Page`'s `subtitle` «Анна · вчера», «Анна через Claude · вчера» when an Assistant suggested it
-  (`ideaByline`, the list's rows too; #197). While `canChange`: «Коротко» and «Подробнее», auto-saved
+  (`ideaByline`, the list's rows too; #197). In the nav bar a `NavMenu` «Ещё» with «Скопировать
+  ссылку» (#193): `navigator.clipboard.writeText` of the Idea's app link, this origin's
+  `/ideas/<id>` (what `/grill-with-docs idea <link>` takes, `docs/agents/agentic-workflow.md`);
+  «Статус»'s footer then says «Ссылка скопирована» (`announce`) for 3 s, or «Не удалось
+  скопировать ссылку» in red. While `canChange`: «Коротко» and «Подробнее», auto-saved
   (`useAutoSaveText`, the title `required`), and the `ConfirmRow` «Удалить идею» asking «Удалить
   идею „Подарки“ вместе с обсуждением?», which leaves for `/ideas` first, then deletes. Otherwise
   the details, if any, as a `readOnly` `TextAreaRow`. «Статус», for every Member: `StatusSteps`
@@ -1566,7 +1570,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   and «Ждёт ответа», the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the Settings section: its
   place, the sheet staying in Settings with the footer, the switch on, off and offline), and
   `ideas/ideasAssistant.test.tsx` (#197: «через Claude» on the Idea and its comments, «Issue #123»
-  and «Issue», none without a link, the sheet's hint with a connection, «Подключить ассистента»
+  and «Issue», none without a link; #193: «Скопировать ссылку» copying the app link, and its
+  failure; the sheet's hint with a connection, «Подключить ассистента»
   without one from the list and from Settings, neither offline).
 
 ## PWA
