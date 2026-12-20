@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,8 +35,11 @@ import org.springframework.security.oauth2.server.authorization.JdbcOAuth2Author
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationContext;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationException;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationValidator;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
@@ -99,6 +103,8 @@ class AuthorizationServerConfig {
                     .authorizationEndpoint(
                         endpoint ->
                             endpoint
+                                .authenticationProviders(
+                                    AuthorizationServerConfig::acceptLoopbackOnAnyPort)
                                 .consentPage(CONSENT_PAGE)
                                 .authorizationResponseHandler(AuthorizationServerConfig::sendCode)
                                 .errorResponseHandler(AuthorizationServerConfig::sendError))
@@ -183,6 +189,32 @@ class AuthorizationServerConfig {
                   context.getRegisteredClient().getTokenSettings().getRefreshTokenTimeToLive()));
         };
     return new DelegatingOAuth2TokenGenerator(accessTokens, refreshTokens);
+  }
+
+  /**
+   * A registered loopback redirect matches on any port. Spring does this only for {@code
+   * 127.0.0.1} and refuses {@code localhost}, which Claude Code uses; any other redirect still has to
+   * match exactly.
+   */
+  private static void acceptLoopbackOnAnyPort(List<AuthenticationProvider> providers) {
+    Consumer<OAuth2AuthorizationCodeRequestAuthenticationContext> redirect =
+        context -> {
+          if (!RedirectTable.sameLoopbackOnAnyPort(
+              context
+                  .<OAuth2AuthorizationCodeRequestAuthenticationToken>getAuthentication()
+                  .getRedirectUri(),
+              context.getRegisteredClient().getRedirectUris())) {
+            OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_REDIRECT_URI_VALIDATOR
+                .accept(context);
+          }
+        };
+    for (AuthenticationProvider provider : providers) {
+      if (provider instanceof OAuth2AuthorizationCodeRequestAuthenticationProvider codeRequests) {
+        codeRequests.setAuthenticationValidator(
+            redirect.andThen(
+                OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_SCOPE_VALIDATOR));
+      }
+    }
   }
 
   private static final RedirectStrategy redirects = new DefaultRedirectStrategy();

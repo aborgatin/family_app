@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.oauth;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -93,13 +94,30 @@ final class RedirectTable {
         "invalid_client_metadata", "a loopback client_name must name Claude or Codex");
   }
 
-  @Nullable
-  private Kind kindOf(String uri) {
-    if (CLAUDE_WEB.equals(uri)) {
-      return Kind.CLAUDE_WEB;
+  /**
+   * Whether an authorization request's redirect is one of the client's registered loopback
+   * redirects on another port: same scheme, host and path (RFC 8252 §7.3; Claude Code and Codex
+   * listen on a new port each run). Never true for a redirect that isn't loopback.
+   */
+  static boolean sameLoopbackOnAnyPort(@Nullable String requested, Collection<String> registered) {
+    URI asked = loopback(requested);
+    if (asked == null) {
+      return false;
     }
-    if (CHATGPT_STABLE.equals(uri) || CHATGPT_CALLBACK.matcher(uri).matches()) {
-      return Kind.CHATGPT_WEB;
+    return registered.stream()
+        .map(RedirectTable::loopback)
+        .anyMatch(
+            known ->
+                known != null
+                    && known.getHost().equals(asked.getHost())
+                    && known.getRawPath().equals(asked.getRawPath()));
+  }
+
+  /** The URI when it is an {@code http} loopback redirect with nothing but a port and a path. */
+  @Nullable
+  private static URI loopback(@Nullable String uri) {
+    if (uri == null) {
+      return null;
     }
     URI parsed;
     try {
@@ -111,10 +129,23 @@ final class RedirectTable {
         "http".equals(parsed.getScheme())
             && parsed.getHost() != null
             && LOOPBACK_HOSTS.contains(parsed.getHost())
+            && parsed.getRawPath() != null
             && parsed.getRawUserInfo() == null
             && parsed.getRawQuery() == null
             && parsed.getRawFragment() == null;
-    if (!loopback) {
+    return loopback ? parsed : null;
+  }
+
+  @Nullable
+  private Kind kindOf(String uri) {
+    if (CLAUDE_WEB.equals(uri)) {
+      return Kind.CLAUDE_WEB;
+    }
+    if (CHATGPT_STABLE.equals(uri) || CHATGPT_CALLBACK.matcher(uri).matches()) {
+      return Kind.CHATGPT_WEB;
+    }
+    URI parsed = loopback(uri);
+    if (parsed == null) {
       return null;
     }
     if ("/callback".equals(parsed.getRawPath())) {

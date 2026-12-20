@@ -205,6 +205,47 @@ class OAuthFlowTest {
         .andExpect(jsonPath("$.error").value("invalid_grant"));
   }
 
+  @Test
+  void aLoopbackClientComesBackOnAnyPort() throws Exception {
+    // Claude Code and Codex listen on a new port each run (RFC 8252 §7.3).
+    for (String host : List.of("localhost", "127.0.0.1")) {
+      String clientId =
+          Assistants.register(mvc, "Claude Code", "http://" + host + ":53124/callback");
+      Attempt claudeCode = Attempt.of(clientId, "http://" + host + ":40001/callback");
+
+      Tokens tokens = Assistants.connect(mvc, loggedInAnna(), claudeCode);
+
+      assertThat(tokens.accessToken()).isNotBlank();
+    }
+  }
+
+  @Test
+  void aLoopbackClientOnAnotherPortMustKeepItsHostAndPath() throws Exception {
+    String clientId = Assistants.register(mvc, "Claude Code", "http://localhost:53124/callback");
+    Browser anna = loggedInAnna();
+
+    for (String elsewhere :
+        List.of(
+            "http://localhost:40001/elsewhere",
+            "http://127.0.0.1:40001/callback",
+            "https://localhost:40001/callback",
+            "http://localhost:40001/callback?next=x",
+            "http://evil.example:53124/callback")) {
+      anna.get(Attempt.of(clientId, elsewhere).authorizeUrl("s"))
+          .andExpect(status().isBadRequest());
+    }
+  }
+
+  @Test
+  void aWebClientMustComeBackToExactlyItsRedirect() throws Exception {
+    Attempt claude =
+        Attempt.of(
+            Assistants.register(mvc, "claudeai", CLAUDE_AI),
+            "https://claude.ai:8443/api/mcp/auth_callback");
+
+    loggedInAnna().get(claude.authorizeUrl("s")).andExpect(status().isBadRequest());
+  }
+
   private Browser loggedInAnna() throws Exception {
     Browser anna = new Browser(mvc);
     anna.openApp();
