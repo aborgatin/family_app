@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.notifications.batch;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
@@ -45,6 +46,8 @@ public class Batches {
       int addedCount,
       int assignedCount,
       @Nullable String assignedItemName,
+      // The Assistant the changes came through; left out for changes made in the app.
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String via,
       String url) {
 
     @JsonProperty
@@ -123,6 +126,7 @@ public class Batches {
               addedFor.size(),
               assigned.size(),
               assigned.size() == 1 ? assigned.get(0) : null,
+              batch.via(),
               PushPayloads.listUrl(list.id()));
       notifications.add(PushMessage.notification(recipient, payloads.write(payload)));
     }

@@ -24,14 +24,17 @@ class PendingBatches {
   /** A Batch is sent once its first change is this old, however busy the Member still is. */
   static final Duration LONGEST = Duration.ofMinutes(10);
 
-  /** A Batch taken to be sent: its Items in the order first recorded. */
-  record Batch(UUID actorId, UUID listId, List<Entry> items) {}
+  /**
+   * A Batch taken to be sent: its Items in the order first recorded, and the Assistant it came
+   * through ({@code null}: none of its changes did).
+   */
+  record Batch(UUID actorId, UUID listId, @Nullable String via, List<Entry> items) {}
 
   /** An Item of a Batch: added, and/or assigned to {@code assigneeId}. */
   record Entry(UUID itemId, boolean added, @Nullable UUID assigneeId) {}
 
   /** Which Batch: the acting Member's, for one List. */
-  private record Key(UUID actorId, UUID listId) {}
+  private record Key(UUID actorId, UUID listId, @Nullable String via) {}
 
   private final JdbcTemplate jdbc;
 
@@ -42,21 +45,26 @@ class PendingBatches {
   /**
    * Records a change to the Item into the Batch of (actor, List), starting one when there is none,
    * in the caller's transaction. An Item recorded again keeps its place; {@code added} only ever
-   * turns on, and a later Assignee replaces an earlier one.
+   * turns on, and a later Assignee replaces an earlier one. A change through an Assistant ({@code
+   * via}) makes the whole Batch come through it, the last Assistant when there were two; a change
+   * from a device leaves it as it was.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  void record(UUID actorId, UUID listId, Entry change, Instant at) {
+  void record(UUID actorId, UUID listId, @Nullable String via, Entry change, Instant at) {
     Timestamp time = Timestamp.from(at);
     jdbc.update(
         """
-        INSERT INTO pending_batch (actor_id, list_id, first_change_at, last_change_at)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT (actor_id, list_id) DO UPDATE SET last_change_at = EXCLUDED.last_change_at
+        INSERT INTO pending_batch (actor_id, list_id, first_change_at, last_change_at, via)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT (actor_id, list_id) DO UPDATE SET
+          last_change_at = EXCLUDED.last_change_at,
+          via = COALESCE(EXCLUDED.via, pending_batch.via)
         """,
         actorId,
         listId,
         time,
-        time);
+        time,
+        via);
     jdbc.update(
         """
         INSERT INTO pending_batch_item (actor_id, list_id, item_id, added, assignee_id)
@@ -82,17 +90,22 @@ class PendingBatches {
     List<Key> keys =
         jdbc.query(
             """
-            SELECT actor_id, list_id FROM pending_batch
+            SELECT actor_id, list_id, via FROM pending_batch
             WHERE last_change_at <= ? OR first_change_at <= ?
             ORDER BY first_change_at, actor_id, list_id
             FOR UPDATE SKIP LOCKED
             """,
             (rs, row) ->
-                new Key(rs.getObject("actor_id", UUID.class), rs.getObject("list_id", UUID.class)),
+                new Key(
+                    rs.getObject("actor_id", UUID.class),
+                    rs.getObject("list_id", UUID.class),
+                    rs.getString("via")),
             Timestamp.from(now.minus(QUIET)),
             Timestamp.from(now.minus(LONGEST)));
     List<Batch> due =
-        keys.stream().map(key -> new Batch(key.actorId(), key.listId(), entries(key))).toList();
+        keys.stream()
+            .map(key -> new Batch(key.actorId(), key.listId(), key.via(), entries(key)))
+            .toList();
     for (Batch batch : due) {
       jdbc.update(
           "DELETE FROM pending_batch WHERE actor_id = ? AND list_id = ?",

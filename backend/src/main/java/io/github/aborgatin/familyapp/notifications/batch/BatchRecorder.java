@@ -32,6 +32,7 @@ class BatchRecorder {
     batches.record(
         event.byMemberId(),
         event.listId(),
+        event.via(),
         new PendingBatches.Entry(event.itemId(), true, null),
         clock.instant());
   }
@@ -48,6 +49,7 @@ class BatchRecorder {
     batches.record(
         event.byMemberId(),
         item.listId(),
+        event.via(),
         new PendingBatches.Entry(event.itemId(), false, event.assigneeId()),
         clock.instant());
   }
