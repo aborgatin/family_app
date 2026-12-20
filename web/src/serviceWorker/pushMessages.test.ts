@@ -363,7 +363,9 @@ describe('the push data as it arrives', () => {
     ['a Reminder missing its fields', JSON.stringify({ type: 'reminder', itemName: 'Чай' })],
     [
       'a Notification whose Assistant is not text',
-      JSON.stringify(notification({ itemNames: ['Чай'], addedCount: 1, via: 7 as unknown as string })),
+      JSON.stringify(
+        notification({ itemNames: ['Чай'], addedCount: 1, via: 7 as unknown as string }),
+      ),
     ],
     ...ANNOUNCEMENTS_THAT_CANT_BE_READ,
     ...DOSES_THAT_CANT_BE_READ,
