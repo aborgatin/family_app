@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
+import io.github.aborgatin.familyapp.goals.GoalsSwitch;
 import io.github.aborgatin.familyapp.lists.ItemSummary;
 import io.github.aborgatin.familyapp.lists.ListContents;
 import io.github.aborgatin.familyapp.lists.ListKind;
@@ -33,8 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
  * add_items} and {@code update_item}. Each call is one {@code sync.Writes} push as the Member,
  * through the calling Assistant, and, when it wrote something, one row of the Assistant actions log
  * in the same transaction. It takes the {@link SyncLock} before it reads, so a retry running at the
- * same time finds what the first call wrote. Goal lists are not a target yet: they are {@code
- * list.not_found}, as another Member's Private list is.
+ * same time finds what the first call wrote. {@code add_items} and {@code update_item} also write
+ * the Member's own Goal lists (the steps of a Goal, which never Repeat), while their Goals switch
+ * is on ({@code goals.disabled} otherwise); another Member's Goal list is {@code list.not_found},
+ * as their Private list is.
  */
 @Component
 class ListWrites {
@@ -48,6 +51,7 @@ class ListWrites {
   private final SyncLock lock;
   private final ListReads reads;
   private final AppUrls urls;
+  private final GoalsSwitch goalsSwitch;
 
   ListWrites(
       Members members,
@@ -55,13 +59,15 @@ class ListWrites {
       AssistantWrites writes,
       SyncLock lock,
       ListReads reads,
-      AppUrls urls) {
+      AppUrls urls,
+      GoalsSwitch goalsSwitch) {
     this.members = members;
     this.lists = lists;
     this.writes = writes;
     this.lock = lock;
     this.reads = reads;
     this.urls = urls;
+    this.goalsSwitch = goalsSwitch;
   }
 
   /**
@@ -176,7 +182,7 @@ class ListWrites {
       writes.log(
           memberId,
           "add_items",
-          Summaries.added(list.kind(), addedNames, skipped.size(), list.name()),
+          Summaries.added(list.kind(), addedNames, skipped.size(), nameOf(list)),
           Target.list(listId),
           urls.list(listId));
     }
@@ -218,7 +224,7 @@ class ListWrites {
       writes.log(
           memberId,
           "update_item",
-          Summaries.updated(done, item.name(), list.name()),
+          Summaries.updated(done, item.name(), nameOf(list)),
           Target.item(itemId),
           urls.item(list.id(), itemId));
     }
@@ -230,17 +236,30 @@ class ListWrites {
     return Map.of("item", reads.item(updated, reads.memberNames()));
   }
 
-  /** The List as the Member sees it; {@code list.not_found} as in the app otherwise. */
+  /**
+   * The List as the Member sees it, their own Goal lists included; {@code list.not_found} as in the
+   * app otherwise, and {@code goals.disabled} for a Goal list while their Goals switch is off.
+   */
   private SeenList visible(UUID memberId, UUID listId) {
-    return reads.listsOf(memberId).stream()
-        .filter(list -> list.id().equals(listId))
-        .findFirst()
-        .orElseThrow(
-            () ->
-                new ApiException(
-                    HttpStatus.NOT_FOUND,
-                    ToolErrors.LIST_NOT_FOUND,
-                    Map.of("listId", listId.toString())));
+    SeenList list =
+        lists.seenBy(memberId).stream()
+            .filter(seen -> seen.id().equals(listId))
+            .findFirst()
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        ToolErrors.LIST_NOT_FOUND,
+                        Map.of("listId", listId.toString())));
+    if (list.goalId() != null) {
+      goalsSwitch.requireOn(memberId);
+    }
+    return list;
+  }
+
+  /** The List's name as the Member knows it: a Goal list by its Goal's. */
+  private static String nameOf(SeenList list) {
+    return list.goalName() != null ? list.goalName() : list.name();
   }
 
   private Map<String, Object> answer(SeenList list, boolean existing) {

@@ -3,8 +3,10 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.github.aborgatin.familyapp.lists.SeenItem;
+import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
@@ -36,8 +38,7 @@ class GoalReads {
   Map<String, Object> overview(ToolArguments arguments) {
     GoalsOverview.Overview overview =
         goals.overview(members.current().id(), arguments.number("year", 2000, 2100).orElse(null));
-    Map<UUID, GoalsOverview.Area> areas = new HashMap<>();
-    overview.lifeAreas().forEach(area -> areas.put(area.id(), area));
+    Map<UUID, GoalsOverview.Area> areas = byId(overview.lifeAreas());
     Map<UUID, String> habitNames = new HashMap<>();
     overview.habits().forEach(habit -> habitNames.put(habit.id(), habit.name()));
     Map<String, Object> answer = new LinkedHashMap<>();
@@ -56,30 +57,31 @@ class GoalReads {
             .toList());
     answer.put(
         "goals", overview.goals().stream().map(goal -> goal(goal, areas, habitNames)).toList());
-    answer.put(
-        "habits",
-        overview.habits().stream()
-            .map(
-                habit -> {
-                  Map<String, Object> json = new LinkedHashMap<>();
-                  json.put("id", habit.id().toString());
-                  json.put("name", habit.name());
-                  json.put("lifeArea", areaOf(habit.lifeAreaId(), areas));
-                  json.put("period", habit.period());
-                  json.put("timesPerPeriod", habit.timesPerPeriod());
-                  json.put("thisPeriod", habit.thisPeriod());
-                  json.put("streak", habit.streak());
-                  json.put("stopped", habit.stopped());
-                  return json;
-                })
-            .toList());
+    answer.put("habits", overview.habits().stream().map(habit -> habit(habit, areas)).toList());
     return answer;
+  }
+
+  /** The Member's Habit as {@code get_goals_overview} gives it, for {@code check_in}'s answer. */
+  Map<String, Object> habit(GoalsOverview.HabitSummary habit, UUID memberId) {
+    return habit(habit, byId(goals.lifeAreas(memberId)));
   }
 
   /** {@code get_month_review(month?)}. */
   Map<String, Object> monthReview(ToolArguments arguments) {
-    GoalsOverview.MonthReview review =
-        goals.review(members.current().id(), arguments.month("month").orElse(null));
+    return review(members.current().id(), arguments.month("month").orElse(null));
+  }
+
+  /**
+   * The Member's Number Goal as {@code get_goals_overview} gives it, for {@code set_goal_value}'s
+   * answer.
+   */
+  Map<String, Object> numberGoal(GoalsOverview.GoalSummary goal, UUID memberId) {
+    return goal(goal, byId(goals.lifeAreas(memberId)), Map.of());
+  }
+
+  /** The Member's Monthly review of the month as {@code get_month_review} gives it. */
+  Map<String, Object> review(UUID memberId, @Nullable YearMonth month) {
+    GoalsOverview.MonthReview review = goals.review(memberId, month);
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("month", review.month().toString());
     answer.put(
@@ -140,6 +142,7 @@ class GoalReads {
     json.put("status", goal.status());
     json.put("progressKind", goal.progressKind());
     json.put("progress", progress(goal.progressKind(), goal.progress(), habitNames));
+    json.put("listId", goal.listId() == null ? null : goal.listId().toString());
     json.put("openSteps", goal.openSteps().stream().map(this::step).toList());
     json.put("url", urls.goal(goal.id()));
     return json;
@@ -184,6 +187,27 @@ class GoalReads {
     json.put("dueDate", item.dueDate() == null ? null : item.dueDate().toString());
     json.put("url", urls.item(item.listId(), item.id()));
     return json;
+  }
+
+  private static Map<String, Object> habit(
+      GoalsOverview.HabitSummary habit, Map<UUID, GoalsOverview.Area> areas) {
+    Map<String, Object> json = new LinkedHashMap<>();
+    json.put("id", habit.id().toString());
+    json.put("name", habit.name());
+    json.put("lifeArea", areaOf(habit.lifeAreaId(), areas));
+    json.put("period", habit.period());
+    json.put("timesPerPeriod", habit.timesPerPeriod());
+    json.put("thisPeriod", habit.thisPeriod());
+    json.put("streak", habit.streak());
+    json.put("stopped", habit.stopped());
+    return json;
+  }
+
+  /** The Life areas by id. */
+  private static Map<UUID, GoalsOverview.Area> byId(List<GoalsOverview.Area> areas) {
+    Map<UUID, GoalsOverview.Area> byId = new HashMap<>();
+    areas.forEach(area -> byId.put(area.id(), area));
+    return byId;
   }
 
   private static Map<String, Object> area(GoalsOverview.Area area) {

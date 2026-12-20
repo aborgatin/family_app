@@ -7,6 +7,7 @@ import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.Write;
 import io.github.aborgatin.familyapp.sync.Writes;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,30 +24,44 @@ class AssistantWrites {
 
   /**
    * What a log row points at: {@code list:<id>}, {@code item:<id>}, {@code child:<id>}, {@code
-   * illness:<id>}, {@code illness_event:<id>}; an Assistant import's row is {@code
-   * import:<importId>} ({@link #logImport}).
+   * goal:<id>}, {@code habit:<id>}, {@code month:<YYYY-MM>}, {@code illness:<id>}, {@code
+   * illness_event:<id>}; an Assistant import's row is {@code import:<importId>} ({@link
+   * #logImport}).
    */
-  record Target(String kind, UUID id) {
+  record Target(String kind, String id) {
 
     static Target list(UUID id) {
-      return new Target("list", id);
+      return new Target("list", id.toString());
     }
 
     static Target item(UUID id) {
-      return new Target("item", id);
+      return new Target("item", id.toString());
     }
 
     static Target child(UUID id) {
-      return new Target("child", id);
+      return new Target("child", id.toString());
+    }
+
+    static Target goal(UUID id) {
+      return new Target("goal", id.toString());
+    }
+
+    static Target habit(UUID id) {
+      return new Target("habit", id.toString());
+    }
+
+    /** A month of the Member's Goals: its Area ratings and Monthly review. */
+    static Target month(YearMonth month) {
+      return new Target("month", month.toString());
     }
 
     /** An Illness or Condition on a Medical card. */
     static Target illness(UUID id) {
-      return new Target("illness", id);
+      return new Target("illness", id.toString());
     }
 
     static Target illnessEvent(UUID id) {
-      return new Target("illness_event", id);
+      return new Target("illness_event", id.toString());
     }
 
     @Override

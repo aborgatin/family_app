@@ -446,8 +446,8 @@ class MedicalWrites {
 
   /**
    * The Medicine a dose names: by id, or the one Medicine whose name contains {@code name}
-   * (ignoring case). None or several is
-   * {@code medical.medicine_not_found} with the Family's Medicines; no Medicine is ever created.
+   * (ignoring case). None or several is {@code medical.medicine_not_found} with the Family's
+   * Medicines; no Medicine is ever created.
    */
   private static MedicineName medicine(
       List<MedicineName> medicines, @Nullable UUID id, @Nullable String name) {

@@ -131,7 +131,11 @@ class McpServerTest {
             "create_list",
             "add_items",
             "update_item",
-            "set_child_field");
+            "set_child_field",
+            "check_in",
+            "rate_month",
+            "set_goal_value",
+            "save_review_answers");
   }
 
   @Test

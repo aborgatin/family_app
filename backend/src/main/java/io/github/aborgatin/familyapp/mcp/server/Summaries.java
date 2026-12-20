@@ -3,11 +3,10 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.lists.ListKind;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.springframework.lang.Nullable;
 
@@ -17,6 +16,38 @@ import org.springframework.lang.Nullable;
  * app shows the sentence as it is, after the Assistant's name.
  */
 final class Summaries {
+
+  /** The months, as named alone: «декабрь». */
+  private static final String[] MONTHS = {
+    "январь",
+    "февраль",
+    "март",
+    "апрель",
+    "май",
+    "июнь",
+    "июль",
+    "август",
+    "сентябрь",
+    "октябрь",
+    "ноябрь",
+    "декабрь"
+  };
+
+  /** The months after a day or «итоги»: «10 декабря». */
+  private static final String[] MONTHS_OF = {
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря"
+  };
 
   private Summaries() {}
 
@@ -93,11 +124,9 @@ final class Summaries {
    * medical.newIllnessName}): «Болезнь 2 декабря 2026», after the event's day.
    */
   static String newIllnessName(LocalDate day) {
-    return "Болезнь " + LONG_DAY.format(day);
+    return "Болезнь %d %s %d"
+        .formatted(day.getDayOfMonth(), MONTHS_OF[day.getMonthValue() - 1], day.getYear());
   }
-
-  private static final DateTimeFormatter LONG_DAY =
-      DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"));
 
   private static final Map<String, String[]> IMPORT_NOUNS = new LinkedHashMap<>();
 
@@ -117,6 +146,27 @@ final class Summaries {
   /** « — Маша» after a write on a Child's card; nothing on the Member's own. */
   private static String onCard(@Nullable String childName) {
     return childName == null ? "" : " — " + childName;
+  }
+
+  /** {@code check_in}: the Habit and the day, «Отметил «Бег» за 10 декабря». */
+  static String checkedIn(String habitName, LocalDate day) {
+    return "Отметил «%s» за %d %s"
+        .formatted(habitName, day.getDayOfMonth(), MONTHS_OF[day.getMonthValue() - 1]);
+  }
+
+  /** {@code rate_month}: the month and each rating, «Оценил декабрь: Спорт 8, Деньги 5». */
+  static String rated(YearMonth month, List<String> ratings) {
+    return "Оценил %s: %s".formatted(MONTHS[month.getMonthValue() - 1], String.join(", ", ratings));
+  }
+
+  /** {@code set_goal_value}: the Goal and its value, with its unit, «Записал «Марафон»: 42 км». */
+  static String goalValue(String goalName, String value) {
+    return "Записал «%s»: %s".formatted(goalName, value);
+  }
+
+  /** {@code save_review_answers}: «Записал итоги декабря». */
+  static String reviewAnswers(YearMonth month) {
+    return "Записал итоги %s".formatted(MONTHS_OF[month.getMonthValue() - 1]);
   }
 
   /** What a List of this kind holds, in the accusative after a count: 1 товар, 2 задачи… */

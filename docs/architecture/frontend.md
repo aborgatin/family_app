@@ -328,7 +328,8 @@ code that touches IndexedDB or the sync API:
   is wiped without changes there.
 - `nameBasedId.ts`: `nameBasedId(namespace, name)`, the UUID v5 of `name` in a namespace UUID
   (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
-  device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5`).
+  device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
+  `goals/cases/nameBasedId.json` in `goalsRows.test.ts`, which the server's `GoalRowIds` runs too).
 - `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`. `AuthGuard`
   first calls `claimLocalStore(memberId)` (keeps the store when it is that Member's or nobody's,
   wipes it when it is another Member's), shows «Загрузка…» until it is done, then starts the
