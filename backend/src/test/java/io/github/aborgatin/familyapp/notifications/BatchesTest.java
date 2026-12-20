@@ -18,10 +18,14 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.lists.ItemAssigned;
+import io.github.aborgatin.familyapp.sync.Write;
+import io.github.aborgatin.familyapp.sync.Writes;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +64,7 @@ class BatchesTest {
   @Autowired TestClock clock;
   @Autowired SchedulerStep step;
   @Autowired FailingCommits failingCommits;
+  @Autowired Writes writes;
 
   Browser anna;
   Browser boris;
@@ -480,6 +485,77 @@ class BatchesTest {
     pushApplied(boris, add(UUID.randomUUID(), home, "Починить кран"));
     later(Duration.ofMinutes(2));
     assertThat(gateway.endpoints()).containsExactly(ANNA_PHONE);
+  }
+
+  @Test
+  void anAssistantsAdditionsAreOneNotificationSayingWhichAssistant() throws Exception {
+    UUID shop = UUID.randomUUID();
+    pushApplied(anna, list(shop, "Супермаркет", "SHOPPING", "SHARED"));
+    List<Write> items = new ArrayList<>();
+    for (String name : List.of("Молоко", "Хлеб", "Сыр", "Масло", "Яйца", "Чай", "Сахар")) {
+      items.add(addition(shop, name));
+    }
+
+    writes.push(borisId(), "Claude", items);
+    later(Duration.ofMinutes(2));
+
+    assertThat(gateway.endpoints()).containsExactly(ANNA_PHONE);
+    assertThat(gateway.pushes().get(0).payloadJson())
+        .isEqualTo(
+            json(
+                """
+            {"type":"notification","actorName":"Борис","actorGrammaticalGender":"MASCULINE",\
+            "listName":"Супермаркет","listKind":"SHOPPING","itemNames":["Молоко","Хлеб","Сыр"],\
+            "addedCount":7,"assignedCount":0,"assignedItemName":null,"via":"Claude",\
+            "url":"/lists/%s"}"""
+                    .formatted(shop)));
+  }
+
+  @Test
+  void anAssignmentThroughAnAssistantSaysWhichAssistant() throws Exception {
+    UUID tap = UUID.randomUUID();
+    pushApplied(anna, add(tap, home, "Починить кран"));
+    later(Duration.ofMinutes(2));
+    gateway.reset();
+
+    writes.push(
+        borisId(),
+        "ChatGPT",
+        List.of(Write.upsert("item", tap, Map.of("assigneeId", annaId().toString()))));
+    later(Duration.ofMinutes(2));
+
+    assertThat(gateway.endpoints()).containsExactly(ANNA_PHONE);
+    assertThat(payload(0).get("assignedItemName").asText()).isEqualTo("Починить кран");
+    assertThat(payload(0).get("via").asText()).isEqualTo("ChatGPT");
+  }
+
+  @Test
+  void aBatchWithMixedOriginsIsThroughTheLastAssistant() throws Exception {
+    pushApplied(boris, add(UUID.randomUUID(), home, "Из приложения"));
+    writes.push(borisId(), "Claude", List.of(addition(home, "Через Claude")));
+    writes.push(borisId(), "ChatGPT", List.of(addition(home, "Через ChatGPT")));
+    pushApplied(boris, add(UUID.randomUUID(), home, "Снова из приложения"));
+
+    later(Duration.ofMinutes(2));
+
+    assertThat(gateway.pushes()).hasSize(1);
+    assertThat(payload(0).get("addedCount").asInt()).isEqualTo(4);
+    assertThat(payload(0).get("via").asText()).isEqualTo("ChatGPT");
+  }
+
+  @Test
+  void aBatchMadeInTheAppSaysNoAssistant() throws Exception {
+    pushApplied(boris, add(UUID.randomUUID(), home, "Починить кран"));
+
+    later(Duration.ofMinutes(2));
+
+    assertThat(payload(0).has("via")).isFalse();
+  }
+
+  /** An Item added through an Assistant: a write as {@code sync.Writes} takes it. */
+  static Write addition(UUID listId, String text) {
+    return Write.upsert(
+        "item", UUID.randomUUID(), Map.of("listId", listId.toString(), "text", text));
   }
 
   /**

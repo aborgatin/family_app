@@ -111,7 +111,7 @@ class ItemService implements SyncableTable {
     item.markDone(done, operation.memberId(), now);
     save(item, done, now);
     history.used(list, item.text(), now);
-    events.publishEvent(new ItemAdded(listId, item.id(), operation.memberId()));
+    events.publishEvent(new ItemAdded(listId, item.id(), operation.memberId(), operation.via()));
     assigned(item, null, operation);
     return Outcome.APPLIED;
   }
@@ -153,7 +153,8 @@ class ItemService implements SyncableTable {
   private void assigned(ItemEntity item, @Nullable UUID previousAssigneeId, Operation operation) {
     UUID assigneeId = item.assigneeId();
     if (assigneeId != null && !assigneeId.equals(previousAssigneeId)) {
-      events.publishEvent(new ItemAssigned(item.id(), assigneeId, operation.memberId()));
+      events.publishEvent(
+          new ItemAssigned(item.id(), assigneeId, operation.memberId(), operation.via()));
     }
   }
 

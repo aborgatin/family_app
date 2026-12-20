@@ -1481,8 +1481,13 @@ a Vite native-config-loader warning).
     wording, defensively), `listName`, `listKind` (`SHOPPING` | `TODO` | `WISH`), `itemNames` (the
     first three added Items' names in order, fewer when fewer were added: the server decides how
     many are named), `addedCount`, `assignedCount` (Items assigned to the recipient),
-    `assignedItemName` (when exactly one was assigned, else `null`), `url` (the List's screen,
-    `/lists/:id`).
+    `assignedItemName` (when exactly one was assigned, else `null`), `via` (spec #167, ticket
+    #175: the Assistant the Batch came through, `Claude`; absent for changes made in the app, so
+    their text is unchanged), `url` (the List's screen, `/lists/:id`). With `via` the worker writes
+    «через <Assistant>» after the name (`push.via`), the verb still in the Member's Grammatical
+    gender: «Саша через Claude добавил «Молоко», «Хлеб»», «… назначил вам «…»». A worker older
+    than `via` ignores it (the parser lets unknown fields through), so the field needed no release
+    of its own first; a `via` that isn't text makes the payload unreadable, like any other field.
   - `type: 'reminder'` (title: the Item name): `itemName`, `listName`, `dueDate` (`YYYY-MM-DD`),
     `dueTime` (`HH:mm` or `null`), `url` (the Item's screen, `/lists/:id/items/:itemId`).
   - `type: 'announcement'` (spec #120, «Что нового»): `title`, `body`, `url` (always sent; `/`

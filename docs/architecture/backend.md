@@ -404,8 +404,8 @@ a create leaves it out) → `ListDetails`; `ListService`, the `list`
 
 - Events, published inside the push operation (`ItemService`, after the Item is saved), so a
   synchronous listener writes in its transaction and a rejected operation's savepoint rolls it
-  back: `ItemAdded(listId, itemId, byMemberId)` for every created Item; `ItemAssigned(itemId,
-  assigneeId, byMemberId)` when an operation leaves an Item with a new Assignee (a create carrying
+  back: `ItemAdded(listId, itemId, byMemberId, via)` for every created Item; `ItemAssigned(itemId,
+  assigneeId, byMemberId, via)` (`via` the operation's Assistant, `null` from a device; #175) when an operation leaves an Item with a new Assignee (a create carrying
   one too), not for removing one nor for the one it already has (a repeated push stays silent,
   S3). The acting Member may be the Assignee; listeners decide. The next occurrence of a
   repeating Item (`ItemService.save`) publishes neither. `ListUnshared(listId)` (`ListService`,
@@ -595,7 +595,11 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   `PendingBatches` (`JdbcTemplate`, V17) upserts the `pending_batch` row (first and last change
   times; a new change moves only the last) and the `pending_batch_item` row: an Item keeps its
   first place, `added` only turns on, a later Assignee replaces an earlier one. Assigning yourself
-  is never recorded (it neither adds to a Batch nor delays it). The assigned Item's List comes
+  is never recorded (it neither adds to a Batch nor delays it). Both events carry the operation's
+  `via` (spec #167 "Notifications through an Assistant", ticket #175), and V36's
+  `pending_batch.via` keeps it: a change through an Assistant sets it, the last Assistant winning,
+  and a change from a device leaves it (`COALESCE`), so a Batch with mixed origins is through an
+  Assistant if any of its changes was. The assigned Item's List comes
   from `Lists.items`. V17's foreign keys to `member`, `list` and `item` are schema links only
   (Lists, Items and Members are soft-deleted, so they never block a delete): `notifications`
   reads those tables only through `lists.Lists` and `family.Members`, never by SQL (M2).
@@ -626,10 +630,12 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   sent, the column is `NOT NULL`),
   `listName`, `listKind`, `itemNames` (the first three, `Batches.NAMED_ITEMS`: the server alone
   decides how many are named), `addedCount`, `assignedCount`, `assignedItemName` (when exactly
-  one), `url` `/lists/:id`. Each payload is a record whose constant `type` is a `@JsonProperty`
+  one), `via` (the Batch's Assistant; left out, `@JsonInclude(NON_NULL)`, when none), `url`
+  `/lists/:id`. Each payload is a record whose constant `type` is a `@JsonProperty`
   method; `notifications.push.PushPayloads` writes it as JSON for both Notifications and
   Reminders, and builds both screen URLs (`listUrl`, `itemUrl`). Tested by
-  `notifications.BatchesTest`, `BatchesSurviveRestartTest` and `SchedulerScheduleTest`.
+  `notifications.BatchesTest`, `BatchesSurviveRestartTest` and `SchedulerScheduleTest`; `via` end
+  to end, an Assistant's `add_items` over `/mcp`, by `mcp.McpNotificationsTest`.
   A recipient who Muted the List (`notifications.mute.Mutes.mutedBy`, a live Mute at send time)
   gets no additions, only their assignments; a Batch pending when the List is Muted loses its
   additions for them, with nothing else to do.
@@ -1471,6 +1477,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V33__oauth.sql`                | Spring Authorization Server's tables for PostgreSQL (`blob` → `text`, `timestamp` → `timestamptz`): `oauth2_registered_client` (`redirect_uris` widened to 4000), `oauth2_authorization` (indexes on `principal_name`, `state` and the code, access and refresh token values), `oauth2_authorization_consent`; and `assistant_client` (→ `oauth2_registered_client` cascading: the client's `assistant` and `loopback`): Assistants (#171) |
 | `V34__assistant_call.sql`       | `assistant_call` (`authorization_id` → `oauth2_authorization` cascading, `called_at`): each authorization's last call to `/mcp`, for Settings «Ассистенты» (#172) |
 | `V35__assistant_action.sql`     | `assistant_action` (`member_id` → `member` cascading, `assistant`, `at`, `tool`, `summary`, `target`, `url`; indexes on `(member_id, at)` and `at`): the Assistant actions log (#174) |
+| `V36__pending_batch_via.sql`    | `pending_batch.via` (nullable text): the Assistant a pending Batch came through (#175) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1566,6 +1573,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
+  | `PushDevices` | a test outside `notifications` that needs a device subscribed and Notifications on |
   | `medical.InMemoryFileStore` | a test that uploads Documents: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `medical.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
@@ -1598,6 +1606,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `releaseSends()` make the gateway slow, as a push service can be; `DoseNotificationTest`'s
     `sentBefore()` waits for a marker push to prove that nothing else was sent.
     See `notifications.PushSubscriptionsTest`.
+  - `PushDevices`: `subscribe(device, endpoint)` (a browser subscription with real keys,
+    `subscription(endpoint)` as JSON), `switchNotifications(device, on)`; `notifications` tests
+    reach them through `PushSubscriptionsTest`'s statics, `mcp.McpNotificationsTest` directly.
   - `ListOperations`: the Lists' operations most `lists.*SyncTest`s push, statically imported:
     `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests).

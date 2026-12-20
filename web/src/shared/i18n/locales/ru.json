@@ -358,6 +358,7 @@
   },
   "push": {
     "quoted": "«{{name}}»",
+    "via": "{{actor}} через {{via}}",
     "added": "{{actor}} добавил(а) {{items}}",
     "added_masculine": "{{actor}} добавил {{items}}",
     "added_feminine": "{{actor}} добавила {{items}}",

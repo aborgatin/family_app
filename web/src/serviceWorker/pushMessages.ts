@@ -93,10 +93,14 @@ function reminderBody(payload: ReminderPayload, now: Date): string {
 
 /**
  * «Даша добавила «Молоко»», «… 7 товаров: Молоко, Хлеб, Сыр…», «… 3 задачи, 1 — вам»; with no
- * additions, «Даша назначила вам «Купить подарок»» or «… 2 задачи».
+ * additions, «Даша назначила вам «Купить подарок»» or «… 2 задачи». Through an Assistant, «Саша
+ * через Claude добавил…», the verb still the Member's.
  */
 function notificationBody(payload: NotificationPayload): string {
-  const actor = payload.actorName;
+  const actor =
+    payload.via === undefined
+      ? payload.actorName
+      : t('push.via', { actor: payload.actorName, via: payload.via });
   const context = payload.actorGrammaticalGender?.toLowerCase();
   const counted = (count: number) => t(`push.count.${payload.listKind}`, { count });
 
