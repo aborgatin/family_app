@@ -1,7 +1,9 @@
 package io.github.aborgatin.familyapp;
 
 import jakarta.servlet.http.Cookie;
+import java.net.URI;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.http.MediaType;
@@ -56,6 +58,11 @@ public final class Browser {
     return perform(MockMvcRequestBuilders.get(path));
   }
 
+  /** A {@code GET} of a URL already encoded, sent as is (a {@code String} path is encoded). */
+  public ResultActions get(URI encoded) throws Exception {
+    return perform(MockMvcRequestBuilders.get(encoded));
+  }
+
   public ResultActions postJson(String path, String json) throws Exception {
     return write(
         MockMvcRequestBuilders.post(path).contentType(MediaType.APPLICATION_JSON).content(json));
@@ -79,6 +86,17 @@ public final class Browser {
   public ResultActions deleteJson(String path, String json) throws Exception {
     return write(
         MockMvcRequestBuilders.delete(path).contentType(MediaType.APPLICATION_JSON).content(json));
+  }
+
+  /**
+   * A {@code POST} of {@code application/x-www-form-urlencoded} fields, as an HTML form or an OAuth
+   * client sends them; a field given several values is sent once per value.
+   */
+  public ResultActions postForm(String path, Map<String, List<String>> fields) throws Exception {
+    MockHttpServletRequestBuilder request =
+        MockMvcRequestBuilders.post(path).contentType(MediaType.APPLICATION_FORM_URLENCODED);
+    fields.forEach((name, values) -> values.forEach(value -> request.param(name, value)));
+    return write(request);
   }
 
   /** A {@code POST} without a body. */

@@ -414,6 +414,36 @@ export default {
       auth: "loggedOut",
     },
 
+    // Assistants (spec #167): an Assistant's authorization sends a logged-out browser to login,
+    // which then continues to it; the consent screen it opens, for a web and a loopback client.
+    { name: "login-oauth", path: "/login?continue=oauth", auth: "loggedOut" },
+    {
+      name: "consent-claude",
+      path: "/oauth/consent?scope=family%20offline_access&client_id={claudeClient}&state=s",
+    },
+    {
+      name: "consent-chatgpt",
+      path: "/oauth/consent?scope=family%20offline_access&client_id={chatGptClient}&state=s",
+    },
+    {
+      name: "consent-claude-code",
+      path: "/oauth/consent?scope=family%20offline_access&client_id={claudeCodeClient}&state=s",
+    },
+    {
+      name: "consent-codex",
+      path: "/oauth/consent?scope=family%20offline_access&client_id={codexClient}&state=s",
+    },
+    {
+      name: "consent-loading",
+      path: "/oauth/consent?scope=family&client_id={claudeClient}&state=s",
+      initScript: hang("/api/assistants/clients/"),
+    },
+    {
+      name: "consent-unknown",
+      description: "a client the server doesn't know: the request no longer works",
+      path: "/oauth/consent?scope=family&client_id=no-such-client&state=s",
+    },
+
     // Home
     // «Дети» with the seed's three Children (the odd last tile at the left), above «Списки».
     {

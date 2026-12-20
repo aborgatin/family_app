@@ -12,7 +12,7 @@ step with the headings).
 
 - [Stack](#stack): libraries and versions, npm scripts, running a script or test with the toolchain, local development
 - [Folders and import rules](#folders-and-import-rules): the `src/` tree, feature folders, layer direction and the lint that enforces it (M3)
-- [Routing and the auth guard](#routing-and-the-auth-guard): every route and screen, `AuthGuard`, session states, logout and pending logout
+- [Routing and the auth guard](#routing-and-the-auth-guard): every route and screen, `AuthGuard`, session states, logout and pending logout, an Assistant's login and consent screen
 - [API client and errors](#api-client-and-errors): `@/shared/api`, CSRF, `ApiError`, mapping error codes to messages (I3)
 - [Local store and sync](#local-store-and-sync): the Dexie store and its versions, the Outbox, the sync engine, pulls and SSE
 - [Data access](#data-access): one hook per synced feature, what each hook reads and writes, online-only screens
@@ -61,7 +61,9 @@ web/src/
   features/
     auth/               session, guard, setup (bootstrap), login, LogoutSection + useLogout, Invite acceptance,
                         password reset; LinkScreen (link-check states); GrammaticalGender (type)
-                        and GrammaticalGenderRow («Пол», also used by «Ваш профиль»)
+                        and GrammaticalGenderRow («Пол», also used by «Ваш профиль»);
+                        OAuthContinue (login on to an Assistant's saved authorization)
+    assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client)
     home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
     lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
                         ListSettingsPage, useListHome (back to Home, or to the Child page),
@@ -106,6 +108,7 @@ web/src/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
     load/               useLoad(): load / failed / retry for anything fetched once
+    browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app (mocked in tests)
     sync/               local store (Dexie), sync engine, useRows / useSyncedRows / upsertRow /
                         deleteRow, useSaveRejection, startSync / stopSync / onSessionEnded
     push/               this device and push: readPushState, subscribeThisDevice,
@@ -163,6 +166,7 @@ frame around every screen and the place a sidebar goes later.
 | `/login`                 | `LoginPage`         | logged out                     |
 | `/invite/:token`         | `InvitePage`        | always (public)                |
 | `/reset-password/:token` | `ResetPasswordPage` | always (public)                |
+| `/oauth/consent`         | `ConsentPage` (an Assistant's consent screen) | logged in |
 | `/`                      | `HomePage`          | logged in                      |
 | `/lists/:id`             | `ListPage`          | logged in                      |
 | `/lists/:id/settings`    | `ListSettingsPage`  | logged in                      |
@@ -194,7 +198,21 @@ meanwhile a `StatusScreen` shows «Загрузка…», or the failure with «
 2. No Member, not on `/login`, path not public (`isPublic()`: `/reset-password/…`, `/invite/…`) →
    `/login` with `state.from` = path + search + hash.
 3. Member present and on `/login` → back to `state.from` (only same-app paths, never `/login`
-   itself), else `/`.
+   itself), else `/`. With `?continue=oauth` (the OAuth server sent a logged-out browser to log in,
+   spec #167) it shows `OAuthContinue` instead: it asks `GET /api/assistants/oauth-continue` for
+   the saved authorization request and loads it as a whole page (`leavePage`), only when the URL
+   is on this origin; nothing saved, or another origin, → `/`.
+
+**Consent screen** (`features/assistants/ConsentPage`, spec #167 "UI and Copy"). The OAuth server
+redirects here with `client_id`, `scope` and `state`. The screen asks
+`GET /api/assistants/clients/{clientId}` for the client's Assistant and whether it is loopback,
+then shows «Подключить <Assistant>?», «Вы вошли как <name> · запрос от claude.ai» (chatgpt.com;
+for loopback «…запрос от программы на этом компьютере (Claude Code)» or «(Codex)»), the body, and
+«Разрешить» / «Отмена». Both post the form to `/oauth2/authorize` as a whole page (`postPage`):
+«Разрешить» with every requested scope, «Отмена» with none, which the OAuth server answers to the
+Assistant as `access_denied`. Missing parameters or an unknown client: «Запрос на подключение не
+найден…», no buttons; no connection: the failure with «Повторить». It is a logged-in route, so a
+logged-out Member logs in and comes back to it.
 
 **Offline cold start** (`sessionAtStart`): when the session request fails because the server
 can't be reached (`network.unavailable`), there is no pending logout and the local store has an
@@ -1409,7 +1427,8 @@ a Vite native-config-loader warning).
   (which injects the precache list into `self.__WB_MANIFEST`; Workbox modules `workbox-core`,
   `-precaching`, `-routing` are bundled in). It precaches the built shell
   (`**/*.{js,css,html,svg,png,ico}` + manifest), has no runtime caching, and falls back to
-  `index.html` for navigations except `/api` and `/actuator`. So the shell opens offline, and the
+  `index.html` for navigations except the server's own paths (`serverPaths.ts`: `/api`,
+  `/actuator`, and for Assistants `/oauth2`, `/.well-known`, `/mcp`). So the shell opens offline, and the
   API is always fetched from the network. `sw.ts` is glue only; its logic is in pure functions next
   to it, unit-tested without a worker (`pushMessages.test.ts`, `notificationClick.test.ts`).
   `serviceWorker/` imports only `@/shared` (lint).

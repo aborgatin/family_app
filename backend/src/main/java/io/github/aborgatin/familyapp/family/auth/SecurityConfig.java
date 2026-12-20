@@ -27,6 +27,8 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
 
+  private static final String OAUTH_REGISTER = "/oauth2/register";
+
   @Bean
   SecurityFilterChain securityFilterChain(
       HttpSecurity http,
@@ -56,6 +58,19 @@ class SecurityConfig {
                     .permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/password-resets/by-token/*/complete")
                     .permitAll()
+                    // Assistants' OAuth (spec #167): metadata, registration, authorize and token.
+                    // Authorize and token are answered by the authorization server's own chain
+                    // (mcp.oauth) before this one; listed so the public surface is in one place.
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/.well-known/oauth-authorization-server",
+                        "/.well-known/oauth-protected-resource",
+                        "/.well-known/oauth-protected-resource/mcp")
+                    .permitAll()
+                    .requestMatchers(HttpMethod.POST, OAUTH_REGISTER, "/oauth2/token")
+                    .permitAll()
+                    .requestMatchers("/oauth2/authorize")
+                    .permitAll()
                     .requestMatchers("/api/**", "/actuator/**")
                     .authenticated()
                     // The web bundle and its SPA routes are public.
@@ -63,7 +78,9 @@ class SecurityConfig {
                     .permitAll())
         .csrf(
             csrf ->
-                csrf.csrfTokenRepository(csrfTokens)
+                // Registration is a cross-site JSON call by an Assistant: no session, no cookie.
+                csrf.ignoringRequestMatchers(OAUTH_REGISTER)
+                    .csrfTokenRepository(csrfTokens)
                     .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
         .securityContext(context -> context.securityContextRepository(securityContextRepository))
         .exceptionHandling(

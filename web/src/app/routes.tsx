@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { CONSENT_PATH, ConsentPage } from '@/features/assistants';
 import {
   AuthGuard,
   INVITE_PATH,
@@ -119,6 +120,7 @@ export const routes: RouteObject[] = [
           },
           { path: '/setup', element: <SetupPage /> },
           { path: '/login', element: <LoginPage /> },
+          { path: CONSENT_PATH, element: <ConsentPage /> },
           { path: RESET_PASSWORD_PATH, element: <ResetPasswordPage /> },
           { path: INVITE_PATH, element: <InvitePage /> },
           { path: SETTINGS_PATH, element: <SettingsPage homePath={HOME_PATH} /> },

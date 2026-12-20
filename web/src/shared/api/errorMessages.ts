@@ -19,6 +19,7 @@ const ERROR_KEYS: Readonly<Record<string, MessageKey>> = {
   'password_reset.used': 'errors.passwordResetUsed',
   'child_field.value_type_immutable': 'errors.childFieldValueTypeImmutable',
   'invite.not_found': 'errors.inviteNotFound',
+  'assistant_client.not_found': 'errors.assistantClientNotFound',
   'invite.expired': 'errors.inviteExpired',
   'invite.used': 'errors.inviteUsed',
   'invite.revoked': 'errors.inviteRevoked',

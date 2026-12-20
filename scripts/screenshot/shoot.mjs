@@ -528,6 +528,21 @@ async function api(page, method, url, body) {
   );
 }
 
+/**
+ * Registered OAuth clients for the consent screen (spec #167): claude.ai, ChatGPT, and the loopback
+ * Claude Code and Codex, as {claudeClient}, {chatGptClient}, {claudeCodeClient}, {codexClient}.
+ */
+async function registerAssistantClients(page) {
+  const register = async (name, redirect) =>
+    (await api(page, 'POST', '/oauth2/register', { client_name: name, redirect_uris: [redirect] })).client_id;
+  return {
+    claudeClient: await register('claudeai', 'https://claude.ai/api/mcp/auth_callback'),
+    chatGptClient: await register('ChatGPT', 'https://chatgpt.com/connector_platform_oauth_redirect'),
+    claudeCodeClient: await register('Claude Code (family)', 'http://localhost:53124/callback'),
+    codexClient: await register('Codex', 'http://127.0.0.1:61000/callback'),
+  };
+}
+
 /** The day `days` days from today (`YYYY-MM-DD`) on the run's clock and calendar (the browser's). */
 function dayFromToday(days) {
   return localDate(shotNow() + days * 86_400_000);
@@ -805,9 +820,10 @@ async function seed(browser, baseUrl, pg) {
   const noteIds = await pushIllnesses(page, childIds);
   await uploadDocuments(page, pg, childIds, noteIds);
   const inv2 = await api(page, 'POST', '/api/invites'); // stays active: shows in Settings, used as {inviteToken}
+  const assistantClients = await registerAssistantClients(page);
   const storageState = await ctx.storageState();
   await ctx.close();
-  return { storageState, inviteToken: inv2.url.split('/invite/')[1] };
+  return { storageState, inviteToken: inv2.url.split('/invite/')[1], ...assistantClients };
 }
 
 // ---------- shooting ---------------------------------------------------------------------------
@@ -924,8 +940,7 @@ try {
 
   const needsReset = (list) => list.some((r) => r.path.includes('{resetToken}'));
   const seedState = async (list) => {
-    const { storageState, inviteToken } = await seed(browser, vite.url, pg);
-    const tokens = { inviteToken };
+    const { storageState, ...tokens } = await seed(browser, vite.url, pg);
     if (needsReset(list)) tokens.resetToken = await createResetToken(jar, pg, SEED.secondMember.email);
     return { storageState, tokens };
   };

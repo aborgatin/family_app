@@ -45,3 +45,14 @@ sync push the devices use.
 - Writes carry their origin (`via`) through operations, events and Batches, so Notifications can
   say «через Claude».
 - Another MCP client (Gemini, a new ChatGPT redirect) needs a code change to the redirect list.
+
+## Finding: filtering `tools/list` by scope (#171)
+Spring AI 1.1.8 and its MCP Java SDK 0.18.3 (the line for Spring Boot 3.5) have no per-request
+filter: the stateless server's `tools/list` handler returns every registered tool, and neither
+Spring AI nor the SDK offers a hook between the request and that list. The SDK's `ToolFilter`
+arrives in 2.2, which needs Spring AI 2 and Boot 4. So the app wraps the server's request handler
+on its transport (`mcp.server.ScopedTransport`, a `@Primary` `McpStatelessServerTransport` around
+Spring AI's): `tools/list` leaves out the tools the token's scopes don't allow, and `tools/call`
+of such a tool answers `mcp.scope_required` without running it. It reads the token from Spring
+Security's context, which works because the stateless WebMVC transport runs the handler on the
+request's thread. On the move to Boot 4, replace it with the SDK's own filter.

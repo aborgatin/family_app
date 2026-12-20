@@ -75,3 +75,11 @@ export function completePasswordReset(token: string, newPassword: string): Promi
     }),
   );
 }
+
+/**
+ * The Assistant's authorization request the server saved before sending the browser to login
+ * (spec #167), handed over once; `undefined` when there is none.
+ */
+export function fetchSavedAuthorization(): Promise<{ url: string } | undefined> {
+  return api.get<{ url: string } | undefined>('/api/assistants/oauth-continue');
+}
