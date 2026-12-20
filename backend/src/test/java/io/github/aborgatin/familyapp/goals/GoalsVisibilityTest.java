@@ -9,6 +9,7 @@ import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
+import java.time.LocalDate;
 import java.time.Year;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -72,6 +73,8 @@ class GoalsVisibilityTest {
             anna -> lifeArea(anna, "{\"name\":\"Здоровье\"}")),
         new ModuleTable("area_rating", anna -> areaRating(anna, 7), anna -> areaRating(anna, 8)),
         new ModuleTable("goal", anna -> goal(anna, "Полумарафон"), anna -> goal(anna, "Марафон")),
+        new ModuleTable("habit", anna -> habit(anna, "Бег"), anna -> habit(anna, "Плавание")),
+        new ModuleTable("check_in", GoalsVisibilityTest::checkIn, GoalsVisibilityTest::uncheck),
         new ModuleTable(
             "list",
             GoalsVisibilityTest::goalList,
@@ -183,6 +186,42 @@ class GoalsVisibilityTest {
             """
                 .formatted(Year.now(ZoneId.systemDefault()).getValue(), name, LIFE_AREA)));
     return GOAL;
+  }
+
+  /** The id of Anna's one Habit, in her Life area. */
+  static final UUID HABIT = UUID.fromString("4ab10000-0000-4000-8000-000000000001");
+
+  static UUID habit(Browser anna, String name) throws Exception {
+    lifeArea(anna, "{\"name\":\"Спорт\",\"position\":1}");
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(
+            "habit",
+            HABIT,
+            """
+            {"name":"%s","lifeAreaId":"%s","period":"DAY","timesPerPeriod":1,
+             "createdOn":"2026-12-01"}
+            """
+                .formatted(name, LIFE_AREA)));
+    return HABIT;
+  }
+
+  /** The id of Anna's one Check-in, of her Habit today. */
+  static final UUID CHECK_IN = UUID.fromString("c4ec0000-0000-4000-8000-000000000001");
+
+  static UUID checkIn(Browser anna) throws Exception {
+    habit(anna, "Бег");
+    SyncRequests.pushApplied(
+        anna,
+        CheckInsSyncTest.checkIn(
+            CHECK_IN, HABIT, LocalDate.now(ZoneId.systemDefault()).toString()));
+    return CHECK_IN;
+  }
+
+  /** Unchecks Anna's one Check-in. */
+  static UUID uncheck(Browser anna) throws Exception {
+    SyncRequests.pushApplied(anna, SyncRequests.delete("check_in", CHECK_IN));
+    return CHECK_IN;
   }
 
   /** The id of the Goal list of Anna's one Goal. */

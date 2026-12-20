@@ -118,7 +118,7 @@ class GoalService implements SyncableTable {
     }
     Goal.Details details =
         new Goal.Details(
-            year, name, why, liveLifeArea(lifeAreaId, operation.memberId()), status, numbers);
+            year, name, why, areas.liveOrNone(lifeAreaId, operation.memberId()), status, numbers);
     Goal goal =
         existing.orElseGet(
             () -> new Goal(operation.id(), new Owner(operation.memberId()), kind, clock.instant()));
@@ -195,23 +195,6 @@ class GoalService implements SyncableTable {
       return null;
     }
     return value.intValue();
-  }
-
-  /**
-   * The Life area the Goal is in: {@code null} for none, and for a deleted one (its Goals are in
-   * «Без сферы»); another Member's, or one that never existed, is {@code goals.not_found}.
-   */
-  @Nullable
-  private UUID liveLifeArea(@Nullable UUID lifeAreaId, UUID memberId) {
-    if (lifeAreaId == null) {
-      return null;
-    }
-    LifeArea area =
-        areas
-            .findById(lifeAreaId)
-            .filter(found -> found.owner().visibleTo(memberId))
-            .orElseThrow(() -> Owner.notFound("lifeAreaId", lifeAreaId));
-    return area.deleted() ? null : lifeAreaId;
   }
 
   /**
