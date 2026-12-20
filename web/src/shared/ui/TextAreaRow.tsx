@@ -17,6 +17,8 @@ interface TextAreaRowProps {
   onRevert?: () => void;
   /** Shows the spinner at the top right of the row while saving. */
   busy?: boolean;
+  /** Shown, not edited (a month's review after the month can be changed): no placeholder. */
+  readOnly?: boolean;
 }
 
 /**
@@ -24,7 +26,8 @@ interface TextAreaRowProps {
  * screen): plain text, several paragraphs, at least five lines tall and growing with its text.
  * While it isn't being edited its text is shown with its line breaks and its http(s) addresses as
  * links; a tap beside them (or Tab) starts editing the whole text. Enter starts a new line, leaving
- * the field saves, Esc puts the saved text back.
+ * the field saves, Esc puts the saved text back. `readOnly`: the text can be read and selected,
+ * not changed.
  */
 export function TextAreaRow({
   label,
@@ -34,6 +37,7 @@ export function TextAreaRow({
   onCommit,
   onRevert,
   busy = false,
+  readOnly = false,
 }: TextAreaRowProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const [editing, setEditing] = useState(false);
@@ -64,7 +68,8 @@ export function TextAreaRow({
         aria-label={label}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        placeholder={label}
+        placeholder={readOnly ? undefined : label}
+        readOnly={readOnly}
         value={value}
         onChange={(event) => {
           onChange(event.target.value);

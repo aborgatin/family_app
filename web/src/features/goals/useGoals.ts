@@ -116,8 +116,8 @@ export function newGoalId(): string {
 /**
  * The Member's Goals and every change to them: reads the local store and writes through the
  * Outbox (S4), so it works the same offline. Each write sends only what it changes (Last write
- * wins per field). The server sets `createdAt` and `achievedOn`; until its copy arrives the local
- * row has this device's. Deleting a Goal deletes its Goal list on the server; the local one goes
+ * wins per field). The server sets `createdAt`, and clears `achievedOn` when a Goal leaves
+ * ACHIEVED; until its copy arrives the local row has this device's. Deleting a Goal deletes its Goal list on the server; the local one goes
  * when the Goal's tombstone arrives (`DEPENDENT_TABLES`).
  */
 export function useGoals() {
@@ -160,17 +160,23 @@ export function useGoals() {
     [save],
   );
 
-  /** Sets its status; becoming ACHIEVED dates it today here until the server's date arrives. */
-  const setStatus = useCallback(async (goal: Goal, status: GoalStatus) => {
-    const achievedOn =
-      status !== 'ACHIEVED'
-        ? null
-        : goal.status === 'ACHIEVED'
-          ? goal.achievedOn
-          : dayOf(new Date());
-    await upsertRow('goal', goal.id, { status }, { achievedOn });
-    return status;
-  }, []);
+  /**
+   * Sets its status. Becoming ACHIEVED sends today by the device's date as `achievedOn`, so a Goal
+   * achieved offline counts in the month it was achieved in, whenever it is pushed; staying
+   * ACHIEVED keeps its day, leaving it clears it (here until the server's copy arrives).
+   */
+  const setStatus = useCallback(
+    async (goal: Goal, status: GoalStatus) => {
+      if (status === 'ACHIEVED' && goal.status !== 'ACHIEVED') {
+        await save(goal.id, { status, achievedOn: dayOf(new Date()) });
+      } else {
+        const achievedOn = status === 'ACHIEVED' ? goal.achievedOn : null;
+        await upsertRow('goal', goal.id, { status }, { achievedOn });
+      }
+      return status;
+    },
+    [save],
+  );
 
   /**
    * Sets a NUMBER Goal's current value as the Member typed it (`parseDecimal`); resolves with the

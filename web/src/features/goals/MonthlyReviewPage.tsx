@@ -1,23 +1,33 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router';
+import { useGoalStepsDoneAt } from '@/features/lists';
 import { isMonth, monthAndYear, previousMonth } from '@/shared/dates';
 import {
+  autoSaveMessages,
   GroupedSection,
+  ListRow,
   LoadingRow,
   Page,
   Sections,
   SelectRow,
+  TextAreaRow,
   useAutoSaveChoice,
+  useAutoSaveText,
   useReportFailure,
   useRowFailures,
   type ReportFailure,
 } from '@/shared/ui';
 import { GOALS_PATH } from './goalsPaths';
 import { isRatable } from './reviewMonth';
+import { reviewSummary } from './reviewSummary';
 import { useAreaRatings, valueOf } from './useAreaRatings';
+import { useCheckIns } from './useCheckIns';
+import { useGoals } from './useGoals';
 import { useGoalsSwitch } from './useGoalsSwitch';
+import { useHabits } from './useHabits';
 import { useLifeAreas, type LifeArea } from './useLifeAreas';
+import { REVIEW_ANSWERS, useMonthlyReviews, type ReviewAnswer } from './useMonthlyReviews';
 
 interface MonthlyReviewPageProps {
   /** Path of Home, where the screen goes while the Goals switch is off. */
@@ -25,9 +35,10 @@ interface MonthlyReviewPageProps {
 }
 
 /**
- * A Monthly review «Итоги: ноябрь 2026» (`/goals/reviews/:month`), back to the hub: for now only
- * «Оценки», a 1–10 select per Life area. Months other than the current and the previous one are
- * read-only. A path that is no month goes to the hub; while the Goals switch is off, to Home.
+ * A Monthly review «Итоги: ноябрь 2026» (`/goals/reviews/:month`), back to the hub: «Оценки», a
+ * 1–10 select per Life area, «Как прошёл месяц» (the summary), then the three answers. Months other
+ * than the current and the previous one are read-only. A path that is no month goes to the hub;
+ * while the Goals switch is off, to Home.
  */
 export function MonthlyReviewPage({ homePath }: MonthlyReviewPageProps) {
   const { t } = useTranslation();
@@ -42,6 +53,8 @@ export function MonthlyReviewPage({ homePath }: MonthlyReviewPageProps) {
     >
       <Sections>
         <RatingsSection month={month} />
+        <SummarySection month={month} />
+        <AnswersSections month={month} />
       </Sections>
     </Page>
   );
@@ -145,4 +158,116 @@ function RatingRow({
 
 function choiceOf(value: number | null): string {
   return value === null ? '' : String(value);
+}
+
+/**
+ * «Как прошёл месяц»: each Life area rated in the month with its change («7 ↑2», «4 ↓1», «6 =»),
+ * each Habit's Check-ins in it, the Goals achieved in it and the Goal list steps done in it,
+ * computed on the device (`reviewSummary`).
+ */
+function SummarySection({ month }: { month: string }) {
+  const { t } = useTranslation();
+  const areas = useLifeAreas().load;
+  const ratings = useAreaRatings().load;
+  const habits = useHabits().load;
+  const { load: checkIns, daysByHabit } = useCheckIns();
+  const goals = useGoals().load;
+  const stepsDoneAt = useGoalStepsDoneAt();
+
+  if (
+    areas.status !== 'ready' ||
+    ratings.status !== 'ready' ||
+    habits.status !== 'ready' ||
+    checkIns.status !== 'ready' ||
+    goals.status !== 'ready' ||
+    stepsDoneAt === undefined
+  ) {
+    return (
+      <GroupedSection header={t('goals.review.summary')}>
+        <LoadingRow />
+      </GroupedSection>
+    );
+  }
+  const summary = reviewSummary(month, {
+    areas: areas.value,
+    ratings: ratings.value,
+    habits: habits.value,
+    checkInDays: daysByHabit,
+    goals: goals.value,
+    stepsDoneAt,
+  });
+  return (
+    <GroupedSection header={t('goals.review.summary')}>
+      {summary.ratings.map(({ area, value, change }) => (
+        <ListRow
+          key={area.id}
+          title={area.name}
+          value={
+            change === null
+              ? String(value)
+              : t(
+                  change > 0
+                    ? 'goals.review.up'
+                    : change < 0
+                      ? 'goals.review.down'
+                      : 'goals.review.same',
+                  { value, change: Math.abs(change) },
+                )
+          }
+        />
+      ))}
+      {summary.habits.map(({ habit, checkIns: count }) => (
+        <ListRow key={habit.id} title={habit.name} value={t('goals.review.checkIns', { count })} />
+      ))}
+      {summary.achieved.map((goal) => (
+        <ListRow key={goal.id} title={goal.name} value={t('goals.review.achieved')} />
+      ))}
+      <ListRow title={t('goals.review.stepsDone', { count: summary.stepsDone })} />
+    </GroupedSection>
+  );
+}
+
+/**
+ * «Что получилось», «Что не получилось» and «Фокус на следующий месяц»: a `TextAreaRow` each, saved
+ * on its own when left; read-only in a month other than the current and the previous one.
+ */
+function AnswersSections({ month }: { month: string }) {
+  const { load, answer } = useMonthlyReviews();
+  const review =
+    load.status === 'ready' ? load.value.find((found) => found.month === month) : undefined;
+  const editable = isRatable(month, new Date());
+  return REVIEW_ANSWERS.map((field) => (
+    <AnswerSection
+      key={field}
+      month={month}
+      field={field}
+      saved={review?.[field] ?? ''}
+      readOnly={!editable}
+      answer={answer}
+    />
+  ));
+}
+
+interface AnswerSectionProps {
+  month: string;
+  field: ReviewAnswer;
+  /** The answer as saved, `''` without one. */
+  saved: string;
+  readOnly: boolean;
+  answer: (month: string, field: ReviewAnswer, text: string) => Promise<string>;
+}
+
+function AnswerSection({ month, field, saved, readOnly, answer }: AnswerSectionProps) {
+  const { t } = useTranslation();
+  const label = t(`goals.review.${field}`);
+  const text = useAutoSaveText({
+    name: field,
+    saved,
+    save: useCallback((value: string) => answer(month, field, value), [answer, month, field]),
+  });
+  return (
+    <GroupedSection header={label} messages={autoSaveMessages([text.failure])}>
+      <TextAreaRow label={label} {...text.input} readOnly={readOnly} />
+    </GroupedSection>
+  );
 }

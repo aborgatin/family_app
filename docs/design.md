@@ -417,6 +417,8 @@ leaving the field saves, Esc puts the saved text back, Enter starts a new line; 
 `Spinner` at the top right, and its `name` links it to the footer messages. Keyboard: Tab goes
 through the links, then into the field, which then shows for editing. Touch: the caret is the
 focus sign; fine pointer: the accent outline around the field. Same on narrow and wide windows.
+`readOnly` (a past month's Monthly review answers, #162): the text can be read, selected and its
+links followed, not changed; an empty one shows no placeholder.
 
 ### SegmentedControl
 

@@ -15,3 +15,12 @@ export function defaultReviewMonth(today: Date, rated: ReadonlySet<string>): str
   const previous = previousMonth(current);
   return today.getDate() <= 7 && !rated.has(previous) ? previous : current;
 }
+
+/**
+ * The months the archive «Итоги» lists, newest first: the current and the previous month, and every
+ * month with an Area rating or a Monthly review (`reviewed`).
+ */
+export function archiveMonths(today: Date, reviewed: Iterable<string>): string[] {
+  const current = monthOf(today);
+  return [...new Set([current, previousMonth(current), ...reviewed])].sort().reverse();
+}

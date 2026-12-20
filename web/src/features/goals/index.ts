@@ -8,8 +8,10 @@ export {
   GOALS_HABITS_PATH,
   GOALS_PATH,
   GOALS_REVIEW_PATH,
+  GOALS_REVIEWS_PATH,
 } from './goalsPaths';
 export { HabitsPage } from './HabitsPage';
 export { LifeAreasPage } from './LifeAreasPage';
 export { MonthlyReviewPage } from './MonthlyReviewPage';
+export { ReviewsArchivePage } from './ReviewsArchivePage';
 export { useGoalHome } from './useGoalHome';

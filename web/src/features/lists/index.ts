@@ -16,6 +16,7 @@ export {
   goalListWrite,
   useGoalListCopy,
   useGoalSteps,
+  useGoalStepsDoneAt,
   useNextCheckpoint,
   type GoalCheckpoint,
   type GoalHome,

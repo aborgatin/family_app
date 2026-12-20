@@ -62,11 +62,13 @@ class GoalService implements SyncableTable {
    * ({@code goal.progress_kind_immutable}). A FROM_HABIT Goal has a {@code habitId}, a live Habit
    * of the pusher's ({@code goal.habit_required}; another Member's, or none, {@code
    * goals.not_found}), and a {@code target}, a whole number of Check-ins from 1. A NUMBER Goal's
-   * target differs from its start ({@code goal.target_equals_start}), above or below it. ACHIEVED
-   * stamps {@code achievedOn} with the server's date, leaving it clears it. A Life area that is
-   * deleted leaves the Goal in «Без сферы»; another Member's, or none, is {@code goals.not_found},
-   * as is any operation on another Member's Goal. A delete soft-deletes it, and its Goal list with
-   * its Items ({@link GoalDeleted}, in the same operation).
+   * target differs from its start ({@code goal.target_equals_start}), above or below it. Becoming
+   * ACHIEVED stamps {@code achievedOn} with the day the device wrote with it (so a Goal achieved
+   * offline counts in the month it was achieved in), or the server's date without one; staying
+   * ACHIEVED keeps the day, leaving it clears it. A Life area that is deleted leaves the Goal in
+   * «Без сферы»; another Member's, or none, is {@code goals.not_found}, as is any operation on
+   * another Member's Goal. A delete soft-deletes it, and its Goal list with its Items ({@link
+   * GoalDeleted}, in the same operation).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -109,6 +111,7 @@ class GoalService implements SyncableTable {
             "status",
             () -> errors.requiredChoice("status", operation.text("status"), Goal.Status.values()),
             Goal.Details::status);
+    LocalDate achievedOn = achievedOn(operation, errors);
     Goal.Numbers numbers =
         kind == Goal.ProgressKind.NUMBER
             ? numbers(operation, current == null ? null : current.numbers(), errors)
@@ -140,9 +143,24 @@ class GoalService implements SyncableTable {
     Goal goal =
         existing.orElseGet(
             () -> new Goal(operation.id(), new Owner(operation.memberId()), kind, clock.instant()));
-    goal.change(details, today());
+    goal.change(details, achievedOn == null ? today() : achievedOn);
     goals.saveAndFlush(goal);
     return Outcome.APPLIED;
+  }
+
+  /**
+   * The day the device wrote for the Goal becoming ACHIEVED ({@code YYYY-MM-DD}, as written, like a
+   * Check-in's day), or {@code null} when it carries none: any past day, and today with a day's
+   * leeway in the installation's time zone, never later ({@code value.invalid}).
+   */
+  @Nullable
+  private LocalDate achievedOn(Operation operation, FieldErrors errors) {
+    LocalDate day = errors.date("achievedOn", operation.text("achievedOn"));
+    if (day != null && day.isAfter(today().plusDays(1))) {
+      errors.add("achievedOn", FieldErrors.VALUE_INVALID);
+      return null;
+    }
+    return day;
   }
 
   /**

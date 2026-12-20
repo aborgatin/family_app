@@ -7,12 +7,10 @@ import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -132,21 +130,8 @@ class AreaRatingService implements SyncableTable {
     ratings.saveAndFlush(rating);
   }
 
-  /**
-   * The current or the previous month, in the installation's time zone with a day's leeway either
-   * way: a Member a day behind may still rate the month before last on the 1st, and a Member a day
-   * ahead the next month on the last day.
-   */
   private void checkMonth(YearMonth month) {
-    LocalDate today = InstallationDay.today(clock);
-    YearMonth behind = YearMonth.from(today.minusDays(1));
-    YearMonth ahead = YearMonth.from(today.plusDays(1));
-    boolean allowed =
-        Stream.of(behind, behind.minusMonths(1), ahead, ahead.minusMonths(1))
-            .anyMatch(month::equals);
-    if (!allowed) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "area_rating.month_out_of_range");
-    }
+    ReviewableMonth.check(month, clock);
   }
 
   /** Only the Member's own ratings: another Member's are left out, not even tombstoned. */

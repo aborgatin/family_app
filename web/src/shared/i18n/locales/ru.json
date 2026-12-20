@@ -506,7 +506,22 @@
       "title": "Итоги: {{month}}",
       "ratings": "Оценки",
       "unrated": "—",
-      "was": "было {{value}}"
+      "was": "было {{value}}",
+      "summary": "Как прошёл месяц",
+      "up": "{{value}} ↑{{change}}",
+      "down": "{{value}} ↓{{change}}",
+      "same": "{{value}} =",
+      "checkIns_one": "{{count}} отметка",
+      "checkIns_few": "{{count}} отметки",
+      "checkIns_many": "{{count}} отметок",
+      "checkIns_other": "{{count}} отметки",
+      "achieved": "достигнута",
+      "stepsDone": "Выполнено задач: {{count}}",
+      "worked": "Что получилось",
+      "didnt": "Что не получилось",
+      "focus": "Фокус на следующий месяц",
+      "all": "Все итоги",
+      "archive": "Итоги"
     },
     "goal": {
       "title": "Цели {{year}}",

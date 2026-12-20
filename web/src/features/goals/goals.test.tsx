@@ -420,7 +420,8 @@ describe('The Goal page', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('goal').map((operation) => operation.fields)).toEqual([
-        { status: 'ACHIEVED' },
+        // The device's day goes with it: achieved offline, it counts in the month it was.
+        { status: 'ACHIEVED', achievedOn: '2026-06-10' },
       ]);
     });
     // The page shows the local store's copy, which may re-render after the push went out.

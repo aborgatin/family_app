@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 import { EmptyState, NavMenu, Page, Sections } from '@/shared/ui';
-import { GOALS_AREAS_PATH } from './goalsPaths';
+import { GOALS_AREAS_PATH, GOALS_REVIEWS_PATH } from './goalsPaths';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { GoalsOfYear } from './GoalsOfYear';
 import { HabitsToday } from './HabitsToday';
@@ -14,8 +14,8 @@ interface GoalsHubPageProps {
 
 /**
  * The hub «Цели и сферы» (`/goals`): the wheel card (`WheelSection`), today's Habits
- * (`HabitsToday`), then the year's Goals (`GoalsOfYear`); «Все итоги» in its «⋯» menu comes with a
- * later ticket. Not reachable while the Goals switch is off: it goes to Home, also when the switch
+ * (`HabitsToday`), then the year's Goals (`GoalsOfYear`); its «⋯» menu has «Сферы» and «Все
+ * итоги». Not reachable while the Goals switch is off: it goes to Home, also when the switch
  * goes off on another device.
  */
 export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
@@ -29,7 +29,10 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
       actions={
         <NavMenu
           label={t('goals.more')}
-          items={[{ label: t('goals.areas.title'), to: GOALS_AREAS_PATH }]}
+          items={[
+            { label: t('goals.areas.title'), to: GOALS_AREAS_PATH },
+            { label: t('goals.review.all'), to: GOALS_REVIEWS_PATH },
+          ]}
         />
       }
     >

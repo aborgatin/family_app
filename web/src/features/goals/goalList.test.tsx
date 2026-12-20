@@ -309,7 +309,8 @@ describe('«По задачам»', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('goal').map((operation) => operation.fields)).toEqual([
-        { status: 'ACHIEVED' },
+        // The device's day goes with it: achieved offline, it counts in the month it was.
+        { status: 'ACHIEVED', achievedOn: '2026-06-10' },
       ]);
     });
   });

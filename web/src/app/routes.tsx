@@ -50,12 +50,14 @@ import {
   GOALS_HABITS_PATH,
   GOALS_PATH,
   GOALS_REVIEW_PATH,
+  GOALS_REVIEWS_PATH,
   GoalPage,
   GoalsHubPage,
   HabitsPage,
   useGoalHome,
   LifeAreasPage,
   MonthlyReviewPage,
+  ReviewsArchivePage,
 } from '@/features/goals';
 import { AppShell } from '@/shared/ui';
 import { SaveRejectedToast } from './SaveRejectedToast';
@@ -98,6 +100,7 @@ export const routes: RouteObject[] = [
           { path: GOALS_PATH, element: <GoalsHubPage homePath={HOME_PATH} /> },
           { path: GOALS_AREAS_PATH, element: <LifeAreasPage homePath={HOME_PATH} /> },
           { path: GOALS_HABITS_PATH, element: <HabitsPage homePath={HOME_PATH} /> },
+          { path: GOALS_REVIEWS_PATH, element: <ReviewsArchivePage homePath={HOME_PATH} /> },
           { path: GOALS_REVIEW_PATH, element: <MonthlyReviewPage homePath={HOME_PATH} /> },
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} /> },

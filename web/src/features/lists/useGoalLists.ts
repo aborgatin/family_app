@@ -122,6 +122,24 @@ export function useGoalSteps(): ReadonlyMap<string, GoalSteps> | undefined {
 }
 
 /**
+ * When each Done step of every Goal list was done (ms): its done at from the server, or, until the
+ * server's copy arrives, when this device ticked it off. `undefined` until the first local read.
+ * Follows local writes and pulls.
+ */
+export function useGoalStepsDoneAt(): readonly number[] | undefined {
+  const { goalLists, items } = useGoalListRows();
+  return useMemo(() => {
+    if (goalLists === undefined || items === undefined) return undefined;
+    const listIds = new Set([...goalLists.values()].map((list) => list.id));
+    return items.flatMap((item) => {
+      if (!item.done || !listIds.has(item.listId)) return [];
+      const doneAt = item.doneAt == null ? item.doneHereAt : Date.parse(item.doneAt);
+      return doneAt === undefined ? [] : [doneAt];
+    });
+  }, [goalLists, items]);
+}
+
+/**
  * Where a Goal list's screens go back to: its Goal page, titled with the Goal's name once known.
  * Given by the app from the goals feature, which lists doesn't import; `undefined` only for no Goal
  * (`goalId` undefined: an ordinary List). A hook, called on every render, with or without a Goal.

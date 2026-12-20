@@ -33,6 +33,7 @@ export const SYNCED_TABLES = [
   'goal',
   'habit',
   'check_in',
+  'monthly_review',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -147,6 +148,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   // The Member's Habits (#160), not dependent on their Life area (as Goals), and their Check-ins,
   // dependent on their Habit.
   { habit: 'id', check_in: 'id, habitId' },
+  // The Member's Monthly reviews (#162), one per month, its id from the Member and the month.
+  { monthly_review: 'id' },
 ];
 
 interface Meta {

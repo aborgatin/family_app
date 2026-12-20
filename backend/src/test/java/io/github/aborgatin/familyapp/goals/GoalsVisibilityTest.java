@@ -75,6 +75,10 @@ class GoalsVisibilityTest {
         new ModuleTable("habit", anna -> habit(anna, "Бег"), anna -> habit(anna, "Плавание")),
         new ModuleTable("check_in", GoalsVisibilityTest::checkIn, GoalsVisibilityTest::uncheck),
         new ModuleTable(
+            "monthly_review",
+            anna -> monthlyReview(anna, "Бегала"),
+            anna -> monthlyReview(anna, "Плавала")),
+        new ModuleTable(
             "list",
             GoalsVisibilityTest::goalList,
             anna -> renamedGoalList(anna, "Шаги"),
@@ -221,6 +225,19 @@ class GoalsVisibilityTest {
   static UUID uncheck(Browser anna) throws Exception {
     SyncRequests.pushApplied(anna, SyncRequests.delete("check_in", CHECK_IN));
     return CHECK_IN;
+  }
+
+  /** The id of Anna's one Monthly review, of this month. */
+  static final UUID MONTHLY_REVIEW = UUID.fromString("4e710000-0000-4000-8000-000000000001");
+
+  static UUID monthlyReview(Browser anna, String worked) throws Exception {
+    SyncRequests.pushApplied(
+        anna,
+        MonthlyReviewsSyncTest.review(
+            MONTHLY_REVIEW,
+            YearMonth.now(ZoneId.systemDefault()).toString(),
+            "\"worked\":\"%s\"".formatted(worked)));
+    return MONTHLY_REVIEW;
   }
 
   /** The id of the Goal list of Anna's one Goal. */

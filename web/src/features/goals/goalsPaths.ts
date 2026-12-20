@@ -9,6 +9,9 @@ export const GOALS_HABITS_PATH = '/goals/habits';
 /** The Life area editor «Сферы», from «⋯» on the hub. */
 export const GOALS_AREAS_PATH = '/goals/areas';
 
+/** The archive «Итоги», from «⋯» → «Все итоги» on the hub. */
+export const GOALS_REVIEWS_PATH = '/goals/reviews';
+
 /** The route of a Monthly review «Итоги: ноябрь 2026». */
 export const GOALS_REVIEW_PATH = '/goals/reviews/:month';
 

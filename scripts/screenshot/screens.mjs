@@ -100,8 +100,8 @@ const goalsHub = [
   },
 ];
 /**
- * Opens the Monthly review of the month `back` months before the current one by its address (no
- * screen links to the previous month outside days 1–7 yet).
+ * Opens the Monthly review of the month `back` months before the current one by its address
+ * (quicker than through the archive «Итоги»).
  */
 const openReview = (back) => async (page) => {
   const now = new Date();
@@ -652,14 +652,48 @@ export default {
         openReview(0),
         ...rate(THIS_MONTH),
         { waitFor: "text=было 6" },
+        // «Как прошёл месяц» (#162) with each rating's change, then the answers.
+        {
+          fill: 'role=textbox[name="Что получилось"]',
+          value: "Бегала три раза в неделю.\nСпала по 8 часов.",
+        },
+        { fill: 'role=textbox[name="Фокус на следующий месяц"]', value: "Сон до 23:00" },
+        { click: 'role=heading[level=1]' },
+        { waitFor: 'role=region[name="Как прошёл месяц"] >> text=/↑|↓|=/' },
+        { wait: 400 },
       ],
     },
-    // A month before last: read-only, every select dimmed.
+    // A month before last: read-only, every select dimmed, the answers not editable.
     {
       name: "goals-review-read-only",
       path: "/settings",
       isolate: true,
       steps: [...goalsHub, openReview(2)],
+    },
+    // An answer over 2000 characters: «Слишком длинно» (#162).
+    {
+      name: "goals-review-too-long",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        openReview(0),
+        { fill: 'role=textbox[name="Что не получилось"]', value: "Не успела. ".repeat(190) },
+        { click: 'role=heading[level=1]' },
+        { waitFor: "text=Слишком длинно" },
+      ],
+    },
+    // The archive «Итоги» from «⋯» → «Все итоги» (#162): the months, newest first.
+    {
+      name: "goals-reviews",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        { click: 'role=banner >> role=button[name="Ещё"]' },
+        { click: 'role=menuitem[name="Все итоги"]' },
+        { waitFor: 'role=region[name="Итоги"] >> role=link >> nth=1' },
+      ],
     },
     // «Привычки сегодня» on the hub (#160): a toggle per active Habit, «1 из 3 на этой неделе».
     {

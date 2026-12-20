@@ -21,7 +21,7 @@ step with the headings).
 - [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and this device's push subscription, «Цели и сферы», theme, Child fields, Medicines
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache), «Лекарства» in Settings
-- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and its wheel, «Сферы», the Monthly review and Area ratings
+- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract, updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
 - [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests, clock and time zone, flaky tests
@@ -180,6 +180,7 @@ frame around every screen and the place a sidebar goes later.
 | `/goals`                 | `GoalsHubPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/areas`           | `LifeAreasPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/habits`          | `HabitsPage` (goes to Home while the Goals switch is off) | logged in |
+| `/goals/reviews`         | `ReviewsArchivePage` «Итоги» (to Home while the switch is off) | logged in |
 | `/goals/reviews/:month`  | `MonthlyReviewPage` (to Home while the switch is off; a path that is no `YYYY-MM` goes to the hub) | logged in |
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 
@@ -284,7 +285,8 @@ code that touches IndexedDB or the sync API:
   its Life area, whose deletion only clears the Goal's `lifeAreaId` on the server; version 14
   indexes `list` by `goalId`, for Goal lists (#158), a dependent table of the Goal; version 15
   adds `habit`, the Member's Habits, not a dependent table of their Life area (as Goals), and
-  `check_in`, indexed by `habitId`, a dependent table of its Habit, #160). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
+  `check_in`, indexed by `habitId`, a dependent table of its Habit, #160; version 16 adds
+  `monthly_review`, the Member's Monthly reviews, #162). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
   or on the server, marked `deleted: true` (sync.md, Client). A row holds the
   fields the pull sent and `version`, the Version it was pulled with (none on a row created here
   until the pull brings it back). Also there:
@@ -1143,7 +1145,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   (`useNextCheckpoint(goalIds)` from `features/lists`, by day, then time, none first); with none,
   no subtitle.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
-  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`; «Все итоги» comes later);
+  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`) and «Все итоги» (`GOALS_REVIEWS_PATH`, #162);
   its body is the wheel card `WheelSection`, then «Привычки сегодня» (`HabitsToday`, #160), then
   «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
   (`Navigate replace`), also when it goes off on another device while the hub is open.
@@ -1182,8 +1184,27 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `reviewPath(month)`, back «Цели и сферы»): titled «Итоги: ноябрь 2026», with «Оценки», a
   `SelectRow` per Life area in order («—», 1–10; `useAutoSaveChoice`, failures in the footer),
   the Anchor as the row's `subtitle` and «было 7» from the previous month as its `hint`. Unrated
-  Life areas are fine. Months other than the current and the previous one are read-only (the
-  selects disabled). The answers and the summary come with ticket 6.
+  Life areas are fine. Then «Как прошёл месяц» (#162), a `GroupedSection` of `ListRow`s computed
+  on the device by `reviewSummary(month, rows)` (`reviewSummary.ts`, unit-tested): each Life area
+  rated in the month, in order, its value and change against the previous month («7 ↑2», «4 ↓1»,
+  «6 =», `goals.review.up|down|same`; the value alone when the previous month has no rating); each
+  Habit created by the month's end with its Check-ins dated in the month («2 отметки»,
+  `goals.review.checkIns`, plural); each Goal whose `achievedOn` falls in the month
+  («достигнута»); and «Выполнено задач: 5», the Goal list items Done in the month by the device's
+  calendar (`useGoalStepsDoneAt()` from `features/lists`: each Done step's `doneAt`, or its
+  `doneHereAt` until the server's copy arrives). Then the answers «Что получилось», «Что не
+  получилось» and «Фокус на следующий месяц», a `GroupedSection` each, headed by the question,
+  with a `TextAreaRow` (`useAutoSaveText`, saved when left): `useMonthlyReviews()` → `{load,
+  answer}` over `monthly_review`; `answer(month, field, text)` upserts `month` and the one answer
+  (trimmed, blank `null`) with the id every device gives it (the UUID v5 of the month in the
+  Member's id, `useSession()`), and refuses over 2000 characters as the server would (`too_long`,
+  «Слишком длинно» in the footer, nothing sent). Months other than the current and the previous
+  one are read-only (the selects disabled, the `TextAreaRow`s `readOnly`).
+- **Archive «Итоги»** `ReviewsArchivePage` (`/goals/reviews`, `GOALS_REVIEWS_PATH`, back «Цели и
+  сферы»; to Home while the switch is off; #162): a `GroupedSection` (labelled «Итоги») with a
+  `ListRow` per month to its review, «Декабрь 2026», newest first: `archiveMonths(today,
+  months)` (`reviewMonth.ts`), the current and the previous month and every month with an Area
+  rating or a Monthly review.
 - **Goals** `useGoals()` → `{load, create, rename, setWhy, moveTo, setStatus, setCurrent,
   remove}` over `goal` (#157), by `createdAt` then id. `create(id, newGoal)` writes `year`,
   `name`, `why` and `lifeAreaId` when given, `status` ACTIVE, `progressKind`, and for a NUMBER
@@ -1192,8 +1213,10 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `name` «Задачи», never shown, `kind` TODO, `visibility` PRIVATE, `goalId`), after the Goal in
   one Outbox batch (`upsertRows`), so neither is written without the other and they go in one
   push; the server can then only reject the Goal list along with its Goal (`list.goal_not_found`
-  after the Goal's own rejection), never on its own; `setStatus` keeps a local `achievedOn` (today, on becoming
-  ACHIEVED) the same way. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and
+  after the Goal's own rejection), never on its own; `setStatus`, on becoming ACHIEVED, sends
+  `achievedOn`, today by the device's date (#162), so a Goal achieved offline near a month's end
+  counts in that month's summary whenever it is pushed; staying ACHIEVED keeps the day, leaving it
+  clears it locally until the server's copy arrives. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and
   rejects one that is no number as a `value.invalid` field error. Each other write sends only its
   field. Rules (`goalRules.ts`,
   unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
@@ -1311,11 +1334,14 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   Habits, the store upgrade from version 14; the device date fixed) and
   `features/goals/habitRules.test.ts`, `features/goals/goalsFromHabit.test.tsx` (From habit on
   the Goal page and the hub, «По привычке», carry-over, the Habit delete ActionSheet, the Goal
-  turned into a Number one; #161); `@/test/goals` has `goalsProfileRow(enabled,
+  turned into a Number one; #161), `features/goals/monthlyReview.test.tsx` (the answers, «Слишком
+  длинно», read-only months, «Как прошёл месяц», the archive, the store upgrade from version 15;
+  #162) and `features/goals/reviewSummary.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
   areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
   `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers, more?)`,
   `goalListRow(n, goal)`, `habitGoalRow(n, name, year, habit, target, more?)`, `habitRow(n, name, more?)`, `checkInRow(habit, day)` (its id the UUID
   v5 the app gives it),
+  `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app gives it),
   `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
 
 ## PWA

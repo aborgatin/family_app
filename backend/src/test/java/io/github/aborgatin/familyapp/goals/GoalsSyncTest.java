@@ -371,6 +371,63 @@ class GoalsSyncTest {
   }
 
   @Test
+  void aGoalAchievedOfflineKeepsTheDayTheDeviceWrote() throws Exception {
+    // Achieved on 30 November on a phone offline, pushed on 2 December: it counts in November.
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, SyncRequests.upsert(GOAL, id, noneGoal(2026, "Читать")));
+    clock.setToday(LocalDate.of(2026, 12, 2));
+
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(GOAL, id, "{\"status\":\"ACHIEVED\",\"achievedOn\":\"2026-11-30\"}"));
+
+    assertThat(SyncRequests.fields(anna, GOAL, id)).containsEntry("achievedOn", "2026-11-30");
+  }
+
+  @Test
+  void aGoalStayingAchievedKeepsItsDayWhateverADeviceWrites() throws Exception {
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, SyncRequests.upsert(GOAL, id, noneGoal(2026, "Читать")));
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(GOAL, id, "{\"status\":\"ACHIEVED\",\"achievedOn\":\"2026-12-09\"}"));
+
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(GOAL, id, "{\"status\":\"ACHIEVED\",\"achievedOn\":\"2026-12-01\"}"));
+
+    assertThat(SyncRequests.fields(anna, GOAL, id)).containsEntry("achievedOn", "2026-12-09");
+  }
+
+  @Test
+  void aGoalIsAchievedTomorrowAtTheLatest() throws Exception {
+    // Today with a day's leeway, as a Check-in's day: a device a day ahead may write tomorrow.
+    UUID tomorrow = UUID.randomUUID();
+    UUID later = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(GOAL, tomorrow, noneGoal(2026, "Читать")),
+        SyncRequests.upsert(GOAL, later, noneGoal(2026, "Плавать")));
+
+    SyncRequests.push(
+            anna,
+            SyncRequests.upsert(
+                GOAL, tomorrow, "{\"status\":\"ACHIEVED\",\"achievedOn\":\"2026-12-11\"}"),
+            SyncRequests.upsert(
+                GOAL, later, "{\"status\":\"ACHIEVED\",\"achievedOn\":\"2026-12-12\"}"),
+            SyncRequests.upsert(GOAL, later, "{\"status\":\"ACHIEVED\",\"achievedOn\":\"12.12\"}"))
+        .andExpect(jsonPath("$.results[*].status", contains("applied", "rejected", "rejected")))
+        .andExpect(
+            jsonPath("$.results[1].params.errors[?(@.field=='achievedOn')].code")
+                .value("value.invalid"))
+        .andExpect(
+            jsonPath("$.results[2].params.errors[?(@.field=='achievedOn')].code")
+                .value("value.invalid"));
+
+    assertThat(SyncRequests.fields(anna, GOAL, later)).containsEntry("status", "ACTIVE");
+  }
+
+  @Test
   void aGoalIsInOneOfItsMembersLifeAreas() throws Exception {
     Browser boris = SyncRequests.loginBoris(mvc, jdbc);
     UUID unknown = UUID.randomUUID();

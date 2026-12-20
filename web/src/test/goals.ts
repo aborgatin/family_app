@@ -6,7 +6,7 @@ import { syncServer } from './syncServer';
 
 /*
  * The «Цели и сферы» fakes (spec #151): the Member's `goals_profile` row (the Goals switch),
- * their `life_area`, `area_rating`, `goal`, `habit` and `check_in` rows, a Goal's Goal list (a
+ * their `life_area`, `area_rating`, `goal`, `habit`, `check_in` and `monthly_review` rows, a Goal's Goal list (a
  * `list` row), and `PUT /api/goals/switch`, which writes them on the fake sync server as the real
  * one does.
  */
@@ -155,6 +155,24 @@ export function habitRow(n: number, name: string, more: Record<string, unknown> 
 /** Anna's Check-in of `habit` on `day` (`YYYY-MM-DD`), with the id every device gives it. */
 export function checkInRow(habit: { id: string }, day: string) {
   return { id: nameBasedId(habit.id, day), memberId: anna.id, habitId: habit.id, day };
+}
+
+/**
+ * Anna's Monthly review of `month` (`YYYY-MM`) with these answers (none unless given), with the id
+ * every device gives it (the UUID v5 of the month in her id, sync.md).
+ */
+export function monthlyReviewRow(
+  month: string,
+  answers: { worked?: string; didnt?: string; focus?: string } = {},
+) {
+  return {
+    id: nameBasedId(anna.id, month),
+    memberId: anna.id,
+    month,
+    worked: answers.worked ?? null,
+    didnt: answers.didnt ?? null,
+    focus: answers.focus ?? null,
+  };
 }
 
 /**
