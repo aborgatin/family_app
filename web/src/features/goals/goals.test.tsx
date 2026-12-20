@@ -212,10 +212,11 @@ describe('«Новая цель»', () => {
 
     // From November «Год» offers this year and next, this year chosen.
     const years = within(sheet).getByRole('radiogroup', { name: 'Год' });
-    expect(within(years).getAllByRole('radio').map((radio) => radio.getAttribute('value'))).toEqual([
-      '2026',
-      '2027',
-    ]);
+    expect(
+      within(years)
+        .getAllByRole('radio')
+        .map((radio) => radio.getAttribute('value')),
+    ).toEqual(['2026', '2027']);
     expect(within(years).getByRole('radio', { name: '2026' })).toBeChecked();
 
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), ' Вес ');
