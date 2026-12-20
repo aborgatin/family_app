@@ -73,7 +73,9 @@ class Tools {
                 "Family",
                 "The family: adults (the Members) and children with birthday (YYYY-MM-DD), age,"
                     + " color, avatar and their latest profile field values (shoe size, allergies"
-                    + " and the like), each child with the url of their page.",
+                    + " and the like, each with the field's id), each child with the url of their"
+                    + " page; childFields lists every profile field with its id, for"
+                    + " set_child_field.",
                 NO_ARGUMENTS),
             arguments -> family.answer()),
         tool(

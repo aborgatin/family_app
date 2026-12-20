@@ -1007,7 +1007,8 @@ Assistant actions log. It has no public API; nothing depends on it.
     `medicalPermissions` (empty until the Medical scopes).
   - The read tools (#173), all `family` scope, read-only, each reading its Member with
     `Members.current()` and seeing what they see: `get_family` (`FamilyRead`: `adults` from
-    `Members.all`, `children` from `Children.overview` with `fields` and `url`); `list_lists(kind?)`,
+    `Members.all`, `children` from `Children.overview` with `fields [{id, name, value}]` and `url`;
+    `childFields [{id, name}]`, every Child field); `list_lists(kind?)`,
     `get_list(listId, includeDone?=false)`, `get_upcoming(days?=7)` and
     `search_items(text, kind?, includeDone?=true, limit?=30)` (`ListReads`, on `lists.Lists`). Kinds
     and Visibility are lower-case codes in and out (`shopping`, `todo`, `wish`; `private`,
