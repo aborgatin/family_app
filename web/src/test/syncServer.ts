@@ -78,6 +78,15 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
 ];
 
+/**
+ * Rows that only point at a row of another table (`key` holds its id): when it is deleted, the key
+ * is cleared and the row stays. A deleted Life area leaves its Goals in «Без сферы»
+ * (`goals.GoalService`, #157).
+ */
+const DETACHES: readonly { parent: string; table: string; key: string }[] = [
+  { parent: 'life_area', table: 'goal', key: 'lifeAreaId' },
+];
+
 /** The rejection used when `rejectWhen`'s predicate just answers `true`. */
 const VALIDATION_FAILED = { code: 'validation.failed', params: { errors: [] } };
 
@@ -363,6 +372,13 @@ class FakeSyncServer {
       for (const row of [...this.stored.values()]) {
         if (row.table === cascade.table && !row.deleted && row.fields[cascade.key] === id) {
           this.delete(row.table, row.id);
+        }
+      }
+    }
+    for (const detach of DETACHES.filter(({ parent }) => parent === table)) {
+      for (const row of [...this.stored.values()]) {
+        if (row.table === detach.table && !row.deleted && row.fields[detach.key] === id) {
+          this.write(row.table, row.id, { ...row.fields, [detach.key]: null }, false);
         }
       }
     }

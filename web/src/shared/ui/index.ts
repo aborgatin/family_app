@@ -50,3 +50,5 @@ export { Card, CardGrid } from './CardGrid';
 export { PictureChoice } from './PictureChoice';
 export { ChildAvatar } from './ChildAvatar';
 export { RadarWheel } from './RadarWheel';
+export { GoalProgressBar } from './GoalProgressBar';
+export { TitledSections } from './TitledSections';

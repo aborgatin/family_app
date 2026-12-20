@@ -27,7 +27,10 @@
       "medicineDuplicate": "Не удалось сохранить: такое лекарство уже есть",
       "conditionTakesNotesOnly": "Не удалось сохранить: в диагноз или наблюдение можно добавить только заметку",
       "areaRatingValueOutOfRange": "Не удалось сохранить: оценка — от 1 до 10",
-      "areaRatingMonthOutOfRange": "Не удалось сохранить: оценить можно только текущий и прошлый месяц"
+      "areaRatingMonthOutOfRange": "Не удалось сохранить: оценить можно только текущий и прошлый месяц",
+      "goalTargetEqualsStart": "Не удалось сохранить: цель должна отличаться от старта",
+      "goalYearOutOfRange": "Не удалось сохранить: цель ставится только на этот или следующий год",
+      "goalProgressKindImmutable": "Не удалось сохранить: способ подсчёта цели нельзя изменить"
     }
   },
   "offline": {
@@ -459,7 +462,12 @@
       "deleteRatings_one": "{{count}} оценка будет удалена",
       "deleteRatings_few": "{{count}} оценки будут удалены",
       "deleteRatings_many": "{{count}} оценок будут удалены",
-      "deleteRatings_other": "{{count}} оценки будут удалены"
+      "deleteRatings_other": "{{count}} оценки будут удалены",
+      "deleteGoals_one": "{{count}} цель перейдёт в «Без сферы»",
+      "deleteGoals_few": "{{count}} цели перейдут в «Без сферы»",
+      "deleteGoals_many": "{{count}} целей перейдут в «Без сферы»",
+      "deleteGoals_other": "{{count}} цели перейдут в «Без сферы»",
+      "deleteParts": "{{first}}, {{second}}"
     },
     "wheel": {
       "title": "Колесо сфер",
@@ -471,6 +479,47 @@
       "ratings": "Оценки",
       "unrated": "—",
       "was": "было {{value}}"
+    },
+    "goal": {
+      "title": "Цели {{year}}",
+      "none": "Целей пока нет",
+      "noArea": "Без сферы",
+      "add": "+ Новая цель",
+      "newTitle": "Новая цель",
+      "name": "Название",
+      "why": "Зачем",
+      "area": "Сфера",
+      "year": "Год",
+      "kind": "Как считать",
+      "kinds": {
+        "NUMBER": "Число",
+        "NONE": "Без прогресса"
+      },
+      "start": "Старт",
+      "target": "Цель",
+      "unit": "Единица",
+      "unitExample": "км",
+      "targetEqualsStart": "Цель должна отличаться от старта",
+      "status": "Статус",
+      "statuses": {
+        "ACTIVE": "В работе",
+        "PAUSED": "На паузе",
+        "ACHIEVED": "Достигнута",
+        "DROPPED": "Отменена"
+      },
+      "progress": "Прогресс",
+      "percent": "{{value}} %",
+      "upTo": "{{current}} из {{target}}",
+      "downTo": "{{current}} → {{target}}",
+      "withUnit": "{{numbers}} {{unit}}",
+      "yearPassed": "прошло {{value}} % года",
+      "progressAndYear": "{{progress}}, {{year}}",
+      "current": "Текущее значение",
+      "markAchieved": "Отметить достигнутой",
+      "delete": "Удалить цель",
+      "confirmDelete": "Удалить «{{name}}»?",
+      "notFound": "Такой цели нет",
+      "pageTitle": "Цель"
     }
   },
   "medical": {
@@ -492,7 +541,7 @@
     "events_other": "{{count}} события",
     "since": "с {{date}}",
     "temperature": "Температура",
-    "temperatureValue": "{{value}}\u00a0°C",
+    "temperatureValue": "{{value}} °C",
     "date": "Дата",
     "time": "Время",
     "description": "Описание",

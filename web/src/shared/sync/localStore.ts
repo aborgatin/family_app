@@ -30,6 +30,7 @@ export const SYNCED_TABLES = [
   'goals_profile',
   'life_area',
   'area_rating',
+  'goal',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -133,6 +134,9 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { life_area: 'id' },
   // The Member's Area ratings (#156), dependent on their Life area.
   { area_rating: 'id, lifeAreaId' },
+  // The Member's Goals (#157). Not dependent on their Life area: deleting it leaves them in «Без
+  // сферы» (the server clears their `lifeAreaId`; until its copy arrives they show there anyway).
+  { goal: 'id' },
 ];
 
 interface Meta {

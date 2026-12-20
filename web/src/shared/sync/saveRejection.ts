@@ -58,6 +58,12 @@ const REJECTION_KEYS = {
   // previous one happens when the review stayed open across the turn of a month.
   'area_rating.value_out_of_range': 'sync.rejected.areaRatingValueOutOfRange',
   'area_rating.month_out_of_range': 'sync.rejected.areaRatingMonthOutOfRange',
+  // The «Новая цель» sheet checks the target against the start, and offers this year and next by
+  // the device's date; these come from another device's change or a year turned meanwhile.
+  'goal.target_equals_start': 'sync.rejected.goalTargetEqualsStart',
+  'goal.year_out_of_range': 'sync.rejected.goalYearOutOfRange',
+  // The app never sends another Progress kind for a Goal.
+  'goal.progress_kind_immutable': 'sync.rejected.goalProgressKindImmutable',
   // A Medicine renamed like one the other Member added meanwhile (the app checks its own list; a
   // new one with a taken name is kept deleted instead, so its doses stay).
   'medicine.duplicate': 'sync.rejected.medicineDuplicate',

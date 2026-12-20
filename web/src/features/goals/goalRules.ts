@@ -1,0 +1,56 @@
+// The Goals' pure rules (spec #151 "Client-side rules"), unit-tested in goalRules.test.ts.
+
+/**
+ * The year the hub shows by default: this year, or next year in December once it has Goals
+ * (`years`: the years that have any).
+ */
+export function hubYear(today: Date, years: ReadonlySet<number>): number {
+  const year = today.getFullYear();
+  return today.getMonth() === 11 && years.has(year + 1) ? year + 1 : year;
+}
+
+/**
+ * How far through `year` we are on `today` (the device's date), in percent: for the current year
+ * the day of the year over the days in it, a past year 100, a later one 0.
+ */
+export function yearMarker(year: number, today: Date): number {
+  const current = today.getFullYear();
+  if (year < current) return 100;
+  if (year > current) return 0;
+  const dayOfYear =
+    Math.round(
+      (Date.UTC(current, today.getMonth(), today.getDate()) - Date.UTC(current, 0, 1)) / 86_400_000,
+    ) + 1;
+  const daysInYear = Math.round(
+    (Date.UTC(current + 1, 0, 1) - Date.UTC(current, 0, 1)) / 86_400_000,
+  );
+  return (100 * dayOfYear) / daysInYear;
+}
+
+/** A Number Goal's numbers: from `start` towards `target`, either direction. */
+export interface GoalNumbers {
+  start: number;
+  target: number;
+  current: number;
+}
+
+/**
+ * Number progress in percent: (current − start) / (target − start), clamped to 0–100, so it
+ * counts down when the target is below the start.
+ */
+export function numberProgress({ start, target, current }: GoalNumbers): number {
+  const progress = (100 * (current - start)) / (target - start);
+  return Math.min(100, Math.max(0, progress));
+}
+
+const DECIMAL = /^-?\d+(?:[.,]\d+)?$/;
+
+/**
+ * A number as the Member types it: a decimal comma or point, spaces between digits allowed
+ * («1 000,5»); `undefined` for anything else, a blank too.
+ */
+export function parseDecimal(text: string): number | undefined {
+  const compact = text.trim().replace(/(?<=\d)[\s\u00a0\u202f]+(?=\d)/g, '');
+  if (!DECIMAL.test(compact)) return undefined;
+  return Number(compact.replace(',', '.'));
+}

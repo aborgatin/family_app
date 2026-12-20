@@ -13,3 +13,11 @@ export const GOALS_REVIEW_PATH = '/goals/reviews/:month';
 export function reviewPath(month: string): string {
   return generatePath(GOALS_REVIEW_PATH, { month });
 }
+
+/** The route of a Goal's page. */
+export const GOAL_PATH = '/goals/:goalId';
+
+/** The page of the Goal `goalId`. */
+export function goalPath(goalId: string): string {
+  return generatePath(GOAL_PATH, { goalId });
+}

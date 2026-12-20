@@ -6,7 +6,7 @@ import { syncServer } from './syncServer';
 
 /*
  * The «Цели и сферы» fakes (spec #151): the Member's `goals_profile` row (the Goals switch),
- * their `life_area` and `area_rating` rows, and `PUT /api/goals/switch`, which writes them on the fake sync server as
+ * their `life_area`, `area_rating` and `goal` rows, and `PUT /api/goals/switch`, which writes them on the fake sync server as
  * the real one does.
  */
 
@@ -55,6 +55,47 @@ export function areaRatingRow(area: { id: string }, month: string, value: number
     month,
     value,
   };
+}
+
+/**
+ * Anna's Goal number `n` (1–99) for `year`, as the pull sends it: ACTIVE, measured by nothing
+ * (None), in no Life area, created at `n` minutes past midnight on New Year's Day 2026, unless
+ * `more` says otherwise.
+ */
+export function goalRow(n: number, name: string, year: number, more: Record<string, unknown> = {}) {
+  return {
+    id: `90a10000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
+    memberId: anna.id,
+    year,
+    name,
+    why: null,
+    lifeAreaId: null,
+    status: 'ACTIVE',
+    achievedOn: null,
+    progressKind: 'NONE',
+    start: null,
+    target: null,
+    current: null,
+    unit: null,
+    createdAt: new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString(),
+    ...more,
+  };
+}
+
+/** `goalRow` measured by a Number: from `start` towards `target`, now at `current`. */
+export function numberGoalRow(
+  n: number,
+  name: string,
+  year: number,
+  numbers: { start: number; target: number; current: number; unit?: string },
+  more: Record<string, unknown> = {},
+) {
+  return goalRow(n, name, year, {
+    progressKind: 'NUMBER',
+    ...numbers,
+    unit: numbers.unit ?? null,
+    ...more,
+  });
 }
 
 /**

@@ -20,6 +20,7 @@ import {
 import { GOALS_PATH } from './goalsPaths';
 import { NewLifeAreaSheet } from './NewLifeAreaSheet';
 import { useAreaRatings } from './useAreaRatings';
+import { useGoals } from './useGoals';
 import { newLifeAreaId, useLifeAreas, type LifeArea } from './useLifeAreas';
 import { useGoalsSwitch } from './useGoalsSwitch';
 
@@ -53,6 +54,7 @@ function LifeAreasSection() {
   const lines = useFooterLines();
   const { load, add, rename, anchorTo, move, remove } = useLifeAreas();
   const ratings = useAreaRatings().load;
+  const goals = useGoals().load;
   const list = useEditableList();
   const failures = useRowFailures();
   // The id of the Life area being added, made once when the sheet opens (S3).
@@ -114,6 +116,11 @@ function LifeAreasSection() {
                     ? ratings.value.filter((rating) => rating.lifeAreaId === area.id).length
                     : 0
                 }
+                goalCount={
+                  goals.status === 'ready'
+                    ? goals.value.filter((goal) => goal.lifeAreaId === area.id).length
+                    : 0
+                }
                 onDelete={() => {
                   void list.remove(area.id, areas.length === 1, () => remove(area));
                 }}
@@ -136,6 +143,8 @@ interface LifeAreaRowProps {
   busy: boolean;
   /** How many Area ratings it has, which go with it. */
   ratingCount: number;
+  /** How many Goals it has, of every year, which go to «Без сферы». */
+  goalCount: number;
   onDelete: () => void;
 }
 
@@ -147,6 +156,7 @@ function LifeAreaRow({
   onFailure,
   busy,
   ratingCount,
+  goalCount,
   onDelete,
 }: LifeAreaRowProps) {
   const { t } = useTranslation();
@@ -161,6 +171,16 @@ function LifeAreaRow({
   );
   const name = useAutoSaveText({ name: area.id, saved: area.name, save: saveName, required: true });
   const anchor = useAutoSaveText({ name: anchorField, saved: area.anchor ?? '', save: saveAnchor });
+
+  // «14 оценок будут удалены, 2 цели перейдут в «Без сферы»», leaving out a part that is zero.
+  const parts = [
+    ratingCount > 0 && t('goals.areas.deleteRatings', { count: ratingCount }),
+    goalCount > 0 && t('goals.areas.deleteGoals', { count: goalCount }),
+  ].filter((part) => part !== false);
+  const message =
+    parts.length === 2
+      ? t('goals.areas.deleteParts', { first: parts[0], second: parts[1] })
+      : parts[0];
 
   useReportFailure(onFailure, area.id, name.failure);
   useReportFailure(onFailure, anchorField, anchor.failure);
@@ -178,9 +198,7 @@ function LifeAreaRow({
       }}
       confirm={{
         title: t('goals.areas.confirmDelete', { name: area.name }),
-        ...(ratingCount > 0 && {
-          message: t('goals.areas.deleteRatings', { count: ratingCount }),
-        }),
+        ...(message !== undefined && { message }),
       }}
       onDelete={onDelete}
     />
