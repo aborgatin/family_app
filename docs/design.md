@@ -17,7 +17,7 @@ step with the headings).
 - [Theme](#theme): «Авто», light and dark, the stored choice and the theme script
 - [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide, keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -398,7 +398,9 @@ focused field gets the accent outline. Enter submits the surrounding `Form`, unl
 auto-saves: with `onCommit` (from `useAutoSaveText()`), leaving the field or Enter saves, Esc
 (`onRevert`) puts the saved value back, and `busy` shows the `Spinner` at the right of the row.
 `placeholder` shows an example of what to type in `tertiary-label` while the field is empty
-(«Ибупрофен 20 мг/мл», «например, 5 мл»); the label stays the field's name.
+(«Ибупрофен 20 мг/мл», «например, 5 мл»); the label stays the field's name. `inputMode`
+`decimal` asks touch keyboards for digits and a decimal separator (a Goal's numbers); the text
+stays as typed, a decimal comma included.
 
 ### TextAreaRow
 
@@ -751,6 +753,23 @@ across it, and a value alone between two gaps is a dot (`wheelLines` in `wheelGe
 names sit outside the rim in `secondary-label` at 12 units, anchored away from the centre; one
 longer than 11 characters wraps at its middle space. Only theme tokens, so light and dark follow
 the theme. It never takes input.
+
+### GoalProgressBar
+
+A Goal's progress bar (spec #151, #157): an 8px track in `fill`, fully rounded, the progress
+filled from the left in `accent`; across it the year marker, a 2px × 12px upright line in
+`label`, at how far through the Goal's year we are (the current year by the device's date, a
+past one at the end, the next at the start), so the Member sees whether the Goal keeps pace with
+the year. A `progressbar` named by its `label` (the Goal's name), 0–100, its `valueText` read
+out («42 %, прошло 44 % года»); a Goal without progress leaves `progress` out: an empty track
+with the marker, no value. Inside a row (the hub's Goal row, under the name) it is as wide as the
+text; with `row` it is a row of its own in a `GroupedSection` (the Goal page).
+
+### TitledSections
+
+Several `GroupedSection`s under one title, as part of a `Sections` page (the hub's «Цели 2026»
+over its Life area groups): the title in `title3` semibold `label`, 16px in, 12px above the
+first group; the groups spaced as `Sections` spaces them. A region named by the title.
 
 ### Toast
 

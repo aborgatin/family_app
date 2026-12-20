@@ -44,6 +44,7 @@ table adds it here.
 | `goals_profile` | `V25__goals_profile.sql`      | server, the first time the Member turns the Goals switch on (`PUT /api/goals/switch`; push: read-only) | R1.4  |
 | `life_area`   | `V26__life_area.sql`            | client (`newLifeAreaId()`); the starter set by the server, the first time the Goals switch goes on (#155) | R1.4  |
 | `area_rating` | `V27__area_rating.sql`          | client: UUID v5 of the month in the Life area's id (`nameBasedId`), so one row per Life area and month on every device (#156) | R1.4  |
+| `goal`        | `V28__goal.sql`                 | client (`newGoalId()`); a Goal for one year, NUMBER or NONE so far; deleting its Life area clears its `lifeAreaId` (#157) | R1.4  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -355,7 +356,7 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   didn't exist.
 - **Per-Member rows.** A Mute is pulled only by its own Member; the other Member's pull leaves it
   out entirely (no tombstone either). So is every row of the `goals` module (`goals_profile`, `life_area`,
-  `area_rating`, spec #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`.
+  `area_rating`, `goal`, spec #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`.
 - **Visibility change.** Changing a List's Visibility gives all its Items a new Version (an UPDATE
   that changes nothing; the trigger still runs), and its Categories and Item history too, so the
   next pull sends them again: with their fields to a Member who may now see the List (a List

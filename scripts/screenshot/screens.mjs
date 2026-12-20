@@ -123,6 +123,56 @@ const toHub = [
   { click: 'role=banner >> role=link[name="Цели и сферы"]' },
   { waitFor: 'role=region[name="Колесо сфер"] >> role=img' },
 ];
+/**
+ * Steps on the hub that add a Goal through «+ Новая цель»: `name`, a Life area (`area`, or «Без
+ * сферы»), and for a Number its `start`, `target` and `unit` (else «Без прогресса») (#157).
+ */
+const newGoal = ({ name, area, start, target, unit }) => [
+  { click: 'role=button[name="+ Новая цель"]' },
+  { waitFor: "role=dialog" },
+  { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
+  ...(area === undefined
+    ? []
+    : [{ select: 'role=dialog >> role=combobox[name="Сфера"]', value: area }]),
+  ...(start === undefined
+    ? [{ click: "role=dialog >> text=Без прогресса" }]
+    : [
+        { fill: 'role=dialog >> role=textbox[name="Старт"]', value: start },
+        { fill: 'role=dialog >> role=textbox[name="Цель"]', value: target },
+        { fill: 'role=dialog >> role=textbox[name="Единица"]', value: unit },
+      ]),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: `role=link[name=/${name}/]` },
+];
+/** Steps on a Goal's page that set «Текущее значение». */
+const setCurrent = (value) => [
+  { fill: 'role=textbox[name="Текущее значение"]', value },
+  { press: "Enter" },
+  { wait: 400 },
+];
+/** Steps from /settings to the hub with three Goals of this year, one on its way (#157). */
+const goalsHubWithGoals = [
+  ...goalsHub,
+  ...newGoal({
+    name: "Полумарафон",
+    area: "Здоровье и спорт",
+    start: "0",
+    target: "21,1",
+    unit: "км",
+  }),
+  ...newGoal({ name: "Вес", area: "Здоровье и спорт", start: "90", target: "80", unit: "кг" }),
+  ...newGoal({ name: "Читать книги" }),
+  { click: "role=link[name=/Вес/]" },
+  { waitFor: 'role=heading[level=1][name="Вес"]' },
+  ...setCurrent("85,5"),
+  { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+  { waitFor: "role=link[name=/Полумарафон/]" },
+];
+/** Opens the Goal with this name from the hub. */
+const openGoal = (name) => [
+  { click: `role=link[name=/${name}/]` },
+  { waitFor: `role=heading[level=1][name="${name}"]` },
+];
 const LAST_MONTH = [
   ["Здоровье и спорт", "6"],
   ["Семья и дети", "8"],
@@ -226,7 +276,8 @@ export default {
       isolate: true,
       steps: [...goalsOn, { waitFor: "text=Супермаркет" }],
     },
-    // The hub «Цели и сферы» with nothing rated yet: the wheel's spokes, «Оценок пока нет» (#156).
+    // The hub «Цели и сферы» with nothing rated yet: the wheel's spokes, «Оценок пока нет» (#156),
+    // and no Goals yet: «Целей пока нет», «+ Новая цель» (#157).
     {
       name: "goals-hub",
       path: "/settings",
@@ -252,6 +303,77 @@ export default {
         openReview(0),
         ...rate(THIS_MONTH),
         ...toHub,
+      ],
+    },
+    // «Цели <год>» (#157): Goals by Life area, «Без сферы» last, the progress bars with the year
+    // marker, a None Goal's status.
+    {
+      name: "goals-hub-goals",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHubWithGoals, { waitFor: "text=Без сферы" }],
+    },
+    // «+ Новая цель»: the «Новая цель» sheet, a Number Goal filled in.
+    {
+      name: "goals-new",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Вес" },
+        { fill: 'role=dialog >> role=textbox[name="Зачем"]', value: "Бегать легче" },
+        { select: 'role=dialog >> role=combobox[name="Сфера"]', value: "Здоровье и спорт" },
+        { fill: 'role=dialog >> role=textbox[name="Старт"]', value: "85,5" },
+        { fill: 'role=dialog >> role=textbox[name="Цель"]', value: "80" },
+        { fill: 'role=dialog >> role=textbox[name="Единица"]', value: "кг" },
+        { wait: 400 },
+      ],
+    },
+    // The sheet's error: «Цель должна отличаться от старта».
+    {
+      name: "goals-new-error",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Вес" },
+        { fill: 'role=dialog >> role=textbox[name="Старт"]', value: "80" },
+        { fill: 'role=dialog >> role=textbox[name="Цель"]', value: "80" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "text=Цель должна отличаться от старта" },
+      ],
+    },
+    // A Goal's page, a Number counting down: «85,5 → 80 кг», 45 %, «Текущее значение».
+    {
+      name: "goal-number",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHubWithGoals, ...openGoal("Вес")],
+    },
+    // A Goal without progress: the year bar alone.
+    {
+      name: "goal-none",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHubWithGoals, ...openGoal("Читать книги")],
+    },
+    // At 100 %: «Отметить достигнутой», tapped: «Достигнута».
+    {
+      name: "goal-achieved",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        ...openGoal("Полумарафон"),
+        ...setCurrent("21,1"),
+        { click: 'role=button[name="Отметить достигнутой"]' },
+        { wait: 600 },
       ],
     },
     // «Итоги: <месяц>» (#156): «Оценки» with «было N» from last month, an Anchor under its Life

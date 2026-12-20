@@ -117,7 +117,7 @@ web/src/
                         SegmentedControl, SwitchRow, SelectRow, ColorChoice, Swatch, ListRow,
                         LoadingRow, EditableRow, AddRow, SuggestionRows, SortableList (dnd-kit), SwipeToDelete,
                         RowContextMenu, Initials, ChildAvatar, PictureChoice, ActionSheet, ConfirmRow, Sheet (Radix), Spinner, Toast,
-                        CardGrid + Card,
+                        CardGrid + Card, RadarWheel, GoalProgressBar, TitledSections,
                         auto-save hooks (autoSave.ts), useFooterLines(), useEditableList()
   serviceWorker/        the service worker, its own bundle (see PWA): sw.ts (entry), pushPayload
                         (the payload contract), pushMessages (payload → text), notificationClick
@@ -174,6 +174,7 @@ frame around every screen and the place a sidebar goes later.
 | `/goals`                 | `GoalsHubPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/areas`           | `LifeAreasPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/reviews/:month`  | `MonthlyReviewPage` (to Home while the switch is off; a path that is no `YYYY-MM` goes to the hub) | logged in |
+| `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -263,7 +264,7 @@ code that touches IndexedDB or the sync API:
 
 - `localStore.ts`: the Dexie database `family-app`: a table per entry of `SYNCED_TABLES`
   (`member`, `child`, `child_field`, `child_field_value`, `list`, `item`, `category`, `item_history`, `mute`, `illness`,
-  `illness_event`, `medicine`, `document`, `goals_profile`, `life_area`, `area_rating`; `child_field`
+  `illness_event`, `medicine`, `document`, `goals_profile`, `life_area`, `area_rating`, `goal`; `child_field`
   and `list` came with store version 2, `item`, indexed by `listId`, with version 3, `category`,
   indexed by `listId`, with version 4, `item_history`, indexed by `listId`, with version 5;
   version 6 indexes `list` by `childId`, for Child lists; `child_field_value`, indexed by
@@ -272,7 +273,8 @@ code that touches IndexedDB or the sync API:
   indexed by `illnessId`, `medicine`, and `document`, indexed by `childId` and `illnessEventId`;
   `goals_profile`, the Member's Goals switch, with version 10; `life_area`, the Member's Life
   areas, with version 11; `area_rating`, indexed by `lifeAreaId` (a dependent table of its Life
-  area), with version 12). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
+  area), with version 12; `goal`, the Member's Goals, with version 13: not a dependent table of
+  its Life area, whose deletion only clears the Goal's `lifeAreaId` on the server). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
   or on the server, marked `deleted: true` (sync.md, Client). A row holds the
   fields the pull sent and `version`, the Version it was pulled with (none on a row created here
   until the pull brings it back). Also there:
@@ -1100,7 +1102,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Goals
 
-«Цели и сферы» (spec #151; tickets #154, #155 and #156 so far), `features/goals`:
+«Цели и сферы» (spec #151; tickets #154 to #157 so far), `features/goals`:
 
 - **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
   store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
@@ -1121,7 +1123,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   «Медкарта», only while the switch is on.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
   `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`; «Все итоги» comes later);
-  its body is the wheel card `WheelSection` for now. While the switch is off it goes to Home
+  its body is the wheel card `WheelSection`, then «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
   (`Navigate replace`), also when it goes off on another device while the hub is open.
 - **Life areas** `useLifeAreas()` → `{load, add, rename, anchorTo, move, remove}` over `life_area`
   (`useSyncedRows`, by position then id); each write sends only what it changes. The starter set
@@ -1131,7 +1133,9 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `SortableList` of `EditableRow`s, the name renamed in place (`Название сферы «…»`) and the Anchor
   as its `secondary` line (placeholder «Подсказка», `Подсказка к сфере «…»`), both auto-saved;
   delete after «Удалить «Деньги»?», with «2 оценки будут удалены» as the message when it has Area
-  ratings (`goals.areas.deleteRatings`, plural; tickets 4 and 7 add their counts too); «+
+  ratings (`goals.areas.deleteRatings`, plural) and «2 цели перейдут в «Без сферы»» when it has
+  Goals of any year (`goals.areas.deleteGoals`), joined by a comma when both (`deleteParts`;
+  ticket 7 adds the Habits); «+
   Добавить» opens `NewLifeAreaSheet` «Новая сфера» («Название» required, «Подсказка»), adding it
   last. With none: «Сфер пока нет». No limit on their number.
 - **Area ratings** `useAreaRatings()` → `{load, rate}` over `area_rating` (#156): `rate(area,
@@ -1156,12 +1160,49 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   the Anchor as the row's `subtitle` and «было 7» from the previous month as its `hint`. Unrated
   Life areas are fine. Months other than the current and the previous one are read-only (the
   selects disabled). The answers and the summary come with ticket 6.
+- **Goals** `useGoals()` → `{load, create, rename, explain, moveTo, setStatus, setCurrent,
+  remove}` over `goal` (#157), by `createdAt` then id. `create(id, newGoal)` writes `year`,
+  `name`, `why` and `lifeAreaId` when given, `status` ACTIVE, `progressKind`, and for a NUMBER
+  Goal `start`, `target`, `current` = `start` and `unit` when given, with a local `createdAt`
+  until the server's arrives; `setStatus` keeps a local `achievedOn` (today, on becoming
+  ACHIEVED) the same way. Each other write sends only its field. Rules (`goalRules.ts`,
+  unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
+  `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
+  past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
+  counts down too) and `parseDecimal` (a decimal comma or point, spaces between digits; else
+  `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 → 80 кг» (target below start),
+  percentages rounded down («42 %») and the progress bar's props.
+- **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026» for `hubYear` (the
+  year switcher is ticket 6), with a `GroupedSection` per Life area that has Goals that year, in
+  the Life areas' order, then «Без сферы» (also a Goal whose Life area is gone here); within one,
+  ACTIVE, PAUSED, ACHIEVED, DROPPED, each by creation. A Goal's row (to its page) shows its name,
+  the `GoalProgressBar` under it, and its percentage, or its status for a Goal without progress.
+  Then «+ Новая цель», with «Целей пока нет» in the footer while the year has none.
+- **«Новая цель»** `NewGoalSheet`: «Название» (required), «Зачем» (`TextAreaRow`), «Сфера»
+  (`SelectRow`, «Без сферы» first and default), «Год» (`SegmentedControl`, this year and next by
+  the device's date, the hub's year chosen) and «Как считать» («Число» / «Без прогресса»); «Число»
+  shows «Старт» and «Цель» (required, `inputMode` decimal, read by `parseDecimal`; not a number:
+  «Некорректное значение»; equal: «Цель должна отличаться от старта») and «Единица»
+  (placeholder «км»). Saved only with «Готово». The server's codes, should another device's
+  change hit them, show as rejections (`goal.target_equals_start`, `goal.year_out_of_range`,
+  `goal.progress_kind_immutable`, `saveRejection.ts`).
+- **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы»;
+  to Home while the switch is off): titled with the name; «Название», «Зачем», «Сфера» and
+  «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»), each auto-saved; «Прогресс»:
+  for a Number «34 из 80 км» with its percentage, the bar, «Текущее значение» (auto-saved,
+  decimal comma; not a number is refused in the footer) and, at 100 % or more while not
+  ACHIEVED, «Отметить достигнутой»; for a Goal without progress the bar alone, for the year
+  marker; then «Удалить цель» after «Удалить «Бег»?», which goes back to the hub. A past year's
+  Goal stays editable. An unknown Goal: «Такой цели нет».
 - Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9),
   `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10),
   `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the
   store upgrade from version 11; the device date fixed), `features/goals/reviewMonth.test.ts` and
-  `shared/ui/wheelGeometry.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
+  `shared/ui/wheelGeometry.test.ts`, `features/goals/goals.test.tsx` (the hub's Goals, the
+  sheet, the Goal page, a deleted Life area's Goals, the store upgrade from version 12) and
+  `features/goals/goalRules.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
   areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
+  `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers, more?)`,
   `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
 
 ## PWA
@@ -1299,7 +1340,8 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   per-field Last write wins, delete wins, tombstones; a deleted row takes the rows that belong to
   it, in `CASCADES`, as the server does: a Child its Child lists, Child field values,
   Illnesses and Documents, a Child field its Child field values, a List its Items, Categories, Item history and
-  Mutes, an Illness its Illness events; a Child field value is stamped with `recordedAt`, never
+  Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area
+  leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a Child field value is stamped with `recordedAt`, never
   changes once recorded, and is `ignored` for a deleted or unknown Child or Child field; a List
   made Private loses its Items' Assignees; a repeating Item turned Done (created Done or changed), pushed or by `change`,
   loses its Repeat to a new open Item, its next occurrence, counted as the server does from the
