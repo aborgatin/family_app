@@ -1174,8 +1174,10 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     HTTP 429: MCP clients show tool errors to the model, which can then wait and retry (the spec's
     "429" is the status the code would have in the app). Listing tools isn't counted.
   - `ScopedTransport`, `ToolScopes`: `tools/list` and `tools/call` by the token's scopes (`whoami`
-    needs `family`; every registered tool must have its scope in `ToolScopes`, or the context fails
-    to start). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
+    needs `family`). Each tool's definition in `Tools` (`define(scope, effect, name, …)`) carries
+    the scope it needs, in its `_meta` under `familyapp/scope`, and its MCP annotations by what it
+    does (`Effect`: read, write, append, upload, delete); `ToolScopes` reads the scopes from the
+    registered tools, and a tool without one fails the context at start. Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
     per-request filter (ADR-0012), so the server's request handler is wrapped on the transport (a
     `@Primary` `McpStatelessServerTransport` around Spring AI's `WebMvcStatelessServerTransport`;
     the Medical read tools need `medical`, the Medical write tools `medical_write`):

@@ -25,16 +25,22 @@ final class ScopedTransport implements McpStatelessServerTransport {
   private final McpStatelessServerTransport delegate;
   private final ToolCallLimits limits;
   private final Members members;
+  private final ToolScopes scopes;
 
-  ScopedTransport(McpStatelessServerTransport delegate, ToolCallLimits limits, Members members) {
+  ScopedTransport(
+      McpStatelessServerTransport delegate,
+      ToolCallLimits limits,
+      Members members,
+      ToolScopes scopes) {
     this.delegate = delegate;
     this.limits = limits;
     this.members = members;
+    this.scopes = scopes;
   }
 
   @Override
   public void setMcpHandler(McpStatelessServerHandler handler) {
-    delegate.setMcpHandler(new ScopedHandler(handler, limits, members));
+    delegate.setMcpHandler(new ScopedHandler(handler, limits, members, scopes));
   }
 
   @Override
@@ -48,14 +54,14 @@ final class ScopedTransport implements McpStatelessServerTransport {
   }
 
   private record ScopedHandler(
-      McpStatelessServerHandler handler, ToolCallLimits limits, Members members)
+      McpStatelessServerHandler handler, ToolCallLimits limits, Members members, ToolScopes scopes)
       implements McpStatelessServerHandler {
 
     @Override
     public Mono<McpSchema.JSONRPCResponse> handleRequest(
         McpTransportContext context, McpSchema.JSONRPCRequest request) {
       if (McpSchema.METHOD_TOOLS_CALL.equals(request.method())) {
-        Optional<String> missing = ToolScopes.missingFor(toolName(request.params()));
+        Optional<String> missing = scopes.missingFor(toolName(request.params()));
         if (missing.isPresent()) {
           return refused(
               request, ToolErrors.MEDICAL_SCOPE_REQUIRED, Map.of("scope", missing.get()));
@@ -78,7 +84,7 @@ final class ScopedTransport implements McpStatelessServerTransport {
                       answer.id(),
                       new McpSchema.ListToolsResult(
                           tools.tools().stream()
-                              .filter(tool -> ToolScopes.visible(tool.name()))
+                              .filter(tool -> scopes.visible(tool.name()))
                               .toList(),
                           tools.nextCursor(),
                           tools.meta()),
