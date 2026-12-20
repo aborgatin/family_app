@@ -13,9 +13,9 @@ Alternatives considered:
 - **Move the same item forward**: the item stays open and its Due date jumps to the next occurrence.
   An ordinary Last-write-wins field change, safe offline, but the item never reaches «Выполнено»: no
   record of who did it and when.
-- **The device adds the copy**: instant offline, but two devices marking the same item Done would add
-  two copies unless the copy's id is derived from the Done item, which adds rules to the client and
-  to creating records.
+- **The device adds the copy**: instant offline, but two devices marking the same item Done would
+  add two copies unless the copy's id is derived from the Done item, which adds rules to the client
+  and to creating records.
 
 ## Decision
 - Marking a repeating item Done keeps it as a Done item. In the same push operation the **server**

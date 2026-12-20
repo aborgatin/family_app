@@ -1,0 +1,443 @@
+# Backend: Assistants (MCP)
+
+The `mcp` module (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 server, through which
+an Assistant (Claude, ChatGPT) connects as a Member, the stateless MCP server on `/mcp`, and the
+Assistant actions log. It has no public API; nothing depends on it. It reads Medical cards through
+`medical.MedicalCards` (#178) and writes them through `sync.Writes` (#179). The rest of the backend
+(modules, errors, Flyway, testing): [`backend.md`](backend.md).
+
+## Contents
+
+Read this index, then only the sections for your area (`scripts/check-doc-index.sh` keeps it in
+step with the headings).
+
+- [Configuration](#configuration): the MCP server's settings in `application.yml`, MCP Inspector in
+  `dev`
+- [OAuth server](#oauth-server): `mcp.oauth`: metadata, client registration, consent, Settings
+  connections
+- [Security chains](#security-chains): the OAuth server's chain and the `/mcp` resource-server chain
+- [MCP server and tools](#mcp-server-and-tools): `mcp.server`: the tools by scope, limits, scoped
+  transport, uploads, undo
+- [Imports and actions log](#imports-and-actions-log): `mcp.imports`, `mcp.actions`, the daily prune
+- [Testing](#testing): `mcp.Assistants`, `McpClients`, calling `/mcp` from a test
+
+## Configuration
+
+The MCP server's settings are fixed in `application.yml` under `spring.ai.mcp.server` (spec #167
+"Transport"): `protocol: STATELESS` (endpoint `/mcp`, JSON answers, no sessions), the name
+`family-app`, resources, prompts and completions off, and `instructions`, the server instructions
+sent at initialize (the spec's text, word for word). The profile `dev` (`scripts/dev.sh`) also lets
+MCP Inspector register ([OAuth server](#oauth-server)).
+
+## OAuth server
+
+`mcp.oauth`, the OAuth server (Spring Authorization Server 1.5.8, the line for Boot 3.5):
+- `AuthorizationServerConfig`: its `SecurityFilterChain` (Security chains, below) over Spring's
+  endpoints (`/oauth2/authorize`, `/oauth2/token`, `/oauth2/revoke`,
+  `/.well-known/oauth-authorization-server`) and the JDBC services. Spring's endpoints the app
+  doesn't serve to Assistants (`/oauth2/device_authorization`, `/oauth2/device_verification`,
+  `/oauth2/introspect`, `/oauth2/jwks`) answer `404` from a filter at the head of the chain
+  (`UnservedEndpoints`: 1.5 has no switch for them; #182). What Spring lacks in 1.5 is added there:
+  `iss` on every authorization response, success and error (RFC 9207; the metadata says
+  `authorization_response_iss_parameter_supported`); a refresh-token generator and a client
+  authentication for public clients (Spring issues none to a client without a secret, and every
+  Assistant is one); the metadata's `scopes_supported` (`family`, `medical`, `medical_write`,
+  `offline_access`; `Scopes`), `registration_endpoint`, `none` as the only method of the token and
+  revocation endpoints (a public client revokes with its `client_id` alone), and only the code and
+  refresh grants. The metadata keeps only the keys in `ADVERTISED_METADATA`: no device flow,
+  introspection, `jwks_uri`, DPoP or mTLS entries (#182). The consent page is the web app's
+  `/oauth/consent`. Authorize accepts a client's registered loopback redirect on any port, same
+  scheme, host and path (RFC 8252 §7.3: Claude Code and Codex listen on a new port each run; Spring
+  itself does this only for `127.0.0.1` and refuses `localhost`); every other redirect must match
+  exactly.
+- `Audience` (RFC 8707): an access token's audience is the `resource` of the token request, else
+  of the authorization request, else the app's own `<issuer>/mcp`.
+- `AssistantClients`: registered clients (`oauth2_registered_client`) with their Assistant
+  (`assistant_client`). Every client is public, PKCE S256 only, asks for consent (once per client
+  and scopes), and gets opaque access tokens for 1 hour and refresh tokens for 90 days, a new one
+  on every use (the old one is then `invalid_grant`).
+- `AnyScopeClients`, around the JDBC client repository: every registered client may ask for every
+  scope in `Scopes.SUPPORTED`, whatever its stored row says, so a client registered before a
+  scope existed (claude.ai before `medical`) can ask for it; the consent screen grants it.
+- `ClientRegistrationController` (`POST /oauth2/register`, RFC 7591, open: Spring's own needs an
+  initial access token): only redirect URIs of `RedirectTable`: claude.ai's callback;
+  chatgpt.com's `connector_platform_oauth_redirect` and `connector/oauth/<id>`; loopback
+  `http://localhost:<any port>/callback` and `127.0.0.1`, whose Assistant is the `client_name`'s
+  («Claude» → Claude, «Codex» → ChatGPT, else `invalid_client_metadata`); MCP Inspector's
+  `/oauth/callback` only in the profile `dev`. Others are `invalid_redirect_uri`.
+  **Registration refuses `client_secret_basic`, `client_secret_post` and any
+  `token_endpoint_auth_method` other than `none`** with `invalid_client_metadata`; left out, the
+  client is registered as `none` all the same (#182). This is deliberate and breaks no
+  Assistant: Claude, Claude Code, ChatGPT and Codex all register as `none`, and ChatGPT picks its
+  method from the intersection with the metadata's `["none"]`. A client that can only send a
+  secret can't connect, as the app issues none. Answers and errors are RFC 7591's JSON, not
+  `{code, params}`. Every attempt's `client_name` and redirect URIs are logged (`Client
+  registration: client_name="…"`). `RegistrationLimits` counts every attempt per client IP in
+  memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
+- `ProtectedResourceMetadataController`: RFC 9728 at `/.well-known/oauth-protected-resource` and
+  `…/mcp`: `resource` `<issuer>/mcp`, the app as the authorization server, `scopes_supported`
+  `family`, `medical` and `medical_write` (so an Assistant asks for all three and the Member
+  decides on the consent screen).
+- `OAuthRequestCache`, `OAuthContinueController` (`GET /api/assistants/oauth-continue`): the
+  authorization request saved before login, handed to the web app once (`{url}`, a path on this
+  origin), or `204`.
+- `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
+  `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
+  The screen grants `medical` only with «Медкарты» «Чтение» on, and `medical_write` only with
+  «Чтение» and «Запись» on (#179). `medical_write` counts only with `medical`
+  (`Scopes.grantable`): the `/mcp` chain drops it from a token's authorities without `medical`, and
+  Settings and `whoami` show no permission then (a consent customizer can't do this: SAS 1.5
+  takes the authorization's scopes before the customizer runs); Spring asks for consent again
+  when an authorization asks for a scope the stored consent lacks («other scopes than last
+  time»), and a disconnect deletes the consent, so changing Medical permissions is disconnecting
+  and connecting again (ADR-0012).
+- `McpSecurityConfig`: the `/mcp` chain and its token check (Security chains, below). Every accepted
+  token records the call on its authorization (`Connections.recordCall`, `assistant_call`) and
+  carries its client's Assistant as the principal's `assistant` attribute, which
+  `CallingAssistant.current()` reads (`code` `CLAUDE` for the log, `name` `Claude` for `via`).
+- `Connections`, `ConnectionsController` (Settings «Ассистенты», #172, online only):
+  `GET /api/assistants` is `{address, connections, hasActions}`: `address` is `<issuer>/mcp`,
+  `hasActions` whether the Member's Assistant actions log has a row, `connections`
+  the signed-in Member's own connected Assistants, `[{assistant, lastCall, medical}]` by Assistant
+  code, `medical` `["read"]` when any of its authorizations has the `medical` scope (#178),
+  `["read", "write"]` when one has both `medical` and `medical_write`, the write the `/mcp` chain
+  honours (`Scopes.grantable`; #179), else `[]`.
+  An Assistant is connected while one of its authorizations of the Member has an unexpired access
+  or refresh token (by the `Clock`), so claude.ai and every Claude Code install are one `CLAUDE`;
+  `lastCall` is the latest `assistant_call` over all of them (an instant, or `null` before the
+  first call). `DELETE /api/assistants/connections/{assistant}` («Отключить», `204`, idempotent)
+  is `ConnectionsEnd.disconnect`.
+- `MemberAuthorizations`: stores an authorization's principal as just the Member id (Spring
+  keeps the session's principal as JSON, and `family`'s type is internal).
+- `ConnectionsEnd`: «Отключить» deletes the Member's authorizations and consents of every client of
+  that Assistant (the next `/mcp` call is `401`, a refresh `invalid_grant`, and connecting again
+  asks for consent again), and has `AssistantUploads.forgetUnused` delete the Member's upload URLs
+  of that Assistant not used yet (#180: a PUT within their 10 minutes is `410`); other Assistants
+  and the other Member keep theirs. On `family.PasswordResetCompleted`, published inside the reset's
+  transaction, it deletes all the Member's authorizations, consents and unused upload URLs, so the
+  reset and the revocation commit together. Logout revokes nothing. An authorization's
+  `assistant_call` row goes with it (cascade).
+
+## Security chains
+
+The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and before the API chain
+([`backend.md`](backend.md#security-sessions-csrf), with the public endpoints Assistants call).
+
+- **The OAuth server's chain** matches only Spring Authorization Server's endpoints. Authorize
+  needs the Member's session from the app's login (both chains read the same `SecurityContext`
+  from the session). Without one, it saves the `GET /oauth2/authorize` in its own request cache
+  (`OAuthRequestCache`, a session attribute of its own) and redirects to `/login?continue=oauth`;
+  the web app logs in, takes the saved request from `GET /api/assistants/oauth-continue` and loads
+  it as a whole page, only on its own origin. The consent screen posts to `/oauth2/authorize`
+  (Spring's chain ignores CSRF there; the session cookie is `SameSite=Lax`).
+- **The `/mcp` chain** is a resource server: bearer token only, stateless, no CSRF, no request
+  cache. A token is looked up in `oauth2_authorization` on every request (opaque, so a disconnect
+  or a Password reset takes effect at once); it must be active, have this resource
+  (`<issuer>/mcp`) in its audience, and its Member must still be there. Any failure, a missing
+  token included, is `401` with `WWW-Authenticate: Bearer
+  resource_metadata="<issuer>/.well-known/oauth-protected-resource"`, never a redirect. A valid
+  token without `family` is `403` with `WWW-Authenticate: Bearer error="insufficient_scope",
+  scope="family", resource_metadata="…"` (the MCP spec's scope challenge). The principal's name is
+  the Member id, its authorities `SCOPE_<scope>`.
+
+## MCP server and tools
+
+`mcp.server`, the MCP server (Spring AI 1.1.8's stateless WebMVC server, MCP Java SDK 0.18.3):
+- `Tools`: the tools as `SyncToolSpecification` beans, each result JSON text; an error
+  (`ToolErrors`) is a result with `isError` and `{code, params, message}`: the app's code and params
+  and a short Russian `message` for the Member. `ToolErrors` declares every code the MCP server
+  answers itself. The message is the tool's own (`ToolErrors.MESSAGES`) where the Assistant needs
+  more than the app says (which tool gives the right id, what to ask the Member) or for the MCP
+  server's own codes; else the web app's (`WebErrorMessages`: the build copies `ru.json` and the
+  code → i18n key maps `errorMessages.ts` and `saveRejection.ts` from `web/` to `web-errors/`, as it
+  copies the Child color palette; `{{name}}` filled from the params); else, for a code the web shows
+  only generically or not at all, a general «Не получилось…». `whoami` (`Whoami`): the Member's
+  name, `today` (the installation's day, `TZ`), the family's Members and Children by name
+  (`family.members`, `family.children`), `goalsEnabled` and `medicalPermissions` (`["read"]` with
+  the token's `medical` scope, `["read", "write"]` with `medical_write` too, else `[]`).
+- The read tools (#173), all `family` scope, read-only, each reading its Member with
+  `Members.current()` and seeing what they see: `get_family` (`FamilyRead`: `adults` from
+  `Members.all`, `children` from `Children.overview` with `fields [{id, name, value}]` and `url`;
+  `childFields [{id, name}]`, every Child field); `list_lists(kind?)`, `get_list(listId,
+  includeDone?=false)`, `get_upcoming(days?=7)` and `search_items(text, kind?, includeDone?=true,
+  limit?=30)` (`ListReads`, on `lists.Lists`). Kinds and Visibility are lower-case codes in and out
+  (`shopping`, `todo`, `wish`; `private`, `shared`); dates `YYYY-MM-DD`, times `HH:mm`; an item has
+  `description`, `dueDate`, `dueTime`, `assignee {id, name}`, `repeat`, `done {by, date, time}` (the
+  done moment in the JVM's zone, `LocalMoment`, or `null` while open) and `url`. A Member in a read
+  answer is `{id, name}` (`MemberNames`, shared with the Ideas tools). `list_lists` leaves Goal
+  lists out, as Home does; `get_list` of a Shopping list answers `categories [{name, items}]` in its
+  order, the Unnamed category as «Без категории», empty ones left out, other Lists `items`; another
+  Member's Private List or Goal list is `list.not_found`, the app's own, and the Member's own Goal
+  list is `goals.disabled` while their Goals switch is off (spec #167 story 22). `get_upcoming`
+  answers `today`, `until` (today + days) and the open items due up to `until`, overdue ones marked
+  `overdue`, each with `list {id, name}` and `goal` (the Goal's name on a Goal list, else `null`);
+  Goal lists count in it and in `search_items` only while the Member's Goals switch is on
+  (`GoalsSwitch`). Every list, item and Child has `url` (`AppUrls`: the web app's routes on the
+  issuer's origin, `AssistantsIssuer`). `get_goals_overview(year?=current)` and
+  `get_month_review(month?)` (`GoalReads`, #176, on `goals.GoalsOverview`): Goal statuses, Progress
+  kinds and Habit periods as lower-case codes (`active`, `from_habit`, `week`, given so by
+  `GoalsOverview`, as `list_lists` gives `kind`), `year` left out is this year by the installation's
+  day (`GoalsOverview` picks it), a Number Goal's progress with `start` and `unit` too, percentages
+  and the `yearMarker` to one decimal, `pace` `ahead` (at or past the Year marker) or `behind`, a
+  Life area as `{id, name}` (`null` for «Без сферы»), every Goal, step and review with its `url`
+  (`/goals/<id>`, `/goals/reviews/<YYYY-MM>`); a rating has `value`, `previous` and `change`. While
+  the Member's Goals switch is off both answer `goals.disabled`, whose message is in `ToolErrors`.
+  Arguments are read by `ToolArguments`: a missing or wrong one is `validation.failed` with the
+  argument's name as the field.
+- The Medical read tools (#178), scope `medical`, read-only (`MedicalReads`, on
+  `medical.MedicalCards`): `person` is `"me"` or a Child's id (`ToolArguments.person`; another
+  Member's id is `medical.not_found`, the app's own). `get_medical_history(person)`: `illnesses`
+  and `conditions` `[{id, name, description, ended, events, url}]`, an event `{id, kind, date,
+  time}` plus what it has of `medicine {id, name}`, `amount`, `temperature`, `title`,
+  `description`, `documentId`; `medicines [{id, name}]`; the card's `url`.
+  `list_documents(person)`: `documents [{id, title, date, description, type, size, event, url}]`,
+  `event` `{id, kind, date, illness {id, name}}` or `null`. `get_document(documentId, pages?)`
+  (`DocumentContents`, a `contentTool` in `Tools`; every result's and error's JSON goes through
+  `JsonText`) answers several contents: first the Document's JSON with `content`
+  (`image`, `pages` or `none`), then a JPEG or PNG photo as an MCP image (as stored, or scaled to
+  1500 px on its long edge as a JPEG when larger); a PDF (PDFBox) page by page, a page with at
+  least 20 letters or digits of text layer as its text («Page N:»), any other (a scan) rendered to
+  1500 px on its long edge as a JPEG image, two renders at a time over the server. A call gives
+  the pages of `pages` (distinct page numbers, else all of them) up to two caps: at most 100,000
+  characters of text (`MAX_TEXT`; a page that would pass it is left out, a single page over it
+  alone is cut, `cut: true`) and at most 10 scans (`MAX_PAGES`; later scans are left out). The
+  JSON has `pageCount`, `pages [{page, as}]` shown, `truncated`, and when truncated `notShown`
+  (the page numbers left out, to ask for with `pages`) and a `note`. So a text PDF comes whole in
+  one call however many pages it has, and only scans are paged.
+  A page past the end is `validation.failed` with `params.pageCount`; a PDF that doesn't open is
+  `document.unreadable`. A HEIC photo has no content (`content` `none` and a note): neither
+  `ImageIO` nor the Assistants read it. URLs: `/medical…` for the Member's own card,
+  `/children/<id>/medical…` for a Child's (`AppUrls`). What the Assistants take (#178, as far as
+  their docs say): Claude reads MCP image content (JPEG, PNG, GIF, WebP; up to 10 MB, downscaled
+  above 1568 px, so 1500 px), and Claude Code shows it inline; OpenAI's Apps SDK docs name only
+  text and "other MCP content", and developers report ChatGPT dropping image blocks, so a scan may
+  reach ChatGPT as nothing but the JSON (unverified until the manual check).
+- `ToolCallLimits` (spec #167 "Limits"): 120 tool calls per Member per sliding minute, over all
+  their Assistants, counted in memory like `RegistrationLimits`. `ScopedTransport` counts each
+  `tools/call` (after the scope check); over the limit the call doesn't run and answers
+  `mcp.rate_limited` with `params.retryAfterSeconds` and its message in `ToolErrors`. Like every
+  tool error it is a tool error result (`isError`) in a JSON-RPC response over HTTP 200, not an
+  HTTP 429: MCP clients show tool errors to the model, which can then wait and retry (the spec's
+  "429" is the status the code would have in the app). Listing tools isn't counted.
+- `ScopedTransport`, `ToolScopes`: `tools/list` and `tools/call` by the token's scopes (`whoami`
+  needs `family`). Each tool's definition in `Tools` (`define(scope, effect, name, …)`) carries the
+  scope it needs, in its `_meta` under `familyapp/scope`, and its MCP annotations by what it does
+  (`Effect`: read, write, append, upload, delete); `ToolScopes` reads the scopes from the registered
+  tools, and a tool without one fails the context at start. Spring AI 1.1 and SDK 0.18 list every
+  tool to every caller, with no per-request filter (ADR-0012), so the server's request handler is
+  wrapped on the transport (a `@Primary` `McpStatelessServerTransport` around Spring AI's
+  `WebMvcStatelessServerTransport`; the Medical read tools need `medical`, the Medical write tools
+  `medical_write`): `tools/list` leaves out what the token can't use, and a call to such a tool
+  answers `medical.scope_required` (`params.scope`; the `/mcp` chain already requires `family`, so
+  the missing scope is a Medical one) without running it. A tool reads its Member with
+  `Members.current()`: the stateless server runs tools on the request's thread.
+- The write tools (#174), `family` scope (`ListWrites`, `ChildFieldWrite`): each call is one
+  `@Transactional` method that takes the `SyncLock` before it reads (so a retry running at the same
+  time sees the first call's write), makes one `sync.Writes.push` as the Member `via` the calling
+  Assistant, and, when it wrote something, one `AssistantActions.log` row in the same transaction;
+  `AssistantWrites` does both for every tool (`push`, `log` with a `Target`). A rejection is the
+  app's own code and params, and rolls the whole call back, so a failed call writes and logs
+  nothing. New ids are random UUIDs. There is no delete.
+  - `create_list(kind, name, visibility?, childId?)`: a List the Member sees (Goal lists left
+    out) of that kind and name, ignoring case, is answered with `existing: true` and nothing is
+    written. Visibility defaults to `private`, but `shared` for a Wish list or a Child list (which
+    the app keeps Shared).
+  - `add_items(listId, items[1–50])`, each `{name, category?, description?, dueDate?, dueTime?,
+    assigneeId?}`: names open in the List, or twice in the call (trimmed, ignoring case), are
+    `skipped`; `category` names a Category of a Shopping list ignoring case, an unknown one (or
+    one on another kind) goes into `unknownCategories` and the Item into the Unnamed category.
+    Answers `list`, `added [{id, name, url}]`, `skipped`, `unknownCategories`.
+  - `update_item(itemId, done?, dueDate?, dueTime?, assigneeId?, description?)`: only the
+    arguments the call carries go into the upsert, `null` too (it clears); Done on a Repeat item
+    makes the next occurrence by the `item` table's own rule (ADR-0009). An unknown or deleted
+    Item is `item.not_found` (an MCP-only code); one of a List the Member doesn't see
+    `list.not_found`. Answers the item as
+    `get_list` does.
+  - **Goal lists** (#177): `add_items` and `update_item` also take the Member's own Goal lists
+    (`lists.Lists.seenBy` holds only the Member's own; another Member's is `list.not_found`)
+    while their Goals switch is on, else `goals.disabled`; neither tool sets a Repeat, so a Goal
+    list's items never get one (ADR-0011). The log names a Goal list by its Goal. The list's id
+    is the Goal's `listId` in `get_goals_overview`.
+  - `set_child_field(childId, fieldId, value)`: a new `child_field_value` entry, unless the value
+    (trimmed) is the latest one, which answers `unchanged: true` and writes nothing. `get_family`
+    gives each field value's `id` and every field as `childFields [{id, name}]`.
+  - The Goals writes (#177, `GoalWrites`, on `goals.GoalsOverview` and `goals.GoalRowIds`):
+    each is `goals.disabled` while the Member's Goals switch is off, and none creates or changes a
+    Goal, Habit or Life area beyond a Number Goal's value.
+    - `check_in(habitId, day?=today)`: an upsert of `check_in` with the name-based id of the
+      Habit and day, the phone's own, so both are one row and checking in a day the phone
+      unchecked restores it. A day already checked in writes and logs nothing and answers
+      `alreadyCheckedIn: true`; a day after tomorrow is the table's `check_in.day_out_of_range`.
+      Answers `checkIn {id, day}` and the Habit as `get_goals_overview` gives it, with `url`.
+    - `rate_month(month, ratings[{lifeAreaId, value}])`: the month is the table's rule
+      (`ReviewableMonth`: the month just ended or the current one, with a day's leeway, else
+      `area_rating.month_out_of_range`), not a stricter one in the tool; one `area_rating` upsert
+      per Life area named, with the name-based id; a Life area not the Member's is
+      `goals.not_found`, a value outside 1–10 the table's `area_rating.value_out_of_range`. Answers
+      the month as `get_month_review`.
+    - `set_goal_value(goalId, current)`: an upsert of the Goal's `current` alone; a Goal whose
+      Progress kind isn't Number is `goal.not_number` (409, `params.goalId`, an MCP-only code
+      with its message in `ToolErrors`). Answers the Goal as `get_goals_overview` does.
+    - `save_review_answers(month, worked?, didnt?, focus?)`: the same months, by the table; an
+      upsert of `monthly_review` with the name-based id of the Member and month and only the answers
+      the call carries (`null` clears). Answers the month as `get_month_review`.
+    - `ToolErrors` has its own message for `check_in.day_out_of_range` («Отметить привычку
+      можно не позже завтрашнего дня.», as `CheckInService` takes tomorrow too);
+      `area_rating.month_out_of_range` gets the web app's.
+    - Log targets `habit:<id>`, `goal:<id>`, `month:<YYYY-MM>`; the summaries «Отметил «Бег» за
+      10 декабря», «Оценил декабрь: Спорт 8, Деньги 5», «Записал «Вес»: 84,5 кг», «Записал
+      итоги декабря».
+  - The Ideas tools (#197, spec #189 "MCP tools"; `IdeaReads` on `ideas.Ideas`, `IdeaWrites`),
+    `family` scope, so on every connection. Snake-case arguments as the spec names them
+    (`ask_author`, `issue_url`). An Idea answers `{id, title, details, author {id, name}, via,
+    created, status, issueUrl, awaitingAnswer, lastActivity, discussion, url}`, a comment
+    `{writer {id, name}, via, date, time, text, question, declines}`; statuses are their wire
+    names (`in_progress`, the schema's `enum` from `IdeaStatus`), moments `{date, time}`
+    (`created`, `lastActivity`; flat on a comment) in the JVM's zone as `get_list`'s Done
+    (`LocalMoment`), `url` `/ideas/<id>`; a removed Member's name is `null` (`MemberNames`). The
+    writes read the Idea as `Ideas.IdeaView` (`IdeaReads.view`) and build the answer map only to
+    return it. An unknown or deleted Idea is
+    `idea.not_found` (404, `params.id`, an MCP-only code with its message in `ToolErrors`).
+    - `list_ideas(status?)` (read): `ideas [{id, title, author, status, awaitingAnswer,
+      lastActivity, url}]` of that status, else every one not `done` or `declined`, newest
+      activity first. `get_idea(id)` (read): the Idea with its whole Discussion, oldest first.
+    - `add_idea(title, details?)` (append: each call adds one): an `idea` upsert with a random
+      id, `authorId` the Member, `status` `new`; the table's rules (`idea.title_blank`,
+      `idea.too_long`). Log «Добавил идею «Подарки»».
+    - `comment_idea(id, text, ask_author?=false)` (append): an `idea_comment` upsert; the author
+      asking is the table's `idea.question_from_author`, whose message in `ToolErrors` tells the
+      Assistant to write a plain comment. Log «Написал в идею «Подарки»», «Спросил автора идеи
+      «Подарки»».
+    - `set_idea_status(id, status?, issue_url?, reason?)` (write): neither `status` nor
+      `issue_url` is `validation.failed` (`status` `required`); `reason` is `required` with
+      `declined` and `value.invalid` without it. A move is an `idea` upsert of `status`, a link
+      one of `issueUrl` (in the same upsert with a move), `declined` an `idea_comment` with
+      `declines: true` and the reason as its text, as the app declines. What the Idea already
+      has (its status, its link) writes and logs nothing, so a retry is safe. Log «Перевёл идею
+      «Подарки» в «Обсуждаем»», «Отказался от идеи «Подарки»», «Добавил ссылку на issue к идее
+      «Подарки»», a move with a link «…, добавил ссылку на issue».
+    - Each write answers the Idea as `get_idea`; log target `idea:<id>`. Tested by
+      `mcp.McpIdeasToolsTest` (as two Members, with the `FakePushGateway`).
+  - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
+    filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
+    `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.
+  - `Summaries`: the log's Russian sentence of each write («Добавил 12 товаров в «Mercadona», 2
+    пропустил», «Создал список «Дом»», «Отметил «Молоко» в «Mercadona»», «Записал «Размер
+    обуви»: 31 — Маша»), the verb always masculine.
+- The Medical write tools (#179), scope `medical_write` (`MedicalWrites`, on `medical.MedicalCards`
+  for the reads and `sync.Writes` for the writes, `AssistantWrites` as the list tools do; each call
+  `@Transactional`, the `SyncLock` taken before it reads). `person` and `medical.not_found` as the
+  read tools; an `illnessId` must be on that card (else `medical.not_found`: the sync alone would
+  take an Illness on any card the Member sees, so the tool checks it). `create_illness(person, name,
+  ended?)`, `create_condition(person, name, description?)`; `log_dose(person, medicineId |
+  medicineName, amount, at, temperature?, illnessId?)`: `medicineName` names the one Medicine of the
+  Family's list (not deleted) whose name contains it, ignoring case; none or several, or an unknown
+  `medicineId`, is `medical.medicine_not_found` with `params.medicines`; a Medicine is never
+  created; `log_temperature(person, value, at, illnessId?)`; `add_note(illnessOrConditionId, date,
+  time?, text, description?)` (`text` is the Note event's title; its card is the Illness's,
+  `MedicalCards.illness`). `at` is `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`. Without `illnessId` a dose or
+  Temperature joins the not-Ended Illness with the latest event when that is at or after now − 48 h
+  (the web's `illnessToJoin`, now in the installation's zone by `InstallationTime.now`, an untimed
+  event at 00:00), else starts one named «Болезнь 19 декабря 2026» after the event's day
+  (`Summaries.newIllnessName`, the web's `medical.newIllnessName`). Every one takes `importId?` and
+  `dryRun?`:
+  - `dryRun`: the same checks and the same push, then the transaction is marked rollback-only
+    (`TransactionAspectSupport`): the answer is what would be created (`dryRun: true`, the
+    Illness with `new`), and nothing is written, logged or notified. Advisory: the server doesn't
+    check the Member confirmed.
+  - `importId` (the Assistant's own text, up to 64 characters): an Assistant import. `illnessId`
+    is required for a dose or Temperature (the 48-hour rule doesn't apply); the push is quiet
+    (`Writes.pushQuietly`: no Notifications); each record is recorded in
+    `assistant_import_record` (`AssistantImports.record`: Member, Assistant code, `importId` (the
+    three an `ImportKey`), table, id, kind, created at, for the undo of #180), and the import is
+    one log row (`AssistantActions.logImport`, target `import:<importId>`), its summary remade
+    from `AssistantImports.counts` on every write: «Импорт: 1 наблюдение, 23 заметки». The kinds
+    are `MedicalRecordKind`'s codes (`illness`, `condition`, `medicine_dose`, `temperature`,
+    `note`), which also name the `kind` of the answers.
+  - Outside an import the push is an ordinary one: a Child's dose now sends the dose
+    Notification with `via`, and one dated more than a day back sends none, by the dose
+    Notification's own rule (as from a device).
+  - Answers `{dryRun, importId, illness {id, name, new} (create: {id, kind, name, description,
+    ended}), event {id, kind, date, time, …} (not for create), url}`. Each write outside an import
+    is a log row: «Создал болезнь «Отит» — Маша», «Создал наблюдение «Зрение»» (the Member's own
+    card names no one), «Записал приём «Нурофен»: 5 мл — Маша», «Записал температуру 38,5 °C —
+    Маша», «Добавил заметку «…» в «Отит» — Маша»; targets `illness:<id>`,
+    `illness_event:<id>`. The tools are annotated not idempotent: a retry adds another record.
+  - `add_note`'s `documentId?` (#180): the same push puts that Document (an upload's) on the new
+    Note event, dated like it (`illnessEventId` and `date`: the sync's put-on-once rule, so a
+    Document on another card is `medical.not_found`, on another event `validation.failed`); the
+    answer's `event` has `documentId`. In an import, the Document's recorded Version moves on
+    with this write (`AssistantImports.rerecord`), so it doesn't count as changed since.
+- **Uploads** (#180, spec #167 "Upload in two steps"; `AssistantUploads`, `UploadController`):
+  `start_upload(person, fileName, mimeType, size, importId?)`, scope `medical_write`: a card the
+  Member sees, `mimeType` one of `application/pdf`, `image/jpeg`, `image/png` (else
+  `document.unsupported_type`, `params.mimeType`), `size` 1 to 20 MB (else `document.too_large`,
+  `params.maxSize`); answers `{uploadUrl, method: "PUT", expiresAt, maxSize, importId}`. The URL is
+  `<issuer>/api/assistants/uploads/<token>`, a random 32-byte token (base64url) of which only the
+  SHA-256 is kept in `assistant_upload` with the Member, the Assistant's code, the card, the file's
+  name, type and declared size and the `importId`; valid 10 minutes by the `Clock` (the module's
+  daily job deletes expired rows, `McpPruneSchedule`). `PUT` (only:
+  any other method is `405`; no session, no CSRF token) uses the URL up first, in its own
+  transaction (`UPDATE … WHERE used_at IS NULL AND expires_at > now`), whatever comes of the
+  upload: a used, expired or unknown one is `410 assistant_upload.gone`, and so is one ended by a
+  disconnect or a Password reset (`ConnectionsEnd`). A PUT that fails (too large, another type)
+  has used its URL up all the same: the Assistant calls `start_upload` again for a new one, as the
+  tool's description says. It then reads at most the
+  declared size (one byte more is `413 document.too_large`) and stores the file through
+  `medical.DocumentUploads` (the type by its signature, PDF, JPEG or PNG only, else `415
+  document.unsupported_type`), titled after the file's name without its extension and dated
+  today (the installation's day), on no Illness event; answers `201 {documentId, title, url}`.
+  In an import the Document is one of its records (`document`, counted «…, 23 документа» in the
+  import's row), else a log row of its own («Загрузил документ «Анализ крови» — Маша», target
+  `document:<id>`), both written after the upload in a second transaction. Nothing logs the
+  path (`McpUploadTest`; Caddy's error log redacts it, deployment.md).
+- **`undo_import(importId)`** (#180; `ImportUndo`), scope `medical_write`, the only delete in MCP
+  (`McpHasNoOtherDeleteTest`: no other class of `mcp` makes a delete `Write`; the only tool with
+  `destructiveHint`): one `@Transactional` call under the `SyncLock`. The import is the Member's,
+  through the calling Assistant (`ImportKey`): none such is `medical.not_found`
+  (`params.importId`), whoever else has an import of that id. When every record is older than 7
+  days (by the `Clock`) it is `medical.import_expired` (409). Otherwise each record is read
+  through `MedicalCards.records`: one deleted meanwhile is forgotten; one whose Version differs
+  from the recorded one is kept (`changed`), one past 7 days too (`expired`); of the rest, one
+  that holds a record that stays (an Illness or Condition with another event, a note with another
+  Document: `holds_other_records`) or a Document on a note that stays (`on_kept_record`) is kept,
+  until nothing more moves. The rest are deleted in one quiet push (`Write.delete`: Documents,
+  then events, then Illnesses), so devices get the tombstones and `changed`, and a deleted
+  Document's file goes after the commit, by `medical`'s own rule. The deleted and the gone records
+  are forgotten from the import. One log row, target `import_undo:<importId>` (apart from the
+  import's own row): «Отмена импорта: удалено 45, оставлено 2». Answers `{importId, deleted,
+  kept [{id, kind, reason, url}], url}`.
+
+## Imports and actions log
+
+- `mcp.imports`, Assistant imports: `AssistantImports` (#179: an import's records, `record` and
+  `counts`; #180: each with the Version its import left it at, `records`, `rerecord` and `forget`
+  for the undo), keyed by `ImportKey` (Member, Assistant, `importId`).
+- `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174):
+  - `AssistantActions`: `log(member, assistant, tool, summary, target, url)` inserts an
+    `assistant_action` row (needs the caller's transaction: `MANDATORY`); `logImport(member,
+    assistant, importId, tool, summary, url)` updates the import's one row (`import:<importId>`, new
+    time, tool, summary and url) or inserts it (#179); `target` is `list:<id>`, `item:<id>`,
+    `child:<id>`, `goal:<id>`, `habit:<id>`, `month:<YYYY-MM>`, `illness:<id>`,
+    `illness_event:<id>`, `document:<id>`, `import:<importId>`, `import_undo:<importId>`; `prune()`
+    deletes rows older than 180 days by the `Clock`.
+  - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
+    Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
+    url}], more}`.
+- `McpPruneSchedule` (in `mcp` itself, as it reaches `mcp.actions` and `mcp.server`): the module's
+  own daily job (04:10, `@Scheduled`, web-only; `mcp.prune.enabled: false` turns it off), which
+  calls `AssistantActions.prune()` and `AssistantUploads.prune()` (#180: deletes the upload URLs
+  past their expiry, used or not). Tests call it, or `AssistantActions.prune()`, with `TestClock`;
+  its cron never fires in a test.
+
+## Testing
+
+`mcp.Assistants` registers a client, builds an `Attempt` (a PKCE
+pair, the authorize URL with `resource`, the code exchange and refresh forms), answers the
+consent screen as the web app does (`consent`), and `connect`s a logged-in Member to tokens.
+`McpServerTest` (`RANDOM_PORT`) calls `/mcp` through the MCP Java SDK's client
+(`HttpClientStreamableHttpTransport` with the bearer header), and posts raw requests for the 401s.
+`mcp.McpClients` wraps that client (`claudeOf`, `call`, `error`); the SDK's client drops
+arguments that are `null`, so a tool call that sends one goes through `McpClients.callRaw` (a
+plain JSON-RPC POST with `claudeTokenOf`'s token). Tests of the actions log call
+`AssistantActions.prune()` directly with `TestClock`.

@@ -8,7 +8,8 @@
 // server (free port, BACKEND_URL pointing at that backend). Seeds data through the real API, shoots
 // every route in 4 variants (390x844 touch / 1280x800 mouse x light / dark), tears everything down.
 // `--date` (or a route's `date`) shifts the backend's clock and the browser's to that day at 10:00
-// Europe/Berlin; `--gallery` writes <out>/index.html with every shot.
+// Europe/Berlin; `--gallery` writes <out>/index.html with every shot. Each shot also gets a preview
+// at half its pixel size in <out>/previews/, the one an agent reads (a quarter of the pixels).
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
@@ -915,11 +916,37 @@ async function shootRoute(browser, baseUrl, route, state, variant, pg) {
     errors.push(e.message.split('\n')[0]);
   }
   const file = path.join(outDir, `${route.name}--${variant}.png`);
-  await page.screenshot({ path: file, fullPage: route.fullPage ?? true, animations: 'disabled' }).catch((e) => errors.push(`screenshot: ${e.message}`));
+  const shot = await page
+    .screenshot({ path: file, fullPage: route.fullPage ?? true, animations: 'disabled' })
+    .catch((e) => void errors.push(`screenshot: ${e.message}`));
   const finalUrl = page.url();
   await ctx.close();
+  const preview = path.join(outDir, 'previews', path.basename(file));
+  if (shot) await writePreview(browser, shot, preview).catch((e) => errors.push(`preview: ${e.message}`));
   const date = shotClockIsDated() ? { date: localDate(shotNow()) } : {};
-  return { route: route.name, variant, ...date, file, url: finalUrl.replace(baseUrl, ''), errors, consoleErrors };
+  return { route: route.name, variant, ...date, file, ...(shot ? { preview } : {}), url: finalUrl.replace(baseUrl, ''), errors, consoleErrors };
+}
+
+// A shot at half its width and height, scaled by the browser itself (a canvas), so no image tool
+// is needed: an agent reads it instead of the full PNG (a phone shot's 780px width becomes the
+// screen's own 390, a desktop shot 640).
+let previewPage = null;
+async function writePreview(browser, png, file) {
+  previewPage ??= await browser.newPage();
+  const half = await previewPage.evaluate(async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth / 2));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight / 2));
+    const g = canvas.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }, `data:image/png;base64,${png.toString('base64')}`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, Buffer.from(half, 'base64'));
 }
 
 // ---------- main -------------------------------------------------------------------------------

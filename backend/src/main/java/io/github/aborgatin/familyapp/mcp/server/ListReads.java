@@ -8,9 +8,9 @@ import io.github.aborgatin.familyapp.lists.ListKind;
 import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -128,7 +128,7 @@ class ListReads {
   Map<String, Object> getUpcoming(ToolArguments arguments) {
     int days = arguments.number("days", 7, 0, 366);
     UUID memberId = members.current().id();
-    LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
+    LocalDate today = InstallationTime.today(clock);
     LocalDate until = today.plusDays(days);
     boolean goalsOn = goalsSwitch.isOn(memberId);
     Map<UUID, SeenList> seen = seenLists(memberId, goalsOn);

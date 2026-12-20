@@ -12,11 +12,11 @@ import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import io.github.aborgatin.familyapp.sync.TimeOfDay;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -178,7 +178,7 @@ class ItemService implements SyncableTable {
    * container's {@code TZ} sets (deployment.md).
    */
   private LocalDate today() {
-    return LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
+    return InstallationTime.today(clock);
   }
 
   private Outcome delete(ItemEntity item) {

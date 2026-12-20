@@ -5,9 +5,8 @@ import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsSwitch;
 import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Component;
@@ -37,7 +36,7 @@ class Whoami {
     MemberSummary member = members.current();
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("member", Map.of("name", member.displayName()));
-    answer.put("today", LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault()).toString());
+    answer.put("today", InstallationTime.today(clock).toString());
     answer.put(
         "family",
         Map.of(

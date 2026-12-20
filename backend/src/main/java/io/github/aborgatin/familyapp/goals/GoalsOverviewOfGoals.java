@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.goals;
 import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -144,7 +145,7 @@ class GoalsOverviewOfGoals implements GoalsOverview {
             .sorted(Comparator.comparing(Goal::createdAt).thenComparing(Goal::id))
             .map(goal -> new Achieved(goal.id(), goal.details().name(), goal.achievedOn()))
             .toList();
-    ZoneId zone = ZoneId.systemDefault();
+    ZoneId zone = InstallationTime.zone();
     int stepsDone = 0;
     for (SeenList goalList : goalListsOf(memberId).values()) {
       stepsDone +=

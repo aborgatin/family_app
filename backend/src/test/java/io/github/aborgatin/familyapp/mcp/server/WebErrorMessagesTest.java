@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ class WebErrorMessagesTest {
 
   @Test
   void aCodeOfTheWebsMapsGetsItsRussianMessage() {
-    WebErrorMessages web = WebErrorMessages.fromClasspath();
+    WebErrorMessages web = WebErrorMessages.fromClasspath(new ObjectMapper());
 
     assertThat(web.message("list.owner_only", Map.of()))
         .contains("Не удалось сохранить: это может сделать только владелец списка");
@@ -24,7 +25,7 @@ class WebErrorMessagesTest {
 
   @Test
   void aCodeTheWebDoesNotKnowOrShowsOnlyGenericallyHasNone() {
-    WebErrorMessages web = WebErrorMessages.fromClasspath();
+    WebErrorMessages web = WebErrorMessages.fromClasspath(new ObjectMapper());
 
     assertThat(web.message("mcp.rate_limited", Map.of())).isEmpty();
     assertThat(web.message("item.category_not_found", Map.of())).isEmpty();
@@ -34,6 +35,7 @@ class WebErrorMessagesTest {
   void placeholdersAreFilledFromTheParams() {
     WebErrorMessages web =
         new WebErrorMessages(
+            new ObjectMapper(),
             """
             {"errors": {"generic": "Ошибка", "tooBig": "Не больше {{max}} МБ, а тут {{size}}"}}
             """,

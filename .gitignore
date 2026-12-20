@@ -38,3 +38,6 @@ deploy/rclone.conf
 
 # Node dependencies and tool caches (Vite, Vitest), wherever they appear
 node_modules/
+
+# scripts/check.sh and gradlew test hold it while they run (one run per worktree)
+.check.lock/

@@ -28,11 +28,13 @@ class MedicalReads {
   private final Members members;
   private final MedicalCards cards;
   private final AppUrls urls;
+  private final JsonText text;
 
-  MedicalReads(Members members, MedicalCards cards, AppUrls urls) {
+  MedicalReads(Members members, MedicalCards cards, AppUrls urls, JsonText text) {
     this.members = members;
     this.cards = cards;
     this.urls = urls;
+    this.text = text;
   }
 
   /** {@code get_medical_history(person)}. */
@@ -68,7 +70,7 @@ class MedicalReads {
     Map<String, Object> head = document(file.document());
     head.putAll(read.about());
     List<McpSchema.Content> contents = new ArrayList<>();
-    contents.add(JsonText.of(head));
+    contents.add(text.of(head));
     contents.addAll(read.contents());
     return contents;
   }

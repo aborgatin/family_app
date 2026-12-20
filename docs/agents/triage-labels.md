@@ -1,6 +1,7 @@
 # Triage Labels
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+The skills speak in terms of five canonical triage roles. This file maps those roles to the actual
+label strings used in this repo's issue tracker.
 
 | Label in mattpocock/skills | Label in our tracker | Meaning                                  |
 | -------------------------- | -------------------- | ---------------------------------------- |
@@ -14,6 +15,7 @@ A new **spec** (`/to-spec`) gets `needs-triage`: the human reads it and moves it
 `ready-for-agent` ([`agentic-workflow.md`](agentic-workflow.md), step 4). Tickets (`/to-tickets`)
 get `ready-for-agent`.
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
+When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label
+string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.

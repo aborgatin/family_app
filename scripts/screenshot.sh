@@ -6,6 +6,8 @@
 #   scripts/screenshot.sh --out <dir> --date 2027-11-05     # as if today were that day, 10:00 Berlin
 #   scripts/screenshot.sh --out <dir> --gallery             # also <dir>/index.html with every shot
 #
+# Each shot also lands at half size in <dir>/previews/: read those, the full PNG only for a detail.
+#
 # Starts its own database, backend and Vite on free ports, seeds data through the API and tears
 # everything down after. `--date` shifts the backend's clock and the browser's alike (a route's own
 # `date` wins over it). Needs Docker, Node 22+, JDK 21 (both found as check.sh finds them,

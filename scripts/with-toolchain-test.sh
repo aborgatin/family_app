@@ -68,6 +68,28 @@ status=$?
 set -e
 [[ $status -eq 2 ]] && ok no-command-is-usage || fail no-command-is-usage "got $status"
 
+# Inside web/ of a tree without node_modules, `npm ci` runs first, once; outside web/ it doesn't.
+mkdir -p "$tmp/root/scripts/lib" "$tmp/root/web/src" "$tmp/bin"
+cp "$wrapper" "$tmp/root/scripts/"
+cp "$(dirname "$wrapper")/lib/toolchain.sh" "$tmp/root/scripts/lib/"
+echo '{}' >"$tmp/root/web/package-lock.json"
+cat >"$tmp/bin/npm" <<'EOF2'
+#!/bin/sh
+echo "npm $*" >>"$NPM_LOG"
+mkdir -p node_modules && touch node_modules/.package-lock.json
+EOF2
+chmod +x "$tmp/bin/npm"
+export NPM_LOG="$tmp/npm.log"
+(cd "$tmp/root" && PATH="$tmp/bin:$PATH" scripts/with-toolchain.sh true) >/dev/null 2>&1
+[[ ! -e "$NPM_LOG" ]] && ok no-npm-ci-outside-web || fail no-npm-ci-outside-web "$(cat "$NPM_LOG")"
+(cd "$tmp/root/web/src" && PATH="$tmp/bin:$PATH" ../../scripts/with-toolchain.sh true) >/dev/null 2>&1
+(cd "$tmp/root/web/src" && PATH="$tmp/bin:$PATH" ../../scripts/with-toolchain.sh true) >/dev/null 2>&1
+if [[ "$(cat "$NPM_LOG" 2>/dev/null)" == "npm ci" && -f "$tmp/root/web/node_modules/.package-lock.json" ]]; then
+  ok npm-ci-once-in-web-without-node-modules
+else
+  fail npm-ci-once-in-web-without-node-modules "npm calls: $(cat "$NPM_LOG" 2>/dev/null)"
+fi
+
 if [[ $failures -gt 0 ]]; then
   echo "with-toolchain-test: $failures case(s) failed" >&2
   exit 1

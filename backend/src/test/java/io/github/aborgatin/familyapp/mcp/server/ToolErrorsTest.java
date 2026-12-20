@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.Map;
@@ -14,10 +15,13 @@ import org.junit.jupiter.api.Test;
  */
 class ToolErrorsTest {
 
+  private final ToolErrors errors =
+      new ToolErrors(new JsonText(new ObjectMapper()), new ObjectMapper());
+
   @Test
   void anErrorCarriesTheCodeTheParamsAndARussianMessage() {
     McpSchema.CallToolResult result =
-        ToolErrors.result("medical.scope_required", Map.of("scope", "medical"));
+        errors.result("medical.scope_required", Map.of("scope", "medical"));
 
     assertThat(result.isError()).isTrue();
     String body = ((McpSchema.TextContent) result.content().get(0)).text();
@@ -31,7 +35,7 @@ class ToolErrorsTest {
 
   @Test
   void aCodeWithoutAToolMessageGetsTheWebAppsMessage() {
-    McpSchema.CallToolResult result = ToolErrors.result("list.owner_only", null);
+    McpSchema.CallToolResult result = errors.result("list.owner_only", null);
 
     String body = ((McpSchema.TextContent) result.content().get(0)).text();
     assertThat(JsonPath.<String>read(body, "$.code")).isEqualTo("list.owner_only");
@@ -43,8 +47,7 @@ class ToolErrorsTest {
   @Test
   void aCodeTheWebAppDoesNotKnowGetsTheGenericMessage() {
     String body =
-        ((McpSchema.TextContent) ToolErrors.result("sync.table_unknown", null).content().get(0))
-            .text();
+        ((McpSchema.TextContent) errors.result("sync.table_unknown", null).content().get(0)).text();
 
     assertThat(JsonPath.<String>read(body, "$.message"))
         .isEqualTo("Не получилось. Попробуйте ещё раз или откройте приложение.");

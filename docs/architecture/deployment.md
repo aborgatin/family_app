@@ -12,15 +12,23 @@ step with the headings).
 - [Image](#image): the multi-stage `Dockerfile`, what each stage builds
 - [CI/CD](#cicd): the CI jobs, which run on a pull request, `scripts/check.sh` locally, image tags
 - [Server layout](#server-layout): the VPS, the `deploy/` copy and `.env` on it
-- [Compose services](#compose-services): the services of `deploy/docker-compose.yml`, logs, and the local dev database (`docker-compose.dev.yml`, `scripts/dev.sh`)
-- [Caddy](#caddy): HTTPS, redirects, compression, headers in `deploy/Caddyfile`
-- [Static sites](#static-sites): other sites the same Caddy serves (`deploy/sites/`, `/var/www`), uploading a page
+- [Compose services](#compose-services): the services of `deploy/docker-compose.yml`, logs, and the
+  local dev database (`docker-compose.dev.yml`, `scripts/dev.sh`)
+- [Caddy](#caddy): HTTPS, redirects, compression, which security header comes from where
+  (`deploy/Caddyfile`)
+- [Static sites](#static-sites): other sites the same Caddy serves (`deploy/sites/`, `/var/www`),
+  uploading a page
 - [Environment variables](#environment-variables): every `deploy/.env` setting and what reads it
 - [Deploy and rollback](#deploy-and-rollback): pulling a new image, rolling back to a tag
-- [Adding an Announcement to a release](#adding-an-announcement-to-a-release): the «Что нового» catalog, when an entry is sent, the empty-catalog-first rule
+- [Production QA](#production-qa): reading the app's log on the server, the client checklist for a
+  release that adds an Assistant integration
+- [Adding an Announcement to a release](#adding-an-announcement-to-a-release): the «Что нового»
+  catalog, when an entry is sent, the empty-catalog-first rule
 - [Password reset](#password-reset): the operator's one-time reset link
-- [Push keys (VAPID)](#push-keys-vapid): generating the key pair push messages need, once per installation
-- [Document files](#document-files): the Cloudflare R2 bucket of Document files, its API token, the encryption key; not backed up
+- [Push keys (VAPID)](#push-keys-vapid): generating the key pair push messages need, once per
+  installation
+- [Document files](#document-files): the Cloudflare R2 bucket of Document files, its API token, the
+  encryption key; not backed up
 - [Backups](#backups): `deploy/backup.sh`, the B2 and R2 targets, encryption, pruning, cron
 - [Restore](#restore): `deploy/restore.sh`, listing and restoring a dump
 - [Server set-up checklist](#server-set-up-checklist): first-time set-up of the server, in order
@@ -32,7 +40,8 @@ step with the headings).
 1. `node:22-bookworm-slim`: `npm ci` and `npm run build` in `web/` → `web/dist`.
 2. `eclipse-temurin:21-jdk-noble`: copies `web/dist` into `src/main/resources/static/` and
    `web/src/shared/palette/` (read by `build.gradle.kts`), then `./gradlew bootJar`.
-3. `eclipse-temurin:21-jre-noble`: runs `java -jar /app/app.jar` as the non-root user `app`, port 8080.
+3. `eclipse-temurin:21-jre-noble`: runs `java -jar /app/app.jar` as the non-root user `app`,
+   port 8080.
 
 One image serves the API and the web bundle. Program arguments after the image name are passed to
 the app, which is how operator commands run ([Password reset](#password-reset)). `.dockerignore`
@@ -79,9 +88,10 @@ skipped required check would let the PR merge untested.
   linux/arm64) under both tags; `docker compose pull` picks the server's platform. Only the runtime
   stage is built for arm64 here, under QEMU (see [Image](#image)).
 
-Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the backend
-build and the web tests and build in one command from any directory; `scripts/check.sh --image` also builds the image and runs
-`scripts/image-smoke-test.sh`. It fails early when Docker is not running.
+Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the
+backend build and the web tests and build in one command from any directory; `scripts/check.sh
+--image` also builds the image and runs `scripts/image-smoke-test.sh`. It fails early when Docker is
+not running.
 
 Image tags: `ghcr.io/aborgatin/family_app:<full commit SHA>` and `:latest`; the image's
 `org.opencontainers.image.revision` label holds the same SHA. Deploy is manual; CI
@@ -99,10 +109,10 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
 
 - One Hetzner VPS (Cost-Optimized ARM64, 2 vCPU / 4 GB / 40 GB, Nuremberg, Ubuntu 26.04 LTS) with
   Docker Engine and the Compose plugin. Firewall: 22, 80, 443 (TCP) and 443 (UDP, HTTP/3).
-- A copy of the repository's `deploy/` directory on the server at `/opt/family-app`, plus its
-  `.env` (not in git). All `docker compose` commands below run in that directory. From the Mac:
-  `ssh family-vps` (an alias in `~/.ssh/config`: root, key `~/.ssh/family_app_vps`). `backup.sh` and `restore.sh` find the
-  Compose file and `.env` next to themselves, so they run from anywhere.
+- A copy of the repository's `deploy/` directory on the server at `/opt/family-app`, plus its `.env`
+  (not in git). All `docker compose` commands below run in that directory. From the Mac: `ssh
+  family-vps` (an alias in `~/.ssh/config`: root, key `~/.ssh/family_app_vps`). `backup.sh` and
+  `restore.sh` find the Compose file and `.env` next to themselves, so they run from anywhere.
 - Docker volumes: `postgres-data` (database), `caddy-data` (certificates, ACME account),
   `caddy-config`. Compose project name `family-app`.
 - `deploy/backup.log`: output of the nightly backup cron job.
@@ -128,10 +138,10 @@ All three restart `unless-stopped` and get `TZ`. The app's `TRUSTED_PROXIES` is 
 Logs: `docker compose logs [-f] app` (also `postgres`, `caddy`).
 
 Local development uses `deploy/docker-compose.dev.yml` instead: PostgreSQL 18 only, on
-`127.0.0.1:5432` (`DEV_DB_PORT` moves it), database/user/password `family`. `scripts/dev.sh`
-starts it, the backend and the web dev server in one command (flags in the header of that script
-and backend.md "Local development"). `scripts/db.sh "<sql>"` runs a query against it (`-c <container>` for
-another PostgreSQL container, `-d <database>` for another database).
+`127.0.0.1:5432` (`DEV_DB_PORT` moves it), database/user/password `family`. `scripts/dev.sh` starts
+it, the backend and the web dev server in one command (flags in the header of that script and
+backend.md "Local development"). `scripts/db.sh "<sql>"` runs a query against it (`-c <container>`
+for another PostgreSQL container, `-d <database>` for another database).
 
 ## Caddy
 
@@ -141,9 +151,11 @@ another PostgreSQL container, `-d <database>` for another database).
 - Site `{$DOMAIN}`: automatic HTTPS (a public domain gets a Let's Encrypt certificate, `localhost`
   gets one from Caddy's local CA), HTTP redirected to HTTPS, `encode zstd gzip` for everything but
   the live-update stream, `reverse_proxy app:8080`.
-- **HSTS comes from Caddy alone** (#182): `header >Strict-Transport-Security "max-age=31536000;
-  includeSubDomains"` is deferred, so it is set after the app has answered and replaces rather than
-  adds to the app's headers; the app sends none (backend.md, Security).
+- **Each security header has one source.** HSTS comes from Caddy alone (#182):
+  `header >Strict-Transport-Security "max-age=31536000; includeSubDomains"` is deferred, so it is
+  set after the app has answered and replaces rather than adds to the app's headers; the app sends
+  none (backend.md, Security). The other security headers (`X-Content-Type-Options`,
+  `X-Frame-Options`) are Spring Security's defaults in the app; Caddy adds none of them.
   `scripts/deploy-stack-test.sh` checks for exactly one header on the bundle, the API and the OAuth
   metadata.
 - Caddy replaces any client-sent `X-Forwarded-For` with the real client IP.
@@ -170,9 +182,10 @@ files a site serves live on the host under `/var/www/<site>` (owner root, files 
 mounted read-only into the `caddy` service. `scripts/deploy-stack-test.sh` sets `SITES_DIR` to an
 empty folder, so CI never asks Let's Encrypt for these sites' certificates.
 
-A new site file is picked up by `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`;
-a new mount needs `docker compose up -d --no-deps caddy` (a few seconds without HTTPS for the app).
-Each site needs its own DNS A and AAAA records (at Porkbun) before Caddy starts serving it.
+A new site file is picked up by `docker compose exec caddy caddy reload --config
+/etc/caddy/Caddyfile`; a new mount needs `docker compose up -d --no-deps caddy` (a few seconds
+without HTTPS for the app). Each site needs its own DNS A and AAAA records (at Porkbun) before Caddy
+starts serving it.
 
 - **tropa.borgatin.eu** (`deploy/sites/tropa.caddy`, `/var/www/tropa` at `/srv/tropa`): one
   year-in-review page per year, `/<year>/index.html`. `/` redirects (302) to the latest year;
@@ -220,10 +233,10 @@ A new app setting needs a line in `.env.example` and in the `app` service's `env
 Deploy the newest `main` build (with `APP_IMAGE_TAG=latest`), in the server's `deploy/` directory:
 
 1. Find what changed in `deploy/` since the running build. `docker compose images app` shows the
-   running image; its full SHA is the `org.opencontainers.image.revision` label
-   (`docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' <image id>`;
-   builds up to `12fc366` have no label: that one is `12fc366`).
-   Then, in a local checkout: `git diff --stat <running SHA> origin/main -- deploy/`.
+   running image; its full SHA is the `org.opencontainers.image.revision` label (`docker inspect
+   --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' <image id>`; builds up to
+   `12fc366` have no label: that one is `12fc366`). Then, in a local checkout: `git diff --stat
+   <running SHA> origin/main -- deploy/`.
 2. Copy each changed file. The repo is public, so no key is needed on the server:
    `curl -fsSLO https://raw.githubusercontent.com/aborgatin/family_app/main/deploy/<file>`.
    A changed `.env.example` means a new or renamed setting: add it to `.env`.
@@ -244,6 +257,38 @@ code still runs on the newer schema. If it doesn't, restore the backup taken bef
 
 GHCR access: the server pulls anonymously once the package is public; otherwise
 `docker login ghcr.io` with a read-only token.
+
+## Production QA
+
+What a person checks on the server after a deploy that changes what an outside client sees (a new
+integration, the OAuth server, `/mcp`). The ticket that asks for the check stays open until it is
+done.
+
+**Logs**: Caddy writes no access log, so the app's log is where a client shows up. In the server's
+`deploy/` directory:
+
+```sh
+docker compose logs --since 1h app | grep 'Client regist'
+```
+
+Every registration attempt logs `Client registration: client_name="…" redirect_uris=…`, refused
+ones too; an accepted one then logs `Client registered: client_id=… assistant=… loopback=…`
+(`mcp.oauth.ClientRegistrationController`). A loopback client's Assistant comes from its
+`client_name` ([`backend-mcp.md`](backend-mcp.md#oauth-server), `ClientRegistrationController`), so
+a new client's real name is read here before it is trusted.
+
+**Client checklist** for a release that adds an Assistant integration (from PR #199), against
+`https://<DOMAIN>/mcp`:
+
+- the OAuth metadata from outside the server
+  (`curl https://<DOMAIN>/.well-known/oauth-authorization-server`);
+- each client connects, consents and answers `whoami`: claude.ai web and mobile, Claude Code,
+  ChatGPT Plus (developer mode), Codex; each one's logged `client_name`;
+- one ask per kind of tool in the Member's words: «что у нас на неделе», «добавь меню в покупки»,
+  «отметь зал»;
+- reconnect with «Медкарты» «Чтение» and «Запись» on; a Medical import through Claude Code with
+  `dryRun`, then `undo_import`;
+- «Отключить» in Settings «Ассистенты», and the Assistant loses access.
 
 ## Adding an Announcement to a release
 
@@ -328,17 +373,18 @@ docker run --rm --pull always ghcr.io/aborgatin/family_app:latest generate-vapid
 It prints `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…` (P-256, base64url) and exits 0; it starts
 nothing and needs no database or `.env`, so it is run with `docker run`, not `docker compose`
 (Compose would refuse the `.env` without the keys). `--pull always` matters: without it Docker runs
-whatever `latest` the server cached last, which may predate the command and start the whole app instead. Paste the two lines into `.env` and set
-`VAPID_SUBJECT=mailto:<your email>`. Keep the pair: browsers subscribe with the public key, so a new
-pair silently stops every existing subscription until each device subscribes again. The private
-key is a secret, like `POSTGRES_PASSWORD`. Local runs and the image tests use the fixed, non-secret
-pair in `scripts/lib/dev-secrets.env`, never in production.
+whatever `latest` the server cached last, which may predate the command and start the whole app
+instead. Paste the two lines into `.env` and set `VAPID_SUBJECT=mailto:<your email>`. Keep the pair:
+browsers subscribe with the public key, so a new pair silently stops every existing subscription
+until each device subscribes again. The private key is a secret, like `POSTGRES_PASSWORD`. Local
+runs and the image tests use the fixed, non-secret pair in `scripts/lib/dev-secrets.env`, never in
+production.
 
 ## Document files
 
-Documents on Medical cards are files (PDFs, photos). Their contents live in a Cloudflare R2 bucket of
-their own, not in PostgreSQL and not in a backup bucket; the database keeps each file's metadata and
-object key (ADR-0010). The app encrypts every file before uploading it (AES-256-GCM with
+Documents on Medical cards are files (PDFs, photos). Their contents live in a Cloudflare R2 bucket
+of their own, not in PostgreSQL and not in a backup bucket; the database keeps each file's metadata
+and object key (ADR-0010). The app encrypts every file before uploading it (AES-256-GCM with
 `DOCUMENTS_ENCRYPTION_KEY`), so the bucket only ever holds ciphertext.
 
 Set up once, before the first deploy that needs it, in the Cloudflare dashboard:
@@ -359,9 +405,9 @@ without them. The app logs `Document files are stored in the bucket <name> at <e
 startup. `DOCUMENTS_FOLDER` is for local runs only: it would make the app keep the files in a folder
 inside the container, lost on the next deploy. The compose file never passes it to the app, so a
 `DOCUMENTS_FOLDER` line in `.env` has no effect; do not add it to the compose file
-(`scripts/deploy-stack-test.sh` checks the app logs the bucket). The app reaches the bucket only when a file is uploaded, opened or deleted: a wrong
-token or endpoint shows as a failed upload (`500`, the app's log has the S3 error), not at startup,
-so upload one file after setting it up.
+(`scripts/deploy-stack-test.sh` checks the app logs the bucket). The app reaches the bucket only
+when a file is uploaded, opened or deleted: a wrong token or endpoint shows as a failed upload
+(`500`, the app's log has the S3 error), not at startup, so upload one file after setting it up.
 
 **The files are not backed up.** The nightly backup is the database only; the files rely on R2's
 durability. A restored database points at the files still in the bucket; a Document whose object is
@@ -416,8 +462,8 @@ deploy/restore.sh <dump>                  # replace the live database (asks for 
 
 `<dump>` is a local file or a dump name from `--list`, downloaded and decrypted first: from the
 first target in `BACKUP_REMOTES` that has it, or from the one given with `--from <remote>` before
-the other arguments (`deploy/restore.sh --from r2:family-backups --scratch restore_check <dump>`). Restores use
-`pg_restore --exit-on-error --single-transaction --no-owner`.
+the other arguments (`deploy/restore.sh --from r2:family-backups --scratch restore_check <dump>`).
+Restores use `pg_restore --exit-on-error --single-transaction --no-owner`.
 
 **Check a backup (restore drill):**
 
@@ -425,9 +471,10 @@ the other arguments (`deploy/restore.sh --from r2:family-backups --scratch resto
 2. `deploy/restore.sh --from <remote> --scratch restore_check <dump>`, once for each target (drop
    `restore_check` in between), so both copies are known to work.
 3. Check the Members and Children are there, and the row counts match the live database (run the
-   same query with `-d "$POSTGRES_DB"`):
-   `docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d restore_check -c "SELECT email FROM member" -c "SELECT name FROM child" -c "SELECT (SELECT count(*) FROM list) lists, (SELECT count(*) FROM item) items"'`.
-   To test with today's data rather than last night's, run `deploy/backup.sh` by hand first.
+   same query with `-d "$POSTGRES_DB"`): `docker compose exec postgres sh -c 'psql -U
+   "$POSTGRES_USER" -d restore_check -c "SELECT email FROM member" -c "SELECT name FROM child" -c
+   "SELECT (SELECT count(*) FROM list) lists, (SELECT count(*) FROM item) items"'`. To test with
+   today's data rather than last night's, run `deploy/backup.sh` by hand first.
 4. Drop it: `docker compose exec postgres sh -c 'dropdb -U "$POSTGRES_USER" restore_check'`.
 
 **Replace the live database** (data loss, server rebuild):

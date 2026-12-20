@@ -48,10 +48,10 @@ final class WebErrorMessages {
   private final Map<String, String> texts = new HashMap<>();
 
   /** From {@code ru.json} and the maps' sources, the first map's codes first. */
-  WebErrorMessages(String ruJson, List<String> maps) {
+  WebErrorMessages(ObjectMapper json, String ruJson, List<String> maps) {
     JsonNode ru;
     try {
-      ru = new ObjectMapper().readTree(ruJson);
+      ru = json.readTree(ruJson);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -71,9 +71,9 @@ final class WebErrorMessages {
   }
 
   /** The web's files as the build copied them. */
-  static WebErrorMessages fromClasspath() {
+  static WebErrorMessages fromClasspath(ObjectMapper json) {
     return new WebErrorMessages(
-        read("ru.json"), MAPS.stream().map(WebErrorMessages::read).toList());
+        json, read("ru.json"), MAPS.stream().map(WebErrorMessages::read).toList());
   }
 
   /** The web's message of the code with its params filled in; empty when it has none. */
