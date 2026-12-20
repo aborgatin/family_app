@@ -32,7 +32,7 @@ A run spans hours, so it is **budgeted**:
 
 1. Read the spec and tickets to understand the task graph.
 
-   If the spec starts with `Grilled from an Idea in the app.`, set its Idea «В работе» when the first ticket starts (`docs/agents/agentic-workflow.md` "Work from an Idea": find the Idea by its Issue link, then `set_idea_status(id, status: "in_progress")`). Every commit, PR and comment of the run follows the **privacy rule** in `docs/agents/agentic-workflow.md` "Work from an Idea", and every subagent brief points to it.
+   For an **Idea-born spec** (`docs/agents/agentic-workflow.md` "Work from an Idea"), when work on the spec's tickets starts (a repeat changes nothing), set its Idea «В работе» as that section's table says. Every commit, PR and comment of the run follows its **privacy rule**, and every subagent brief points to it.
 
 2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
 

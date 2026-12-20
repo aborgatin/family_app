@@ -162,26 +162,28 @@ Each step keeps the Idea current:
 | Step | Call | The Idea shows |
 |---|---|---|
 | `/grill-with-docs idea …` starts | `set_idea_status(id, status: "discussing")` | «Обсуждаем» |
+| `/grill-with-docs` ends, or pauses for the author | `comment_idea(id, text)`: the conclusions so far | a comment in the Discussion |
 | `/to-spec` publishes the spec | `set_idea_status(id, issue_url: <spec issue URL>)`, no status | «Issue #N», status unchanged |
-| `/implement` or `/implement-spec` starts the spec's first ticket | `set_idea_status(id, status: "in_progress")` | «В работе» |
+| `/implement` or `/implement-spec`: work on the spec's tickets starts | `set_idea_status(id, status: "in_progress")` | «В работе» |
 | the operator, after the release is deployed | «Готово» in the app, or `set_idea_status(id, status: "done")` | «Готово» |
 | declining it, at any step | `set_idea_status(id, status: "declined", reason: …)`, the reason in Russian for the family | «Не будем» |
 
 A call that sets what the Idea already has writes nothing, so a repeated step is safe.
 
-**Which work came from an Idea.** The spec's first line is `Grilled from an Idea in the app.`:
-no id, no title, no link. That line is the marker every later skill reads (a ticket, through its
-parent spec). The Idea's id lives only in the grill's conversation and in the Idea's own Issue
-link; a later session finds the Idea by that link: `list_ideas()`, then `get_idea` on each until
-its Issue link is the spec's issue.
+**Idea-born spec**: a spec whose first line is `Grilled from an Idea in the app.` (no id, title or
+link); its tickets are Idea-born too, through their parent spec. The skills after the grill tell
+Idea-born work by this marker alone; when a skill can't tell (no parent spec, a spec it can't
+read), it asks the user. The Idea's id lives only in the grill's conversation and in the Idea's
+own Issue link; a later session finds the Idea by that link: `list_ideas()`, then `get_idea` on
+each until its Issue link is the spec's issue.
 
 ### Privacy rule
 
 When the work started from an Idea, everything written to the repository or GitHub (spec,
 tickets, comments, GLOSSARY, ADRs, code, tests, commits, PRs) is in your own words: the change
 the app needs, said as the developer would say it. No quotes from the Idea or its Discussion, no
-names, no family details, no link or id leading back to the Idea; the marker line above is its
-only trace. Every skill that writes there points here.
+names, no family details, no link or id leading back to the Idea; the Idea-born spec's first line
+is its only trace. Every skill that writes there points here.
 
 ## Other skills
 

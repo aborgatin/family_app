@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { useSession } from '@/features/auth';
@@ -20,6 +20,7 @@ import {
   StatusSteps,
   TextAreaRow,
   useAutoSaveText,
+  useCopy,
 } from '@/shared/ui';
 import { commentByline, ideaByline, issueLabel } from './ideaTexts';
 import { IDEAS_PATH, ideaPath } from './ideasPaths';
@@ -33,49 +34,6 @@ import {
 import { canChange, stepsOf, useIdeas, type Idea, type IdeaStep } from './useIdeas';
 
 type Ideas = ReturnType<typeof useIdeas>;
-
-/** How long «Статус»'s footer says «Ссылка скопирована». */
-const COPIED_MS = 3000;
-
-type Copy = 'idle' | 'copied' | 'failed';
-
-/**
- * «Скопировать ссылку»: copies the Idea's app link (this origin's `/ideas/:id`, what
- * `/grill-with-docs idea <link>` takes) and returns the footer line saying how it went, «Ссылка
- * скопирована» for `COPIED_MS`.
- */
-function useCopyLink(ideaId: string | undefined) {
-  const { t } = useTranslation();
-  const [copy, setCopy] = useState<Copy>('idle');
-  useEffect(() => {
-    if (copy !== 'copied') return;
-    const timer = setTimeout(() => {
-      setCopy('idle');
-    }, COPIED_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [copy]);
-
-  async function copyLink() {
-    if (ideaId === undefined) return;
-    setCopy('idle');
-    try {
-      await navigator.clipboard.writeText(new URL(ideaPath(ideaId), window.location.origin).href);
-      setCopy('copied');
-    } catch {
-      setCopy('failed');
-    }
-  }
-
-  const message: SectionMessage | undefined =
-    copy === 'copied'
-      ? { text: t('ideas.linkCopied'), announce: true }
-      : copy === 'failed'
-        ? { text: t('ideas.copyLinkFailed'), tone: 'error' }
-        : undefined;
-  return { copyLink, message };
-}
 type Comments = ReturnType<typeof useIdeaComments>;
 
 /**
@@ -96,7 +54,10 @@ export function IdeaPage() {
   const memberId = useSession().session.member?.id;
   const navigate = useNavigate();
   const back = { to: IDEAS_PATH, title: t('ideas.title') };
-  const { copyLink, message: copied } = useCopyLink(ideaId);
+  const { copy, message: copyMessage } = useCopy({
+    copied: t('ideas.linkCopied'),
+    failed: t('ideas.copyLinkFailed'),
+  });
 
   const { load } = ideas;
   const idea = load.status === 'ready' ? load.value.find(({ id }) => id === ideaId) : undefined;
@@ -118,8 +79,14 @@ export function IdeaPage() {
       back={back}
       actions={
         <NavMenu
-          label={t('ideas.more')}
-          items={[{ label: t('ideas.copyLink'), onSelect: () => void copyLink() }]}
+          label={t('ui.more')}
+          items={[
+            {
+              label: t('ideas.copyLink'),
+              // The app link, what `/grill-with-docs idea <link>` takes.
+              onSelect: () => void copy(new URL(ideaPath(idea.id), window.location.origin).href),
+            },
+          ]}
         />
       }
     >
@@ -144,7 +111,7 @@ export function IdeaPage() {
           ideas={ideas}
           comments={comments}
           memberId={memberId}
-          copied={copied}
+          copyMessage={copyMessage}
         />
         <Discussion idea={idea} comments={comments} memberId={memberId} />
         {changeable && (
@@ -197,7 +164,7 @@ interface IdeaStatusStepsProps {
   comments: Comments;
   memberId: string | undefined;
   /** How «Скопировать ссылку» went, shown above the footer. */
-  copied: SectionMessage | undefined;
+  copyMessage: SectionMessage | undefined;
 }
 
 /**
@@ -206,14 +173,14 @@ interface IdeaStatusStepsProps {
  * issue link, once an Assistant has set one (#197). The footer also says how «Скопировать
  * ссылку» went (#193).
  */
-function IdeaStatusSteps({ idea, ideas, comments, memberId, copied }: IdeaStatusStepsProps) {
+function IdeaStatusSteps({ idea, ideas, comments, memberId, copyMessage }: IdeaStatusStepsProps) {
   const { t } = useTranslation();
   const { move } = ideas;
   const [declining, setDeclining] = useState(false);
   return (
     <GroupedSection
       header={t('ideas.status.label')}
-      messages={[copied ?? false, { text: t('ideas.statusFooter') }]}
+      messages={[copyMessage ?? false, { text: t('ideas.statusFooter') }]}
     >
       <StatusSteps
         label={t('ideas.status.label')}

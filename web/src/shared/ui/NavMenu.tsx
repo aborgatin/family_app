@@ -27,8 +27,9 @@ interface NavMenuProps {
 
 /**
  * «⋯» in a `Page`'s nav bar (its `actions`): an icon button opening a menu of the screen's less
- * used places, or an action such as «Скопировать ссылку» (Radix DropdownMenu, aligned to the button's right edge). Tap, click, Enter or Space
- * opens it; arrows move, Enter picks, Esc closes and the focus goes back to the button.
+ * used places, or an action such as «Скопировать ссылку» (Radix DropdownMenu, aligned to the
+ * button's right edge). Tap, click, Enter or Space opens it; arrows move, Enter picks, Esc closes
+ * and the focus goes back to the button.
  */
 export function NavMenu({ label, items }: NavMenuProps) {
   const navigate = useNavigate();

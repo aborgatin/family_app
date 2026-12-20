@@ -476,14 +476,14 @@
     "removeSuggestion": "Удалить подсказку „{{name}}“",
     "addDescription": "Добавить описание",
     "openPdf": "Открыть PDF",
-    "pdfOpensApart": "PDF откроется в отдельном окне, со всеми страницами"
+    "pdfOpensApart": "PDF откроется в отдельном окне, со всеми страницами",
+    "more": "Ещё"
   },
   "goals": {
     "title": "Цели и сферы",
     "settingsAbout": "Колесо сфер, цели, привычки и итоги месяца. Видны только вам.",
     "needsInternet": "Нужен интернет, чтобы включить",
     "needsInternetToTurnOff": "Нужен интернет, чтобы выключить",
-    "more": "Ещё",
     "yearSwitcher": "Год",
     "home": {
       "checkpoint": "{{text}} · {{day}}",
@@ -847,7 +847,6 @@
       "done": "Готово",
       "declined": "Не будем"
     },
-    "more": "Ещё",
     "copyLink": "Скопировать ссылку",
     "linkCopied": "Ссылка скопирована",
     "copyLinkFailed": "Не удалось скопировать ссылку",

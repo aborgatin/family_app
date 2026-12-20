@@ -164,12 +164,15 @@ else to draw: no raw `button` / `input` / `select` / `textarea` / `form` / `a`, 
 `useReportFailure()` are described under
 [Saving and deleting](#saving-and-deleting).
 
-Two more hooks keep screens from writing the same state twice:
+Three more hooks keep screens from writing the same state twice:
 
 - `useFooterLines()` gives `GroupedSection` footer lines from error messages, translated:
   `failure(error, retry?)` is a red line about the group (a failed delete; with `retry`, a list
   that couldn't load, with «Повторить»); `form({fields, fieldErrors, formError, hints})` is a red
   line under each field with an error (else its hint), then the form's own failure.
+- `useCopy({copied, failed})` is a «Скопировать»: `copy(text)` writes the clipboard, and
+  `message` is the footer line saying how it went, `copied` (`announce`) for 3 s or `failed` in
+  red (Settings «Ассистенты», an Idea's «Скопировать ссылку»).
 - `useEditableList()` holds an edit-mode list's state: spread `edit` onto the `GroupedSection`,
   mark the row `busy` while `deleting` is its id, show `error` with `failure()`.
   `remove(id, last, run)` runs a delete (and leaves edit mode with the last row);
@@ -698,13 +701,14 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 ### NavMenu
 
 «⋯» in a `Page`'s nav bar (`actions`): an icon button (`more`, named by its translated `label`,
-«Ещё») that looks like an icon `Button` and opens a menu of the screen's less used places, each
-`{label, to}`, opening that screen, or its actions, each `{label, onSelect}` (a copy says it
-worked in a section footer for a few seconds, as every copy does). The menu opens under the button, aligned to its right edge, in
-`cell` with a hairline border, rows in `body`, the highlighted one `accent` with white text. With
-no entries the button is there but disabled. The Goals hub has «Сферы» and «Все итоги»; an Idea has «Скопировать ссылку» (#193). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes
-back to the button. Touch: 44px button and rows; fine pointer: compact. Built on Radix
-DropdownMenu (non-modal).
+«Ещё», `ui.more`) that looks like an icon `Button` and opens a menu of the screen's less used
+places, each `{label, to}`, opening that screen, or its actions, each `{label, onSelect}` (a copy
+says it worked in a section footer, `useCopy()`). The menu opens under the button, aligned to its
+right edge, in `cell` with a hairline border, rows in `body`, the highlighted one `accent` with
+white text. With no entries the button is there but disabled. The Goals hub has «Сферы» and «Все
+итоги»; an Idea has «Скопировать ссылку» (#193). Tap, click, Enter or Space opens it; arrows move,
+Enter opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine
+pointer: compact. Built on Radix DropdownMenu (non-modal).
 
 ### RowContextMenu
 

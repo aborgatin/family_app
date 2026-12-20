@@ -12,9 +12,10 @@ The design tree always has an **Announcement** branch (GLOSSARY): the push that 
 
 `idea <link>` starts from that Idea: its id is the link's last segment (`…/ideas/<id>`). `idea` alone: `list_ideas(status: "new")`, show each title with its author, and ask which. Then, through the app's MCP tools (`docs/agents/agentic-workflow.md` "Work from an Idea"):
 
-1. `set_idea_status(id, status: "discussing")` as the grill starts.
+1. As the grill starts, set «Обсуждаем»: the table's first row in "Work from an Idea".
 2. `get_idea(id)`: its title, details and Discussion are the brief.
 3. A question only the Idea's author can answer (what they meant, how they would use it) goes to them with `comment_idea(id, text, ask_author: true)`, in plain Russian, one question per comment. The branches downstream of it wait; ask the rest of the frontier. Before each round call `get_idea` again: the author's comment after the question is the answer. When the user is the author, ask the user instead.
-4. When the user decides not to build it: `set_idea_status(id, status: "declined", reason: …)`, the reason in Russian, for the family.
+4. At the end of the grill, and whenever it pauses for the author's answer, post a short summary of the conclusions with `comment_idea(id, text)`, in plain Russian for the family: what was decided and what is still open, not the transcript.
+5. When the user decides not to build it: `set_idea_status(id, status: "declined", reason: …)`, the reason in Russian, for the family.
 
 Keep the id in the conversation for `/to-spec`. GLOSSARY and ADR edits follow the **privacy rule** in `docs/agents/agentic-workflow.md` "Work from an Idea".

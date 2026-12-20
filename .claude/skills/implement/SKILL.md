@@ -8,7 +8,7 @@ Implement the work described by the user in the spec or tickets.
 
 If the user passes a ticket reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask.
 
-If the spec (the ticket's parent) starts with `Grilled from an Idea in the app.`, then as you start, set its Idea «В работе» (`docs/agents/agentic-workflow.md` "Work from an Idea": find the Idea by its Issue link, then `set_idea_status(id, status: "in_progress")`), and everything you commit or post follows the **privacy rule** in `docs/agents/agentic-workflow.md` "Work from an Idea".
+For an **Idea-born spec** (`docs/agents/agentic-workflow.md` "Work from an Idea"), when work on the spec's tickets starts (a repeat changes nothing), set its Idea «В работе» as that section's table says, and everything you commit or post follows its **privacy rule**.
 
 Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 

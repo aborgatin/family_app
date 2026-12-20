@@ -28,7 +28,7 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
       back={{ to: homePath, title: t('app.name') }}
       actions={
         <NavMenu
-          label={t('goals.more')}
+          label={t('ui.more')}
           items={[
             { label: t('goals.areas.title'), to: GOALS_AREAS_PATH },
             { label: t('goals.review.all'), to: GOALS_REVIEWS_PATH },
