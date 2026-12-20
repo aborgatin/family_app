@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.notifications;
 
 import static io.github.aborgatin.familyapp.MedicalOperations.dose;
+import static io.github.aborgatin.familyapp.MedicalOperations.doseOn;
 import static io.github.aborgatin.familyapp.MedicalOperations.illnessOf;
 import static io.github.aborgatin.familyapp.MedicalOperations.medicine;
 import static io.github.aborgatin.familyapp.MedicalOperations.temperature;
@@ -14,9 +15,12 @@ import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
+import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,11 +38,12 @@ import org.springframework.test.web.servlet.MockMvc;
  * thread. Members act through the sync push; pushes are observed on the fake gateway. Anna and
  * Boris both have the switch on and a phone each; the Child Маша has two Illnesses, and there is
  * one Medicine. Doses go out one at a time in the order logged, so {@link #sentBefore()} logs a
- * marker dose last and waits for it: every push before it has then been sent.
+ * marker dose last and waits for it: every push before it has then been sent. The installation's
+ * clock reads 2 December 2026, 22:30, half an hour after the doses {@code dose} logs.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({PostgresTestcontainer.class, FakePushGateway.Config.class})
+@Import({PostgresTestcontainer.class, TestClock.Config.class, FakePushGateway.Config.class})
 class DoseNotificationTest {
 
   static final String ANNA_PHONE = "https://web.push.apple.com/anna-phone";
@@ -47,6 +52,7 @@ class DoseNotificationTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired FakePushGateway gateway;
+  @Autowired TestClock clock;
 
   Browser anna;
   Browser boris;
@@ -58,6 +64,7 @@ class DoseNotificationTest {
   @BeforeEach
   void annaAndBorisLookAfterMashasCold() throws Exception {
     FreshInstallation.reset(jdbc);
+    clock.set(LocalDateTime.parse("2026-12-02T22:30").atZone(ZoneId.systemDefault()).toInstant());
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
     for (Browser device : new Browser[] {anna, boris}) {
@@ -152,6 +159,28 @@ class DoseNotificationTest {
     pushApplied(anna, dose(given, flu, ibuprofen, "7,5 мл", null));
 
     assertThat(sentBefore()).isEmpty();
+  }
+
+  @Test
+  void aDoseDatedMoreThanADayBackSendsNothing() throws Exception {
+    pushApplied(
+        boris,
+        doseOn(UUID.randomUUID(), cold, ibuprofen, "2026-12-01", "22:29", "5 мл", null),
+        doseOn(UUID.randomUUID(), cold, ibuprofen, "2026-11-30", null, "5 мл", null));
+
+    assertThat(sentBefore()).isEmpty();
+  }
+
+  @Test
+  void aDoseDatedADayBackOrLessIsPushed() throws Exception {
+    pushApplied(
+        boris,
+        doseOn(UUID.randomUUID(), cold, ibuprofen, "2026-12-01", "22:30", "5 мл", null),
+        doseOn(UUID.randomUUID(), cold, ibuprofen, "2026-12-01", null, "5 мл", null));
+
+    assertThat(sentBefore())
+        .extracting(FakePushGateway.Push::endpoint)
+        .containsExactly(ANNA_PHONE, ANNA_PHONE);
   }
 
   @Test

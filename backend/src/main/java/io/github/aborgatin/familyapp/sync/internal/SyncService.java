@@ -8,6 +8,7 @@ import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
+import io.github.aborgatin.familyapp.sync.Write;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.ArrayList;
@@ -88,6 +89,24 @@ class SyncService {
   }
 
   /**
+   * The push of {@link io.github.aborgatin.familyapp.sync.Writes}: the same lock and {@code apply}
+   * rules, but without savepoints, so the first rejection throws and rolls the whole transaction
+   * back.
+   */
+  @Transactional
+  List<Outcome> pushAll(UUID memberId, @Nullable String via, boolean quiet, List<Write> writes) {
+    lock.lock();
+    List<Outcome> outcomes = new ArrayList<>();
+    for (Write write : writes) {
+      Map<String, Object> fields = write.op() == Operation.Type.DELETE ? Map.of() : write.fields();
+      outcomes.add(
+          table(write.table())
+              .apply(new Operation(memberId, write.id(), write.op(), fields, via, quiet)));
+    }
+    return outcomes;
+  }
+
+  /**
    * Runs one operation inside an SQL savepoint (Hibernate's JPA dialect has none of its own). A
    * rejection rolls the database back to it and drops whatever the operation left in the
    * persistence context; tables flush their writes, so nothing of earlier operations is lost.
@@ -125,7 +144,8 @@ class SyncService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
     }
     Map<String, Object> fields = incoming.fields() == null ? Map.of() : incoming.fields();
-    return new Operation(memberId, id, type, type == Operation.Type.DELETE ? Map.of() : fields);
+    return new Operation(
+        memberId, id, type, type == Operation.Type.DELETE ? Map.of() : fields, null);
   }
 
   /**

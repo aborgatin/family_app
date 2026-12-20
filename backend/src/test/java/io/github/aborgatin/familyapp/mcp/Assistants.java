@@ -62,6 +62,11 @@ final class Assistants {
       return new Attempt(clientId, redirectUri, Pkce.create(), "family offline_access", RESOURCE);
     }
 
+    /** The same attempt asking for these scopes (space-separated). */
+    Attempt asking(String otherScope) {
+      return new Attempt(clientId, redirectUri, pkce, otherScope, resource);
+    }
+
     Attempt forResource(String otherResource) {
       return new Attempt(clientId, redirectUri, pkce, scope, otherResource);
     }
@@ -118,8 +123,14 @@ final class Assistants {
 
   /** A full connection by a Member logged in on {@code member}: the tokens' JSON. */
   static Tokens connect(MockMvc mvc, Browser member, Attempt attempt) throws Exception {
+    return connect(mvc, member, attempt, "family", "offline_access");
+  }
+
+  /** A full connection whose consent screen allows {@code granted}. */
+  static Tokens connect(MockMvc mvc, Browser member, Attempt attempt, String... granted)
+      throws Exception {
     String consentUrl = redirect(member.get(attempt.authorizeUrl("s1")));
-    String callback = redirect(consent(member, consentUrl, "family", "offline_access"));
+    String callback = redirect(consent(member, consentUrl, granted));
     return exchange(mvc, attempt, query(callback).get("code").get(0));
   }
 

@@ -6,8 +6,19 @@ package io.github.aborgatin.familyapp.mcp.oauth;
  * travels to the web app, which shows the Assistant's name.
  */
 enum Assistant {
-  CLAUDE,
-  CHATGPT,
+  CLAUDE("Claude"),
+  CHATGPT("ChatGPT"),
   /** MCP Inspector, the protocol's debugging tool: registered only in the dev profile. */
-  INSPECTOR
+  INSPECTOR("MCP Inspector");
+
+  /** Its own name, the same in every language: what an Operation's {@code via} carries. */
+  private final String displayName;
+
+  Assistant(String displayName) {
+    this.displayName = displayName;
+  }
+
+  String displayName() {
+    return displayName;
+  }
 }

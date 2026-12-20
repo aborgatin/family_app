@@ -171,6 +171,37 @@ class OAuthFlowTest {
   }
 
   @Test
+  void otherScopesThanLastTimeAskForConsentAgain() throws Exception {
+    Attempt claude = Attempt.of(Assistants.register(mvc, "claudeai", CLAUDE_AI), CLAUDE_AI);
+    Browser anna = loggedInAnna();
+    Assistants.connect(mvc, anna, claude);
+
+    String again =
+        redirect(anna.get(claude.asking("family medical offline_access").authorizeUrl("more")));
+
+    assertThat(again).contains("/oauth/consent?");
+    assertThat(query(again).get("scope").get(0).split(" "))
+        .containsExactlyInAnyOrder("family", "medical", "offline_access");
+  }
+
+  @Test
+  void aClientRegisteredBeforeMedicalCanAskForItAndGetsTheSwitch() throws Exception {
+    String clientId = Assistants.register(mvc, "claudeai", CLAUDE_AI);
+    jdbc.update(
+        "UPDATE oauth2_registered_client SET scopes = 'family,offline_access' WHERE client_id = ?",
+        clientId);
+    Attempt claude = Attempt.of(clientId, CLAUDE_AI).asking("family medical offline_access");
+    Browser anna = loggedInAnna();
+
+    String consentUrl = redirect(anna.get(claude.authorizeUrl("old")));
+
+    assertThat(consentUrl).startsWith("http://localhost/oauth/consent?");
+    assertThat(query(consentUrl).get("scope").get(0).split(" ")).contains("medical");
+    String callback = redirect(consent(anna, consentUrl, "family", "medical", "offline_access"));
+    assertThat(query(callback).get("code")).hasSize(1);
+  }
+
+  @Test
   void aRefreshTokenRotatesOnEveryUseAndAUsedOneIsInvalidGrant() throws Exception {
     Attempt claude = Attempt.of(Assistants.register(mvc, "claudeai", CLAUDE_AI), CLAUDE_AI);
     Tokens first = Assistants.connect(mvc, loggedInAnna(), claude);
@@ -191,6 +222,27 @@ class OAuthFlowTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("invalid_grant"));
     new Browser(mvc).postForm("/oauth2/token", claude.refresh(second)).andExpect(status().isOk());
+  }
+
+  @Test
+  void aPublicClientRevokesItsRefreshTokenWithItsClientIdAlone() throws Exception {
+    // The metadata advertises revocation with "none" (#182): it must work without a secret.
+    Attempt claude = Attempt.of(Assistants.register(mvc, "claudeai", CLAUDE_AI), CLAUDE_AI);
+    Tokens tokens = Assistants.connect(mvc, loggedInAnna(), claude);
+
+    new Browser(mvc)
+        .postForm(
+            "/oauth2/revoke",
+            Map.of(
+                "token", List.of(tokens.refreshToken()),
+                "token_type_hint", List.of("refresh_token"),
+                "client_id", List.of(claude.clientId())))
+        .andExpect(status().isOk());
+
+    new Browser(mvc)
+        .postForm("/oauth2/token", claude.refresh(tokens.refreshToken()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("invalid_grant"));
   }
 
   @Test

@@ -31,6 +31,11 @@ export interface NotificationPayload {
   assignedCount: number;
   /** The assigned Item's name when exactly one was assigned, else `null`. */
   assignedItemName: string | null;
+  /**
+   * The Assistant the changes came through («Claude», spec #167); absent for changes made in the
+   * app. A worker older than the field ignores it and writes the Notification without it.
+   */
+  via?: string;
   /** The screen a tap opens: the List's, `/lists/:id`. */
   url: string;
 }
@@ -71,6 +76,11 @@ export interface DosePayload {
   /** As in a Notification: always sent; `null` is still read (the neutral wording). */
   actorGrammaticalGender: (typeof GRAMMATICAL_GENDERS)[number] | null;
   childName: string;
+  /**
+   * The Assistant the dose was logged through («Claude», ticket #179); absent for a dose logged in
+   * the app. A worker older than the field ignores it.
+   */
+  via?: string;
   /** The screen a tap opens: the Illness, `/children/:id/medical/illnesses/:illnessId`. */
   url: string;
 }
@@ -123,6 +133,7 @@ function isNotification(value: unknown): value is NotificationPayload {
     [value.url, value.actorName, value.listName].every(isString) &&
     [value.addedCount, value.assignedCount].every(isCount) &&
     isStringOrNull(value.assignedItemName) &&
+    (value.via === undefined || isString(value.via)) &&
     (value.actorGrammaticalGender === null ||
       isOneOf(GRAMMATICAL_GENDERS, value.actorGrammaticalGender)) &&
     isOneOf(LIST_KINDS, value.listKind) &&
@@ -145,6 +156,7 @@ function isDose(value: unknown): value is DosePayload {
     isFields(value) &&
     value.type === 'dose' &&
     [value.actorName, value.childName, value.url].every(isString) &&
+    (value.via === undefined || isString(value.via)) &&
     (value.actorGrammaticalGender === null ||
       isOneOf(GRAMMATICAL_GENDERS, value.actorGrammaticalGender))
   );

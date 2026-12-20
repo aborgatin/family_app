@@ -10,10 +10,13 @@ import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -31,7 +34,7 @@ import org.springframework.util.unit.DataSize;
  * the store after the deletion commits.
  */
 @Service
-class DocumentService implements SyncableTable {
+class DocumentService implements SyncableTable, DocumentUploads {
 
   /**
    * The largest file a Document may have: 20 MB, the multipart limit of {@code application.yml},
@@ -101,6 +104,48 @@ class DocumentService implements SyncableTable {
    * Document again and stores nothing.
    */
   Document upload(UUID uploader, Upload upload) {
+    return upload(uploader, upload, Set.of(DocumentType.values()));
+  }
+
+  @Override
+  public Uploaded upload(
+      UUID uploader, @Nullable UUID childId, UUID id, String title, LocalDate date, byte[] file) {
+    Document document =
+        upload(
+            uploader,
+            new Upload(
+                id.toString(),
+                childId == null ? uploader.toString() : null,
+                childId == null ? null : childId.toString(),
+                null,
+                null,
+                title,
+                date.toString(),
+                null,
+                new UploadedFile() {
+                  @Override
+                  public long size() {
+                    return file.length;
+                  }
+
+                  @Override
+                  public byte[] bytes() {
+                    return file;
+                  }
+                }),
+            Arrays.stream(DocumentType.values())
+                .filter(type -> ASSISTANT_TYPES.contains(type.contentType()))
+                .collect(Collectors.toSet()));
+    return new Uploaded(document.id(), document.version());
+  }
+
+  @Override
+  public long maxSize() {
+    return maxSize.toBytes();
+  }
+
+  /** {@link #upload(UUID, Upload)} of a file of one of the {@code accepted} types. */
+  private Document upload(UUID uploader, Upload upload, Set<DocumentType> accepted) {
     FieldErrors errors = new FieldErrors();
     UUID id = errors.requiredUuid("id", upload.id());
     Person person = Person.of(errors, upload.memberId(), upload.childId());
@@ -128,6 +173,7 @@ class DocumentService implements SyncableTable {
     byte[] bytes = file.bytes();
     DocumentType type =
         DocumentType.of(bytes)
+            .filter(accepted::contains)
             .orElseThrow(
                 () ->
                     new ApiException(
@@ -263,8 +309,9 @@ class DocumentService implements SyncableTable {
 
   /**
    * An upsert of a known Document changes the {@code title} (required), {@code date} (required) and
-   * {@code description} it carries; an upsert of an unknown one is {@code medical.not_found}, since
-   * only the upload creates one. A delete deletes it, and its file after the commit. Delete wins. A
+   * {@code description} it carries, and puts one on no Illness event on the {@code illnessEventId}
+   * it carries (ticket #180); an upsert of an unknown one is {@code medical.not_found}, since only
+   * the upload creates one. A delete deletes it, and its file after the commit. Delete wins. A
    * Document on another Member's card is {@code medical.not_found}.
    */
   @Override
@@ -291,9 +338,37 @@ class DocumentService implements SyncableTable {
                 ? operation.trimmedText("description")
                 : current.description());
     errors.throwIfAny();
+    if (operation.has("illnessEventId")) {
+      putOnEvent(
+          document,
+          operation.memberId(),
+          errors.uuid("illnessEventId", operation.text("illnessEventId")),
+          errors);
+    }
+    errors.throwIfAny();
     document.change(details);
     documents.saveAndFlush(document);
     return Outcome.APPLIED;
+  }
+
+  /**
+   * Puts a Document that is on no Illness event on one (ticket #180: {@code add_note} with an
+   * Assistant's upload), the event of an Illness on the Document's card, that isn't deleted and
+   * carries no Document ({@code medical.not_found}, {@code document.event_has_document} else). A
+   * Document's event never changes once set: another one, or none, is {@code value.invalid}; the
+   * same one changes nothing.
+   */
+  private void putOnEvent(
+      Document document, UUID pusher, @Nullable UUID eventId, FieldErrors errors) {
+    if (eventId != null && eventId.equals(document.illnessEventId())) {
+      return;
+    }
+    if (eventId == null || document.illnessEventId() != null) {
+      errors.add("illnessEventId", FieldErrors.VALUE_INVALID);
+      return;
+    }
+    checkCanAdd(document.person(), pusher, eventId, null);
+    document.putOn(eventId);
   }
 
   /** The Details, with a title required ({@code date} is checked by the caller). */

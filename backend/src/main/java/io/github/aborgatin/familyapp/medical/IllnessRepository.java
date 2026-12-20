@@ -23,6 +23,12 @@ interface IllnessRepository extends Repository<Illness, UUID> {
   /** Every Illness written after this Version, deleted ones included (for the pull). */
   List<Illness> findByVersionGreaterThan(long version);
 
+  /** A Member's own card's Illnesses and Conditions that aren't deleted. */
+  List<Illness> findByMemberIdAndDeletedFalse(UUID memberId);
+
+  /** A Child's card's Illnesses and Conditions that aren't deleted. */
+  List<Illness> findByChildIdAndDeletedFalse(UUID childId);
+
   /**
    * Soft-deletes the Child's Illnesses (S2): each gets a new Version from the trigger. Clears the
    * persistence context, so later operations of the same push see them deleted.

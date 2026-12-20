@@ -31,7 +31,16 @@ method.not_allowed   wrong HTTP method: a client bug
 sync.table_unknown   push to an unknown table: a client bug
 keys.p256dh          not a code: a field name in validation.failed (the browser's subscription keys)
 keys.auth            not a code: a field name in validation.failed (the browser's subscription keys)
+errors.generic       not a code: the web's generic i18n key, which mcp.server.WebErrorMessages skips
 medical.scope_required  an MCP tool result for an Assistant, never an answer the web app gets
+mcp.rate_limited     an MCP tool result for an Assistant (its message is in mcp.server.ToolErrors)
+item.not_found       an MCP tool result for an Assistant (update_item of an unknown Item; mcp.server.ToolErrors)
+goals.disabled       an MCP tool result for an Assistant (its message is in mcp.server.ToolErrors)
+goal.not_number      an MCP tool result for an Assistant (set_goal_value; its message is in mcp.server.ToolErrors)
+document.unreadable  an MCP tool result for an Assistant (get_document of a broken or locked PDF; mcp.server.ToolErrors)
+medical.medicine_not_found  an MCP tool result for an Assistant (log_dose naming no Medicine or several; mcp.server.ToolErrors)
+medical.import_expired  an MCP tool result for an Assistant (undo_import after 7 days; mcp.server.ToolErrors)
+assistant_upload.gone  the 410 of an Assistant's used or expired upload URL (curl -T), never an answer the web app gets
 "
 
 # Codes only the client produces (no server literal). Same format.

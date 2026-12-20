@@ -22,6 +22,12 @@ interface DocumentRepository extends Repository<Document, UUID> {
   /** Every Document written after this Version, deleted ones included (for the pull). */
   List<Document> findByVersionGreaterThan(long version);
 
+  /** A Member's own card's Documents that aren't deleted. */
+  List<Document> findByMemberIdAndDeletedFalse(UUID memberId);
+
+  /** A Child's card's Documents that aren't deleted. */
+  List<Document> findByChildIdAndDeletedFalse(UUID childId);
+
   /** The ids of the Documents of the Illness's events that aren't deleted. */
   @Query(
       "SELECT d.id FROM Document d WHERE d.deleted = FALSE AND d.illnessEventId IN"

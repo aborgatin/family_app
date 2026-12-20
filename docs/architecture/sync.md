@@ -118,6 +118,15 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 - The push is one transaction that takes the `SyncLock` (`FamilyLock`) first. Each operation runs
   inside an SQL savepoint; a rejected one rolls back alone and the others still apply.
 - Repeating a whole push leaves the same state (S3).
+- **Writes from the server** (spec #167 "Writes", ticket #174): an Assistant's write tools push
+  through `sync.Writes.push(memberId, via, writes)`, not over HTTP: the same lock, the same `apply`
+  rules per table, the same events and live updates, as the Member; `Operation.via` names the
+  Assistant. Unlike a device's push it is all or nothing: the first rejection rolls the whole call
+  back and is the tool's error. The ids it creates are random UUIDs made on the server, like the
+  next occurrence of a Repeat item, except for the name-based ids ("Client UUIDs"), which the
+  server makes as the phone does (`goals.GoalRowIds`, #177): an Assistant's Check-in, Area rating
+  or Monthly review is the phone's row for that day or month. S3 holds through the tools' own duplicate checks (spec #167
+  "Idempotency").
 - **Children** (`child`): `name`, `color` (a palette code), `birthday` and, since ticket #124,
   `avatar` (an Avatar set code or `null`; `avatar.invalid` otherwise). `avatar` is optional on
   create, and an upsert without it leaves it as it is, so a client built before it keeps working.
@@ -342,7 +351,12 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   /api/documents` (not sync: it needs a connection; backend.md "API conventions"), never by a
   push: an upsert of an unknown id is `medical.not_found` (`params.documentId`). An upsert of a
   known one changes the `title` (trimmed, required), `date` (`YYYY-MM-DD`, required) and
-  `description` it carries; the person, `illnessEventId`, `contentType` and `size` never change.
+  `description` it carries; the person, `contentType` and `size` never change. `illnessEventId`
+  is set by the upload or, **once**, by an upsert of a Document on no event (#180: an Assistant's
+  upload, then `add_note`): the event must be on the Document's card and not deleted (else
+  `medical.not_found`, `params.illnessEventId`) and carry no Document (else
+  `document.event_has_document`); the same event again changes nothing, another one or `null` is
+  `validation.failed` (`value.invalid`). The web app never sends it.
   A delete soft-deletes it, and **after the commit** the server deletes its file from the file
   store (a failure is logged, never a rejection). A Document on an Illness event (`illnessEventId`,
   one per event, #134) goes with the event, and moves with it (it names the event, not the

@@ -3,6 +3,22 @@
 # from Caddy's local CA (for local verification). HTTP is redirected to HTTPS.
 {
 	email {$ACME_EMAIL}
+
+	# No access log (the site has no `log`), so no request path is logged, but for errors: Caddy's
+	# error log (http.log.error, e.g. a 502 while the app restarts) names the request. An
+	# Assistant's upload URL (#180) holds its one-time secret in the path, so the error log gets
+	# that path redacted; every other logger stays as it was.
+	log default {
+		exclude http.log.error
+	}
+	log errors {
+		include http.log.error
+		format filter {
+			fields {
+				request>uri regexp "^/api/assistants/uploads/.*" "/api/assistants/uploads/(redacted)"
+			}
+		}
+	}
 }
 
 {$DOMAIN} {
@@ -13,7 +29,9 @@
 	@compressible not path /api/sync/events
 	encode @compressible zstd gzip
 
-	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# HSTS comes from here alone (#182): the app sends none. `>` sets it after the app has
+	# answered, so it replaces rather than adds to anything the app might send.
+	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 	# Caddy replaces any client-sent X-Forwarded-For with the real client IP.
 	reverse_proxy app:8080

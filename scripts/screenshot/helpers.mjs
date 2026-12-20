@@ -13,6 +13,81 @@ export const today = () => new Date(shotNow());
 export const hang = (part) =>
   `const f = window.fetch; window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('${part}') ? new Promise(() => {}) : f(i, o);`;
 
+/** Init script: every fetch whose URL contains `part` fails like a lost network (an error state). */
+export const failFetch = (part) =>
+  `const f = window.fetch; window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('${part}') ? Promise.reject(new TypeError('Failed to fetch')) : f(i, o);`;
+
+/**
+ * A step connecting Анна's Assistants straight in the database (no screen makes a connection: it
+ * takes an Assistant's OAuth flow), then reloading. `connections` are `{client, called, medical?}`:
+ * the seed's registered client by name (`claudeai`, `ChatGPT`, `Claude Code (family)`, `Codex`), its
+ * last call to /mcp, minutes before the run's now, or `null` for none yet, and its Medical
+ * permissions: `true` to read Medical cards (the `medical` scope), `'write'` to read and write them
+ * (`medical_write` too). For an `isolate` route.
+ */
+export const connectAssistants =
+  (...connections) =>
+  async (page, { sql }) => {
+    const now = today().getTime();
+    const at = (minutes) => `'${new Date(now + minutes * 60_000).toISOString()}'`;
+    const statements = connections.map(({ client, called, medical = false }, i) => {
+      const id = `shot-connection-${i}`;
+      const name = client.replaceAll("'", "''");
+      const scopes =
+        medical === 'write'
+          ? 'family,medical,medical_write,offline_access'
+          : medical
+            ? 'family,medical,offline_access'
+            : 'family,offline_access';
+      return `
+        INSERT INTO oauth2_authorization (id, registered_client_id, principal_name,
+          authorization_grant_type, authorized_scopes, access_token_value, access_token_issued_at,
+          access_token_expires_at, refresh_token_value, refresh_token_expires_at)
+        SELECT '${id}', c.id, m.id::text, 'authorization_code', '${scopes}', '${id}-access', ${at(0)},
+          ${at(60)}, '${id}-refresh', ${at(90 * 24 * 60)}
+        FROM oauth2_registered_client c, member m
+        WHERE c.client_name = '${name}' AND m.email = 'anna@example.com';
+        ${called === null ? '' : `INSERT INTO assistant_call VALUES ('${id}', ${at(-called)});`}`;
+    });
+    await sql(statements.join('\n'));
+    await page.reload();
+  };
+
+/**
+ * A step logging Анна's Assistant actions straight in the database (only an Assistant's tool call
+ * writes one), then reloading. `actions` are `{assistant, ago, summary, list}` or `{assistant, ago,
+ * summary, child}`: the Assistant's code, minutes before the run's now, the sentence, and the seed's
+ * List by name the row opens, or the seed's Child by name whose Medical card it opens (an Assistant
+ * import, #179). For an `isolate` route.
+ */
+export const logAssistantActions =
+  (...actions) =>
+  async (page, { sql }) => {
+    const now = today().getTime();
+    const statements = actions.map(({ assistant, ago, summary, list, child }) => {
+      const at = `'${new Date(now - ago * 60_000).toISOString()}'`;
+      const text = summary.replaceAll("'", "''");
+      if (child !== undefined) {
+        const name = child.replaceAll("'", "''");
+        return `
+        INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
+        SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'add_note', '${text}',
+          'import:shot-' || c.id, 'https://family.example.com/children/' || c.id || '/medical'
+        FROM member m, child c
+        WHERE m.email = 'anna@example.com' AND c.name = '${name}' AND NOT c.deleted;`;
+      }
+      const name = list.replaceAll("'", "''");
+      return `
+        INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
+        SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'add_items', '${text}',
+          'list:' || l.id, 'https://family.example.com/lists/' || l.id
+        FROM member m, list l
+        WHERE m.email = 'anna@example.com' AND l.name = '${name}' AND NOT l.deleted;`;
+    });
+    await sql(statements.join('\n'));
+    await page.reload();
+  };
+
 /** Init script: every sync pull answers without Lists, as if the Family had none yet. */
 export const noLists = `
   const f = window.fetch;

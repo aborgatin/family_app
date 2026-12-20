@@ -41,6 +41,12 @@ jobs:
               - backend/**
               # build.gradle.kts copies the Child color palette from the web app.
               - web/src/shared/palette/**
+              # ...and the web's error messages for the MCP tool errors (spec #167).
+              - web/src/shared/i18n/locales/ru.json
+              - web/src/shared/api/errorMessages.ts
+              - web/src/shared/sync/saveRejection.ts
+              # The Java ports of the Goals rules run the web's case files (spec #167).
+              - web/src/features/goals/cases/**
             web:
               - *workflow
               - web/**

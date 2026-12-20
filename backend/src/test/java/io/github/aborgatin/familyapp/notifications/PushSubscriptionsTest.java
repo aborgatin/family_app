@@ -8,6 +8,7 @@ import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.family.PasswordResets;
@@ -35,10 +36,6 @@ class PushSubscriptionsTest {
 
   static final String PHONE = "https://web.push.apple.com/anna-phone";
   static final String TABLET = "https://web.push.apple.com/anna-tablet";
-  // A real P-256 point (uncompressed, 65 bytes) and 16 random bytes, base64url.
-  static final String P256DH =
-      "BOpIBL_-gmK6UO5_nWwbtShTId4qzCcIjN7zQH2zqrdzn35vWekEuDeE-lbSdxbiWVc_QNJuYUSKvNisAEAkdgc";
-  static final String AUTH = "8eDyX_uCN0XRhSbY5hs7Hg";
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -89,8 +86,8 @@ class PushSubscriptionsTest {
         .extracting(FakePushGateway.Push::endpoint)
         .containsExactlyInAnyOrder(PHONE, TABLET);
     FakePushGateway.Push push = gateway.pushes().get(0);
-    assertThat(push.subscription().p256dh()).isEqualTo(P256DH);
-    assertThat(push.subscription().auth()).isEqualTo(AUTH);
+    assertThat(push.subscription().p256dh()).isEqualTo(PushDevices.P256DH);
+    assertThat(push.subscription().auth()).isEqualTo(PushDevices.AUTH);
     assertThat(push.payload()).isEqualTo("{\"type\":\"reminder\"}");
     assertThat(push.ttl()).isEqualTo(Duration.ofHours(24));
     assertThat(push.urgency()).isEqualTo(Urgency.HIGH);
@@ -291,21 +288,16 @@ class PushSubscriptionsTest {
   // --- helpers ---
 
   static String subscription(String endpoint) {
-    return """
-        {"endpoint":"%s","expirationTime":null,"keys":{"p256dh":"%s","auth":"%s"}}
-        """
-        .formatted(endpoint, P256DH, AUTH);
+    return PushDevices.subscription(endpoint);
   }
 
   static org.springframework.test.web.servlet.ResultActions subscribe(
       Browser device, String endpoint) throws Exception {
-    return device.postJson("/api/push/subscriptions", subscription(endpoint));
+    return PushDevices.subscribe(device, endpoint);
   }
 
   static void switchNotifications(Browser device, boolean on) throws Exception {
-    device
-        .patchJson("/api/members/me", "{\"notificationsEnabled\":" + on + "}")
-        .andExpect(status().isOk());
+    PushDevices.switchNotifications(device, on);
   }
 
   void send(UUID memberId) {

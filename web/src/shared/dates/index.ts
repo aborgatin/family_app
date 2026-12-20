@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+
 // Days written `YYYY-MM-DD` (a birthday, a Due date): wall-calendar days, the same on every device.
 
 /** The day's numbers: the year, the month (1–12) and the day of the month. */
@@ -42,6 +44,18 @@ export function shortDay(day: Date, now: Date): string {
 }
 
 /**
+ * A day (`YYYY-MM-DD`) as the app writes it next to `now`: «Сегодня», «Завтра» or «Вчера» for those
+ * days of the device's calendar, else `shortDay` («15 нояб.», with the year when it isn't this one).
+ */
+export function dayText(t: TFunction, day: string, now: Date): string {
+  const days = daysFromToday(day, now);
+  if (days === 0) return t('dates.today');
+  if (days === 1) return t('dates.tomorrow');
+  if (days === -1) return t('dates.yesterday');
+  return shortDay(localDay(day), now);
+}
+
+/**
  * «2 декабря 2026» (`year: 'always'`), or «2 декабря» with the year only when it isn't `now`'s
  * (`year: now`). Without the «г.» Intl adds.
  */
@@ -70,6 +84,14 @@ export function timeOf(date: Date): string {
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
+}
+
+/**
+ * A moment's day and time on this device, to interpolate into a message such as «{{day}} в
+ * {{time}}»: the day by `dayText` («Сегодня», «12 дек.»), the time `HH:MM`.
+ */
+export function dayAndTime(t: TFunction, moment: Date, now: Date): { day: string; time: string } {
+  return { day: dayText(t, dayOf(moment), now), time: timeOf(moment) };
 }
 
 // Months written `YYYY-MM` (an Area rating's, a Monthly review's): calendar months, as written.

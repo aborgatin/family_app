@@ -45,7 +45,12 @@ class WebBundleConfig implements WebMvcConfigurer {
         .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
         .requestCache(cache -> cache.disable())
         // The resource handlers below decide caching; Security's default would forbid it.
-        .headers(headers -> headers.cacheControl(cacheControl -> cacheControl.disable()))
+        // Caddy sets Strict-Transport-Security; Spring's own would make it twice (#182).
+        .headers(
+            headers ->
+                headers
+                    .cacheControl(cacheControl -> cacheControl.disable())
+                    .httpStrictTransportSecurity(hsts -> hsts.disable()))
         .build();
   }
 

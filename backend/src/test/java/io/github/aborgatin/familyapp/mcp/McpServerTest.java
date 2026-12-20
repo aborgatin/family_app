@@ -17,9 +17,7 @@ import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.family.PasswordResets;
 import io.github.aborgatin.familyapp.mcp.Assistants.Attempt;
 import io.github.aborgatin.familyapp.mcp.Assistants.Tokens;
-import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
-import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.time.LocalDate;
 import java.util.List;
@@ -59,10 +57,12 @@ class McpServerTest {
   @LocalServerPort int port;
 
   Browser anna;
+  McpClients clients;
   McpSyncClient client;
 
   @BeforeEach
   void annaWithBorisAndMasha() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     clock.setToday(LocalDate.of(2026, 12, 20));
     anna = bootstrapAnna(mvc);
@@ -77,6 +77,7 @@ class McpServerTest {
 
   @AfterEach
   void closeClient() {
+    clients.close();
     if (client != null) {
       client.closeGracefully();
     }
@@ -84,7 +85,7 @@ class McpServerTest {
 
   @Test
   void whoamiNamesTheMemberTodayAndTheFamily() throws Exception {
-    client = connected(connect(Attempt.of(registerClaude(), CLAUDE_AI)).accessToken());
+    client = clients.initialized(connect(Attempt.of(registerClaude(), CLAUDE_AI)).accessToken());
 
     String whoami = text(client.callTool(new McpSchema.CallToolRequest("whoami", Map.of())));
 
@@ -104,7 +105,8 @@ class McpServerTest {
 
   @Test
   void initializeSendsTheServerInstructions() throws Exception {
-    client = mcpClient(connect(Attempt.of(registerClaude(), CLAUDE_AI)).accessToken());
+    client =
+        McpClients.client(port, connect(Attempt.of(registerClaude(), CLAUDE_AI)).accessToken());
 
     McpSchema.InitializeResult initialized = client.initialize();
 
@@ -115,11 +117,27 @@ class McpServerTest {
 
   @Test
   void toolsAreListedByTheTokensScopes() throws Exception {
-    client = connected(connect(Attempt.of(registerClaude(), CLAUDE_AI)).accessToken());
+    client = clients.initialized(connect(Attempt.of(registerClaude(), CLAUDE_AI)).accessToken());
 
     assertThat(client.listTools().tools())
         .extracting(McpSchema.Tool::name)
-        .containsExactly("whoami");
+        .containsExactlyInAnyOrder(
+            "whoami",
+            "get_family",
+            "list_lists",
+            "get_list",
+            "get_upcoming",
+            "search_items",
+            "get_goals_overview",
+            "get_month_review",
+            "create_list",
+            "add_items",
+            "update_item",
+            "set_child_field",
+            "check_in",
+            "rate_month",
+            "set_goal_value",
+            "save_review_answers");
   }
 
   @Test
@@ -224,7 +242,7 @@ class McpServerTest {
   void aSessionCookieIsNoWayIn() throws Exception {
     assertThatThrownBy(
             () -> {
-              client = mcpClient(null);
+              client = McpClients.client(port, null);
               client.initialize();
             })
         .isInstanceOf(RuntimeException.class);
@@ -237,26 +255,6 @@ class McpServerTest {
 
   private Tokens connect(Attempt attempt) throws Exception {
     return Assistants.connect(mvc, anna, attempt);
-  }
-
-  private McpSyncClient connected(String accessToken) {
-    McpSyncClient connected = mcpClient(accessToken);
-    connected.initialize();
-    return connected;
-  }
-
-  private McpSyncClient mcpClient(String accessToken) {
-    HttpClientStreamableHttpTransport transport =
-        HttpClientStreamableHttpTransport.builder("http://localhost:" + port)
-            .endpoint("/mcp")
-            .customizeRequest(
-                request -> {
-                  if (accessToken != null) {
-                    request.header("Authorization", "Bearer " + accessToken);
-                  }
-                })
-            .build();
-    return McpClient.sync(transport).build();
   }
 
   private ResultActions mcpPost(String accessToken) throws Exception {
