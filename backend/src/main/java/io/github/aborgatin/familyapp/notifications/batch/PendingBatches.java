@@ -34,7 +34,10 @@ class PendingBatches {
   record Entry(UUID itemId, boolean added, @Nullable UUID assigneeId) {}
 
   /** Which Batch: the acting Member's, for one List. */
-  private record Key(UUID actorId, UUID listId, @Nullable String via) {}
+  private record Key(UUID actorId, UUID listId) {}
+
+  /** A due Batch's row: which Batch, and the Assistant it came through. */
+  private record DueRow(Key key, @Nullable String via) {}
 
   private final JdbcTemplate jdbc;
 
@@ -87,7 +90,7 @@ class PendingBatches {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   List<Batch> takeDue(Instant now) {
-    List<Key> keys =
+    List<DueRow> rows =
         jdbc.query(
             """
             SELECT actor_id, list_id, via FROM pending_batch
@@ -96,15 +99,18 @@ class PendingBatches {
             FOR UPDATE SKIP LOCKED
             """,
             (rs, row) ->
-                new Key(
-                    rs.getObject("actor_id", UUID.class),
-                    rs.getObject("list_id", UUID.class),
+                new DueRow(
+                    new Key(
+                        rs.getObject("actor_id", UUID.class), rs.getObject("list_id", UUID.class)),
                     rs.getString("via")),
             Timestamp.from(now.minus(QUIET)),
             Timestamp.from(now.minus(LONGEST)));
     List<Batch> due =
-        keys.stream()
-            .map(key -> new Batch(key.actorId(), key.listId(), key.via(), entries(key)))
+        rows.stream()
+            .map(
+                row ->
+                    new Batch(
+                        row.key().actorId(), row.key().listId(), row.via(), entries(row.key())))
             .toList();
     for (Batch batch : due) {
       jdbc.update(

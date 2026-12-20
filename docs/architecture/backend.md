@@ -630,7 +630,8 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   `/lists/:id`. Each payload is a record whose constant `type` is a `@JsonProperty`
   method; `notifications.push.PushPayloads` writes it as JSON for both Notifications and
   Reminders, and builds both screen URLs (`listUrl`, `itemUrl`). Tested by
-  `notifications.BatchesTest`, `BatchesSurviveRestartTest` and `SchedulerScheduleTest`.
+  `notifications.BatchesTest`, `BatchesSurviveRestartTest` and `SchedulerScheduleTest`; `via` end
+  to end, an Assistant's `add_items` over `/mcp`, by `mcp.McpNotificationsTest`.
   A recipient who Muted the List (`notifications.mute.Mutes.mutedBy`, a live Mute at send time)
   gets no additions, only their assignments; a Batch pending when the List is Muted loses its
   additions for them, with nothing else to do.
@@ -1524,6 +1525,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
+  | `PushDevices` | a test outside `notifications` that needs a device subscribed and Notifications on |
   | `medical.InMemoryFileStore` | a test that uploads Documents: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `medical.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
@@ -1556,6 +1558,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `releaseSends()` make the gateway slow, as a push service can be; `DoseNotificationTest`'s
     `sentBefore()` waits for a marker push to prove that nothing else was sent.
     See `notifications.PushSubscriptionsTest`.
+  - `PushDevices`: `subscribe(device, endpoint)` (a browser subscription with real keys,
+    `subscription(endpoint)` as JSON), `switchNotifications(device, on)`; `notifications` tests
+    reach them through `PushSubscriptionsTest`'s statics, `mcp.McpNotificationsTest` directly.
   - `ListOperations`: the Lists' operations most `lists.*SyncTest`s push, statically imported:
     `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests).
