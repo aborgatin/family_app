@@ -92,7 +92,18 @@ tasks.withType<JavaCompile>().configureEach {
   options.errorprone.disableWarningsInGeneratedCode = true
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+tasks.withType<Test>().configureEach {
+  useJUnitPlatform()
+  // A failing test prints its name, assertion and stack trace here, so nobody has to read
+  // build/test-results/*.xml; passing tests stay quiet.
+  testLogging {
+    events("failed")
+    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    showExceptions = true
+    showCauses = true
+    showStackTraces = true
+  }
+}
 
 // The Child color palette and the Avatar set are defined once, in the web app's shared folder (spec
 // #5: "shared by API validation and the web picker"; ticket #124); the backend reads the same files
