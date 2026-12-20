@@ -529,8 +529,7 @@ class Tools {
                     schema(
                         Map.of(
                             "importId",
-                            Map.of(
-                                "type", "string", "maxLength", ToolArguments.MAX_IMPORT_ID)),
+                            Map.of("type", "string", "maxLength", ToolArguments.MAX_IMPORT_ID)),
                         List.of("importId")))
                 .annotations(
                     new McpSchema.ToolAnnotations("Undo import", false, true, true, false, null))

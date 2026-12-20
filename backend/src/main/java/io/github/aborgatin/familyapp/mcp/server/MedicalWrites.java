@@ -385,7 +385,12 @@ class MedicalWrites {
       writes.log(call.memberId(), tool, summary, target, url);
     } else {
       writes.logImport(
-          call.memberId(), call.importId(), versioned(call, records), tool, Summaries::imported, url);
+          call.memberId(),
+          call.importId(),
+          versioned(call, records),
+          tool,
+          Summaries::imported,
+          url);
     }
   }
 

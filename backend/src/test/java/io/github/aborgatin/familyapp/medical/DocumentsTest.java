@@ -539,8 +539,7 @@ class DocumentsTest {
   }
 
   static String attach(UUID document, UUID event) {
-    return SyncRequests.upsert(
-        DOCUMENT, document, "{\"illnessEventId\":\"%s\"}".formatted(event));
+    return SyncRequests.upsert(DOCUMENT, document, "{\"illnessEventId\":\"%s\"}".formatted(event));
   }
 
   @Test

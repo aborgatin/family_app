@@ -41,9 +41,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * {@code undo_import} (spec #167 "Medical write"; ticket #180): an Assistant import undone, within 7
- * days, by the Member's own Assistant, keeping what was changed since or holds records from outside
- * the import. The import here is a Condition with two notes, each with an uploaded Document.
+ * {@code undo_import} (spec #167 "Medical write"; ticket #180): an Assistant import undone, within
+ * 7 days, by the Member's own Assistant, keeping what was changed since or holds records from
+ * outside the import. The import here is a Condition with two notes, each with an uploaded
+ * Document.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -161,7 +162,9 @@ class McpUndoImportTest {
     assertThat(JsonPath.<Integer>read(undone, "$.deleted")).isEqualTo(2);
     assertThat(JsonPath.<List<String>>read(undone, "$.kept[*].id"))
         .containsExactlyInAnyOrder(notes.get(0), documents.get(0), vision);
-    assertThat(JsonPath.<List<String>>read(undone, "$.kept[?(@.id=='%s')].reason".formatted(notes.get(0))))
+    assertThat(
+            JsonPath.<List<String>>read(
+                undone, "$.kept[?(@.id=='%s')].reason".formatted(notes.get(0))))
         .containsExactly("changed");
     assertThat(JsonPath.<List<String>>read(undone, "$.kept[?(@.id=='%s')].kind".formatted(vision)))
         .containsExactly("condition");
@@ -233,7 +236,8 @@ class McpUndoImportTest {
     for (String refused : List.of(byBoris, byChatGpt, unknown)) {
       assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("medical.not_found");
     }
-    String history = call(annasClaude, "get_medical_history", arguments("person", masha.toString()));
+    String history =
+        call(annasClaude, "get_medical_history", arguments("person", masha.toString()));
     assertThat(JsonPath.<List<Object>>read(history, "$.conditions[0].events")).hasSize(2);
   }
 

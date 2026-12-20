@@ -179,8 +179,8 @@ class AssistantUploads {
    * The PUT of an upload URL: uses the URL up ({@link #GONE} when it is used, expired or unknown),
    * reads at most the declared size ({@code document.too_large} beyond it, or beyond 20 MB), and
    * stores the file as a Document on the card, dated today, titled after the file's name without
-   * its extension; in an import, the Document is one of its records and the import's log row
-   * counts it, else it is a log row of its own.
+   * its extension; in an import, the Document is one of its records and the import's log row counts
+   * it, else it is a log row of its own.
    */
   Stored receive(String token, InputStream body) {
     Started started =

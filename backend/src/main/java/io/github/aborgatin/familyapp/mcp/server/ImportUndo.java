@@ -75,8 +75,9 @@ class ImportUndo {
 
   /**
    * Undoes the import: {@code medical.not_found} ({@code params.importId}) when the Member has no
-   * import of that id through this Assistant, {@code medical.import_expired} (409) when every record
-   * is older than 7 days. Answers {@code {importId, deleted, kept [{id, kind, reason, url}]}}.
+   * import of that id through this Assistant, {@code medical.import_expired} (409) when every
+   * record is older than 7 days. Answers {@code {importId, deleted, kept [{id, kind, reason,
+   * url}]}}.
    */
   @Transactional
   Map<String, Object> undo(ToolArguments arguments) {
@@ -98,7 +99,8 @@ class ImportUndo {
           HttpStatus.CONFLICT, ToolErrors.IMPORT_EXPIRED, Map.of("importId", importId));
     }
     Map<UUID, RecordState> states =
-        cards.records(memberId, records.stream().map(stored -> stored.record().id()).toList())
+        cards
+            .records(memberId, records.stream().map(stored -> stored.record().id()).toList())
             .stream()
             .collect(Collectors.toMap(RecordState::id, Function.identity()));
     Map<UUID, String> kinds = new LinkedHashMap<>();
@@ -161,8 +163,8 @@ class ImportUndo {
 
   /**
    * Takes out of {@code toDelete}, into {@code kept}, every record that holds one that stays, or is
-   * a Document on an event that stays, until nothing more moves: a kept note keeps its Condition,
-   * a kept Document its note and that note's Illness.
+   * a Document on an event that stays, until nothing more moves: a kept note keeps its Condition, a
+   * kept Document its note and that note's Illness.
    */
   private static void keepWhatStays(
       Set<UUID> toDelete, Map<UUID, String> kept, Map<UUID, RecordState> states) {

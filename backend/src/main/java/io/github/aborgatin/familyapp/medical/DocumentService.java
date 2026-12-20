@@ -316,8 +316,8 @@ class DocumentService implements SyncableTable, DocumentUploads {
   /**
    * An upsert of a known Document changes the {@code title} (required), {@code date} (required) and
    * {@code description} it carries, and puts one on no Illness event on the {@code illnessEventId}
-   * it carries (ticket #180); an upsert of an unknown one is {@code medical.not_found}, since
-   * only the upload creates one. A delete deletes it, and its file after the commit. Delete wins. A
+   * it carries (ticket #180); an upsert of an unknown one is {@code medical.not_found}, since only
+   * the upload creates one. A delete deletes it, and its file after the commit. Delete wins. A
    * Document on another Member's card is {@code medical.not_found}.
    */
   @Override
@@ -364,8 +364,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
    * Document's event never changes once set: another one, or none, is {@code value.invalid}; the
    * same one changes nothing.
    */
-  private void attach(
-      Document document, UUID pusher, @Nullable UUID eventId, FieldErrors errors) {
+  private void attach(Document document, UUID pusher, @Nullable UUID eventId, FieldErrors errors) {
     if (eventId != null && eventId.equals(document.illnessEventId())) {
       return;
     }
