@@ -2,6 +2,7 @@ import { Children, createContext, use, useId, type KeyboardEvent, type ReactNode
 import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
 import { FIELD_FOCUS } from './fieldFocus';
+import { Link } from './Link';
 
 /** One line in a group's footer. */
 export interface SectionMessage {
@@ -22,6 +23,11 @@ export interface SectionMessage {
   announce?: boolean;
   /** A small text button after the text, e.g. «Повторить». */
   action?: { label: string; onClick: () => void };
+  /**
+   * A small text link after the text, to another screen, e.g. «Подключить ассистента»; with an
+   * empty `text`, the line is the link alone.
+   */
+  link?: { label: string; to: string };
 }
 
 /** A header being typed: the title of a group that is being created (e.g. a new Category). */
@@ -220,6 +226,14 @@ export function GroupedSection({
                   <Button size="small" onClick={line.action.onClick}>
                     {line.action.label}
                   </Button>
+                </>
+              )}
+              {line.link !== undefined && (
+                <>
+                  {line.text !== '' && ' '}
+                  <Link size="small" to={line.link.to}>
+                    {line.link.label}
+                  </Link>
                 </>
               )}
             </p>

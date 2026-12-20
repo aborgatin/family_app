@@ -15,6 +15,10 @@ export interface Idea {
   createdAt: string;
   /** Orders the list, newest first; set by the server like `createdAt`. */
   lastActivityAt: string;
+  /** The Assistant it was suggested through («Claude»); none from a device (#197). */
+  via?: string | null;
+  /** Its issue link, an `https://` URL an Assistant sets (#197); none until then. */
+  issueUrl?: string | null;
 }
 
 /** The statuses a Member moves an Idea to; «Не будем» only by declining it with a reason (#192). */
