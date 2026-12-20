@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.medical;
 
+import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
@@ -8,7 +9,10 @@ import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import io.github.aborgatin.familyapp.sync.TimeOfDay;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
@@ -26,23 +30,29 @@ import org.springframework.stereotype.Service;
 @Service
 class IllnessEventService implements SyncableTable {
 
+  /** A dose dated further back than this sends no Notification (GLOSSARY "Notification"). */
+  static final Duration NOTIFY_WINDOW = Duration.ofDays(1);
+
   private final IllnessEventRepository events;
   private final IllnessRepository illnesses;
   private final MedicineService medicines;
   private final ApplicationEventPublisher publisher;
   private final DocumentService documents;
+  private final Clock clock;
 
   IllnessEventService(
       IllnessEventRepository events,
       IllnessRepository illnesses,
       MedicineService medicines,
       ApplicationEventPublisher publisher,
-      DocumentService documents) {
+      DocumentService documents,
+      Clock clock) {
     this.events = events;
     this.illnesses = illnesses;
     this.medicines = medicines;
     this.publisher = publisher;
     this.documents = documents;
+    this.clock = clock;
   }
 
   @Override
@@ -57,7 +67,8 @@ class IllnessEventService implements SyncableTable {
    * ignored. A Condition takes Note events only ({@code illness.condition_takes_notes_only}). An
    * Illness that never existed, or is on another Member's card, and an event on such a card, is
    * {@code medical.not_found}; so is a dose of a Medicine that never existed (a deleted one is
-   * fine). A new dose on a Child's card publishes {@link MedicineDoseLogged}; an edit or a move
+   * fine). A new dose on a Child's card publishes {@link MedicineDoseLogged}, unless it is dated
+   * more than a day back or the operation is quiet (an Assistant import); an edit or a move
    * publishes nothing.
    */
   @Override
@@ -96,10 +107,25 @@ class IllnessEventService implements SyncableTable {
     details = namingSurvivor(details);
     events.saveAndFlush(new IllnessEvent(operation.id(), illnessId, details));
     UUID childId = illness.person().childId();
-    if (details.kind() == IllnessEvent.Kind.MEDICINE_DOSE && childId != null) {
-      publisher.publishEvent(new MedicineDoseLogged(childId, illnessId, operation.memberId()));
+    if (details.kind() == IllnessEvent.Kind.MEDICINE_DOSE
+        && childId != null
+        && !operation.quiet()
+        && !datedMoreThanADayBack(details)) {
+      publisher.publishEvent(
+          new MedicineDoseLogged(childId, illnessId, operation.memberId(), operation.via()));
     }
     return Outcome.APPLIED;
+  }
+
+  /**
+   * Whether the event is dated more than a day before now in the installation's time zone: its date
+   * and time as written, the end of its day without a time (a dose of «yesterday» written without a
+   * time is not old).
+   */
+  private boolean datedMoreThanADayBack(IllnessEvent.Details details) {
+    LocalDateTime at =
+        details.date().atTime(details.time() == null ? LocalTime.MAX : details.time());
+    return at.isBefore(InstallationTime.now(clock).minus(NOTIFY_WINDOW));
   }
 
   /**

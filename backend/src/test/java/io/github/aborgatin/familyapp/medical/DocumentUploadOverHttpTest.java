@@ -110,13 +110,16 @@ class DocumentUploadOverHttpTest {
             + BOUNDARY
             + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"scan.pdf\"\r\n"
             + "Content-Type: application/pdf\r\n\r\n");
-    body.write(file);
-    text(body, "\r\n--" + BOUNDARY + "--\r\n");
+    // The file is sent from its own array, not copied into the body: a 20 MB file copied (and the
+    // copy's buffer grown) takes heap the suite's other cached contexts need.
     return anna.send(
         "POST",
         "/api/documents",
         "multipart/form-data; boundary=" + BOUNDARY,
-        BodyPublishers.ofByteArray(body.toByteArray()));
+        BodyPublishers.concat(
+            BodyPublishers.ofByteArray(body.toByteArray()),
+            BodyPublishers.ofByteArray(file),
+            BodyPublishers.ofString("\r\n--" + BOUNDARY + "--\r\n", StandardCharsets.UTF_8)));
   }
 
   private static void field(ByteArrayOutputStream body, String name, String value) {

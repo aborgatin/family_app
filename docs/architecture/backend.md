@@ -33,12 +33,19 @@ step with the headings).
   `spotlessCheck`.
 - `processResources` copies `web/src/shared/palette/childColors.json` and `childAvatars.json` into
   the jar under `palette/` (the Child color palette and the Avatar set are defined once, in the web
-  app; `ChildColorPalette`, `ChildAvatarSet`).
+  app; `ChildColorPalette`, `ChildAvatarSet`). `processTestResources` copies the Goals rules' case
+  files, `web/src/features/goals/cases/*.json`, to `goals/cases/` on the test classpath (the Java
+  ports run them, `goals` below).
 - AWS SDK for Java v2, only its `s3` module, for Document files in Cloudflare R2 (#135): the
   S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It comes with the
   JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty clients it would
   bring are excluded. MinIO's Java client was the alternative: it pulls OkHttp and Kotlin's
   standard library for the same three calls.
+- Apache PDFBox 3 (#178), for an Assistant reading a PDF Document (`get_document`): a page's text
+  layer as text, a scan's page rendered as an image. Its `commons-logging` jar is excluded (Spring's
+  `spring-jcl` provides that API); `jbig2-imageio` decodes JBIG2 scans. JPEG 2000's decoder
+  (`jai-imageio-jpeg2000`) has a licence of its own and is left out, so such a page renders blank:
+  acceptable for v1.
 
 ## Configuration
 
@@ -112,12 +119,12 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 
 | Module    | Public API (root package)                                                                              | Internal                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children`, `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
+| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children` (with `ChildOverview`), `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
 | `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
-| `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
+| `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
-| `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on)                                                  | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
+| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`   | none (nothing depends on it yet)                                                                       | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`)                            |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
@@ -134,7 +141,8 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
 (it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
 `lists → goals` or `notifications → goals` (`ModularityTest` checks both directions);
-`mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → goals` (`GoalsSwitch`),
+`mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`),
+`mcp → goals` (`GoalsSwitch`, `GoalsOverview`),
 `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
 `family` for the `FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child
 lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
@@ -232,7 +240,11 @@ Shared patterns inside `family`:
   (see `lists` below and "Defaults" under Flyway).
 - **`Children`** (public): `known(id)` (a Child with this id was ever created, deleted or not)
   and `present(id)` (created and not deleted), for another module's rows that are about a Child,
-  and `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with it. It reads `child` with `JdbcTemplate`, like
+  and `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with it. For an Assistant (`mcp`, #173):
+  `names()` (`whoami`) and `overview()` → `ChildOverview` per Child that is there, by name:
+  birthday, age in full years today (the injected `Clock`, the JVM's zone; `null` without a
+  birthday), Child color and Child avatar codes, and the Child profile, the latest value (highest
+  Version) of each Child field that is there, in the fields' order, cleared values left out. It reads `child` with `JdbcTemplate`, like
   `Family`, so the `family.child` types stay internal.
 - **`ChildDeleted(childId)`** (public): `ChildService` publishes it when a delete operation
   soft-deletes a Child, inside that push operation (its savepoint, under `FamilyLock`). Listeners
@@ -276,13 +288,24 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
   - `SyncRow.changes(records, visible?, (record, fields) -> fields.put(…))`: the `changesSince`
     rows, a tombstone for a deleted record or one `visible` refuses, else the fields in the order
     put.
-- `Operation(memberId, id, type, fields)`: `type` `UPSERT` / `DELETE`; `has(field)`,
+- `Operation(memberId, id, type, fields, via, quiet)`: `type` `UPSERT` / `DELETE`; `via` the Assistant's
+  name (`Claude`, `ChatGPT`) for a write through an Assistant (`Writes`), `null` from a device
+  (spec #167 "Notifications through an Assistant" reads it); `quiet` (`Writes.pushQuietly`, #179)
+  for writes that send no Notifications, which `illness_event` honours for the dose Notification
+  (a device's push is never quiet; the five-argument constructor is not quiet); `has(field)`,
   `text(field)`, `number(field)`, `bool(field)` and `uuid(field)` (a value of another JSON type,
   or text that isn't a UUID, is `validation.failed` / `value.invalid`) read the raw JSON fields;
   `optionalNonNull(field, read)` reads a field an upsert may leave out but never send as `null`
   (`null` when absent, `value.invalid` when `null`), e.g. `hideDone` and `keepBoughtInPlace`.
 - `SyncLock`: the lock the push takes; `family.FamilyLock` implements it, so `sync` doesn't depend
   on `family`.
+- `Writes.push(memberId, via, List<Write>)` with `Write(table, id, op, fields)` (`Write.upsert`):
+  the push for writes the server makes as a Member (an Assistant's tool calls, spec #167
+  "Writes"), `sync.internal.SyncWrites` → `SyncService.pushAll`. The same lock and `apply` rules,
+  so the events and live updates are a device's; but all or nothing, without savepoints: the first
+  rejection throws its `ApiException` and the caller's transaction (which it joins) rolls back.
+  Returns each write's `Outcome`. `Writes.pushQuietly` is the same push with every operation
+  `quiet`: an Assistant import (#179).
 - `SyncableWriteStarted`: the event the lock publishes inside every transaction that writes a
   syncable row; `sync` answers it with live updates after the commit.
 
@@ -387,8 +410,8 @@ a create leaves it out) → `ListDetails`; `ListService`, the `list`
 
 - Events, published inside the push operation (`ItemService`, after the Item is saved), so a
   synchronous listener writes in its transaction and a rejected operation's savepoint rolls it
-  back: `ItemAdded(listId, itemId, byMemberId)` for every created Item; `ItemAssigned(itemId,
-  assigneeId, byMemberId)` when an operation leaves an Item with a new Assignee (a create carrying
+  back: `ItemAdded(listId, itemId, byMemberId, via)` for every created Item; `ItemAssigned(itemId,
+  assigneeId, byMemberId, via)` (`via` the operation's Assistant, `null` from a device; #175) when an operation leaves an Item with a new Assignee (a create carrying
   one too), not for removing one nor for the one it already has (a repeated push stays silent,
   S3). The acting Member may be the Assignee; listeners decide. The next occurrence of a
   repeating Item (`ItemService.save`) publishes neither. `ListUnshared(listId)` (`ListService`,
@@ -404,6 +427,19 @@ a create leaves it out) → `ListDetails`; `ListService`, the `list`
   (List, Assignee, day, time); `deleted(listId)`: whether the List existed and was deleted (a
   Mute of it is then ignored). `ListKind` and `Visibility` are the module's public enums.
   Tested by `lists.ListsQueryTest`.
+- Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
+  (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
+  `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
+  `goalId` and the Goal's name through `GoalListGoals.name`, open and Done counts), by name with a
+  `ru` `Collator`, Goal lists included; `contents(listId, memberId, includeDone)` →
+  `ListContents` (the `SeenList`, a Shopping list's Categories by position with the Unnamed one at
+  `unnamedCategoryPosition`, and `SeenItem`s in the List screen's order: open ones as added, on a
+  Todo list by Due date first; then Done ones, most recently done first), or `list.not_found`
+  (`ListEntity.notFound`); `openDueBetween(memberId, from, to)` → the open items whose Due date's
+  **day** is from `from` (`null`: any day, overdue included) to `to`, as written, unlike the
+  moment-based `dueBetween`; `search(memberId, text, kind, includeDone)` → Items whose text or
+  Description contains `text` ignoring case (`Locale.ROOT`), open ones first. Tested through the
+  MCP client by `mcp.McpReadToolsTest`.
 
 `ShoppingListDefaults` listens for `family.FirstMemberRegistered` and creates the Default Shopping
 lists with server-made ids: Супермаркет (Shared, Owner the new Member, `unnamedCategoryPosition` 0
@@ -565,7 +601,11 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   `PendingBatches` (`JdbcTemplate`, V17) upserts the `pending_batch` row (first and last change
   times; a new change moves only the last) and the `pending_batch_item` row: an Item keeps its
   first place, `added` only turns on, a later Assignee replaces an earlier one. Assigning yourself
-  is never recorded (it neither adds to a Batch nor delays it). The assigned Item's List comes
+  is never recorded (it neither adds to a Batch nor delays it). Both events carry the operation's
+  `via` (spec #167 "Notifications through an Assistant", ticket #175), and V36's
+  `pending_batch.via` keeps it: a change through an Assistant sets it, the last Assistant winning,
+  and a change from a device leaves it (`COALESCE`), so a Batch with mixed origins is through an
+  Assistant if any of its changes was. The assigned Item's List comes
   from `Lists.items`. V17's foreign keys to `member`, `list` and `item` are schema links only
   (Lists, Items and Members are soft-deleted, so they never block a delete): `notifications`
   reads those tables only through `lists.Lists` and `family.Members`, never by SQL (M2).
@@ -596,10 +636,12 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   sent, the column is `NOT NULL`),
   `listName`, `listKind`, `itemNames` (the first three, `Batches.NAMED_ITEMS`: the server alone
   decides how many are named), `addedCount`, `assignedCount`, `assignedItemName` (when exactly
-  one), `url` `/lists/:id`. Each payload is a record whose constant `type` is a `@JsonProperty`
+  one), `via` (the Batch's Assistant; left out, `@JsonInclude(NON_NULL)`, when none), `url`
+  `/lists/:id`. Each payload is a record whose constant `type` is a `@JsonProperty`
   method; `notifications.push.PushPayloads` writes it as JSON for both Notifications and
   Reminders, and builds both screen URLs (`listUrl`, `itemUrl`). Tested by
-  `notifications.BatchesTest`, `BatchesSurviveRestartTest` and `SchedulerScheduleTest`.
+  `notifications.BatchesTest`, `BatchesSurviveRestartTest` and `SchedulerScheduleTest`; `via` end
+  to end, an Assistant's `add_items` over `/mcp`, by `mcp.McpNotificationsTest`.
   A recipient who Muted the List (`notifications.mute.Mutes.mutedBy`, a live Mute at send time)
   gets no additions, only their assignments; a Batch pending when the List is Muted loses its
   additions for them, with nothing else to do.
@@ -665,8 +707,13 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   urgency, a day's TTL). Tested by `notifications.MonthReminderTest`.
 - **The dose Notification** (spec #128 "Notification", ticket #136;
   `notifications.dose.DoseNotifications`): `medical` publishes `MedicineDoseLogged(childId,
-  illnessId, byMemberId)` when a push operation creates a `MEDICINE_DOSE` on a Child's card (not
-  for an edit, a Member's card, another kind, or a dose ignored for a deleted Illness). A
+  illnessId, byMemberId, via)` when a push operation creates a `MEDICINE_DOSE` on a Child's card (not
+  for an edit, a Member's card, another kind, a dose ignored for a deleted Illness, a dose dated
+  more than a day back, or a quiet operation: an Assistant import, #179). "More than a day back"
+  is `IllnessEventService`'s rule for every push, a device's or an Assistant's: the dose's date
+  and time as written (an untimed one at the end of its day) before now − 24 h in the
+  installation's zone (`InstallationTime.now`; `DoseNotificationTest`). `via`
+  (the Assistant, `null` from a device) goes into the payload as `via`, left out when `null`. A
   `@TransactionalEventListener` (after commit, so a rolled-back push sends nothing; once per
   commit, so sent once) reads the recipients and payload and hands the sends to the class's own
   single-thread executor (`dose-push`, a daemon, as `sync`'s `LiveUpdates` has for heartbeats), so
@@ -687,9 +734,9 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
 
 Medical cards (spec #128, tickets #129, #130, #131, #132, #133, #136): everything goes through the
 sync push and pull, except uploading and downloading a Document's file (`/api/documents`); the one
-public type is the event `MedicineDoseLogged`, published by `IllnessEventService`
-for a new dose on a Child's card, never for an edit or a move (`notifications` sends the dose
-Notification). A card is not a row: `illness` and `illness_event` rows name their person. The
+public API is the event `MedicineDoseLogged`, published by `IllnessEventService`
+for a new dose on a Child's card, never for an edit, a move or a quiet operation (#179) (`notifications` sends the dose
+Notification), and the read `MedicalCards` (below). A card is not a row: `illness` and `illness_event` rows name their person. The
 Family's Medicines (`medicine`) belong to no card: every Member sees them.
 
 - `Person(memberId, childId)`: exactly one is set. The one place of the visibility rule:
@@ -757,6 +804,27 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
   `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API, path-style
   addressing, region `auto`; a missing object is empty, any other failure throws). `DocumentsConfig`
   selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- `DocumentUploads` (#180), implemented by `DocumentService`: the app's own upload for a file whose
+  bytes arrived another way (an Assistant's PUT): the same checks, storage and row, on the
+  uploader's own card or a Child's, on no Illness event, and only of `ASSISTANT_TYPES` (PDF, JPEG,
+  PNG: a HEIC is `document.unsupported_type`); answers the id and
+  Version. `maxSize()` is the multipart limit (20 MB). A sync upsert then puts the Document on an
+  event once (`illnessEventId`, sync.md, Push).
+- `MedicalCards` (#178), the public read for an Assistant (`mcp`), implemented by
+  `MedicalCardReads`: for a viewer, their own card (`childId` `null`) or a Child's that is there
+  (else `medical.not_found`, `params.person`, which is also what another Member's id gets): `history`
+  (Illnesses by their latest event, newest first; Conditions by `position`; each with its events
+  by date and time, a dose with its Medicine's name, an event with its Document's id; and the
+  Family's Medicines that aren't deleted, by name), `documents` (newest first, each with its
+  Illness event and that event's Illness) and `document` (one the viewer sees, with its decrypted
+  file; `medical.not_found` or `document.file_missing` as the download), and `illness` (#179: an
+  Illness or Condition the viewer sees and that isn't deleted, with its card's `childId`, kind, name
+  and `ended`; else `medical.not_found`, `params.illnessId`), and `records` (#180: the state of
+  records by id, each an Illness, an event or a Document on a card the viewer sees, deleted ones
+  included: `table`, Version, `deleted`, `childId`, what it is `on` (an event's Illness, a Document's
+  event) and what it `holds` that isn't deleted (an Illness's events, an event's Document), for
+  `undo_import`). Kinds are lower-case codes
+  (`illness`, `condition`, `medicine_dose`, `pdf`…); deleted rows are left out.
 - Tested by `medical.MedicalCardSyncTest`, `medical.MedicineSyncTest`, `medical.DocumentsTest`
   (the upload and download, retries, limits, types, visibility, editing, deletion and the Child
   cascade removing files), `medical.DocumentUploadOverHttpTest` (on a real port: the multipart
@@ -904,6 +972,34 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   `area_rating.month_out_of_range`. Any operation on another Member's review is
   `goals.not_found` (`params.monthlyReviewId`). Pull: `memberId`, `month`, `worked`, `didnt`,
   `focus`.
+- `GoalsOverview` (#176, spec #167), the module's read for other modules (an Assistant's
+  `get_goals_overview` and `get_month_review`), implemented by `GoalsOverviewOfGoals`: only the
+  Member's own rows, and only while their Goals switch is on, else `goals.disabled` (409, no
+  params). `overview(memberId, year)` (`null`: this year): the Life areas in order with Anchors; the year's Goals in the
+  hub's order (by Life area, «Без сферы» last, then active, paused, achieved, dropped, then by
+  creation), each with its progress (`value` of `target`, `percent`, `ahead` of the Year marker or
+  not; `null` for None), its Goal list's id (`listId`) and open steps; the Habits by creation with this
+  period's Check-ins and the Streak. By tasks counts the Goal list's open and Done items from
+  `lists.Lists.seenBy` (hidden Done items included, as on the web) and reads the open steps with
+  `Lists.contents`. `review(memberId, month)`: the month's Area ratings in Life area order with the
+  previous month's value, what changed (the web's «Как прошёл месяц»: Habits there by the month's
+  end with their Check-ins in it, one stopped all month with none left out; Goals whose
+  `achievedOn` is in it; Goal list items Done in it, by the installation's zone) and the three
+  answers; a `null` month is the one the review screen opens on (the previous month in days 1–7
+  while it has no Area rating, else the current one, web `defaultReviewMonth`). For the write
+  tools (#177): `lifeAreas(memberId)`, `goal(memberId, goalId)` (any year, its progress against
+  its own year's Year marker), `habit(memberId, habitId)` and `checkedIn(memberId, habitId, day)`;
+  another Member's, a deleted or an unknown Goal or Habit is `goals.not_found` (`params.goalId` /
+  `habitId`). "Today" is `InstallationDay.today`.
+- **Java ports** (spec #167 "Java ports"): `Progress` (Number, By tasks, From habit, `checkInsIn`),
+  `YearMarker` and `Streak` (the Streak and `thisPeriod`) are the web's `goalRules.ts` and
+  `habitRules.ts` rules in Java, in doubles as the web computes them; `GoalRowIds` (#177) is
+  `goalsRows.ts`'s `areaRatingId`, `checkInId` and `monthlyReviewId` over `nameBasedId` (UUID v5,
+  SHA-1 of the namespace's 16 bytes and the name in UTF-8), so a server write and a phone's are one
+  row. Both sides run the same case
+  files, `web/src/features/goals/cases/{progress,yearMarker,streak,nameBasedId}.json` (the web's `it.each`,
+  the server's `goals.GoalRuleCasesTest`); a rule change changes the cases, and both sides follow.
+  The web stays the source of truth for the UI.
 - Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest`, `goals.AreaRatingsSyncTest`,
   `goals.GoalsSyncTest`, `goals.HabitsSyncTest`, `goals.CheckInsSyncTest` and `goals.MonthlyReviewsSyncTest` (with a `TestClock`), `lists.GoalListsSyncTest` (the Goal list) and
   `goals.GoalsVisibilityTest`, a parameterized test with one case per module table (a table added
@@ -941,68 +1037,346 @@ read only by the pull, no REST endpoints.
 ### `mcp`
 
 Assistants (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 server, through which an
-Assistant (Claude, ChatGPT) connects as a Member, and the stateless MCP server on `/mcp`. It has no
-public API; nothing depends on it.
+Assistant (Claude, ChatGPT) connects as a Member, the stateless MCP server on `/mcp`, and the
+Assistant actions log. It has no public API; nothing depends on it. It reads Medical cards through
+`medical.MedicalCards` (#178) and writes them through `sync.Writes` (#179).
 
 - `mcp.oauth`, the OAuth server (Spring Authorization Server 1.5.8, the line for Boot 3.5):
   - `AuthorizationServerConfig`: its `SecurityFilterChain` (Security, below) over Spring's
-    endpoints (`/oauth2/authorize`, `/oauth2/token`, `/oauth2/revoke`, `/oauth2/introspect`,
-    `/.well-known/oauth-authorization-server`, `/oauth2/jwks`) and the JDBC services. What Spring
-    lacks in 1.5 is added there: `iss` on every authorization response, success and error (RFC
-    9207; the metadata says `authorization_response_iss_parameter_supported`); a refresh-token
-    generator and a client authentication for public clients (Spring issues none to a client
-    without a secret, and every Assistant is one); the metadata's `scopes_supported` (`family`,
-    `offline_access`), `registration_endpoint`, `none` among the token endpoint's methods, and only
-    the code and refresh grants. The consent page is the web app's `/oauth/consent`. Authorize
-    accepts a client's registered loopback redirect on any port, same scheme, host and path (RFC
-    8252 §7.3: Claude Code and Codex listen on a new port each run; Spring itself does this only
-    for `127.0.0.1` and refuses `localhost`); every other redirect must match exactly.
+    endpoints (`/oauth2/authorize`, `/oauth2/token`, `/oauth2/revoke`,
+    `/.well-known/oauth-authorization-server`) and the JDBC services. Spring's endpoints the app
+    doesn't serve to Assistants (`/oauth2/device_authorization`, `/oauth2/device_verification`,
+    `/oauth2/introspect`, `/oauth2/jwks`) answer `404` from a filter at the head of the chain
+    (`UnservedEndpoints`: 1.5 has no switch for them; #182). What Spring lacks in 1.5 is added
+    there: `iss` on every authorization response, success and error (RFC 9207; the metadata says
+    `authorization_response_iss_parameter_supported`); a refresh-token generator and a client
+    authentication for public clients (Spring issues none to a client without a secret, and every
+    Assistant is one); the metadata's `scopes_supported` (`family`, `medical`, `medical_write`, `offline_access`;
+    `Scopes`),
+    `registration_endpoint`, `none` as the only method of the token and revocation endpoints (a
+    public client revokes with its `client_id` alone), and only the code and refresh grants. The
+    metadata keeps only the keys in `ADVERTISED_METADATA`: no device flow, introspection,
+    `jwks_uri`, DPoP or mTLS entries (#182). The consent page is the web app's `/oauth/consent`.
+    Authorize accepts a client's registered loopback redirect on any port, same scheme, host and
+    path (RFC 8252 §7.3: Claude Code and Codex listen on a new port each run; Spring itself does
+    this only for `127.0.0.1` and refuses `localhost`); every other redirect must match exactly.
   - `Audience` (RFC 8707): an access token's audience is the `resource` of the token request, else
     of the authorization request, else the app's own `<issuer>/mcp`.
   - `AssistantClients`: registered clients (`oauth2_registered_client`) with their Assistant
     (`assistant_client`). Every client is public, PKCE S256 only, asks for consent (once per client
     and scopes), and gets opaque access tokens for 1 hour and refresh tokens for 90 days, a new one
     on every use (the old one is then `invalid_grant`).
+  - `AnyScopeClients`, around the JDBC client repository: every registered client may ask for every
+    scope in `Scopes.SUPPORTED`, whatever its stored row says, so a client registered before a
+    scope existed (claude.ai before `medical`) can ask for it; the consent screen grants it.
   - `ClientRegistrationController` (`POST /oauth2/register`, RFC 7591, open: Spring's own needs an
     initial access token): only redirect URIs of `RedirectTable`: claude.ai's callback;
     chatgpt.com's `connector_platform_oauth_redirect` and `connector/oauth/<id>`; loopback
     `http://localhost:<any port>/callback` and `127.0.0.1`, whose Assistant is the `client_name`'s
     («Claude» → Claude, «Codex» → ChatGPT, else `invalid_client_metadata`); MCP Inspector's
-    `/oauth/callback` only in the profile `dev`. Others are `invalid_redirect_uri`. Answers and
-    errors are RFC 7591's JSON, not `{code, params}`. Every attempt's `client_name` and redirect
-    URIs are logged (`Client registration: client_name="…"`). `RegistrationLimits` counts every
-    attempt per client IP in memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
+    `/oauth/callback` only in the profile `dev`. Others are `invalid_redirect_uri`.
+    **Registration refuses `client_secret_basic`, `client_secret_post` and any
+    `token_endpoint_auth_method` other than `none`** with `invalid_client_metadata`; left out, the
+    client is registered as `none` all the same (#182). This is deliberate and breaks no
+    Assistant: Claude, Claude Code, ChatGPT and Codex all register as `none`, and ChatGPT picks its
+    method from the intersection with the metadata's `["none"]`. A client that can only send a
+    secret can't connect, as the app issues none. Answers and errors are RFC 7591's JSON, not
+    `{code, params}`. Every attempt's `client_name` and redirect URIs are logged (`Client
+    registration: client_name="…"`). `RegistrationLimits` counts every attempt per client IP in
+    memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
   - `ProtectedResourceMetadataController`: RFC 9728 at `/.well-known/oauth-protected-resource` and
     `…/mcp`: `resource` `<issuer>/mcp`, the app as the authorization server, `scopes_supported`
-    `family`.
+    `family`, `medical` and `medical_write` (so an Assistant asks for all three and the Member
+    decides on the consent screen).
   - `OAuthRequestCache`, `OAuthContinueController` (`GET /api/assistants/oauth-continue`): the
     authorization request saved before login, handed to the web app once (`{url}`, a path on this
     origin), or `204`.
   - `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
     `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
-  - `McpSecurityConfig`: the `/mcp` chain and its token check (Security, below).
+    The screen grants `medical` only with «Медкарты» «Чтение» on, and `medical_write` only with
+    «Чтение» and «Запись» on (#179). `medical_write` counts only with `medical`
+    (`Scopes.grantable`): the `/mcp` chain drops it from a token's authorities without `medical`, and
+    Settings and `whoami` show no permission then (a consent customizer can't do this: SAS 1.5
+    takes the authorization's scopes before the customizer runs); Spring asks for consent again
+    when an authorization asks for a scope the stored consent lacks («other scopes than last
+    time»), and a disconnect deletes the consent, so changing Medical permissions is disconnecting
+    and connecting again (ADR-0012).
+  - `McpSecurityConfig`: the `/mcp` chain and its token check (Security, below). Every accepted
+    token records the call on its authorization (`Connections.recordCall`, `assistant_call`) and
+    carries its client's Assistant as the principal's `assistant` attribute, which
+    `CallingAssistant.current()` reads (`code` `CLAUDE` for the log, `name` `Claude` for `via`).
+  - `Connections`, `ConnectionsController` (Settings «Ассистенты», #172, online only):
+    `GET /api/assistants` is `{address, connections, hasActions}`: `address` is `<issuer>/mcp`,
+    `hasActions` whether the Member's Assistant actions log has a row, `connections`
+    the signed-in Member's own connected Assistants, `[{assistant, lastCall, medical}]` by Assistant
+    code, `medical` `["read"]` when any of its authorizations has the `medical` scope (#178),
+    `["read", "write"]` when one has both `medical` and `medical_write`, the write the `/mcp` chain
+    honours (`Scopes.grantable`; #179), else `[]`.
+    An Assistant is connected while one of its authorizations of the Member has an unexpired access
+    or refresh token (by the `Clock`), so claude.ai and every Claude Code install are one `CLAUDE`;
+    `lastCall` is the latest `assistant_call` over all of them (an instant, or `null` before the
+    first call). `DELETE /api/assistants/connections/{assistant}` («Отключить», `204`, idempotent)
+    is `ConnectionsEnd.disconnect`.
   - `MemberAuthorizations`: stores an authorization's principal as just the Member id (Spring
     keeps the session's principal as JSON, and `family`'s type is internal).
-  - `ConnectionsEnd`: on `family.PasswordResetCompleted`, published inside the reset's
-    transaction, deletes the Member's authorizations and consents, so the reset and the revocation
-    commit together. Logout revokes nothing.
+  - `ConnectionsEnd`: «Отключить» deletes the Member's authorizations and consents of every client
+    of that Assistant (the next `/mcp` call is `401`, a refresh `invalid_grant`, and connecting again
+    asks for consent again), and has `AssistantUploads.forgetUnused` delete the Member's upload
+    URLs of that Assistant not used yet (#180: a PUT within their 10 minutes is `410`); other Assistants and the other Member keep theirs. On
+    `family.PasswordResetCompleted`, published inside the reset's transaction, it deletes all the
+    Member's authorizations, consents and unused upload URLs, so the reset and the revocation commit
+    together. Logout revokes nothing. An authorization's `assistant_call` row goes with it (cascade).
 - `mcp.server`, the MCP server (Spring AI 1.1.8's stateless WebMVC server, MCP Java SDK 0.18.3):
   - `Tools`: the tools as `SyncToolSpecification` beans, each result JSON text; an error
     (`ToolErrors`) is a result with `isError` and `{code, params, message}`: the app's code and
-    params and a short Russian `message` for the Member. The messages are `ToolErrors.MESSAGES`, the
-    MCP side's own table (the web app's are in `web/`); a tool that can answer a new code adds its
-    message there, and a code without one gets a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
+    params and a short Russian `message` for the Member. `ToolErrors` declares every code the MCP
+    server answers itself. The message is the tool's own (`ToolErrors.MESSAGES`) where the
+    Assistant needs more than the app says (which tool gives the right id, what to ask the Member)
+    or for the MCP server's own codes; else the web app's (`WebErrorMessages`: the build copies
+    `ru.json` and the code → i18n key maps `errorMessages.ts` and `saveRejection.ts` from `web/`
+    to `web-errors/`, as it copies the Child color palette; `{{name}}` filled from the params);
+    else, for a code the web shows only generically or not at all, a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
     (the installation's day, `TZ`), the family's Members and Children by name (`family.members`, `family.children`), `goalsEnabled` and
-    `medicalPermissions` (empty until the Medical scopes).
+    `medicalPermissions` (`["read"]` with the token's `medical` scope, `["read", "write"]` with
+    `medical_write` too, else `[]`).
+  - The read tools (#173), all `family` scope, read-only, each reading its Member with
+    `Members.current()` and seeing what they see: `get_family` (`FamilyRead`: `adults` from
+    `Members.all`, `children` from `Children.overview` with `fields [{id, name, value}]` and `url`;
+    `childFields [{id, name}]`, every Child field); `list_lists(kind?)`,
+    `get_list(listId, includeDone?=false)`, `get_upcoming(days?=7)` and
+    `search_items(text, kind?, includeDone?=true, limit?=30)` (`ListReads`, on `lists.Lists`). Kinds
+    and Visibility are lower-case codes in and out (`shopping`, `todo`, `wish`; `private`,
+    `shared`); dates `YYYY-MM-DD`, times `HH:mm`; an item has `description`, `dueDate`, `dueTime`,
+    `assignee {id, name}`, `repeat`, `done {by, date, time}` (the done moment in the JVM's zone, or
+    `null` while open) and `url`. `list_lists` leaves Goal lists out, as Home does; `get_list` of a
+    Shopping list answers `categories [{name, items}]` in its order, the Unnamed category as «Без
+    категории», empty ones left out, other Lists `items`; another Member's Private List or Goal list
+    is `list.not_found`, the app's own, and the Member's own Goal list is `goals.disabled` while
+    their Goals switch is off (spec #167 story 22). `get_upcoming` answers `today`, `until` (today + days) and
+    the open items due up to `until`, overdue ones marked `overdue`, each with `list {id, name}` and
+    `goal` (the Goal's name on a Goal list, else `null`); Goal lists count in it and in
+    `search_items` only while the Member's Goals switch is on (`GoalsSwitch`). Every list, item and
+    Child has `url` (`AppUrls`: the web app's routes on the issuer's origin, `AssistantsIssuer`).
+    `get_goals_overview(year?=current)` and `get_month_review(month?)` (`GoalReads`, #176, on
+    `goals.GoalsOverview`): Goal statuses, Progress kinds and Habit periods as lower-case codes
+    (`active`, `from_habit`, `week`, given so by `GoalsOverview`, as `list_lists` gives `kind`),
+    `year` left out is this year by the installation's day (`GoalsOverview` picks it), a Number
+    Goal's progress with `start` and `unit` too, percentages and the `yearMarker` to one decimal, `pace`
+    `ahead` (at or past the Year marker) or `behind`, a Life area as `{id, name}` (`null` for
+    «Без сферы»), every Goal, step and review with its `url` (`/goals/<id>`,
+    `/goals/reviews/<YYYY-MM>`); a rating has `value`, `previous` and `change`. While the Member's
+    Goals switch is off both answer `goals.disabled`, whose message is in `ToolErrors`.
+    Arguments are read by `ToolArguments`: a missing or wrong one is `validation.failed` with the
+    argument's name as the field.
+  - The Medical read tools (#178), scope `medical`, read-only (`MedicalReads`, on
+    `medical.MedicalCards`): `person` is `"me"` or a Child's id (`ToolArguments.person`; another
+    Member's id is `medical.not_found`, the app's own). `get_medical_history(person)`: `illnesses`
+    and `conditions` `[{id, name, description, ended, events, url}]`, an event `{id, kind, date,
+    time}` plus what it has of `medicine {id, name}`, `amount`, `temperature`, `title`,
+    `description`, `documentId`; `medicines [{id, name}]`; the card's `url`.
+    `list_documents(person)`: `documents [{id, title, date, description, type, size, event, url}]`,
+    `event` `{id, kind, date, illness {id, name}}` or `null`. `get_document(documentId, pages?)`
+    (`DocumentContents`, a `contentTool` in `Tools`; every result's and error's JSON goes through
+    `JsonText`) answers several contents: first the Document's JSON with `content`
+    (`image`, `pages` or `none`), then a JPEG or PNG photo as an MCP image (as stored, or scaled to
+    1500 px on its long edge as a JPEG when larger); a PDF (PDFBox) page by page, a page with at
+    least 20 letters or digits of text layer as its text («Page N:»), any other (a scan) rendered to
+    1500 px on its long edge as a JPEG image, two renders at a time over the server. A call gives
+    the pages of `pages` (distinct page numbers, else all of them) up to two caps: at most 100,000
+    characters of text (`MAX_TEXT`; a page that would pass it is left out, a single page over it
+    alone is cut, `cut: true`) and at most 10 scans (`MAX_PAGES`; later scans are left out). The
+    JSON has `pageCount`, `pages [{page, as}]` shown, `truncated`, and when truncated `notShown`
+    (the page numbers left out, to ask for with `pages`) and a `note`. So a text PDF comes whole in
+    one call however many pages it has, and only scans are paged.
+    A page past the end is `validation.failed` with `params.pageCount`; a PDF that doesn't open is
+    `document.unreadable`. A HEIC photo has no content (`content` `none` and a note): neither
+    `ImageIO` nor the Assistants read it. URLs: `/medical…` for the Member's own card,
+    `/children/<id>/medical…` for a Child's (`AppUrls`). What the Assistants take (#178, as far as
+    their docs say): Claude reads MCP image content (JPEG, PNG, GIF, WebP; up to 10 MB, downscaled
+    above 1568 px, so 1500 px), and Claude Code shows it inline; OpenAI's Apps SDK docs name only
+    text and "other MCP content", and developers report ChatGPT dropping image blocks, so a scan may
+    reach ChatGPT as nothing but the JSON (unverified until the manual check).
+  - `ToolCallLimits` (spec #167 "Limits"): 120 tool calls per Member per sliding minute, over all
+    their Assistants, counted in memory like `RegistrationLimits`. `ScopedTransport` counts each
+    `tools/call` (after the scope check); over the limit the call doesn't run and answers
+    `mcp.rate_limited` with `params.retryAfterSeconds` and its message in `ToolErrors`. Like every
+    tool error it is a tool error result (`isError`) in a JSON-RPC response over HTTP 200, not an
+    HTTP 429: MCP clients show tool errors to the model, which can then wait and retry (the spec's
+    "429" is the status the code would have in the app). Listing tools isn't counted.
   - `ScopedTransport`, `ToolScopes`: `tools/list` and `tools/call` by the token's scopes (`whoami`
-    needs `family`; every registered tool must have its scope in `ToolScopes`, or the context fails
-    to start). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
+    needs `family`). Each tool's definition in `Tools` (`define(scope, effect, name, …)`) carries
+    the scope it needs, in its `_meta` under `familyapp/scope`, and its MCP annotations by what it
+    does (`Effect`: read, write, append, upload, delete); `ToolScopes` reads the scopes from the
+    registered tools, and a tool without one fails the context at start. Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
     per-request filter (ADR-0012), so the server's request handler is wrapped on the transport (a
-    `@Primary` `McpStatelessServerTransport` around Spring AI's `WebMvcStatelessServerTransport`):
+    `@Primary` `McpStatelessServerTransport` around Spring AI's `WebMvcStatelessServerTransport`;
+    the Medical read tools need `medical`, the Medical write tools `medical_write`):
     `tools/list` leaves out what the token can't use, and a call to such a tool answers
     `medical.scope_required` (`params.scope`; the `/mcp` chain already requires `family`, so the
     missing scope is a Medical one) without running it. A tool reads its Member with
     `Members.current()`: the stateless server runs tools on the request's thread.
+  - The write tools (#174), `family` scope (`ListWrites`, `ChildFieldWrite`): each call is one
+    `@Transactional` method that takes the `SyncLock` before it reads (so a retry running at the
+    same time sees the first call's write), makes one `sync.Writes.push` as the Member `via` the
+    calling Assistant, and, when it wrote something, one `AssistantActions.log` row in the same
+    transaction; `AssistantWrites` does both for every tool (`push`, `log` with a `Target`). A rejection is the app's own code and params, and rolls the whole call back, so a
+    failed call writes and logs nothing. New ids are random UUIDs. There is no delete.
+    - `create_list(kind, name, visibility?, childId?)`: a List the Member sees (Goal lists left
+      out) of that kind and name, ignoring case, is answered with `existing: true` and nothing is
+      written. Visibility defaults to `private`, but `shared` for a Wish list or a Child list (which
+      the app keeps Shared).
+    - `add_items(listId, items[1–50])`, each `{name, category?, description?, dueDate?, dueTime?,
+      assigneeId?}`: names open in the List, or twice in the call (trimmed, ignoring case), are
+      `skipped`; `category` names a Category of a Shopping list ignoring case, an unknown one (or
+      one on another kind) goes into `unknownCategories` and the Item into the Unnamed category.
+      Answers `list`, `added [{id, name, url}]`, `skipped`, `unknownCategories`.
+    - `update_item(itemId, done?, dueDate?, dueTime?, assigneeId?, description?)`: only the
+      arguments the call carries go into the upsert, `null` too (it clears); Done on a Repeat item
+      makes the next occurrence by the `item` table's own rule (ADR-0009). An unknown or deleted
+      Item is `item.not_found` (an MCP-only code); one of a List the Member doesn't see
+      `list.not_found`. Answers the item as
+      `get_list` does.
+    - **Goal lists** (#177): `add_items` and `update_item` also take the Member's own Goal lists
+      (`lists.Lists.seenBy` holds only the Member's own; another Member's is `list.not_found`)
+      while their Goals switch is on, else `goals.disabled`; neither tool sets a Repeat, so a Goal
+      list's items never get one (ADR-0011). The log names a Goal list by its Goal. The list's id
+      is the Goal's `listId` in `get_goals_overview`.
+    - `set_child_field(childId, fieldId, value)`: a new `child_field_value` entry, unless the value
+      (trimmed) is the latest one, which answers `unchanged: true` and writes nothing. `get_family`
+      gives each field value's `id` and every field as `childFields [{id, name}]`.
+    - The Goals writes (#177, `GoalWrites`, on `goals.GoalsOverview` and `goals.GoalRowIds`):
+      each is `goals.disabled` while the Member's Goals switch is off, and none creates or changes a
+      Goal, Habit or Life area beyond a Number Goal's value.
+      - `check_in(habitId, day?=today)`: an upsert of `check_in` with the name-based id of the
+        Habit and day, the phone's own, so both are one row and checking in a day the phone
+        unchecked restores it. A day already checked in writes and logs nothing and answers
+        `alreadyCheckedIn: true`; a day after tomorrow is the table's `check_in.day_out_of_range`.
+        Answers `checkIn {id, day}` and the Habit as `get_goals_overview` gives it, with `url`.
+      - `rate_month(month, ratings[{lifeAreaId, value}])`: the month is the table's rule
+        (`ReviewableMonth`: the month just ended or the current one, with a day's leeway,
+        else `area_rating.month_out_of_range`), not a stricter one in the tool; one `area_rating` upsert per Life area named, with
+        the name-based id; a Life area not the Member's is `goals.not_found`, a value outside 1–10
+        the table's `area_rating.value_out_of_range`. Answers the month as `get_month_review`.
+      - `set_goal_value(goalId, current)`: an upsert of the Goal's `current` alone; a Goal whose
+        Progress kind isn't Number is `goal.not_number` (409, `params.goalId`, an MCP-only code
+        with its message in `ToolErrors`). Answers the Goal as `get_goals_overview` does.
+      - `save_review_answers(month, worked?, didnt?, focus?)`: the same months, by the table; an upsert of
+        `monthly_review` with the name-based id of the Member and month and only the answers the
+        call carries (`null` clears). Answers the month as `get_month_review`.
+      - `ToolErrors` has its own message for `check_in.day_out_of_range` («Отметить привычку
+        можно не позже завтрашнего дня.», as `CheckInService` takes tomorrow too);
+        `area_rating.month_out_of_range` gets the web app's.
+      - Log targets `habit:<id>`, `goal:<id>`, `month:<YYYY-MM>`; the summaries «Отметил «Бег» за
+        10 декабря», «Оценил декабрь: Спорт 8, Деньги 5», «Записал «Вес»: 84,5 кг», «Записал
+        итоги декабря».
+    - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
+      filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
+      `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.
+    - `Summaries`: the log's Russian sentence of each write («Добавил 12 товаров в «Mercadona», 2
+      пропустил», «Создал список «Дом»», «Отметил «Молоко» в «Mercadona»», «Записал «Размер
+      обуви»: 31 — Маша»), the verb always masculine.
+  - The Medical write tools (#179), scope `medical_write` (`MedicalWrites`, on `medical.MedicalCards`
+    for the reads and `sync.Writes` for the writes, `AssistantWrites` as the list tools do; each
+    call `@Transactional`, the `SyncLock` taken before it reads). `person` and `medical.not_found`
+    as the read tools; an `illnessId` must be on that card (else `medical.not_found`: the sync
+    alone would take an Illness on any card the Member sees, so the tool checks it).
+    `create_illness(person, name, ended?)`, `create_condition(person, name, description?)`;
+    `log_dose(person, medicineId | medicineName, amount, at, temperature?, illnessId?)`:
+    `medicineName` names the one Medicine of the Family's list (not deleted) whose name contains
+    it, ignoring case; none or several, or an unknown `medicineId`, is `medical.medicine_not_found`
+    with `params.medicines`; a Medicine is never created; `log_temperature(person, value, at,
+    illnessId?)`; `add_note(illnessOrConditionId, date, time?, text, description?)` (`text` is the
+    Note event's title; its card is the Illness's, `MedicalCards.illness`). `at` is `YYYY-MM-DD` or
+    `YYYY-MM-DDTHH:mm`. Without `illnessId` a dose or Temperature joins the not-Ended Illness with
+    the latest event when that is at or after now − 48 h (the web's `illnessToJoin`, now in the
+    installation's zone by `InstallationTime.now`, an untimed event at 00:00), else starts one named «Болезнь 19 декабря
+    2026» after the event's day (`Summaries.newIllnessName`, the web's `medical.newIllnessName`).
+    Every one takes `importId?` and `dryRun?`:
+    - `dryRun`: the same checks and the same push, then the transaction is marked rollback-only
+      (`TransactionAspectSupport`): the answer is what would be created (`dryRun: true`, the
+      Illness with `new`), and nothing is written, logged or notified. Advisory: the server doesn't
+      check the Member confirmed.
+    - `importId` (the Assistant's own text, up to 64 characters): an Assistant import. `illnessId`
+      is required for a dose or Temperature (the 48-hour rule doesn't apply); the push is quiet
+      (`Writes.pushQuietly`: no Notifications); each record is recorded in
+      `assistant_import_record` (`AssistantImports.record`: Member, Assistant code, `importId` (the
+      three an `ImportKey`), table, id, kind, created at, for the undo of #180), and the import is
+      one log row (`AssistantActions.logImport`, target `import:<importId>`), its summary remade
+      from `AssistantImports.counts` on every write: «Импорт: 1 наблюдение, 23 заметки». The kinds
+      are `MedicalRecordKind`'s codes (`illness`, `condition`, `medicine_dose`, `temperature`,
+      `note`), which also name the `kind` of the answers.
+    - Outside an import the push is an ordinary one: a Child's dose now sends the dose
+      Notification with `via`, and one dated more than a day back sends none, by the dose
+      Notification's own rule (as from a device).
+    - Answers `{dryRun, importId, illness {id, name, new} (create: {id, kind, name, description,
+      ended}), event {id, kind, date, time, …} (not for create), url}`. Each write outside an import
+      is a log row: «Создал болезнь «Отит» — Маша», «Создал наблюдение «Зрение»» (the Member's own
+      card names no one), «Записал приём «Нурофен»: 5 мл — Маша», «Записал температуру 38,5 °C —
+      Маша», «Добавил заметку «…» в «Отит» — Маша»; targets `illness:<id>`,
+      `illness_event:<id>`. The tools are annotated not idempotent: a retry adds another record.
+    - `add_note`'s `documentId?` (#180): the same push puts that Document (an upload's) on the new
+      Note event, dated like it (`illnessEventId` and `date`: the sync's put-on-once rule, so a
+      Document on another card is `medical.not_found`, on another event `validation.failed`); the
+      answer's `event` has `documentId`. In an import, the Document's recorded Version moves on
+      with this write (`AssistantImports.rerecord`), so it doesn't count as changed since.
+  - **Uploads** (#180, spec #167 "Upload in two steps"; `AssistantUploads`, `UploadController`):
+    `start_upload(person, fileName, mimeType, size, importId?)`, scope `medical_write`: a card the
+    Member sees, `mimeType` one of `application/pdf`, `image/jpeg`, `image/png` (else
+    `document.unsupported_type`, `params.mimeType`), `size` 1 to 20 MB (else `document.too_large`,
+    `params.maxSize`); answers `{uploadUrl, method: "PUT", expiresAt, maxSize, importId}`. The URL is
+    `<issuer>/api/assistants/uploads/<token>`, a random 32-byte token (base64url) of which only the
+    SHA-256 is kept in `assistant_upload` with the Member, the Assistant's code, the card, the file's
+    name, type and declared size and the `importId`; valid 10 minutes by the `Clock` (the module's
+    daily job deletes expired rows, `McpPruneSchedule`). `PUT` (only:
+    any other method is `405`; no session, no CSRF token) uses the URL up first, in its own
+    transaction (`UPDATE … WHERE used_at IS NULL AND expires_at > now`), whatever comes of the
+    upload: a used, expired or unknown one is `410 assistant_upload.gone`, and so is one ended by a
+    disconnect or a Password reset (`ConnectionsEnd`). A PUT that fails (too large, another type)
+    has used its URL up all the same: the Assistant calls `start_upload` again for a new one, as the
+    tool's description says. It then reads at most the
+    declared size (one byte more is `413 document.too_large`) and stores the file through
+    `medical.DocumentUploads` (the type by its signature, PDF, JPEG or PNG only, else `415
+    document.unsupported_type`), titled after the file's name without its extension and dated
+    today (the installation's day), on no Illness event; answers `201 {documentId, title, url}`.
+    In an import the Document is one of its records (`document`, counted «…, 23 документа» in the
+    import's row), else a log row of its own («Загрузил документ «Анализ крови» — Маша», target
+    `document:<id>`), both written after the upload in a second transaction. Nothing logs the
+    path (`McpUploadTest`; Caddy's error log redacts it, deployment.md).
+  - **`undo_import(importId)`** (#180; `ImportUndo`), scope `medical_write`, the only delete in MCP
+    (`McpHasNoOtherDeleteTest`: no other class of `mcp` makes a delete `Write`; the only tool with
+    `destructiveHint`): one `@Transactional` call under the `SyncLock`. The import is the Member's,
+    through the calling Assistant (`ImportKey`): none such is `medical.not_found`
+    (`params.importId`), whoever else has an import of that id. When every record is older than 7
+    days (by the `Clock`) it is `medical.import_expired` (409). Otherwise each record is read
+    through `MedicalCards.records`: one deleted meanwhile is forgotten; one whose Version differs
+    from the recorded one is kept (`changed`), one past 7 days too (`expired`); of the rest, one
+    that holds a record that stays (an Illness or Condition with another event, a note with another
+    Document: `holds_other_records`) or a Document on a note that stays (`on_kept_record`) is kept,
+    until nothing more moves. The rest are deleted in one quiet push (`Write.delete`: Documents,
+    then events, then Illnesses), so devices get the tombstones and `changed`, and a deleted
+    Document's file goes after the commit, by `medical`'s own rule. The deleted and the gone records
+    are forgotten from the import. One log row, target `import_undo:<importId>` (apart from the
+    import's own row): «Отмена импорта: удалено 45, оставлено 2». Answers `{importId, deleted,
+    kept [{id, kind, reason, url}], url}`.
+- `mcp.imports`, Assistant imports: `AssistantImports` (#179: an import's records, `record` and
+  `counts`; #180: each with the Version its import left it at, `records`, `rerecord` and `forget`
+  for the undo), keyed by `ImportKey` (Member, Assistant, `importId`).
+- `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174):
+  - `AssistantActions`: `log(member, assistant, tool, summary, target, url)` inserts an
+    `assistant_action` row (needs the caller's transaction: `MANDATORY`); `logImport(member,
+    assistant, importId, tool, summary, url)` updates the import's one row (`import:<importId>`,
+    new time, tool, summary and url) or inserts it (#179); `target` is `list:<id>`, `item:<id>`,
+    `child:<id>`, `goal:<id>`, `habit:<id>`, `month:<YYYY-MM>`, `illness:<id>`,
+    `illness_event:<id>`, `document:<id>`, `import:<importId>`, `import_undo:<importId>`; `prune()` deletes rows older than 180 days by the
+    `Clock`.
+  - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
+    Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
+    url}], more}`.
+- `McpPruneSchedule` (in `mcp` itself, as it reaches `mcp.actions` and `mcp.server`): the module's
+  own daily job (04:10, `@Scheduled`, web-only; `mcp.prune.enabled: false` turns it off), which
+  calls `AssistantActions.prune()` and `AssistantUploads.prune()` (#180: deletes the upload URLs
+  past their expiry, used or not). Tests call it, or `AssistantActions.prune()`, with `TestClock`;
+  its cron never fires in a test.
 
 ### `command`
 
@@ -1160,6 +1534,19 @@ name and Child field name 1–100 code points after trim; `color` a palette code
 set code or `null`; `birthday`
 `YYYY-MM-DD` or `null`; Child field `position` required.
 
+MCP tool errors (`mcp.server.ToolErrors`, spec #167 "Tools") carry the same `{code, params}` and a
+Russian `message`, as a tool result, not an HTTP status: the app's codes above pass through
+unchanged, and five are the MCP server's own, listed as `SERVER_ONLY` in
+`scripts/check-error-codes.sh`: `medical.scope_required` (`params.scope`: `medical` or
+`medical_write`), `mcp.rate_limited`, `item.not_found`
+(`params.itemId`: `update_item` of an Item that is not there, #174), `document.unreadable`
+(`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken or locked with a
+password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`, every Medicine of
+the Family's list: `log_dose` naming none of them, or several, #179) and `medical.import_expired`
+(409, `params.importId`: `undo_import` of an import whose records are all older than 7 days,
+#180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
+(#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
+
 A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 [`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
 
@@ -1167,7 +1554,9 @@ A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 
 Four chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
 (`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`) and
-the API chain.
+the API chain. None of them sends `Strict-Transport-Security`: Caddy sets it (deployment.md,
+Caddy), and Spring's own, added to any request that arrives as HTTPS through the proxy, made it
+twice (#182). A new chain turns it off too (`StrictTransportSecurityTest`).
 
 - **The OAuth server's chain** matches only Spring Authorization Server's endpoints. Authorize
   needs the Member's session from the app's login (both chains read the same `SecurityContext`
@@ -1194,7 +1583,9 @@ the API chain.
   Assistants the OAuth metadata (`/.well-known/oauth-authorization-server`,
   `/.well-known/oauth-protected-resource[/mcp]`), `POST /oauth2/register` (also exempt from CSRF:
   an Assistant's call, without a session), `POST /oauth2/token` and `/oauth2/authorize` (the last
-  two answered by the OAuth server's chain first). A new public endpoint goes into this list.
+  two answered by the OAuth server's chain first), and an Assistant's upload URLs
+  `/api/assistants/uploads/*` (every method, so any but `PUT` is the controller's `405`; exempt
+  from CSRF: the one-time URL is the credential, #180). A new public endpoint goes into this list.
 - Authenticated: everything else under `/api/**` and `/actuator/**`. Failures return
   `401 auth.required`, never a redirect or HTML. Form login, HTTP Basic, Security's logout and the
   request cache are disabled.
@@ -1292,7 +1683,12 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V31__goal_habit.sql`           | `goal.habit_id` (→ `habit`, set exactly for FROM_HABIT, whose `target` is 1 or more), index on it: Goals counted from a Habit (#161) |
 | `V32__monthly_review.sql`       | `monthly_review` (syncable; Member → `member`; `month` `YYYY-MM`, `worked`, `didnt`, `focus` (nullable text, at most 2000 characters, checked by the server); unique (`member_id`, `month`) among live rows): Monthly reviews (#162) |
 | `V33__oauth.sql`                | Spring Authorization Server's tables for PostgreSQL (`blob` → `text`, `timestamp` → `timestamptz`): `oauth2_registered_client` (`redirect_uris` widened to 4000), `oauth2_authorization` (indexes on `principal_name`, `state` and the code, access and refresh token values), `oauth2_authorization_consent`; and `assistant_client` (→ `oauth2_registered_client` cascading: the client's `assistant` and `loopback`): Assistants (#171) |
-| `V34__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
+| `V34__assistant_call.sql`       | `assistant_call` (`authorization_id` → `oauth2_authorization` cascading, `called_at`): each authorization's last call to `/mcp`, for Settings «Ассистенты» (#172) |
+| `V35__assistant_action.sql`     | `assistant_action` (`member_id` → `member` cascading, `assistant`, `at`, `tool`, `summary`, `target`, `url`; indexes on `(member_id, at)` and `at`): the Assistant actions log (#174) |
+| `V36__pending_batch_via.sql`    | `pending_batch.via` (nullable text): the Assistant a pending Batch came through (#175) |
+| `V37__assistant_import.sql`     | `assistant_import_record` (`record_id` key, `member_id` → `member` cascading, `assistant`, `import_id`, `record_table`, `kind`, `created_at`; index on `(member_id, assistant, import_id)`): the records of each Assistant import, for the log's counts and its undo (#179, #180) |
+| `V38__assistant_upload.sql`     | `assistant_upload` (`token_hash` key: the SHA-256 of the upload URL's token; `member_id` → `member` cascading, `assistant`, `import_id`, `child_id`, `file_name`, `mime_type`, `declared_size`, `expires_at`, `used_at`, `document_id`; index on `expires_at`): an Assistant's one-time upload URLs (#180); `assistant_import_record.version` (bigint): a record's Version as its import left it, so `undo_import` keeps one changed since (#180) |
+| `V39__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1308,7 +1704,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 - Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
   `pending_batch`, `pending_batch_item`, `scheduler_step`, `announcement_sent`, the `oauth2_*`
-  tables, `assistant_client`) have no sync columns
+  tables, `assistant_client`, `assistant_call`, `assistant_action`) have no sync columns
   and may be hard-deleted. `token_hash` columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
@@ -1384,9 +1780,11 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
   | `HttpDevice` | a real port: restarts, SSE streams |
+  | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
+  | `PushDevices` | a test outside `notifications` that needs a device subscribed and Notifications on |
   | `medical.InMemoryFileStore` | a test that uploads Documents: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `medical.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
@@ -1419,6 +1817,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `releaseSends()` make the gateway slow, as a push service can be; `DoseNotificationTest`'s
     `sentBefore()` waits for a marker push to prove that nothing else was sent.
     See `notifications.PushSubscriptionsTest`.
+  - `PushDevices`: `subscribe(device, endpoint)` (a browser subscription with real keys,
+    `subscription(endpoint)` as JSON), `switchNotifications(device, on)`; `notifications` tests
+    reach them through `PushSubscriptionsTest`'s statics, `mcp.McpNotificationsTest` directly.
   - `ListOperations`: the Lists' operations most `lists.*SyncTest`s push, statically imported:
     `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests).
@@ -1440,6 +1841,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `wait_event_type = 'Lock'`; `LockWaits.waitUntil`). **The one exception to "through HTTP only"
   (T1)**: no HTTP answer can tell a request blocked on the Family lock from a slow one, so the
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
+- **Shared rule cases** (`goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules
+  (`Progress`, `YearMarker`, `Streak`, `GoalRowIds`) are called directly on the web's case files, not through
+  HTTP, because the cases are the contract both sides keep (spec #167 "Java ports"); what an
+  Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
 - **Restart tests**: `HttpDevice` (real port, cookies survive restarts) with
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);
@@ -1452,12 +1857,21 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   database reads the same entries).
 - **Real-port tests**: `HttpDevice` (public) also works in a `RANDOM_PORT` `@SpringBootTest` via
   `new HttpDevice().at(context)`; `openLines(path)` streams a long response line
-  by line. `sync.LiveUpdatesTest` reads `/api/sync/events` that way (heartbeat set to `200ms`).
+  by line. `sync.LiveUpdatesTest` reads `/api/sync/events` that way with `EventStream` (heartbeat
+  set to `200ms`), and so does `mcp.McpWriteToolsTest` for a write through an Assistant. A test's
+  real server listens on `127.0.0.1` only (`server.address` in the test config): on macOS a later
+  bind of `127.0.0.1` to a port Tomcat holds on the wildcard address succeeds (another worktree's
+  Docker publishing `127.0.0.1::80`) and takes every request to `localhost`, which failed
+  `WebBundleServingTest` in full runs (`noOtherSocketCanTakeTheServersLoopbackPort` checks it).
 - **Assistants** (`mcp` tests): `mcp.Assistants` registers a client, builds an `Attempt` (a PKCE
   pair, the authorize URL with `resource`, the code exchange and refresh forms), answers the
   consent screen as the web app does (`consent`), and `connect`s a logged-in Member to tokens.
   `McpServerTest` (`RANDOM_PORT`) calls `/mcp` through the MCP Java SDK's client
   (`HttpClientStreamableHttpTransport` with the bearer header), and posts raw requests for the 401s.
+  `mcp.McpClients` wraps that client (`claudeOf`, `call`, `error`); the SDK's client drops
+  arguments that are `null`, so a tool call that sends one goes through `McpClients.callRaw` (a
+  plain JSON-RPC POST with `claudeTokenOf`'s token). Tests of the actions log call
+  `AssistantActions.prune()` directly with `TestClock`.
 - Other: `ModularityTest` (Modulith verify), `WebBundleServingTest` (RANDOM_PORT +
   `TestRestTemplate`; test bundle in `src/test/resources/static/`), `ForwardedHeadersTest`
   (`TRUSTED_PROXIES=127\.0\.0\.1` + `X-Forwarded-For`), `PasswordResetCommandTest` (runs the command
@@ -1468,6 +1882,14 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   one class: `--tests '*ItemSyncTest'`). The wrapper finds JDK 21 and Node 22 as `check.sh` does,
   so no `JAVA_HOME` or `source` is needed. CI runs `spotlessCheck`,
   `compileJava compileTestJava` and `test`.
+- **Heap**: the test JVM has Gradle's default 512 MB. Spring keeps each test context it starts
+  (one per distinct test configuration: `@Import`s, `properties`, `@DynamicPropertySource`);
+  `src/test/resources/spring.properties` caps that cache at the 8 most recently used
+  (`spring.test.context.cache.maxSize`), so a new test configuration does not raise what the suite
+  needs. Unbounded, the heap still live when `medical.DocumentUploadOverHttpTest` started was
+  ~270 MB and its 20 MB upload (copied several times on its way to the file store) ran out (#176);
+  capped, ~220 MB. Reuse an existing test configuration where a test can; a test that sends a
+  large body streams it (`BodyPublishers.concat`) rather than copying it.
 - A test that fails only sometimes is fixed test-first, as on the web:
   `scripts/repeat-test.sh <path to the test class .java> [n]` red (some runs fail), fix, then n/n.
 - `scripts/check.sh` runs everything from any directory: the guards and the cheap web steps first

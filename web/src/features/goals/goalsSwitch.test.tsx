@@ -53,12 +53,12 @@ function sectionAfter(name: string) {
 }
 
 describe('Settings «Цели и сферы»', () => {
-  it('is a section between «Уведомления» and «Идеи», off, with its footer', async () => {
+  it('is a section between «Ассистенты» and «Идеи», off, with its footer', async () => {
     renderApp('/settings');
 
     expect(await goalsSwitch()).not.toBeChecked();
     expect(within(await goalsSection()).getByText(ABOUT)).toBeInTheDocument();
-    expect(sectionAfter('Уведомления')).toBe(await goalsSection());
+    expect(sectionAfter('Ассистенты')).toBe(await goalsSection());
     expect(sectionAfter(TITLE)).toBe(screen.getByRole('region', { name: 'Идеи' }));
   });
 

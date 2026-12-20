@@ -30,12 +30,23 @@ class ToolErrorsTest {
   }
 
   @Test
-  void aCodeWithoutItsOwnMessageStillGetsARussianOne() {
+  void aCodeWithoutAToolMessageGetsTheWebAppsMessage() {
     McpSchema.CallToolResult result = ToolErrors.result("list.owner_only", null);
 
     String body = ((McpSchema.TextContent) result.content().get(0)).text();
     assertThat(JsonPath.<String>read(body, "$.code")).isEqualTo("list.owner_only");
     assertThat(JsonPath.<Map<String, Object>>read(body, "$.params")).isEmpty();
-    assertThat(JsonPath.<String>read(body, "$.message")).matches(".*[А-Яа-я].*");
+    assertThat(JsonPath.<String>read(body, "$.message"))
+        .isEqualTo("Не удалось сохранить: это может сделать только владелец списка");
+  }
+
+  @Test
+  void aCodeTheWebAppDoesNotKnowGetsTheGenericMessage() {
+    String body =
+        ((McpSchema.TextContent) ToolErrors.result("sync.table_unknown", null).content().get(0))
+            .text();
+
+    assertThat(JsonPath.<String>read(body, "$.message"))
+        .isEqualTo("Не получилось. Попробуйте ещё раз или откройте приложение.");
   }
 }

@@ -21,6 +21,9 @@ interface MedicineRepository extends Repository<Medicine, UUID> {
   /** Every Medicine written after this Version, deleted ones included (for the pull). */
   List<Medicine> findByVersionGreaterThan(long version);
 
+  /** Every Medicine, deleted ones included (a dose keeps a deleted one's name). */
+  List<Medicine> findAll();
+
   /** The Medicine other than {@code id} that isn't deleted and has this name, ignoring case. */
   @Query(
       "SELECT m FROM Medicine m WHERE lower(m.name) = lower(:name) AND m.deleted = FALSE"

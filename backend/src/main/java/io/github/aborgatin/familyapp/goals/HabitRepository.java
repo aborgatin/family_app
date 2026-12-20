@@ -16,6 +16,9 @@ interface HabitRepository extends Repository<Habit, UUID> {
   /** A Life area's live Habits. */
   List<Habit> findByLifeAreaIdAndDeletedFalse(UUID lifeAreaId);
 
+  /** The Member's live Habits. */
+  List<Habit> findByMemberIdAndDeletedFalse(UUID memberId);
+
   /** Every Habit written after this Version, deleted ones included (for the pull). */
   List<Habit> findByVersionGreaterThan(long version);
 }

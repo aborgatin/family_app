@@ -79,7 +79,12 @@ from a code + params via the same message files, with one deliberate exception: 
 (spec #120) carries its hand-written `title` and `body` from the operator's catalog
 (`announcements.json`), shown as written (frontend.md "PWA"). The MCP server speaks to an Assistant, not
 to the web app: its tool errors add a short Russian `message` to the code and params (spec #167
-"Tools", `mcp.server.ToolErrors`), and its tool descriptions and `instructions` are English prose
+"Tools", `mcp.server.ToolErrors`), its results use the app's Russian names where the data has no
+name of its own (the Unnamed category as «Без категории», spec #167 "Tools"), the Assistant actions
+log stores the Russian sentence each write tool makes («Добавил 12 товаров в «Mercadona»», spec #167
+"Assistant actions log", `mcp.server.Summaries`), which Settings shows as it is, the name of an
+Illness an Assistant's dose or Temperature starts («Болезнь 19 декабря 2026», as the web app names
+it; `Summaries.newIllnessName`), and its tool descriptions and `instructions` are English prose
 for the model (backend.md "`mcp`").
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
@@ -128,7 +133,7 @@ an outbox operation; it never calls a mutating REST endpoint directly. Reads ren
 store, refreshed by the sync pull (triggered by SSE).
 _Exception_: auth, Invites, Member account changes and push subscriptions (bootstrap, login, logout,
 creating/revoking/accepting an Invite, display name, password, the Notifications switch, the Goals switch, the Developer switch, this
-device's push subscription) call their REST endpoints directly and are online-only by design,
+device's push subscription, disconnecting an Assistant in Settings «Ассистенты») call their REST endpoints directly and are online-only by design,
 because they need the server's answer immediately. So does a Document upload (`POST
 /api/documents`): its file never goes through sync, and the row arrives with the next pull. Logout alone also works offline: the device logs
 out at once and tells the server when it can (pending logout, `frontend.md`).

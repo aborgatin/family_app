@@ -103,7 +103,9 @@ or update its route there, so the next change shoots it too. A route has:
 - `name`, `path`. In the path, `{inviteToken}` is the active Invite's token and `{resetToken}` a
   password reset token made with the backend's `reset-password` command; `{claudeClient}`,
   `{chatGptClient}`, `{claudeCodeClient}` and `{codexClient}` are OAuth clients the seed registers
-  (claude.ai, chatgpt.com, and loopback Claude Code and Codex) for the consent screen.
+  (claude.ai, chatgpt.com, and loopback Claude Code and Codex) for the consent screen. The backend
+  runs with no registration limit (`ASSISTANTS_REGISTRATION_LIMIT_PER_IP`): every `isolate`
+  variant seeds, and registers them, again.
 - `group`: optional, the heading the gallery puts it under (the Goals routes have one: «Goals:
   hub», «Goals: a Goal», …); without it, the route name up to its first `-`.
 - `description`: optional, a line the gallery shows under the name.
@@ -120,7 +122,8 @@ or update its route there, so the next change shoots it too. A route has:
   never answers), `noLists` (pulls answer without Lists: Home's empty state), `onlyChildren(…names)`
   (pulls answer with only those Children; none: no Children), `noChildFields` (pulls answer
   without Child fields), `pushDevice({permission, subscribed, switchOn})` (a fake Push API in
-  each state, for Settings «Уведомления») and `failClipboard`.
+  each state, for Settings «Уведомления»), `failClipboard` and `failFetch(part)` (a request that
+  fails like a lost network: a section's error state).
 - `fullPage`: default `true`; `false` shoots the viewport only (sheets, dialogs, scrolled states).
 - `steps`, run in order: `{click: sel}`, `{tap: sel}`, `{fill: sel, value}`, `{select: sel, value}` (a native `<select>`, by the option's label), `{press: 'Enter'}`,
   `{hover: sel}`, `{waitFor: sel}`, `{scroll: sel}`, `{wait: ms}`, `{eval: 'js'}`, or in a `.mjs`
@@ -129,7 +132,9 @@ or update its route there, so the next change shoots it too. A route has:
   `screens.mjs` moves Goals to last year, since next year takes new Goals only from November and
   the screens must shoot on any day). `helpers.mjs` has `editIn(section)`,
   `toSection(section, by)`, `rowActions(section)` (swipe on touch, right-click on mouse),
-  `slowPut(prefix, ms)` and `today()` (the run's now, `--date` or the route's `date`). Interactions are real Playwright clicks, taps and keys,
+  `slowPut(prefix, ms)`, `connectAssistants(…{client, called})` (Анна's Assistant connections
+  written in the database with each one's last call, minutes ago, for Settings «Ассистенты»; in an
+  `isolate` route) and `today()` (the run's now, `--date` or the route's `date`). Interactions are real Playwright clicks, taps and keys,
   enforced by `scripts/check-screens.sh` (in `check.sh` and CI; its header lists what it rejects).
 
 Selectors are Playwright's, by role and Russian name like the tests:

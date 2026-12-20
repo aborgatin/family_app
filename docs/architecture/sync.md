@@ -48,7 +48,7 @@ table adds it here.
 | `habit`       | `V30__habit_check_in.sql`       | client (`newHabitId()`); «N раз в день / неделю / месяц», stopped and resumed with its `stoppedPeriods`; deleting its Life area clears its `lifeAreaId`; deleting it deletes its Check-ins (#160) | R1.4  |
 | `check_in`    | `V30__habit_check_in.sql`       | client: UUID v5 of the day in the Habit's id (`checkInId`), so one row per Habit and day on every device; unchecking deletes it, checking in again restores it (#160) | R1.4  |
 | `monthly_review` | `V32__monthly_review.sql`    | client: UUID v5 of the month in the Member's id (`nameBasedId`), so one row per Member and month on every device; its three answers saved one by one (#162) | R1.4  |
-| `idea`        | `V34__idea.sql`                 | client (`newIdeaId()`); every Member's, pulled by every Member; created `new` by its author, who alone fixes or deletes it while it is `new` (#191); any Member moves its `status`, each move its `lastActivityAt` (#194) | #189  |
+| `idea`        | `V39__idea.sql`                 | client (`newIdeaId()`); every Member's, pulled by every Member; created `new` by its author, who alone fixes or deletes it while it is `new` (#191); any Member moves its `status`, each move its `lastActivityAt` (#194) | #189  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -119,6 +119,15 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 - The push is one transaction that takes the `SyncLock` (`FamilyLock`) first. Each operation runs
   inside an SQL savepoint; a rejected one rolls back alone and the others still apply.
 - Repeating a whole push leaves the same state (S3).
+- **Writes from the server** (spec #167 "Writes", ticket #174): an Assistant's write tools push
+  through `sync.Writes.push(memberId, via, writes)`, not over HTTP: the same lock, the same `apply`
+  rules per table, the same events and live updates, as the Member; `Operation.via` names the
+  Assistant. Unlike a device's push it is all or nothing: the first rejection rolls the whole call
+  back and is the tool's error. The ids it creates are random UUIDs made on the server, like the
+  next occurrence of a Repeat item, except for the name-based ids ("Client UUIDs"), which the
+  server makes as the phone does (`goals.GoalRowIds`, #177): an Assistant's Check-in, Area rating
+  or Monthly review is the phone's row for that day or month. S3 holds through the tools' own duplicate checks (spec #167
+  "Idempotency").
 - **Children** (`child`): `name`, `color` (a palette code), `birthday` and, since ticket #124,
   `avatar` (an Avatar set code or `null`; `avatar.invalid` otherwise). `avatar` is optional on
   create, and an upsert without it leaves it as it is, so a client built before it keeps working.
@@ -343,7 +352,12 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   /api/documents` (not sync: it needs a connection; backend.md "API conventions"), never by a
   push: an upsert of an unknown id is `medical.not_found` (`params.documentId`). An upsert of a
   known one changes the `title` (trimmed, required), `date` (`YYYY-MM-DD`, required) and
-  `description` it carries; the person, `illnessEventId`, `contentType` and `size` never change.
+  `description` it carries; the person, `contentType` and `size` never change. `illnessEventId`
+  is set by the upload or, **once**, by an upsert of a Document on no event (#180: an Assistant's
+  upload, then `add_note`): the event must be on the Document's card and not deleted (else
+  `medical.not_found`, `params.illnessEventId`) and carry no Document (else
+  `document.event_has_document`); the same event again changes nothing, another one or `null` is
+  `validation.failed` (`value.invalid`). The web app never sends it.
   A delete soft-deletes it, and **after the commit** the server deletes its file from the file
   store (a failure is logged, never a rejection). A Document on an Illness event (`illnessEventId`,
   one per event, #134) goes with the event, and moves with it (it names the event, not the

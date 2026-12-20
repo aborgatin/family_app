@@ -23,6 +23,9 @@ RUN ./gradlew --no-daemon dependencies > /dev/null
 COPY backend/src/ src/
 # The Child color palette lives in the web app and is read by build.gradle.kts from ../web.
 COPY web/src/shared/palette/ /web/src/shared/palette/
+COPY web/src/shared/i18n/locales/ru.json /web/src/shared/i18n/locales/ru.json
+COPY web/src/shared/api/errorMessages.ts /web/src/shared/api/errorMessages.ts
+COPY web/src/shared/sync/saveRejection.ts /web/src/shared/sync/saveRejection.ts
 COPY --from=web /web/dist/ src/main/resources/static/
 RUN ./gradlew --no-daemon bootJar && cp build/libs/*.jar /app.jar
 

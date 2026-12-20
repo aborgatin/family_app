@@ -63,6 +63,14 @@ dependencies {
     exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
   }
   implementation("software.amazon.awssdk:url-connection-client")
+  // An Assistant reading a PDF Document (ticket #178): its text layer as text, a scan's pages as
+  // images. JBIG2, common in scans, decodes only with its plugin (Apache 2.0); JPEG 2000's plugin
+  // has a licence of its own and is left out, so such a page renders blank.
+  // Spring's spring-jcl already provides commons-logging's API, so its own jar stays out.
+  implementation("org.apache.pdfbox:pdfbox:3.0.8") {
+    exclude(group = "commons-logging", module = "commons-logging")
+  }
+  runtimeOnly("org.apache.pdfbox:jbig2-imageio:3.0.5")
 
   errorprone("com.google.errorprone:error_prone_core:2.52.0")
 
@@ -92,7 +100,16 @@ tasks.withType<Test>().configureEach { useJUnitPlatform() }
 tasks.processResources {
   from("../web/src/shared/palette/childColors.json") { into("palette") }
   from("../web/src/shared/palette/childAvatars.json") { into("palette") }
+  // An MCP tool error carries the web app's Russian message for its code (spec #167 "Tools"):
+  // the web's code → i18n key maps and ru.json (mcp.server.WebErrorMessages).
+  from("../web/src/shared/i18n/locales/ru.json") { into("web-errors") }
+  from("../web/src/shared/api/errorMessages.ts") { into("web-errors") }
+  from("../web/src/shared/sync/saveRejection.ts") { into("web-errors") }
 }
+
+// Progress, the Year marker and the Streak are computed on both sides (spec #167 "Java ports"):
+// the server's ports run the web's case files, kept next to the web rules.
+tasks.processTestResources { from("../web/src/features/goals/cases") { into("goals/cases") } }
 
 spotless {
   java {

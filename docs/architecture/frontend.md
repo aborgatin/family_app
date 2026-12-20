@@ -64,7 +64,8 @@ web/src/
                         password reset; LinkScreen (link-check states); GrammaticalGender (type)
                         and GrammaticalGenderRow («Пол», also used by «Ваш профиль»);
                         OAuthContinue (login on to an Assistant's saved authorization)
-    assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client)
+    assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client),
+                        AssistantsSection (Settings «Ассистенты»), AssistantActionsPage (the log, ACTIONS_PATH)
     home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
     lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
                         ListSettingsPage, useListHome (back to Home, or to the Child page),
@@ -178,6 +179,7 @@ frame around every screen and the place a sidebar goes later.
 | `/lists/:id/done-earlier` | `DoneEarlierPage`  | logged in                      |
 | `/settings`              | `SettingsPage`      | logged in                      |
 | `/settings/password`     | `PasswordPage`      | logged in                      |
+| `/settings/assistants/actions` | `AssistantActionsPage` (the Assistant actions log) | logged in |
 | `/settings/children/:id` | `ChildSettingsPage` | logged in                      |
 | `/children/:id`          | `ChildPage`         | logged in                      |
 | `/medical`               | `MedicalCardPage` (the Member's own) | logged in     |
@@ -210,11 +212,19 @@ meanwhile a `StatusScreen` shows «Загрузка…», or the failure with «
 
 **Consent screen** (`features/assistants/ConsentPage`, spec #167 "UI and Copy"). The OAuth server
 redirects here with `client_id`, `scope` and `state`. The screen asks
-`GET /api/assistants/clients/{clientId}` for the client's Assistant and whether it is loopback,
-then shows «Подключить <Assistant>?», «Вы вошли как <name> · запрос от claude.ai» (chatgpt.com;
-for loopback «…запрос от программы на этом компьютере (Claude Code)» or «(Codex)»), the body, and
-«Разрешить» / «Отмена». Both post the form to `/oauth2/authorize` as a whole page (`postPage`):
-«Разрешить» with every requested scope, «Отмена» with none, which the OAuth server answers to the
+`GET /api/assistants/clients/{clientId}` for the client's Assistant, whether it is loopback and
+the other Members' names, then shows «Подключить <Assistant>?», «Вы вошли как <name> · запрос от
+claude.ai» (chatgpt.com; for loopback «…запрос от программы на этом компьютере (Claude Code)» or
+«(Codex)»), the body, and «Разрешить» / «Отмена». When the request's `scope` has `medical` (#178),
+a `GroupedSection` «Медкарты» follows the body with the `SwitchRow` «Чтение», off by default, and
+the footer «Ваша медкарта и медкарты детей, с документами. Медкарту другого взрослого <Assistant>
+не увидит.» (always: no Member is named, as a name in Latin script can't be declined). When it
+also has `medical_write` (#179), the group has a second `SwitchRow` «Запись», off by default and
+`disabled` while «Чтение» is off (turning «Чтение» off turns «Запись» off too), with the footer
+«Приёмы, температура, заметки, болезни, наблюдения и документы. Импорт можно отменить в течение 7
+дней, остальное <Assistant> не удаляет.». Both buttons post the form to `/oauth2/authorize` as a whole page (`postPage`):
+«Разрешить» with the requested scopes, `medical` only with «Чтение» on, `medical_write` only with
+both on, «Отмена» with none, which the OAuth server answers to the
 Assistant as `access_denied`. Missing parameters or an unknown client: «Запрос на подключение не
 найден…», no buttons; no connection: the failure with «Повторить». It is a logged-in route, so a
 logged-out Member logs in and comes back to it.
@@ -324,7 +334,8 @@ code that touches IndexedDB or the sync API:
   is wiped without changes there.
 - `nameBasedId.ts`: `nameBasedId(namespace, name)`, the UUID v5 of `name` in a namespace UUID
   (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
-  device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5`).
+  device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
+  `goals/cases/nameBasedId.json` in `goalsRows.test.ts`, which the server's `GoalRowIds` runs too).
 - `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`. `AuthGuard`
   first calls `claimLocalStore(memberId)` (keeps the store when it is that Member's or nobody's,
   wipes it when it is another Member's), shows «Загрузка…» until it is done, then starts the
@@ -585,7 +596,8 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   the Description, the Due date in a small grey line, on open and Done rows, also while the row is
   edited: the day as «Сегодня» / «Завтра» / «Вчера», else «15 нояб.», with the year when it isn't
   this one («5 янв. 2027 г.»), and the time after a comma («15 нояб., 15:00»; `dueDates.ts`:
-  `dueDayText`, `dueDateText`, i18n `lists.due.*`). On an open Item an overdue Due date is red
+  `dueDateText`, i18n `lists.due.*`; the day is `dayText` from `@/shared/dates`, i18n `dates.*`,
+  shared with Settings «Ассистенты»). On an open Item an overdue Due date is red
   (`tone: 'destructive'`; `isOverdue`: without a time from the next day's midnight, with a time
   once the clock is past it); a Done Item's is never red. Everything is by the device's clock and
   time zone, read when the row renders, so a row turns red at its next render after the moment
@@ -801,7 +813,7 @@ row per Member: initial, name, email, «(вы)» on the own one; not tappable; t
 `SegmentedControl`; each change `PATCH`es only its own field and updates the session and the
 Members list; then the «Изменить пароль» chevron row), «Дети» (below), «Поля профиля» (below),
 «Лекарства» (`MedicinesSettings` from `features/medical`, see [Medical cards](#medical-cards)),
-«Уведомления» (untitled, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи» (`IdeasSection`, see [Ideas](#ideas)), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
+«Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection` from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи» (`IdeasSection`, see [Ideas](#ideas)), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
 after logging out the guard shows `/login`). Logout sends the Outbox first; when that fails
 (other than `401`) a second `ActionSheet` warns «Нет соединения с сервером. Несохранённые
 изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить» (keep everything). A
@@ -856,6 +868,37 @@ Outside Settings, `@/shared/push` is used twice by `features/auth`:
   session lasts: `DELETE /api/push/subscriptions` with the device's endpoint. Any failure is
   ignored; the server deletes a session's subscriptions when it ends. The device keeps its own
   subscription; the next login re-sends it (and the server moves it to that Member).
+
+«Ассистенты» (`AssistantsSection`, `features/assistants`, spec #167, #172) is online only (S4
+exception, like the Goals switch): it loads `GET /api/assistants` (`fetchAssistants`) when
+Settings opens, `LoadingRow` meanwhile, and without the server only the failure footer with
+«Повторить». Loaded: the row «Адрес» with the address (`<issuer>/mcp`, from the server) as its
+subtitle and a «Скопировать» `Button` (`navigator.clipboard.writeText`; the footer then says «Адрес
+скопирован» for 3 s, or «Не удалось скопировать адрес»), then one `ListRow` per connected
+Assistant (`ASSISTANT_TEXTS` names it; every client of it is one row), its value the last call:
+«Сегодня в 18:20», «Вчера в 09:05», else «12 дек. в 09:05» (`dayAndTime` from `@/shared/dates`,
+the day by `dayText` as a Due date's). A connected Assistant
+that has not called yet shows no value, by design. The footer is «Добавьте в Claude или ChatGPT коннектор с этим адресом…»
+(`assistants.settings.about`). Tapping an Assistant's row opens the `ActionSheet` «Отключить
+Claude?» / «Он сразу потеряет доступ. Подключить снова можно в самом Claude.» with the red
+«Отключить»: `DELETE /api/assistants/connections/{assistant}` (`disconnectAssistant`), the row
+spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. An
+Assistant whose connection may read Medical cards (`medical` `["read"]`, #178) has the subtitle
+«Медкарты: чтение»; one that may also write them (`["read", "write"]`, #179) «Медкарты: чтение и
+запись». When the Member's Assistant actions log has a
+row (`hasActions` of `GET /api/assistants`), the last row is «Действия ассистентов ›», opening
+`/settings/assistants/actions` (#174).
+
+«Действия ассистентов» (`AssistantActionsPage`, `ACTIONS_PATH`, #174), back to Settings, online
+only like the section: `GET /api/assistants/actions?page=N` (`fetchActions`), 50 rows a page,
+newest first. Each row is one wrapped `ListRow` title «Сегодня, 18:20 · Claude · Добавил 12 товаров
+в «Mercadona», 2 пропустил» (the day as in the section: «Сегодня», «Вчера», «12 дек.»; the
+Assistant by `ASSISTANT_TEXTS`; the sentence is the server's, shown as it is), opening the path of
+its `url` (what it changed: a List, an Item, a Child). «Показать ещё» (an accent row) appends the
+next page while the server says `more`. Empty: `EmptyState` «Ассистенты пока ничего не меняли.»;
+without the server, the failure footer with «Повторить». Both the section's and the log's moments
+are `dayAndTime` (`@/shared/dates`) in their own message (`assistants.settings.lastCall`,
+`assistants.actions.at`).
 
 The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from
 `features/members`) is a `Page` «Изменить пароль», back to «Настройки»: «Текущий пароль» and
@@ -1162,7 +1205,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `PUT /api/goals/switch` (`goalsApi.turnGoals`; online only, S4 exception, like the
   Notifications switch), resolves with whether it is on, then `requestSync()`, so the row the
   server wrote arrives; the Member's other devices get it on their next pull (the live update).
-- **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Уведомления» and
+- **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Ассистенты» and
   «Идеи», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
   and the footer «Колесо сфер, цели, привычки и итоги месяца. Видны только вам.»
   (`goals.settingsAbout`). Unreachable server: the switch goes back and the footer says «Нужен
@@ -1264,7 +1307,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   clears it locally until the server's copy arrives. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and
   rejects one that is no number as a `value.invalid` field error. Each other write sends only its
   field. Rules (`goalRules.ts`,
-  unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
+  unit-tested; the Year marker and the progress rules over the case files `goals/cases/*.json`,
+  which the server's Java ports run too, backend.md "`goals`"): `hubYear(today, years)` (in December next year if it has Goals, else this year),
   `newGoalYears(today)` (this year, and next year from 1 November by the device's date), `hubYears(today, years)`, `takesNewGoals(year, today)` (one of `newGoalYears`), `newGoalYear(shown, today)` and `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
   past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
   counts down too), `stepsProgress` (By tasks, #158: Done items / all items of the Goal list,
@@ -1337,7 +1381,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 - **Check-ins** `useCheckIns()` → `{load, daysByHabit, checkIn}` over `check_in`:
   `checkIn(habit, day, checked)` upserts `{habitId, day}` with the id every device gives it
   (`checkInId(habitId, day)`, the UUID v5 of the day in the Habit's id; sync.md "Client UUIDs"),
-  or deletes it; checking in again restores the same row. Rules (`habitRules.ts`, unit-tested):
+  or deletes it; checking in again restores the same row. Rules (`habitRules.ts`, unit-tested; the Streak and
+  `checkInsThisPeriod` over `goals/cases/streak.json`, shared with the server):
   `streak(habit, days, today)` (consecutive periods done N times, newest first; the current
   period counts once done and is otherwise skipped; a period stopped on any day counts neither
   way; from the period of the earliest Check-in or the creation, whichever is earlier; weeks from
@@ -1511,8 +1556,13 @@ a Vite native-config-loader warning).
     wording, defensively), `listName`, `listKind` (`SHOPPING` | `TODO` | `WISH`), `itemNames` (the
     first three added Items' names in order, fewer when fewer were added: the server decides how
     many are named), `addedCount`, `assignedCount` (Items assigned to the recipient),
-    `assignedItemName` (when exactly one was assigned, else `null`), `url` (the List's screen,
-    `/lists/:id`).
+    `assignedItemName` (when exactly one was assigned, else `null`), `via` (spec #167, ticket
+    #175: the Assistant the Batch came through, `Claude`; absent for changes made in the app, so
+    their text is unchanged), `url` (the List's screen, `/lists/:id`). With `via` the worker writes
+    «через <Assistant>» after the name (`push.via`), the verb still in the Member's Grammatical
+    gender: «Саша через Claude добавил «Молоко», «Хлеб»», «… назначил вам «…»». A worker older
+    than `via` ignores it (the parser lets unknown fields through), so the field needed no release
+    of its own first; a `via` that isn't text makes the payload unreadable, like any other field.
   - `type: 'reminder'` (title: the Item name): `itemName`, `listName`, `dueDate` (`YYYY-MM-DD`),
     `dueTime` (`HH:mm` or `null`), `url` (the Item's screen, `/lists/:id/items/:itemId`).
   - `type: 'announcement'` (spec #120, «Что нового»): `title`, `body`, `url` (always sent; `/`
@@ -1524,8 +1574,10 @@ a Vite native-config-loader warning).
     gives «Семья», as for the other types.
   - `type: 'dose'` (spec #128, ticket #136; title «Медкарта», `medical.title`): `actorName`,
     `actorGrammaticalGender` (as in a `notification`), `childName`, `url` (the Illness,
-    `/children/:id/medical/illnesses/:illnessId`). The body is `push.dose`, «Даша записала приём
-    лекарства: Миша» («записал» for `MASCULINE`, «записал(а)» for `null`). There is no Medicine
+    `/children/:id/medical/illnesses/:illnessId`), and `via` for a dose an Assistant logged
+    (#179; absent otherwise). The body is `push.dose`, «Даша записала приём
+    лекарства: Миша» («записал» for `MASCULINE`, «записал(а)» for `null`); with `via` «Даша через
+    Claude записала…» (`push.via`, as in a `notification`; an older worker ignores the field). There is no Medicine
     name or amount in the payload, so a lock screen shows nothing medical.
   - `type: 'monthReminder'` (spec #151, ticket #163; title «Итоги месяца», `goals.review.open`):
     `month` (`YYYY-MM`, the month just ended), `url` (its review, `/goals/reviews/YYYY-MM`). The
@@ -1596,6 +1648,7 @@ helper a second test file needs moves here.
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
+| `assistantsServer(connections, actions?)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections and `hasActions` (`server.ts` answers every test with none), `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf`, and `GET /api/assistants/actions?page=N` paging `actions` by 50 |
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
@@ -1640,7 +1693,7 @@ fields | 'deleted')` (the other Member's change), `row(table, id)` (the server's
 FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx`.
 - Every `renderApp` test must mock `GET /api/auth/session` (`sessionHandler({...}).handler`; its
   `calls` counts requests). Every test that renders `/settings` must also mock `/api/members`
-  and `/api/invites`.
+  and `/api/invites`; `/api/assistants` is answered for every test (no connections).
 - Lists, Items, Categories and Item history tests (`lists/lists.test.tsx`, `lists/items.test.tsx`,
   `lists/categories.test.tsx`, `lists/categoriesScreen.test.tsx`, `lists/itemHistory.test.tsx`,
   `lists/reAdding.test.tsx`, `lists/doneEarlier.test.tsx`, `lists/itemScreen.test.tsx`: the Item

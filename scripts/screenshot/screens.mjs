@@ -1,9 +1,12 @@
 // Every screen and state of the web app, as shot for review (README.md has the format). When a
 // change adds or alters a screen, add or update its route here, so the next change shoots it too.
 import {
+  connectAssistants,
   editIn,
   failClipboard,
+  failFetch,
   hang,
+  logAssistantActions,
   noChildFields,
   noLists,
   onlyChildren,
@@ -16,6 +19,13 @@ import {
 } from "./helpers.mjs";
 
 const INVITE = 'role=button[name="Пригласить взрослого…"]';
+/** An Assistant action the log and Settings «Ассистенты» screenshots share (#174). */
+const ACTION_ADDED = {
+  assistant: "CLAUDE",
+  ago: 12,
+  summary: "Добавил 12 товаров в «Супермаркет», 2 пропустил",
+  list: "Супермаркет",
+};
 /** The card of the Child with this name in «Дети» on Home. */
 const childCard = (name) =>
   `role=region[name="Дети"] >> role=link[name=/${name}/]`;
@@ -490,6 +500,32 @@ export default {
     {
       name: "consent-codex",
       path: "/oauth/consent?scope=family%20offline_access&client_id={codexClient}&state=s",
+    },
+    // «Медкарты» (#178) when the Assistant asks for `medical`: «Чтение» off, then on.
+    {
+      name: "consent-medical",
+      path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={claudeClient}&state=s",
+    },
+    {
+      name: "consent-medical-on",
+      path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={claudeClient}&state=s",
+      steps: [{ click: "text=Чтение" }, { waitFor: 'role=switch[name="Чтение"][checked=true]' }],
+    },
+    // «Запись» (#179) when it asks for `medical_write` too: disabled while «Чтение» is off, then
+    // both on.
+    {
+      name: "consent-medical-write",
+      path: "/oauth/consent?scope=family%20medical%20medical_write%20offline_access&client_id={claudeClient}&state=s",
+    },
+    {
+      name: "consent-medical-write-on",
+      path: "/oauth/consent?scope=family%20medical%20medical_write%20offline_access&client_id={claudeClient}&state=s",
+      steps: [
+        { click: "text=Чтение" },
+        { waitFor: 'role=switch[name="Запись"][disabled=false]' },
+        { click: "text=Запись" },
+        { waitFor: 'role=switch[name="Запись"][checked=true]' },
+      ],
     },
     {
       name: "consent-loading",
@@ -2104,12 +2140,190 @@ export default {
 
     // Settings
     { name: "settings", path: "/settings" },
-    // «Цели и сферы» (#154): off, between «Уведомления» and «Идеи».
+    // «Цели и сферы» (#154): off, between «Ассистенты» and «Идеи».
     {
       name: "settings-goals",
       path: "/settings",
       fullPage: false,
       steps: [toSection("Цели и сферы", 120)],
+    },
+    // «Ассистенты» (#172): between «Уведомления» and «Цели и сферы», the address to copy and no
+    // Assistant yet; then one, two (each with its last call), the disconnect question, the address
+    // copied, and the section without the server.
+    {
+      name: "settings-assistants",
+      path: "/settings",
+      fullPage: false,
+      steps: [toSection("Ассистенты", 120)],
+    },
+    {
+      name: "settings-assistants-one",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25 }),
+        { waitFor: `${section("Ассистенты")} >> role=button[name=/Claude/]` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    {
+      name: "settings-assistants-two",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants(
+          { client: "claudeai", called: 25 },
+          { client: "Claude Code (family)", called: 3 * 60 },
+          { client: "ChatGPT", called: 26 * 60 },
+        ),
+        { waitFor: `${section("Ассистенты")} >> role=button[name=/ChatGPT/]` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    // «Медкарты: чтение» (#178) under an Assistant that may read Medical cards.
+    {
+      name: "settings-assistants-medical",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants(
+          { client: "claudeai", called: 25, medical: true },
+          { client: "ChatGPT", called: 26 * 60 },
+        ),
+        { waitFor: `${section("Ассистенты")} >> role=button[name=/ChatGPT/]` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    // «Медкарты: чтение и запись» (#179) under an Assistant that may also write Medical cards.
+    {
+      name: "settings-assistants-medical-write",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25, medical: "write" }),
+        { waitFor: `${section("Ассистенты")} >> text=Медкарты: чтение и запись` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    // «Действия ассистентов» (#174): its row in «Ассистенты» once the log has a row; the log,
+    // newest first, each row «когда · кто · что»; the empty log, and the log without the server.
+    {
+      name: "settings-assistants-actions-row",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25 }),
+        logAssistantActions(ACTION_ADDED),
+        { waitFor: `${section("Ассистенты")} >> role=link[name="Действия ассистентов"]` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    {
+      name: "assistant-actions",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          ACTION_ADDED,
+          {
+            assistant: "CHATGPT",
+            ago: 3 * 60,
+            summary: "Отметил «Оплатить интернет» в «Дела по дому»",
+            list: "Дела по дому",
+          },
+          { assistant: "CLAUDE", ago: 26 * 60, summary: "Создал список «Гараж»", list: "Гараж" },
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "role=link[name=/Супермаркет/]" },
+      ],
+    },
+    // An Assistant import (#179) is one row, its summary counting the records so far.
+    {
+      name: "assistant-actions-import",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          { assistant: "CLAUDE", ago: 5, summary: "Импорт: 1 наблюдение, 23 заметки", child: "Маша" },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Импорт: 1 наблюдение, 23 заметки" },
+      ],
+    },
+    // An import with Documents (#180) counts them; its undo is one row of its own.
+    {
+      name: "assistant-actions-undo",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          {
+            assistant: "CLAUDE",
+            ago: 2,
+            summary: "Отмена импорта: удалено 45, оставлено 2",
+            child: "Маша",
+          },
+          {
+            assistant: "CLAUDE",
+            ago: 40,
+            summary: "Импорт: 1 наблюдение, 23 заметки, 23 документа",
+            child: "Маша",
+          },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Отмена импорта: удалено 45, оставлено 2" },
+      ],
+    },
+    {
+      name: "assistant-actions-empty",
+      path: "/settings/assistants/actions",
+      steps: [{ waitFor: "text=Ассистенты пока ничего не меняли." }],
+    },
+    {
+      name: "assistant-actions-offline",
+      path: "/settings/assistants/actions",
+      initScript: failFetch("/api/assistants/actions"),
+      steps: [{ waitFor: 'role=button[name="Повторить"]' }],
+    },
+    {
+      name: "settings-assistants-disconnect",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25 }, { client: "ChatGPT", called: null }),
+        toSection("Ассистенты", 120),
+        { click: `${section("Ассистенты")} >> role=button[name=/Claude/]` },
+        { waitFor: 'role=dialog[name="Отключить Claude?"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "settings-assistants-copied",
+      path: "/settings",
+      fullPage: false,
+      steps: [
+        toSection("Ассистенты", 120),
+        { click: `${section("Ассистенты")} >> role=button[name="Скопировать"]` },
+        { waitFor: "text=Адрес скопирован" },
+      ],
+    },
+    {
+      name: "settings-assistants-offline",
+      path: "/settings",
+      fullPage: false,
+      initScript: failFetch("/api/assistants"),
+      steps: [{ waitFor: `${section("Ассистенты")} >> text=Повторить` }, toSection("Ассистенты", 120)],
     },
     {
       name: "settings-goals-on",

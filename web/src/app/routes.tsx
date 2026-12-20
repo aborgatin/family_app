@@ -1,5 +1,10 @@
 import type { RouteObject } from 'react-router';
-import { CONSENT_PATH, ConsentPage } from '@/features/assistants';
+import {
+  ACTIONS_PATH,
+  AssistantActionsPage,
+  CONSENT_PATH,
+  ConsentPage,
+} from '@/features/assistants';
 import {
   AuthGuard,
   INVITE_PATH,
@@ -128,6 +133,7 @@ export const routes: RouteObject[] = [
           { path: INVITE_PATH, element: <InvitePage /> },
           { path: SETTINGS_PATH, element: <SettingsPage homePath={HOME_PATH} /> },
           { path: PASSWORD_PATH, element: <PasswordPage settingsPath={SETTINGS_PATH} /> },
+          { path: ACTIONS_PATH, element: <AssistantActionsPage settingsPath={SETTINGS_PATH} /> },
           {
             path: CHILD_SETTINGS_PATH,
             element: <ChildSettingsPage settingsPath={SETTINGS_PATH} />,

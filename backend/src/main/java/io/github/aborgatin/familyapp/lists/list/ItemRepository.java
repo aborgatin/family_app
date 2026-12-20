@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.lists.list;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +29,27 @@ interface ItemRepository extends Repository<ItemEntity, UUID> {
       "SELECT i FROM ItemEntity i WHERE i.deleted = FALSE AND i.done = FALSE"
           + " AND i.dueDate BETWEEN :from AND :to")
   List<ItemEntity> findOpenDueBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+  /**
+   * How many Items each of these Lists has, open and Done, not deleted: rows of {@code [listId,
+   * done, count]}, a List without Items left out.
+   */
+  @Query(
+      "SELECT i.listId, i.done, COUNT(i) FROM ItemEntity i WHERE i.deleted = FALSE"
+          + " AND i.listId IN :listIds GROUP BY i.listId, i.done")
+  List<Object[]> countByListAndDone(@Param("listIds") Collection<UUID> listIds);
+
+  /** The Items of these Lists not deleted. */
+  List<ItemEntity> findByListIdInAndDeletedFalse(Collection<UUID> listIds);
+
+  /** The List's Items not deleted. */
+  List<ItemEntity> findByListIdAndDeletedFalse(UUID listId);
+
+  /** The open Items, not deleted, with a Due date up to {@code to}, included. */
+  @Query(
+      "SELECT i FROM ItemEntity i WHERE i.deleted = FALSE AND i.done = FALSE"
+          + " AND i.dueDate <= :to")
+  List<ItemEntity> findOpenDueUntil(@Param("to") LocalDate to);
 
   /** Every Item written after this Version, deleted ones included (the sync pull). */
   List<ItemEntity> findByVersionGreaterThan(long version);

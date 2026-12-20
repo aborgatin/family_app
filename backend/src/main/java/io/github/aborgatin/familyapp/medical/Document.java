@@ -16,7 +16,9 @@ import org.springframework.lang.Nullable;
  * A Document on a Medical card (GLOSSARY): one file's metadata. The file is an object in the {@link
  * FileStore} under {@link #objectKey(UUID)}, never in the database. Syncable (S1): the client
  * generates the id (S3), the upload creates the row; {@code version} and {@code updatedAt} are set
- * by the database trigger. Its person, Illness event, type and size never change.
+ * by the database trigger. Its person, type and size never change; its Illness event is set at the
+ * upload or, once, on a Document that has none (ticket #180: an Assistant's upload, then {@code
+ * add_note}).
  */
 @Entity
 @Table(name = "document")
@@ -85,6 +87,11 @@ class Document implements SyncedRecord {
     this.title = details.title();
     this.date = details.date();
     this.description = details.description();
+  }
+
+  /** Puts the Document, which is on no Illness event, on this one. */
+  void putOn(UUID eventId) {
+    this.illnessEventId = eventId;
   }
 
   /** Soft delete (S2): the row stays and its Version advances; the file goes after the commit. */

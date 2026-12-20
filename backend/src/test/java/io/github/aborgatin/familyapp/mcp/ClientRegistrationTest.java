@@ -67,7 +67,8 @@ class ClientRegistrationTest {
                   .andExpect(
                       jsonPath("$.grant_types", contains("authorization_code", "refresh_token")))
                   .andExpect(jsonPath("$.response_types", contains("code")))
-                  .andExpect(jsonPath("$.scope").value("family offline_access")));
+                  .andExpect(
+                      jsonPath("$.scope").value("family medical medical_write offline_access")));
 
       expectAssistant(clientId, "CLAUDE", false);
       assertThat(log.getAll()).contains("client_name=\"claudeai\"");
@@ -120,6 +121,31 @@ class ClientRegistrationTest {
           .postJson("/oauth2/register", "{\"client_name\":\"Claude\"}")
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.error").value("invalid_redirect_uri"));
+    }
+
+    @Test
+    void onlyAPublicClientMayRegister() throws Exception {
+      // The metadata lists "none" alone (#182): a client asking for a secret is refused.
+      for (String method : new String[] {"client_secret_basic", "client_secret_post"}) {
+        new Browser(mvc)
+            .postJson(
+                "/oauth2/register",
+                """
+                {"client_name":"claudeai","redirect_uris":["https://claude.ai/api/mcp/auth_callback"],
+                 "token_endpoint_auth_method":"%s"}
+                """
+                    .formatted(method))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").value("invalid_client_metadata"));
+      }
+      new Browser(mvc)
+          .postJson(
+              "/oauth2/register",
+              """
+              {"client_name":"claudeai","redirect_uris":["https://claude.ai/api/mcp/auth_callback"],
+               "token_endpoint_auth_method":"none"}
+              """)
+          .andExpect(status().isCreated());
     }
 
     @Test
