@@ -239,6 +239,29 @@ check_documents_in_the_bucket() {
   echo "ok   Document files go to the bucket"
 }
 
+# An Assistant's upload URL (#180) holds its secret in the path: neither Caddy nor the app may log
+# it. A PUT the app answers (410: no such upload) is in no log; then, with the app stopped, Caddy's
+# error log (502) names the request with its path redacted. Stops the app: run it last.
+check_upload_path_not_logged() {
+  local token status logs
+  token="stack-test-$RANDOM$RANDOM$RANDOM"
+  status="$(curl -ksS -o /dev/null -w '%{http_code}' -T "$deploy_dir/Caddyfile" \
+    "$base/api/assistants/uploads/$token")"
+  [ "$status" = "410" ] || fail "an unknown upload URL answered $status, expected 410"
+  compose stop app >/dev/null 2>&1 || fail "compose stop app failed"
+  status="$(curl -ksS -o /dev/null -w '%{http_code}' -T "$deploy_dir/Caddyfile" \
+    "$base/api/assistants/uploads/$token")"
+  [ "$status" = "502" ] || fail "an upload with the app stopped answered $status, expected 502"
+  sleep 1
+  logs="$(compose logs --no-color caddy app)"
+  if grep -q "$token" <<<"$logs"; then
+    fail "an upload URL's token is in the logs"
+  fi
+  grep -q '/api/assistants/uploads/(redacted)' <<<"$logs" ||
+    fail "Caddy's error log has no redacted upload request"
+  echo "ok   upload URLs are in no log"
+}
+
 echo "starting stack ($project, image tag $tag)"
 start_stack
 check_https_health
@@ -263,5 +286,6 @@ wait_for_https
 echo "ok   database data survives down && up"
 [ "$(cert_fingerprint)" = "$fingerprint_before" ] || fail "Caddy certificate changed across down && up"
 echo "ok   Caddy certificate survives down && up"
+check_upload_path_not_logged
 
 echo "deploy stack test passed"

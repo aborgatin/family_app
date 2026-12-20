@@ -47,7 +47,14 @@ import org.springframework.test.web.servlet.MockMvc;
 class McpMedicalWriteToolsTest {
 
   static final List<String> WRITE_TOOLS =
-      List.of("create_illness", "create_condition", "log_dose", "log_temperature", "add_note");
+      List.of(
+          "create_illness",
+          "create_condition",
+          "log_dose",
+          "log_temperature",
+          "add_note",
+          "start_upload",
+          "undo_import");
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -87,6 +94,14 @@ class McpMedicalWriteToolsTest {
     assertThat(names(readOnly(anna).listTools().tools()))
         .contains("get_medical_history")
         .doesNotContainAnyElementsOf(WRITE_TOOLS);
+  }
+
+  @Test
+  void undoImportIsTheOnlyDestructiveTool() throws Exception {
+    assertThat(withWrite(anna).listTools().tools())
+        .filteredOn(tool -> !Boolean.FALSE.equals(tool.annotations().destructiveHint()))
+        .extracting(McpSchema.Tool::name)
+        .containsExactly("undo_import");
   }
 
   @Test

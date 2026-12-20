@@ -30,9 +30,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,6 +49,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainer.class, TestClock.Config.class, InMemoryFileStore.Config.class})
+@ExtendWith(OutputCaptureExtension.class)
 class McpUploadTest {
 
   static final byte[] PDF =
@@ -315,6 +319,29 @@ class McpUploadTest {
     assertThat(JsonPath.<String>read(onAnotherCard, "$.code")).isEqualTo("medical.not_found");
     String history = call(claude, "get_medical_history", arguments("person", masha.toString()));
     assertThat(JsonPath.<List<Object>>read(history, "$.illnesses[0].events")).hasSize(1);
+  }
+
+  @Test
+  void theUploadUrlsTokenIsWrittenToNoLog(CapturedOutput output) throws Exception {
+    McpSyncClient claude = claude();
+    List<String> urls = new ArrayList<>();
+    for (int i = 0; i < 4; i++) {
+      urls.add(uploadUrl(claude, "Анализ.pdf", "application/pdf", PDF.length));
+    }
+
+    send(urls.get(0), "GET", new byte[0]);
+    put(urls.get(0), PDF);
+    put(urls.get(0), PDF);
+    put(urls.get(1), "текст".getBytes(StandardCharsets.UTF_8));
+    put(urls.get(2), new byte[PDF.length + 1]);
+    clock.set(clock.instant().plus(Duration.ofHours(1)));
+    put(urls.get(3), PDF);
+
+    for (String url : urls) {
+      String token = url.substring(url.lastIndexOf('/') + 1);
+      assertThat(output.getAll()).doesNotContain(token);
+    }
+    assertThat(output.getAll()).doesNotContain("/api/assistants/uploads/");
   }
 
   static Map<String, Object> note(String illnessId, String documentId) {
