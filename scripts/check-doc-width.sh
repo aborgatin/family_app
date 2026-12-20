@@ -13,11 +13,7 @@
 set -euo pipefail
 
 # Files not checked yet, as glob patterns from the repo root, each with the reason.
-ALLOWED=(
-  'docs/architecture/backend*.md' # being split by #200's docs work in parallel: wrap after it lands
-  'docs/architecture/deployment.md' # being edited by #200's docs work in parallel: same
-  'docs/agents/*.md' # being edited by #200's brief work in parallel: same
-)
+ALLOWED=()
 
 if [[ $# -gt 0 ]]; then
   files=("$@")

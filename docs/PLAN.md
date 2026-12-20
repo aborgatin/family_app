@@ -6,6 +6,7 @@ Goal: **working and supportable** first, easy to extend, cheap to host, reusable
 
 > This file is the initial plan only. What is actually built is described in
 > [`docs/architecture/`](architecture/): [`backend.md`](architecture/backend.md),
+> [`backend-mcp.md`](architecture/backend-mcp.md),
 > [`frontend.md`](architecture/frontend.md), [`sync.md`](architecture/sync.md),
 > [`deployment.md`](architecture/deployment.md).
 > Key decisions and their reasoning live in [`docs/adr/`](adr/).
