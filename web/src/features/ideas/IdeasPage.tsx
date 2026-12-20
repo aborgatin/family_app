@@ -13,9 +13,10 @@ import {
   Sections,
   SegmentedControl,
 } from '@/shared/ui';
-import { ideaByline } from './ideaTexts';
+import { ideaRowByline } from './ideaTexts';
 import { ideaPath } from './ideasPaths';
 import { NewIdeaSheet } from './NewIdeaSheet';
+import { awaitedQuestion, discussionOf, useIdeaComments } from './useIdeaComments';
 import {
   hasStatusBadge,
   newIdeaId,
@@ -39,13 +40,15 @@ interface IdeasPageProps {
 /**
  * The Ideas «Идеи» (`/ideas`), back to Home: the Ideas of one segment, «Новые · N», «В работе · N»
  * (discussed or being built) or «Закрытые» (done or declined), «Новые» on every visit; newest
- * activity first, each its title, «<Имя> · вчера» and a Badge «Обсуждаем» or «Не будем», opening
+ * activity first, each its title, «<Имя> · вчера · 2 комментария», a Badge «Ждёт ответа» while a
+ * Question to the author awaits an answer and a Badge «Обсуждаем» or «Не будем», opening
  * its screen; the footer about who sees them; «Предложить идею» under them and as «+» in the nav
  * bar, opening «Новая идея». With none yet, an invitation to suggest the first.
  */
 export function IdeasPage({ homePath }: IdeasPageProps) {
   const { t } = useTranslation();
   const ideas = useIdeas();
+  const comments = useIdeaComments().load;
   const members = useFamilyMembers();
   const memberId = useSession().session.member?.id;
   // The open sheet's new Idea id, made once per opening.
@@ -102,15 +105,25 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
             <GroupedSection label={t('ideas.title')} messages={[{ text: t('ideas.footer') }]}>
               {shown.map((idea) => {
                 const author = members?.get(idea.authorId);
+                const discussion = discussionOf(
+                  comments.status === 'ready' ? comments.value : [],
+                  idea.id,
+                );
+                const awaiting = awaitedQuestion(idea, discussion) !== undefined;
                 return (
                   <ListRow
                     key={idea.id}
                     title={idea.title}
                     wrapTitle
-                    subtitle={ideaByline(t, idea, members, now)}
+                    subtitle={ideaRowByline(t, idea, members, discussion.length, now)}
                     badges={
-                      hasStatusBadge(idea) ? (
-                        <Badge>{t(`ideas.status.${idea.status}`)}</Badge>
+                      awaiting || hasStatusBadge(idea) ? (
+                        <>
+                          {awaiting && <Badge tone="attention">{t('ideas.awaitingAnswer')}</Badge>}
+                          {hasStatusBadge(idea) && (
+                            <Badge>{t(`ideas.status.${idea.status}`)}</Badge>
+                          )}
+                        </>
                       ) : undefined
                     }
                     leading={author && <Initials name={author.displayName} />}

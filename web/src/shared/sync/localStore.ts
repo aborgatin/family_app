@@ -35,6 +35,7 @@ export const SYNCED_TABLES = [
   'check_in',
   'monthly_review',
   'idea',
+  'idea_comment',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -94,6 +95,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
     { parent: 'goal', table: 'list', key: 'goalId' },
     { parent: 'habit', table: 'check_in', key: 'habitId' },
+    { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
   ];
 
 /**
@@ -153,6 +155,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { monthly_review: 'id' },
   // Ideas «Идеи» (spec #189, #191): every Member's suggestions for the app.
   { idea: 'id' },
+  // An Idea's Discussion (#192): its comments, dependent on their Idea.
+  { idea_comment: 'id, ideaId' },
 ];
 
 interface Meta {

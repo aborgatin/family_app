@@ -17,11 +17,16 @@ interface StatusStepsProps<T extends string> {
   /** The current step. */
   value: T;
   /**
-   * The question a tap on another step asks first: its `title` («Перевести в «В работе»?») and
-   * its `action` («Перевести»).
+   * The question a tap on another step asks first: its `title` («Перевести в «В работе»?»), its
+   * `action` («Перевести») and an optional red `alternative`, a value that isn't a step of its own
+   * (on «Готово»: «Не будем»).
    */
-  confirm: (step: StatusStep<T>) => { title: string; action: string };
-  /** Called with the step the Member confirmed. */
+  confirm: (step: StatusStep<T>) => {
+    title: string;
+    action: string;
+    alternative?: StatusStep<T>;
+  };
+  /** Called with the step the Member confirmed, or the alternative they chose. */
   onChange: (value: T) => void;
 }
 
@@ -29,7 +34,7 @@ interface StatusStepsProps<T extends string> {
  * Where something stands, as a row of steps (spec #189, ticket #194): a dot for each, joined by
  * lines, its label under it. The steps up to the current one are in the accent colour, the
  * current one bold. A tap on another step asks through an `ActionSheet` and moves there only after
- * its action. A row of its own in a `GroupedSection`; a group of buttons, the current one
+ * its action; the sheet may offer a red alternative instead (declining an Idea, #192). A row of its own in a `GroupedSection`; a group of buttons, the current one
  * `aria-current="step"`.
  */
 export function StatusSteps<T extends string>({
@@ -42,6 +47,7 @@ export function StatusSteps<T extends string>({
   const [asking, setAsking] = useState<StatusStep<T>>();
   const current = steps.findIndex((step) => step.value === value);
   const question = asking === undefined ? undefined : confirm(asking);
+  const alternative = question?.alternative;
   return (
     <div className={`${ROW_FRAME} py-2`}>
       <div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col">
@@ -109,6 +115,17 @@ export function StatusSteps<T extends string>({
                     onChange(asking.value);
                   },
                 },
+                ...(alternative === undefined
+                  ? []
+                  : [
+                      {
+                        label: alternative.label,
+                        destructive: true,
+                        onSelect: () => {
+                          onChange(alternative.value);
+                        },
+                      },
+                    ]),
               ]
         }
       />

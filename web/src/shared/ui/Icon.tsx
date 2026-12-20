@@ -1,4 +1,5 @@
 import {
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -41,6 +42,7 @@ const ICONS = {
   offline: GlobeOff,
   paperclip: Paperclip,
   reorder: Menu,
+  send: ArrowUp,
   settings: Settings,
   shared: People,
   spinner: LoaderCircle,

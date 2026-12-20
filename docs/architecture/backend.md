@@ -1026,6 +1026,18 @@ read only by the pull, no REST endpoints.
   same status again changes nothing. Anything else an upsert carries is ignored. A delete follows
   the author and `new` rules; delete wins. Pull: `authorId`, `title`, `details`, `status`,
   `createdAt`, `lastActivityAt`.
+- `idea_comment` (`IdeaCommentService`, #192): an Idea's Discussion, every Member pulls every
+  comment. An upsert of an unknown id writes it: `ideaId` required and an Idea that exists
+  (`validation.failed`, `value.invalid` otherwise; one of a deleted Idea is `IGNORED`), `text`
+  trimmed, non-blank (`required`), at most 4000 code points (`idea.too_long`), `asksAuthor` and
+  `declines` booleans (absent is false); the writer is the pushing Member (`authorId` in the
+  fields is ignored) and `createdAt` the `Clock`'s. `asksAuthor` from the Idea's author is
+  `idea.question_from_author`. Append-only: an upsert of a known id changes nothing (`APPLIED`), a
+  delete is `sync.read_only`. Applying it, after saving the comment, the server sets the Idea's
+  `lastActivityAt` and, when it `declines`, its status to `declined` (a move, any status), so the
+  comment's Version is below the status's. Deleting an Idea (`IdeaService`) soft-deletes its
+  comments first (`deleteCommentsOf`). Pull: `ideaId`, `authorId`, `text`, `asksAuthor`,
+  `declines`, `createdAt`. Tested by `ideas.IdeaCommentsSyncTest`.
 - `IdeaStatus`: the status as an enum, stored and sent as its lowercase wire name
   (`IdeaStatus.Column`, a JPA converter).
 - Tested by `ideas.IdeasSyncTest` (two Members, with a `TestClock`).
@@ -1689,6 +1701,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V37__assistant_import.sql`     | `assistant_import_record` (`record_id` key, `member_id` → `member` cascading, `assistant`, `import_id`, `record_table`, `kind`, `created_at`; index on `(member_id, assistant, import_id)`): the records of each Assistant import, for the log's counts and its undo (#179, #180) |
 | `V38__assistant_upload.sql`     | `assistant_upload` (`token_hash` key: the SHA-256 of the upload URL's token; `member_id` → `member` cascading, `assistant`, `import_id`, `child_id`, `file_name`, `mime_type`, `declared_size`, `expires_at`, `used_at`, `document_id`; index on `expires_at`): an Assistant's one-time upload URLs (#180); `assistant_import_record.version` (bigint): a record's Version as its import left it, so `undo_import` keeps one changed since (#180) |
 | `V39__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
+| `V40__idea_comment.sql`         | `idea_comment` (syncable; `idea_id` → `idea`, `author_id` → `member`; `text`, `asks_author`, `declines`, `created_at`): an Idea's Discussion, append-only (#192) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

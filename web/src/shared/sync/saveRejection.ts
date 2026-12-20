@@ -97,6 +97,8 @@ const REJECTION_KEYS = {
   // The status steps never offer «Не будем» (declining goes through a reason, #192): from an older
   // app or another client.
   'idea.decline_needs_reason': 'sync.rejected.ideaDeclineNeedsReason',
+  // The Composer offers «Вопрос к автору» only to other Members: from another client.
+  'idea.question_from_author': 'sync.rejected.ideaQuestionFromAuthor',
 } as const satisfies Readonly<Record<string, ErrorMessage['key']>>;
 
 export function rejectionMessage(code: string): ErrorMessage {

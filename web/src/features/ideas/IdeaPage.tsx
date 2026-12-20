@@ -1,38 +1,51 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { useSession } from '@/features/auth';
 import { useFamilyMembers } from '@/features/members';
 import {
   autoSaveMessages,
+  CommentRow,
+  Composer,
   ConfirmRow,
   EmptyState,
   GroupedSection,
   InputRow,
   Page,
   Sections,
+  Sheet,
   StatusSteps,
   TextAreaRow,
   useAutoSaveText,
 } from '@/shared/ui';
-import { ideaByline } from './ideaTexts';
+import { commentByline, ideaByline } from './ideaTexts';
 import { IDEAS_PATH } from './ideasPaths';
+import {
+  awaitedQuestion,
+  canAskAuthor,
+  discussionOf,
+  useIdeaComments,
+  type IdeaComment,
+} from './useIdeaComments';
 import { canChange, stepsOf, useIdeas, type Idea, type IdeaStep } from './useIdeas';
 
 type Ideas = ReturnType<typeof useIdeas>;
+type Comments = ReturnType<typeof useIdeaComments>;
 
 /**
  * An Idea's screen (`/ideas/:ideaId`), back to the Ideas: its title as the large title, «<Имя> ·
  * вчера» under it, and its details in a card. Its author, while it is «Новая», fixes «Коротко» and
  * «Подробнее» in place (auto-saved) and deletes it after «Удалить идею „…“ вместе с
  * обсуждением?»; anyone else, or once it has moved on, reads it only. Under it «Статус», where any
- * Member moves it by a step, after «Перевести в «…»?». An unknown Idea, or one deleted while the
- * screen is open, says so.
+ * Member moves it by a step, after «Перевести в «…»?», or declines it from «Готово» with a reason
+ * («Почему не будем?»). Then «Обсуждение»: its comments, oldest first, and the Composer. An
+ * unknown Idea, or one deleted while the screen is open, says so.
  */
 export function IdeaPage() {
   const { t } = useTranslation();
   const { ideaId } = useParams();
   const ideas = useIdeas();
+  const comments = useIdeaComments();
   const members = useFamilyMembers();
   const memberId = useSession().session.member?.id;
   const navigate = useNavigate();
@@ -69,7 +82,8 @@ export function IdeaPage() {
             </GroupedSection>
           )
         )}
-        <IdeaStatusSteps idea={idea} ideas={ideas} />
+        <IdeaStatusSteps idea={idea} ideas={ideas} comments={comments} memberId={memberId} />
+        <Discussion idea={idea} comments={comments} memberId={memberId} />
         {changeable && (
           <GroupedSection>
             <ConfirmRow
@@ -114,10 +128,21 @@ function IdeaFields({ idea, ideas }: { idea: Idea; ideas: Ideas }) {
   );
 }
 
-/** «Статус»: the steps, a tap on another one asking first. */
-function IdeaStatusSteps({ idea, ideas }: { idea: Idea; ideas: Ideas }) {
+interface IdeaStatusStepsProps {
+  idea: Idea;
+  ideas: Ideas;
+  comments: Comments;
+  memberId: string | undefined;
+}
+
+/**
+ * «Статус»: the steps, a tap on another one asking first; «Готово» offers «Не будем» too, which
+ * asks why and sends the reason as a comment that declines the Idea.
+ */
+function IdeaStatusSteps({ idea, ideas, comments, memberId }: IdeaStatusStepsProps) {
   const { t } = useTranslation();
   const { move } = ideas;
+  const [declining, setDeclining] = useState(false);
   return (
     <GroupedSection header={t('ideas.status.label')} messages={[{ text: t('ideas.statusFooter') }]}>
       <StatusSteps
@@ -130,12 +155,116 @@ function IdeaStatusSteps({ idea, ideas }: { idea: Idea; ideas: Ideas }) {
         confirm={(step) => ({
           title: t('ideas.confirmStatus', { status: step.label }),
           action: t('ideas.moveStatus'),
+          ...(step.value === 'done' && {
+            alternative: { value: 'declined', label: t('ideas.decline') },
+          }),
         })}
         onChange={(status) => {
-          // «Не будем» is only ever the current step: it never asks to move there.
-          if (status !== 'declined') void move(idea, status satisfies IdeaStep);
+          if (status === 'declined') setDeclining(true);
+          else void move(idea, status satisfies IdeaStep);
         }}
       />
+      {declining && memberId !== undefined && (
+        <DeclineSheet
+          onDecline={(reason) => comments.decline(idea, memberId, reason)}
+          onClose={() => {
+            setDeclining(false);
+          }}
+        />
+      )}
+    </GroupedSection>
+  );
+}
+
+/** «Почему не будем?»: the reason, required; «Готово» sends it and closes at once. */
+function DeclineSheet({
+  onDecline,
+  onClose,
+}: {
+  onDecline: (reason: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t('ideas.declineTitle')}
+      doneDisabled={reason.trim() === ''}
+      onDone={() => {
+        void onDecline(reason);
+        onClose();
+      }}
+    >
+      <GroupedSection>
+        <TextAreaRow
+          label={t('ideas.declineReason')}
+          name="reason"
+          value={reason}
+          onChange={setReason}
+        />
+      </GroupedSection>
+    </Sheet>
+  );
+}
+
+interface DiscussionProps {
+  idea: Idea;
+  comments: Comments;
+  memberId: string | undefined;
+}
+
+/**
+ * «Обсуждение»: the Idea's comments, oldest first, the open question marked «Ждёт ответа», then
+ * the Composer; «Вопрос к автору» for Members other than the author.
+ */
+function Discussion({ idea, comments, memberId }: DiscussionProps) {
+  const { t } = useTranslation();
+  const members = useFamilyMembers();
+  const [text, setText] = useState('');
+  const [asking, setAsking] = useState(false);
+  const { load, comment } = comments;
+  const discussion: readonly IdeaComment[] =
+    load.status === 'ready' ? discussionOf(load.value, idea.id) : [];
+  const awaited = awaitedQuestion(idea, discussion);
+  const now = new Date();
+  return (
+    <GroupedSection
+      header={t('ideas.discussion')}
+      messages={[{ text: t('ideas.discussionFooter') }]}
+      below={
+        <Composer
+          label={t('ideas.comment')}
+          sendLabel={t('ideas.sendComment')}
+          value={text}
+          onChange={setText}
+          onSend={() => {
+            if (memberId === undefined) return;
+            void comment(idea, memberId, text, asking);
+            setText('');
+            setAsking(false);
+          }}
+          {...(canAskAuthor(idea, memberId) && {
+            toggle: { label: t('ideas.askAuthor'), pressed: asking, onPressedChange: setAsking },
+          })}
+        />
+      }
+    >
+      {discussion.map((written) => {
+        const isAwaited = written.id === awaited?.id;
+        return (
+          <CommentRow
+            key={written.id}
+            name={members?.get(written.authorId)?.displayName}
+            meta={commentByline(t, written, members, now)}
+            text={written.text}
+            {...(isAwaited && { badge: t('ideas.awaitingAnswer'), tinted: true })}
+          />
+        );
+      })}
     </GroupedSection>
   );
 }

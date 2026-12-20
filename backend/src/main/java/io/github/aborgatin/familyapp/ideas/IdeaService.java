@@ -19,7 +19,8 @@ import org.springframework.stereotype.Service;
  * Member pulls every Idea, a deleted Member's included. An Idea is created by its author as {@code
  * new}; its title and details change, and it is deleted, only by its author while it is {@code
  * new}. Any Member moves its status between {@code new}, {@code discussing}, {@code in_progress}
- * and {@code done}, back too (ticket #194); each move is its latest activity.
+ * and {@code done}, back too (ticket #194); each move is its latest activity. Deleting it deletes
+ * its Discussion (ticket #192).
  */
 @Service
 class IdeaService implements SyncableTable {
@@ -28,10 +29,12 @@ class IdeaService implements SyncableTable {
   static final int DETAILS_MAX = 4000;
 
   private final IdeaRepository ideas;
+  private final IdeaCommentService comments;
   private final Clock clock;
 
-  IdeaService(IdeaRepository ideas, Clock clock) {
+  IdeaService(IdeaRepository ideas, IdeaCommentService comments, Clock clock) {
     this.ideas = ideas;
+    this.comments = comments;
     this.clock = clock;
   }
 
@@ -105,6 +108,7 @@ class IdeaService implements SyncableTable {
 
   private Outcome delete(Idea idea, Operation operation) {
     mayChange(idea, operation);
+    comments.deleteCommentsOf(idea.id());
     idea.markDeleted();
     ideas.saveAndFlush(idea);
     return Outcome.APPLIED;
@@ -151,8 +155,11 @@ class IdeaService implements SyncableTable {
     return details == null ? null : withinLimit(details, DETAILS_MAX);
   }
 
-  /** Counted in characters (code points), as the Member sees them. */
-  private static String withinLimit(String text, int max) {
+  /**
+   * {@code text} when it is at most {@code max} characters (code points, as the Member sees them),
+   * else {@code idea.too_long}.
+   */
+  static String withinLimit(String text, int max) {
     if (text.codePointCount(0, text.length()) > max) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "idea.too_long");
     }
