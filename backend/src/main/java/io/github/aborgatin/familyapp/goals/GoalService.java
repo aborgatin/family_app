@@ -61,12 +61,12 @@ class GoalService implements SyncableTable {
    * Goal's numbers too, its year only to this year or next; its {@code progressKind} never changes
    * ({@code goal.progress_kind_immutable}). A FROM_HABIT Goal has a {@code habitId}, a live Habit
    * of the pusher's ({@code goal.habit_required}; another Member's, or none, {@code
-   * goals.not_found}), and a {@code target}, a whole number of Check-ins from 1. A NUMBER Goal's target differs from its start ({@code
-   * goal.target_equals_start}), above or below it. ACHIEVED stamps {@code achievedOn} with the
-   * server's date, leaving it clears it. A Life area that is deleted leaves the Goal in «Без
-   * сферы»; another Member's, or none, is {@code goals.not_found}, as is any operation on another
-   * Member's Goal. A delete soft-deletes it, and its Goal list with its Items ({@link GoalDeleted},
-   * in the same operation).
+   * goals.not_found}), and a {@code target}, a whole number of Check-ins from 1. A NUMBER Goal's
+   * target differs from its start ({@code goal.target_equals_start}), above or below it. ACHIEVED
+   * stamps {@code achievedOn} with the server's date, leaving it clears it. A Life area that is
+   * deleted leaves the Goal in «Без сферы»; another Member's, or none, is {@code goals.not_found},
+   * as is any operation on another Member's Goal. A delete soft-deletes it, and its Goal list with
+   * its Items ({@link GoalDeleted}, in the same operation).
    */
   @Override
   public Outcome apply(Operation operation) {
