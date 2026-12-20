@@ -7,6 +7,7 @@ import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.ideas.IdeaCommented;
 import io.github.aborgatin.familyapp.ideas.IdeaProposed;
 import io.github.aborgatin.familyapp.ideas.IdeaStatusChanged;
+import io.github.aborgatin.familyapp.ideas.TextLimit;
 import io.github.aborgatin.familyapp.notifications.PushMessage;
 import io.github.aborgatin.familyapp.notifications.Pushes;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
@@ -122,7 +123,7 @@ class IdeaNotifications {
     String payload =
         payloads.write(
             IdeaPayload.of(
-                Event.NEW, actor.get(), proposed.title(), proposed.via(), proposed.ideaId()));
+                Event.NEW, actor.get(), proposed.ideaTitle(), proposed.via(), proposed.ideaId()));
     for (MemberSummary developer : members.developers()) {
       send(developer.id(), proposed.byMemberId(), payload);
     }
@@ -158,7 +159,7 @@ class IdeaNotifications {
    * there are more: a push's payload has a size limit, and a lock screen shows a few lines anyway.
    */
   static String cut(String text) {
-    if (text.codePointCount(0, text.length()) <= TEXT_MAX) {
+    if (TextLimit.fits(text, TEXT_MAX)) {
       return text;
     }
     return text.substring(0, text.offsetByCodePoints(0, TEXT_MAX)) + "…";
@@ -172,11 +173,11 @@ class IdeaNotifications {
       return;
     }
     send(
-        changed.authorId(),
+        changed.ideaAuthorId(),
         changed.byMemberId(),
         payloads.write(
             IdeaPayload.of(
-                    Event.STATUS, actor.get(), changed.title(), changed.via(), changed.ideaId())
+                    Event.STATUS, actor.get(), changed.ideaTitle(), changed.via(), changed.ideaId())
                 .withStatus(changed.status())));
   }
 

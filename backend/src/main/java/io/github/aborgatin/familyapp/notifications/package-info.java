@@ -10,8 +10,8 @@
  * sub-packages are internal (CODING_STANDARDS M1). Dependencies: {@code notifications → family}
  * (Members, the switch, the session), {@code notifications → lists} (its events and query API),
  * {@code notifications → sync} (the {@code mute} table), {@code notifications → medical} (its
- * {@code MedicineDoseLogged} event), {@code notifications → ideas} (its Idea events), {@code
- * notifications → error}.
+ * {@code MedicineDoseLogged} event), {@code notifications → ideas} (its Idea events, {@code
+ * TextLimit}), {@code notifications → error}.
  */
 @ApplicationModule(displayName = "Notifications")
 package io.github.aborgatin.familyapp.notifications;

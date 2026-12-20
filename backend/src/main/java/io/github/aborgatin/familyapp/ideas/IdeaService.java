@@ -8,6 +8,7 @@ import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -53,10 +54,11 @@ class IdeaService implements SyncableTable {
   /**
    * An upsert of an unknown id creates the Idea: {@code authorId} must be the pusher ({@code
    * idea.not_author}), {@code title} non-blank ({@code idea.title_blank}), {@code status} absent or
-   * {@code new} ({@code idea.not_new}). An upsert of a known one changes the {@code title} and
-   * {@code details} it carries, by the rules of the stored status, then moves it to the {@code
-   * status} it carries: any status but {@code declined} ({@code idea.decline_needs_reason}), by any
-   * Member. Delete wins.
+   * {@code new} ({@code idea.not_new}). The create sent again changes nothing ({@link
+   * #isSentAgain}). Any other upsert of a known one changes the {@code title} and {@code details}
+   * it carries, by the rules of the stored status, then moves it to the {@code status} it carries:
+   * any status but {@code declined} ({@code idea.decline_needs_reason}), by any Member. Delete
+   * wins.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -69,6 +71,9 @@ class IdeaService implements SyncableTable {
       return create(operation);
     }
     Idea idea = existing.get();
+    if (isSentAgain(idea, operation)) {
+      return Outcome.APPLIED;
+    }
     boolean hasTitle = operation.has("title");
     boolean hasDetails = operation.has("details");
     IdeaStatus status = pushedStatus(operation);
@@ -99,11 +104,23 @@ class IdeaService implements SyncableTable {
     return Outcome.APPLIED;
   }
 
+  /**
+   * Whether the upsert is this Idea's create sent again, its answer lost (S3): it carries {@code
+   * authorId}, which only a create does, and its author, title and details are the stored ones,
+   * whatever the status has moved to since. It changes nothing.
+   */
+  private static boolean isSentAgain(Idea idea, Operation operation) {
+    return operation.has("authorId")
+        && idea.authorId().equals(operation.uuid("authorId"))
+        && idea.authorId().equals(operation.memberId())
+        && idea.title().equals(operation.trimmedText("title"))
+        && Objects.equals(idea.details(), operation.trimmedText("details"));
+  }
+
   private Outcome create(Operation operation) {
-    UUID author = operation.uuid("authorId");
-    if (author == null) {
-      new FieldErrors().add("authorId", FieldErrors.REQUIRED).throwIfAny();
-    }
+    UUID author =
+        Optional.ofNullable(operation.uuid("authorId"))
+            .orElseThrow(() -> FieldErrors.of("authorId", FieldErrors.REQUIRED));
     if (!operation.memberId().equals(author)) {
       throw notAuthor();
     }

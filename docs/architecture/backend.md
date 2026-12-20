@@ -125,7 +125,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
 | `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
-| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196) | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`), `TextLimit` (`idea.too_long`) |
+| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196), `TextLimit` (`fits`: a text's length in code points, which `notifications.idea` cuts a push's text by; `idea.too_long` inside) | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
@@ -134,7 +134,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
-`notifications → ideas` (its three events),
+`notifications → ideas` (its three events, `TextLimit`),
 `notifications → error`, `medical → sync`, `medical → family`
 (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas → sync`,
 `ideas → error`, `goals → sync`,
@@ -733,11 +733,11 @@ Notifications (spec #189).
   server. Tested by `notifications.DoseNotificationTest`.
 - **Idea Notifications** (spec #189 "Notifications", ticket #196;
   `notifications.idea.IdeaNotifications`): `ideas` publishes three events inside the push
-  operation. `IdeaProposed(ideaId, title, byMemberId, via)` when an Idea is created (not for an
+  operation. `IdeaProposed(ideaId, ideaTitle, byMemberId, via)` when an Idea is created (not for an
   edit); `IdeaCommented(ideaId, ideaTitle, ideaAuthorId, participants, text, asksAuthor, declines,
   byMemberId, via)` for each new comment, `participants` the author and every Member who has
-  commented, the writer included, each once; `IdeaStatusChanged(ideaId, title, authorId, status,
-  byMemberId, via)` when a push moves an Idea to another status (not the same one again, and never
+  commented, the writer included, each once; `IdeaStatusChanged(ideaId, ideaTitle, ideaAuthorId,
+  status, byMemberId, via)` when a push moves an Idea to another status (not the same one again, and never
   for the `declined` a declining comment sets: its `IdeaCommented` tells that). `via` is the
   operation's Assistant, `null` from a device; Assistants writing Ideas arrive with #197. Each is
   handled as the dose Notification is: a `@TransactionalEventListener` after the commit reads the
@@ -751,7 +751,7 @@ Notifications (spec #189).
   recipient and event. The payload is the `idea` of the contract in
   `web/src/serviceWorker/pushPayload.ts`: `event` (`new`, `comment`, `question`, `decline`,
   `status`), `actorName`, `actorGrammaticalGender`, `ideaTitle`, `text` (the comment, cut by the
-  server at 120 code points with «…», `IdeaNotifications.cut`: a 4000-character comment would not
+  server at 120 code points with «…», `IdeaNotifications.cut`, measured by `ideas.TextLimit.fits`: a 4000-character comment would not
   fit a push's 4 KB; left out for `new` and `status`), `status` (the wire name, for `status`
   only), `via` (left out when `null`), `url` (`PushPayloads.ideaUrl`, `/ideas/:id`). Tested by
   `notifications.IdeaNotificationsTest` (three Members, who gets each push and who does not).
@@ -1042,7 +1042,11 @@ read only by the pull, no REST endpoints.
   pushing Member (else `idea.not_author`), `status` absent or `new` (else `idea.not_new`),
   `title` trimmed and non-blank (`idea.title_blank`), at most 120 code points, `details` trimmed
   (blank is none), at most 4000 (`idea.too_long`); the server sets `createdAt` and
-  `lastActivityAt` from the `Clock`. An upsert of a known one carrying `title` or `details`
+  `lastActivityAt` from the `Clock`. An upsert of a known id carrying `authorId` (only a create
+  does) whose `authorId` is the pusher and the stored author, and whose `title` and `details`
+  (trimmed, absent is none) are the stored ones, is the create sent again after its answer was lost
+  (S3): `APPLIED`, nothing changed, whatever the status has moved to since. Otherwise, an upsert of
+  a known one carrying `title` or `details`
   changes them only when the pusher is the author (`idea.not_author`) and the stored status is
   `new` (`idea.not_new`), with the same checks. One carrying `status` (#194) moves the Idea, any
   Member, back too: `new`, `discussing`, `in_progress` or `done`; `declined` is

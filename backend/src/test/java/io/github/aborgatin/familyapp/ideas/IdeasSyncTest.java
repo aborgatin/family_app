@@ -59,6 +59,16 @@ class IdeasSyncTest {
             .formatted(author, title, details));
   }
 
+  String newIdeaWithId(UUID id, String title) {
+    return SyncRequests.upsert(
+        IDEA,
+        id,
+        """
+        {"authorId":"%s","title":"%s","details":"Список идей","status":"new"}
+        """
+            .formatted(annaId, title));
+  }
+
   UUID annasIdea() throws Exception {
     UUID id = UUID.randomUUID();
     SyncRequests.pushApplied(
@@ -117,6 +127,14 @@ class IdeasSyncTest {
   }
 
   @Test
+  void anIdeaNamesItsAuthor() throws Exception {
+    SyncRequests.push(anna, SyncRequests.upsert(IDEA, UUID.randomUUID(), "{\"title\":\"Подарки\"}"))
+        .andExpect(jsonPath("$.results[0].code").value("validation.failed"))
+        .andExpect(jsonPath("$.results[0].params.errors[0].field").value("authorId"))
+        .andExpect(jsonPath("$.results[0].params.errors[0].code").value("required"));
+  }
+
+  @Test
   void anIdeaIsCreatedOnlyByItsAuthor() throws Exception {
     SyncRequests.push(boris, newIdea(annaId, "Подарки", ""))
         .andExpect(jsonPath("$.results[0].status").value("rejected"))
@@ -133,6 +151,55 @@ class IdeasSyncTest {
                 .formatted(annaId));
 
     SyncRequests.push(anna, idea).andExpect(jsonPath("$.results[0].code").value("idea.not_new"));
+  }
+
+  /** The create's answer was lost and the Outbox sends it again, after the Idea moved on (S3). */
+  @Test
+  void aCreateSentAgainChangesNothing() throws Exception {
+    UUID id = UUID.randomUUID();
+    String create =
+        SyncRequests.upsert(
+            IDEA,
+            id,
+            """
+            {"authorId":"%s","title":"Подарки","details":"Список идей","status":"new"}
+            """
+                .formatted(annaId));
+    SyncRequests.pushApplied(anna, create);
+    setStatus(id, "discussing");
+    long before = SyncRequests.version(SyncRequests.pull(boris, 0));
+    clock.set(Instant.parse("2026-12-11T10:00:00Z"));
+
+    SyncRequests.push(anna, create).andExpect(jsonPath("$.results[0].status").value("applied"));
+
+    assertThat(SyncRequests.change(boris, before, IDEA, id)).isNull();
+    assertThat(SyncRequests.fields(boris, IDEA, id)).containsEntry("status", "discussing");
+  }
+
+  @Test
+  void aCreateSentAgainWithoutDetailsChangesNothing() throws Exception {
+    UUID id = UUID.randomUUID();
+    String create =
+        SyncRequests.upsert(
+            IDEA,
+            id,
+            "{\"authorId\":\"%s\",\"title\":\"Подарки\",\"status\":\"new\"}".formatted(annaId));
+    SyncRequests.pushApplied(anna, create);
+    setStatus(id, "done");
+
+    SyncRequests.push(anna, create).andExpect(jsonPath("$.results[0].status").value("applied"));
+
+    assertThat(SyncRequests.fields(boris, IDEA, id)).containsEntry("status", "done");
+  }
+
+  /** Only what is stored makes a create sent again: another title is still an edit. */
+  @Test
+  void anUpsertCarryingTheAuthorButAnotherTitleIsAnEdit() throws Exception {
+    UUID id = annasIdea();
+    setStatus(id, "discussing");
+
+    SyncRequests.push(anna, newIdeaWithId(id, "Другое"))
+        .andExpect(jsonPath("$.results[0].code").value("idea.not_new"));
   }
 
   @Test

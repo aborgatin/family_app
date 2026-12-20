@@ -77,11 +77,10 @@ class IdeaCommentService implements SyncableTable {
       errors.add("text", FieldErrors.REQUIRED);
     }
     errors.throwIfAny();
-    Optional<Idea> found = ideas.findById(ideaId);
-    if (found.isEmpty()) {
-      new FieldErrors().add("ideaId", FieldErrors.VALUE_INVALID).throwIfAny();
-    }
-    Idea idea = found.get();
+    Idea idea =
+        ideas
+            .findById(ideaId)
+            .orElseThrow(() -> FieldErrors.of("ideaId", FieldErrors.VALUE_INVALID));
     if (idea.deleted()) {
       return Outcome.IGNORED;
     }

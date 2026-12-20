@@ -154,7 +154,9 @@ class IdeaCommentsSyncTest {
   @Test
   void aCommentNeedsAnIdea() throws Exception {
     SyncRequests.push(boris, comment(UUID.randomUUID(), UUID.randomUUID(), borisId, "Да"))
-        .andExpect(jsonPath("$.results[0].code").value("validation.failed"));
+        .andExpect(jsonPath("$.results[0].code").value("validation.failed"))
+        .andExpect(jsonPath("$.results[0].params.errors[0].field").value("ideaId"))
+        .andExpect(jsonPath("$.results[0].params.errors[0].code").value("value.invalid"));
   }
 
   @Test
