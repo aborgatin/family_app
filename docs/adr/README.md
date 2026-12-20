@@ -17,3 +17,4 @@ Add a new file (next number) instead of editing an accepted decision; mark the o
 | [0010](0010-files-in-object-storage-without-backup.md) | Files in object storage, encrypted by the server, not backed up | Accepted |
 | [0011](0011-habits-are-their-own-model.md) | Habits are their own model with Check-ins, not repeating todo items | Accepted |
 | [0012](0012-assistants-connect-through-app-oauth.md) | Assistants connect through OAuth served by the app and write through the sync push | Accepted |
+| [0013](0013-ideas-live-in-the-app.md) | Ideas live in the app; the public repository gets only the developer's own words | Accepted |

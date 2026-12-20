@@ -20,6 +20,8 @@ Check with the user that these seams match their expectations.
 
 4. Write the spec using the template below, then publish it to the project issue tracker. Apply the label `docs/agents/triage-labels.md` gives a new spec.
 
+5. If the conversation started from a **brief issue** (an issue titled `Brief: …`, or one the user gave to the grill), name it in the spec's first line ("Grilled from the brief #N") and close it: comment `→ Spec #M (#<spec issue number>)` on the brief, then close it as completed (`docs/agents/issue-tracker.md`, Close). Do this only after the spec is published. A pasted brief with no issue needs nothing.
+
 <spec-template>
 
 ## Problem Statement
