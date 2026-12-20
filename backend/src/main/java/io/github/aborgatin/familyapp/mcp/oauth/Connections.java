@@ -56,6 +56,16 @@ class Connections {
         now);
   }
 
+  /** The Assistant of a registered client, by its id in {@code oauth2_registered_client}. */
+  @Transactional(readOnly = true)
+  Assistant assistantOf(String registeredClientId) {
+    return Assistant.valueOf(
+        jdbc.queryForObject(
+            "SELECT assistant FROM assistant_client WHERE registered_client_id = ?",
+            String.class,
+            registeredClientId));
+  }
+
   /** Records a call to {@code /mcp} with the token of {@code authorizationId}, now. */
   @Transactional
   void recordCall(String authorizationId) {

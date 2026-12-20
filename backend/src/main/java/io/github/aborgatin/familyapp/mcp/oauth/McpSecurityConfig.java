@@ -41,7 +41,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
  * and its Member still there. Its principal is named by the Member id, as a session's is, so {@code
  * family.Members.current()} works unchanged; its authorities are {@code SCOPE_<scope>}. Each
  * accepted token records the call on its authorization, for Settings «Ассистенты» ({@link
- * Connections}).
+ * Connections}), and carries its client's Assistant ({@link CallingAssistant}).
  */
 @ConditionalOnWebApplication
 @Configuration(proxyBeanMethods = false)
@@ -129,6 +129,9 @@ class McpSecurityConfig {
       }
       connections.recordCall(authorization.getId());
       claims.put(OAuth2TokenIntrospectionClaimNames.ACTIVE, true);
+      claims.put(
+          CallingAssistant.CLAIM,
+          connections.assistantOf(authorization.getRegisteredClientId()).name());
       claims.put(
           OAuth2TokenIntrospectionClaimNames.CLIENT_ID, authorization.getRegisteredClientId());
       List<GrantedAuthority> scopes =

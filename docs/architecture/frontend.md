@@ -63,7 +63,8 @@ web/src/
                         password reset; LinkScreen (link-check states); GrammaticalGender (type)
                         and GrammaticalGenderRow («Пол», also used by «Ваш профиль»);
                         OAuthContinue (login on to an Assistant's saved authorization)
-    assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client)
+    assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client),
+                        AssistantsSection (Settings «Ассистенты»), AssistantActionsPage (the log, ACTIONS_PATH)
     home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
     lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
                         ListSettingsPage, useListHome (back to Home, or to the Child page),
@@ -175,6 +176,7 @@ frame around every screen and the place a sidebar goes later.
 | `/lists/:id/done-earlier` | `DoneEarlierPage`  | logged in                      |
 | `/settings`              | `SettingsPage`      | logged in                      |
 | `/settings/password`     | `PasswordPage`      | logged in                      |
+| `/settings/assistants/actions` | `AssistantActionsPage` (the Assistant actions log) | logged in |
 | `/settings/children/:id` | `ChildSettingsPage` | logged in                      |
 | `/children/:id`          | `ChildPage`         | logged in                      |
 | `/medical`               | `MedicalCardPage` (the Member's own) | logged in     |
@@ -863,7 +865,19 @@ that has not called yet shows no value, by design. The footer is «Добавь�
 Claude?» / «Он сразу потеряет доступ. Подключить снова можно в самом Claude.» with the red
 «Отключить»: `DELETE /api/assistants/connections/{assistant}` (`disconnectAssistant`), the row
 spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. The Medical
-permissions line and «Действия ассистентов ›» come with later tickets of #167.
+permissions line comes with a later ticket of #167. When the Member's Assistant actions log has a
+row (`hasActions` of `GET /api/assistants`), the last row is «Действия ассистентов ›», opening
+`/settings/assistants/actions` (#174).
+
+«Действия ассистентов» (`AssistantActionsPage`, `ACTIONS_PATH`, #174), back to Settings, online
+only like the section: `GET /api/assistants/actions?page=N` (`fetchActions`), 50 rows a page,
+newest first. Each row is one wrapped `ListRow` title «сегодня, 18:20 · Claude · Добавил 12 товаров
+в «Mercadona», 2 пропустил» (the day as in the section: «сегодня», «вчера», «12 дек.»; the
+Assistant by `ASSISTANT_TEXTS`; the sentence is the server's, shown as it is), opening the path of
+its `url` (what it changed: a List, an Item, a Child). «Показать ещё» (an accent row) appends the
+next page while the server says `more`. Empty: `EmptyState` «Ассистенты пока ничего не меняли.»;
+without the server, the failure footer with «Повторить». `useMomentText` writes both the section's
+and the log's moments.
 
 The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from
 `features/members`) is a `Page` «Изменить пароль», back to «Настройки»: «Текущий пароль» and
@@ -1545,7 +1559,7 @@ helper a second test file needs moves here.
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
-| `assistantsServer(connections)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections (`server.ts` answers every test with none) and `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf` |
+| `assistantsServer(connections, actions?)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections and `hasActions` (`server.ts` answers every test with none), `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf`, and `GET /api/assistants/actions?page=N` paging `actions` by 50 |
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |

@@ -13,8 +13,12 @@ import org.springframework.lang.Nullable;
  *
  * <p>An upsert of an unknown id creates the record and must carry every required field; of a known
  * id it changes only the fields it carries (Last write wins per field, by server arrival).
+ *
+ * <p>{@code via} is the Assistant the Member wrote through ({@code Claude}, {@code ChatGPT}; spec
+ * #167 "Notifications through an Assistant"), {@code null} for the Member's own device.
  */
-public record Operation(UUID memberId, UUID id, Type type, Map<String, Object> fields) {
+public record Operation(
+    UUID memberId, UUID id, Type type, Map<String, Object> fields, @Nullable String via) {
 
   /** What an operation does to its record. */
   public enum Type {

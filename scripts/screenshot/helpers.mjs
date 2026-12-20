@@ -45,6 +45,31 @@ export const connectAssistants =
     await page.reload();
   };
 
+/**
+ * A step logging Анна's Assistant actions straight in the database (only an Assistant's tool call
+ * writes one), then reloading. `actions` are `{assistant, ago, summary, list}`: the Assistant's
+ * code, minutes before the run's now, the sentence, and the seed's List by name the row opens. For
+ * an `isolate` route.
+ */
+export const logAssistantActions =
+  (...actions) =>
+  async (page, { sql }) => {
+    const now = today().getTime();
+    const statements = actions.map(({ assistant, ago, summary, list }) => {
+      const at = `'${new Date(now - ago * 60_000).toISOString()}'`;
+      const text = summary.replaceAll("'", "''");
+      const name = list.replaceAll("'", "''");
+      return `
+        INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
+        SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'add_items', '${text}',
+          'list:' || l.id, 'https://family.example.com/lists/' || l.id
+        FROM member m, list l
+        WHERE m.email = 'anna@example.com' AND l.name = '${name}' AND NOT l.deleted;`;
+    });
+    await sql(statements.join('\n'));
+    await page.reload();
+  };
+
 /** Init script: every sync pull answers without Lists, as if the Family had none yet. */
 export const noLists = `
   const f = window.fetch;

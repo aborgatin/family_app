@@ -80,7 +80,9 @@ from a code + params via the same message files, with one deliberate exception: 
 (`announcements.json`), shown as written (frontend.md "PWA"). The MCP server speaks to an Assistant, not
 to the web app: its tool errors add a short Russian `message` to the code and params (spec #167
 "Tools", `mcp.server.ToolErrors`), its results use the app's Russian names where the data has no
-name of its own (the Unnamed category as «Без категории», spec #167 "Tools"), and its tool descriptions and `instructions` are English prose
+name of its own (the Unnamed category as «Без категории», spec #167 "Tools"), the Assistant actions
+log stores the Russian sentence each write tool makes («Добавил 12 товаров в «Mercadona»», spec #167
+"Assistant actions log", `mcp.server.Summaries`), which Settings shows as it is, and its tool descriptions and `instructions` are English prose
 for the model (backend.md "`mcp`").
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,

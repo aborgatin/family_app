@@ -3,16 +3,13 @@ package io.github.aborgatin.familyapp.sync;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.aborgatin.familyapp.EventStream;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.HttpDevice;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import java.net.http.HttpResponse;
-import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -27,7 +24,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.lang.Nullable;
 
 /**
  * Live updates (spec #3 "Live updates: SSE", ticket #54): {@code GET /api/sync/events} on a real
@@ -209,101 +205,5 @@ class LiveUpdatesTest {
     assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
     Number version = JsonPath.read(response.body(), "$.version");
     return version.longValue();
-  }
-
-  /** The events of one open SSE connection, read on a background thread as they arrive. */
-  private static final class EventStream {
-
-    private static final String END = "\u0000end";
-
-    private final BlockingQueue<String> received = new LinkedBlockingQueue<>();
-    private final Stream<String> lines;
-
-    private EventStream(Stream<String> lines) {
-      this.lines = lines;
-    }
-
-    static EventStream open(HttpDevice device, String path) throws Exception {
-      HttpResponse<Stream<String>> response = device.openLines(path);
-      assertThat(response.statusCode()).isEqualTo(200);
-      assertThat(response.headers().firstValue("Content-Type").orElse(""))
-          .startsWith("text/event-stream");
-      EventStream stream = new EventStream(response.body());
-      Thread reader = new Thread(stream::read, "sse-reader");
-      reader.setDaemon(true);
-      reader.start();
-      return stream;
-    }
-
-    /**
-     * Queues {@code changed:<data>} per event, {@code comment:<text>} per comment, and END when the
-     * server ends the response.
-     */
-    private void read() {
-      String event = "message";
-      StringBuilder data = new StringBuilder();
-      try {
-        for (Iterator<String> it = lines.iterator(); it.hasNext(); ) {
-          String line = it.next();
-          if (line.isEmpty()) {
-            if (!data.isEmpty()) {
-              received.add(event + ":" + data);
-            }
-            event = "message";
-            data.setLength(0);
-          } else if (line.startsWith(":")) {
-            received.add("comment:" + line.substring(1));
-          } else if (line.startsWith("event:")) {
-            event = line.substring("event:".length()).trim();
-          } else if (line.startsWith("data:")) {
-            data.append(line.substring("data:".length()).trim());
-          }
-        }
-      } catch (RuntimeException closed) {
-        // The test closed the stream.
-      }
-      received.add(END);
-    }
-
-    /** The data of the next event, which must be a {@code changed} event. */
-    String nextChanged() throws InterruptedException {
-      String next = nextSkippingComments();
-      assertThat(next).as("next event").startsWith("changed:");
-      return next.substring("changed:".length());
-    }
-
-    @Nullable
-    String nextComment() throws InterruptedException {
-      String next = received.poll(5, TimeUnit.SECONDS);
-      assertThat(next).as("next comment").isNotNull().startsWith("comment:");
-      return next;
-    }
-
-    boolean endsWithinSeconds(int seconds) throws InterruptedException {
-      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
-      for (; ; ) {
-        String next = received.poll(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
-        if (next == null) {
-          return false;
-        }
-        if (next.equals(END)) {
-          return true;
-        }
-      }
-    }
-
-    private String nextSkippingComments() throws InterruptedException {
-      for (; ; ) {
-        String next = received.poll(5, TimeUnit.SECONDS);
-        assertThat(next).as("an event within 5 s").isNotNull().isNotEqualTo(END);
-        if (!next.startsWith("comment:")) {
-          return next;
-        }
-      }
-    }
-
-    void close() {
-      lines.close();
-    }
   }
 }

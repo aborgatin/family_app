@@ -2,10 +2,14 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -19,13 +23,99 @@ final class ToolArguments {
 
   private final Map<String, Object> arguments;
 
+  /** What field names start with: empty at the top, {@code items[2].} in an array's object. */
+  private final String prefix;
+
   ToolArguments(@Nullable Map<String, Object> arguments) {
+    this(arguments, "");
+  }
+
+  /**
+   * The call's arguments, with those it sent as JSON null put back by name ({@link NullArguments}):
+   * the SDK leaves them out.
+   */
+  ToolArguments(@Nullable Map<String, Object> arguments, Set<String> nullNames) {
+    this(withNulls(arguments, nullNames), "");
+  }
+
+  private static Map<String, Object> withNulls(
+      @Nullable Map<String, Object> arguments, Set<String> nullNames) {
+    Map<String, Object> all = new HashMap<>();
+    if (arguments != null) {
+      all.putAll(arguments);
+    }
+    nullNames.forEach(name -> all.putIfAbsent(name, null));
+    return all;
+  }
+
+  private ToolArguments(@Nullable Map<String, Object> arguments, String prefix) {
     this.arguments = arguments == null ? Map.of() : arguments;
+    this.prefix = prefix;
+  }
+
+  /** Whether the call carries the argument, even as {@code null}. */
+  boolean has(String name) {
+    return arguments.containsKey(name);
+  }
+
+  /** The argument as the call sent it (JSON types: text, number, boolean, {@code null}…). */
+  @Nullable
+  Object raw(String name) {
+    return arguments.get(name);
+  }
+
+  /** A UUID, or {@code null} when it is left out or {@code null}. */
+  @Nullable
+  UUID uuid(String name) {
+    FieldErrors errors = new FieldErrors();
+    UUID value = errors.uuid(field(name), text(name));
+    errors.throwIfAny();
+    return value;
+  }
+
+  /** Optional text, trimmed: {@code null} when left out or blank. */
+  @Nullable
+  String optionalText(String name) {
+    return FieldErrors.trimmed(text(name));
+  }
+
+  /** The enum constant by its name, case ignored; {@code required} when left out. */
+  <E extends Enum<E>> E requiredChoice(String name, E[] values) {
+    return choice(name, values).orElseThrow(() -> failed(field(name), FieldErrors.REQUIRED));
+  }
+
+  /**
+   * An array of 1 to {@code max} objects, each read as its own arguments with field names such as
+   * {@code items[2].name}; {@code required} when left out or empty, {@code value.invalid} when
+   * longer or not an array of objects.
+   */
+  List<ToolArguments> objects(String name, int max) {
+    Object value = arguments.get(name);
+    if (value == null || (value instanceof List<?> empty && empty.isEmpty())) {
+      throw failed(field(name), FieldErrors.REQUIRED);
+    }
+    if (!(value instanceof List<?> list) || list.size() > max) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+    List<ToolArguments> objects = new ArrayList<>();
+    for (int i = 0; i < list.size(); i++) {
+      if (!(list.get(i) instanceof Map<?, ?> object)) {
+        throw failed(field(name) + "[" + i + "]", FieldErrors.VALUE_INVALID);
+      }
+      Map<String, Object> fields = new LinkedHashMap<>();
+      object.forEach((key, field) -> fields.put(String.valueOf(key), field));
+      objects.add(new ToolArguments(fields, field(name) + "[" + i + "]."));
+    }
+    return objects;
+  }
+
+  private String field(String name) {
+    return prefix + name;
   }
 
   UUID requiredUuid(String name) {
     FieldErrors errors = new FieldErrors();
-    UUID value = errors.requiredUuid(name, text(name));
+    UUID value = errors.requiredUuid(field(name), text(name));
     errors.throwIfAny();
     return value;
   }
@@ -34,7 +124,7 @@ final class ToolArguments {
   String requiredText(String name) {
     String value = FieldErrors.trimmed(text(name));
     if (value == null) {
-      throw failed(name, FieldErrors.REQUIRED);
+      throw failed(field(name), FieldErrors.REQUIRED);
     }
     return value;
   }
@@ -43,7 +133,8 @@ final class ToolArguments {
   <E extends Enum<E>> Optional<E> choice(String name, E[] values) {
     String text = text(name);
     FieldErrors errors = new FieldErrors();
-    E value = errors.choice(name, text == null ? null : text.toUpperCase(Locale.ROOT), values);
+    E value =
+        errors.choice(field(name), text == null ? null : text.toUpperCase(Locale.ROOT), values);
     errors.throwIfAny();
     return Optional.ofNullable(value);
   }
@@ -56,7 +147,7 @@ final class ToolArguments {
     if (value instanceof Boolean flag) {
       return flag;
     }
-    throw failed(name, FieldErrors.VALUE_INVALID);
+    throw failed(field(name), FieldErrors.VALUE_INVALID);
   }
 
   /** A whole number from {@code min} to {@code max}, or {@code otherwise} when left out. */
@@ -71,7 +162,7 @@ final class ToolArguments {
         && number.doubleValue() <= max) {
       return number.intValue();
     }
-    throw failed(name, FieldErrors.VALUE_INVALID);
+    throw failed(field(name), FieldErrors.VALUE_INVALID);
   }
 
   @Nullable
@@ -80,7 +171,7 @@ final class ToolArguments {
     if (value == null || value instanceof String) {
       return (String) value;
     }
-    throw failed(name, FieldErrors.VALUE_INVALID);
+    throw failed(field(name), FieldErrors.VALUE_INVALID);
   }
 
   /** {@code validation.failed} with this one field error. */

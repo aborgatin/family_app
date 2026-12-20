@@ -6,6 +6,7 @@ import {
   failClipboard,
   failFetch,
   hang,
+  logAssistantActions,
   noChildFields,
   noLists,
   onlyChildren,
@@ -18,6 +19,13 @@ import {
 } from "./helpers.mjs";
 
 const INVITE = 'role=button[name="Пригласить взрослого…"]';
+/** An Assistant action the log and Settings «Ассистенты» screenshots share (#174). */
+const ACTION_ADDED = {
+  assistant: "CLAUDE",
+  ago: 12,
+  summary: "Добавил 12 товаров в «Супермаркет», 2 пропустил",
+  list: "Супермаркет",
+};
 /** The card of the Child with this name in «Дети» on Home. */
 const childCard = (name) =>
   `role=region[name="Дети"] >> role=link[name=/${name}/]`;
@@ -2089,6 +2097,51 @@ export default {
         { waitFor: `${section("Ассистенты")} >> role=button[name=/ChatGPT/]` },
         toSection("Ассистенты", 120),
       ],
+    },
+    // «Действия ассистентов» (#174): its row in «Ассистенты» once the log has a row; the log,
+    // newest first, each row «когда · кто · что»; the empty log, and the log without the server.
+    {
+      name: "settings-assistants-actions-row",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25 }),
+        logAssistantActions(ACTION_ADDED),
+        { waitFor: `${section("Ассистенты")} >> role=link[name="Действия ассистентов"]` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    {
+      name: "assistant-actions",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          ACTION_ADDED,
+          {
+            assistant: "CHATGPT",
+            ago: 3 * 60,
+            summary: "Отметил «Оплатить интернет» в «Дела по дому»",
+            list: "Дела по дому",
+          },
+          { assistant: "CLAUDE", ago: 26 * 60, summary: "Создал список «Гараж»", list: "Гараж" },
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "role=link[name=/Супермаркет/]" },
+      ],
+    },
+    {
+      name: "assistant-actions-empty",
+      path: "/settings/assistants/actions",
+      steps: [{ waitFor: "text=Ассистенты пока ничего не меняли." }],
+    },
+    {
+      name: "assistant-actions-offline",
+      path: "/settings/assistants/actions",
+      initScript: failFetch("/api/assistants/actions"),
+      steps: [{ waitFor: 'role=button[name="Повторить"]' }],
     },
     {
       name: "settings-assistants-disconnect",
