@@ -85,7 +85,7 @@ log stores the Russian sentence each write tool makes («Добавил 12 то�
 "Assistant actions log", `mcp.server.Summaries`), which Settings shows as it is, the name of an
 Illness an Assistant's dose or Temperature starts («Болезнь 19 декабря 2026», as the web app names
 it; `Summaries.newIllnessName`), and its tool descriptions and `instructions` are English prose
-for the model (backend.md "`mcp`").
+for the model (`backend-mcp.md`).
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
 placeholders, `aria-label`, `title`, toasts, empty states) goes through the i18n function with a key
