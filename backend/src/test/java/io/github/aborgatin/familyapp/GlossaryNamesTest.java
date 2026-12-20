@@ -49,7 +49,9 @@ class GlossaryNamesTest {
           "io.github.aborgatin.familyapp.medical.IllnessEvent$Kind.NOTE",
           "the stored kind of a Note event (GLOSSARY), as the web's NoteEvent",
           "io.github.aborgatin.familyapp.mcp.server.MedicalRecordKind.NOTE",
-          "the kind code of a Note event (GLOSSARY) an Assistant reads and writes");
+          "the kind code of a Note event (GLOSSARY) an Assistant reads and writes",
+          "io.github.aborgatin.familyapp.mcp.server.ToolErrors.IDEA_QUESTION_FROM_AUTHOR",
+          "the ideas module's error code idea.question_from_author, an Idea's author (GLOSSARY Idea)");
 
   private static final Path ESLINT_CONFIG = Path.of("../web/eslint.config.js");
 
