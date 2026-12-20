@@ -101,7 +101,9 @@ class McpSecurityConfig {
         .requestCache(cache -> cache.disable())
         .httpBasic(AbstractHttpConfigurer::disable)
         .formLogin(AbstractHttpConfigurer::disable)
-        .logout(AbstractHttpConfigurer::disable);
+        .logout(AbstractHttpConfigurer::disable)
+        // Caddy sets Strict-Transport-Security; Spring's own would make it twice (#182).
+        .headers(headers -> headers.httpStrictTransportSecurity(hsts -> hsts.disable()));
     return http.build();
   }
 
