@@ -527,7 +527,7 @@ export default {
         ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
         ...openGoal("Ремонт"),
         ...addSteps(["Смета", "Найти мастера", "Обои", "Свет"]),
-        { click: 'role=button[name="Удалить цель"]' },
+        { click: 'role=button[name="Удалить"]' },
         { waitFor: 'role=dialog >> text=Вместе с ней удалятся 4 задачи.' },
       ],
     },
