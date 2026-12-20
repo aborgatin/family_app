@@ -32,6 +32,11 @@ class FamilyRead {
             .map(member -> Map.of("id", member.id().toString(), "name", member.displayName()))
             .toList());
     answer.put("children", children.overview().stream().map(this::child).toList());
+    answer.put(
+        "childFields",
+        children.fieldNames().entrySet().stream()
+            .map(field -> Map.of("id", field.getKey().toString(), "name", field.getValue()))
+            .toList());
     return answer;
   }
 
@@ -46,7 +51,12 @@ class FamilyRead {
     answer.put(
         "fields",
         child.profile().stream()
-            .map(value -> Map.of("name", value.field(), "value", value.value()))
+            .map(
+                value ->
+                    Map.of(
+                        "id", value.fieldId().toString(),
+                        "name", value.field(),
+                        "value", value.value()))
             .toList());
     answer.put("url", urls.child(child.id()));
     return answer;

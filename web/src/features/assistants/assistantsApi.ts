@@ -19,10 +19,14 @@ export interface Connection {
   lastCall: string | null;
 }
 
-/** Settings «Ассистенты» (online only, S4 exception): the MCP address and the connections. */
+/**
+ * Settings «Ассистенты» (online only, S4 exception): the MCP address, the connections, and whether
+ * the Member's Assistant actions log has a row.
+ */
 export interface AssistantsOverview {
   address: string;
   connections: Connection[];
+  hasActions: boolean;
 }
 
 export function fetchAssistants(): Promise<AssistantsOverview> {
@@ -32,4 +36,28 @@ export function fetchAssistants(): Promise<AssistantsOverview> {
 /** «Отключить»: ends this Member's Assistant connection on all their devices. Idempotent. */
 export function disconnectAssistant(assistant: Assistant): Promise<void> {
   return api.delete<undefined>(`/api/assistants/connections/${assistant}`);
+}
+
+/**
+ * One row of the Assistant actions log: who, when, which tool, the server's Russian sentence of
+ * what it did («Добавил 12 товаров в «Mercadona», 2 пропустил»), and the app screen it changed.
+ */
+export interface AssistantAction {
+  id: string;
+  assistant: Assistant;
+  at: string;
+  tool: string;
+  summary: string;
+  url: string;
+}
+
+/** A page of the log, newest first, and whether another follows. */
+export interface ActionsPage {
+  actions: AssistantAction[];
+  more: boolean;
+}
+
+/** The Member's own Assistant actions log, 50 rows from page `page` (from 0). Online only. */
+export function fetchActions(page: number): Promise<ActionsPage> {
+  return api.get<ActionsPage>(`/api/assistants/actions?page=${String(page)}`);
 }

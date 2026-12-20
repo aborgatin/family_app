@@ -21,7 +21,11 @@ final class ToolScopes {
           "list_lists", Scopes.FAMILY,
           "get_list", Scopes.FAMILY,
           "get_upcoming", Scopes.FAMILY,
-          "search_items", Scopes.FAMILY);
+          "search_items", Scopes.FAMILY,
+          "create_list", Scopes.FAMILY,
+          "add_items", Scopes.FAMILY,
+          "update_item", Scopes.FAMILY,
+          "set_child_field", Scopes.FAMILY);
 
   private ToolScopes() {}
 

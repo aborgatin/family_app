@@ -119,8 +119,17 @@ class McpServerTest {
 
     assertThat(client.listTools().tools())
         .extracting(McpSchema.Tool::name)
-        .containsExactly(
-            "whoami", "get_family", "list_lists", "get_list", "get_upcoming", "search_items");
+        .containsExactlyInAnyOrder(
+            "whoami",
+            "get_family",
+            "list_lists",
+            "get_list",
+            "get_upcoming",
+            "search_items",
+            "create_list",
+            "add_items",
+            "update_item",
+            "set_child_field");
   }
 
   @Test

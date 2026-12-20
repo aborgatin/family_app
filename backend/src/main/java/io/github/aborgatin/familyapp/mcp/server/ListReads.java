@@ -184,7 +184,7 @@ class ListReads {
     return answer;
   }
 
-  private Map<String, Object> item(SeenItem item, Map<UUID, String> names) {
+  Map<String, Object> item(SeenItem item, Map<UUID, String> names) {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("id", item.id().toString());
     answer.put("name", item.name());
@@ -217,12 +217,12 @@ class ListReads {
     return answer;
   }
 
-  private Map<UUID, String> memberNames() {
+  Map<UUID, String> memberNames() {
     return members.all().stream()
         .collect(Collectors.toMap(MemberSummary::id, MemberSummary::displayName));
   }
 
-  private Map<String, Object> list(SeenList list) {
+  Map<String, Object> list(SeenList list) {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("id", list.id().toString());
     answer.put("name", list.name());

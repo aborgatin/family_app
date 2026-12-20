@@ -279,13 +279,21 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
   - `SyncRow.changes(records, visible?, (record, fields) -> fields.put(…))`: the `changesSince`
     rows, a tombstone for a deleted record or one `visible` refuses, else the fields in the order
     put.
-- `Operation(memberId, id, type, fields)`: `type` `UPSERT` / `DELETE`; `has(field)`,
+- `Operation(memberId, id, type, fields, via)`: `type` `UPSERT` / `DELETE`; `via` the Assistant's
+  name (`Claude`, `ChatGPT`) for a write through an Assistant (`Writes`), `null` from a device
+  (spec #167 "Notifications through an Assistant" reads it); `has(field)`,
   `text(field)`, `number(field)`, `bool(field)` and `uuid(field)` (a value of another JSON type,
   or text that isn't a UUID, is `validation.failed` / `value.invalid`) read the raw JSON fields;
   `optionalNonNull(field, read)` reads a field an upsert may leave out but never send as `null`
   (`null` when absent, `value.invalid` when `null`), e.g. `hideDone` and `keepBoughtInPlace`.
 - `SyncLock`: the lock the push takes; `family.FamilyLock` implements it, so `sync` doesn't depend
   on `family`.
+- `Writes.push(memberId, via, List<Write>)` with `Write(table, id, op, fields)` (`Write.upsert`):
+  the push for writes the server makes as a Member (an Assistant's tool calls, spec #167
+  "Writes"), `sync.internal.SyncWrites` → `SyncService.pushAll`. The same lock and `apply` rules,
+  so the events and live updates are a device's; but all or nothing, without savepoints: the first
+  rejection throws its `ApiException` and the caller's transaction (which it joins) rolls back.
+  Returns each write's `Outcome`.
 - `SyncableWriteStarted`: the event the lock publishes inside every transaction that writes a
   syncable row; `sync` answers it with live updates after the commit.
 
@@ -929,8 +937,8 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
 ### `mcp`
 
 Assistants (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 server, through which an
-Assistant (Claude, ChatGPT) connects as a Member, and the stateless MCP server on `/mcp`. It has no
-public API; nothing depends on it.
+Assistant (Claude, ChatGPT) connects as a Member, the stateless MCP server on `/mcp`, and the
+Assistant actions log. It has no public API; nothing depends on it.
 
 - `mcp.oauth`, the OAuth server (Spring Authorization Server 1.5.8, the line for Boot 3.5):
   - `AuthorizationServerConfig`: its `SecurityFilterChain` (Security, below) over Spring's
@@ -969,9 +977,12 @@ public API; nothing depends on it.
   - `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
     `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
   - `McpSecurityConfig`: the `/mcp` chain and its token check (Security, below). Every accepted
-    token records the call on its authorization (`Connections.recordCall`, `assistant_call`).
+    token records the call on its authorization (`Connections.recordCall`, `assistant_call`) and
+    carries its client's Assistant as the principal's `assistant` attribute, which
+    `CallingAssistant.current()` reads (`code` `CLAUDE` for the log, `name` `Claude` for `via`).
   - `Connections`, `ConnectionsController` (Settings «Ассистенты», #172, online only):
-    `GET /api/assistants` is `{address, connections}`: `address` is `<issuer>/mcp`, `connections`
+    `GET /api/assistants` is `{address, connections, hasActions}`: `address` is `<issuer>/mcp`,
+    `hasActions` whether the Member's Assistant actions log has a row, `connections`
     the signed-in Member's own connected Assistants, `[{assistant, lastCall}]` by Assistant code.
     An Assistant is connected while one of its authorizations of the Member has an unexpired access
     or refresh token (by the `Clock`), so claude.ai and every Claude Code install are one `CLAUDE`;
@@ -1028,6 +1039,46 @@ public API; nothing depends on it.
     `medical.scope_required` (`params.scope`; the `/mcp` chain already requires `family`, so the
     missing scope is a Medical one) without running it. A tool reads its Member with
     `Members.current()`: the stateless server runs tools on the request's thread.
+  - The write tools (#174), `family` scope (`ListWrites`, `ChildFieldWrite`): each call is one
+    `@Transactional` method that takes the `SyncLock` before it reads (so a retry running at the
+    same time sees the first call's write), makes one `sync.Writes.push` as the Member `via` the
+    calling Assistant, and, when it wrote something, one `AssistantActions.log` row in the same
+    transaction. A rejection is the app's own code and params, and rolls the whole call back, so a
+    failed call writes and logs nothing. New ids are random UUIDs. There is no delete.
+    - `create_list(kind, name, visibility?, childId?)`: a List the Member sees (Goal lists left
+      out) of that kind and name, ignoring case, is answered with `existing: true` and nothing is
+      written. Visibility defaults to `private`, but `shared` for a Wish list or a Child list (which
+      the app keeps Shared).
+    - `add_items(listId, items[1–50])`, each `{name, category?, description?, dueDate?, dueTime?,
+      assigneeId?}`: names open in the List, or twice in the call (trimmed, ignoring case), are
+      `skipped`; `category` names a Category of a Shopping list ignoring case, an unknown one (or
+      one on another kind) goes into `unknownCategories` and the Item into the Unnamed category.
+      Answers `list`, `added [{id, name, url}]`, `skipped`, `unknownCategories`.
+    - `update_item(itemId, done?, dueDate?, dueTime?, assigneeId?, description?)`: only the
+      arguments the call carries go into the upsert, `null` too (it clears); Done on a Repeat item
+      makes the next occurrence by the `item` table's own rule (ADR-0009). An unknown or deleted
+      Item is `item.not_found` (an MCP-only code); one of a List the Member doesn't see, or of a
+      Goal list (ticket "Write Goals" opens those), `list.not_found`. Answers the item as
+      `get_list` does.
+    - `set_child_field(childId, fieldId, value)`: a new `child_field_value` entry, unless the value
+      (trimmed) is the latest one, which answers `unchanged: true` and writes nothing. `get_family`
+      gives each field value's `id` and every field as `childFields [{id, name}]`.
+    - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
+      filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
+      `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.
+    - `Summaries`: the log's Russian sentence of each write («Добавил 12 товаров в «Mercadona», 2
+      пропустил», «Создал список «Дом»», «Отметил «Молоко» в «Mercadona»», «Записал «Размер
+      обуви»: 31 — Маша»), the verb always masculine.
+- `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174):
+  - `AssistantActions`: `log(member, assistant, tool, summary, target, url)` inserts an
+    `assistant_action` row (needs the caller's transaction: `MANDATORY`); `target` is
+    `list:<id>`, `item:<id>`, `child:<id>`; `prune()` deletes rows older than 180 days by the
+    `Clock`.
+  - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
+    Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
+    url}], more}`.
+  - `ActionsPruneSchedule`: the module's own daily job (04:10, `@Scheduled`), web-only, off in tests
+    (`mcp.actions.prune.enabled: false`), which call `AssistantActions.prune()` with `TestClock`.
 
 ### `command`
 
@@ -1185,6 +1236,12 @@ name and Child field name 1–100 code points after trim; `color` a palette code
 set code or `null`; `birthday`
 `YYYY-MM-DD` or `null`; Child field `position` required.
 
+MCP tool errors (`mcp.server.ToolErrors`, spec #167 "Tools") carry the same `{code, params}` and a
+Russian `message`, as a tool result, not an HTTP status: the app's codes above pass through
+unchanged, and three are the MCP server's own, listed as `SERVER_ONLY` in
+`scripts/check-error-codes.sh`: `medical.scope_required`, `mcp.rate_limited` and `item.not_found`
+(`params.itemId`: `update_item` of an Item that is not there, #174).
+
 A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 [`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
 
@@ -1318,6 +1375,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V32__monthly_review.sql`       | `monthly_review` (syncable; Member → `member`; `month` `YYYY-MM`, `worked`, `didnt`, `focus` (nullable text, at most 2000 characters, checked by the server); unique (`member_id`, `month`) among live rows): Monthly reviews (#162) |
 | `V33__oauth.sql`                | Spring Authorization Server's tables for PostgreSQL (`blob` → `text`, `timestamp` → `timestamptz`): `oauth2_registered_client` (`redirect_uris` widened to 4000), `oauth2_authorization` (indexes on `principal_name`, `state` and the code, access and refresh token values), `oauth2_authorization_consent`; and `assistant_client` (→ `oauth2_registered_client` cascading: the client's `assistant` and `loopback`): Assistants (#171) |
 | `V34__assistant_call.sql`       | `assistant_call` (`authorization_id` → `oauth2_authorization` cascading, `called_at`): each authorization's last call to `/mcp`, for Settings «Ассистенты» (#172) |
+| `V35__assistant_action.sql`     | `assistant_action` (`member_id` → `member` cascading, `assistant`, `at`, `tool`, `summary`, `target`, `url`; indexes on `(member_id, at)` and `at`): the Assistant actions log (#174) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1333,7 +1391,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 - Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
   `pending_batch`, `pending_batch_item`, `scheduler_step`, `announcement_sent`, the `oauth2_*`
-  tables, `assistant_client`) have no sync columns
+  tables, `assistant_client`, `assistant_call`, `assistant_action`) have no sync columns
   and may be hard-deleted. `token_hash` columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
@@ -1409,6 +1467,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
   | `HttpDevice` | a real port: restarts, SSE streams |
+  | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
@@ -1477,12 +1536,17 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   database reads the same entries).
 - **Real-port tests**: `HttpDevice` (public) also works in a `RANDOM_PORT` `@SpringBootTest` via
   `new HttpDevice().at(context)`; `openLines(path)` streams a long response line
-  by line. `sync.LiveUpdatesTest` reads `/api/sync/events` that way (heartbeat set to `200ms`).
+  by line. `sync.LiveUpdatesTest` reads `/api/sync/events` that way with `EventStream` (heartbeat
+  set to `200ms`), and so does `mcp.McpWriteToolsTest` for a write through an Assistant.
 - **Assistants** (`mcp` tests): `mcp.Assistants` registers a client, builds an `Attempt` (a PKCE
   pair, the authorize URL with `resource`, the code exchange and refresh forms), answers the
   consent screen as the web app does (`consent`), and `connect`s a logged-in Member to tokens.
   `McpServerTest` (`RANDOM_PORT`) calls `/mcp` through the MCP Java SDK's client
   (`HttpClientStreamableHttpTransport` with the bearer header), and posts raw requests for the 401s.
+  `mcp.McpClients` wraps that client (`claudeOf`, `call`, `error`); the SDK's client drops
+  arguments that are `null`, so a tool call that sends one goes through `McpClients.callRaw` (a
+  plain JSON-RPC POST with `claudeTokenOf`'s token). Tests of the actions log call
+  `AssistantActions.prune()` directly with `TestClock`.
 - Other: `ModularityTest` (Modulith verify), `WebBundleServingTest` (RANDOM_PORT +
   `TestRestTemplate`; test bundle in `src/test/resources/static/`), `ForwardedHeadersTest`
   (`TRUSTED_PROXIES=127\.0\.0\.1` + `X-Forwarded-For`), `PasswordResetCommandTest` (runs the command

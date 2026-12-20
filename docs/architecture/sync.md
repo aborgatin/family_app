@@ -118,6 +118,13 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 - The push is one transaction that takes the `SyncLock` (`FamilyLock`) first. Each operation runs
   inside an SQL savepoint; a rejected one rolls back alone and the others still apply.
 - Repeating a whole push leaves the same state (S3).
+- **Writes from the server** (spec #167 "Writes", ticket #174): an Assistant's write tools push
+  through `sync.Writes.push(memberId, via, writes)`, not over HTTP: the same lock, the same `apply`
+  rules per table, the same events and live updates, as the Member; `Operation.via` names the
+  Assistant. Unlike a device's push it is all or nothing: the first rejection rolls the whole call
+  back and is the tool's error. The ids it creates are random UUIDs made on the server, like the
+  next occurrence of a Repeat item; S3 holds through the tools' own duplicate checks (spec #167
+  "Idempotency").
 - **Children** (`child`): `name`, `color` (a palette code), `birthday` and, since ticket #124,
   `avatar` (an Avatar set code or `null`; `avatar.invalid` otherwise). `avatar` is optional on
   create, and an upsert without it leaves it as it is, so a client built before it keeps working.

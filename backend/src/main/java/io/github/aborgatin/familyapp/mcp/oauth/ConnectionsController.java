@@ -1,8 +1,10 @@
 package io.github.aborgatin.familyapp.mcp.oauth;
 
 import io.github.aborgatin.familyapp.family.Members;
+import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
 import io.github.aborgatin.familyapp.mcp.oauth.Connections.Connection;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,21 +25,31 @@ class ConnectionsController {
   private final Connections connections;
   private final ConnectionsEnd end;
   private final Members members;
+  private final AssistantActions actions;
 
   ConnectionsController(
-      AssistantsIssuer issuer, Connections connections, ConnectionsEnd end, Members members) {
+      AssistantsIssuer issuer,
+      Connections connections,
+      ConnectionsEnd end,
+      Members members,
+      AssistantActions actions) {
     this.issuer = issuer;
     this.connections = connections;
     this.end = end;
     this.members = members;
+    this.actions = actions;
   }
 
-  /** The section: the address to add as a connector and the Member's connected Assistants. */
-  record Overview(String address, List<Connection> connections) {}
+  /**
+   * The section: the address to add as a connector, the Member's connected Assistants, and whether
+   * their Assistant actions log has a row («Действия ассистентов ›»).
+   */
+  record Overview(String address, List<Connection> connections, boolean hasActions) {}
 
   @GetMapping("/api/assistants")
   Overview assistants() {
-    return new Overview(issuer.resource(), connections.of(members.current().id()));
+    UUID memberId = members.current().id();
+    return new Overview(issuer.resource(), connections.of(memberId), actions.any(memberId));
   }
 
   /** «Отключить»: the Assistant loses access at once on all the Member's devices. */

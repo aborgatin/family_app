@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class AssistantsIssuer {
 
-  static final String MCP_PATH = "/mcp";
+  public static final String MCP_PATH = "/mcp";
 
   private final String url;
 

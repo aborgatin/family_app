@@ -19,3 +19,9 @@ DOCUMENTS_S3_SECRET_ACCESS_KEY: tests-only
 notifications:
   scheduler:
     enabled: false
+
+# Tests prune the Assistant actions log themselves, with a TestClock (McpActionsLogTest).
+mcp:
+  actions:
+    prune:
+      enabled: false

@@ -110,8 +110,16 @@ class McpReadToolsTest {
         .containsEntry("url", "https://localhost/children/" + masha);
     assertThat(JsonPath.<List<Map<String, Object>>>read(family, "$.children[0].fields"))
         .containsExactly(
-            Map.of("name", "Размер обуви", "value", "31"),
-            Map.of("name", "Последний визит к врачу", "value", "2026-11-02"));
+            Map.of("id", shoeSize.toString(), "name", "Размер обуви", "value", "31"),
+            Map.of(
+                "id",
+                lastVisit.toString(),
+                "name",
+                "Последний визит к врачу",
+                "value",
+                "2026-11-02"));
+    assertThat(JsonPath.<List<String>>read(family, "$.childFields[*].name"))
+        .containsExactly("Размер обуви", "Последний визит к врачу", "Группа крови");
     assertThat(JsonPath.<Map<String, Object>>read(family, "$.children[1]"))
         .containsEntry("birthday", null)
         .containsEntry("age", null)

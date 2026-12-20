@@ -131,6 +131,118 @@ class Tools {
             lists::searchItems));
   }
 
+  private static final Map<String, Object> UUID_TEXT = Map.of("type", "string", "format", "uuid");
+  private static final Map<String, Object> NULLABLE_TEXT =
+      Map.of("type", List.of("string", "null"));
+
+  @Bean
+  List<SyncToolSpecification> writeTools(ListWrites lists, ChildFieldWrite childField) {
+    return List.of(
+        tool(
+            write(
+                "create_list",
+                "Create list",
+                "Creates a list of the Member: kind shopping («Покупки», items by category), todo"
+                    + " («TODO», with due dates and assignees) or wish («Желания»). Private by"
+                    + " default, but shared for a wish list or a child's list (childId), which"
+                    + " the app keeps shared. If the Member already sees a list of that kind and"
+                    + " name (ignoring case), that list is returned with existing: true and"
+                    + " nothing is created.",
+                schema(
+                    Map.of(
+                        "kind",
+                        Map.of("type", "string", "enum", List.of("shopping", "todo", "wish")),
+                        "name",
+                        Map.of("type", "string"),
+                        "visibility",
+                        Map.of("type", "string", "enum", List.of("private", "shared")),
+                        "childId",
+                        UUID_TEXT),
+                    List.of("kind", "name"))),
+            lists::createList),
+        tool(
+            write(
+                "add_items",
+                "Add items",
+                "Adds up to 50 items to a list the Member sees. A name already open in the list"
+                    + " (trimmed, ignoring case) is skipped and reported in skipped, so a retry"
+                    + " adds nothing twice. category (shopping lists) must name an existing"
+                    + " category, ignoring case; an unknown one puts the item into «Без"
+                    + " категории» and is reported in unknownCategories. dueDate (YYYY-MM-DD),"
+                    + " dueTime (HH:mm) and assigneeId (a Member's id, shared lists only) are for"
+                    + " todo lists. Goal lists can't be written to yet.",
+                schema(
+                    Map.of(
+                        "listId",
+                        UUID_TEXT,
+                        "items",
+                        Map.of(
+                            "type",
+                            "array",
+                            "minItems",
+                            1,
+                            "maxItems",
+                            ListWrites.MAX_ITEMS,
+                            "items",
+                            Map.of(
+                                "type",
+                                "object",
+                                "properties",
+                                Map.of(
+                                    "name", Map.of("type", "string"),
+                                    "category", Map.of("type", "string"),
+                                    "description", Map.of("type", "string"),
+                                    "dueDate", Map.of("type", "string", "format", "date"),
+                                    "dueTime", Map.of("type", "string"),
+                                    "assigneeId", UUID_TEXT),
+                                "required",
+                                List.of("name")))),
+                    List.of("listId", "items"))),
+            lists::addItems),
+        tool(
+            write(
+                "update_item",
+                "Update item",
+                "Changes an item: only the fields given change, and null clears an optional one"
+                    + " (dueDate, dueTime, assigneeId, description). done: true marks it done (an"
+                    + " item with a repeat then gets its next occurrence, as in the app), false"
+                    + " opens it again. Nothing can be deleted.",
+                schema(
+                    Map.of(
+                        "itemId",
+                        UUID_TEXT,
+                        "done",
+                        Map.of("type", "boolean"),
+                        "dueDate",
+                        NULLABLE_TEXT,
+                        "dueTime",
+                        NULLABLE_TEXT,
+                        "assigneeId",
+                        NULLABLE_TEXT,
+                        "description",
+                        NULLABLE_TEXT),
+                    List.of("itemId"))),
+            lists::updateItem),
+        tool(
+            write(
+                "set_child_field",
+                "Set child field",
+                "Records a child's profile value (shoe size, allergies and the like; the fields"
+                    + " and their ids are in get_family) as the app does, checked by the field's"
+                    + " type (a date as YYYY-MM-DD). The same value as the latest one writes"
+                    + " nothing and answers unchanged: true. An empty value clears it.",
+                schema(
+                    Map.of(
+                        "childId",
+                        UUID_TEXT,
+                        "fieldId",
+                        UUID_TEXT,
+                        "value",
+                        Map.of("type", "string")),
+                    List.of("childId", "fieldId", "value"))),
+            childField::answer));
+  }
+
   /** An object schema with these optional properties. */
   private static McpSchema.JsonSchema schema(Map<String, Object> properties) {
     return schema(properties, List.of());
@@ -153,12 +265,29 @@ class Tools {
         .build();
   }
 
+  /**
+   * A write tool's definition: it adds or changes, never deletes, and a retry with the same
+   * arguments writes nothing twice (spec #167 "Idempotency").
+   */
+  private static McpSchema.Tool write(
+      String name, String title, String description, McpSchema.JsonSchema input) {
+    return McpSchema.Tool.builder()
+        .name(name)
+        .title(title)
+        .description(description)
+        .inputSchema(input)
+        .annotations(new McpSchema.ToolAnnotations(title, false, false, true, false, null))
+        .build();
+  }
+
   private static SyncToolSpecification tool(
       McpSchema.Tool tool, Function<ToolArguments, Object> answer) {
     ToolScopes.checked(tool.name());
     return SyncToolSpecification.builder()
         .tool(tool)
-        .callHandler((context, request) -> result(answer, new ToolArguments(request.arguments())))
+        .callHandler(
+            (context, request) ->
+                result(answer, new ToolArguments(request.arguments(), NullArguments.current())))
         .build();
   }
 

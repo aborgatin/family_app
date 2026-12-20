@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,6 +48,17 @@ public class Children {
         .queryForList("SELECT name FROM child WHERE id = ? AND NOT deleted", String.class, id)
         .stream()
         .findFirst();
+  }
+
+  /** The Child fields that are there, by id, in their order: their names. */
+  public Map<UUID, String> fieldNames() {
+    Map<UUID, String> names = new LinkedHashMap<>();
+    jdbc.query(
+        "SELECT id, name FROM child_field WHERE NOT deleted ORDER BY position, id",
+        row -> {
+          names.put(row.getObject("id", UUID.class), row.getString("name"));
+        });
+    return names;
   }
 
   /** The names of the Children that are there, in alphabetical order. */

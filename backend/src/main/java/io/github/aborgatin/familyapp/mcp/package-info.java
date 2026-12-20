@@ -2,10 +2,11 @@
  * The {@code mcp} module (spec #167, ADR-0012): Assistants. The app's own OAuth server that lets an
  * Assistant connect as a Member ({@code mcp.oauth}: Spring Authorization Server, open client
  * registration from a fixed list of redirect URIs, the protected resource's metadata, the {@code
- * /mcp} security chain) and the stateless MCP server on {@code /mcp} with its tools ({@code
- * mcp.server}). It has no public API: nothing depends on it. Dependencies: {@code mcp → family}
- * ({@code Members}, {@code Children}, {@code PasswordResetCompleted}), {@code mcp → lists} ({@code
- * Lists}), {@code mcp → goals} ({@code GoalsSwitch}).
+ * /mcp} security chain), the stateless MCP server on {@code /mcp} with its tools ({@code
+ * mcp.server}), and the Assistant actions log ({@code mcp.actions}). It has no public API: nothing
+ * depends on it. Dependencies: {@code mcp → family} ({@code Members}, {@code Children}, {@code
+ * PasswordResetCompleted}), {@code mcp → lists} ({@code Lists}), {@code mcp → goals} ({@code
+ * GoalsSwitch}), {@code mcp → sync} ({@code Writes}, {@code SyncLock}).
  */
 @ApplicationModule(displayName = "Assistants (MCP)")
 package io.github.aborgatin.familyapp.mcp;

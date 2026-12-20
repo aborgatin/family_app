@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { asApiError, errorMessage, type ErrorMessage } from '@/shared/api';
-import { dayOf, daysFromToday, shortDay, timeOf } from '@/shared/dates';
 import { useLoad } from '@/shared/load';
 import {
   ActionSheet,
@@ -12,6 +11,7 @@ import {
   useFooterLines,
   type SectionMessage,
 } from '@/shared/ui';
+import { ACTIONS_PATH } from './AssistantActionsPage';
 import { ASSISTANT_TEXTS } from './assistantNames';
 import {
   type Assistant,
@@ -19,39 +19,24 @@ import {
   disconnectAssistant,
   fetchAssistants,
 } from './assistantsApi';
+import { useMomentText } from './useMomentText';
 
 /** How long the footer says «Адрес скопирован». */
 const COPIED_MS = 3000;
 
 type Copy = 'idle' | 'copied' | 'failed';
 
-/** «сегодня в 18:20», «вчера в 9:05», «12 дек. в 9:05»: when an Assistant last called. */
-function useLastCall() {
-  const { t } = useTranslation();
-  return (lastCall: string) => {
-    const moment = new Date(lastCall);
-    const now = new Date();
-    const offset = daysFromToday(dayOf(moment), now);
-    const day =
-      offset === 0
-        ? t('assistants.settings.today')
-        : offset === -1
-          ? t('assistants.settings.yesterday')
-          : shortDay(moment, now);
-    return t('assistants.settings.lastCall', { day, time: timeOf(moment) });
-  };
-}
-
 /**
  * Settings «Ассистенты» (spec #167, ticket #172), online only (S4 exception, like the Goals
  * switch): the address to add as a connector with «Скопировать», then one row per connected
  * Assistant (every client of it together) with its last call. Tapping a row asks, then
- * «Отключить» ends that Assistant's access on all the Member's devices.
+ * «Отключить» ends that Assistant's access on all the Member's devices. Once the Member's
+ * Assistant actions log has a row, «Действия ассистентов ›» opens it (ticket #174).
  */
 export function AssistantsSection() {
   const { t } = useTranslation();
   const lines = useFooterLines();
-  const lastCallText = useLastCall();
+  const lastCallText = useMomentText('assistants.settings.lastCall');
   const { load, retry, update } = useLoad(fetchAssistants);
   const [asking, setAsking] = useState<Assistant>();
   const [disconnecting, setDisconnecting] = useState<Assistant>();
@@ -136,6 +121,9 @@ export function AssistantsSection() {
               }}
             />
           ))}
+          {load.value.hasActions && (
+            <ListRow title={t('assistants.actions.title')} to={ACTIONS_PATH} />
+          )}
         </>
       )}
       <ActionSheet
