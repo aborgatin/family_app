@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { useConnectedAssistant } from '@/features/assistants';
 import { useSession } from '@/features/auth';
-import { SETTINGS_PATH } from '@/features/settings';
+import { SETTINGS_ASSISTANTS_PATH } from '@/features/settings';
 import { GroupedSection, InputRow, Sections, Sheet, TextAreaRow } from '@/shared/ui';
 import { newIdeaId, useIdeas } from './useIdeas';
 
@@ -49,7 +49,7 @@ interface NewIdeaSheetProps {
  * «Новая идея»: «Коротко» (required: «Отправить» waits for it) and «Подробнее» (optional), sent
  * only with «Отправить»; «Отмена» drops what was typed. Its footer tells a Member with an
  * Assistant connection they can add an Idea by voice, and offers one without any to connect one
- * in Settings (#197); offline, neither.
+ * in Settings «Ассистенты» (#197), the link alone on its line; offline, neither.
  */
 function NewIdeaSheet({ id, authorId, onSent, onClose }: NewIdeaSheetProps) {
   const { t } = useTranslation();
@@ -95,8 +95,7 @@ function NewIdeaSheet({ id, authorId, onSent, onClose }: NewIdeaSheetProps) {
             { text: t('ideas.newFooter') },
             assistant != null && { text: t('ideas.byVoice', { assistant }) },
             assistant === null && {
-              text: '',
-              link: { label: t('ideas.connectAssistant'), to: SETTINGS_PATH },
+              link: { label: t('ideas.connectAssistant'), to: SETTINGS_ASSISTANTS_PATH },
             },
           ]}
         >

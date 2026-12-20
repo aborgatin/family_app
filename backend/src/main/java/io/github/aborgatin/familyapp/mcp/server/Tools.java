@@ -2,12 +2,14 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
+import io.github.aborgatin.familyapp.ideas.IdeaStatus;
 import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.transport.WebMvcStatelessServerTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpStatelessServerTransport;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +47,7 @@ class Tools {
           "type",
           "string",
           "enum",
-          List.of("new", "discussing", "in_progress", "done", "declined"));
+          Arrays.stream(IdeaStatus.values()).map(IdeaStatus::wire).toList());
 
   private static final Map<String, Object> UUID_TEXT = Map.of("type", "string", "format", "uuid");
 
@@ -436,7 +438,7 @@ class Tools {
                 "The family's Ideas «Идеи» (suggestions for the app), newest activity first: id,"
                     + " title, author, status (new «Новая», discussing «Обсуждаем», in_progress «В"
                     + " работе», done «Готово», declined «Не будем»), awaitingAnswer (a Question to"
-                    + " the author the author hasn't answered yet), lastActivity (YYYY-MM-DDTHH:mm)"
+                    + " the author the author hasn't answered yet), lastActivity ({date, time})"
                     + " and url. Only Ideas of that status, else every Idea not done or declined.",
                 schema(Map.of("status", IDEA_STATUS))),
             reads::listIdeas),
@@ -447,10 +449,10 @@ class Tools {
                 "get_idea",
                 "Idea",
                 "One Idea: title, details, author, via (the Assistant it was suggested through,"
-                    + " else null), created, status, issueUrl, awaitingAnswer and its whole"
-                    + " Discussion, oldest first: each comment's writer, via, at, text, question (a"
-                    + " Question to the author) and declines (the reason it was declined). Ids are"
-                    + " in list_ideas or the app link /ideas/<id>.",
+                    + " else null), created ({date, time}), status, issueUrl, awaitingAnswer,"
+                    + " lastActivity and its whole Discussion, oldest first: each comment's writer,"
+                    + " via, date, time, text, question (a Question to the author) and declines (the"
+                    + " reason it was declined). Ids are in list_ideas or the app link /ideas/<id>.",
                 schema(Map.of("id", UUID_TEXT), List.of("id"))),
             reads::getIdea),
         tool(

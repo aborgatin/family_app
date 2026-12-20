@@ -82,7 +82,8 @@ web/src/
                         useItemHistory(list), itemKeys (normalizedName, sortableTime, compare:
                         shared by useItems and useItemHistory), dueDates (how a Due date reads
                         and when it is overdue)
-    settings/           SettingsPage (one grouped page), AppearanceSection (theme), SETTINGS_PATH
+    settings/           SettingsPage (one grouped page), AppearanceSection (theme), SETTINGS_PATH,
+                        SETTINGS_ASSISTANTS_PATH (`#assistants`, `assistants.ASSISTANTS_SECTION`)
     members/            MembersSettings: «Взрослые», InvitesSettings, ProfileSection; PasswordPage;
                         useFamilyMembers() (the Members on the local store, by id)
     children/           ChildrenSettings («Дети»), ChildSettingsPage, NewChildSheet, ChildRows, age, useChildren(), useChild(id),
@@ -822,7 +823,9 @@ after logging out the guard shows `/login`). Logout sends the Outbox first; when
 same Member. When `POST /api/auth/logout` can't reach the server either, the device logs out on
 its own (wipe, `/login`) and tells the server later (pending logout, see the auth guard); any
 other failure of it keeps the device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as
-`homePath`, since `home` already imports `settings`. Auto-save and its failure footer are
+`homePath`, since `home` already imports `settings`. A hash names a section to scroll to: a
+`GroupedSection` with that `id` (`/settings#assistants`, «Ассистенты», from «Новая идея»'s
+«Подключить ассистента»), scrolled into view on arriving and on every new link to it. Auto-save and its failure footer are
 the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see
 `design.md`). Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a
 failed delete or load, `form({...})` for a form's field errors and its failure. The edit-mode
@@ -1515,8 +1518,9 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   offline too; «Отмена» drops what was typed. Under that footer (#197), to a Member with an
   Assistant connection, «Или голосом в Claude: «Добавь идею в семейное приложение: …» — она
   появится здесь же.» (the first connection's Assistant: `assistants.useConnectedAssistant()`, on
-  `GET /api/assistants`, online only); to one without, the footer's `link` «Подключить
-  ассистента» to Settings; offline (unknown), neither. Going anywhere, Settings itself too, closes
+  `GET /api/assistants`, online only); to one without, a footer `SectionLink` «Подключить
+  ассистента» to `SETTINGS_ASSISTANTS_PATH` (`/settings#assistants`, Settings scrolled to
+  «Ассистенты»); offline (unknown), neither. Going anywhere, Settings itself too, closes
   the sheet (`useNewIdeaSheet` keeps the location it was opened at).
 - **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title,
   `Page`'s `subtitle` «Анна · вчера», «Анна через Claude · вчера» when an Assistant suggested it

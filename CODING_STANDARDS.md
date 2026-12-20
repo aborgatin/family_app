@@ -190,6 +190,8 @@ term used for something else (a `ChildPage` that isn't the glossary's Child page
 concept with no glossary entry is a finding asking for a GLOSSARY.md update in the same PR.
 _Exception_: for Ideas, `author` and `details` are the canonical terms (GLOSSARY "Idea": an Idea's
 or a comment's author, an Idea's details), not avoid-words: in the `ideas` module, its events as
-`notifications.idea` reads them, and `web/src/features/ideas`; the lint allows `author` in that
+`notifications.idea` reads them, the Ideas tools in `mcp.server` (`IdeaReads`, `IdeaWrites`, their
+`Tools` definitions and `Summaries`; their answers and arguments: `author`, `details`,
+`ask_author`), and `web/src/features/ideas`; the lint allows `author` in that
 folder only (`n1/ideas-say-author`, tested in `web/src/test/lintRules.test.ts`). Anywhere else
 they still are findings.

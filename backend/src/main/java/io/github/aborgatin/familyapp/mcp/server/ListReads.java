@@ -1,7 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.family.Children;
-import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsSwitch;
 import io.github.aborgatin.familyapp.lists.ListContents;
@@ -11,7 +10,6 @@ import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -41,6 +39,7 @@ class ListReads {
   private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
   private final Members members;
+  private final MemberNames memberNames;
   private final Children children;
   private final Lists lists;
   private final AppUrls urls;
@@ -49,12 +48,14 @@ class ListReads {
 
   ListReads(
       Members members,
+      MemberNames memberNames,
       Children children,
       Lists lists,
       AppUrls urls,
       GoalsSwitch goalsSwitch,
       Clock clock) {
     this.members = members;
+    this.memberNames = memberNames;
     this.children = children;
     this.lists = lists;
     this.urls = urls;
@@ -92,7 +93,7 @@ class ListReads {
     if (contents.list().goalId() != null) {
       goalsSwitch.requireOn(memberId);
     }
-    Map<UUID, String> names = memberNames();
+    Map<UUID, String> names = memberNames.all();
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("list", list(contents.list()));
     if (contents.list().kind() != ListKind.SHOPPING) {
@@ -131,7 +132,7 @@ class ListReads {
     LocalDate until = today.plusDays(days);
     boolean goalsOn = goalsSwitch.isOn(memberId);
     Map<UUID, SeenList> seen = seenLists(memberId, goalsOn);
-    Map<UUID, String> names = memberNames();
+    Map<UUID, String> names = memberNames.all();
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("today", today.toString());
     answer.put("until", until.toString());
@@ -162,7 +163,7 @@ class ListReads {
     int limit = arguments.number("limit", 30, 1, 200);
     UUID memberId = members.current().id();
     Map<UUID, SeenList> seen = seenLists(memberId, goalsSwitch.isOn(memberId));
-    Map<UUID, String> names = memberNames();
+    Map<UUID, String> names = memberNames.all();
     return Map.of(
         "items",
         lists.search(memberId, text, kind.orElse(null), includeDone).stream()
@@ -192,14 +193,21 @@ class ListReads {
     return answer;
   }
 
-  Map<String, Object> item(SeenItem item, Map<UUID, String> names) {
+  /** The Item as the read tools give it, Members named as they are now. */
+  Map<String, Object> item(SeenItem item) {
+    return item(item, memberNames.all());
+  }
+
+  private Map<String, Object> item(SeenItem item, Map<UUID, String> names) {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("id", item.id().toString());
     answer.put("name", item.name());
     answer.put("description", item.description());
     answer.put("dueDate", item.dueDate() == null ? null : item.dueDate().toString());
     answer.put("dueTime", item.dueTime() == null ? null : HH_MM.format(item.dueTime()));
-    answer.put("assignee", item.assigneeId() == null ? null : member(item.assigneeId(), names));
+    answer.put(
+        "assignee",
+        item.assigneeId() == null ? null : MemberNames.member(item.assigneeId(), names));
     answer.put("repeat", item.repeat() == null ? null : item.repeat().toLowerCase(Locale.ROOT));
     answer.put("done", item.done() ? done(item, names) : null);
     answer.put("url", urls.item(item.listId(), item.id()));
@@ -211,23 +219,9 @@ class ListReads {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("by", item.doneById() == null ? null : names.get(item.doneById()));
     if (item.doneAt() != null) {
-      LocalDateTime at = LocalDateTime.ofInstant(item.doneAt(), ZoneId.systemDefault());
-      answer.put("date", at.toLocalDate().toString());
-      answer.put("time", HH_MM.format(at));
+      answer.putAll(LocalMoment.of(item.doneAt()));
     }
     return answer;
-  }
-
-  private static Map<String, Object> member(UUID memberId, Map<UUID, String> names) {
-    Map<String, Object> answer = new LinkedHashMap<>();
-    answer.put("id", memberId.toString());
-    answer.put("name", names.get(memberId));
-    return answer;
-  }
-
-  Map<UUID, String> memberNames() {
-    return members.all().stream()
-        .collect(Collectors.toMap(MemberSummary::id, MemberSummary::displayName));
   }
 
   Map<String, Object> list(SeenList list) {

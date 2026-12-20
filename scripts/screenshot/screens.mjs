@@ -3397,6 +3397,20 @@ export default {
         { wait: 300 },
       ],
     },
+    // «Подключить ассистента» from «Новая идея»: Settings scrolled to «Ассистенты», its header
+    // just below the nav bar (#197).
+    {
+      name: "ideas-connect-assistant",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      steps: [
+        { click: SUGGEST },
+        { click: 'role=dialog >> role=link[name="Подключить ассистента"]' },
+        { waitFor: 'role=region[name="Ассистенты"] >> text=Адрес' },
+        { wait: 500 },
+      ],
+    },
     // «Новая идея» to Анна with Claude connected: «Или голосом в Claude: …» (#197). Without a
     // connection (ideas-new) the footer offers «Подключить ассистента».
     {

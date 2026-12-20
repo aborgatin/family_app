@@ -21,6 +21,9 @@ import {
   fetchAssistants,
 } from './assistantsApi';
 
+/** The section's `id`: Settings scrolled to it is `/settings#assistants`. */
+export const ASSISTANTS_SECTION = 'assistants';
+
 /** How long the footer says «Адрес скопирован». */
 const COPIED_MS = 3000;
 
@@ -90,7 +93,11 @@ export function AssistantsSection() {
   const asked = asking === undefined ? undefined : t(ASSISTANT_TEXTS[asking].name);
 
   return (
-    <GroupedSection header={t('assistants.settings.title')} messages={messages}>
+    <GroupedSection
+      id={ASSISTANTS_SECTION}
+      header={t('assistants.settings.title')}
+      messages={messages}
+    >
       {load.status === 'loading' && <LoadingRow />}
       {load.status === 'ready' && (
         <>

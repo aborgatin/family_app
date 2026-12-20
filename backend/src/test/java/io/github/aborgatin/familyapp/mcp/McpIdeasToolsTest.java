@@ -132,7 +132,7 @@ class McpIdeasToolsTest {
     assertThat(JsonPath.<Boolean>read(open, "$.ideas[1].awaitingAnswer")).isFalse();
     assertThat(JsonPath.<String>read(open, "$.ideas[1].author.id")).isEqualTo(borisId);
     assertThat(JsonPath.<String>read(open, "$.ideas[1].url")).endsWith("/ideas/" + recipes);
-    assertThat(JsonPath.<String>read(open, "$.ideas[0].lastActivity"))
+    assertThat(JsonPath.<Map<String, Object>>read(open, "$.ideas[0].lastActivity"))
         .isEqualTo(local(clock.instant()));
 
     assertThat(
@@ -161,7 +161,7 @@ class McpIdeasToolsTest {
     assertThat(JsonPath.<String>read(idea, "$.title")).isEqualTo("Подарки");
     assertThat(JsonPath.<String>read(idea, "$.details")).isEqualTo("Список идей");
     assertThat(JsonPath.<String>read(idea, "$.author.name")).isEqualTo("Анна");
-    assertThat(JsonPath.<String>read(idea, "$.created")).isEqualTo(local(START));
+    assertThat(JsonPath.<Map<String, Object>>read(idea, "$.created")).isEqualTo(local(START));
     assertThat(JsonPath.<String>read(idea, "$.status")).isEqualTo("new");
     assertThat(JsonPath.<Object>read(idea, "$.issueUrl")).isNull();
     assertThat(JsonPath.<Boolean>read(idea, "$.awaitingAnswer")).isFalse();
@@ -173,8 +173,9 @@ class McpIdeasToolsTest {
         .containsExactly(true, false);
     assertThat(JsonPath.<List<Object>>read(idea, "$.discussion[*].via"))
         .containsExactly(null, null);
-    assertThat(JsonPath.<String>read(idea, "$.discussion[1].at"))
-        .isEqualTo(local(START.plus(Duration.ofMinutes(5))));
+    Map<String, Object> answered = local(START.plus(Duration.ofMinutes(5)));
+    assertThat(JsonPath.<String>read(idea, "$.discussion[1].date")).isEqualTo(answered.get("date"));
+    assertThat(JsonPath.<String>read(idea, "$.discussion[1].time")).isEqualTo(answered.get("time"));
     assertThat(summaries(boris)).isEmpty();
   }
 
@@ -387,7 +388,28 @@ class McpIdeasToolsTest {
     }
   }
 
+  @Test
+  void aCommentPushToTheOtherParticipantsSaysThroughTheAssistant() throws Exception {
+    PushDevices.switchNotifications(boris, true);
+    PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
+    UUID gifts = annasIdea("Подарки");
+    SyncRequests.pushApplied(boris, comment(gifts, "Хорошая идея", false, false));
+    McpSyncClient claude = clients.assistantOf(anna);
+
+    call(claude, "comment_idea", Map.of("id", gifts.toString(), "text", "Детям"));
+
+    FakePushGateway.Push sent =
+        gateway.awaitPush(
+            candidate -> candidate.payloadJson().path("text").asText().equals("Детям"));
+    assertThat(sent.endpoint()).isEqualTo(BORIS_PHONE);
+    assertThat(sent.payloadJson().path("event").asText()).isEqualTo("comment");
+    assertThat(sent.payloadJson().path("actorName").asText()).isEqualTo("Анна");
+    assertThat(sent.payloadJson().path("via").asText()).isEqualTo("Claude");
+  }
+
   private static final String ANNA_PHONE = "https://web.push.apple.com/anna-phone";
+
+  private static final String BORIS_PHONE = "https://web.push.apple.com/boris-phone";
 
   private static final Instant START = Instant.parse("2026-12-20T09:30:00Z");
 
@@ -426,11 +448,18 @@ class McpIdeasToolsTest {
             .formatted(idea, text, asksAuthor, declines));
   }
 
-  /** The moment as the tools give it: the installation's local {@code YYYY-MM-DDTHH:mm}. */
-  private static String local(Instant at) {
-    return java.time.LocalDateTime.ofInstant(at, java.time.ZoneId.systemDefault())
-        .truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
-        .toString();
+  /**
+   * The moment as the read tools give it (as {@code get_list}'s Done): the day and the {@code
+   * HH:mm} in the installation's time zone.
+   */
+  private static Map<String, Object> local(Instant at) {
+    java.time.LocalDateTime local =
+        java.time.LocalDateTime.ofInstant(at, java.time.ZoneId.systemDefault());
+    return Map.of(
+        "date",
+        local.toLocalDate().toString(),
+        "time",
+        "%02d:%02d".formatted(local.getHour(), local.getMinute()));
   }
 
   /** The error code of the tool's call, which must be an error. */

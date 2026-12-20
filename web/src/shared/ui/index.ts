@@ -7,7 +7,12 @@ export { EmptyState } from './EmptyState';
 export { StatusScreen } from './StatusScreen';
 export { CenteredPage } from './CenteredPage';
 export { Form } from './Form';
-export { GroupedSection, type SectionHeaderField, type SectionMessage } from './GroupedSection';
+export {
+  GroupedSection,
+  type SectionHeaderField,
+  type SectionLink,
+  type SectionMessage,
+} from './GroupedSection';
 export { InputRow } from './InputRow';
 export { TextAreaRow } from './TextAreaRow';
 export { SegmentedControl } from './SegmentedControl';

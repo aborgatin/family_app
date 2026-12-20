@@ -1203,8 +1203,9 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     `search_items(text, kind?, includeDone?=true, limit?=30)` (`ListReads`, on `lists.Lists`). Kinds
     and Visibility are lower-case codes in and out (`shopping`, `todo`, `wish`; `private`,
     `shared`); dates `YYYY-MM-DD`, times `HH:mm`; an item has `description`, `dueDate`, `dueTime`,
-    `assignee {id, name}`, `repeat`, `done {by, date, time}` (the done moment in the JVM's zone, or
-    `null` while open) and `url`. `list_lists` leaves Goal lists out, as Home does; `get_list` of a
+    `assignee {id, name}`, `repeat`, `done {by, date, time}` (the done moment in the JVM's zone,
+    `LocalMoment`, or `null` while open) and `url`. A Member in a read answer is `{id, name}`
+    (`MemberNames`, shared with the Ideas tools). `list_lists` leaves Goal lists out, as Home does; `get_list` of a
     Shopping list answers `categories [{name, items}]` in its order, the Unnamed category as «Без
     категории», empty ones left out, other Lists `items`; another Member's Private List or Goal list
     is `list.not_found`, the app's own, and the Member's own Goal list is `goals.disabled` while
@@ -1329,9 +1330,12 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
       `family` scope, so on every connection. Snake-case arguments as the spec names them
       (`ask_author`, `issue_url`). An Idea answers `{id, title, details, author {id, name}, via,
       created, status, issueUrl, awaitingAnswer, lastActivity, discussion, url}`, a comment
-      `{writer {id, name}, via, at, text, question, declines}`; statuses are their wire names
-      (`in_progress`), moments the installation's local `YYYY-MM-DDTHH:mm`, `url` `/ideas/<id>`; a
-      removed Member's name is `null` (`Members.all`). An unknown or deleted Idea is
+      `{writer {id, name}, via, date, time, text, question, declines}`; statuses are their wire
+      names (`in_progress`, the schema's `enum` from `IdeaStatus`), moments `{date, time}`
+      (`created`, `lastActivity`; flat on a comment) in the JVM's zone as `get_list`'s Done
+      (`LocalMoment`), `url` `/ideas/<id>`; a removed Member's name is `null` (`MemberNames`). The
+      writes read the Idea as `Ideas.IdeaView` (`IdeaReads.view`) and build the answer map only to
+      return it. An unknown or deleted Idea is
       `idea.not_found` (404, `params.id`, an MCP-only code with its message in `ToolErrors`).
       - `list_ideas(status?)` (read): `ideas [{id, title, author, status, awaitingAnswer,
         lastActivity, url}]` of that status, else every one not `done` or `declined`, newest

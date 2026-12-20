@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.ideas.IdeaStatus;
+import io.github.aborgatin.familyapp.ideas.Ideas.IdeaView;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.sync.Write;
 import java.util.ArrayList;
@@ -49,14 +50,10 @@ class IdeaWrites {
       fields.put("details", details);
     }
     writes.push(memberId, List.of(Write.upsert("idea", id, fields)));
-    Map<String, Object> idea = reads.idea(id);
+    IdeaView idea = reads.view(id);
     writes.log(
-        memberId,
-        "add_idea",
-        Summaries.ideaAdded((String) idea.get("title")),
-        Target.idea(id),
-        urls.idea(id));
-    return idea;
+        memberId, "add_idea", Summaries.ideaAdded(idea.title()), Target.idea(id), urls.idea(id));
+    return reads.answer(idea);
   }
 
   /**
@@ -70,7 +67,7 @@ class IdeaWrites {
     String text = arguments.requiredString("text");
     boolean asksAuthor = arguments.flag("ask_author", false);
     UUID memberId = writes.lockedMember();
-    String title = (String) reads.idea(id).get("title");
+    String title = reads.view(id).title();
     writes.push(
         memberId,
         List.of(
@@ -108,9 +105,9 @@ class IdeaWrites {
       throw ToolArguments.failed("reason", FieldErrors.VALUE_INVALID, Map.of());
     }
     UUID memberId = writes.lockedMember();
-    Map<String, Object> idea = reads.idea(id);
-    boolean moves = status != null && !status.wire().equals(idea.get("status"));
-    boolean links = issueUrl != null && !issueUrl.equals(idea.get("issueUrl"));
+    IdeaView idea = reads.view(id);
+    boolean moves = status != null && status != idea.status();
+    boolean links = issueUrl != null && !issueUrl.equals(idea.issueUrl());
     Map<String, Object> fields = new LinkedHashMap<>();
     if (moves && status != IdeaStatus.DECLINED) {
       fields.put("status", status.wire());
@@ -136,13 +133,13 @@ class IdeaWrites {
                   true)));
     }
     if (toWrite.isEmpty()) {
-      return idea;
+      return reads.answer(idea);
     }
     writes.push(memberId, toWrite);
     writes.log(
         memberId,
         "set_idea_status",
-        Summaries.ideaStatusSet((String) idea.get("title"), moves ? status : null, links),
+        Summaries.ideaStatusSet(idea.title(), moves ? status : null, links),
         Target.idea(id),
         urls.idea(id));
     return reads.idea(id);

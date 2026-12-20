@@ -70,6 +70,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
 
@@ -160,14 +161,19 @@ describe('«Новая идея» and Assistants', () => {
     expect(within(sheet).queryByRole('link', { name: 'Подключить ассистента' })).toBeNull();
   });
 
-  it('offers a Member without one to connect an Assistant in Settings', async () => {
+  it('offers a Member without one to connect an Assistant in Settings «Ассистенты»', async () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     const user = userEvent.setup();
     const app = renderApp('/ideas');
 
     const sheet = await openSheet(user);
     await user.click(await within(sheet).findByRole('link', { name: 'Подключить ассистента' }));
 
-    expect(app.location()).toBe('/settings');
+    expect(app.location()).toBe('/settings#assistants');
+    const assistants = await screen.findByRole('region', { name: 'Ассистенты' });
+    await waitFor(() => {
+      expect(scrolled.mock.contexts).toContain(assistants);
+    });
     expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Или голосом/)).not.toBeInTheDocument();
   });
@@ -184,7 +190,7 @@ describe('«Новая идея» and Assistants', () => {
 
     await user.click(await within(sheet).findByRole('link', { name: 'Подключить ассистента' }));
 
-    expect(app.location()).toBe('/settings');
+    expect(app.location()).toBe('/settings#assistants');
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();
     });

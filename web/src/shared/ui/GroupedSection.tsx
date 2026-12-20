@@ -23,11 +23,14 @@ export interface SectionMessage {
   announce?: boolean;
   /** A small text button after the text, e.g. «Повторить». */
   action?: { label: string; onClick: () => void };
-  /**
-   * A small text link after the text, to another screen, e.g. «Подключить ассистента»; with an
-   * empty `text`, the line is the link alone.
-   */
-  link?: { label: string; to: string };
+}
+
+/**
+ * A footer line that is a small text link alone, to another screen, e.g. «Подключить ассистента»:
+ * its text lines up with the lines above.
+ */
+export interface SectionLink {
+  link: { label: string; to: string };
 }
 
 /** A header being typed: the title of a group that is being created (e.g. a new Category). */
@@ -43,6 +46,11 @@ export interface SectionHeaderField {
 }
 
 interface GroupedSectionProps {
+  /**
+   * The section's `id`, for a link to it (`/settings#assistants`): scrolled to, it stops below
+   * the nav bar.
+   */
+  id?: string;
   /** Already translated; shown in small capitals above the group, and names it (a region). */
   header?: string;
   /**
@@ -56,7 +64,7 @@ interface GroupedSectionProps {
    */
   label?: string;
   /** The footer's lines, top to bottom; `false` and `undefined` entries are skipped. */
-  messages?: readonly (SectionMessage | false | undefined)[];
+  messages?: readonly (SectionMessage | SectionLink | false | undefined)[];
   /**
    * Makes the rows an edit-mode list (`EditableRow`s): «Изменить» / «Готово» in the header turns
    * edit mode on and off. An untitled group (`label`) shows the button alone, where a header would
@@ -123,6 +131,7 @@ function isAbout(message: SectionMessage, row: string) {
  * two-column grid, so inline labels line up and the values start at the same edge.
  */
 export function GroupedSection({
+  id: anchor,
   header,
   headerField,
   label,
@@ -139,17 +148,20 @@ export function GroupedSection({
   const lines = messages
     .filter((message) => message !== false && message !== undefined)
     .map((message, index) => ({ ...message, id: `${id}-${String(index)}` }));
+  const texts = lines.filter((line) => 'text' in line);
 
   const rows: SectionRows = {
     describedBy: (row) => {
-      const ids = lines.filter((line) => isAbout(line, row)).map((line) => line.id);
+      const ids = texts.filter((line) => isAbout(line, row)).map((line) => line.id);
       return ids.length === 0 ? undefined : ids.join(' ');
     },
-    invalid: (row) => lines.some((line) => isAbout(line, row) && line.tone === 'error'),
+    invalid: (row) => texts.some((line) => isAbout(line, row) && line.tone === 'error'),
   };
 
   return (
     <section
+      id={anchor}
+      className={anchor === undefined ? undefined : 'scroll-mt-bar'}
       aria-labelledby={header === undefined ? undefined : headerId}
       aria-label={header === undefined ? (headerField?.label ?? label) : undefined}
     >
@@ -212,40 +224,35 @@ export function GroupedSection({
       {below !== undefined && <div className="pt-2">{below}</div>}
       {lines.length > 0 && (
         <div className="flex flex-col gap-1 px-4 pt-1.5 text-footnote">
-          {lines.map((line) => (
-            <p
-              key={line.id}
-              className={line.tone === 'error' ? 'text-destructive' : 'text-secondary-label'}
-            >
-              <span id={line.id} role={lineRole(line)}>
-                {line.text}
-              </span>
-              {line.action !== undefined && (
-                <>
-                  {' '}
-                  <Button size="small" onClick={line.action.onClick}>
-                    {line.action.label}
-                  </Button>
-                </>
-              )}
-              {line.link !== undefined &&
-                (line.text === '' ? (
-                  // Alone on its line: its text, not its padding, lines up with the lines above.
-                  <span className="-ml-1">
-                    <Link size="small" to={line.link.to}>
-                      {line.link.label}
-                    </Link>
-                  </span>
-                ) : (
+          {lines.map((line) =>
+            'link' in line ? (
+              <p key={line.id}>
+                {/* Alone on its line: its text, not its padding, lines up with the lines above. */}
+                <span className="-ml-1">
+                  <Link size="small" to={line.link.to}>
+                    {line.link.label}
+                  </Link>
+                </span>
+              </p>
+            ) : (
+              <p
+                key={line.id}
+                className={line.tone === 'error' ? 'text-destructive' : 'text-secondary-label'}
+              >
+                <span id={line.id} role={lineRole(line)}>
+                  {line.text}
+                </span>
+                {line.action !== undefined && (
                   <>
                     {' '}
-                    <Link size="small" to={line.link.to}>
-                      {line.link.label}
-                    </Link>
+                    <Button size="small" onClick={line.action.onClick}>
+                      {line.action.label}
+                    </Button>
                   </>
-                ))}
-            </p>
-          ))}
+                )}
+              </p>
+            ),
+          )}
         </div>
       )}
     </section>

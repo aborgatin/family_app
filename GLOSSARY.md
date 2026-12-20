@@ -279,11 +279,15 @@ _Avoid_: Batch (that is a Notification's), bulk upload, migration
 
 **Idea** — «Идея»:
 A Member's suggestion for the app itself (a wish or something broken), with a short title, optional details («Подробнее») and its Discussion; seen by all Members. Its **author** is the Member who suggested it; only the author changes its title and details or deletes it, and only while it is New. A comment's author is the Member who wrote it. For Ideas, author and details are the terms, not an Item's Creator and Description.
-_Avoid_: Feedback, request, ticket, issue, suggestion
+_Avoid_: Feedback, request, ticket, issue (the issue an Idea's Issue link points to is a spec written from it, not the Idea), suggestion
 
 **Idea status** — «Новая» / «Обсуждаем» / «В работе» / «Готово» / «Не будем»:
 Where an Idea stands: new, being discussed, being built, shipped, or declined. Any Member changes it; the reason an Idea is declined is said in its Discussion.
 _Avoid_: State, stage, resolution
+
+**Issue link** — «Issue #N» («Issue» when the link has no number):
+The link from an Idea to the spec written from it, which says what will be built. Any Member sets or changes it; it changes nothing about the Idea itself, its status and Discussion stay the Idea's own.
+_Avoid_: Ticket, spec link, task, the issue (as a name for the Idea)
 
 **Discussion** — «Обсуждение»:
 The thread of comments under one Idea, written by Members and by Assistants as their Member; comments are only ever added.

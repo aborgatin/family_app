@@ -291,9 +291,11 @@ Show a row's error instead of its hint, not under it. Messages come from the err
 row's error an `alert` too (a save that failed after the field was left), and a hint a
 `role="status"` (a result to report, e.g. «Пароль изменён» under «Ваш профиль» after the password
 screen, «Ссылка скопирована» for a few seconds); `action` adds a small
-text `Button` after the line («Повторить»), `link` a small `Link` to another screen; a line whose
-`text` is empty is the link alone, its text lined up with the lines above («Подключить
-ассистента» under «Новая идея»). A `header` also names the section (a region).
+text `Button` after the line («Повторить»). A line can also be a `SectionLink` (`{link: {label,
+to}}`, no text): a small `Link` to another screen alone on its line, its text lined up with the
+lines above («Подключить ассистента» under «Новая идея»). A `header` also names the section (a
+region). `id` lets a link scroll to the section (`/settings#assistants`): it stops below the nav
+bar (`scroll-mt-bar`).
 `below` puts something under the cell and above the footer, not on the cell (the `Composer` under
 an Idea's Discussion); with no rows the header is followed by it directly.
 
