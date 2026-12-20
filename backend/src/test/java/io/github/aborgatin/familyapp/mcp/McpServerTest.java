@@ -116,11 +116,14 @@ class McpServerTest {
   @Test
   void toolsAreListedByTheTokensScopes() throws Exception {
     client = connected(connect(Attempt.of(registerClaude(), CLAUDE_AI)).accessToken());
+
     assertThat(client.listTools().tools())
         .extracting(McpSchema.Tool::name)
         .containsExactly("whoami");
-    client.closeGracefully();
+  }
 
+  @Test
+  void aTokenWithoutFamilyIs403AskingForIt() throws Exception {
     Attempt withoutFamily =
         new Attempt(
             registerClaude(),
@@ -134,12 +137,15 @@ class McpServerTest {
                 Assistants.redirect(Assistants.consent(anna, consentUrl, "offline_access")))
             .get("code")
             .get(0);
-    client = connected(Assistants.exchange(mvc, withoutFamily, code).accessToken());
 
-    assertThat(client.listTools().tools()).isEmpty();
-    McpSchema.CallToolResult refused =
-        client.callTool(new McpSchema.CallToolRequest("whoami", Map.of()));
-    assertThat(refused.isError()).isTrue();
+    mcpPost(Assistants.exchange(mvc, withoutFamily, code).accessToken())
+        .andExpect(status().isForbidden())
+        .andExpect(
+            header()
+                .string(
+                    "WWW-Authenticate",
+                    "Bearer error=\"insufficient_scope\", scope=\"family\", resource_metadata="
+                        + "\"https://localhost/.well-known/oauth-protected-resource\""));
   }
 
   @Test

@@ -923,7 +923,10 @@ public API; nothing depends on it.
     generator and a client authentication for public clients (Spring issues none to a client
     without a secret, and every Assistant is one); the metadata's `scopes_supported` (`family`,
     `offline_access`), `registration_endpoint`, `none` among the token endpoint's methods, and only
-    the code and refresh grants. The consent page is the web app's `/oauth/consent`.
+    the code and refresh grants. The consent page is the web app's `/oauth/consent`. Authorize
+    accepts a client's registered loopback redirect on any port, same scheme, host and path (RFC
+    8252 §7.3: Claude Code and Codex listen on a new port each run; Spring itself does this only
+    for `127.0.0.1` and refuses `localhost`); every other redirect must match exactly.
   - `Audience` (RFC 8707): an access token's audience is the `resource` of the token request, else
     of the authorization request, else the app's own `<issuer>/mcp`.
   - `AssistantClients`: registered clients (`oauth2_registered_client`) with their Assistant
@@ -954,16 +957,21 @@ public API; nothing depends on it.
     transaction, deletes the Member's authorizations and consents, so the reset and the revocation
     commit together. Logout revokes nothing.
 - `mcp.server`, the MCP server (Spring AI 1.1.8's stateless WebMVC server, MCP Java SDK 0.18.3):
-  - `Tools`: the tools as `SyncToolSpecification` beans, each result JSON text; an error is a
-    result with `isError` and `{code, params}`. `whoami` (`Whoami`): the Member's name, `today`
+  - `Tools`: the tools as `SyncToolSpecification` beans, each result JSON text; an error
+    (`ToolErrors`) is a result with `isError` and `{code, params, message}`: the app's code and
+    params and a short Russian `message` for the Member. The messages are `ToolErrors.MESSAGES`, the
+    MCP side's own table (the web app's are in `web/`); a tool that can answer a new code adds its
+    message there, and a code without one gets a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
     (the installation's day, `TZ`), the adults and Children by name, `goalsEnabled` and
     `medicalPermissions` (empty until the Medical scopes).
   - `ScopedTransport`, `ToolScopes`: `tools/list` and `tools/call` by the token's scopes (`whoami`
-    needs `family`). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
+    needs `family`; every registered tool must have its scope in `ToolScopes`, or the context fails
+    to start). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
     per-request filter (ADR-0012), so the server's request handler is wrapped on the transport (a
     `@Primary` `McpStatelessServerTransport` around Spring AI's `WebMvcStatelessServerTransport`):
     `tools/list` leaves out what the token can't use, and a call to such a tool answers
-    `mcp.scope_required` (`params.scope`) without running it. A tool reads its Member with
+    `medical.scope_required` (`params.scope`; the `/mcp` chain already requires `family`, so the
+    missing scope is a Medical one) without running it. A tool reads its Member with
     `Members.current()`: the stateless server runs tools on the request's thread.
 
 ### `command`
@@ -1143,8 +1151,10 @@ the API chain.
   or a Password reset takes effect at once); it must be active, have this resource
   (`<issuer>/mcp`) in its audience, and its Member must still be there. Any failure, a missing
   token included, is `401` with `WWW-Authenticate: Bearer
-  resource_metadata="<issuer>/.well-known/oauth-protected-resource"`, never a redirect. The
-  principal's name is the Member id, its authorities `SCOPE_<scope>`.
+  resource_metadata="<issuer>/.well-known/oauth-protected-resource"`, never a redirect. A valid
+  token without `family` is `403` with `WWW-Authenticate: Bearer error="insufficient_scope",
+  scope="family", resource_metadata="…"` (the MCP spec's scope challenge). The principal's name is
+  the Member id, its authorities `SCOPE_<scope>`.
 
 `family.auth.SecurityConfig` holds the API chain (no matcher, no `@Order`, so it runs last):
 

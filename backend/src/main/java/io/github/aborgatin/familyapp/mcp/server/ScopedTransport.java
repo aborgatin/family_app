@@ -53,7 +53,8 @@ final class ScopedTransport implements McpStatelessServerTransport {
               new McpSchema.JSONRPCResponse(
                   McpSchema.JSONRPC_VERSION,
                   request.id(),
-                  Tools.error("mcp.scope_required", Map.of("scope", missing.get())),
+                  ToolErrors.result(
+                      ToolErrors.MEDICAL_SCOPE_REQUIRED, Map.of("scope", missing.get())),
                   null));
         }
       }

@@ -27,11 +27,14 @@ import org.springframework.security.oauth2.server.resource.introspection.OAuth2I
 import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 
 /**
  * The {@code /mcp} chain (spec #167 "The MCP chain"): a resource server taking bearer tokens only,
  * with no session and no CSRF. Every failure is {@code 401} with {@code WWW-Authenticate: Bearer
- * resource_metadata="…"}, which is how an Assistant finds where to sign in, never a redirect.
+ * resource_metadata="…"}, which is how an Assistant finds where to sign in, never a redirect. A
+ * token without {@code family} is {@code 403 insufficient_scope} naming it (the MCP spec's scope
+ * challenge), so every tool call reaching the server has {@code family}.
  *
  * <p>A token is checked against the authorizations table on every request, so a disconnect or a
  * Password reset takes effect at once. It must be active, issued for this resource (its audience),
@@ -60,16 +63,34 @@ class McpSecurityConfig {
                   + ProtectedResourceMetadataController.PATH
                   + "\"");
         };
+    AccessDeniedHandler withoutFamily =
+        (request, response, exception) -> {
+          response.setStatus(HttpStatus.FORBIDDEN.value());
+          response.setHeader(
+              HttpHeaders.WWW_AUTHENTICATE,
+              "Bearer error=\"insufficient_scope\", scope=\""
+                  + Scopes.FAMILY
+                  + "\", resource_metadata=\""
+                  + issuer.url()
+                  + ProtectedResourceMetadataController.PATH
+                  + "\"");
+        };
     http.securityMatcher(AssistantsIssuer.MCP_PATH, AssistantsIssuer.MCP_PATH + "/**")
-        .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+        .authorizeHttpRequests(
+            requests -> requests.anyRequest().hasAuthority("SCOPE_" + Scopes.FAMILY))
         .oauth2ResourceServer(
             resourceServer ->
                 resourceServer
                     .authenticationEntryPoint(unauthorized)
+                    .accessDeniedHandler(withoutFamily)
                     .opaqueToken(
                         opaque ->
                             opaque.introspector(introspector(issuer, authorizations, members))))
-        .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(unauthorized))
+        .exceptionHandling(
+            exceptions ->
+                exceptions
+                    .authenticationEntryPoint(unauthorized)
+                    .accessDeniedHandler(withoutFamily))
         .sessionManagement(
             sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .csrf(AbstractHttpConfigurer::disable)

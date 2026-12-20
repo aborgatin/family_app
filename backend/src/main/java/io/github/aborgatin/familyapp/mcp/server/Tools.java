@@ -7,10 +7,8 @@ import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecifi
 import io.modelcontextprotocol.server.transport.WebMvcStatelessServerTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpStatelessServerTransport;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -20,8 +18,7 @@ import org.springframework.context.annotation.Primary;
 /**
  * The MCP server's tools (spec #167 "Tools") and its scoped transport. Spring AI builds the
  * stateless server from these beans and the properties under {@code spring.ai.mcp.server} (the
- * name, the server instructions). Results and errors are JSON text; an error carries the app's code
- * and params.
+ * name, the server instructions). Results are JSON text; errors are {@link ToolErrors}.
  */
 @ConditionalOnWebApplication
 @Configuration(proxyBeanMethods = false)
@@ -58,6 +55,7 @@ class Tools {
   }
 
   private static SyncToolSpecification tool(McpSchema.Tool tool, Supplier<Object> answer) {
+    ToolScopes.checked(tool.name());
     return SyncToolSpecification.builder()
         .tool(tool)
         .callHandler((context, request) -> result(answer))
@@ -70,22 +68,7 @@ class Tools {
           .addTextContent(json.writeValueAsString(answer.get()))
           .build();
     } catch (ApiException e) {
-      return error(e.error().code(), e.error().params());
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  /** A tool error the Assistant reads: the app's code and params. */
-  static McpSchema.CallToolResult error(String code, Map<String, ?> params) {
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("code", code);
-    body.put("params", Optional.ofNullable(params).orElse(Map.of()));
-    try {
-      return McpSchema.CallToolResult.builder()
-          .addTextContent(json.writeValueAsString(body))
-          .isError(true)
-          .build();
+      return ToolErrors.result(e.error().code(), e.error().params());
     } catch (JsonProcessingException e) {
       throw new IllegalStateException(e);
     }

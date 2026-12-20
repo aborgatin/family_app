@@ -8,7 +8,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 /**
  * Which scope each tool needs (spec #167 "Transport": {@code tools/list} depends on the token's
  * scopes). Read on the request's thread, where the {@code /mcp} chain put the token's scopes as
- * {@code SCOPE_<scope>} authorities; a tool missing here is never shown.
+ * {@code SCOPE_<scope>} authorities. The {@code /mcp} chain already requires {@code family}, so a
+ * refusal here is for a Medical scope.
  */
 final class ToolScopes {
 
@@ -18,11 +19,14 @@ final class ToolScopes {
 
   private ToolScopes() {}
 
-  /** The scope the caller's token lacks for this tool, or empty when it may use it. */
+  /**
+   * The scope the caller's token lacks for this tool; empty when it has it, or when no such tool is
+   * registered (the server answers that one itself).
+   */
   static Optional<String> missingFor(String tool) {
     String scope = REQUIRED.get(tool);
     if (scope == null) {
-      return Optional.of("unknown");
+      return Optional.empty();
     }
     Authentication caller = SecurityContextHolder.getContext().getAuthentication();
     boolean granted =
@@ -33,6 +37,14 @@ final class ToolScopes {
   }
 
   static boolean visible(String tool) {
-    return missingFor(tool).isEmpty();
+    return REQUIRED.containsKey(tool) && missingFor(tool).isEmpty();
+  }
+
+  /** Fails at startup for a registered tool without its scope here, so none is callable by all. */
+  static String checked(String tool) {
+    if (!REQUIRED.containsKey(tool)) {
+      throw new IllegalStateException("no scope for the MCP tool " + tool);
+    }
+    return tool;
   }
 }

@@ -53,6 +53,6 @@ Spring AI nor the SDK offers a hook between the request and that list. The SDK's
 arrives in 2.2, which needs Spring AI 2 and Boot 4. So the app wraps the server's request handler
 on its transport (`mcp.server.ScopedTransport`, a `@Primary` `McpStatelessServerTransport` around
 Spring AI's): `tools/list` leaves out the tools the token's scopes don't allow, and `tools/call`
-of such a tool answers `mcp.scope_required` without running it. It reads the token from Spring
+of such a tool answers `medical.scope_required` without running it. It reads the token from Spring
 Security's context, which works because the stateless WebMVC transport runs the handler on the
 request's thread. On the move to Boot 4, replace it with the SDK's own filter.

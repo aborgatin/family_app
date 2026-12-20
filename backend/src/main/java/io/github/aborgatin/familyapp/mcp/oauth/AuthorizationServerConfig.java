@@ -192,9 +192,9 @@ class AuthorizationServerConfig {
   }
 
   /**
-   * A registered loopback redirect matches on any port. Spring does this only for {@code
-   * 127.0.0.1} and refuses {@code localhost}, which Claude Code uses; any other redirect still has to
-   * match exactly.
+   * A registered loopback redirect matches on any port. Spring does this only for {@code 127.0.0.1}
+   * and refuses {@code localhost}, which Claude Code uses; any other redirect still has to match
+   * exactly.
    */
   private static void acceptLoopbackOnAnyPort(List<AuthenticationProvider> providers) {
     Consumer<OAuth2AuthorizationCodeRequestAuthenticationContext> redirect =
