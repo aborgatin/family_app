@@ -17,8 +17,13 @@ interface RadarWheelProps {
   latest: readonly (number | null)[];
   /** The month before's value per spoke, drawn dashed under it. */
   previous?: readonly (number | null)[];
-  /** Already translated; a line under the wheel (the months shown, «ноябрь · октябрь»). */
-  caption: string;
+  /**
+   * Already translated; the months shown, under the wheel, each beside a sample of its line (the
+   * legend): `latest` solid, `previous` dashed.
+   */
+  legend?: { latest: string; previous?: string };
+  /** Already translated; the line under the wheel without a `legend` («Оценок пока нет»). */
+  caption?: string;
 }
 
 /**
@@ -26,9 +31,9 @@ interface RadarWheelProps {
  * solid filled polygon over the month before a dashed one. A spoke without a value breaks its
  * month's polygon: its neighbours are not joined across it (`wheelLines`). SVG in theme colours,
  * so it follows light and dark. A row of a `GroupedSection`, the whole cell wide, with the
- * `caption` under the wheel; without spokes only the caption.
+ * `legend` (or the `caption`) under the wheel; without spokes only that.
  */
-export function RadarWheel({ label, spokes, latest, previous, caption }: RadarWheelProps) {
+export function RadarWheel({ label, spokes, latest, previous, legend, caption }: RadarWheelProps) {
   const count = spokes.length;
   const at = (index: number, value: number) => spokePoint(index, count, value, RADIUS);
   return (
@@ -73,9 +78,37 @@ export function RadarWheel({ label, spokes, latest, previous, caption }: RadarWh
           ))}
         </svg>
       )}
-      <p className="text-subhead text-secondary-label">{caption}</p>
+      {legend !== undefined ? (
+        <p className="flex flex-wrap justify-center gap-x-4 text-subhead text-secondary-label">
+          <LegendItem name={legend.latest} />
+          {legend.previous !== undefined && <LegendItem name={legend.previous} dashed />}
+        </p>
+      ) : (
+        caption !== undefined && <p className="text-subhead text-secondary-label">{caption}</p>
+      )}
     </div>
   );
+}
+
+/** A month's name beside a short sample of its line: solid, or `dashed`. */
+function LegendItem({ name, dashed = false }: { name: string; dashed?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <svg aria-hidden="true" width={18} height={6} viewBox="0 0 18 6">
+        <line x1={1} y1={3} x2={17} y2={3} {...lineLook(dashed)} strokeLinecap="round" />
+      </svg>
+      {name}
+    </span>
+  );
+}
+
+/** A month's line: the latest a 2px `accent` line, the month before a dashed `secondary-label` one. */
+function lineLook(dashed: boolean) {
+  return {
+    className: dashed ? 'stroke-secondary-label' : 'stroke-accent',
+    strokeWidth: dashed ? 1.5 : 2,
+    strokeDasharray: dashed ? '5 4' : undefined,
+  };
 }
 
 function Month({
@@ -87,7 +120,7 @@ function Month({
   at: (index: number, value: number) => WheelPoint;
   dashed?: boolean;
 }) {
-  const stroke = dashed ? 'stroke-secondary-label' : 'stroke-accent';
+  const look = lineLook(dashed);
   const fill = dashed ? 'fill-none' : 'fill-accent';
   return wheelLines(values).map(({ spokes, closed }) => {
     const corners = spokes.map((index) => at(index, values[index] ?? 0));
@@ -100,7 +133,7 @@ function Month({
           cx={only.x}
           cy={only.y}
           r={3}
-          className={`${stroke} ${dashed ? 'fill-none' : 'fill-accent'}`}
+          className={`${look.className} ${fill}`}
           strokeWidth={1.5}
         />
       );
@@ -110,10 +143,9 @@ function Month({
       <Shape
         key={key}
         points={points(corners)}
-        className={`${stroke} ${closed ? fill : 'fill-none'}`}
+        {...look}
+        className={`${look.className} ${closed ? fill : 'fill-none'}`}
         fillOpacity={closed && !dashed ? 0.15 : undefined}
-        strokeWidth={dashed ? 1.5 : 2}
-        strokeDasharray={dashed ? '5 4' : undefined}
         strokeLinejoin="round"
         strokeLinecap="round"
       />

@@ -9,8 +9,8 @@ import { useLifeAreas } from './useLifeAreas';
 
 /**
  * The hub's wheel card «Колесо сфер»: the Life areas' radar of the latest rated month (solid) over
- * the month before it (dashed), the months named under it («ноябрь · октябрь»), and «Итоги месяца»,
- * which opens the Monthly review of the month by default (`defaultReviewMonth`).
+ * the month before it (dashed), the months named under it beside a sample of their lines (the
+ * legend), and «Итоги месяца», which opens the Monthly review of the month by default (`defaultReviewMonth`).
  */
 export function WheelSection() {
   const { t } = useTranslation();
@@ -29,12 +29,8 @@ export function WheelSection() {
   const rated = new Set(ratings.value.map((rating) => rating.month));
   const latest = [...rated].sort().at(-1);
   const before = latest === undefined ? undefined : previousMonth(latest);
-  const caption =
-    latest === undefined
-      ? t('goals.wheel.none')
-      : before !== undefined && rated.has(before)
-        ? t('goals.wheel.months', { latest: monthName(latest), previous: monthName(before) })
-        : monthName(latest);
+  // The month before is drawn only when it has a rating.
+  const previous = before !== undefined && rated.has(before) ? before : undefined;
   const valuesIn = (month: string | undefined) =>
     areas.value.map((area) => (month === undefined ? null : valueOf(ratings.value, area, month)));
 
@@ -44,8 +40,15 @@ export function WheelSection() {
         label={t('goals.wheel.title')}
         spokes={areas.value.map((area) => area.name)}
         latest={valuesIn(latest)}
-        {...(before !== undefined && rated.has(before) && { previous: valuesIn(before) })}
-        caption={caption}
+        {...(previous !== undefined && { previous: valuesIn(previous) })}
+        {...(latest === undefined
+          ? { caption: t('goals.wheel.none') }
+          : {
+              legend: {
+                latest: monthName(latest),
+                ...(previous !== undefined && { previous: monthName(previous) }),
+              },
+            })}
       />
       <ListRow
         accent

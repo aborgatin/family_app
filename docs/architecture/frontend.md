@@ -282,6 +282,9 @@ code that touches IndexedDB or the sync API:
   cold start" above).
   `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table added later
   is wiped without changes there.
+- `nameBasedId.ts`: `nameBasedId(namespace, name)`, the UUID v5 of `name` in a namespace UUID
+  (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
+  device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5`).
 - `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`. `AuthGuard`
   first calls `claimLocalStore(memberId)` (keeps the store when it is that Member's or nobody's,
   wipes it when it is another Member's), shows «Загрузка…» until it is done, then starts the
@@ -1132,8 +1135,10 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   Добавить» opens `NewLifeAreaSheet` «Новая сфера» («Название» required, «Подсказка»), adding it
   last. With none: «Сфер пока нет». No limit on their number.
 - **Area ratings** `useAreaRatings()` → `{load, rate}` over `area_rating` (#156): `rate(area,
-  month, value)` creates the month's rating (`lifeAreaId`, `month`, `value`, a new id), changes
-  only the `value` of the one there, or deletes it for `null` («—»). `valueOf(ratings, area,
+  month, value)` upserts the month's rating with the id every device gives it (the UUID v5 of
+  the month in the Life area's id, `nameBasedId`; sync.md "Client UUIDs"): `lifeAreaId`, `month`
+  and `value` when new or restored after «—», only the `value` of the one there; `null` («—»)
+  deletes it. `valueOf(ratings, area,
   month)` reads one. Months are `YYYY-MM` strings (`@/shared/dates`: `isMonth`, `monthOf`,
   `previousMonth`, `monthName` «ноябрь», `monthAndYear` «ноябрь 2026»; `reviewMonth.ts`:
   `isRatable` (the current or the previous month by the device's date) and
@@ -1141,8 +1146,9 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   otherwise the current month; unit-tested).
 - **Wheel card** `WheelSection` on the hub: a `GroupedSection` «Колесо сфер» with the
   `RadarWheel` of the Life areas in order, the latest month with any rating solid over the month
-  before it dashed (only when it has ratings), its `caption` the months («декабрь · ноябрь», or
-  one month, or «Оценок пока нет»), and the accent row «Итоги месяца», which opens
+  before it dashed (only when it has ratings), its `legend` the months beside samples of their
+  lines («декабрь» solid, «ноябрь» dashed, or one month; with none the `caption` «Оценок пока
+  нет»), and the accent row «Итоги месяца», which opens
   `reviewPath(defaultReviewMonth(new Date(), ratedMonths))`.
 - **Monthly review** `MonthlyReviewPage` (`/goals/reviews/:month`, `GOALS_REVIEW_PATH`,
   `reviewPath(month)`, back «Цели и сферы»): titled «Итоги: ноябрь 2026», with «Оценки», a
@@ -1155,7 +1161,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the
   store upgrade from version 11; the device date fixed), `features/goals/reviewMonth.test.ts` and
   `shared/ui/wheelGeometry.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
-  areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(n, area, month, value)`,
+  areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
   `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
 
 ## PWA

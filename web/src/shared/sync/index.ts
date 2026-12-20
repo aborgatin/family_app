@@ -13,5 +13,6 @@ export {
   deleteRow,
   type LocalLoad,
 } from './rows';
+export { nameBasedId } from './nameBasedId';
 export { useSaveRejection } from './saveRejection';
 export type { Row, SyncedTable } from './localStore';

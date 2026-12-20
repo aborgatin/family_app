@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.UUID;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
@@ -46,16 +47,18 @@ class AreaRating implements SyncedRecord {
 
   protected AreaRating() {}
 
-  AreaRating(UUID id, Owner owner, UUID lifeAreaId, String month, int value) {
+  AreaRating(UUID id, Owner owner, UUID lifeAreaId, YearMonth month, int value) {
     this.id = id;
     this.memberId = owner.memberId();
     this.lifeAreaId = lifeAreaId;
-    this.month = month;
+    this.month = month.toString();
     this.value = value;
   }
 
+  /** Sets the value, restoring the rating if it was taken back. */
   void rate(int value) {
     this.value = value;
+    this.deleted = false;
   }
 
   void markDeleted() {
@@ -75,8 +78,8 @@ class AreaRating implements SyncedRecord {
     return lifeAreaId;
   }
 
-  String month() {
-    return month;
+  YearMonth month() {
+    return YearMonth.parse(month);
   }
 
   int value() {

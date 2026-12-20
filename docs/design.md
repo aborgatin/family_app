@@ -739,9 +739,10 @@ cards sit on the page `background`.
 ### RadarWheel
 
 The wheel of Life areas (spec #151, #156): a row of a `GroupedSection` the whole cell wide, an
-SVG `img` named by its `label` («Колесо сфер») up to 448px wide, with its `caption` under it
-(`subhead`, `secondary-label`; the months shown, «ноябрь · октябрь»); without spokes only the
-caption. A spoke per name, the first straight up and the rest clockwise;
+SVG `img` named by its `label` («Колесо сфер») up to 448px wide, with its `legend` under it
+(`subhead`, `secondary-label`): the months shown, each after a short sample of its line (solid
+«ноябрь», dashed «октябрь»), centred and wrapping; with no month shown a `caption` instead
+(«Оценок пока нет»). Without spokes only the legend or caption. A spoke per name, the first straight up and the rest clockwise;
 values 1–10 on the radius, with rings at 2, 4, 6, 8 and 10 and the spokes in `separator` (hairlines,
 the rim a little heavier). The latest month is a 2px `accent` line, filled with `accent` at 15%
 when it closes; the month before is a 1.5px dashed `secondary-label` line under it, not filled. A

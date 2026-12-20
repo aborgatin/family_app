@@ -463,7 +463,6 @@
     },
     "wheel": {
       "title": "Колесо сфер",
-      "months": "{{latest}} · {{previous}}",
       "none": "Оценок пока нет"
     },
     "review": {

@@ -729,11 +729,13 @@ to one Member and carries `memberId`.
   `goals.not_found` (`params.lifeAreaId`); `changesSince` leaves out another Member's, with no
   tombstone (`memberId`, `name`, `anchor`, `position`). Deleting a Life area soft-deletes its Area
   ratings of every month in the same operation (`AreaRatingService.deleteRatingsOf`, #156).
-- `AreaRatingService` (`area_rating`, #156): an upsert of an unknown id creates the pusher's
-  rating (`lifeAreaId`, `month` `YYYY-MM` and `value` required) and soft-deletes the live rating
-  another device wrote for that Life area and month (a partial unique index on (`life_area_id`,
-  `month`) among live rows), so saving again replaces; of a known one changes only `value`. A
-  delete soft-deletes it. `value` a whole number 1–10, else `area_rating.value_out_of_range`;
+- `AreaRatingService` (`area_rating`, #156): the id is the client's UUID v5 of the Life area and
+  the month (sync.md "Client UUIDs"), so every device writes a Life area's month as one row (a
+  partial unique index on (`life_area_id`, `month`) among live rows backs it) and the last write
+  wins. An upsert of an unknown id creates the pusher's rating (`lifeAreaId`, `month` `YYYY-MM`
+  and `value` required); of a known one sets only `value` (required), restoring it if it was
+  deleted (rated again after «—»), unless its Life area is deleted (`ignored`). Not delete-wins.
+  A delete soft-deletes it. `value` a whole number 1–10, else `area_rating.value_out_of_range`;
   the month, also of a change or a delete, the current or the previous one by the injected
   `Clock` in the installation's zone with a day's leeway either way (allowed: the months of
   yesterday and of tomorrow and the month before each), else `area_rating.month_out_of_range`.

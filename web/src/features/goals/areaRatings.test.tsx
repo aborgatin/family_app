@@ -11,7 +11,6 @@ import { syncServer } from '@/test/syncServer';
 // Area ratings (spec #151, ticket #156): «Итоги месяца» (`/goals/reviews/:month`) with its
 // «Оценки», the hub's wheel card, and the ratings a deleted Life area takes with it.
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 /** The device's time: the 3rd, so the month just ended is still asked about while unrated. */
 const DECEMBER_3 = new Date(2026, 11, 3, 10, 0);
 const DECEMBER_20 = new Date(2026, 11, 20, 10, 0);
@@ -69,7 +68,7 @@ describe('Opening «Итоги месяца»', () => {
 
   it('opens on the current month once the month just ended has a rating', async () => {
     today(DECEMBER_3);
-    seed([health], [areaRatingRow(1, health, '2026-11', 7)]);
+    seed([health], [areaRatingRow(health, '2026-11', 7)]);
     const user = userEvent.setup();
     const app = renderApp('/goals');
 
@@ -115,7 +114,7 @@ describe('Rating the Life areas', () => {
     expect(within(await ratings()).getByText('8 — тренируюсь 3 раза в неделю')).toBeInTheDocument();
   });
 
-  it('saves a rating of the month', async () => {
+  it('saves a rating of the month, with the id every device gives it', async () => {
     today(DECEMBER_20);
     seed([health, work]);
     const user = userEvent.setup();
@@ -127,7 +126,8 @@ describe('Rating the Life areas', () => {
       expect(syncServer.operations('area_rating')).toEqual([
         {
           table: 'area_rating',
-          id: expect.stringMatching(UUID) as string,
+          // The UUID v5 of the month in the Life area's id: two devices write one row.
+          id: 'c249ac52-c3b5-5ec4-a7f7-d9bc80e1e907',
           op: 'upsert',
           fields: { lifeAreaId: work.id, month: '2026-12', value: 8 },
         },
@@ -138,7 +138,7 @@ describe('Rating the Life areas', () => {
 
   it('replaces the rating when saved again, sending only the value', async () => {
     today(DECEMBER_20);
-    const rated = areaRatingRow(1, work, '2026-12', 8);
+    const rated = areaRatingRow(work, '2026-12', 8);
     seed([health, work], [rated]);
     const user = userEvent.setup();
 
@@ -157,7 +157,7 @@ describe('Rating the Life areas', () => {
 
   it('takes a rating back with «—»', async () => {
     today(DECEMBER_20);
-    const rated = areaRatingRow(1, work, '2026-12', 8);
+    const rated = areaRatingRow(work, '2026-12', 8);
     seed([work], [rated]);
     const user = userEvent.setup();
 
@@ -174,11 +174,33 @@ describe('Rating the Life areas', () => {
     });
   });
 
+  it('rates again after «—» as the same row', async () => {
+    today(DECEMBER_20);
+    const rated = areaRatingRow(work, '2026-12', 8);
+    seed([work], [rated]);
+    const user = userEvent.setup();
+
+    renderApp('/goals/reviews/2026-12');
+    await waitFor(async () => {
+      expect(await ratingOf('Работа')).toHaveDisplayValue('8');
+    });
+    await user.selectOptions(await ratingOf('Работа'), '—');
+    await waitFor(() => {
+      expect(syncServer.row('area_rating', rated.id)).toBeUndefined();
+    });
+    await user.selectOptions(await ratingOf('Работа'), '5');
+
+    await waitFor(() => {
+      expect(syncServer.row('area_rating', rated.id)).toMatchObject({ value: 5 });
+    });
+    expect(syncServer.operations('area_rating').map(({ id }) => id)).toEqual([rated.id, rated.id]);
+  });
+
   it('shows last month’s rating as «было N»', async () => {
     today(DECEMBER_20);
     seed(
       [health, work],
-      [areaRatingRow(1, health, '2026-11', 7), areaRatingRow(2, health, '2026-10', 3)],
+      [areaRatingRow(health, '2026-11', 7), areaRatingRow(health, '2026-10', 3)],
     );
 
     renderApp('/goals/reviews/2026-12');
@@ -190,7 +212,7 @@ describe('Rating the Life areas', () => {
 
   it('can’t change a month other than the current and the previous one', async () => {
     today(DECEMBER_20);
-    seed([health], [areaRatingRow(1, health, '2026-10', 3)]);
+    seed([health], [areaRatingRow(health, '2026-10', 3)]);
 
     renderApp('/goals/reviews/2026-10');
 
@@ -203,27 +225,29 @@ describe('Rating the Life areas', () => {
 });
 
 describe('The wheel on the hub', () => {
-  it('names the latest rated month and the month before it', async () => {
+  it('names the latest rated month and the month before it, each beside its line', async () => {
     today(DECEMBER_20);
     seed(
       [health, work, money],
       [
-        areaRatingRow(1, health, '2026-11', 7),
-        areaRatingRow(2, work, '2026-11', 5),
-        areaRatingRow(3, health, '2026-10', 6),
+        areaRatingRow(health, '2026-11', 7),
+        areaRatingRow(work, '2026-11', 5),
+        areaRatingRow(health, '2026-10', 6),
       ],
     );
 
     renderApp('/goals');
 
     const card = await screen.findByRole('region', { name: 'Колесо сфер' });
-    expect(await within(card).findByText('ноябрь · октябрь')).toBeInTheDocument();
+    // The legend: «ноябрь» beside a sample of the solid line, «октябрь» of the dashed one.
+    expect(await within(card).findByText('ноябрь')).toBeInTheDocument();
+    expect(within(card).getByText('октябрь')).toBeInTheDocument();
     expect(within(card).getByRole('img', { name: 'Колесо сфер' })).toBeInTheDocument();
   });
 
   it('names only the latest month when the month before it has no rating', async () => {
     today(DECEMBER_20);
-    seed([health], [areaRatingRow(1, health, '2026-12', 7)]);
+    seed([health], [areaRatingRow(health, '2026-12', 7)]);
 
     renderApp('/goals');
 
@@ -248,9 +272,9 @@ describe('Deleting a Life area with ratings', () => {
     seed(
       [health, money],
       [
-        areaRatingRow(1, money, '2026-11', 7),
-        areaRatingRow(2, money, '2026-12', 5),
-        areaRatingRow(3, health, '2026-12', 5),
+        areaRatingRow(money, '2026-11', 7),
+        areaRatingRow(money, '2026-12', 5),
+        areaRatingRow(health, '2026-12', 5),
       ],
     );
     const user = userEvent.setup();
@@ -278,7 +302,7 @@ describe('The store upgrade that adds Area ratings', () => {
         .table('outbox')
         .add({ table: 'life_area', id: work.id, op: 'upsert', fields: { name: 'Карьера' } });
     });
-    seed([work], [areaRatingRow(1, work, '2026-12', 8)]);
+    seed([work], [areaRatingRow(work, '2026-12', 8)]);
 
     renderApp('/goals/reviews/2026-12');
 

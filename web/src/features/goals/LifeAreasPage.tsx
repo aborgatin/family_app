@@ -109,7 +109,7 @@ function LifeAreasSection() {
                 anchorTo={anchorTo}
                 onFailure={failures.report}
                 busy={list.deleting === area.id}
-                ratings={
+                ratingCount={
                   ratings.status === 'ready'
                     ? ratings.value.filter((rating) => rating.lifeAreaId === area.id).length
                     : 0
@@ -135,7 +135,7 @@ interface LifeAreaRowProps {
   onFailure: ReportFailure;
   busy: boolean;
   /** How many Area ratings it has, which go with it. */
-  ratings: number;
+  ratingCount: number;
   onDelete: () => void;
 }
 
@@ -146,7 +146,7 @@ function LifeAreaRow({
   anchorTo,
   onFailure,
   busy,
-  ratings,
+  ratingCount,
   onDelete,
 }: LifeAreaRowProps) {
   const { t } = useTranslation();
@@ -178,7 +178,9 @@ function LifeAreaRow({
       }}
       confirm={{
         title: t('goals.areas.confirmDelete', { name: area.name }),
-        ...(ratings > 0 && { message: t('goals.areas.deleteRatings', { count: ratings }) }),
+        ...(ratingCount > 0 && {
+          message: t('goals.areas.deleteRatings', { count: ratingCount }),
+        }),
       }}
       onDelete={onDelete}
     />

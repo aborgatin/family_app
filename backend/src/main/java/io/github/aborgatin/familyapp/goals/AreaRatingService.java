@@ -19,8 +19,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * The {@code area_rating} table of the sync push and pull (spec #151 "Rating and the wheel", ticket
- * #156): a Member's 1–10 for one of their Life areas in the current or the previous month. One live
- * rating per Life area and month: a new one replaces it.
+ * #156): a Member's 1–10 for one of their Life areas in the current or the previous month. One row
+ * per Life area and month, its id derived from both: saving again replaces the value.
  */
 @Service
 class AreaRatingService implements SyncableTable {
@@ -41,10 +41,11 @@ class AreaRatingService implements SyncableTable {
   }
 
   /**
-   * An upsert of an unknown id creates the pusher's rating ({@code lifeAreaId}, {@code month} and
-   * {@code value} required), soft-deleting the live rating of that Life area and month another
-   * device wrote; of a known one changes its {@code value} (the Life area and month stay). A delete
-   * soft-deletes it. Delete wins. The value is a whole number from 1 to 10 ({@code
+   * The id is the client's UUID v5 of the Life area and the month (sync.md), so every device rates
+   * a Life area's month as the same row and the last write wins. An upsert of an unknown id creates
+   * the pusher's rating ({@code lifeAreaId} and {@code month} required); of a known one, deleted or
+   * not, sets its {@code value} (the Life area and month stay), restoring a rating taken back. A
+   * delete soft-deletes it. The value, always required, is a whole number from 1 to 10 ({@code
    * area_rating.value_out_of_range}); the month, written {@code YYYY-MM}, the current or the
    * previous one ({@code area_rating.month_out_of_range}), also for a change or a delete. A rating
    * of a deleted Life area is ignored; of another Member's, or of none, {@code goals.not_found}, as
@@ -56,64 +57,65 @@ class AreaRatingService implements SyncableTable {
     if (existing.isPresent() && !existing.get().owner().visibleTo(operation.memberId())) {
       throw Owner.notFound("areaRatingId", operation.id());
     }
-    return Outcome.deleteWins(operation, existing, this::upsert, this::delete);
+    return switch (operation.type()) {
+      case UPSERT ->
+          existing.map(rating -> change(operation, rating)).orElseGet(() -> create(operation));
+      case DELETE ->
+          existing.filter(rating -> !rating.deleted()).map(this::delete).orElse(Outcome.IGNORED);
+    };
   }
 
-  private Outcome upsert(Operation operation, Optional<AreaRating> existing) {
+  private Outcome create(Operation operation) {
     FieldErrors errors = new FieldErrors();
-    UUID lifeAreaId = null;
-    YearMonth month = null;
-    if (existing.isEmpty()) {
-      lifeAreaId = errors.requiredUuid("lifeAreaId", operation.text("lifeAreaId"));
-      month = errors.requiredParsed("month", operation.text("month"), YearMonth::parse);
-    }
-    Double value = operation.number("value");
-    if ((existing.isEmpty() || operation.has("value")) && value == null) {
-      errors.add("value", FieldErrors.REQUIRED);
-    }
-    errors.throwIfAny();
-    if (existing.isEmpty()) {
-      UUID areaId = lifeAreaId;
-      LifeArea area =
-          areas
-              .findById(areaId)
-              .filter(found -> found.owner().visibleTo(operation.memberId()))
-              .orElseThrow(() -> Owner.notFound("lifeAreaId", areaId));
-      if (area.deleted()) {
-        return Outcome.IGNORED;
-      }
-    }
-    if (value != null) {
-      checkValue(value);
-    }
-    if (existing.isPresent()) {
-      AreaRating rating = existing.get();
-      checkMonth(YearMonth.parse(rating.month()));
-      if (value != null) {
-        rating.rate(value.intValue());
-      }
-      ratings.saveAndFlush(rating);
-      return Outcome.APPLIED;
+    UUID lifeAreaId = errors.requiredUuid("lifeAreaId", operation.text("lifeAreaId"));
+    YearMonth month = errors.requiredParsed("month", operation.text("month"), YearMonth::parse);
+    int value = requiredValue(operation, errors);
+    LifeArea area =
+        areas
+            .findById(lifeAreaId)
+            .filter(found -> found.owner().visibleTo(operation.memberId()))
+            .orElseThrow(() -> Owner.notFound("lifeAreaId", lifeAreaId));
+    if (area.deleted()) {
+      return Outcome.IGNORED;
     }
     checkMonth(month);
-    // Saving again replaces: another device's rating of the same month goes.
-    ratings
-        .findByLifeAreaIdAndMonthAndDeletedFalse(lifeAreaId, month.toString())
-        .ifPresent(this::markDeleted);
     ratings.saveAndFlush(
-        new AreaRating(
-            operation.id(),
-            new Owner(operation.memberId()),
-            lifeAreaId,
-            month.toString(),
-            value.intValue()));
+        new AreaRating(operation.id(), new Owner(operation.memberId()), lifeAreaId, month, value));
+    return Outcome.APPLIED;
+  }
+
+  private Outcome change(Operation operation, AreaRating rating) {
+    int value = requiredValue(operation, new FieldErrors());
+    // Deleted with its Life area: it stays deleted.
+    if (areas.findById(rating.lifeAreaId()).map(LifeArea::deleted).orElse(true)) {
+      return Outcome.IGNORED;
+    }
+    checkMonth(rating.month());
+    rating.rate(value);
+    ratings.saveAndFlush(rating);
     return Outcome.APPLIED;
   }
 
   private Outcome delete(AreaRating rating) {
-    checkMonth(YearMonth.parse(rating.month()));
+    checkMonth(rating.month());
     markDeleted(rating);
     return Outcome.APPLIED;
+  }
+
+  /**
+   * The operation's {@code value}, after every other field's error collected in {@code errors}:
+   * required, a whole number from 1 to 10.
+   */
+  private static int requiredValue(Operation operation, FieldErrors errors) {
+    Double value = operation.number("value");
+    if (value == null) {
+      errors.add("value", FieldErrors.REQUIRED);
+    }
+    errors.throwIfAny();
+    if (value != Math.rint(value) || value < 1 || value > 10) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "area_rating.value_out_of_range");
+    }
+    return value.intValue();
   }
 
   /**
@@ -127,12 +129,6 @@ class AreaRatingService implements SyncableTable {
   private void markDeleted(AreaRating rating) {
     rating.markDeleted();
     ratings.saveAndFlush(rating);
-  }
-
-  private static void checkValue(double value) {
-    if (value != Math.rint(value) || value < 1 || value > 10) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "area_rating.value_out_of_range");
-    }
   }
 
   /**
@@ -162,7 +158,7 @@ class AreaRatingService implements SyncableTable {
         (rating, fields) -> {
           fields.put("memberId", rating.owner().memberId());
           fields.put("lifeAreaId", rating.lifeAreaId());
-          fields.put("month", rating.month());
+          fields.put("month", rating.month().toString());
           fields.put("value", rating.value());
         });
   }

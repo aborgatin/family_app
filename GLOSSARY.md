@@ -214,7 +214,7 @@ A Life area's optional text in the Member's own words saying what a rating means
 _Avoid_: Description, hint, scale
 
 **Area rating** — «Оценка»:
-How satisfied a Member is with one Life area in one calendar month, from 1 to 10; at most one per Life area per month, and saving again replaces it. A month may leave Life areas unrated.
+How satisfied a Member is with one Life area in one calendar month, from 1 to 10; at most one per Life area per month, and saving again replaces it. A month may leave Life areas unrated. In code the number itself is the rating's `value` (`area_rating.value`); the rating is never called a value.
 _Avoid_: Score, grade, mark, value
 
 **Monthly review** — «Итоги месяца»:

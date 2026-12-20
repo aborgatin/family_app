@@ -6,7 +6,8 @@ import { network } from './network';
 /*
  * A fake of the server's sync API (`POST /api/sync/push`, `GET /api/sync/pull`) for MSW, installed
  * for every test by `server.ts` and emptied after each. It behaves like the real one where the
- * client can tell: a global Version, per-field Last write wins by arrival, delete wins, tombstones
+ * client can tell: a global Version, per-field Last write wins by arrival, delete wins (but an Area
+ * rating rated again after «—» comes back, #156), tombstones
  * after a first sync, and the table rules a screen relies on: a deleted row takes the rows that
  * belong to it (`CASCADES`: a Child its Child lists, Child field values, Illnesses and Documents, a List its Items,
  * Categories and Item history), and a Child field value is a timeline entry (stamped with `recordedAt`, never
@@ -236,7 +237,16 @@ class FakeSyncServer {
     }
     const current = this.stored.get(key(operation.table, operation.id));
     if (operation.table === 'medicine') return this.applyToMedicine(operation, current);
-    if (current?.deleted === true || (operation.op === 'delete' && current === undefined)) {
+    // An Area rating taken back comes back when rated again, unless its Life area is gone (#156).
+    const restored =
+      operation.table === 'area_rating' &&
+      operation.op === 'upsert' &&
+      current !== undefined &&
+      !this.gone('life_area', current.fields.lifeAreaId);
+    if (
+      (current?.deleted === true && !restored) ||
+      (operation.op === 'delete' && current === undefined)
+    ) {
       return { status: 'ignored' };
     }
     if (operation.op === 'delete') {

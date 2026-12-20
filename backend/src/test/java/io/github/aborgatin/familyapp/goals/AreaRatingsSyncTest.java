@@ -23,7 +23,9 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Area ratings (spec #151 "Rating and the wheel", ticket #156): the {@code area_rating} table of
  * the push and pull, a Life area's 1–10 for the current or the previous month in the server's time
- * zone (one day's leeway either way), replaced when saved again, deleted with its Life area.
+ * zone (one day's leeway either way). Its id is derived from the Life area and the month, so a
+ * rating saved again, from any device, is the same row: the last write wins, and rating after
+ * taking it back restores it. Deleted with its Life area.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -73,16 +75,37 @@ class AreaRatingsSyncTest {
   }
 
   @Test
-  void aRatingFromAnotherDeviceForTheSameMonthReplacesTheOneBefore() throws Exception {
-    UUID fromPhone = UUID.randomUUID();
-    UUID fromLaptop = UUID.randomUUID();
-    SyncRequests.pushApplied(anna, rating(fromPhone, sport, "2026-12", 7));
-    long before = SyncRequests.version(SyncRequests.pull(anna, 0));
+  void twoDevicesRatingTheSameMonthWriteOneRowAndTheLastWins() throws Exception {
+    // Both devices derive the id from the Life area and the month (UUID v5), so they push the same.
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, rating(id, sport, "2026-12", 7));
 
-    SyncRequests.pushApplied(anna, rating(fromLaptop, sport, "2026-12", 5));
+    SyncRequests.pushApplied(anna, rating(id, sport, "2026-12", 5));
 
-    assertThat(SyncRequests.change(anna, before, RATING, fromPhone)).containsEntry("deleted", true);
-    assertThat(SyncRequests.fields(anna, RATING, fromLaptop)).containsEntry("value", 5);
+    assertThat(SyncRequests.fields(anna, RATING, id)).containsEntry("value", 5);
+  }
+
+  @Test
+  void ratingAgainAfterTakingTheRatingBackRestoresIt() throws Exception {
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, rating(id, sport, "2026-12", 7));
+    SyncRequests.pushApplied(anna, SyncRequests.delete(RATING, id));
+
+    SyncRequests.pushApplied(anna, rating(id, sport, "2026-12", 4));
+
+    assertThat(SyncRequests.fields(anna, RATING, id)).containsEntry("value", 4);
+  }
+
+  @Test
+  void aRatingDeletedWithItsLifeAreaStaysDeleted() throws Exception {
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, rating(id, sport, "2026-12", 7));
+    SyncRequests.pushApplied(anna, SyncRequests.delete("life_area", sport));
+
+    SyncRequests.push(anna, rating(id, sport, "2026-12", 4))
+        .andExpect(jsonPath("$.results[0].status").value("ignored"));
+
+    assertThat(SyncRequests.fields(anna, RATING, id)).isNull();
   }
 
   @Test

@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { nameBasedId } from '@/shared/sync';
 import { anna } from './fixtures';
 import { server } from './server';
 import { syncServer } from './syncServer';
@@ -42,10 +43,13 @@ export function lifeAreaRow(
   };
 }
 
-/** Anna's Area rating number `n` (1–99): `value` for the Life area `area` in `month` (`YYYY-MM`). */
-export function areaRatingRow(n: number, area: { id: string }, month: string, value: number) {
+/**
+ * Anna's Area rating: `value` for the Life area `area` in `month` (`YYYY-MM`), with the id every
+ * device gives it (its UUID v5, sync.md).
+ */
+export function areaRatingRow(area: { id: string }, month: string, value: number) {
   return {
-    id: `a7a10000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
+    id: nameBasedId(area.id, month),
     memberId: anna.id,
     lifeAreaId: area.id,
     month,

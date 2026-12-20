@@ -1,3 +1,5 @@
+import { generatePath } from 'react-router';
+
 /** The hub «Цели и сферы». */
 export const GOALS_PATH = '/goals';
 
@@ -9,5 +11,5 @@ export const GOALS_REVIEW_PATH = '/goals/reviews/:month';
 
 /** The Monthly review of `month` (`YYYY-MM`). */
 export function reviewPath(month: string): string {
-  return `/goals/reviews/${month}`;
+  return generatePath(GOALS_REVIEW_PATH, { month });
 }
