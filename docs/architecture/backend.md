@@ -933,6 +933,10 @@ read only by the pull, no REST endpoints.
 - `IdeaStatus`: the status as an enum, stored and sent as its lowercase wire name
   (`IdeaStatus.Column`, a JPA converter).
 - Tested by `ideas.IdeasSyncTest` (two Members, with a `TestClock`).
+- The Developer switch (#195) is `member.developer` in `family`, not here: the Member's own
+  profile field, off by default, changed by `PATCH /api/members/me` `{developer}` and returned in
+  the session's `member`, like `notificationsEnabled`; no endpoint changes another Member's.
+  Tested by `family.DeveloperSwitchTest`.
 
 ### `mcp`
 
@@ -1053,7 +1057,7 @@ there):
 | `GET/POST /api/invites`, `DELETE /api/invites/{id}`            | list active / create (response has `url`) / revoke                                 |
 | `GET /api/invites/by-token/{token}` (public)                   | `{expiresAt}` or the Invite's state error                                          |
 | `POST /api/invites/by-token/{token}/accept` (public)           | `201 Member`, logs in                                                              |
-| `GET /api/members`, `PATCH /api/members/me`                    | list (by display name, then email) / change own `displayName`, `grammaticalGender`, `notificationsEnabled` |
+| `GET /api/members`, `PATCH /api/members/me`                    | list (by display name, then email) / change own `displayName`, `grammaticalGender`, `notificationsEnabled`, `developer` (the Developer switch, #195) |
 | `GET /api/push/vapid-public-key`                               | `{publicKey}`: the key the browser subscribes with                                 |
 | `POST /api/push/subscriptions`                                 | `204`; body `{endpoint, keys: {p256dh, auth}}`: this device, this Member and session |
 | `DELETE /api/push/subscriptions`                               | `204`; body `{endpoint}`: the caller's own; unknown is a no-op                     |

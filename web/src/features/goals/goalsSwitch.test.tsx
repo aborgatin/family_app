@@ -53,13 +53,13 @@ function sectionAfter(name: string) {
 }
 
 describe('Settings «Цели и сферы»', () => {
-  it('is a section between «Уведомления» and «Оформление», off, with its footer', async () => {
+  it('is a section between «Уведомления» and «Идеи», off, with its footer', async () => {
     renderApp('/settings');
 
     expect(await goalsSwitch()).not.toBeChecked();
     expect(within(await goalsSection()).getByText(ABOUT)).toBeInTheDocument();
     expect(sectionAfter('Уведомления')).toBe(await goalsSection());
-    expect(sectionAfter(TITLE)).toBe(screen.getByRole('region', { name: 'Оформление' }));
+    expect(sectionAfter(TITLE)).toBe(screen.getByRole('region', { name: 'Идеи' }));
   });
 
   it('shows the switch on when the Member turned it on', async () => {

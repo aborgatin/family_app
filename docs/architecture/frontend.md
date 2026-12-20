@@ -18,11 +18,11 @@ step with the headings).
 - [Data access](#data-access): one hook per synced feature, what each hook reads and writes, online-only screens
 - [i18n](#i18n): the `ru` resource file, key naming, plurals and gendered verbs (I2)
 - [Look and theme](#look-and-theme): Tailwind tokens, light and dark theme, where the UI kit is specified
-- [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and this device's push subscription, «Цели и сферы», theme, Child fields, Medicines
+- [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and this device's push subscription, «Цели и сферы», «Идеи», theme, Child fields, Medicines
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache), «Лекарства» in Settings
 - [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
-- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas` and its segments, the sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps
+- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas` and its segments, the sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, Settings «Идеи» and the Developer switch
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract, updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
 - [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests, clock and time zone, flaky tests
@@ -105,7 +105,7 @@ web/src/
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
                         habitTexts, useGoalCounts() (what each Goal's progress is counted from)
-    ideas/              IdeasRow (Home), IdeasPage (`/ideas`), NewIdeaSheet, IdeaPage
+    ideas/              IdeasRow (Home), IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet, IdeaPage
                         (`/ideas/:ideaId`), useIdeas(), ideaTexts («Анна · вчера»), ideasPaths
   shared/
     api/                API client, error-code mapping, form error helpers
@@ -801,7 +801,7 @@ row per Member: initial, name, email, «(вы)» on the own one; not tappable; t
 `SegmentedControl`; each change `PATCH`es only its own field and updates the session and the
 Members list; then the «Изменить пароль» chevron row), «Дети» (below), «Поля профиля» (below),
 «Лекарства» (`MedicinesSettings` from `features/medical`, see [Medical cards](#medical-cards)),
-«Уведомления» (untitled, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
+«Уведомления» (untitled, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи» (`IdeasSection`, see [Ideas](#ideas)), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
 after logging out the guard shows `/login`). Logout sends the Outbox first; when that fails
 (other than `401`) a second `ActionSheet` warns «Нет соединения с сервером. Несохранённые
 изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить» (keep everything). A
@@ -1163,7 +1163,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   Notifications switch), resolves with whether it is on, then `requestSync()`, so the row the
   server wrote arrives; the Member's other devices get it on their next pull (the live update).
 - **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Уведомления» and
-  «Оформление», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
+  «Идеи», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
   and the footer «Колесо сфер, цели, привычки и итоги месяца. Видны только вам.»
   (`goals.settingsAbout`). Unreachable server: the switch goes back and the footer says «Нужен
   интернет, чтобы включить» (`goals.needsInternet`), or «…чтобы выключить»
@@ -1455,11 +1455,21 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   asking «Перевести в «В работе»?» / «Перевести», then `move`; the footer «Статус меняется тапом
   по шагу. Если решили не делать — вместо «Готово» шаг «Не будем».». Moved back to «Новая», it is
   its author's to fix and delete again.
+- **Settings** `IdeasSection` (#195): a `GroupedSection` with the header «Идеи» after «Цели и
+  сферы». The `ListRow` «Предложить идею» (`accent`) opens `NewIdeaSheet` over Settings; once
+  sent, Settings stays and the footer starts with «Идея отправлена — она в разделе «Идеи»» (`announce`) until
+  the screen is left. The
+  `SwitchRow` «Разработчик» is the Developer switch, read and saved as the Notifications switch is:
+  the session's `member.developer`, `useAutoSaveChoice` with `PATCH /api/members/me` `{developer}`,
+  online only, `memberChanged` updating the session; its footer «Разработчику приходят уведомления
+  о новых идеях. Больше в приложении ничего не меняется.», replaced while a save fails; offline
+  «Нужен интернет, чтобы включить» (turning it off: «…выключить»).
 - Tested by `ideas/ideas.test.tsx` (the Home row, the list and its order, the segments, their
   counts, badges and empty states, the sheet online and offline, editing and deleting by the
   author, read-only for the other Member and once not new, the status steps: asking, cancelling,
   pushing, moving back to «Новая», the other Member's move arriving; a rejection's message, the
-  store upgrade from version 16).
+  store upgrade from version 16) and `ideas/ideasSettings.test.tsx` (the Settings section: its
+  place, the sheet staying in Settings with the footer, the switch on, off and offline).
 
 ## PWA
 
