@@ -30,6 +30,11 @@ class AppUrls {
     return origin + "/goals/" + goalId;
   }
 
+  /** The Habits screen, where a Habit's Check-ins are. */
+  String habits() {
+    return origin + "/goals/habits";
+  }
+
   /** The Monthly review of the month ({@code YYYY-MM}). */
   String review(YearMonth month) {
     return origin + "/goals/reviews/" + month;

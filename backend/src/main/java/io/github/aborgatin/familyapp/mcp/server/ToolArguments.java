@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -194,6 +195,33 @@ final class ToolArguments {
     } catch (DateTimeParseException e) {
       throw failed(field(name), FieldErrors.VALUE_INVALID);
     }
+  }
+
+  /** A day as {@code YYYY-MM-DD}; empty when the argument is left out. */
+  Optional<LocalDate> day(String name) {
+    String text = text(name);
+    if (text == null) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(LocalDate.parse(text.trim()));
+    } catch (DateTimeParseException e) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+  }
+
+  /** A month as {@code YYYY-MM}; {@code required} when left out. */
+  YearMonth requiredMonth(String name) {
+    return month(name).orElseThrow(() -> failed(field(name), FieldErrors.REQUIRED));
+  }
+
+  /** A number; {@code required} when left out, {@code value_invalid} when not a number. */
+  Number requiredNumber(String name) {
+    Object value = arguments.get(name);
+    if (value instanceof Number number) {
+      return number;
+    }
+    throw failed(field(name), value == null ? FieldErrors.REQUIRED : FieldErrors.VALUE_INVALID);
   }
 
   @Nullable

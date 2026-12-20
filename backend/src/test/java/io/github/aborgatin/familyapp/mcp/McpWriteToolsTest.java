@@ -231,34 +231,27 @@ class McpWriteToolsTest {
   }
 
   @Test
-  void anotherMembersPrivateListAndTheMembersOwnGoalListAreNotFound() throws Exception {
+  void anotherMembersPrivateListIsNotFound() throws Exception {
     UUID mine = UUID.randomUUID();
     UUID mineItem = UUID.randomUUID();
     SyncRequests.pushApplied(
         anna, list(mine, "Моё", "TODO", "PRIVATE"), add(mineItem, mine, "Секрет"));
-    UUID steps = goalListOf(boris, "Марафон");
-    UUID step = UUID.randomUUID();
-    SyncRequests.pushApplied(boris, add(step, steps, "Купить кроссовки"));
-    boris.putJson("/api/goals/switch", "{\"enabled\":true}");
     McpSyncClient claude = assistantOf(boris);
-    Map<String, Object> one = Map.of("name", "Ещё");
 
-    for (UUID listId : List.of(mine, steps)) {
-      String refused =
-          error(claude, "add_items", Map.of("listId", listId.toString(), "items", List.of(one)));
-      assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("list.not_found");
-    }
-    for (UUID itemId : List.of(mineItem, step)) {
-      String refused =
-          error(claude, "update_item", Map.of("itemId", itemId.toString(), "done", true));
-      assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("list.not_found");
-    }
+    String refused =
+        error(
+            claude,
+            "add_items",
+            Map.of("listId", mine.toString(), "items", List.of(Map.of("name", "Ещё"))));
+    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("list.not_found");
+    String refusedUpdate =
+        error(claude, "update_item", Map.of("itemId", mineItem.toString(), "done", true));
+    assertThat(JsonPath.<String>read(refusedUpdate, "$.code")).isEqualTo("list.not_found");
     String unknown = error(claude, "update_item", Map.of("itemId", UUID.randomUUID().toString()));
     assertThat(JsonPath.<String>read(unknown, "$.code")).isEqualTo("item.not_found");
     assertThat(JsonPath.<String>read(unknown, "$.message"))
         .startsWith("Такой задачи или товара нет");
     assertThat(SyncRequests.fields(anna, "item", mineItem)).containsEntry("done", false);
-    assertThat(SyncRequests.fields(boris, "item", step)).containsEntry("done", false);
   }
 
   @Test
@@ -389,25 +382,6 @@ class McpWriteToolsTest {
   @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
   private static Map<String, Object> fieldsOf(Map<String, Object> change) {
     return (Map<String, Object>) change.get("fields");
-  }
-
-  /** Creates the Member's ACTIVE Goal of this year with its Goal list; returns the list's id. */
-  private static UUID goalListOf(Browser member, String goal) throws Exception {
-    UUID goalId = UUID.randomUUID();
-    UUID listId = UUID.randomUUID();
-    SyncRequests.pushApplied(
-        member,
-        SyncRequests.upsert(
-            "goal",
-            goalId,
-            "{\"year\":2026,\"name\":\"%s\",\"status\":\"ACTIVE\",\"progressKind\":\"NONE\"}"
-                .formatted(goal)),
-        SyncRequests.upsert(
-            "list",
-            listId,
-            "{\"name\":\"Задачи\",\"kind\":\"TODO\",\"visibility\":\"PRIVATE\","
-                + "\"goalId\":\"%s\"}".formatted(goalId)));
-    return listId;
   }
 
   private static String category(UUID id, UUID listId, String name, double position) {

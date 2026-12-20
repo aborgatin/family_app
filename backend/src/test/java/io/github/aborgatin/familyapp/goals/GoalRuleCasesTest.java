@@ -4,16 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The server's ports of Progress, the Year marker and the Streak (spec #167 "Java ports") against
- * the web's own case files, so both sides compute the same numbers.
+ * The server's ports of Progress, the Year marker, the Streak and the name-based ids (spec #167
+ * "Java ports") against the web's own case files, so both sides compute the same numbers and ids.
  */
 class GoalRuleCasesTest {
 
@@ -117,5 +119,57 @@ class GoalRuleCasesTest {
                 RuleCases.days(c.path("checkIns")),
                 RuleCases.day(c.path("today"))))
         .isEqualTo(c.path("count").asInt());
+  }
+
+  static Stream<Arguments> nameBasedId() {
+    return RuleCases.of("nameBasedId.json", "nameBasedId");
+  }
+
+  @ParameterizedTest(name = "Name-based id {0}")
+  @MethodSource
+  void nameBasedId(String name, JsonNode c) {
+    assertThat(GoalRowIds.nameBased(uuid(c.path("namespace")), c.path("text").asText()))
+        .isEqualTo(uuid(c.path("id")));
+  }
+
+  static Stream<Arguments> areaRatingId() {
+    return RuleCases.of("nameBasedId.json", "areaRatingId");
+  }
+
+  @ParameterizedTest(name = "Area rating id {0}")
+  @MethodSource
+  void areaRatingId(String name, JsonNode c) {
+    assertThat(
+            GoalRowIds.areaRating(
+                uuid(c.path("lifeAreaId")), YearMonth.parse(c.path("month").asText())))
+        .isEqualTo(uuid(c.path("id")));
+  }
+
+  static Stream<Arguments> checkInId() {
+    return RuleCases.of("nameBasedId.json", "checkInId");
+  }
+
+  @ParameterizedTest(name = "Check-in id {0}")
+  @MethodSource
+  void checkInId(String name, JsonNode c) {
+    assertThat(GoalRowIds.checkIn(uuid(c.path("habitId")), RuleCases.day(c.path("day"))))
+        .isEqualTo(uuid(c.path("id")));
+  }
+
+  static Stream<Arguments> monthlyReviewId() {
+    return RuleCases.of("nameBasedId.json", "monthlyReviewId");
+  }
+
+  @ParameterizedTest(name = "Monthly review id {0}")
+  @MethodSource
+  void monthlyReviewId(String name, JsonNode c) {
+    assertThat(
+            GoalRowIds.monthlyReview(
+                uuid(c.path("memberId")), YearMonth.parse(c.path("month").asText())))
+        .isEqualTo(uuid(c.path("id")));
+  }
+
+  private static UUID uuid(JsonNode node) {
+    return UUID.fromString(node.asText());
   }
 }

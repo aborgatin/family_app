@@ -27,7 +27,11 @@ final class ToolScopes {
           Map.entry("create_list", Scopes.FAMILY),
           Map.entry("add_items", Scopes.FAMILY),
           Map.entry("update_item", Scopes.FAMILY),
-          Map.entry("set_child_field", Scopes.FAMILY));
+          Map.entry("set_child_field", Scopes.FAMILY),
+          Map.entry("check_in", Scopes.FAMILY),
+          Map.entry("rate_month", Scopes.FAMILY),
+          Map.entry("set_goal_value", Scopes.FAMILY),
+          Map.entry("save_review_answers", Scopes.FAMILY));
 
   private ToolScopes() {}
 

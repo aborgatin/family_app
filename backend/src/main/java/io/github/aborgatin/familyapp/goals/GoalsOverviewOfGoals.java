@@ -175,6 +175,45 @@ class GoalsOverviewOfGoals implements GoalsOverview {
         answers.focus());
   }
 
+  @Override
+  public List<Area> lifeAreas(UUID memberId) {
+    requireOn(memberId);
+    return lifeAreasOf(memberId).stream().map(GoalsOverviewOfGoals::area).toList();
+  }
+
+  @Override
+  public GoalSummary goal(UUID memberId, UUID goalId) {
+    requireOn(memberId);
+    Goal goal = live(goals.findById(goalId), memberId, "goalId", goalId);
+    double marker = YearMarker.percent(goal.details().year(), InstallationDay.today(clock));
+    return goalSummary(
+        goal, memberId, marker, checkInDays(memberId), goalListsOf(memberId).get(goalId));
+  }
+
+  @Override
+  public HabitSummary habit(UUID memberId, UUID habitId) {
+    requireOn(memberId);
+    Habit habit = live(habits.findById(habitId), memberId, "habitId", habitId);
+    return habitSummary(
+        habit,
+        checkInDays(memberId).getOrDefault(habitId, List.of()),
+        InstallationDay.today(clock));
+  }
+
+  @Override
+  public boolean checkedIn(UUID memberId, UUID habitId, LocalDate day) {
+    requireOn(memberId);
+    live(habits.findById(habitId), memberId, "habitId", habitId);
+    return checkIns.existsByHabitIdAndDayAndDeletedFalse(habitId, day);
+  }
+
+  /** The Member's row, not deleted; else {@code goals.not_found} with {@code param}. */
+  private static <T extends OwnedRow> T live(
+      Optional<T> row, UUID memberId, String param, UUID id) {
+    return row.filter(found -> found.owner().visibleTo(memberId) && !found.deleted())
+        .orElseThrow(() -> Owner.notFound(param, id));
+  }
+
   /**
    * The Habit's Check-ins in the month; none for a Habit stopped all month without a Check-in in
    * it.
@@ -260,6 +299,7 @@ class GoalsOverviewOfGoals implements GoalsOverview {
         code(details.status()),
         code(goal.progressKind()),
         progress,
+        goalList == null ? null : goalList.id(),
         openSteps);
   }
 
