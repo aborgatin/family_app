@@ -370,6 +370,6 @@ final class ToolArguments {
   static ApiException failed(String name, String code, Map<String, Object> more) {
     Map<String, Object> params = new LinkedHashMap<>(more);
     params.put("errors", List.of(Map.of("field", name, "code", code)));
-    return new ApiException(HttpStatus.BAD_REQUEST, "validation.failed", params);
+    return new ApiException(HttpStatus.BAD_REQUEST, ToolErrors.VALIDATION_FAILED, params);
   }
 }

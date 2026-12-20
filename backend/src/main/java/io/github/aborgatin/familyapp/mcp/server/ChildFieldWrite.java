@@ -45,7 +45,7 @@ class ChildFieldWrite {
     if (fieldName == null) {
       throw new ApiException(
           HttpStatus.NOT_FOUND,
-          "child_field.not_found",
+          ToolErrors.CHILD_FIELD_NOT_FOUND,
           Map.of("childFieldId", fieldId.toString()));
     }
     boolean unchanged = value.equals(latest);

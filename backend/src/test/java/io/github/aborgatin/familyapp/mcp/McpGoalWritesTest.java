@@ -219,7 +219,7 @@ class McpGoalWritesTest {
                 "ratings",
                 List.of(Map.of("lifeAreaId", SPORT.toString(), "value", 8))));
     assertThat(JsonPath.<String>read(october, "$.message"))
-        .isEqualTo("Можно записать только текущий месяц или только что закончившийся.");
+        .isEqualTo("Не удалось сохранить: оценить можно только текущий и прошлый месяц");
     assertThat(
             code(
                 claude,

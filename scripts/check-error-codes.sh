@@ -31,6 +31,7 @@ method.not_allowed   wrong HTTP method: a client bug
 sync.table_unknown   push to an unknown table: a client bug
 keys.p256dh          not a code: a field name in validation.failed (the browser's subscription keys)
 keys.auth            not a code: a field name in validation.failed (the browser's subscription keys)
+errors.generic       not a code: the web's generic i18n key, which mcp.server.WebErrorMessages skips
 medical.scope_required  an MCP tool result for an Assistant, never an answer the web app gets
 mcp.rate_limited     an MCP tool result for an Assistant (its message is in mcp.server.ToolErrors)
 item.not_found       an MCP tool result for an Assistant (update_item of an unknown Item; mcp.server.ToolErrors)

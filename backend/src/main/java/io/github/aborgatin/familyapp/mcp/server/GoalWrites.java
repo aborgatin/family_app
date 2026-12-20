@@ -34,17 +34,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class GoalWrites {
 
-  /** {@code set_goal_value} of a Goal whose Progress kind is not Number. */
-  static final String GOAL_NOT_NUMBER = "goal.not_number";
-
-  /**
-   * A month the app doesn't take for a rating or a review: the {@code area_rating} table's code.
-   */
-  static final String MONTH_OUT_OF_RANGE = "area_rating.month_out_of_range";
-
-  /** A Check-in of a day the app doesn't take: the {@code check_in} table's own code. */
-  static final String DAY_OUT_OF_RANGE = "check_in.day_out_of_range";
-
   private final GoalsOverview goals;
   private final GoalsSwitch goalsSwitch;
   private final AssistantWrites writes;
@@ -151,7 +140,7 @@ class GoalWrites {
     GoalsOverview.GoalSummary goal = goals.goal(memberId, goalId);
     if (!GoalsOverview.NUMBER_PROGRESS.equals(goal.progressKind())) {
       throw new ApiException(
-          HttpStatus.CONFLICT, GOAL_NOT_NUMBER, Map.of("goalId", goalId.toString()));
+          HttpStatus.CONFLICT, ToolErrors.GOAL_NOT_NUMBER, Map.of("goalId", goalId.toString()));
     }
     writes.push(memberId, List.of(Write.upsert("goal", goalId, Map.of("current", current))));
     String unit = goal.progress() == null ? null : goal.progress().unit();

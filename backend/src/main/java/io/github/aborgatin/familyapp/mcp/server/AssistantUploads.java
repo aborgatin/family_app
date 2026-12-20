@@ -46,10 +46,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * documentId}, for {@code add_note}.
  *
  * <p>The URL's secret is a random token in its path; only its SHA-256 is kept. The first PUT uses
- * it up, whatever comes of it: a used or expired URL is {@link #GONE} ({@code 410}), and so is one
- * whose Assistant was disconnected, or whose Member reset their password, before it was used
- * ({@code oauth.ConnectionsEnd} deletes it). The module's daily job deletes expired ones ({@link
- * #prune}).
+ * it up, whatever comes of it: a used or expired URL is {@code assistant_upload.gone} ({@code
+ * 410}), and so is one whose Assistant was disconnected, or whose Member reset their password,
+ * before it was used ({@code oauth.ConnectionsEnd} deletes it). The module's daily job deletes
+ * expired ones ({@link #prune}).
  */
 @Component
 public class AssistantUploads {
@@ -59,9 +59,6 @@ public class AssistantUploads {
 
   /** The path of the upload URLs, before the token. */
   static final String PATH = "/api/assistants/uploads/";
-
-  /** A used, expired or unknown upload URL ({@code 410}). */
-  static final String GONE = "assistant_upload.gone";
 
   private static final int TOKEN_BYTES = 32;
   private static final int MAX_FILE_NAME = 255;
@@ -124,13 +121,13 @@ public class AssistantUploads {
     if (!DocumentUploads.ASSISTANT_TYPES.contains(mimeType)) {
       throw new ApiException(
           HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-          "document.unsupported_type",
+          ToolErrors.DOCUMENT_UNSUPPORTED_TYPE,
           Map.of("mimeType", mimeType));
     }
     if (size > documents.maxSize()) {
       throw new ApiException(
           HttpStatus.PAYLOAD_TOO_LARGE,
-          "document.too_large",
+          ToolErrors.DOCUMENT_TOO_LARGE,
           Map.of("maxSize", documents.maxSize()));
     }
     byte[] secret = new byte[TOKEN_BYTES];
@@ -184,11 +181,11 @@ public class AssistantUploads {
   record Stored(UUID documentId, String title, String url) {}
 
   /**
-   * The PUT of an upload URL: uses the URL up ({@link #GONE} when it is used, expired or unknown),
-   * reads at most the declared size ({@code document.too_large} beyond it, or beyond 20 MB), and
-   * stores the file as a Document on the card, dated today, titled after the file's name without
-   * its extension; in an import, the Document is one of its records and the import's log row counts
-   * it, else it is a log row of its own.
+   * The PUT of an upload URL: uses the URL up ({@code assistant_upload.gone} when it is used,
+   * expired or unknown), reads at most the declared size ({@code document.too_large} beyond it, or
+   * beyond 20 MB), and stores the file as a Document on the card, dated today, titled after the
+   * file's name without its extension; in an import, the Document is one of its records and the
+   * import's log row counts it, else it is a log row of its own.
    */
   Stored receive(String token, InputStream body) {
     Started started =
@@ -272,7 +269,7 @@ public class AssistantUploads {
     try {
       byte[] file = body.readNBytes((int) limit + 1);
       if (file.length > limit) {
-        throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "document.too_large");
+        throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, ToolErrors.DOCUMENT_TOO_LARGE);
       }
       return file;
     } catch (IOException e) {
@@ -287,7 +284,7 @@ public class AssistantUploads {
   }
 
   private static ApiException gone() {
-    return new ApiException(HttpStatus.GONE, GONE);
+    return new ApiException(HttpStatus.GONE, ToolErrors.UPLOAD_GONE);
   }
 
   private static byte[] hash(String token) {

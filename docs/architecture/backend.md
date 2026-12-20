@@ -1098,9 +1098,13 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
 - `mcp.server`, the MCP server (Spring AI 1.1.8's stateless WebMVC server, MCP Java SDK 0.18.3):
   - `Tools`: the tools as `SyncToolSpecification` beans, each result JSON text; an error
     (`ToolErrors`) is a result with `isError` and `{code, params, message}`: the app's code and
-    params and a short Russian `message` for the Member. The messages are `ToolErrors.MESSAGES`, the
-    MCP side's own table (the web app's are in `web/`); a tool that can answer a new code adds its
-    message there, and a code without one gets a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
+    params and a short Russian `message` for the Member. `ToolErrors` declares every code the MCP
+    server answers itself. The message is the tool's own (`ToolErrors.MESSAGES`) where the
+    Assistant needs more than the app says (which tool gives the right id, what to ask the Member)
+    or for the MCP server's own codes; else the web app's (`WebErrorMessages`: the build copies
+    `ru.json` and the code → i18n key maps `errorMessages.ts` and `saveRejection.ts` from `web/`
+    to `web-errors/`, as it copies the Child color palette; `{{name}}` filled from the params);
+    else, for a code the web shows only generically or not at all, a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
     (the installation's day, `TZ`), the family's Members and Children by name (`family.members`, `family.children`), `goalsEnabled` and
     `medicalPermissions` (`["read"]` with the token's `medical` scope, `["read", "write"]` with
     `medical_write` too, else `[]`).
@@ -1221,8 +1225,9 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
       - `save_review_answers(month, worked?, didnt?, focus?)`: the same months, by the table; an upsert of
         `monthly_review` with the name-based id of the Member and month and only the answers the
         call carries (`null` clears). Answers the month as `get_month_review`.
-      - `ToolErrors` has messages for `check_in.day_out_of_range` and
-        `area_rating.month_out_of_range` too, which these tools answer most.
+      - `ToolErrors` has its own message for `check_in.day_out_of_range` («Отметить привычку
+        можно не позже завтрашнего дня.», as `CheckInService` takes tomorrow too);
+        `area_rating.month_out_of_range` gets the web app's.
       - Log targets `habit:<id>`, `goal:<id>`, `month:<YYYY-MM>`; the summaries «Отметил «Бег» за
         10 декабря», «Оценил декабрь: Спорт 8, Деньги 5», «Записал «Вес»: 84,5 кг», «Записал
         итоги декабря».

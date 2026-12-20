@@ -83,7 +83,7 @@ class ImportUndo {
     List<StoredRecord> records = imports.records(key);
     if (records.isEmpty()) {
       throw new ApiException(
-          HttpStatus.NOT_FOUND, "medical.not_found", Map.of("importId", importId));
+          HttpStatus.NOT_FOUND, ToolErrors.MEDICAL_NOT_FOUND, Map.of("importId", importId));
     }
     Instant since = clock.instant().minus(UNDOABLE_FOR);
     if (records.stream().allMatch(stored -> stored.createdAt().isBefore(since))) {

@@ -255,7 +255,7 @@ class MedicalWrites {
                   () ->
                       new ApiException(
                           HttpStatus.NOT_FOUND,
-                          "medical.not_found",
+                          ToolErrors.MEDICAL_NOT_FOUND,
                           Map.of("illnessId", illnessId.toString())));
       return Placed.existing(call, childId, illness.id(), illness.name());
     }

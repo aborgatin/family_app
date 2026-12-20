@@ -94,7 +94,9 @@ class ListWrites {
     if (outcomes.get(0) == Outcome.IGNORED) {
       // The Child was deleted meanwhile, and their Child lists with them: delete wins.
       throw new ApiException(
-          HttpStatus.NOT_FOUND, "list.child_not_found", Map.of("childId", String.valueOf(childId)));
+          HttpStatus.NOT_FOUND,
+          ToolErrors.LIST_CHILD_NOT_FOUND,
+          Map.of("childId", String.valueOf(childId)));
     }
     SeenList created = visible(memberId, listId);
     writes.log(
