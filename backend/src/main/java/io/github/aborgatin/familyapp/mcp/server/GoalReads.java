@@ -22,8 +22,6 @@ import org.springframework.stereotype.Component;
 @Component
 class GoalReads {
 
-  private static final String NUMBER = "number";
-
   private final Members members;
   private final GoalsOverview goals;
   private final AppUrls urls;
@@ -157,7 +155,7 @@ class GoalReads {
       return null;
     }
     Map<String, Object> json = new LinkedHashMap<>();
-    boolean number = NUMBER.equals(progressKind);
+    boolean number = GoalsOverview.NUMBER_PROGRESS.equals(progressKind);
     if (number) {
       json.put("start", progress.start());
     }

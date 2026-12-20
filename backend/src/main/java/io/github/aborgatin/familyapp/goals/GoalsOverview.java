@@ -18,6 +18,9 @@ public interface GoalsOverview {
   /** The {@code goals.disabled} code: the Member's Goals switch is off. */
   String DISABLED = "goals.disabled";
 
+  /** The {@code progressKind} code of a Goal whose progress is a number («Число»). */
+  String NUMBER_PROGRESS = "number";
+
   /**
    * The Member's Life areas, Goals of {@code year} (this year for {@code null}) with their
    * progress, and Habits.
