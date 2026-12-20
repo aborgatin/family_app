@@ -93,7 +93,8 @@ describe('«Предложить идею» in Settings', () => {
       expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();
     });
     expect(app.location()).toBe('/settings');
-    expect(await within(await section()).findByText(SENT)).toBeInTheDocument();
+    // Announced: a screen reader hears where the Idea went once the sheet closes.
+    expect(await within(await section()).findByRole('status')).toHaveTextContent(SENT);
     expect(within(await section()).getByText(ABOUT)).toBeInTheDocument();
     await waitFor(() => {
       expect(syncServer.operations('idea')).toHaveLength(1);
@@ -118,6 +119,7 @@ describe('«Предложить идею» in Settings', () => {
       expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();
     });
     expect(within(await section()).queryByText(SENT)).not.toBeInTheDocument();
+    expect(within(await section()).queryByRole('status')).not.toBeInTheDocument();
     expect(within(await section()).getByText(ABOUT)).toBeInTheDocument();
   });
 });

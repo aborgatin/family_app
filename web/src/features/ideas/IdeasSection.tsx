@@ -51,7 +51,10 @@ export function IdeasSection() {
   const messages: (SectionMessage | false)[] =
     failures.length > 0
       ? failures
-      : [sent && { text: t('ideas.sent') }, { text: t('ideas.developerAbout'), row: SWITCH_ROW }];
+      : [
+          sent && { text: t('ideas.sent'), announce: true },
+          { text: t('ideas.developerAbout'), row: SWITCH_ROW },
+        ];
 
   return (
     <>

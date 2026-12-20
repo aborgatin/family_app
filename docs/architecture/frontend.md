@@ -1446,7 +1446,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   the details, if any, as a `readOnly` `TextAreaRow`.
 - **Settings** `IdeasSection` (#195): a `GroupedSection` with the header «Идеи» after «Цели и
   сферы». The `ListRow` «Предложить идею» (`accent`) opens `NewIdeaSheet` over Settings; once
-  sent, Settings stays and the footer starts with «Идея отправлена — она в разделе «Идеи»» until
+  sent, Settings stays and the footer starts with «Идея отправлена — она в разделе «Идеи»» (`announce`) until
   the screen is left. The
   `SwitchRow` «Разработчик» is the Developer switch, read and saved as the Notifications switch is:
   the session's `member.developer`, `useAutoSaveChoice` with `PATCH /api/members/me` `{developer}`,
