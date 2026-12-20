@@ -63,6 +63,18 @@ describe('The hub’s year switcher', () => {
     expect(within(region).getByRole('link', { name: /Старая/ })).toBeInTheDocument();
     expect(within(region).queryByRole('link', { name: /Эта/ })).not.toBeInTheDocument();
   });
+
+  it('adds a new Goal to this year while a past year is shown, which takes no new Goals', async () => {
+    syncServer.seed('goal', [goalRow(1, 'Старая', 2024)]);
+    const user = userEvent.setup();
+    renderApp('/goals');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Год' }), '2024');
+
+    await user.click(await screen.findByRole('button', { name: '+ Новая цель' }));
+
+    const sheet = await screen.findByRole('dialog', { name: 'Новая цель' });
+    expect(within(sheet).getByRole('radio', { name: '2026' })).toBeChecked();
+  });
 });
 
 describe('«Перенести в <год>»', () => {
