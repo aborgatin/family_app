@@ -137,7 +137,12 @@ class McpServerTest {
             "check_in",
             "rate_month",
             "set_goal_value",
-            "save_review_answers");
+            "save_review_answers",
+            "list_ideas",
+            "get_idea",
+            "add_idea",
+            "comment_idea",
+            "set_idea_status");
   }
 
   @Test

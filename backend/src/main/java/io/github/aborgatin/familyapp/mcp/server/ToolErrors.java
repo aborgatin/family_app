@@ -65,6 +65,12 @@ final class ToolErrors {
   /** An upload over the app's 20 MB: the app's own code. */
   static final String DOCUMENT_TOO_LARGE = "document.too_large";
 
+  /** An Idea that is not there, or deleted (ticket #197). */
+  static final String IDEA_NOT_FOUND = "idea.not_found";
+
+  /** {@code comment_idea} asking the author on the Member's own Idea: the app's own code. */
+  static final String IDEA_QUESTION_FROM_AUTHOR = "idea.question_from_author";
+
   /** A used, expired or unknown upload URL ({@code 410}): the PUT's answer, not a tool's. */
   static final String UPLOAD_GONE = "assistant_upload.gone";
 
@@ -108,6 +114,12 @@ final class ToolErrors {
               GOAL_NOT_NUMBER,
               "У этой цели нет числа: её прогресс считается иначе. Число можно записать только цели"
                   + " с прогрессом «Число»."),
+          Map.entry(
+              IDEA_NOT_FOUND, "Такой идеи нет: возможно, её удалили. Возьмите id из list_ideas."),
+          Map.entry(
+              IDEA_QUESTION_FROM_AUTHOR,
+              "Это ваша идея: вопрос к автору задать себе нельзя. Напишите обычный комментарий,"
+                  + " без ask_author."),
           Map.entry(DAY_OUT_OF_RANGE, "Отметить привычку можно не позже завтрашнего дня."));
 
   private static final WebErrorMessages WEB = WebErrorMessages.fromClasspath();

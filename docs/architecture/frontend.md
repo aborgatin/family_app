@@ -82,7 +82,8 @@ web/src/
                         useItemHistory(list), itemKeys (normalizedName, sortableTime, compare:
                         shared by useItems and useItemHistory), dueDates (how a Due date reads
                         and when it is overdue)
-    settings/           SettingsPage (one grouped page), AppearanceSection (theme), SETTINGS_PATH
+    settings/           SettingsPage (one grouped page), AppearanceSection (theme), SETTINGS_PATH,
+                        SETTINGS_ASSISTANTS_PATH (`#assistants`, `assistants.ASSISTANTS_SECTION`)
     members/            MembersSettings: «Взрослые», InvitesSettings, ProfileSection; PasswordPage;
                         useFamilyMembers() (the Members on the local store, by id)
     children/           ChildrenSettings («Дети»), ChildSettingsPage, NewChildSheet, ChildRows, age, useChildren(), useChild(id),
@@ -822,7 +823,9 @@ after logging out the guard shows `/login`). Logout sends the Outbox first; when
 same Member. When `POST /api/auth/logout` can't reach the server either, the device logs out on
 its own (wipe, `/login`) and tells the server later (pending logout, see the auth guard); any
 other failure of it keeps the device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as
-`homePath`, since `home` already imports `settings`. Auto-save and its failure footer are
+`homePath`, since `home` already imports `settings`. A hash names a section to scroll to: a
+`GroupedSection` with that `id` (`/settings#assistants`, «Ассистенты», from «Новая идея»'s
+«Подключить ассистента»), scrolled into view on arriving and on every new link to it. Auto-save and its failure footer are
 the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see
 `design.md`). Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a
 failed delete or load, `form({...})` for a form's field errors and its failure. The edit-mode
@@ -1461,7 +1464,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Ideas
 
-«Идеи» (spec #189, tickets #191, #192 and #194), `features/ideas`:
+«Идеи» (spec #189, tickets #191, #192, #194 and #197), `features/ideas`:
 
 - **Data**: `useIdeas()` → `{load, add(id, authorId, title, details), retitle(idea, title),
   describe(idea, details), move(idea, status), remove(idea)}` on the local store and the Outbox
@@ -1476,12 +1479,15 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `segmentOf(idea)`: `new`, `active` (`discussing`, `in_progress`) or `closed` (`done`,
   `declined`); `hasStatusBadge(idea)`: `discussing` or `declined`; `stepsOf(idea)`: the four
   steps, `declined` in place of `done` once declined (one table of what each status means). `newIdeaId()` makes the id once when the sheet opens.
+  An Idea pulled also has `via` (the Assistant it was suggested through, «Claude»; `null` from a
+  device) and `issueUrl` (its issue link, which only an Assistant sets, #197); both are absent on
+  an Idea this device made until the pull brings it.
 - **Discussion data** (#192): `useIdeaComments()` → `{load, comment(idea, authorId, text,
   asksAuthor), decline(idea, authorId, reason)}` (`useSyncedRows('idea_comment', …)`), offline
   too. `load` is every comment, oldest `createdAt` first, then id; `discussionsByIdea(comments)`
   each Idea's, by its id. Both writers make a new id (`newIdeaCommentId()`) and send `ideaId`, `authorId`, the trimmed `text`,
   `asksAuthor` and `declines`; `createdAt` is this device's now until the pull brings the
-  server's. `decline` sends only a comment with `declines: true`, never a status: the server sets
+  server's. A comment pulled also has `via`, as an Idea (#197). `decline` sends only a comment with `declines: true`, never a status: the server sets
   «Не будем» after it, and the Idea shows it once the push's pull brings it (offline: once back
   online). `awaitedQuestion(idea, discussion)`: the latest Question to the author while the
   author has written nothing after it (awaiting an answer, computed here, never stored);
@@ -1509,9 +1515,16 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   calls `onSent`. A `Sheet` with `doneLabel` «Отправить», `doneDisabled` until
   «Коротко» (`InputRow`) has more than spaces; «Подробнее» (`TextAreaRow`) with the footer «Пишите
   как есть, в двух словах. Детали уточним в обсуждении.». «Отправить» writes and closes at once,
-  offline too; «Отмена» drops what was typed.
+  offline too; «Отмена» drops what was typed. Under that footer (#197), to a Member with an
+  Assistant connection, «Или голосом в Claude: «Добавь идею в семейное приложение: …» — она
+  появится здесь же.» (the first connection's Assistant: `assistants.useConnectedAssistant()`, on
+  `GET /api/assistants`, online only); to one without, a footer `SectionLink` «Подключить
+  ассистента» to `SETTINGS_ASSISTANTS_PATH` (`/settings#assistants`, Settings scrolled to
+  «Ассистенты»); offline (unknown), neither. Going anywhere, Settings itself too, closes
+  the sheet (`useNewIdeaSheet` keeps the location it was opened at).
 - **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title,
-  `Page`'s `subtitle` «Анна · вчера». While `canChange`: «Коротко» and «Подробнее», auto-saved
+  `Page`'s `subtitle` «Анна · вчера», «Анна через Claude · вчера» when an Assistant suggested it
+  (`ideaByline`, the list's rows too; #197). While `canChange`: «Коротко» and «Подробнее», auto-saved
   (`useAutoSaveText`, the title `required`), and the `ConfirmRow` «Удалить идею» asking «Удалить
   идею „Подарки“ вместе с обсуждением?», which leaves for `/ideas` first, then deletes. Otherwise
   the details, if any, as a `readOnly` `TextAreaRow`. «Статус», for every Member: `StatusSteps`
@@ -1522,8 +1535,12 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   (`StatusSteps`' `alternative`), which opens the `Sheet` «Почему не будем?» with the required
   `TextAreaRow` «Причина» («Готово» disabled while blank, «Отмена» drops it); «Готово» calls
   `decline` and closes at once. A declined Idea moves on by any other step, as any status.
+  Under the steps, once an Assistant has set the issue link, the `ListRow` `href` «Issue #123»
+  (`issueLabel`: the number after `/issues/` or `/pull/`, else «Issue»), opening it in a new tab
+  (#197).
   «Обсуждение» (#192): a `GroupedSection` of `CommentRow`s, oldest first, each the writer's
-  `Initials`, `commentByline` «Анна · сегодня 10:12» («вчера 18:40», else «12 нояб. 09:05»), the
+  `Initials`, `commentByline` «Анна · сегодня 10:12» («Анна через Claude · …» for one an
+  Assistant wrote, #197) («вчера 18:40», else «12 нояб. 09:05»), the
   text; the question awaiting an answer tinted with the `Badge` «Ждёт ответа». Under the cell
   (`below`) the `Composer` «Комментарий» / «Отправить», sending with `comment` and clearing, and
   for a Member other than the author the chip «Вопрос к автору», off again after sending; the
@@ -1547,7 +1564,10 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   answer and the author's reply clearing it, the other Member's comment arriving, the decline
   sheet sending one comment and no status, cancelling it, the list's counts in every plural form
   and «Ждёт ответа», the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the Settings section: its
-  place, the sheet staying in Settings with the footer, the switch on, off and offline).
+  place, the sheet staying in Settings with the footer, the switch on, off and offline), and
+  `ideas/ideasAssistant.test.tsx` (#197: «через Claude» on the Idea and its comments, «Issue #123»
+  and «Issue», none without a link, the sheet's hint with a connection, «Подключить ассистента»
+  without one from the list and from Settings, neither offline).
 
 ## PWA
 

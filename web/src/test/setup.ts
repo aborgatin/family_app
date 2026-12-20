@@ -20,8 +20,13 @@ beforeAll(() => {
   // After MSW has patched fetch: `network.goOffline()` fails every request (network.ts).
   installNetwork();
 });
-// jsdom lays nothing out, so it has no scrolling.
+// jsdom lays nothing out, so it has no scrolling and nothing resizes.
 Element.prototype.scrollIntoView = () => undefined;
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 beforeEach(() => {
   globalThis.EventSource = FakeEventSource as unknown as typeof EventSource;

@@ -125,7 +125,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
 | `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
-| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196), `TextLimit` (`fits`: a text's length in code points, which `notifications.idea` cuts a push's text by; `idea.too_long` inside) | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
+| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196), `TextLimit` (`fits`: a text's length in code points, which `notifications.idea` cuts a push's text by; `idea.too_long` inside), `Ideas` (`all`, `byId`: every Idea not deleted with its Discussion and `awaitingAnswer`, for `mcp`'s reads, #197), `IdeaStatus` (its wire names) | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
@@ -143,7 +143,7 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 (it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
 `lists → goals` or `notifications → goals` (`ModularityTest` checks both directions);
 `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`),
-`mcp → goals` (`GoalsSwitch`, `GoalsOverview`),
+`mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197),
 `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
 `family` for the `FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child
 lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
@@ -739,7 +739,8 @@ Notifications (spec #189).
   commented, the writer included, each once; `IdeaStatusChanged(ideaId, ideaTitle, ideaAuthorId,
   status, byMemberId, via)` when a push moves an Idea to another status (not the same one again, and never
   for the `declined` a declining comment sets: its `IdeaCommented` tells that). `via` is the
-  operation's Assistant, `null` from a device; Assistants writing Ideas arrive with #197. Each is
+  operation's Assistant, `null` from a device: the Ideas tools' writes (#197) carry it, so each
+  of their pushes says «<Имя> через Claude» (`mcp.McpIdeasToolsTest`). Each is
   handled as the dose Notification is: a `@TransactionalEventListener` after the commit reads the
   actor (`family.Members.byId`; gone, nothing is sent) and hands the sends to the class's own
   single-thread executor (`idea-push`), in the order the changes were made. Sent at once, never
@@ -1053,9 +1054,13 @@ read only by the pull, no REST endpoints.
   `idea.decline_needs_reason` (only a declining comment sets it, #192), other text
   `validation.failed` (`value.invalid`). Title and details are checked against the stored
   status, before the move. A move to another status sets `lastActivityAt` from the `Clock`; the
-  same status again changes nothing. Anything else an upsert carries is ignored. A delete follows
+  same status again changes nothing. One carrying `issueUrl` (#197) sets the issue link, any
+  Member, any status, not an activity: an `https://` URL with a host, at most 2000 characters
+  (else `validation.failed`, `value.invalid` on `issueUrl`); only an Assistant's `set_idea_status`
+  sends it. Anything else an upsert carries is ignored. A create stores the push's `via` (the
+  Assistant it came through, `null` from a device; #197). A delete follows
   the author and `new` rules; delete wins. Pull: `authorId`, `title`, `details`, `status`,
-  `createdAt`, `lastActivityAt`.
+  `createdAt`, `lastActivityAt`, `via`, `issueUrl`.
 - `idea_comment` (`IdeaCommentService`, #192): an Idea's Discussion, every Member pulls every
   comment. An upsert of an unknown id writes it: `ideaId` required and an Idea that exists
   (`validation.failed`, `value.invalid` otherwise; one of a deleted Idea is `IGNORED`), `text`
@@ -1066,10 +1071,14 @@ read only by the pull, no REST endpoints.
   delete is `sync.read_only`. Applying it, after saving the comment, the server sets the Idea's
   `lastActivityAt` and, when it `declines`, its status to `declined` (a move, any status), so the
   comment's Version is below the status's. Deleting an Idea (`IdeaService`) soft-deletes its
-  comments first (`deleteCommentsOf`). Pull: `ideaId`, `authorId`, `text`, `asksAuthor`,
-  `declines`, `createdAt`. Tested by `ideas.IdeaCommentsSyncTest`.
+  comments first (`deleteCommentsOf`). The comment stores the push's `via` (#197). Pull: `ideaId`,
+  `authorId`, `text`, `asksAuthor`, `declines`, `createdAt`, `via`. Tested by `ideas.IdeaCommentsSyncTest`.
 - `IdeaStatus`: the status as an enum, stored and sent as its lowercase wire name
   (`IdeaStatus.Column`, a JPA converter).
+- `Ideas` (#197), the module's read API for `mcp`: `all()` every Idea not deleted, newest
+  `lastActivityAt` first, then id, and `byId(id)` (empty for none or deleted), each an `IdeaView`
+  with its Discussion oldest first (`CommentView`s with `via`) and `awaitingAnswer()`, computed as
+  the web computes it (the latest Question to the author with no later comment by the author).
 - Tested by `ideas.IdeasSyncTest` (two Members, with a `TestClock`).
 - The Developer switch (#195) is `member.developer` in `family`, not here: the Member's own
   profile field, off by default, changed by `PATCH /api/members/me` `{developer}` and returned in
@@ -1194,8 +1203,9 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     `search_items(text, kind?, includeDone?=true, limit?=30)` (`ListReads`, on `lists.Lists`). Kinds
     and Visibility are lower-case codes in and out (`shopping`, `todo`, `wish`; `private`,
     `shared`); dates `YYYY-MM-DD`, times `HH:mm`; an item has `description`, `dueDate`, `dueTime`,
-    `assignee {id, name}`, `repeat`, `done {by, date, time}` (the done moment in the JVM's zone, or
-    `null` while open) and `url`. `list_lists` leaves Goal lists out, as Home does; `get_list` of a
+    `assignee {id, name}`, `repeat`, `done {by, date, time}` (the done moment in the JVM's zone,
+    `LocalMoment`, or `null` while open) and `url`. A Member in a read answer is `{id, name}`
+    (`MemberNames`, shared with the Ideas tools). `list_lists` leaves Goal lists out, as Home does; `get_list` of a
     Shopping list answers `categories [{name, items}]` in its order, the Unnamed category as «Без
     категории», empty ones left out, other Lists `items`; another Member's Private List or Goal list
     is `list.not_found`, the app's own, and the Member's own Goal list is `goals.disabled` while
@@ -1316,6 +1326,37 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
       - Log targets `habit:<id>`, `goal:<id>`, `month:<YYYY-MM>`; the summaries «Отметил «Бег» за
         10 декабря», «Оценил декабрь: Спорт 8, Деньги 5», «Записал «Вес»: 84,5 кг», «Записал
         итоги декабря».
+    - The Ideas tools (#197, spec #189 "MCP tools"; `IdeaReads` on `ideas.Ideas`, `IdeaWrites`),
+      `family` scope, so on every connection. Snake-case arguments as the spec names them
+      (`ask_author`, `issue_url`). An Idea answers `{id, title, details, author {id, name}, via,
+      created, status, issueUrl, awaitingAnswer, lastActivity, discussion, url}`, a comment
+      `{writer {id, name}, via, date, time, text, question, declines}`; statuses are their wire
+      names (`in_progress`, the schema's `enum` from `IdeaStatus`), moments `{date, time}`
+      (`created`, `lastActivity`; flat on a comment) in the JVM's zone as `get_list`'s Done
+      (`LocalMoment`), `url` `/ideas/<id>`; a removed Member's name is `null` (`MemberNames`). The
+      writes read the Idea as `Ideas.IdeaView` (`IdeaReads.view`) and build the answer map only to
+      return it. An unknown or deleted Idea is
+      `idea.not_found` (404, `params.id`, an MCP-only code with its message in `ToolErrors`).
+      - `list_ideas(status?)` (read): `ideas [{id, title, author, status, awaitingAnswer,
+        lastActivity, url}]` of that status, else every one not `done` or `declined`, newest
+        activity first. `get_idea(id)` (read): the Idea with its whole Discussion, oldest first.
+      - `add_idea(title, details?)` (append: each call adds one): an `idea` upsert with a random
+        id, `authorId` the Member, `status` `new`; the table's rules (`idea.title_blank`,
+        `idea.too_long`). Log «Добавил идею «Подарки»».
+      - `comment_idea(id, text, ask_author?=false)` (append): an `idea_comment` upsert; the author
+        asking is the table's `idea.question_from_author`, whose message in `ToolErrors` tells the
+        Assistant to write a plain comment. Log «Написал в идею «Подарки»», «Спросил автора идеи
+        «Подарки»».
+      - `set_idea_status(id, status?, issue_url?, reason?)` (write): neither `status` nor
+        `issue_url` is `validation.failed` (`status` `required`); `reason` is `required` with
+        `declined` and `value.invalid` without it. A move is an `idea` upsert of `status`, a link
+        one of `issueUrl` (in the same upsert with a move), `declined` an `idea_comment` with
+        `declines: true` and the reason as its text, as the app declines. What the Idea already
+        has (its status, its link) writes and logs nothing, so a retry is safe. Log «Перевёл идею
+        «Подарки» в «Обсуждаем»», «Отказался от идеи «Подарки»», «Добавил ссылку на issue к идее
+        «Подарки»», a move with a link «…, добавил ссылку на issue».
+      - Each write answers the Idea as `get_idea`; log target `idea:<id>`. Tested by
+        `mcp.McpIdeasToolsTest` (as two Members, with the `FakePushGateway`).
     - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
       filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
       `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.

@@ -868,6 +868,11 @@
     "commentTime": "{{day}} {{time}}",
     "decline": "Не будем",
     "declineTitle": "Почему не будем?",
-    "declineReason": "Причина"
+    "declineReason": "Причина",
+    "through": "{{name}} через {{assistant}}",
+    "issue": "Issue",
+    "issueNumber": "Issue #{{number}}",
+    "byVoice": "Или голосом в {{assistant}}: «Добавь идею в семейное приложение: …» — она появится здесь же.",
+    "connectAssistant": "Подключить ассистента"
   }
 }

@@ -13,6 +13,9 @@ interface IdeaRepository extends Repository<Idea, UUID> {
   /** Including soft-deleted ones. */
   Optional<Idea> findById(UUID id);
 
+  /** Every Idea not deleted. */
+  List<Idea> findByDeletedFalse();
+
   /** Every Idea written after this Version, deleted ones included (for the pull). */
   List<Idea> findByVersionGreaterThan(long version);
 }

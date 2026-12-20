@@ -2,12 +2,14 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
+import io.github.aborgatin.familyapp.ideas.IdeaStatus;
 import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.transport.WebMvcStatelessServerTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpStatelessServerTransport;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +41,13 @@ class Tools {
           List.of("shopping", "todo", "wish"),
           "description",
           "Only lists of this kind.");
+
+  private static final Map<String, Object> IDEA_STATUS =
+      Map.of(
+          "type",
+          "string",
+          "enum",
+          Arrays.stream(IdeaStatus.values()).map(IdeaStatus::wire).toList());
 
   private static final Map<String, Object> UUID_TEXT = Map.of("type", "string", "format", "uuid");
 
@@ -411,6 +420,99 @@ class Tools {
                         NULLABLE_TEXT),
                     List.of("month"))),
             goals::saveReviewAnswers));
+  }
+
+  /**
+   * The Ideas tools (spec #189 "MCP tools", ticket #197), on every connection: the Assistant works
+   * with «Идеи» as its Member, the writes through the same push rules as the app's.
+   */
+  @Bean
+  List<SyncToolSpecification> ideaTools(IdeaReads reads, IdeaWrites writes) {
+    return List.of(
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "list_ideas",
+                "Ideas",
+                "The family's Ideas «Идеи» (suggestions for the app), newest activity first: id,"
+                    + " title, author, status (new «Новая», discussing «Обсуждаем», in_progress «В"
+                    + " работе», done «Готово», declined «Не будем»), awaitingAnswer (a Question to"
+                    + " the author the author hasn't answered yet), lastActivity ({date, time})"
+                    + " and url. Only Ideas of that status, else every Idea not done or declined.",
+                schema(Map.of("status", IDEA_STATUS))),
+            reads::listIdeas),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "get_idea",
+                "Idea",
+                "One Idea: title, details, author, via (the Assistant it was suggested through,"
+                    + " else null), created ({date, time}), status, issueUrl, awaitingAnswer,"
+                    + " lastActivity and its whole Discussion, oldest first: each comment's writer,"
+                    + " via, date, time, text, question (a Question to the author) and declines (the"
+                    + " reason it was declined). Ids are in list_ideas or the app link /ideas/<id>.",
+                schema(Map.of("id", UUID_TEXT), List.of("id"))),
+            reads::getIdea),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.APPEND,
+                "add_idea",
+                "Add idea",
+                "Suggests an Idea for the app as the Member («Добавь идею в семейное приложение:"
+                    + " …»): title in a few words (up to 120 characters), details optional (up to"
+                    + " 4000). It starts «Новая»; Members with «Разработчик» on hear of it. Answers"
+                    + " the Idea as get_idea does. Each call adds one.",
+                schema(
+                    Map.of("title", Map.of("type", "string"), "details", Map.of("type", "string")),
+                    List.of("title"))),
+            writes::addIdea),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.APPEND,
+                "comment_idea",
+                "Comment on idea",
+                "Writes a comment in an Idea's Discussion as the Member (up to 4000 characters)."
+                    + " ask_author: true makes it a Question to the author, who gets it as a"
+                    + " notification; the author can't ask themselves"
+                    + " (idea.question_from_author). Answers the Idea as get_idea does. Each call"
+                    + " adds one.",
+                schema(
+                    Map.of(
+                        "id",
+                        UUID_TEXT,
+                        "text",
+                        Map.of("type", "string"),
+                        "ask_author",
+                        Map.of("type", "boolean", "default", false)),
+                    List.of("id", "text"))),
+            writes::commentIdea),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "set_idea_status",
+                "Set idea status",
+                "Sets an Idea's status, its issue link, or both (at least one): issue_url any"
+                    + " https:// URL; reason is required exactly when status is declined and is"
+                    + " written as the comment giving the reason, as in the app. Any Member may"
+                    + " set them. What the Idea already has writes nothing. Answers the Idea as"
+                    + " get_idea does.",
+                schema(
+                    Map.of(
+                        "id",
+                        UUID_TEXT,
+                        "status",
+                        IDEA_STATUS,
+                        "issue_url",
+                        Map.of("type", "string", "format", "uri"),
+                        "reason",
+                        Map.of("type", "string")),
+                    List.of("id"))),
+            writes::setIdeaStatus));
   }
 
   @Bean
