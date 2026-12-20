@@ -10,7 +10,8 @@
  * io.github.aborgatin.familyapp.lists.ItemAssigned} and {@link
  * io.github.aborgatin.familyapp.lists.ListUnshared} events, the {@link
  * io.github.aborgatin.familyapp.lists.Lists} query interface with what it answers ({@code
- * ListSummary}, {@code ItemSummary}, {@code DueItem}), and the {@code ListKind} and {@code
+ * ListSummary}, {@code ItemSummary}, {@code DueItem}, and for an Assistant's reads {@code
+ * SeenList}, {@code SeenItem}, {@code ListContents}), and the {@code ListKind} and {@code
  * Visibility} enums; sub-packages are internal (CODING_STANDARDS M1).
  */
 @ApplicationModule(displayName = "Lists")

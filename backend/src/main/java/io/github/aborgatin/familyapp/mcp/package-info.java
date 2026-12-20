@@ -4,8 +4,8 @@
  * registration from a fixed list of redirect URIs, the protected resource's metadata, the {@code
  * /mcp} security chain) and the stateless MCP server on {@code /mcp} with its tools ({@code
  * mcp.server}). It has no public API: nothing depends on it. Dependencies: {@code mcp → family}
- * ({@code Members}, {@code Children}, {@code PasswordResetCompleted}), {@code mcp → goals} ({@code
- * GoalsSwitch}).
+ * ({@code Members}, {@code Children}, {@code PasswordResetCompleted}), {@code mcp → lists} ({@code
+ * Lists}), {@code mcp → goals} ({@code GoalsSwitch}).
  */
 @ApplicationModule(displayName = "Assistants (MCP)")
 package io.github.aborgatin.familyapp.mcp;

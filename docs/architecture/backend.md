@@ -112,9 +112,9 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 
 | Module    | Public API (root package)                                                                              | Internal                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children`, `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
+| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children` (with `ChildOverview`), `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
 | `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
-| `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
+| `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on)                                                  | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
@@ -132,7 +132,8 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
 (it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
 `lists → goals` or `notifications → goals` (`ModularityTest` checks both directions);
-`mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → goals` (`GoalsSwitch`),
+`mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`),
+`mcp → goals` (`GoalsSwitch`),
 `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
 `family` for the `FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child
 lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
@@ -230,7 +231,11 @@ Shared patterns inside `family`:
   (see `lists` below and "Defaults" under Flyway).
 - **`Children`** (public): `known(id)` (a Child with this id was ever created, deleted or not)
   and `present(id)` (created and not deleted), for another module's rows that are about a Child,
-  and `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with it. It reads `child` with `JdbcTemplate`, like
+  and `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with it. For an Assistant (`mcp`, #173):
+  `names()` (`whoami`) and `overview()` → `ChildOverview` per Child that is there, by name:
+  birthday, age in full years today (the injected `Clock`, the JVM's zone; `null` without a
+  birthday), Child color and Child avatar codes, and the Child profile, the latest value (highest
+  Version) of each Child field that is there, in the fields' order, cleared values left out. It reads `child` with `JdbcTemplate`, like
   `Family`, so the `family.child` types stay internal.
 - **`ChildDeleted(childId)`** (public): `ChildService` publishes it when a delete operation
   soft-deletes a Child, inside that push operation (its savepoint, under `FamilyLock`). Listeners
@@ -402,6 +407,19 @@ a create leaves it out) → `ListDetails`; `ListService`, the `list`
   (List, Assignee, day, time); `deleted(listId)`: whether the List existed and was deleted (a
   Mute of it is then ignored). `ListKind` and `Visibility` are the module's public enums.
   Tested by `lists.ListsQueryTest`.
+- Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
+  (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
+  `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
+  `goalId` and the Goal's name through `GoalListGoals.name`, open and Done counts), by name with a
+  `ru` `Collator`, Goal lists included; `contents(listId, memberId, includeDone)` →
+  `ListContents` (the `SeenList`, a Shopping list's Categories by position with the Unnamed one at
+  `unnamedCategoryPosition`, and `SeenItem`s in the List screen's order: open ones as added, on a
+  Todo list by Due date first; then Done ones, most recently done first), or `list.not_found`
+  (`ListEntity.notFound`); `openDueBetween(memberId, from, to)` → the open items whose Due date's
+  **day** is from `from` (`null`: any day, overdue included) to `to`, as written, unlike the
+  moment-based `dueBetween`; `search(memberId, text, kind, includeDone)` → Items whose text or
+  Description contains `text` ignoring case (`Locale.ROOT`), open ones first. Tested through the
+  MCP client by `mcp.McpReadToolsTest`.
 
 `ShoppingListDefaults` listens for `family.FirstMemberRegistered` and creates the Default Shopping
 lists with server-made ids: Супермаркет (Shared, Owner the new Member, `unnamedCategoryPosition` 0
@@ -964,6 +982,29 @@ public API; nothing depends on it.
     message there, and a code without one gets a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
     (the installation's day, `TZ`), the family's Members and Children by name (`family.members`, `family.children`), `goalsEnabled` and
     `medicalPermissions` (empty until the Medical scopes).
+  - The read tools (#173), all `family` scope, read-only, each reading its Member with
+    `Members.current()` and seeing what they see: `get_family` (`FamilyRead`: `adults` from
+    `Members.all`, `children` from `Children.overview` with `fields` and `url`); `list_lists(kind?)`,
+    `get_list(listId, includeDone?=false)`, `get_upcoming(days?=7)` and
+    `search_items(text, kind?, includeDone?=true, limit?=30)` (`ListReads`, on `lists.Lists`). Kinds
+    and Visibility are lower-case codes in and out (`shopping`, `todo`, `wish`; `private`,
+    `shared`); dates `YYYY-MM-DD`, times `HH:mm`; an item has `description`, `dueDate`, `dueTime`,
+    `assignee {id, name}`, `repeat`, `done {by, date, time}` (the done moment in the JVM's zone, or
+    `null` while open) and `url`. `list_lists` leaves Goal lists out, as Home does; `get_list` of a
+    Shopping list answers `categories [{name, items}]` in its order, the Unnamed category as «Без
+    категории», empty ones left out, other Lists `items`; another Member's Private List or Goal list
+    is `list.not_found`, the app's own. `get_upcoming` answers `today`, `until` (today + days) and
+    the open items due up to `until`, overdue ones marked `overdue`, each with `list {id, name}` and
+    `goal` (the Goal's name on a Goal list, else `null`); Goal lists count in it and in
+    `search_items` only while the Member's Goals switch is on (`GoalsSwitch`). Every list, item and
+    Child has `url` (`AppUrls`: the web app's routes on the issuer's origin, `AssistantsIssuer`).
+    Arguments are read by `ToolArguments`: a missing or wrong one is `validation.failed` with the
+    argument's name as the field.
+  - `ToolCallLimits` (spec #167 "Limits"): 120 tool calls per Member per sliding minute, over all
+    their Assistants, counted in memory like `RegistrationLimits`. `ScopedTransport` counts each
+    `tools/call` (after the scope check); over the limit the call doesn't run and answers
+    `mcp.rate_limited` (`params.retryAfterSeconds`, the app's status for it would be 429) with its
+    message in `ToolErrors`. Listing tools isn't counted.
   - `ScopedTransport`, `ToolScopes`: `tools/list` and `tools/call` by the token's scopes (`whoami`
     needs `family`; every registered tool must have its scope in `ToolScopes`, or the context fails
     to start). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no

@@ -119,7 +119,8 @@ class McpServerTest {
 
     assertThat(client.listTools().tools())
         .extracting(McpSchema.Tool::name)
-        .containsExactly("whoami");
+        .containsExactly(
+            "whoami", "get_family", "list_lists", "get_list", "get_upcoming", "search_items");
   }
 
   @Test
