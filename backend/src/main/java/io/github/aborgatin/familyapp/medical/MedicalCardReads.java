@@ -78,6 +78,8 @@ class MedicalCardReads implements MedicalCards {
                     "illness",
                     illness.version(),
                     illness.deleted(),
+                    illness.person().childId(),
+                    null,
                     eventsOf.getOrDefault(illness.id(), List.of()))));
     List<IllnessEvent> ofEvents = events.findByIdIn(ids);
     Map<UUID, Illness> illnessOf =
@@ -92,6 +94,8 @@ class MedicalCardReads implements MedicalCards {
                 "illness_event",
                 event.version(),
                 event.deleted(),
+                illness.person().childId(),
+                illness.id(),
                 documents
                     .findByIllnessEventIdAndDeletedFalse(event.id())
                     .map(document -> List.of(document.id()))
@@ -110,6 +114,8 @@ class MedicalCardReads implements MedicalCards {
                           "document",
                           document.version(),
                           document.deleted(),
+                          document.person().childId(),
+                          document.illnessEventId(),
                           List.of())));
     }
     return found;

@@ -14,4 +14,12 @@ public record Write(String table, UUID id, Operation.Type op, Map<String, Object
   public static Write upsert(String table, UUID id, Map<String, Object> fields) {
     return new Write(table, id, Operation.Type.UPSERT, fields);
   }
+
+  /**
+   * A delete. In {@code mcp} only {@code undo_import} makes one (spec #167 "Limits"; {@code
+   * McpHasNoOtherDeleteTest}).
+   */
+  public static Write delete(String table, UUID id) {
+    return new Write(table, id, Operation.Type.DELETE, Map.of());
+  }
 }

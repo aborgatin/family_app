@@ -48,10 +48,19 @@ public interface MedicalCards {
 
   /**
    * A record's {@code table} ({@code illness}, {@code illness_event}, {@code document}), Version
-   * and whether it is deleted, and what it holds that isn't deleted: an Illness's events, an
-   * event's Document; nothing for a Document.
+   * and whether it is deleted; its card ({@code childId} {@code null} on the viewer's own); what it
+   * is on ({@code on}: an event's Illness, a Document's event, if any; {@code null} for an
+   * Illness); and what it holds that isn't deleted: an Illness's events, an event's Document,
+   * nothing for a Document.
    */
-  record RecordState(UUID id, String table, long version, boolean deleted, List<UUID> holds) {}
+  record RecordState(
+      UUID id,
+      String table,
+      long version,
+      boolean deleted,
+      @Nullable UUID childId,
+      @Nullable UUID on,
+      List<UUID> holds) {}
 
   /** An Illness or Condition and its card: {@code childId} {@code null} on the viewer's own. */
   record IllnessOnCard(UUID id, @Nullable UUID childId, String name) {}

@@ -467,7 +467,8 @@ class Tools {
               + " Required with importId.");
 
   @Bean
-  List<SyncToolSpecification> medicalWriteTools(MedicalWrites medical, AssistantUploads uploads) {
+  List<SyncToolSpecification> medicalWriteTools(
+      MedicalWrites medical, AssistantUploads uploads, ImportUndo undo) {
     return List.of(
         tool(
             McpSchema.Tool.builder()
@@ -511,6 +512,30 @@ class Tools {
                         "Start document upload", false, false, false, true, null))
                 .build(),
             uploads::start),
+        tool(
+            McpSchema.Tool.builder()
+                .name("undo_import")
+                .title("Undo import")
+                .description(
+                    "Deletes what an import (importId) of yours, through this assistant, added to"
+                        + " Medical cards in the last 7 days: its illnesses, conditions, doses,"
+                        + " temperatures, notes and documents. Keeps, and lists in kept with a"
+                        + " reason, records changed since in the app (changed), older than 7 days"
+                        + " (expired), holding records from outside the import"
+                        + " (holds_other_records) or on a note that stays (on_kept_record). After"
+                        + " 7 days it is medical.import_expired. The only delete there is: use it"
+                        + " only when the Member asks to undo an import.")
+                .inputSchema(
+                    schema(
+                        Map.of(
+                            "importId",
+                            Map.of(
+                                "type", "string", "maxLength", ToolArguments.MAX_IMPORT_ID)),
+                        List.of("importId")))
+                .annotations(
+                    new McpSchema.ToolAnnotations("Undo import", false, true, true, false, null))
+                .build(),
+            undo::undo),
         tool(
             append(
                 "create_illness",

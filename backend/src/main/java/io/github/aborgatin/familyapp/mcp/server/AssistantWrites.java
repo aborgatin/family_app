@@ -26,8 +26,8 @@ class AssistantWrites {
   /**
    * What a log row points at: {@code list:<id>}, {@code item:<id>}, {@code child:<id>}, {@code
    * goal:<id>}, {@code habit:<id>}, {@code month:<YYYY-MM>}, {@code illness:<id>}, {@code
-   * illness_event:<id>}; an Assistant import's row is {@code import:<importId>} ({@link
-   * #logImport}).
+   * illness_event:<id>}, {@code import_undo:<importId>}; an Assistant import's row is {@code
+   * import:<importId>} ({@link #logImport}).
    */
   record Target(String kind, String id) {
 
@@ -63,6 +63,11 @@ class AssistantWrites {
 
     static Target illnessEvent(UUID id) {
       return new Target("illness_event", id.toString());
+    }
+
+    /** The undo of an Assistant import: a row of its own, apart from the import's. */
+    static Target importUndo(String importId) {
+      return new Target("import_undo", importId);
     }
 
     @Override

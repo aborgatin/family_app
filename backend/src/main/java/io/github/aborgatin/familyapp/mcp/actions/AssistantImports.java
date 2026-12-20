@@ -2,6 +2,8 @@ package io.github.aborgatin.familyapp.mcp.actions;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +75,47 @@ public class AssistantImports {
           """,
           record.version(),
           record.id(),
+          key.memberId(),
+          key.assistant(),
+          key.importId());
+    }
+  }
+
+  /** A record as the import keeps it: also when it was created. */
+  public record StoredRecord(ImportedRecord record, Instant createdAt) {}
+
+  /** The import's records, oldest first; none for an import that isn't there. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<StoredRecord> records(ImportKey key) {
+    return jdbc.query(
+        """
+        SELECT record_table, record_id, kind, version, created_at FROM assistant_import_record
+        WHERE member_id = ? AND assistant = ? AND import_id = ?
+        ORDER BY created_at, record_id
+        """,
+        (row, index) ->
+            new StoredRecord(
+                new ImportedRecord(
+                    row.getString("record_table"),
+                    row.getObject("record_id", UUID.class),
+                    row.getString("kind"),
+                    row.getLong("version")),
+                row.getTimestamp("created_at").toInstant()),
+        key.memberId(),
+        key.assistant(),
+        key.importId());
+  }
+
+  /** Forgets these records of the import: they are deleted (its undo, ticket #180). */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void forget(ImportKey key, Collection<UUID> ids) {
+    for (UUID id : ids) {
+      jdbc.update(
+          """
+          DELETE FROM assistant_import_record
+          WHERE record_id = ? AND member_id = ? AND assistant = ? AND import_id = ?
+          """,
+          id,
           key.memberId(),
           key.assistant(),
           key.importId());
