@@ -91,6 +91,8 @@ jobs:
         run: scripts/check-screens-test.sh
       - name: Screenshot routes click for real
         run: scripts/check-screens.sh
+      - name: Screenshot script self-test (dates, gallery)
+        run: scripts/screenshot-test.sh
       - name: dev.sh new-migration gate self-test
         run: scripts/dev-test.sh
 

@@ -12,6 +12,7 @@ import {
   rowActions,
   section,
   toSection,
+  today,
 } from "./helpers.mjs";
 
 const INVITE = 'role=button[name="Пригласить взрослого…"]';
@@ -77,26 +78,32 @@ const doneEarlier = [
 ];
 /**
  * Sets the phone's clock to `day` of this month at 10:00 and reloads (the server's clock stays):
- * for the Home row's «Оцените» (days 1–7, #163), which a route shoots on a day of its own.
+ * for the Home row's «Оцените» (days 1–7, #163), which a route shoots on a day of its own. (A
+ * route's `date` moves both clocks.)
  */
 const phoneDay = (day) => async (page) => {
-  const now = new Date();
+  const now = today();
   await page.clock.setFixedTime(
     new Date(now.getFullYear(), now.getMonth(), day, 10, 0),
   );
   await page.reload();
 };
+/**
+ * Home's row «Цели и сферы»: by the start of its name, since in a month's first week its subtitle
+ * «Оцените <месяц>» joins the name (#163).
+ */
+const GOALS_ROW = "role=link[name=/^Цели и сферы/]";
 /** Steps on /settings that turn «Цели и сферы» on, then go back to Home, where its row shows. */
 const goalsOn = [
   { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
   { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
   { click: 'role=link[name="Семья"]' },
-  { waitFor: 'role=link[name="Цели и сферы"]' },
+  { waitFor: GOALS_ROW },
 ];
 /** Steps from /settings that turn «Цели и сферы» on and open «Сферы» from «⋯» on the hub (#155). */
 const goalsAreas = [
   ...goalsOn,
-  { click: 'role=link[name="Цели и сферы"]' },
+  { click: GOALS_ROW },
   { click: 'role=button[name="Ещё"]' },
   { click: 'role=menuitem[name="Сферы"]' },
   { waitFor: 'role=list[name="Сферы"]' },
@@ -104,7 +111,7 @@ const goalsAreas = [
 /** Steps from /settings that turn «Цели и сферы» on and open the hub with its wheel card (#156). */
 const goalsHub = [
   ...goalsOn,
-  { click: 'role=link[name="Цели и сферы"]' },
+  { click: GOALS_ROW },
   {
     waitFor:
       'role=region[name="Колесо сфер"] >> role=button[name="Итоги месяца"]',
@@ -115,7 +122,7 @@ const goalsHub = [
  * (quicker than through the archive «Итоги»).
  */
 const openReview = (back) => async (page) => {
-  const now = new Date();
+  const now = today();
   const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
   const month = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
   await page.goto(new URL(`/goals/reviews/${month}`, page.url()).href);
@@ -216,9 +223,13 @@ const goalsWithHabits = [
   ...checkInOn("Бег", [0, 2]),
   ...checkInOn("Вода", [0, 1, 2, 3]),
 ];
-/** This and last calendar year by the device's date, as the hub's switcher «Год» shows them. */
-const THIS_YEAR = String(new Date().getFullYear());
-const LAST_YEAR = String(new Date().getFullYear() - 1);
+/**
+ * This and last calendar year by the run's date, as the hub's switcher «Год» shows them: in a
+ * step, so a route's own `date` applies. `LAST_YEAR` is the one at load (`--date`'s), for names.
+ */
+const thisYear = () => String(today().getFullYear());
+const lastYear = () => String(today().getFullYear() - 1);
+const LAST_YEAR = lastYear();
 /**
  * A step that moves the Goals with these names to last year in the database, then reloads so the
  * app pulls them (the trigger gives each a new Version). No screen makes a past year's Goal, and
@@ -227,7 +238,7 @@ const LAST_YEAR = String(new Date().getFullYear() - 1);
  */
 const toLastYear = (...names) => async (page, { sql }) => {
   const quoted = names.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
-  await sql(`UPDATE goal SET year = ${LAST_YEAR} WHERE name IN (${quoted});`);
+  await sql(`UPDATE goal SET year = ${lastYear()} WHERE name IN (${quoted});`);
   await page.reload();
   await page.waitForSelector('role=combobox[name="Год"]');
 };
@@ -300,7 +311,7 @@ const dueStep = (text, days) => [
   { click: 'role=link[name="Подробнее"]' },
   { waitFor: 'role=textbox[name="Название"]' },
   async (page) => {
-    const day = new Date();
+    const day = today();
     day.setDate(day.getDate() + days);
     const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
     await page.fill("input[type=date] >> nth=0", iso);
@@ -413,6 +424,7 @@ export default {
     // The Goals switch on: «Цели и сферы» after «Медкарта» (#154).
     {
       name: "home-goals",
+      group: "Goals: Home row",
       path: "/settings",
       isolate: true,
       steps: [...goalsOn, { waitFor: "text=Супермаркет" }],
@@ -421,6 +433,7 @@ export default {
     // and no Goals yet: «Целей пока нет», «+ Новая цель» (#157).
     {
       name: "goals-hub",
+      group: "Goals: hub",
       path: "/settings",
       isolate: true,
       steps: [...goalsHub, { waitFor: "text=Оценок пока нет" }],
@@ -428,6 +441,7 @@ export default {
     // One month rated, one Life area left out: a gap in the solid polygon, the month named.
     {
       name: "goals-hub-one-month",
+      group: "Goals: hub",
       path: "/settings",
       isolate: true,
       steps: [...goalsHub, openReview(0), ...rate(THIS_MONTH), ...toHub],
@@ -435,6 +449,7 @@ export default {
     // Two months: this month solid over last month dashed, «декабрь · ноябрь».
     {
       name: "goals-hub-two-months",
+      group: "Goals: hub",
       path: "/settings",
       isolate: true,
       steps: [
@@ -450,6 +465,7 @@ export default {
     // marker, a None Goal's status.
     {
       name: "goals-hub-goals",
+      group: "Goals: hub",
       path: "/settings",
       isolate: true,
       steps: [...goalsHubWithGoals, { waitFor: "text=Без сферы" }],
@@ -457,6 +473,7 @@ export default {
     // «+ Новая цель»: the «Новая цель» sheet, a Number Goal filled in.
     {
       name: "goals-new",
+      group: "Goals: «Новая цель» sheet",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -473,9 +490,29 @@ export default {
         { wait: 400 },
       ],
     },
+    // From 1 November the sheet takes next year too: «Год» with this year and next. On a day of
+    // its own (`date`), so it shoots the same on any day; «goals-new» before November has no «Год».
+    {
+      name: "goals-new-next-year",
+      group: "Goals: «Новая цель» sheet",
+      description: "5 November: «Год» offers this year and next",
+      date: "2027-11-05",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Марафон" },
+        { waitFor: 'role=dialog >> role=radiogroup[name="Год"]' },
+        { wait: 400 },
+      ],
+    },
     // The sheet's error: «Цель должна отличаться от старта».
     {
       name: "goals-new-error",
+      group: "Goals: «Новая цель» sheet",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -493,6 +530,7 @@ export default {
     // A Goal's page, a Number counting down: «85,5 → 80 кг», 45 %, «Текущее значение».
     {
       name: "goal-number",
+      group: "Goals: a Goal",
       path: "/settings",
       isolate: true,
       steps: [...goalsHubWithGoals, ...openGoal("Вес")],
@@ -501,6 +539,7 @@ export default {
     // above «+ Добавить» (#158).
     {
       name: "goal-none",
+      group: "Goals: a Goal",
       path: "/settings",
       isolate: true,
       steps: [...goalsHubWithGoals, ...openGoal("Читать книги")],
@@ -508,6 +547,7 @@ export default {
     // A Goal's steps (#158): open ones in «Задачи», one ticked off in «Выполнено».
     {
       name: "goal-steps",
+      group: "Goals: a Goal",
       path: "/settings",
       isolate: true,
       steps: [
@@ -520,6 +560,7 @@ export default {
     // A By tasks Goal (#158): «1 из 4 задач», 25 %, its bar; the steps under it.
     {
       name: "goal-by-tasks",
+      group: "Goals: a Goal",
       path: "/settings",
       isolate: true,
       steps: [
@@ -534,6 +575,7 @@ export default {
     // Deleting a Goal with steps: «Вместе с ней удалятся 4 задачи.» (#158).
     {
       name: "goal-delete-steps",
+      group: "Goals: a Goal",
       path: "/settings",
       isolate: true,
       steps: [
@@ -548,6 +590,7 @@ export default {
     // At 100 %: «Отметить достигнутой», tapped: «Достигнута».
     {
       name: "goal-achieved",
+      group: "Goals: a Goal",
       path: "/settings",
       isolate: true,
       steps: [
@@ -562,6 +605,7 @@ export default {
     // забег · <день>», the earliest open step with a Due date of an active Goal.
     {
       name: "home-goals-checkpoint",
+      group: "Goals: Home row",
       path: "/settings",
       isolate: true,
       steps: [
@@ -581,6 +625,7 @@ export default {
     // <месяц>». The phone's clock is set to the 3rd of this month, the server's left as it is.
     {
       name: "home-goals-rate",
+      group: "Goals: Home row",
       path: "/settings",
       isolate: true,
       steps: [
@@ -593,16 +638,20 @@ export default {
     // year: «Целей пока нет».
     {
       name: "goals-hub-year",
+      group: "Goals: hub",
       path: "/settings",
       isolate: true,
       steps: [
         ...goalsHubWithGoals,
         toLastYear("Полумарафон", "Вес", "Читать книги"),
-        { waitFor: `role=region[name="Цели ${THIS_YEAR}"] >> text=Целей пока нет` },
+        (page) =>
+          page
+            .locator(`role=region[name="Цели ${thisYear()}"] >> text=Целей пока нет`)
+            .waitFor({ timeout: 10_000 }),
         // An <option> is never visible: wait for it attached.
         (page) =>
           page
-            .locator(`role=combobox[name="Год"] >> role=option[name="${LAST_YEAR}"]`)
+            .locator(`role=combobox[name="Год"] >> role=option[name="${lastYear()}"]`)
             .waitFor({ state: "attached", timeout: 10_000 }),
       ],
     },
@@ -611,18 +660,21 @@ export default {
     // steps without Due dates.
     {
       name: "goal-carried-over",
+      group: "Goals: a Goal",
       path: "/settings",
       isolate: true,
       steps: [
         ...goalsHubWithGoals,
         toLastYear("Вес"),
-        { select: 'role=combobox[name="Год"]', value: LAST_YEAR },
-        { waitFor: `role=region[name="Цели ${LAST_YEAR}"]` },
+        (page) =>
+          page.locator('role=combobox[name="Год"]').selectOption({ label: lastYear() }, { timeout: 10_000 }),
+        (page) => page.locator(`role=region[name="Цели ${lastYear()}"]`).waitFor({ timeout: 10_000 }),
         ...openGoal("Вес"),
         ...addSteps(["Записаться в зал", "Купить весы", "Меньше сладкого"]),
         ...dueStep("Записаться в зал", 3),
         ...tickSteps(["Купить весы"]),
-        { click: `role=button[name="Перенести в ${THIS_YEAR}"]` },
+        (page) =>
+          page.locator(`role=button[name="Перенести в ${thisYear()}"]`).click({ timeout: 10_000 }),
         { waitFor: 'role=checkbox[name="Выполнено «Меньше сладкого»"]' },
         { wait: 400 },
       ],
@@ -630,6 +682,7 @@ export default {
     // A From habit Goal's page (#161): «2 из 100 отметок · Бег», its percentage and bar.
     {
       name: "goal-from-habit",
+      group: "Goals: a Goal",
       path: "/settings",
       isolate: true,
       steps: [
@@ -643,6 +696,7 @@ export default {
     // «Новая цель» «По привычке» (#161): «Привычка» and «Сколько отметок» filled in.
     {
       name: "goals-new-from-habit",
+      group: "Goals: «Новая цель» sheet",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -661,6 +715,7 @@ export default {
     // Its error: «Выберите привычку» while none is chosen.
     {
       name: "goals-new-from-habit-error",
+      group: "Goals: «Новая цель» sheet",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -679,6 +734,7 @@ export default {
     // area, «Друзья» still «—».
     {
       name: "goals-review",
+      group: "Goals: Monthly reviews",
       path: "/settings",
       isolate: true,
       steps: [
@@ -711,6 +767,7 @@ export default {
     // A month before last: read-only, every select dimmed, the answers not editable.
     {
       name: "goals-review-read-only",
+      group: "Goals: Monthly reviews",
       path: "/settings",
       isolate: true,
       steps: [...goalsHub, openReview(2)],
@@ -718,6 +775,7 @@ export default {
     // An answer over 2000 characters: «Слишком длинно» (#162).
     {
       name: "goals-review-too-long",
+      group: "Goals: Monthly reviews",
       path: "/settings",
       isolate: true,
       steps: [
@@ -731,6 +789,7 @@ export default {
     // The archive «Итоги» from «⋯» → «Все итоги» (#162): the months, newest first.
     {
       name: "goals-reviews",
+      group: "Goals: Monthly reviews",
       path: "/settings",
       isolate: true,
       steps: [
@@ -743,6 +802,7 @@ export default {
     // «Привычки сегодня» on the hub (#160): a toggle per active Habit, «1 из 3 на этой неделе».
     {
       name: "goals-hub-habits",
+      group: "Goals: hub",
       path: "/settings",
       isolate: true,
       steps: [
@@ -754,6 +814,7 @@ export default {
     // «Привычки» with none yet: «Привычек пока нет», «+ Новая привычка».
     {
       name: "goals-habits-empty",
+      group: "Goals: Habits",
       path: "/settings",
       isolate: true,
       steps: [...goalsHabits, { waitFor: "text=Привычек пока нет" }],
@@ -761,6 +822,7 @@ export default {
     // Three Habits, each with its Streak and week grid.
     {
       name: "goals-habits",
+      group: "Goals: Habits",
       path: "/settings",
       isolate: true,
       steps: goalsWithHabits,
@@ -768,6 +830,7 @@ export default {
     // A stopped Habit in «Остановленные», shown.
     {
       name: "goals-habits-stopped",
+      group: "Goals: Habits",
       path: "/settings",
       isolate: true,
       steps: [
@@ -780,6 +843,7 @@ export default {
     // «+ Новая привычка»: the sheet, a weekly Habit filled in.
     {
       name: "goals-habits-new",
+      group: "Goals: Habits",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -798,6 +862,7 @@ export default {
     // «Остановить» (#161) and «Отменить».
     {
       name: "goals-habits-delete-confirm",
+      group: "Goals: Habits",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -812,6 +877,7 @@ export default {
     // сохранят набранное…».
     {
       name: "goals-habits-delete-goals",
+      group: "Goals: Habits",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -825,6 +891,7 @@ export default {
     // Deleting a Habit one Goal counts: «Цель «Полумарафон» сохранит 2 отметки…» (#161).
     {
       name: "goals-habits-delete-one-goal",
+      group: "Goals: Habits",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -841,6 +908,7 @@ export default {
     // «Сферы» (#155): the starter set, the first Life area given an Anchor («Подсказка»).
     {
       name: "goals-areas",
+      group: "Goals: Life areas",
       path: "/settings",
       isolate: true,
       steps: [
@@ -857,6 +925,7 @@ export default {
     // Edit mode: ⊖ and the drag handles.
     {
       name: "goals-areas-edit",
+      group: "Goals: Life areas",
       path: "/settings",
       isolate: true,
       steps: [...goalsAreas, editIn("Сферы")],
@@ -864,6 +933,7 @@ export default {
     // Deleting a Life area asks «Удалить «Деньги»?».
     {
       name: "goals-areas-delete-confirm",
+      group: "Goals: Life areas",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -878,6 +948,7 @@ export default {
     // Deleting a rated Life area says how many ratings go with it: «2 оценки будут удалены» (#156).
     {
       name: "goals-areas-delete-ratings",
+      group: "Goals: Life areas",
       path: "/settings",
       isolate: true,
       fullPage: false,
@@ -900,6 +971,7 @@ export default {
     // Every Life area deleted: «Сфер пока нет», still «+ Добавить».
     {
       name: "goals-areas-empty",
+      group: "Goals: Life areas",
       path: "/settings",
       isolate: true,
       steps: [
@@ -916,6 +988,7 @@ export default {
     // «+ Добавить»: the «Новая сфера» sheet.
     {
       name: "goals-areas-new",
+      group: "Goals: Life areas",
       path: "/settings",
       isolate: true,
       fullPage: false,

@@ -1,5 +1,13 @@
 // Steps and init scripts shared by screen configs (screens.mjs). A step is `async (page, ctx)`;
 // ctx carries the variant's options (hasTouch, isMobile, viewport, colorScheme).
+import { shotNow } from './dates.mjs';
+
+/**
+ * Now on the run's clock, as a Date: `--date` or the route's own `date` at 10:00 Europe/Berlin and
+ * running on, else the real now. Call it inside a step, not at module load, so a route's own
+ * `date` applies (at load it is the `--date` one).
+ */
+export const today = () => new Date(shotNow());
 
 /** Init script: every fetch whose URL contains `part` never settles (a loading state). */
 export const hang = (part) =>

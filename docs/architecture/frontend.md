@@ -1610,5 +1610,6 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
 What jsdom can't check (layout, touch vs pointer, narrow vs wide, light vs dark, swipes) is checked
 by looking: `scripts/screenshot.sh --out <dir>` runs the app from this checkout and shoots every
 route in `scripts/screenshot/screens.mjs` at 390px touch and 1280px mouse, in light and dark. A
-change to a screen adds or updates its route there. Options, seed data and route format:
-`scripts/screenshot/README.md`.
+change to a screen adds or updates its route there. `--gallery` adds `<out>/index.html` with every
+shot; `--date YYYY-MM-DD` (or a route's `date`) shoots as if today were that day, on the device
+and the server alike. Options, seed data and route format: `scripts/screenshot/README.md`.
