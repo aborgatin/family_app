@@ -109,6 +109,13 @@ class McpMedicalWriteToolsTest {
                 call(writeAlone, "whoami", Map.of()), "$.medicalPermissions"))
         .isEmpty();
     assertThat(names(writeAlone.listTools().tools())).doesNotContainAnyElementsOf(WRITE_TOOLS);
+    String refused = error(writeAlone, "create_illness", arguments("person", "me", "name", "Отит"));
+    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("medical.scope_required");
+    assertThat(
+            JsonPath.<List<Object>>read(
+                call(withWrite(anna), "get_medical_history", arguments("person", "me")),
+                "$.illnesses"))
+        .isEmpty();
     assertThat(
             JsonPath.<List<String>>read(
                 call(withWrite(boris), "whoami", Map.of()), "$.medicalPermissions"))
@@ -347,6 +354,33 @@ class McpMedicalWriteToolsTest {
         .isEqualTo("medical.not_found");
     String borisHistory = call(withWrite(boris), "get_medical_history", arguments("person", "me"));
     assertThat(JsonPath.<List<Object>>read(borisHistory, "$.illnesses[0].events")).isEmpty();
+  }
+
+  @Test
+  void anIllnessOnAnotherCardTheMemberSeesIsNotFoundForThePersonNamed() throws Exception {
+    UUID annasFlu = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna,
+        MedicalOperations.illnessOf("memberId", SyncRequests.memberId(anna), annasFlu, "Грипп"));
+    McpSyncClient annas = withWrite(anna);
+
+    String refused =
+        error(
+            annas,
+            "log_temperature",
+            arguments(
+                "person",
+                masha.toString(),
+                "value",
+                38.0,
+                "at",
+                "2026-12-20",
+                "illnessId",
+                annasFlu.toString()));
+
+    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("medical.not_found");
+    String annasHistory = call(annas, "get_medical_history", arguments("person", "me"));
+    assertThat(JsonPath.<List<Object>>read(annasHistory, "$.illnesses[0].events")).isEmpty();
   }
 
   @Test
