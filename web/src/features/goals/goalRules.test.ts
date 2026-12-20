@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hubYear, numberProgress, parseDecimal, yearMarker } from './goalRules';
+import { hubYear, numberProgress, parseDecimal, stepsProgress, yearMarker } from './goalRules';
 
 // The Goals' pure rules (spec #151 "Client-side rules", ticket #157): the hub's year by default,
 // the year marker, Number progress, and reading a decimal as the Member types it.
@@ -73,5 +73,17 @@ describe('parseDecimal', () => {
     expect(parseDecimal('abc')).toBeUndefined();
     expect(parseDecimal('1,2,3')).toBeUndefined();
     expect(parseDecimal('5 км')).toBeUndefined();
+  });
+});
+
+describe('stepsProgress (By tasks)', () => {
+  it('is the Done steps out of all of them', () => {
+    expect(stepsProgress({ done: 3, all: 8 })).toBe(37.5);
+    expect(stepsProgress({ done: 8, all: 8 })).toBe(100);
+    expect(stepsProgress({ done: 0, all: 2 })).toBe(0);
+  });
+
+  it('is 0 with no steps', () => {
+    expect(stepsProgress({ done: 0, all: 0 })).toBe(0);
   });
 });

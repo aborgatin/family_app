@@ -169,6 +169,9 @@
       }
     },
     "doneEarlier": "Выполненные ранее",
+    "goalList": {
+      "add": "+ Добавить"
+    },
     "noDoneEarlier": "Выполненных ранее задач нет",
     "confirmDeleteItem": "Удалить „{{text}}“?",
     "hideDone": "Скрыть",
@@ -498,6 +501,7 @@
       "kind": "Как считать",
       "kinds": {
         "NUMBER": "Число",
+        "BY_TASKS": "По задачам",
         "NONE": "Без прогресса"
       },
       "start": "Старт",
@@ -519,10 +523,18 @@
       "withUnit": "{{numbers}} {{unit}}",
       "yearPassed": "прошло {{value}} % года",
       "progressAndYear": "{{progress}}, {{year}}",
+      "stepsDone_one": "{{done}} из {{count}} задачи",
+      "stepsDone_few": "{{done}} из {{count}} задач",
+      "stepsDone_many": "{{done}} из {{count}} задач",
+      "stepsDone_other": "{{done}} из {{count}} задачи",
       "current": "Текущее значение",
       "markAchieved": "Отметить достигнутой",
       "delete": "Удалить цель",
       "confirmDelete": "Удалить «{{name}}»?",
+      "deleteSteps_one": "Вместе с ней удалится {{count}} задача.",
+      "deleteSteps_few": "Вместе с ней удалятся {{count}} задачи.",
+      "deleteSteps_many": "Вместе с ней удалятся {{count}} задач.",
+      "deleteSteps_other": "Вместе с ней удалятся {{count}} задачи.",
       "notFound": "Такой цели нет",
       "pageTitle": "Цель"
     }

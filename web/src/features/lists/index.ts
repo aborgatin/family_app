@@ -11,3 +11,5 @@ export {
   LIST_SETTINGS_PATH,
 } from './listPaths';
 export { ListSettingsPage } from './ListSettingsPage';
+export { GoalListSection } from './GoalListSection';
+export { createGoalList, useGoalSteps, type GoalHome, type GoalSteps } from './useGoalLists';

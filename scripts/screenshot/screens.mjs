@@ -125,9 +125,10 @@ const toHub = [
 ];
 /**
  * Steps on the hub that add a Goal through «+ Новая цель»: `name`, a Life area (`area`, or «Без
- * сферы»), and for a Number its `start`, `target` and `unit` (else «Без прогресса») (#157).
+ * сферы»), and for a Number its `start`, `target` and `unit`, else «По задачам» with `byTasks`
+ * (#158), else «Без прогресса» (#157).
  */
-const newGoal = ({ name, area, start, target, unit }) => [
+const newGoal = ({ name, area, start, target, unit, byTasks = false }) => [
   { click: 'role=button[name="+ Новая цель"]' },
   { waitFor: "role=dialog" },
   { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
@@ -135,7 +136,7 @@ const newGoal = ({ name, area, start, target, unit }) => [
     ? []
     : [{ select: 'role=dialog >> role=combobox[name="Сфера"]', value: area }]),
   ...(start === undefined
-    ? [{ click: "role=dialog >> text=Без прогресса" }]
+    ? [{ click: `role=dialog >> text=${byTasks ? "По задачам" : "Без прогресса"}` }]
     : [
         { fill: 'role=dialog >> role=textbox[name="Старт"]', value: start },
         { fill: 'role=dialog >> role=textbox[name="Цель"]', value: target },
@@ -167,6 +168,21 @@ const goalsHubWithGoals = [
   ...setCurrent("85,5"),
   { click: 'role=banner >> role=link[name="Цели и сферы"]' },
   { waitFor: "role=link[name=/Полумарафон/]" },
+];
+/** Steps on a Goal's page that add these steps in «Задачи» with «+ Добавить» (#158). */
+const addSteps = (texts) => [
+  ...texts.flatMap((text) => [
+    { fill: 'role=region[name="Задачи"] >> role=textbox[name="+ Добавить"]', value: text },
+    { press: "Enter" },
+    { waitFor: `role=checkbox[name="Выполнено «${text}»"]` },
+  ]),
+];
+/** Steps on a Goal's page that tick these steps off. */
+const tickSteps = (texts) => [
+  ...texts.flatMap((text) => [
+    { click: `role=checkbox[name="Выполнено «${text}»"]` },
+    { wait: 300 },
+  ]),
 ];
 /** Opens the Goal with this name from the hub. */
 const openGoal = (name) => [
@@ -356,12 +372,53 @@ export default {
       isolate: true,
       steps: [...goalsHubWithGoals, ...openGoal("Вес")],
     },
-    // A Goal without progress: the year bar alone.
+    // A Goal without progress: the year bar alone, and its steps «Задачи» empty: «Задач пока нет»
+    // above «+ Добавить» (#158).
     {
       name: "goal-none",
       path: "/settings",
       isolate: true,
       steps: [...goalsHubWithGoals, ...openGoal("Читать книги")],
+    },
+    // A Goal's steps (#158): open ones in «Задачи», one ticked off in «Выполнено».
+    {
+      name: "goal-steps",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        ...openGoal("Полумарафон"),
+        ...addSteps(["Записаться на забег", "Купить кроссовки", "Пробежать 15 км"]),
+        ...tickSteps(["Записаться на забег"]),
+      ],
+    },
+    // A By tasks Goal (#158): «1 из 4 задач», 25 %, its bar; the steps under it.
+    {
+      name: "goal-by-tasks",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
+        ...openGoal("Ремонт"),
+        ...addSteps(["Смета", "Найти мастера", "Обои", "Свет"]),
+        ...tickSteps(["Смета"]),
+        { waitFor: "text=1 из 4 задач" },
+      ],
+    },
+    // Deleting a Goal with steps: «Вместе с ней удалятся 4 задачи.» (#158).
+    {
+      name: "goal-delete-steps",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
+        ...openGoal("Ремонт"),
+        ...addSteps(["Смета", "Найти мастера", "Обои", "Свет"]),
+        { click: 'role=button[name="Удалить цель"]' },
+        { waitFor: 'role=dialog >> text=Вместе с ней удалятся 4 задачи.' },
+      ],
     },
     // At 100 %: «Отметить достигнутой», tapped: «Достигнута».
     {

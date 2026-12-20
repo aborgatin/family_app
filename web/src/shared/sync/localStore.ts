@@ -88,6 +88,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'child', table: 'document', key: 'childId' },
     { parent: 'illness_event', table: 'document', key: 'illnessEventId' },
     { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
+    { parent: 'goal', table: 'list', key: 'goalId' },
   ];
 
 /**
@@ -137,6 +138,9 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   // The Member's Goals (#157). Not dependent on their Life area: deleting it leaves them in «Без
   // сферы» (the server clears their `lifeAreaId`; until its copy arrives they show there anyway).
   { goal: 'id' },
+  // Goal lists (#158): a List may hold a Goal's steps, so Lists are indexed by it too (a dependent
+  // table of the Goal).
+  { list: 'id, childId, goalId' },
 ];
 
 interface Meta {

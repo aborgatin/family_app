@@ -4,6 +4,7 @@ import { GroupedSection, Icon, ListRow, LoadingRow } from '@/shared/ui';
 import { listPath } from './listPaths';
 import { KIND_TEXTS, LIST_KINDS, type List, type ListKind } from './listTypes';
 import { NewListSheet } from './NewListSheet';
+import { isGoalList } from './useGoalLists';
 import { useOpenItemCounts } from './useItems';
 import { newListId, useLists } from './useLists';
 
@@ -26,7 +27,7 @@ interface Adding {
  * that kind (Shared first, then Private, each by name) and ending with its «Добавить …» row, which
  * opens «Новый …» for that kind. A row shows the List's name, its count of open Items, and
  * a leading icon for its Visibility (people: Shared, lock: Private). A kind with no Lists still
- * shows its section with only the row. Child lists are left out.
+ * shows its section with only the row. Child lists and Goal lists are left out.
  *
  * Child page: one «Списки» section with a row per Child list by name, the kind as subtitle;
  * «Добавить список» opens «Новый список» for a Child list.
@@ -38,7 +39,7 @@ export function ListsSection({ childId }: ListsSectionProps) {
 
   const lists =
     load.status === 'ready'
-      ? load.value.filter((list) => (list.childId ?? undefined) === childId)
+      ? load.value.filter((list) => (list.childId ?? undefined) === childId && !isGoalList(list))
       : [];
 
   function row(list: List, leading?: ReactNode, subtitle?: string) {

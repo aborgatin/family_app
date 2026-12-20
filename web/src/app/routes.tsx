@@ -51,6 +51,7 @@ import {
   GOALS_REVIEW_PATH,
   GoalPage,
   GoalsHubPage,
+  useGoalHome,
   LifeAreasPage,
   MonthlyReviewPage,
 } from '@/features/goals';
@@ -96,11 +97,17 @@ export const routes: RouteObject[] = [
           { path: GOALS_AREAS_PATH, element: <LifeAreasPage homePath={HOME_PATH} /> },
           { path: GOALS_REVIEW_PATH, element: <MonthlyReviewPage homePath={HOME_PATH} /> },
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
-          { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} /> },
+          { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} /> },
           { path: LIST_SETTINGS_PATH, element: <ListSettingsPage homePath={HOME_PATH} /> },
           { path: LIST_CATEGORIES_PATH, element: <CategoriesPage homePath={HOME_PATH} /> },
-          { path: LIST_ITEM_PATH, element: <ItemPage homePath={HOME_PATH} /> },
-          { path: LIST_DONE_EARLIER_PATH, element: <DoneEarlierPage homePath={HOME_PATH} /> },
+          {
+            path: LIST_ITEM_PATH,
+            element: <ItemPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+          },
+          {
+            path: LIST_DONE_EARLIER_PATH,
+            element: <DoneEarlierPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+          },
           { path: '/setup', element: <SetupPage /> },
           { path: '/login', element: <LoginPage /> },
           { path: RESET_PASSWORD_PATH, element: <ResetPasswordPage /> },

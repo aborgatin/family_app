@@ -6,7 +6,7 @@ import { syncServer } from './syncServer';
 
 /*
  * The «Цели и сферы» fakes (spec #151): the Member's `goals_profile` row (the Goals switch),
- * their `life_area`, `area_rating` and `goal` rows, and `PUT /api/goals/switch`, which writes them on the fake sync server as
+ * their `life_area`, `area_rating` and `goal` rows, a Goal's Goal list (a `list` row), and `PUT /api/goals/switch`, which writes them on the fake sync server as
  * the real one does.
  */
 
@@ -96,6 +96,26 @@ export function numberGoalRow(
     unit: numbers.unit ?? null,
     ...more,
   });
+}
+
+/**
+ * The Goal list of `goal` (Anna's), number `n` (1–99), as the pull sends it: a Private Todo list
+ * with the name the app gives it, its steps not hidden.
+ */
+export function goalListRow(n: number, goal: { id: string }) {
+  return {
+    id: `90a11150-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
+    name: 'Задачи',
+    kind: 'TODO',
+    visibility: 'PRIVATE',
+    unnamedCategoryPosition: 0,
+    ownerId: anna.id,
+    childId: null,
+    goalId: goal.id,
+    createdAt: '2026-01-01T00:00:00Z',
+    doneHiddenAt: null as string | null,
+    keepBoughtInPlace: false,
+  };
 }
 
 /**

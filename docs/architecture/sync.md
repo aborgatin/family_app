@@ -44,7 +44,7 @@ table adds it here.
 | `goals_profile` | `V25__goals_profile.sql`      | server, the first time the Member turns the Goals switch on (`PUT /api/goals/switch`; push: read-only) | R1.4  |
 | `life_area`   | `V26__life_area.sql`            | client (`newLifeAreaId()`); the starter set by the server, the first time the Goals switch goes on (#155) | R1.4  |
 | `area_rating` | `V27__area_rating.sql`          | client: UUID v5 of the month in the Life area's id (`nameBasedId`), so one row per Life area and month on every device (#156) | R1.4  |
-| `goal`        | `V28__goal.sql`                 | client (`newGoalId()`); a Goal for one year, NUMBER or NONE so far; deleting its Life area clears its `lifeAreaId` (#157) | R1.4  |
+| `goal`        | `V28__goal.sql`                 | client (`newGoalId()`); a Goal for one year, NUMBER, BY_TASKS or NONE so far; deleting its Life area clears its `lifeAreaId` (#157); deleting it deletes its Goal list (#158) | R1.4  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -143,6 +143,17 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   create is the Owner, only the Owner deletes, either Member renames. **Deleting a Child**
   soft-deletes, in the same operation, its Child lists with their Items (as a List delete does),
   whoever owns them and whichever Member deletes the Child: the pull sends their tombstones.
+- **Goal lists** (`list` with a `goalId`, ticket #158; spec #151): a Goal's steps. The app
+  creates one with every Goal, right after the Goal in the Outbox. A List upsert may carry
+  `goalId` on create only; the pull sends `goalId` for every List, `null` for an ordinary one,
+  and it never changes (`list.goal_immutable`). A Goal list is a Todo list
+  (`list.goal_todo_only`), Private on create and later (`list.goal_private_only`), owned by the
+  Goal's Member: a Goal that never existed, or another Member's, is `list.goal_not_found`
+  (`params.goalId`); creating one for a Goal deleted meanwhile is `ignored`. Its Items never have
+  a Repeat (`goal_list.repeat_not_allowed`). **Deleting a Goal** soft-deletes, in the same
+  operation, its Goal list with its Items: the pull sends their tombstones (to its Member only,
+  see Pull). The client mirrors it in `DEPENDENT_TABLES` (`goal` → `list`), the fake sync server
+  in `CASCADES`.
 - **Hide done** (`list`, ticket #93): «Скрыть» on a Todo list is a List upsert carrying
   `hideDone`, a new id (UUID) for each press. The device's clock can't be trusted, so the moment never comes from it: the
   server sets the List's `doneHiddenAt` to now by its own clock (as it sets an Item's `doneAt`),
@@ -357,6 +368,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 - **Per-Member rows.** A Mute is pulled only by its own Member; the other Member's pull leaves it
   out entirely (no tombstone either). So is every row of the `goals` module (`goals_profile`, `life_area`,
   `area_rating`, `goal`, spec #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`.
+  So is a Goal list with its Items, Categories and Item history (#158), unlike an ordinary
+  Private List, whose changes the other Member pulls as tombstones; the rule lives in `lists`
+  (`ListEntity.leftOutFor`), and an operation on it by the other Member is `list.not_found`.
 - **Visibility change.** Changing a List's Visibility gives all its Items a new Version (an UPDATE
   that changes nothing; the trigger still runs), and its Categories and Item history too, so the
   next pull sends them again: with their fields to a Member who may now see the List (a List

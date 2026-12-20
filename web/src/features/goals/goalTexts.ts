@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
-import { numberProgress, yearMarker } from './goalRules';
+import type { GoalSteps } from '@/features/lists';
+import { numberProgress, stepsProgress, yearMarker } from './goalRules';
 import { isNumberGoal, type Goal } from './useGoals';
 
 const NUMBER = new Intl.NumberFormat('ru', { maximumFractionDigits: 3 });
@@ -14,9 +15,19 @@ export function percentText(t: TFunction, value: number): string {
   return t('goals.goal.percent', { value: Math.floor(value) });
 }
 
-/** A NUMBER Goal's progress in percent; `undefined` for a Goal without progress. */
-export function progressOf(goal: Goal): number | undefined {
-  return isNumberGoal(goal) ? numberProgress(goal) : undefined;
+/**
+ * A Goal's progress in percent: a NUMBER Goal's by its numbers, a BY_TASKS Goal's by its `steps`
+ * (none counted yet: 0); `undefined` for a Goal without progress.
+ */
+export function progressOf(goal: Goal, steps?: GoalSteps): number | undefined {
+  if (isNumberGoal(goal)) return numberProgress(goal);
+  if (goal.progressKind === 'BY_TASKS') return stepsProgress(steps ?? { done: 0, all: 0 });
+  return undefined;
+}
+
+/** A BY_TASKS Goal's steps: «3 из 8 задач». */
+export function stepsText(t: TFunction, steps: GoalSteps): string {
+  return t('goals.goal.stepsDone', { done: steps.done, count: steps.all });
 }
 
 /** «34 из 80 км», or «85,5 → 80 кг» for a Goal counting down. */
@@ -28,11 +39,11 @@ export function numbersText(t: TFunction, goal: Goal): string | undefined {
 }
 
 /**
- * The progress bar's props for `goal` on `today`: its progress, the year marker and what
- * assistive technology reads («42 %, прошло 44 % года»).
+ * The progress bar's props for `goal` on `today` (a BY_TASKS Goal's with its `steps`): its
+ * progress, the year marker and what assistive technology reads («42 %, прошло 44 % года»).
  */
-export function progressBar(t: TFunction, goal: Goal, today: Date) {
-  const progress = progressOf(goal);
+export function progressBar(t: TFunction, goal: Goal, today: Date, steps?: GoalSteps) {
+  const progress = progressOf(goal, steps);
   const marker = yearMarker(goal.year, today);
   const year = t('goals.goal.yearPassed', { value: Math.floor(marker) });
   return {

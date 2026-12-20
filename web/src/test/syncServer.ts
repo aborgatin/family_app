@@ -10,7 +10,7 @@ import { network } from './network';
  * rating rated again after «—» comes back, #156), tombstones
  * after a first sync, and the table rules a screen relies on: a deleted row takes the rows that
  * belong to it (`CASCADES`: a Child its Child lists, Child field values, Illnesses and Documents, a List its Items,
- * Categories and Item history), and a Child field value is a timeline entry (stamped with `recordedAt`, never
+ * Categories and Item history, a Goal its Goal list), and a Child field value is a timeline entry (stamped with `recordedAt`, never
  * changed, ignored for a deleted Child or Child field), a List made Private loses the Assignee
  * of every one of its Items, and a repeating Item turned Done (pushed, or by `change`) hands its
  * Repeat on to its next occurrence, a new open Item (ADR-0009); a pushed `done` change stamps
@@ -61,7 +61,8 @@ type Rejecter = (
  * (`ListService.deleteWithContent`), and its Mutes (`lists.ListUnshared`, #111); a deleted Child
  * takes their Illnesses, and a deleted Illness its events (`medical.IllnessService`, #129); a
  * deleted Child takes their Documents, and a deleted event its Document (`medical.DocumentService`,
- * #133, #134); a deleted Life area takes its Area ratings (`goals.LifeAreaService`, #156).
+ * #133, #134); a deleted Life area takes its Area ratings (`goals.LifeAreaService`, #156); a
+ * deleted Goal takes its Goal list (`lists.GoalDeleted`, #158), and with it the list's Items.
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -76,6 +77,7 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'document', key: 'childId' },
   { parent: 'illness_event', table: 'document', key: 'illnessEventId' },
   { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
+  { parent: 'goal', table: 'list', key: 'goalId' },
 ];
 
 /**

@@ -43,6 +43,14 @@ export function numberProgress({ start, target, current }: GoalNumbers): number 
   return Math.min(100, Math.max(0, progress));
 }
 
+/**
+ * By tasks progress in percent: the Goal list's Done items out of all of them, those «Скрыть» hid
+ * included; 0 for a Goal list with none.
+ */
+export function stepsProgress({ done, all }: { done: number; all: number }): number {
+  return all === 0 ? 0 : (100 * done) / all;
+}
+
 const DECIMAL = /^-?\d+(?:[.,]\d+)?$/;
 
 /**

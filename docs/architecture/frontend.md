@@ -63,6 +63,8 @@ web/src/
     home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
     lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
                         ListSettingsPage, useListHome (back to Home, or to the Child page),
+                        GoalListSection and useGoalLists (Goal lists: createGoalList,
+                        useGoalSteps, the GoalHome type the app fills from goals),
                         CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
                         DoneEarlierPage («Выполненные ранее» of a Todo list),
                         listPaths (LIST_PATH, LIST_SETTINGS_PATH, LIST_CATEGORIES_PATH,
@@ -91,7 +93,8 @@ web/src/
                         useMedicalCard(person), useMedicines(), DocumentsPage, DocumentPage,
                         DocumentSheet, documentsApi, useDocuments(person), useDocumentFile
     goals/              GoalsSection (Settings «Цели и сферы»), GoalsRow (Home), GoalsHubPage
-                        (`/goals`) with WheelSection, LifeAreasPage, MonthlyReviewPage, goalsApi
+                        (`/goals`) with WheelSection, LifeAreasPage, MonthlyReviewPage, GoalPage,
+                        useGoalHome (a Goal list's back link, given to lists by app), goalsApi
                         (the switch, REST), useGoalsSwitch(), useLifeAreas(), useAreaRatings(),
                         reviewMonth (the months' pure rules), goalsPaths
   shared/
@@ -274,7 +277,8 @@ code that touches IndexedDB or the sync API:
   `goals_profile`, the Member's Goals switch, with version 10; `life_area`, the Member's Life
   areas, with version 11; `area_rating`, indexed by `lifeAreaId` (a dependent table of its Life
   area), with version 12; `goal`, the Member's Goals, with version 13: not a dependent table of
-  its Life area, whose deletion only clears the Goal's `lifeAreaId` on the server). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
+  its Life area, whose deletion only clears the Goal's `lifeAreaId` on the server; version 14
+  indexes `list` by `goalId`, for Goal lists (#158), a dependent table of the Goal). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
   or on the server, marked `deleted: true` (sync.md, Client). A row holds the
   fields the pull sent and `version`, the Version it was pulled with (none on a row created here
   until the pull brings it back). Also there:
@@ -441,7 +445,12 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   subtitle and its open Items count, no Visibility icon (always Shared), «Списков пока нет» with none, and «Добавить список» opening `NewListSheet`
   with `childId`: «Вид» is TODO / Желания only (`CHILD_LIST_KINDS`), there is no Visibility, and
   the create carries `visibility: 'SHARED'` and `childId` (offline too). A Child list opens the
-  same `ListPage` and `ListSettingsPage`. `useListHome(list, homePath)` says where a List lives:
+  same `ListPage` and `ListSettingsPage`. Goal lists (#158, a List with `goalId`) are left out of
+  Home and the Child page: they show only on their Goal page (`GoalListSection`, see Goals), and
+  `ListPage` for one goes to the Goal page (`Navigate replace`). `ListPage`, `ItemPage` and
+  `DoneEarlierPage` take `useGoalHome` from the app (`goals.useGoalHome`: the Goal page, titled with
+  the Goal's name; lists never imports goals), the back link of a Goal list's screens.
+  `useListHome(list, homePath)` says where a List lives:
   the Child page, titled with the Child's name (`useChild(id)` and `childPath` from
   `features/children`), for a Child list, Home otherwise. It is the List screen's back link, and
   where the settings go after «Удалить список»; the settings' own back link stays the List.
@@ -617,7 +626,8 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   the other Member's change, once pulled, switches the layout both ways; turned back off, every
   Done Item is in «Куплено» again, with «Очистить».
   **The Item screen** (`ItemPage`, `/lists/:id/items/:itemId`, `listItemPath(listId, itemId)`,
-  #83) is for an Item of every kind, back to its List (the back button shows the List's name),
+  #83) is for an Item of every kind, back to its List (the back button shows the List's name; a
+  Goal list's Item, back to its Goal page, named by the Goal, and with no «Повтор», #158),
   titled «Товар» / «Задача» / «Желание» (`KIND_TEXTS[kind].item`). It reads the List through
   `useLists()` and the Item through the same `useItems(list)` (open, Done and, on a Todo list, Done earlier), so it works
   offline and from a deep link. One `GroupedSection` with «Название» (`InputRow`, `rename`,
@@ -1102,7 +1112,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Goals
 
-«Цели и сферы» (spec #151; tickets #154 to #157 so far), `features/goals`:
+«Цели и сферы» (spec #151; tickets #154 to #158 so far), `features/goals`:
 
 - **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
   store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
@@ -1164,16 +1174,21 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   remove}` over `goal` (#157), by `createdAt` then id. `create(id, newGoal)` writes `year`,
   `name`, `why` and `lifeAreaId` when given, `status` ACTIVE, `progressKind`, and for a NUMBER
   Goal `start`, `target`, `current` = `start` and `unit` when given, with a local `createdAt`
-  until the server's arrives; `setStatus` keeps a local `achievedOn` (today, on becoming
+  until the server's arrives, then its Goal list (`createGoalList(goalId)` from `features/lists`:
+  `name` «Задачи», never shown, `kind` TODO, `visibility` PRIVATE, `goalId`), after the Goal in the
+  Outbox; `setStatus` keeps a local `achievedOn` (today, on becoming
   ACHIEVED) the same way. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and
   rejects one that is no number as a `value.invalid` field error. Each other write sends only its
   field. Rules (`goalRules.ts`,
   unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
   `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
   past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
-  counts down too) and `parseDecimal` (a decimal comma or point, spaces between digits; else
+  counts down too), `stepsProgress` (By tasks, #158: Done items / all items of the Goal list,
+  hidden ones counted, 0 for none) and `parseDecimal` (a decimal comma or point, spaces between digits; else
   `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 → 80 кг» (target below start),
-  percentages rounded down («42 %») and the progress bar's props.
+  percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`) and the progress bar's props;
+  `progressOf(goal, steps)` counts a BY_TASKS Goal by `useGoalSteps()` (`features/lists`: each
+  Goal's Done and all items, by Goal id), as the hub's rows and the Goal page do.
 - **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026» for `hubYear` (the
   year switcher is ticket 6), with a `GroupedSection` per Life area that has Goals that year, in
   the Life areas' order, then «Без сферы» (also a Goal whose Life area is gone here); within one,
@@ -1182,7 +1197,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   Then «+ Новая цель», with «Целей пока нет» in the footer while the year has none.
 - **«Новая цель»** `NewGoalSheet`: «Название» (required), «Зачем» (`TextAreaRow`), «Сфера»
   (`SelectRow`, «Без сферы» first and default), «Год» (`SegmentedControl`, this year and next by
-  the device's date, the hub's year chosen) and «Как считать» («Число» / «Без прогресса»); «Число»
+  the device's date, the hub's year chosen) and «Как считать» («Число» / «По задачам» / «Без
+  прогресса»); «Число»
   shows «Старт» and «Цель» (required, `inputMode` decimal, read by `parseDecimal`; not a number:
   «Некорректное значение»; equal: «Цель должна отличаться от старта») and «Единица»
   (placeholder «км»). Saved only with «Готово». The server's codes, should another device's
@@ -1193,18 +1209,27 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»), each auto-saved; «Прогресс»:
   for a Number «34 из 80 км» with its percentage, the bar, «Текущее значение» (auto-saved,
   decimal comma; not a number is refused in the footer) and, at 100 % or more while not
-  ACHIEVED, «Отметить достигнутой»; for a Goal without progress the bar alone, for the year
-  marker; then «Удалить цель» after «Удалить «Бег»?», which goes back to the hub. A past year's
+  ACHIEVED, «Отметить достигнутой»; for By tasks «3 из 8 задач» with its percentage (0 % with no
+  steps), the bar and «Отметить достигнутой» the same way; for a Goal without progress the bar
+  alone, for the year marker; then the steps «Задачи» (`GoalListSection` from `features/lists`:
+  the Goal list's `ItemsSection`, its add field «+ Добавить»; each step opens on the item screen
+  with its Due date and no «Повтор», back to the Goal page); then «Удалить цель» after «Удалить
+  «Бег»?», with «Вместе с ней удалятся 5 задач.» as the message when it has steps
+  (`goals.goal.deleteSteps`, plural), which goes back to the hub; the server deletes the Goal list
+  with it, and the local one goes with the Goal's tombstone (`DEPENDENT_TABLES`). A past year's
   Goal stays editable. An unknown Goal: «Такой цели нет».
 - Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9),
   `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10),
   `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the
   store upgrade from version 11; the device date fixed), `features/goals/reviewMonth.test.ts` and
   `shared/ui/wheelGeometry.test.ts`, `features/goals/goals.test.tsx` (the hub's Goals, the
-  sheet, the Goal page, a deleted Life area's Goals, the store upgrade from version 12) and
+  sheet, the Goal page, a deleted Life area's Goals, the store upgrade from version 12),
+  `features/goals/goalList.test.tsx` (the Goal list, By tasks, the delete message, the store
+  upgrade from version 13) and
   `features/goals/goalRules.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
   areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
   `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers, more?)`,
+  `goalListRow(n, goal)`,
   `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
 
 ## PWA

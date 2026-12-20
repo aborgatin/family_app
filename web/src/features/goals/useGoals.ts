@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { createGoalList } from '@/features/lists';
 import { ApiError } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
 import { byId, upsertRow, useSyncedRows } from '@/shared/sync';
@@ -8,8 +9,11 @@ import { parseDecimal, type GoalNumbers } from './goalRules';
 export const GOAL_STATUSES = ['ACTIVE', 'PAUSED', 'ACHIEVED', 'DROPPED'] as const;
 export type GoalStatus = (typeof GOAL_STATUSES)[number];
 
-/** How a Goal's progress is counted (GLOSSARY "Progress kind"); the others come later. */
-export const PROGRESS_KINDS = ['NUMBER', 'NONE'] as const;
+/**
+ * How a Goal's progress is counted (GLOSSARY "Progress kind"), in the order «Как считать» offers
+ * them; From habit comes later.
+ */
+export const PROGRESS_KINDS = ['NUMBER', 'BY_TASKS', 'NONE'] as const;
 export type ProgressKind = (typeof PROGRESS_KINDS)[number];
 
 /** A Goal (GLOSSARY): the Member's Goal for one calendar year. */
@@ -67,12 +71,16 @@ export function newGoalId(): string {
  * The Member's Goals and every change to them: reads the local store and writes through the
  * Outbox (S4), so it works the same offline. Each write sends only what it changes (Last write
  * wins per field). The server sets `createdAt` and `achievedOn`; until its copy arrives the local
- * row has this device's.
+ * row has this device's. Deleting a Goal deletes its Goal list on the server; the local one goes
+ * when the Goal's tombstone arrives (`DEPENDENT_TABLES`).
  */
 export function useGoals() {
   const { load, save, remove: removeRow } = useSyncedRows<Goal>('goal', inOrder);
 
-  /** Creates it ACTIVE; texts trimmed, a blank «Зачем» or unit is none. */
+  /**
+   * Creates it ACTIVE, then its Goal list (every Goal has one); texts trimmed, a blank «Зачем» or
+   * unit is none.
+   */
   const create = useCallback(async (id: string, goal: NewGoal) => {
     const why = goal.why.trim();
     const unit = goal.numbers?.unit.trim() ?? '';
@@ -95,6 +103,7 @@ export function useGoals() {
       },
       { createdAt: new Date().toISOString() },
     );
+    await createGoalList(id);
   }, []);
 
   /** Renames it, trimmed; resolves with the name as saved. */

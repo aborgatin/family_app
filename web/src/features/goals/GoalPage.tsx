@@ -1,6 +1,7 @@
 import { useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
+import { GoalListSection, useGoalSteps, type GoalSteps } from '@/features/lists';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -18,7 +19,14 @@ import {
 } from '@/shared/ui';
 import { lifeAreaOptions, NO_AREA, shownLifeAreaId } from './goalLifeArea';
 import { GOALS_PATH } from './goalsPaths';
-import { formatNumber, numbersText, percentText, progressBar, progressOf } from './goalTexts';
+import {
+  formatNumber,
+  numbersText,
+  percentText,
+  progressBar,
+  progressOf,
+  stepsText,
+} from './goalTexts';
 import { GOAL_STATUSES, isNumberGoal, useGoals, type Goal, type NumberGoal } from './useGoals';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { useLifeAreas, type LifeArea } from './useLifeAreas';
@@ -33,9 +41,11 @@ type Goals = ReturnType<typeof useGoals>;
 /**
  * A Goal's page (`/goals/:goalId`), back to the hub: titled with its name; «Название», «Зачем»,
  * «Сфера» and «Статус», auto-saved; «Прогресс»: a Number Goal's «34 из 80 км» (or «85,5 → 80 кг»
- * counting down) with its percentage, the progress bar with the year marker (alone for a Goal
- * without progress), «Текущее значение» and, once at 100 % or more, «Отметить достигнутой»; and
- * «Удалить цель» after «Удалить «Бег»?». A past year's Goal stays editable. An unknown Goal, or
+ * counting down) with its percentage and «Текущее значение», a By tasks Goal's «3 из 8 задач»
+ * with its percentage, the progress bar with the year marker (alone for a Goal without progress)
+ * and, once at 100 % or more, «Отметить достигнутой»; the Goal's steps «Задачи» (its Goal list,
+ * `GoalListSection`); and «Удалить цель» after «Удалить «Бег»?», saying «Вместе с ней удалятся 5
+ * задач.» when it has steps. A past year's Goal stays editable. An unknown Goal, or
  * one deleted while the screen is open, says so. Not reachable while the Goals switch is off.
  */
 export function GoalPage({ homePath }: GoalPageProps) {
@@ -44,6 +54,7 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const { goalId } = useParams();
   const goals = useGoals();
   const areas = useLifeAreas().load;
+  const allSteps = useGoalSteps();
   const navigate = useNavigate();
   const back = { to: GOALS_PATH, title: t('goals.title') };
 
@@ -60,16 +71,21 @@ export function GoalPage({ homePath }: GoalPageProps) {
     );
   }
 
+  const steps = allSteps?.get(goal.id) ?? NO_STEPS;
   return (
     <Page title={goal.name} back={back}>
       <Sections>
         <GoalFields key={goal.id} goal={goal} areas={areas.value} goals={goals} />
-        <ProgressSection goal={goal} goals={goals} />
+        <ProgressSection goal={goal} goals={goals} steps={steps} />
+        <GoalListSection goalId={goal.id} />
         <GroupedSection>
           <ConfirmRow
             title={t('goals.goal.delete')}
             confirm={{
               title: t('goals.goal.confirmDelete', { name: goal.name }),
+              ...(steps.all > 0 && {
+                message: t('goals.goal.deleteSteps', { count: steps.all }),
+              }),
               action: t('ui.delete'),
             }}
             onConfirm={() => {
@@ -144,22 +160,47 @@ function GoalFields({
   );
 }
 
+/** A Goal without steps, or before they are read: 0 of 0. */
+const NO_STEPS: GoalSteps = { done: 0, all: 0 };
+
 /**
  * «Прогресс»: a Number Goal's numbers, percentage, bar, «Текущее значение» and «Отметить
- * достигнутой»; a Goal without progress only the bar, for the year marker.
+ * достигнутой»; a By tasks Goal's steps Done, percentage, bar and «Отметить достигнутой»; a Goal
+ * without progress only the bar, for the year marker.
  */
-function ProgressSection({ goal, goals }: { goal: Goal; goals: Goals }) {
+function ProgressSection({ goal, goals, steps }: { goal: Goal; goals: Goals; steps: GoalSteps }) {
   const { t } = useTranslation();
-  const bar = <GoalProgressBar row {...progressBar(t, goal, new Date())} />;
-  if (!isNumberGoal(goal)) {
-    return <GroupedSection header={t('goals.goal.progress')}>{bar}</GroupedSection>;
+  const bar = <GoalProgressBar row {...progressBar(t, goal, new Date(), steps)} />;
+  if (isNumberGoal(goal)) return <NumberProgress goal={goal} goals={goals} bar={bar} />;
+  if (goal.progressKind === 'BY_TASKS') {
+    const progress = progressOf(goal, steps) ?? 0;
+    return (
+      <GroupedSection header={t('goals.goal.progress')}>
+        <ListRow title={stepsText(t, steps)} value={percentText(t, progress)} />
+        {bar}
+        <MarkAchieved goal={goal} goals={goals} progress={progress} />
+      </GroupedSection>
+    );
   }
-  return <NumberProgress goal={goal} goals={goals} bar={bar} />;
+  return <GroupedSection header={t('goals.goal.progress')}>{bar}</GroupedSection>;
+}
+
+/** «Отметить достигнутой», once at 100 % or more while not ACHIEVED. */
+function MarkAchieved({ goal, goals, progress }: { goal: Goal; goals: Goals; progress: number }) {
+  const { t } = useTranslation();
+  if (progress < 100 || goal.status === 'ACHIEVED') return null;
+  return (
+    <ListRow
+      accent
+      title={t('goals.goal.markAchieved')}
+      onClick={() => void goals.setStatus(goal, 'ACHIEVED')}
+    />
+  );
 }
 
 function NumberProgress({ goal, goals, bar }: { goal: NumberGoal; goals: Goals; bar: ReactNode }) {
   const { t } = useTranslation();
-  const { setCurrent, setStatus } = goals;
+  const { setCurrent } = goals;
   const progress = progressOf(goal) ?? 0;
   const current = useAutoSaveText({
     name: 'current',
@@ -183,13 +224,7 @@ function NumberProgress({ goal, goals, bar }: { goal: NumberGoal; goals: Goals; 
         autoComplete="off"
         {...current.input}
       />
-      {progress >= 100 && goal.status !== 'ACHIEVED' && (
-        <ListRow
-          accent
-          title={t('goals.goal.markAchieved')}
-          onClick={() => void setStatus(goal, 'ACHIEVED')}
-        />
-      )}
+      <MarkAchieved goal={goal} goals={goals} progress={progress} />
     </GroupedSection>
   );
 }
