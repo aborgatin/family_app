@@ -240,6 +240,9 @@ function backendEnv(pg, port) {
     DATASOURCE_PASSWORD: DB.password,
     SERVER_PORT: String(port),
     DOMAIN: 'localhost',
+    // The seed registers four OAuth clients from one address, again for every variant of an
+    // `isolate` route: far more than an Assistant's per-IP limit allows in an hour.
+    ASSISTANTS_REGISTRATION_LIMIT_PER_IP: '100000',
     // Document files of this run, next to its logs (the folder store, as `scripts/dev.sh` uses).
     DOCUMENTS_FOLDER: path.join(logDir, 'documents'),
   };

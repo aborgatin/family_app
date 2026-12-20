@@ -950,12 +950,24 @@ public API; nothing depends on it.
     origin), or `204`.
   - `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
     `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
-  - `McpSecurityConfig`: the `/mcp` chain and its token check (Security, below).
+  - `McpSecurityConfig`: the `/mcp` chain and its token check (Security, below). Every accepted
+    token records the call on its authorization (`Connections.called`, `assistant_call`).
+  - `Connections`, `ConnectionsController` (Settings «Ассистенты», #172, online only):
+    `GET /api/assistants` is `{address, connections}`: `address` is `<issuer>/mcp`, `connections`
+    the signed-in Member's own connected Assistants, `[{assistant, lastCall}]` by Assistant code.
+    An Assistant is connected while one of its authorizations of the Member has an unexpired access
+    or refresh token (by the `Clock`), so claude.ai and every Claude Code install are one `CLAUDE`;
+    `lastCall` is the latest `assistant_call` over all of them (an instant, or `null` before the
+    first call). `DELETE /api/assistants/connections/{assistant}` («Отключить», `204`, idempotent)
+    is `ConnectionsEnd.disconnect`.
   - `MemberAuthorizations`: stores an authorization's principal as just the Member id (Spring
     keeps the session's principal as JSON, and `family`'s type is internal).
-  - `ConnectionsEnd`: on `family.PasswordResetCompleted`, published inside the reset's
-    transaction, deletes the Member's authorizations and consents, so the reset and the revocation
-    commit together. Logout revokes nothing.
+  - `ConnectionsEnd`: «Отключить» deletes the Member's authorizations and consents of every client
+    of that Assistant (the next `/mcp` call is `401`, a refresh `invalid_grant`, and connecting again
+    asks for consent again); other Assistants and the other Member keep theirs. On
+    `family.PasswordResetCompleted`, published inside the reset's transaction, it deletes all the
+    Member's authorizations and consents, so the reset and the revocation commit together. Logout
+    revokes nothing. An authorization's `assistant_call` row goes with it (cascade).
 - `mcp.server`, the MCP server (Spring AI 1.1.8's stateless WebMVC server, MCP Java SDK 0.18.3):
   - `Tools`: the tools as `SyncToolSpecification` beans, each result JSON text; an error
     (`ToolErrors`) is a result with `isError` and `{code, params, message}`: the app's code and
@@ -1262,6 +1274,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V31__goal_habit.sql`           | `goal.habit_id` (→ `habit`, set exactly for FROM_HABIT, whose `target` is 1 or more), index on it: Goals counted from a Habit (#161) |
 | `V32__monthly_review.sql`       | `monthly_review` (syncable; Member → `member`; `month` `YYYY-MM`, `worked`, `didnt`, `focus` (nullable text, at most 2000 characters, checked by the server); unique (`member_id`, `month`) among live rows): Monthly reviews (#162) |
 | `V33__oauth.sql`                | Spring Authorization Server's tables for PostgreSQL (`blob` → `text`, `timestamp` → `timestamptz`): `oauth2_registered_client` (`redirect_uris` widened to 4000), `oauth2_authorization` (indexes on `principal_name`, `state` and the code, access and refresh token values), `oauth2_authorization_consent`; and `assistant_client` (→ `oauth2_registered_client` cascading: the client's `assistant` and `loopback`): Assistants (#171) |
+| `V34__assistant_call.sql`       | `assistant_call` (`authorization_id` → `oauth2_authorization` cascading, `called_at`): each authorization's last call to `/mcp`, for Settings «Ассистенты» (#172) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
