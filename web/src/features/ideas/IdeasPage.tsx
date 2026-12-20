@@ -16,7 +16,14 @@ import {
 import { ideaByline } from './ideaTexts';
 import { ideaPath } from './ideasPaths';
 import { NewIdeaSheet } from './NewIdeaSheet';
-import { newIdeaId, segmentOf, useIdeas, type Idea, type IdeaSegment } from './useIdeas';
+import {
+  hasStatusBadge,
+  newIdeaId,
+  segmentOf,
+  useIdeas,
+  type Idea,
+  type IdeaSegment,
+} from './useIdeas';
 
 const EMPTY_SEGMENT = {
   new: 'ideas.emptyNew',
@@ -49,8 +56,8 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
   };
   const { load } = ideas;
   const now = new Date();
-  const shown =
-    load.status === 'ready' ? load.value.filter((idea) => segmentOf(idea) === segment) : [];
+  const bySegment = inSegments(load.status === 'ready' ? load.value : []);
+  const shown = bySegment[segment];
 
   return (
     <Page
@@ -78,10 +85,10 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
               labelHidden
               name="segment"
               options={[
-                { value: 'new', label: t('ideas.segmentNew', { n: count(load.value, 'new') }) },
+                { value: 'new', label: t('ideas.segmentNew', { n: bySegment.new.length }) },
                 {
                   value: 'active',
-                  label: t('ideas.segmentActive', { n: count(load.value, 'active') }),
+                  label: t('ideas.segmentActive', { n: bySegment.active.length }),
                 },
                 { value: 'closed', label: t('ideas.segmentClosed') },
               ]}
@@ -102,7 +109,7 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
                     wrapTitle
                     subtitle={ideaByline(t, idea, members, now)}
                     badges={
-                      idea.status === 'discussing' || idea.status === 'declined' ? (
+                      hasStatusBadge(idea) ? (
                         <Badge>{t(`ideas.status.${idea.status}`)}</Badge>
                       ) : undefined
                     }
@@ -132,6 +139,9 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
   );
 }
 
-function count(ideas: readonly Idea[], segment: IdeaSegment): number {
-  return ideas.filter((idea) => segmentOf(idea) === segment).length;
+/** The Ideas of each segment, in the order given. */
+function inSegments(ideas: readonly Idea[]): Record<IdeaSegment, Idea[]> {
+  const segments: Record<IdeaSegment, Idea[]> = { new: [], active: [], closed: [] };
+  for (const idea of ideas) segments[segmentOf(idea)].push(idea);
+  return segments;
 }

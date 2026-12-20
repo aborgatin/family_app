@@ -17,7 +17,7 @@ import {
 } from '@/shared/ui';
 import { ideaByline } from './ideaTexts';
 import { IDEAS_PATH } from './ideasPaths';
-import { canChange, useIdeas, type Idea, type IdeaStatus, type IdeaStep } from './useIdeas';
+import { canChange, stepsOf, useIdeas, type Idea, type IdeaStep } from './useIdeas';
 
 type Ideas = ReturnType<typeof useIdeas>;
 
@@ -112,11 +112,6 @@ function IdeaFields({ idea, ideas }: { idea: Idea; ideas: Ideas }) {
       <TextAreaRow label={t('ideas.details')} {...details.input} />
     </GroupedSection>
   );
-}
-
-/** «Готово» last, or «Не будем» in its place for a declined Idea. */
-function stepsOf(idea: Idea): readonly IdeaStatus[] {
-  return ['new', 'discussing', 'in_progress', idea.status === 'declined' ? 'declined' : 'done'];
 }
 
 /** «Статус»: the steps, a tap on another one asking first. */

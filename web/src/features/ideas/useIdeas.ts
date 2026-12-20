@@ -23,17 +23,31 @@ export type IdeaStep = Exclude<IdeaStatus, 'declined'>;
 /** The list's segments: «Новые», «В работе» (discussed or being built), «Закрытые». */
 export type IdeaSegment = 'new' | 'active' | 'closed';
 
-const SEGMENTS: Record<IdeaStatus, IdeaSegment> = {
-  new: 'new',
-  discussing: 'active',
-  in_progress: 'active',
-  done: 'closed',
-  declined: 'closed',
+/**
+ * What each status means on the screens: the list's segment, whether its rows carry the status as
+ * a `Badge` («Обсуждаем», «Не будем»; the segment already says the rest).
+ */
+const STATUSES: Record<IdeaStatus, { segment: IdeaSegment; badge: boolean }> = {
+  new: { segment: 'new', badge: false },
+  discussing: { segment: 'active', badge: true },
+  in_progress: { segment: 'active', badge: false },
+  done: { segment: 'closed', badge: false },
+  declined: { segment: 'closed', badge: true },
 };
 
 /** The segment of the list an Idea is in. */
 export function segmentOf(idea: Idea): IdeaSegment {
-  return SEGMENTS[idea.status];
+  return STATUSES[idea.status].segment;
+}
+
+/** Whether the Idea's row in the list shows its status as a `Badge`. */
+export function hasStatusBadge(idea: Idea): boolean {
+  return STATUSES[idea.status].badge;
+}
+
+/** The status steps of an Idea: «Готово» last, or «Не будем» in its place once declined. */
+export function stepsOf(idea: Idea): readonly IdeaStatus[] {
+  return ['new', 'discussing', 'in_progress', idea.status === 'declined' ? 'declined' : 'done'];
 }
 
 /** Newest activity first, ties broken by id. */

@@ -1428,7 +1428,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   rule (backend.md "`ideas`"). `move` sends only `status` (an `IdeaStep`: any but `declined`),
   any Member; `lastActivityAt` is this device's now until the pull brings the server's.
   `segmentOf(idea)`: `new`, `active` (`discussing`, `in_progress`) or `closed` (`done`,
-  `declined`). `newIdeaId()` makes the id once when the sheet opens.
+  `declined`); `hasStatusBadge(idea)`: `discussing` or `declined`; `stepsOf(idea)`: the four
+  steps, `declined` in place of `done` once declined (one table of what each status means). `newIdeaId()` makes the id once when the sheet opens.
 - **Home** `IdeasRow`: a `GroupedSection` with the row «Идеи» (no count) after «Цели и сферы»,
   to `/ideas`.
 - **The list** `IdeasPage` (`/ideas`, back to «Семья»): «+» in the nav bar (`Button` `icon="add"`,

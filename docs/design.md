@@ -30,7 +30,7 @@ a new token here, with its light and dark values.
 
 | Token              | Light            | Dark             | Use                                        |
 | ------------------ | ---------------- | ---------------- | ------------------------------------------ |
-| `accent`           | `#0062CC`        | `#0A84FF`        | only things you can act on                 |
+| `accent`           | `#0062CC`        | `#0A84FF`        | things you can act on; how far along something is (`GoalProgressBar`, `StatusSteps`) |
 | `accent-fill`      | `#0062CC`        | `#0071E3`        | background of a filled (primary) button    |
 | `on-accent`        | `#FFFFFF`        | `#FFFFFF`        | text on `accent-fill`                      |
 | `background`       | `#F2F2F7`        | `#000000`        | grouped page background                    |
@@ -61,7 +61,7 @@ element sets in `--child-color` (`@theme inline`, so they mix where used); `labe
 checked on the `child-tint` of every Child color in both themes. Three
 deliberate departures from the iOS values: light destructive text is `#D70015` (iOS `#FF3B30` is
 3.5:1 on white), in dark the filled button is `#0071E3` (white on `#0A84FF` is 3.7:1), and the swipe
-«Удалить» in dark is `#E0262B` (white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with the Child colours.
+«Удалить» in dark is `#E0262B` (white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with the Child colours; besides controls it only marks progress (a Goal's bar, the steps reached in `StatusSteps`).
 
 The app icon (`web/public/icon.svg`) is the house in `accent`; maskable and Apple icons are padded
 on white. Manifest `theme_color` / `background_color` are the light `background`.
