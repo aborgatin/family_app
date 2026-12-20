@@ -69,8 +69,10 @@ class GoalWrites {
    */
   static final String GOAL_LIST_NAME = "Задачи";
 
-  /** The arguments a Goal of each Progress kind takes of {@code start}, {@code target}… */
-  private static final Map<ProgressKind, List<String>> NUMBERS_TAKEN =
+  /**
+   * Which of {@code start}, {@code target}, {@code unit}, {@code habitId} each Progress kind takes.
+   */
+  private static final Map<ProgressKind, List<String>> ARGUMENTS_BY_KIND =
       Map.of(
           ProgressKind.NUMBER, List.of("start", "target", "unit"),
           ProgressKind.FROM_HABIT, List.of("habitId", "target"),
@@ -241,10 +243,10 @@ class GoalWrites {
     fields.put("status", "ACTIVE");
     fields.put("progressKind", kind.name());
     putIfGiven(fields, "why", arguments.optionalText("why"));
-    putIfGiven(fields, "lifeAreaId", text(arguments.uuid("lifeAreaId")));
-    for (String number : List.of("start", "target", "unit", "habitId")) {
-      if (arguments.has(number) && !NUMBERS_TAKEN.get(kind).contains(number)) {
-        throw ToolArguments.failed(number, FieldErrors.VALUE_INVALID, Map.of());
+    putIfGiven(fields, "lifeAreaId", idText(arguments.uuid("lifeAreaId")));
+    for (String kindArgument : List.of("start", "target", "unit", "habitId")) {
+      if (arguments.has(kindArgument) && !ARGUMENTS_BY_KIND.get(kind).contains(kindArgument)) {
+        throw ToolArguments.failed(kindArgument, FieldErrors.VALUE_INVALID, Map.of());
       }
     }
     switch (kind) {
@@ -256,7 +258,7 @@ class GoalWrites {
         putIfGiven(fields, "unit", arguments.optionalText("unit"));
       }
       case FROM_HABIT -> {
-        putIfGiven(fields, "habitId", text(arguments.uuid("habitId")));
+        putIfGiven(fields, "habitId", idText(arguments.uuid("habitId")));
         fields.put("target", arguments.requiredNumber("target"));
       }
       case BY_TASKS, NONE -> {
@@ -315,7 +317,7 @@ class GoalWrites {
       fields.put("why", arguments.optionalText("why"));
     }
     if (arguments.has("lifeAreaId")) {
-      fields.put("lifeAreaId", text(arguments.uuid("lifeAreaId")));
+      fields.put("lifeAreaId", idText(arguments.uuid("lifeAreaId")));
     }
     Optional<Status> status = arguments.choice("status", Status.values());
     status.ifPresent(value -> fields.put("status", value.name()));
@@ -383,7 +385,7 @@ class GoalWrites {
     fields.put("stopped", false);
     fields.put("stoppedPeriods", List.of());
     fields.put("createdOn", today().toString());
-    putIfGiven(fields, "lifeAreaId", text(lifeAreaId));
+    putIfGiven(fields, "lifeAreaId", idText(lifeAreaId));
     writes.push(memberId, List.of(Write.upsert("habit", habitId, fields)));
     writes.log(
         memberId,
@@ -409,7 +411,7 @@ class GoalWrites {
       fields.put("name", arguments.requiredText("name"));
     }
     if (arguments.has("lifeAreaId")) {
-      fields.put("lifeAreaId", text(arguments.uuid("lifeAreaId")));
+      fields.put("lifeAreaId", idText(arguments.uuid("lifeAreaId")));
     }
     Boolean stop = arguments.has("stopped") ? arguments.flag("stopped", false) : null;
     UUID memberId = writes.lockedMember();
@@ -476,7 +478,7 @@ class GoalWrites {
   }
 
   @Nullable
-  private static String text(@Nullable UUID id) {
+  private static String idText(@Nullable UUID id) {
     return id == null ? null : id.toString();
   }
 

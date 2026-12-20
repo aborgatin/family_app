@@ -48,6 +48,8 @@ class Tools {
           "string",
           "description",
           "Whose Medical card: \"me\" (the Member's own) or a child's id (see get_family).");
+  private static final Map<String, Object> NULLABLE_UUID =
+      Map.of("type", List.of("string", "null"), "format", "uuid");
   private static final Map<String, Object> NULLABLE_TEXT =
       Map.of("type", List.of("string", "null"));
 
@@ -479,7 +481,7 @@ class Tools {
                         "why",
                         NULLABLE_TEXT,
                         "lifeAreaId",
-                        Map.of("type", List.of("string", "null"), "format", "uuid"),
+                        NULLABLE_UUID,
                         "status",
                         Map.of(
                             "type",
@@ -527,7 +529,7 @@ class Tools {
                 "Update habit",
                 "Changes one of the Member's Habits (ids in get_goals_overview): only the"
                     + " arguments given change; lifeAreaId null moves it to «Без сферы». stopped:"
-                    + " true stops it from today (a pause: its Streak skips the stopped days),"
+                    + " true stops it from today (its Streak skips the stopped days),"
                     + " false resumes it today; stopping a stopped Habit changes nothing. The"
                     + " period and times per period change only in the app. Answers the Habit."
                     + " goals.disabled while «Цели и сферы» is off for the Member.",
@@ -538,7 +540,7 @@ class Tools {
                         "name",
                         Map.of("type", "string"),
                         "lifeAreaId",
-                        Map.of("type", List.of("string", "null"), "format", "uuid"),
+                        NULLABLE_UUID,
                         "stopped",
                         Map.of("type", "boolean")),
                     List.of("habitId"))),
