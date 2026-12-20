@@ -1,4 +1,5 @@
 // The Goals' pure rules (spec #151 "Client-side rules"), unit-tested in goalRules.test.ts.
+import type { GoalSteps } from '@/features/lists';
 
 /**
  * The year the hub shows by default: this year, or next year in December once it has Goals
@@ -47,7 +48,7 @@ export function numberProgress({ start, target, current }: GoalNumbers): number 
  * By tasks progress in percent: the Goal list's Done items out of all of them, those «Скрыть» hid
  * included; 0 for a Goal list with none.
  */
-export function stepsProgress({ done, all }: { done: number; all: number }): number {
+export function stepsProgress({ done, all }: GoalSteps): number {
   return all === 0 ? 0 : (100 * done) / all;
 }
 

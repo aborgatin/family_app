@@ -21,6 +21,7 @@ import { lifeAreaOptions, NO_AREA, shownLifeAreaId } from './goalLifeArea';
 import { GOALS_PATH } from './goalsPaths';
 import {
   formatNumber,
+  NO_STEPS,
   numbersText,
   percentText,
   progressBar,
@@ -159,9 +160,6 @@ function GoalFields({
     </GroupedSection>
   );
 }
-
-/** A Goal without steps, or before they are read: 0 of 0. */
-const NO_STEPS: GoalSteps = { done: 0, all: 0 };
 
 /**
  * «Прогресс»: a Number Goal's numbers, percentage, bar, «Текущее значение» and «Отметить

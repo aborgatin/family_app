@@ -15,13 +15,16 @@ export function percentText(t: TFunction, value: number): string {
   return t('goals.goal.percent', { value: Math.floor(value) });
 }
 
+/** A Goal without steps, or before they are read: 0 of 0. */
+export const NO_STEPS: GoalSteps = { done: 0, all: 0 };
+
 /**
  * A Goal's progress in percent: a NUMBER Goal's by its numbers, a BY_TASKS Goal's by its `steps`
  * (none counted yet: 0); `undefined` for a Goal without progress.
  */
 export function progressOf(goal: Goal, steps?: GoalSteps): number | undefined {
   if (isNumberGoal(goal)) return numberProgress(goal);
-  if (goal.progressKind === 'BY_TASKS') return stepsProgress(steps ?? { done: 0, all: 0 });
+  if (goal.progressKind === 'BY_TASKS') return stepsProgress(steps ?? NO_STEPS);
   return undefined;
 }
 

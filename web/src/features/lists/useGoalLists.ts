@@ -27,7 +27,7 @@ export function goalListWrite(goalId: string): RowWrite {
 }
 
 /** Whether the List holds a Goal's steps. */
-export function isGoalList(list: List): boolean {
+export function isGoalList(list: List): list is List & { goalId: string } {
   return typeof list.goalId === 'string';
 }
 
@@ -38,7 +38,7 @@ export function useGoalLists(): ReadonlyMap<string, List> | undefined {
     if (load.status !== 'ready') return undefined;
     const byGoal = new Map<string, List>();
     for (const list of load.value) {
-      if (typeof list.goalId === 'string') byGoal.set(list.goalId, list);
+      if (isGoalList(list)) byGoal.set(list.goalId, list);
     }
     return byGoal;
   }, [load]);

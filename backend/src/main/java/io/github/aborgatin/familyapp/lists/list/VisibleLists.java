@@ -9,6 +9,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -47,17 +48,17 @@ class VisibleLists {
     Map<UUID, ListEntity> listsById =
         lists.findAllById(rows.stream().map(listIdOfRow).distinct().toList()).stream()
             .collect(Collectors.toMap(ListEntity::id, Function.identity()));
-    Predicate<R> leftOut =
-        row -> {
-          ListEntity list = listsById.get(listIdOfRow.apply(row));
-          return list != null && list.leftOutFor(memberId);
-        };
-    return SyncRow.changes(
-        rows.stream().filter(leftOut.negate()).toList(),
-        row -> {
-          ListEntity list = listsById.get(listIdOfRow.apply(row));
-          return list != null && list.visibleTo(memberId);
-        },
-        fields);
+    Predicate<R> leftOut = row -> leftOutFor(listsById.get(listIdOfRow.apply(row)), memberId);
+    Predicate<R> visible = row -> visibleTo(listsById.get(listIdOfRow.apply(row)), memberId);
+    return SyncRow.changes(rows.stream().filter(leftOut.negate()).toList(), visible, fields);
+  }
+
+  private static boolean leftOutFor(@Nullable ListEntity list, UUID memberId) {
+    return list != null && list.leftOutFor(memberId);
+  }
+
+  /** A row of an unknown List is not visible. */
+  private static boolean visibleTo(@Nullable ListEntity list, UUID memberId) {
+    return list != null && list.visibleTo(memberId);
   }
 }

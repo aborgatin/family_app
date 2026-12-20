@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -216,15 +217,35 @@ class ListService implements SyncableTable {
    */
   @Nullable
   private static UUID childId(Operation operation, Optional<ListEntity> existing) {
-    UUID carried = operation.uuid("childId");
+    return setOnCreate(operation, existing, "childId", ListEntity::childId, "list.child_immutable");
+  }
+
+  /** The List's Goal after the operation, the same way ({@code list.goal_immutable} otherwise). */
+  @Nullable
+  private static UUID goalId(Operation operation, Optional<ListEntity> existing) {
+    return setOnCreate(operation, existing, "goalId", ListEntity::goalId, "list.goal_immutable");
+  }
+
+  /**
+   * A List's link to its Child or Goal after the operation: the create's {@code field}, and for a
+   * known List the stored one, which an upsert may only repeat ({@code immutableCode} otherwise).
+   */
+  @Nullable
+  private static UUID setOnCreate(
+      Operation operation,
+      Optional<ListEntity> existing,
+      String field,
+      Function<ListEntity, UUID> stored,
+      String immutableCode) {
+    UUID carried = operation.uuid(field);
     if (existing.isEmpty()) {
       return carried;
     }
-    UUID stored = existing.get().childId();
-    if (operation.has("childId") && !Objects.equals(carried, stored)) {
-      throw new ApiException(HttpStatus.CONFLICT, "list.child_immutable");
+    UUID current = stored.apply(existing.get());
+    if (operation.has(field) && !Objects.equals(carried, current)) {
+      throw new ApiException(HttpStatus.CONFLICT, immutableCode);
     }
-    return stored;
+    return current;
   }
 
   /**
@@ -247,23 +268,6 @@ class ListService implements SyncableTable {
           HttpStatus.NOT_FOUND, "list.child_not_found", Map.of("childId", childId.toString()));
     }
     return false;
-  }
-
-  /**
-   * The List's Goal after the operation: set by the create and never changed, so an upsert of a
-   * known List may only repeat it ({@code list.goal_immutable} otherwise).
-   */
-  @Nullable
-  private static UUID goalId(Operation operation, Optional<ListEntity> existing) {
-    UUID carried = operation.uuid("goalId");
-    if (existing.isEmpty()) {
-      return carried;
-    }
-    UUID stored = existing.get().goalId();
-    if (operation.has("goalId") && !Objects.equals(carried, stored)) {
-      throw new ApiException(HttpStatus.CONFLICT, "list.goal_immutable");
-    }
-    return stored;
   }
 
   /**
