@@ -125,7 +125,9 @@ class GoalService implements SyncableTable {
       throw new ApiException(HttpStatus.BAD_REQUEST, "goal.target_equals_start");
     }
     Goal.FromHabit fromHabit =
-        habitTarget == null ? null : habitTarget.counting(liveHabit(habitTarget, operation));
+        habitTarget == null
+            ? null
+            : new Goal.FromHabit(liveHabit(habitTarget, operation), habitTarget.target());
     Goal.Details details =
         new Goal.Details(
             year,
@@ -188,13 +190,11 @@ class GoalService implements SyncableTable {
     return new Goal.Numbers(start, target, current == null ? start : current, unit);
   }
 
-  /** A FROM_HABIT Goal's Habit and target as written, the Habit not yet looked up. */
-  private record HabitTarget(@Nullable UUID habitId, int target) {
-
-    Goal.FromHabit counting(UUID habit) {
-      return new Goal.FromHabit(habit, target);
-    }
-  }
+  /**
+   * A FROM_HABIT Goal's Habit and target as written: the Habit not yet looked up, perhaps none
+   * ({@link Goal.FromHabit} once {@link #liveHabit} has checked it).
+   */
+  private record HabitTarget(@Nullable UUID habitId, int target) {}
 
   /**
    * A FROM_HABIT Goal's Habit and target: those carried over {@code kept} (a new Goal carries

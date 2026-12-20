@@ -16,8 +16,8 @@ import { PROGRESS_KINDS, type NewGoal, type ProgressKind } from './useGoals';
 import type { Habit } from './useHabits';
 import type { LifeArea } from './useLifeAreas';
 
-type Field = 'name' | 'start' | 'target' | 'habitId' | 'checkIns';
-const FIELDS: readonly Field[] = ['name', 'start', 'target', 'habitId', 'checkIns'];
+type Field = 'name' | 'start' | 'target' | 'habitId' | 'checkInTarget';
+const FIELDS: readonly Field[] = ['name', 'start', 'target', 'habitId', 'checkInTarget'];
 
 /** «Привычка» while none is chosen. */
 const NO_HABIT = '';
@@ -41,8 +41,9 @@ interface NewGoalSheetProps {
  * «Новая цель»: «Название» (required), «Зачем», «Сфера» («Без сферы» unless chosen), «Год» (this
  * year or next, by the device's date) and «Как считать»: «Число» with «Старт» and «Цель»
  * (required, a decimal comma accepted, the target other than the start) and «Единица»; «По
- * привычке» with «Привычка» («Выберите привычку» until one is chosen) and «Сколько отметок» (a
- * whole number from 1); «По задачам»; or «Без прогресса». Saved only with «Готово».
+ * привычке» with «Привычка» («Не выбрана» until one is chosen; saving then says «Выберите
+ * привычку») and «Сколько отметок» (a whole number from 1); «По задачам»; or «Без прогресса».
+ * Saved only with «Готово».
  */
 export function NewGoalSheet({
   id,
@@ -64,7 +65,7 @@ export function NewGoalSheet({
   const [target, setTarget] = useState('');
   const [unit, setUnit] = useState('');
   const [habitId, setHabitId] = useState(NO_HABIT);
-  const [checkIns, setCheckIns] = useState('');
+  const [checkInTarget, setCheckInTarget] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<Field>>({});
 
   async function done() {
@@ -77,11 +78,15 @@ export function NewGoalSheet({
       if (targetValue === undefined) errors.target = numberError(target);
       else if (targetValue === startValue) errors.target = 'goals.goal.targetEqualsStart';
     }
-    const checkInsValue = parseDecimal(checkIns);
+    const checkInTargetValue = parseDecimal(checkInTarget);
     if (kind === 'FROM_HABIT') {
       if (habitId === NO_HABIT) errors.habitId = 'goals.goal.habitRequired';
-      if (checkInsValue === undefined || !Number.isInteger(checkInsValue) || checkInsValue < 1) {
-        errors.checkIns = numberError(checkIns);
+      if (
+        checkInTargetValue === undefined ||
+        !Number.isInteger(checkInTargetValue) ||
+        checkInTargetValue < 1
+      ) {
+        errors.checkInTarget = numberError(checkInTarget);
       }
     }
     setFieldErrors(errors);
@@ -99,7 +104,7 @@ export function NewGoalSheet({
           numbers: { start: startValue, target: targetValue, unit },
         }),
       ...(kind === 'FROM_HABIT' &&
-        checkInsValue !== undefined && { fromHabit: { habitId, target: checkInsValue } }),
+        checkInTargetValue !== undefined && { fromHabit: { habitId, target: checkInTargetValue } }),
     });
     onClose();
   }
@@ -191,11 +196,11 @@ export function NewGoalSheet({
             />
             <InputRow
               label={t('goals.goal.checkIns')}
-              name="checkIns"
+              name="checkInTarget"
               inputMode="decimal"
               autoComplete="off"
-              value={checkIns}
-              onChange={setCheckIns}
+              value={checkInTarget}
+              onChange={setCheckInTarget}
             />
           </>
         )}

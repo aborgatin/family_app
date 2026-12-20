@@ -210,6 +210,24 @@ describe('Deleting a Habit that Goals count', () => {
     expect(buttonsOf(confirm)).toEqual(['Удалить', 'Остановить', 'Отменить']);
   });
 
+  it('offers no «Остановить» for a stopped Habit', async () => {
+    seed(
+      [],
+      [habitRow(1, 'Бег', { stopped: true, stoppedPeriods: [{ from: '2026-06-01', to: null }] })],
+    );
+    const user = userEvent.setup();
+    renderApp('/goals/habits');
+    const stopped = await screen.findByRole('region', { name: 'Остановленные' });
+    await user.click(within(stopped).getByRole('button', { name: 'Показать' }));
+    await user.click(within(stopped).getByRole('button', { name: /^Бег/ }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Бег' })).getByRole('button', { name: 'Удалить' }),
+    );
+
+    const confirm = screen.getByRole('dialog', { name: 'Удалить «Бег»?' });
+    expect(buttonsOf(confirm)).toEqual(['Удалить', 'Отменить']);
+  });
+
   it('says the one Goal counting it keeps its Check-ins and is counted by hand from now on', async () => {
     seed(
       [habitGoalRow(1, 'Полумарафон', 2026, jogging, 100)],

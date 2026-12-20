@@ -413,7 +413,6 @@ class FakeSyncServer {
       .map((row) => String(row.fields.day));
     for (const goal of rows) {
       if (goal.table !== 'goal' || goal.fields.habitId !== habitId) continue;
-      const year = `${String(goal.fields.year)}-`;
       this.write(
         'goal',
         goal.id,
@@ -421,7 +420,7 @@ class FakeSyncServer {
           ...goal.fields,
           progressKind: 'NUMBER',
           start: 0,
-          current: days.filter((day) => day.startsWith(year)).length,
+          current: days.filter((day) => dayParts(day).year === goal.fields.year).length,
           unit: null,
           habitId: null,
         },

@@ -3,7 +3,7 @@ import { localDay, longDay } from '@/shared/dates';
 import type { HabitWeekDay } from '@/shared/ui';
 import { checkInsIn } from './goalRules';
 import { checkInsThisPeriod, streak, weekOf } from './habitRules';
-import { isHabitGoal, type Goal } from './useGoals';
+import { isFromHabitGoal, type Goal } from './useGoals';
 import type { Habit } from './useHabits';
 
 /** «Серия: 5 дней» / «Серия: 4 недели» / «Серия: 2 месяца» (U17). */
@@ -62,6 +62,9 @@ export function weekGridDays(t: TFunction, days: readonly string[], today: strin
   });
 }
 
+/** «Полумарафон», «Бег 2027»: the Goals' names as a Russian list, as the ActionSheet names them. */
+const GOAL_NAMES = new Intl.ListFormat('ru', { type: 'conjunction', style: 'narrow' });
+
 /**
  * What deleting `habit` does, under «Удалить «Бег»?»: «Отметки удалятся.», then what becomes of
  * the `goals` counting it (`days`: its Check-ins), of every year: one keeps its Check-ins of its
@@ -74,7 +77,7 @@ export function deleteHabitText(
   goals: readonly Goal[],
   days: readonly string[],
 ): string {
-  const counting = goals.filter((goal) => isHabitGoal(goal) && goal.habitId === habit.id);
+  const counting = goals.filter((goal) => isFromHabitGoal(goal) && goal.habitId === habit.id);
   const [only] = counting;
   if (only === undefined) return t('goals.habits.deleteCheckIns');
   if (counting.length === 1) {
@@ -84,6 +87,6 @@ export function deleteHabitText(
     });
   }
   return t('goals.habits.deleteKeepsCounted', {
-    goals: counting.map((goal) => t('goals.habits.quoted', { name: goal.name })).join(', '),
+    goals: GOAL_NAMES.format(counting.map((goal) => t('goals.habits.quoted', { name: goal.name }))),
   });
 }

@@ -1,5 +1,6 @@
 // The Goals' pure rules (spec #151 "Client-side rules"), unit-tested in goalRules.test.ts.
 import type { GoalSteps } from '@/features/lists';
+import { dayParts } from '@/shared/dates';
 
 /**
  * The year the hub shows by default: this year, or next year in December once it has Goals
@@ -83,8 +84,7 @@ export function stepsProgress({ done, all }: GoalSteps): number {
 
 /** How many of a Habit's Check-in `days` (`YYYY-MM-DD`) are dated in `year`. */
 export function checkInsIn(year: number, days: readonly string[]): number {
-  const prefix = `${String(year)}-`;
-  return days.filter((day) => day.startsWith(prefix)).length;
+  return days.filter((day) => dayParts(day).year === year).length;
 }
 
 /** What a From habit Goal counted: its Habit's Check-ins in its year, out of its target. */

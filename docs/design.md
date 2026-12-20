@@ -457,7 +457,8 @@ once, `busy` shows the `Spinner` left of the pill, and a failed pick goes back t
 choice. `disabled` dims the label and the pill to 40%. Touch: the pill is 32px tall in a 44px
 row. Fine pointer: tighter, like a `DateRow`'s pill; the focused pill gets the accent outline.
 A todo item's «Повтор» (#86, disabled without a «Срок») and «Ответственный» are two. The Goals hub's year switcher «Год» (#159) is one, not auto-saved:
-the years with Goals plus this and next year, of unknown number. The
+the years with Goals plus this and next year, of unknown number. «Как считать» in «Новая цель»
+(#161) is one: four Progress kinds don't fit a phone's segments. The
 **temperature wheel** of the Temperature sheet (#129) is one too: 91 options from «34,0 °C» to
 «43,0 °C», so the iPhone shows its wheel and the Mac a menu; «Добавить к» there is another. On
 a Medicine dose (#130) the wheel is optional: «—» sits right before «37,0 °C» and is chosen at
@@ -718,7 +719,8 @@ Same on every device.
 ### ActionSheet
 
 Asks before something that can't be undone: `title` (the question), optional `message`,
-`actions` (usually one `destructive`), and «Отменить» added last. Narrow windows (< 640px): an
+`actions` (usually one `destructive`; a milder way out may follow it, as «Остановить» when
+deleting an active Habit, #161), and «Отменить» added last. Narrow windows (< 640px): an
 iOS action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a centred
 dialog, «Отменить» its last line. Built on Radix Dialog: focus moves in and back to the trigger,
 Esc or a tap outside cancels.

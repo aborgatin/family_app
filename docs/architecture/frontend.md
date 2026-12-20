@@ -1209,7 +1209,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `progressOf(goal, counts)` counts a FROM_HABIT or BY_TASKS Goal by its `GoalCounts`, which
   `useGoalCounts()` gives each Goal, as the hub's rows and the Goal page do: its steps
   (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its
-  Habit's Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isHabitGoal(goal)`
+  Habit's Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isFromHabitGoal(goal)`
   narrows a Goal to FROM_HABIT (`habitId`, `target`).
 - **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year
   switcher «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals plus this

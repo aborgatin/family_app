@@ -267,6 +267,9 @@ class HabitsSyncTest {
         .containsEntry("start", 0.0)
         .containsEntry("target", 150.0)
         .containsEntry("current", 0.0);
+    assertThat(SyncRequests.change(anna, before, GOAL, thisYear))
+        .as("a device that had synced pulls the converted Goal")
+        .isNotNull();
     assertThat(SyncRequests.change(anna, before, GOAL, reading)).isNull();
     SyncRequests.push(
             anna, SyncRequests.upsert(GOAL, thisYear, "{\"progressKind\":\"FROM_HABIT\"}"))

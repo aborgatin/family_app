@@ -224,6 +224,28 @@ class GoalsSyncTest {
   }
 
   @Test
+  void aFromHabitGoalMovesOnlyToAnotherLiveHabitOfItsMembers() throws Exception {
+    UUID jogging = habit();
+    UUID reading = habit();
+    UUID deleted = habit();
+    SyncRequests.pushApplied(anna, SyncRequests.delete("habit", deleted));
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert(GOAL, id, fromHabitGoal(2027, jogging, 100)));
+
+    SyncRequests.push(
+            anna,
+            SyncRequests.upsert(GOAL, id, "{\"habitId\":\"%s\"}".formatted(deleted)),
+            SyncRequests.upsert(GOAL, id, "{\"habitId\":null}"))
+        .andExpect(
+            jsonPath("$.results[*].code", contains("goal.habit_required", "goal.habit_required")));
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert(GOAL, id, "{\"habitId\":\"%s\"}".formatted(reading)));
+
+    assertThat(SyncRequests.fields(anna, GOAL, id)).containsEntry("habitId", reading.toString());
+  }
+
+  @Test
   void aFromHabitGoalsTargetIsAWholeNumberOfCheckInsFromOne() throws Exception {
     UUID jogging = habit();
     UUID id = UUID.randomUUID();

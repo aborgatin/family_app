@@ -48,9 +48,9 @@ export function isNumberGoal(goal: Goal): goal is NumberGoal {
 }
 
 /** A FROM_HABIT Goal: the Check-ins of its Habit in its year, `target` of them. */
-export type HabitGoal = Goal & { progressKind: 'FROM_HABIT'; habitId: string; target: number };
+export type FromHabitGoal = Goal & { progressKind: 'FROM_HABIT'; habitId: string; target: number };
 
-export function isHabitGoal(goal: Goal): goal is HabitGoal {
+export function isFromHabitGoal(goal: Goal): goal is FromHabitGoal {
   return goal.progressKind === 'FROM_HABIT';
 }
 
@@ -70,7 +70,8 @@ export interface NewGoal {
 
 /**
  * The write that creates a Goal: ACTIVE, texts trimmed, a blank «Зачем» or unit none, a Number's
- * current value at its start, a From habit's Habit and target. The server sets `createdAt`; until its copy arrives, this device's.
+ * current value at its start, a From habit's Habit and target. The server sets `createdAt`; until
+ * its copy arrives, this device's.
  */
 export function newGoalWrite(id: string, goal: NewGoal): RowWrite {
   const why = goal.why.trim();

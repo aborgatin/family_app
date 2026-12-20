@@ -151,7 +151,8 @@ class Goal implements SyncedRecord {
 
   /**
    * Turns a FROM_HABIT Goal into a NUMBER one, its Habit deleted: from 0 to the same target, at
-   * {@code counted}, the Check-ins it had counted. The only change of a Progress kind.
+   * {@code counted}, the Check-ins it had counted. The only change of a Progress kind. No unit: a
+   * word such as «отметок» would be text written by the server (CODING_STANDARDS I1).
    */
   void countManually(int counted) {
     progressKind = ProgressKind.NUMBER;

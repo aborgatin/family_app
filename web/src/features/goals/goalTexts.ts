@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { GoalSteps } from '@/features/lists';
 import { habitProgress, numberProgress, stepsProgress, yearMarker } from './goalRules';
 import { NOTHING_COUNTED, type GoalCounts } from './useGoalCounts';
-import { isHabitGoal, isNumberGoal, type Goal } from './useGoals';
+import { isFromHabitGoal, isNumberGoal, type Goal } from './useGoals';
 
 const NUMBER = new Intl.NumberFormat('ru', { maximumFractionDigits: 3 });
 
@@ -23,14 +23,15 @@ export function percentText(t: TFunction, value: number): string {
  */
 export function progressOf(goal: Goal, counts: GoalCounts = NOTHING_COUNTED): number | undefined {
   if (isNumberGoal(goal)) return numberProgress(goal);
-  if (isHabitGoal(goal)) return habitProgress({ counted: counts.checkIns, target: goal.target });
+  if (isFromHabitGoal(goal))
+    return habitProgress({ counted: counts.checkIns, target: goal.target });
   if (goal.progressKind === 'BY_TASKS') return stepsProgress(counts.steps);
   return undefined;
 }
 
 /** A FROM_HABIT Goal's Check-ins: «34 из 100 отметок · Бег», without its Habit's name once gone. */
 export function checkInsText(t: TFunction, goal: Goal, counts: GoalCounts): string | undefined {
-  if (!isHabitGoal(goal)) return undefined;
+  if (!isFromHabitGoal(goal)) return undefined;
   const checkIns = t('goals.goal.checkInsDone', { done: counts.checkIns, count: goal.target });
   return counts.habit === undefined
     ? checkIns
