@@ -17,7 +17,7 @@ step with the headings).
 - [Theme](#theme): «Авто», light and dark, the stored choice and the theme script
 - [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide, keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -45,6 +45,8 @@ a new token here, with its light and dark values.
 | `bar`              | `#F2F2F7` at 80% | `#161617` at 80% | the nav bar once content is under it       |
 | `destructive`      | `#D70015`        | `#FF453A`        | delete, log out, errors                    |
 | `destructive-fill` | `#D70015`        | `#E0262B`        | background of the swipe «Удалить» button   |
+| `attention-fill`   | `#FF9500`        | `#FF9F0A`        | background of an orange `Badge`            |
+| `on-attention`     | `#000000`        | `#000000`        | text on `attention-fill`                   |
 | `overlay`          | black at 35%     | black at 55%     | the dimmed page behind an action sheet     |
 | `swatch-edge`      | black at 12%     | white at 18%     | hairline around a colour dot (`Swatch`)    |
 | `check-shadow`     | black at 50%     | black at 50%     | keeps the white check on a colour readable |
@@ -494,6 +496,8 @@ Enter / Space activate them.
 `wrapSubtitle` shows the whole subtitle, wrapped, instead of cutting it with «…» (a link to copy
 by hand). `wrapTitle` does the same for the title, wrapping between words: an Illness event's
 title, whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link that wasn't copied).
+`badges`: `Badge`s in a line of their own under the subtitle, 4px apart, wrapping (an Idea's
+«Обсуждаем»).
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside
 the row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a
@@ -699,6 +703,29 @@ Context Menu (non-modal, so the action sheet can open from it).
 
 The grey circle with a name's initial, as `leading` of a row about a Member. Decorative. (Not a
 Child avatar: that is `ChildAvatar`.)
+
+### Badge
+
+A small rounded label (6px corners) in `caption` semibold, 6px in from the sides: something
+about a row at a glance, read as part of its text. `tone`: `neutral` (the default, `label` on
+`fill`: an Idea's «Обсуждаем», «Не будем») or `attention` (`on-attention` on the orange
+`attention-fill`: what waits on the Member, «Ждёт ответа»). Never tappable; it doesn't wrap. In a
+`ListRow` it goes in `badges`.
+
+### StatusSteps
+
+Where something stands, as a row of steps (an Idea's status, #194): a row of its own in a
+`GroupedSection`, the steps in equal columns, each a dot over its label (`footnote`), the dots
+joined by 2px lines. The steps before the current one: 12px `accent` dots, `accent` lines; the
+current one: a 16px `accent` dot with a soft `accent` ring, its label semibold `label`; the steps
+after it: 12px rings in `secondary-label` on `cell`, `separator` lines, labels in
+`secondary-label`. `steps` (`{value, label}`), `value`, `label` (names the `group`), `confirm(step)`
+→ `{title, action}` and `onChange`. A tap, click, Enter or Space on another step opens an
+`ActionSheet` with `title` («Перевести в «В работе»?»), its one action (`action`, «Перевести»)
+and «Отменить»; only the action calls `onChange`. The current step is `aria-current="step"` and
+does nothing. Touch: each column at least 44px tall, the whole column the target; fine pointer:
+the same columns, tighter. Same on narrow and wide windows. Focus shows the accent outline inside
+the column.
 
 ### ChildAvatar
 

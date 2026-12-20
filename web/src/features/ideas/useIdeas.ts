@@ -17,6 +17,25 @@ export interface Idea {
   lastActivityAt: string;
 }
 
+/** The statuses a Member moves an Idea to; «Не будем» only by declining it with a reason (#192). */
+export type IdeaStep = Exclude<IdeaStatus, 'declined'>;
+
+/** The list's segments: «Новые», «В работе» (discussed or being built), «Закрытые». */
+export type IdeaSegment = 'new' | 'active' | 'closed';
+
+const SEGMENTS: Record<IdeaStatus, IdeaSegment> = {
+  new: 'new',
+  discussing: 'active',
+  in_progress: 'active',
+  done: 'closed',
+  declined: 'closed',
+};
+
+/** The segment of the list an Idea is in. */
+export function segmentOf(idea: Idea): IdeaSegment {
+  return SEGMENTS[idea.status];
+}
+
 /** Newest activity first, ties broken by id. */
 function inOrder(ideas: Idea[]): Idea[] {
   return [...ideas].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt) || byId(a, b));
@@ -35,8 +54,9 @@ function detailsOrNone(details: string): string | null {
 
 /**
  * Every Idea and every change to them: the Ideas' only data access. It reads the local store and
- * writes through the Outbox (S4), so it works the same offline. Only the author fixes or deletes an
- * Idea, and only while it is «Новая» (`canChange`); the server holds the same rule.
+ * writes through the Outbox (S4), so it works the same offline. Any Member moves an Idea's status;
+ * only the author fixes or deletes an Idea, and only while it is «Новая» (`canChange`); the server
+ * holds the same rules.
  */
 export function useIdeas() {
   const { load, save, remove: removeRow } = useSyncedRows<Idea>('idea', inOrder);
@@ -76,9 +96,17 @@ export function useIdeas() {
     [save],
   );
 
+  /**
+   * Moves the Idea to `status`, any Member. It is the Idea's latest activity: here at once, the
+   * server's moment once the pull brings it.
+   */
+  const move = useCallback(async (idea: Idea, status: IdeaStep) => {
+    await upsertRow('idea', idea.id, { status }, { lastActivityAt: new Date().toISOString() });
+  }, []);
+
   const remove = useCallback((idea: Idea) => removeRow(idea.id), [removeRow]);
 
-  return { load, add, retitle, describe, remove };
+  return { load, add, retitle, describe, move, remove };
 }
 
 /** Whether `memberId` may fix or delete the Idea: its author, while it is «Новая». */

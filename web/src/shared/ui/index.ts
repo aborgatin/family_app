@@ -17,6 +17,8 @@ export { Sections } from './Sections';
 export { ListRow } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
+export { Badge } from './Badge';
+export { StatusSteps, type StatusStep } from './StatusSteps';
 export { ActionSheet } from './ActionSheet';
 export { ConfirmRow } from './ConfirmRow';
 export { EditableRow, type RowCaptionPart } from './EditableRow';

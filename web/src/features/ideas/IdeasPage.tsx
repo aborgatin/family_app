@@ -2,11 +2,27 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '@/features/auth';
 import { useFamilyMembers } from '@/features/members';
-import { Button, EmptyState, GroupedSection, Initials, ListRow, Page, Sections } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  GroupedSection,
+  Initials,
+  ListRow,
+  Page,
+  Sections,
+  SegmentedControl,
+} from '@/shared/ui';
 import { ideaByline } from './ideaTexts';
 import { ideaPath } from './ideasPaths';
 import { NewIdeaSheet } from './NewIdeaSheet';
-import { newIdeaId, useIdeas } from './useIdeas';
+import { newIdeaId, segmentOf, useIdeas, type Idea, type IdeaSegment } from './useIdeas';
+
+const EMPTY_SEGMENT = {
+  new: 'ideas.emptyNew',
+  active: 'ideas.emptyActive',
+  closed: 'ideas.emptyClosed',
+} as const;
 
 interface IdeasPageProps {
   /** Path of Home, where the screen goes back to. */
@@ -14,10 +30,11 @@ interface IdeasPageProps {
 }
 
 /**
- * The Ideas «Идеи» (`/ideas`), back to Home: every Idea, newest activity first, each its title and
- * «<Имя> · вчера», opening its screen; the footer about who sees them; «Предложить идею» under
- * them and as «+» in the nav bar, opening «Новая идея». With none yet, an invitation to suggest
- * the first.
+ * The Ideas «Идеи» (`/ideas`), back to Home: the Ideas of one segment, «Новые · N», «В работе · N»
+ * (discussed or being built) or «Закрытые» (done or declined), «Новые» on every visit; newest
+ * activity first, each its title, «<Имя> · вчера» and a Badge «Обсуждаем» or «Не будем», opening
+ * its screen; the footer about who sees them; «Предложить идею» under them and as «+» in the nav
+ * bar, opening «Новая идея». With none yet, an invitation to suggest the first.
  */
 export function IdeasPage({ homePath }: IdeasPageProps) {
   const { t } = useTranslation();
@@ -26,11 +43,14 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
   const memberId = useSession().session.member?.id;
   // The open sheet's new Idea id, made once per opening.
   const [newId, setNewId] = useState<string>();
+  const [segment, setSegment] = useState<IdeaSegment>('new');
   const suggest = () => {
     setNewId(newIdeaId());
   };
   const { load } = ideas;
   const now = new Date();
+  const shown =
+    load.status === 'ready' ? load.value.filter((idea) => segmentOf(idea) === segment) : [];
 
   return (
     <Page
@@ -52,21 +72,47 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
         </EmptyState>
       ) : (
         <Sections>
-          <GroupedSection label={t('ideas.title')} messages={[{ text: t('ideas.footer') }]}>
-            {load.value.map((idea) => {
-              const author = members?.get(idea.authorId);
-              return (
-                <ListRow
-                  key={idea.id}
-                  title={idea.title}
-                  wrapTitle
-                  subtitle={ideaByline(t, idea, members, now)}
-                  leading={author && <Initials name={author.displayName} />}
-                  to={ideaPath(idea.id)}
-                />
-              );
-            })}
+          <GroupedSection>
+            <SegmentedControl
+              label={t('ideas.segments')}
+              labelHidden
+              name="segment"
+              options={[
+                { value: 'new', label: t('ideas.segmentNew', { n: count(load.value, 'new') }) },
+                {
+                  value: 'active',
+                  label: t('ideas.segmentActive', { n: count(load.value, 'active') }),
+                },
+                { value: 'closed', label: t('ideas.segmentClosed') },
+              ]}
+              value={segment}
+              onChange={setSegment}
+            />
           </GroupedSection>
+          {shown.length === 0 ? (
+            <EmptyState>{t(EMPTY_SEGMENT[segment])}</EmptyState>
+          ) : (
+            <GroupedSection label={t('ideas.title')} messages={[{ text: t('ideas.footer') }]}>
+              {shown.map((idea) => {
+                const author = members?.get(idea.authorId);
+                return (
+                  <ListRow
+                    key={idea.id}
+                    title={idea.title}
+                    wrapTitle
+                    subtitle={ideaByline(t, idea, members, now)}
+                    badges={
+                      idea.status === 'discussing' || idea.status === 'declined' ? (
+                        <Badge>{t(`ideas.status.${idea.status}`)}</Badge>
+                      ) : undefined
+                    }
+                    leading={author && <Initials name={author.displayName} />}
+                    to={ideaPath(idea.id)}
+                  />
+                );
+              })}
+            </GroupedSection>
+          )}
           <Button variant="primary" onClick={suggest}>
             {t('ideas.suggest')}
           </Button>
@@ -84,4 +130,8 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
       )}
     </Page>
   );
+}
+
+function count(ideas: readonly Idea[], segment: IdeaSegment): number {
+  return ideas.filter((idea) => segmentOf(idea) === segment).length;
 }

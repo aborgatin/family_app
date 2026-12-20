@@ -94,6 +94,9 @@ const REJECTION_KEYS = {
   'idea.not_new': 'sync.rejected.ideaNotNew',
   'idea.title_blank': 'sync.rejected.ideaTitleBlank',
   'idea.too_long': 'sync.rejected.ideaTooLong',
+  // The status steps never offer «Не будем» (declining goes through a reason, #192): from an older
+  // app or another client.
+  'idea.decline_needs_reason': 'sync.rejected.ideaDeclineNeedsReason',
 } as const satisfies Readonly<Record<string, ErrorMessage['key']>>;
 
 export function rejectionMessage(code: string): ErrorMessage {

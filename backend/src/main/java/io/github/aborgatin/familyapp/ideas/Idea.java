@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.ideas;
 
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -19,9 +20,6 @@ import org.springframework.lang.Nullable;
 @Table(name = "idea")
 class Idea implements SyncedRecord {
 
-  /** The status every Idea starts in, the only one in which its author may change or delete it. */
-  static final String NEW = "new";
-
   @Id private UUID id;
 
   @Column(nullable = false)
@@ -32,8 +30,9 @@ class Idea implements SyncedRecord {
 
   @Nullable private String details;
 
+  @Convert(converter = IdeaStatus.Column.class)
   @Column(nullable = false)
-  private String status;
+  private IdeaStatus status;
 
   @Column(nullable = false)
   private Instant createdAt;
@@ -54,13 +53,13 @@ class Idea implements SyncedRecord {
 
   protected Idea() {}
 
-  /** A new Idea, {@link #NEW}, its last activity its creation. */
+  /** A new Idea, {@link IdeaStatus#NEW}, its last activity its creation. */
   Idea(UUID id, UUID authorId, String title, @Nullable String details, Instant now) {
     this.id = id;
     this.authorId = authorId;
     this.title = title;
     this.details = details;
-    this.status = NEW;
+    this.status = IdeaStatus.NEW;
     this.createdAt = now;
     this.lastActivityAt = now;
   }
@@ -71,6 +70,14 @@ class Idea implements SyncedRecord {
 
   void describe(@Nullable String details) {
     this.details = details;
+  }
+
+  /** Moves it to {@code status}; a move, not staying where it is, is its latest activity. */
+  void move(IdeaStatus status, Instant now) {
+    if (this.status != status) {
+      this.status = status;
+      this.lastActivityAt = now;
+    }
   }
 
   void markDeleted() {
@@ -95,7 +102,7 @@ class Idea implements SyncedRecord {
     return details;
   }
 
-  String status() {
+  IdeaStatus status() {
     return status;
   }
 

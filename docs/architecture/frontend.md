@@ -22,7 +22,7 @@ step with the headings).
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache), «Лекарства» in Settings
 - [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
-- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas`, the sheet «Новая идея», an Idea's screen `/ideas/:ideaId`
+- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas` and its segments, the sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract, updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
 - [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests, clock and time zone, flaky tests
@@ -377,7 +377,7 @@ code that touches IndexedDB or the sync API:
     `item.assignee_not_found`, `list.hide_done_not_todo`, `list.keep_bought_not_shopping`,
     `mute.private_list`, `medical.not_found`,
     `medicine.duplicate`, `illness.condition_takes_notes_only`, `idea.not_author`,
-    `idea.not_new`, `idea.title_blank`, `idea.too_long` map to
+    `idea.not_new`, `idea.title_blank`, `idea.too_long`, `idea.decline_needs_reason` map to
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
     cleared by the Member's next change, `dismiss()` or a logout. Its one user is
@@ -1415,26 +1415,33 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Ideas
 
-«Идеи» (spec #189, ticket #191), `features/ideas`:
+«Идеи» (spec #189, tickets #191 and #194), `features/ideas`:
 
 - **Data**: `useIdeas()` → `{load, add(id, authorId, title, details), retitle(idea, title),
-  describe(idea, details), remove(idea)}` on the local store and the Outbox
+  describe(idea, details), move(idea, status), remove(idea)}` on the local store and the Outbox
   (`useSyncedRows('idea', …)`), offline too. `load` is every Idea, newest `lastActivityAt` first,
   then id. `add` sends `authorId` (the session's Member), the trimmed `title`, `details` when not
   blank and `status: 'new'`; until the pull brings the server's copy, `createdAt` and
   `lastActivityAt` are this device's now (`upsertRow`'s `local`), so the new Idea is on top with
   «сегодня». `retitle` and `describe` send only that field (blank details clear them).
   `canChange(idea, memberId)`: its author, while `status` is `new`; the server holds the same
-  rule (backend.md "`ideas`"). `newIdeaId()` makes the id once when the sheet opens.
+  rule (backend.md "`ideas`"). `move` sends only `status` (an `IdeaStep`: any but `declined`),
+  any Member; `lastActivityAt` is this device's now until the pull brings the server's.
+  `segmentOf(idea)`: `new`, `active` (`discussing`, `in_progress`) or `closed` (`done`,
+  `declined`). `newIdeaId()` makes the id once when the sheet opens.
 - **Home** `IdeasRow`: a `GroupedSection` with the row «Идеи» (no count) after «Цели и сферы»,
   to `/ideas`.
 - **The list** `IdeasPage` (`/ideas`, back to «Семья»): «+» in the nav bar (`Button` `icon="add"`,
   named «Предложить идею»); the Ideas as `ListRow`s (the author's `Initials`, the title wrapped,
   «Анна · вчера» as the subtitle: `ideaByline`, «сегодня», «вчера», «3 дня назад» within a week,
   else «12 нояб.»; just the day while the author's row isn't on the device) opening the Idea;
-  the footer about who sees them; then the `primary` «Предложить идею». None yet: the
-  `EmptyState` «Идей пока нет. Что хочется улучшить в приложении?» with «Предложить идею».
-  (Segments come with #194.)
+  the footer about who sees them; then the `primary` «Предложить идею». Above them a
+  `SegmentedControl` (`labelHidden`, in a `GroupedSection` of its own): «Новые · N», «В работе ·
+  N», «Закрытые» (no count), «Новые» on every visit (component state, not remembered); a row of
+  a `discussing` or `declined` Idea has the `Badge` «Обсуждаем» / «Не будем» (`ListRow`'s
+  `badges`). An empty segment: the `EmptyState` «Новых идей нет» / «В работе ничего нет» /
+  «Закрытых пока нет». None at all yet: the `EmptyState` «Идей пока нет. Что хочется улучшить в
+  приложении?» with «Предложить идею», no segments.
 - **«Новая идея»** `NewIdeaSheet`: a `Sheet` with `doneLabel` «Отправить», `doneDisabled` until
   «Коротко» (`InputRow`) has more than spaces; «Подробнее» (`TextAreaRow`) with the footer «Пишите
   как есть, в двух словах. Детали уточним в обсуждении.». «Отправить» writes and closes at once,
@@ -1443,10 +1450,16 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `Page`'s `subtitle` «Анна · вчера». While `canChange`: «Коротко» and «Подробнее», auto-saved
   (`useAutoSaveText`, the title `required`), and the `ConfirmRow` «Удалить идею» asking «Удалить
   идею „Подарки“ вместе с обсуждением?», which leaves for `/ideas` first, then deletes. Otherwise
-  the details, if any, as a `readOnly` `TextAreaRow`.
-- Tested by `ideas/ideas.test.tsx` (the Home row, the list and its order, the sheet online and
-  offline, editing and deleting by the author, read-only for the other Member and once not new,
-  a rejection's message, the store upgrade from version 16).
+  the details, if any, as a `readOnly` `TextAreaRow`. «Статус», for every Member: `StatusSteps`
+  «Новая», «Обсуждаем», «В работе», «Готово» («Не будем» in its place for a declined Idea),
+  asking «Перевести в «В работе»?» / «Перевести», then `move`; the footer «Статус меняется тапом
+  по шагу. Если решили не делать — вместо «Готово» шаг «Не будем».». Moved back to «Новая», it is
+  its author's to fix and delete again.
+- Tested by `ideas/ideas.test.tsx` (the Home row, the list and its order, the segments, their
+  counts, badges and empty states, the sheet online and offline, editing and deleting by the
+  author, read-only for the other Member and once not new, the status steps: asking, cancelling,
+  pushing, moving back to «Новая», the other Member's move arriving; a rejection's message, the
+  store upgrade from version 16).
 
 ## PWA
 

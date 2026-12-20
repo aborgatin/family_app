@@ -9,15 +9,16 @@ import {
   membersHandler,
   sessionHandler,
 } from '@/test/fixtures';
+import { FakeEventSource } from '@/test/eventSource';
 import { goalsProfileRow } from '@/test/goals';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
 
-// Ideas «Идеи» (spec #189, ticket #191): the row on Home, the list `/ideas`, the sheet «Новая
-// идея» and the Idea's own screen `/ideas/:id`, where its author fixes or deletes it while it is
-// «Новая».
+// Ideas «Идеи» (spec #189, tickets #191 and #194): the row on Home, the list `/ideas` split by
+// status, the sheet «Новая идея» and the Idea's own screen `/ideas/:id`, where any Member moves
+// its status step by step and its author fixes or deletes it while it is «Новая».
 
 const DECEMBER_20 = new Date(2026, 11, 20, 12, 0);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -53,6 +54,18 @@ afterEach(() => {
   vi.useRealTimers();
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
+
+/** Opens the live-update connection, so a change the other Member made can be announced. */
+async function liveUpdates() {
+  await waitFor(() => {
+    expect(FakeEventSource.instances).not.toHaveLength(0);
+  });
+  const sse = FakeEventSource.latest();
+  sse.open();
+  return () => {
+    sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
+  };
+}
 
 async function ideaList() {
   return screen.findByRole('region', { name: 'Идеи' });
@@ -136,6 +149,85 @@ describe('The Ideas', () => {
 
     await user.click(within(screen.getByRole('banner')).getByRole('link', { name: /Семья/ }));
     expect(app.location()).toBe('/');
+  });
+
+  it('splits them into «Новые», «В работе» and «Закрытые», newest activity first', async () => {
+    syncServer.seed('idea', [
+      ideaRow('Тёмная тема'),
+      ideaRow('Подарки ко дням рождения', {
+        status: 'discussing',
+        lastActivityAt: '2026-12-19T10:00:00Z',
+      }),
+      ideaRow('Напоминать про лекарства', {
+        authorId: boris.id,
+        status: 'in_progress',
+        lastActivityAt: '2026-12-20T08:00:00Z',
+      }),
+      ideaRow('Виджет погоды', { status: 'done', lastActivityAt: '2026-12-18T10:00:00Z' }),
+      ideaRow('Чат', { status: 'declined', lastActivityAt: '2026-12-19T10:00:00Z' }),
+    ]);
+    const user = userEvent.setup();
+    renderApp('/ideas');
+
+    const fresh = await screen.findByRole('radio', { name: 'Новые · 1' });
+    expect(fresh).toBeChecked();
+    await waitFor(async () => {
+      expect(await rows()).toEqual(['Тёмная темаАнна · вчера']);
+    });
+
+    await user.click(screen.getByRole('radio', { name: 'В работе · 2' }));
+    expect(await rows()).toEqual([
+      'Напоминать про лекарстваБорис · вчера',
+      'Подарки ко дням рожденияАнна · вчераОбсуждаем',
+    ]);
+
+    await user.click(screen.getByRole('radio', { name: 'Закрытые' }));
+    expect(await rows()).toEqual(['ЧатАнна · вчераНе будем', 'Виджет погодыАнна · вчера']);
+  });
+
+  it('says when a segment is empty', async () => {
+    syncServer.seed('idea', [ideaRow('Чат', { status: 'declined' })]);
+    const user = userEvent.setup();
+    renderApp('/ideas');
+
+    expect(await screen.findByText('Новых идей нет')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Новые · 0' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'В работе · 0' }));
+    expect(await screen.findByText('В работе ничего нет')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Закрытые' }));
+    expect(await rows()).toEqual(['ЧатАнна · вчераНе будем']);
+  });
+
+  it('says «Закрытых пока нет» with nothing closed, and opens on «Новые» each time', async () => {
+    syncServer.seed('idea', [ideaRow('Подарки')]);
+    const user = userEvent.setup();
+    renderApp('/ideas');
+
+    await user.click(await screen.findByRole('radio', { name: 'Закрытые' }));
+    expect(await screen.findByText('Закрытых пока нет')).toBeInTheDocument();
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: /Семья/ }));
+    await user.click(await screen.findByRole('link', { name: 'Идеи' }));
+
+    expect(await screen.findByRole('radio', { name: 'Новые · 1' })).toBeChecked();
+  });
+
+  it('moves an Idea between segments when the other Member changes its status', async () => {
+    const gifts = ideaRow('Подарки');
+    syncServer.seed('idea', [gifts]);
+    renderApp('/ideas');
+    await waitFor(async () => {
+      expect(await rows()).toEqual(['ПодаркиАнна · вчера']);
+    });
+    const announce = await liveUpdates();
+
+    syncServer.change('idea', gifts.id, {
+      status: 'in_progress',
+      lastActivityAt: '2026-12-20T11:00:00Z',
+    });
+    announce();
+
+    expect(await screen.findByText('Новых идей нет')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'В работе · 1' })).toBeInTheDocument();
   });
 });
 
@@ -326,6 +418,142 @@ describe('An Idea', () => {
     expect(details).toHaveAttribute('readonly');
     expect(screen.queryByRole('textbox', { name: 'Коротко' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Удалить идею' })).not.toBeInTheDocument();
+  });
+
+  it('shows its status as steps, the current one marked', async () => {
+    const gifts = ideaRow('Подарки', { status: 'discussing' });
+    syncServer.seed('idea', [gifts]);
+    renderApp(`/ideas/${gifts.id}`);
+
+    const steps = await screen.findByRole('group', { name: 'Статус' });
+    expect(
+      within(steps)
+        .getAllByRole('button')
+        .map((step) => step.textContent),
+    ).toEqual(['Новая', 'Обсуждаем', 'В работе', 'Готово']);
+    expect(within(steps).getByRole('button', { name: 'Обсуждаем' })).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+    expect(within(steps).getByRole('button', { name: 'Новая' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    expect(
+      screen.getByText(
+        'Статус меняется тапом по шагу. Если решили не делать — вместо «Готово» шаг «Не будем».',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows «Не будем» in place of «Готово» for a declined Idea', async () => {
+    const gifts = ideaRow('Подарки', { status: 'declined' });
+    syncServer.seed('idea', [gifts]);
+    renderApp(`/ideas/${gifts.id}`);
+
+    const steps = await screen.findByRole('group', { name: 'Статус' });
+    expect(
+      within(steps)
+        .getAllByRole('button')
+        .map((step) => step.textContent),
+    ).toEqual(['Новая', 'Обсуждаем', 'В работе', 'Не будем']);
+    expect(within(steps).getByRole('button', { name: 'Не будем' })).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+  });
+
+  it('lets any Member move the status by a step, after asking', async () => {
+    const lights = ideaRow('Тёмная тема', { authorId: boris.id });
+    syncServer.seed('idea', [lights]);
+    const user = userEvent.setup();
+    renderApp(`/ideas/${lights.id}`);
+
+    const steps = await screen.findByRole('group', { name: 'Статус' });
+    await user.click(within(steps).getByRole('button', { name: 'В работе' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Перевести в «В работе»?' });
+    await user.click(within(sheet).getByRole('button', { name: 'Перевести' }));
+
+    await waitFor(() => {
+      expect(within(steps).getByRole('button', { name: 'В работе' })).toHaveAttribute(
+        'aria-current',
+        'step',
+      );
+    });
+    await waitFor(() => {
+      expect(syncServer.operations('idea')).toEqual([
+        expect.objectContaining({ id: lights.id, op: 'upsert', fields: { status: 'in_progress' } }),
+      ]);
+    });
+  });
+
+  it('keeps the status when the question is cancelled', async () => {
+    const gifts = ideaRow('Подарки');
+    syncServer.seed('idea', [gifts]);
+    const user = userEvent.setup();
+    renderApp(`/ideas/${gifts.id}`);
+
+    const steps = await screen.findByRole('group', { name: 'Статус' });
+    await user.click(within(steps).getByRole('button', { name: 'Готово' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Перевести в «Готово»?' });
+    await user.click(within(sheet).getByRole('button', { name: 'Отменить' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(within(steps).getByRole('button', { name: 'Новая' })).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+    expect(syncServer.operations('idea')).toEqual([]);
+  });
+
+  it('is its author’s to fix again once moved back to «Новая»', async () => {
+    const gifts = ideaRow('Подарки', { status: 'done', details: 'Чтобы не забыть' });
+    syncServer.seed('idea', [gifts]);
+    const user = userEvent.setup();
+    renderApp(`/ideas/${gifts.id}`);
+
+    const steps = await screen.findByRole('group', { name: 'Статус' });
+    expect(screen.queryByRole('button', { name: 'Удалить идею' })).not.toBeInTheDocument();
+    await user.click(within(steps).getByRole('button', { name: 'Новая' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Перевести в «Новая»?' })).getByRole(
+        'button',
+        { name: 'Перевести' },
+      ),
+    );
+
+    expect(await screen.findByRole('textbox', { name: 'Коротко' })).toHaveValue('Подарки');
+    expect(screen.getByRole('button', { name: 'Удалить идею' })).toBeInTheDocument();
+    await user.click(within(steps).getByRole('button', { name: 'Обсуждаем' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Перевести в «Обсуждаем»?' })).getByRole(
+        'button',
+        { name: 'Перевести' },
+      ),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('textbox', { name: 'Коротко' })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Удалить идею' })).not.toBeInTheDocument();
+  });
+
+  it('follows the other Member moving the status', async () => {
+    const gifts = ideaRow('Подарки');
+    syncServer.seed('idea', [gifts]);
+    renderApp(`/ideas/${gifts.id}`);
+    const steps = await screen.findByRole('group', { name: 'Статус' });
+    const announce = await liveUpdates();
+
+    syncServer.change('idea', gifts.id, { status: 'discussing' });
+    announce();
+
+    await waitFor(() => {
+      expect(within(steps).getByRole('button', { name: 'Обсуждаем' })).toHaveAttribute(
+        'aria-current',
+        'step',
+      );
+    });
   });
 
   it('says why a change was refused', async () => {

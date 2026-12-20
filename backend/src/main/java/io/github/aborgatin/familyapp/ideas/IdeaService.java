@@ -18,7 +18,8 @@ import org.springframework.stereotype.Service;
  * The {@code idea} table of the sync push and pull (spec #189 "Push rules", ticket #191). Every
  * Member pulls every Idea, a deleted Member's included. An Idea is created by its author as {@code
  * new}; its title and details change, and it is deleted, only by its author while it is {@code
- * new}.
+ * new}. Any Member moves its status between {@code new}, {@code discussing}, {@code in_progress}
+ * and {@code done}, back too (ticket #194); each move is its latest activity.
  */
 @Service
 class IdeaService implements SyncableTable {
@@ -43,7 +44,9 @@ class IdeaService implements SyncableTable {
    * An upsert of an unknown id creates the Idea: {@code authorId} must be the pusher ({@code
    * idea.not_author}), {@code title} non-blank ({@code idea.title_blank}), {@code status} absent or
    * {@code new} ({@code idea.not_new}). An upsert of a known one changes the {@code title} and
-   * {@code details} it carries. Delete wins.
+   * {@code details} it carries, by the rules of the stored status, then moves it to the {@code
+   * status} it carries: any status but {@code declined} ({@code idea.decline_needs_reason}), by any
+   * Member. Delete wins.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -58,15 +61,21 @@ class IdeaService implements SyncableTable {
     Idea idea = existing.get();
     boolean hasTitle = operation.has("title");
     boolean hasDetails = operation.has("details");
-    if (!hasTitle && !hasDetails) {
+    IdeaStatus status = pushedStatus(operation);
+    if (!hasTitle && !hasDetails && status == null) {
       return Outcome.APPLIED;
     }
-    mayChange(idea, operation);
+    if (hasTitle || hasDetails) {
+      mayChange(idea, operation);
+    }
     if (hasTitle) {
       idea.retitle(validTitle(operation));
     }
     if (hasDetails) {
       idea.describe(validDetails(operation));
+    }
+    if (status != null) {
+      idea.move(status, clock.instant());
     }
     ideas.saveAndFlush(idea);
     return Outcome.APPLIED;
@@ -80,8 +89,8 @@ class IdeaService implements SyncableTable {
     if (!operation.memberId().equals(author)) {
       throw notAuthor();
     }
-    String status = operation.text("status");
-    if (status != null && !status.equals(Idea.NEW)) {
+    IdeaStatus status = pushedStatus(operation);
+    if (status != null && status != IdeaStatus.NEW) {
       throw notNew();
     }
     ideas.saveAndFlush(
@@ -106,9 +115,25 @@ class IdeaService implements SyncableTable {
     if (!idea.authorId().equals(operation.memberId())) {
       throw notAuthor();
     }
-    if (!idea.status().equals(Idea.NEW)) {
+    if (idea.status() != IdeaStatus.NEW) {
       throw notNew();
     }
+  }
+
+  /**
+   * The {@code status} pushed, {@code null} when none: one of the statuses by its wire name ({@code
+   * value.invalid} for other text), never {@code declined}, which only a comment that declines sets
+   * ({@code idea.decline_needs_reason}).
+   */
+  @Nullable
+  private static IdeaStatus pushedStatus(Operation operation) {
+    FieldErrors errors = new FieldErrors();
+    IdeaStatus status = errors.parsed("status", operation.text("status"), IdeaStatus::ofWire);
+    errors.throwIfAny();
+    if (status == IdeaStatus.DECLINED) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "idea.decline_needs_reason");
+    }
+    return status;
   }
 
   private static String validTitle(Operation operation) {
@@ -151,7 +176,7 @@ class IdeaService implements SyncableTable {
           fields.put("authorId", idea.authorId());
           fields.put("title", idea.title());
           fields.put("details", idea.details());
-          fields.put("status", idea.status());
+          fields.put("status", idea.status().wire());
           fields.put("createdAt", idea.createdAt());
           fields.put("lastActivityAt", idea.lastActivityAt());
         });

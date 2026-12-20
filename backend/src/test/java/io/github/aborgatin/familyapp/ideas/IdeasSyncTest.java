@@ -22,7 +22,8 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Ideas (spec #189 "Data", "Push rules", ticket #191): the {@code idea} table of the push and pull.
  * A Member suggests an Idea, both Members pull it; only its author fixes or deletes it, and only
- * while it is {@code new}.
+ * while it is {@code new}. Any Member moves it between {@code new}, {@code discussing}, {@code
+ * in_progress} and {@code done} (ticket #194), and each move is its latest activity.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -72,8 +73,9 @@ class IdeasSyncTest {
     return id;
   }
 
-  void setStatus(UUID idea, String status) {
-    jdbc.update("UPDATE idea SET status = ? WHERE id = ?", status, idea);
+  void setStatus(UUID idea, String status) throws Exception {
+    SyncRequests.pushApplied(
+        boris, SyncRequests.upsert(IDEA, idea, "{\"status\":\"%s\"}".formatted(status)));
   }
 
   @Test
@@ -225,6 +227,92 @@ class IdeasSyncTest {
         .andExpect(jsonPath("$.results[0].code").value("idea.not_new"));
 
     assertThat(SyncRequests.fields(boris, IDEA, id)).isNotNull();
+  }
+
+  @Test
+  void anyMemberMovesTheStatusAndEachMoveIsTheLatestActivity() throws Exception {
+    UUID id = annasIdea();
+    clock.set(Instant.parse("2026-12-11T10:00:00Z"));
+
+    setStatus(id, "discussing");
+
+    assertThat(SyncRequests.fields(anna, IDEA, id))
+        .containsEntry("status", "discussing")
+        .containsEntry("createdAt", "2026-12-10T09:30:00Z")
+        .containsEntry("lastActivityAt", "2026-12-11T10:00:00Z");
+
+    clock.set(Instant.parse("2026-12-12T11:00:00Z"));
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(IDEA, id, "{\"status\":\"in_progress\"}"),
+        SyncRequests.upsert(IDEA, id, "{\"status\":\"done\"}"));
+
+    assertThat(SyncRequests.fields(boris, IDEA, id))
+        .containsEntry("status", "done")
+        .containsEntry("lastActivityAt", "2026-12-12T11:00:00Z");
+  }
+
+  @Test
+  void theStatusMovesBackToo() throws Exception {
+    UUID id = annasIdea();
+    setStatus(id, "done");
+    clock.set(Instant.parse("2026-12-13T08:00:00Z"));
+
+    setStatus(id, "new");
+
+    assertThat(SyncRequests.fields(anna, IDEA, id))
+        .containsEntry("status", "new")
+        .containsEntry("lastActivityAt", "2026-12-13T08:00:00Z");
+  }
+
+  @Test
+  void theSameStatusAgainIsNoActivity() throws Exception {
+    UUID id = annasIdea();
+    clock.set(Instant.parse("2026-12-11T10:00:00Z"));
+
+    setStatus(id, "new");
+
+    assertThat(SyncRequests.fields(anna, IDEA, id))
+        .containsEntry("lastActivityAt", "2026-12-10T09:30:00Z");
+  }
+
+  @Test
+  void declinedIsNeverPushedAsAStatus() throws Exception {
+    UUID id = annasIdea();
+
+    SyncRequests.push(anna, SyncRequests.upsert(IDEA, id, "{\"status\":\"declined\"}"))
+        .andExpect(jsonPath("$.results[0].status").value("rejected"))
+        .andExpect(jsonPath("$.results[0].code").value("idea.decline_needs_reason"));
+    SyncRequests.push(anna, SyncRequests.upsert(IDEA, id, "{\"status\":\"maybe\"}"))
+        .andExpect(jsonPath("$.results[0].status").value("rejected"))
+        .andExpect(jsonPath("$.results[0].code").value("validation.failed"));
+
+    assertThat(SyncRequests.fields(boris, IDEA, id)).containsEntry("status", "new");
+  }
+
+  @Test
+  void movedBackToNewTheAuthorFixesAndDeletesItAgain() throws Exception {
+    UUID id = annasIdea();
+    setStatus(id, "discussing");
+    setStatus(id, "new");
+
+    SyncRequests.pushApplied(anna, SyncRequests.upsert(IDEA, id, "{\"title\":\"Подарки детям\"}"));
+    assertThat(SyncRequests.fields(boris, IDEA, id)).containsEntry("title", "Подарки детям");
+
+    SyncRequests.pushApplied(anna, SyncRequests.delete(IDEA, id));
+  }
+
+  @Test
+  void aStatusMoveAndAnEditInOnePushFollowTheStoredStatus() throws Exception {
+    UUID id = annasIdea();
+
+    SyncRequests.push(
+            anna, SyncRequests.upsert(IDEA, id, "{\"title\":\"Другое\",\"status\":\"done\"}"))
+        .andExpect(jsonPath("$.results[0].status").value("applied"));
+
+    assertThat(SyncRequests.fields(boris, IDEA, id))
+        .containsEntry("title", "Другое")
+        .containsEntry("status", "done");
   }
 
   @Test

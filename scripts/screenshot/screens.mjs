@@ -395,6 +395,33 @@ const borisIdea = async (page, { sql }) => {
   await page.waitForSelector('role=link[name=/^Тёмная тема/]');
 };
 
+/**
+ * Moves the Idea with this title to `status` by SQL (the other Member's doing, or «Не будем», which
+ * no screen offers yet), as its latest activity, then reloads the screen.
+ */
+const ideaStatus = (title, status) => async (page, { sql }) => {
+  await sql(`UPDATE idea SET status = '${status}', last_activity_at = now() WHERE title = '${title}';`);
+  await page.reload();
+  await page.waitForSelector("role=main");
+};
+/** Steps on /ideas: an Idea of each status but «Новая», and one «Новая». */
+const ideaOfEachStatus = [
+  { waitFor: "text=Идей пока нет" },
+  borisIdea,
+  ...twoIdeas,
+  ...suggestIdea("Виджет погоды"),
+  ...suggestIdea("Общий чат"),
+  ideaStatus("Тёмная тема по расписанию", "in_progress"),
+  ideaStatus("Подарки ко дням рождения детей", "discussing"),
+  ideaStatus("Виджет погоды", "done"),
+  ideaStatus("Общий чат", "declined"),
+];
+/** Steps on /ideas that open the Idea with this title, at its status steps. */
+const openIdea = (title) => [
+  { click: `role=link[name=/^${title}/]` },
+  { waitFor: 'role=group[name="Статус"]' },
+];
+
 export default {
   routes: [
     // Auth
@@ -3097,6 +3124,65 @@ export default {
         ...twoIdeas,
         { click: 'role=link[name=/^Подарки ко дням рождения/]' },
         { waitFor: 'role=button[name="Удалить идею"]' },
+      ],
+    },
+    // «В работе · 2»: one being discussed (Badge «Обсуждаем»), one being built (#194).
+    {
+      name: "ideas-active",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [...ideaOfEachStatus, { click: "text=В работе · 2" }, { wait: 300 }],
+    },
+    // «Закрытые»: one done, one declined (Badge «Не будем») (#194).
+    {
+      name: "ideas-closed",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [...ideaOfEachStatus, { click: "text=Закрытые" }, { wait: 300 }],
+    },
+    // An empty segment: «В работе ничего нет» (#194).
+    {
+      name: "ideas-segment-empty",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...suggestIdea("Виджет погоды"),
+        { click: "text=В работе · 0" },
+        { waitFor: "text=В работе ничего нет" },
+      ],
+    },
+    // An Idea in each status but «Новая» (idea-author): the steps, «Не будем» in place of «Готово»
+    // when declined (#194).
+    ...[
+      ["idea-discussing", "В работе · 2", "Подарки ко дням рождения детей"],
+      ["idea-in-progress", "В работе · 2", "Тёмная тема по расписанию"],
+      ["idea-done", "Закрытые", "Виджет погоды"],
+      ["idea-declined", "Закрытые", "Общий чат"],
+    ].map(([name, segment, title]) => ({
+      name,
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [...ideaOfEachStatus, { click: `text=${segment}` }, ...openIdea(title)],
+    })),
+    // A tap on «В работе»: «Перевести в «В работе»?» (#194).
+    {
+      name: "idea-status-confirm",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...suggestIdea("Виджет погоды"),
+        ...openIdea("Виджет погоды"),
+        { click: 'role=group[name="Статус"] >> role=button[name="В работе"]' },
+        { waitFor: 'role=dialog[name="Перевести в «В работе»?"]' },
+        { wait: 300 },
       ],
     },
     // Борис's Idea, as Анна sees it: text only (#191).

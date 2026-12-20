@@ -328,6 +328,18 @@ class FakeSyncServer {
         { status: 'new', ...operation.fields, createdAt: now, lastActivityAt: now },
         false,
       );
+    } else if (
+      operation.table === 'idea' &&
+      operation.fields?.status !== undefined &&
+      operation.fields.status !== current?.fields.status
+    ) {
+      // A status move (#194) is the Idea's latest activity, stamped by the server.
+      this.write(
+        operation.table,
+        operation.id,
+        { ...current?.fields, ...operation.fields, lastActivityAt: this.now() },
+        false,
+      );
     } else {
       this.write(operation.table, operation.id, { ...current?.fields, ...operation.fields }, false);
     }
