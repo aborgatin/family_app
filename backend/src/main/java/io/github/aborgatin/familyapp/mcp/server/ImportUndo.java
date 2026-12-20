@@ -2,7 +2,6 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
-import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantImports;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.StoredRecord;
 import io.github.aborgatin.familyapp.mcp.actions.ImportKey;
@@ -10,7 +9,6 @@ import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.medical.MedicalCards;
 import io.github.aborgatin.familyapp.medical.MedicalCards.RecordState;
 import io.github.aborgatin.familyapp.medical.MedicalCards.RecordTable;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
 import java.time.Clock;
 import java.time.Duration;
@@ -49,27 +47,21 @@ class ImportUndo {
   private static final String HOLDS_OTHER_RECORDS = "holds_other_records";
   private static final String ON_KEPT_RECORD = "on_kept_record";
 
-  private final Members members;
   private final MedicalCards cards;
   private final AssistantImports imports;
   private final AssistantWrites writes;
-  private final SyncLock lock;
   private final AppUrls urls;
   private final Clock clock;
 
   ImportUndo(
-      Members members,
       MedicalCards cards,
       AssistantImports imports,
       AssistantWrites writes,
-      SyncLock lock,
       AppUrls urls,
       Clock clock) {
-    this.members = members;
     this.cards = cards;
     this.imports = imports;
     this.writes = writes;
-    this.lock = lock;
     this.urls = urls;
     this.clock = clock;
   }
@@ -86,8 +78,7 @@ class ImportUndo {
     if (importId == null) {
       throw ToolArguments.failed("importId", FieldErrors.REQUIRED, Map.of());
     }
-    UUID memberId = members.current().id();
-    lock.lock();
+    UUID memberId = writes.lockedMember();
     ImportKey key = new ImportKey(memberId, CallingAssistant.current().code(), importId);
     List<StoredRecord> records = imports.records(key);
     if (records.isEmpty()) {

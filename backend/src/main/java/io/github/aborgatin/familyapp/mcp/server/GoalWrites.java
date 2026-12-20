@@ -1,13 +1,11 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
-import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalRowIds;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.github.aborgatin.familyapp.goals.GoalsSwitch;
 import io.github.aborgatin.familyapp.goals.InstallationDay;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -47,31 +45,23 @@ class GoalWrites {
   /** A Check-in of a day the app doesn't take: the {@code check_in} table's own code. */
   static final String DAY_OUT_OF_RANGE = "check_in.day_out_of_range";
 
-  private static final String NUMBER_KIND = "number";
-
-  private final Members members;
   private final GoalsOverview goals;
   private final GoalsSwitch goalsSwitch;
   private final AssistantWrites writes;
-  private final SyncLock lock;
   private final GoalReads reads;
   private final AppUrls urls;
   private final Clock clock;
 
   GoalWrites(
-      Members members,
       GoalsOverview goals,
       GoalsSwitch goalsSwitch,
       AssistantWrites writes,
-      SyncLock lock,
       GoalReads reads,
       AppUrls urls,
       Clock clock) {
-    this.members = members;
     this.goals = goals;
     this.goalsSwitch = goalsSwitch;
     this.writes = writes;
-    this.lock = lock;
     this.reads = reads;
     this.urls = urls;
     this.clock = clock;
@@ -86,8 +76,7 @@ class GoalWrites {
   Map<String, Object> checkIn(ToolArguments arguments) {
     UUID habitId = arguments.requiredUuid("habitId");
     LocalDate day = arguments.day("day").orElseGet(this::today);
-    UUID memberId = members.current().id();
-    lock.lock();
+    UUID memberId = writes.lockedMember();
     GoalsOverview.HabitSummary habit = goals.habit(memberId, habitId);
     boolean alreadyCheckedIn = goals.checkedIn(memberId, habitId, day);
     UUID checkInId = GoalRowIds.checkIn(habitId, day);
@@ -125,8 +114,7 @@ class GoalWrites {
   Map<String, Object> rateMonth(ToolArguments arguments) {
     YearMonth month = arguments.requiredMonth("month");
     List<ToolArguments> ratings = arguments.objects("ratings", 50);
-    UUID memberId = members.current().id();
-    lock.lock();
+    UUID memberId = writes.lockedMember();
     List<Write> toWrite = new ArrayList<>();
     List<String> ratingPhrases = new ArrayList<>();
     for (ToolArguments rating : ratings) {
@@ -159,10 +147,9 @@ class GoalWrites {
   Map<String, Object> setGoalValue(ToolArguments arguments) {
     UUID goalId = arguments.requiredUuid("goalId");
     Number current = arguments.requiredNumber("current");
-    UUID memberId = members.current().id();
-    lock.lock();
+    UUID memberId = writes.lockedMember();
     GoalsOverview.GoalSummary goal = goals.goal(memberId, goalId);
-    if (!NUMBER_KIND.equals(goal.progressKind())) {
+    if (!GoalsOverview.NUMBER_PROGRESS.equals(goal.progressKind())) {
       throw new ApiException(
           HttpStatus.CONFLICT, GOAL_NOT_NUMBER, Map.of("goalId", goalId.toString()));
     }
@@ -184,9 +171,8 @@ class GoalWrites {
   @Transactional
   Map<String, Object> saveReviewAnswers(ToolArguments arguments) {
     YearMonth month = arguments.requiredMonth("month");
-    UUID memberId = members.current().id();
+    UUID memberId = writes.lockedMember();
     goalsSwitch.requireOn(memberId);
-    lock.lock();
     Map<String, Object> fields = new HashMap<>();
     fields.put("month", month.toString());
     for (String answer : List.of("worked", "didnt", "focus")) {

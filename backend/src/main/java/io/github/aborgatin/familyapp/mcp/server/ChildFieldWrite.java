@@ -3,9 +3,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.ChildOverview;
 import io.github.aborgatin.familyapp.family.Children;
-import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,18 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class ChildFieldWrite {
 
-  private final Members members;
   private final Children children;
   private final AssistantWrites writes;
-  private final SyncLock lock;
   private final AppUrls urls;
 
-  ChildFieldWrite(
-      Members members, Children children, AssistantWrites writes, SyncLock lock, AppUrls urls) {
-    this.members = members;
+  ChildFieldWrite(Children children, AssistantWrites writes, AppUrls urls) {
     this.children = children;
     this.writes = writes;
-    this.lock = lock;
     this.urls = urls;
   }
 
@@ -45,8 +38,7 @@ class ChildFieldWrite {
     UUID childId = arguments.requiredUuid("childId");
     UUID fieldId = arguments.requiredUuid("fieldId");
     String value = arguments.requiredString("value").trim();
-    UUID memberId = members.current().id();
-    lock.lock();
+    UUID memberId = writes.lockedMember();
     ChildOverview child = child(childId);
     String latest = latest(child, fieldId);
     String fieldName = children.fieldNames().get(fieldId);

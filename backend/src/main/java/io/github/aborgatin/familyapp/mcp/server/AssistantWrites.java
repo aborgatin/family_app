@@ -1,11 +1,13 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantImports;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.ImportedRecord;
 import io.github.aborgatin.familyapp.mcp.actions.ImportKey;
 import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.sync.Outcome;
+import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
 import io.github.aborgatin.familyapp.sync.Writes;
 import java.time.YearMonth;
@@ -81,14 +83,34 @@ class AssistantWrites {
     }
   }
 
+  private final Members members;
+  private final SyncLock lock;
   private final Writes writes;
   private final AssistantActions actions;
   private final AssistantImports imports;
 
-  AssistantWrites(Writes writes, AssistantActions actions, AssistantImports imports) {
+  AssistantWrites(
+      Members members,
+      SyncLock lock,
+      Writes writes,
+      AssistantActions actions,
+      AssistantImports imports) {
+    this.members = members;
+    this.lock = lock;
     this.writes = writes;
     this.actions = actions;
     this.imports = imports;
+  }
+
+  /**
+   * How every write tool starts, after checking its arguments: takes the sync lock (so its reads
+   * and its push see no other write in between) and gives the current Member's id. Needs the tool's
+   * transaction.
+   */
+  UUID lockedMember() {
+    UUID memberId = members.current().id();
+    lock.lock();
+    return memberId;
   }
 
   /** Pushes the writes as the Member, via the calling Assistant; each one's outcome in order. */

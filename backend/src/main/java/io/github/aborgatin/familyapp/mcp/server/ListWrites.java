@@ -1,7 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
-import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsSwitch;
 import io.github.aborgatin.familyapp.lists.ItemSummary;
 import io.github.aborgatin.familyapp.lists.ListContents;
@@ -12,7 +11,6 @@ import io.github.aborgatin.familyapp.lists.SeenList;
 import io.github.aborgatin.familyapp.lists.Visibility;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.sync.Outcome;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,26 +43,16 @@ class ListWrites {
   /** At most this many Items in one {@code add_items} call. */
   static final int MAX_ITEMS = 50;
 
-  private final Members members;
   private final Lists lists;
   private final AssistantWrites writes;
-  private final SyncLock lock;
   private final ListReads reads;
   private final AppUrls urls;
   private final GoalsSwitch goalsSwitch;
 
   ListWrites(
-      Members members,
-      Lists lists,
-      AssistantWrites writes,
-      SyncLock lock,
-      ListReads reads,
-      AppUrls urls,
-      GoalsSwitch goalsSwitch) {
-    this.members = members;
+      Lists lists, AssistantWrites writes, ListReads reads, AppUrls urls, GoalsSwitch goalsSwitch) {
     this.lists = lists;
     this.writes = writes;
-    this.lock = lock;
     this.reads = reads;
     this.urls = urls;
     this.goalsSwitch = goalsSwitch;
@@ -86,8 +74,7 @@ class ListWrites {
             .choice("visibility", Visibility.values())
             .orElse(
                 kind == ListKind.WISH || childId != null ? Visibility.SHARED : Visibility.PRIVATE);
-    UUID memberId = members.current().id();
-    lock.lock();
+    UUID memberId = writes.lockedMember();
     Optional<SeenList> existing =
         reads.listsOf(memberId).stream()
             .filter(list -> list.kind() == kind && sameName(list.name(), name))
@@ -129,8 +116,7 @@ class ListWrites {
   Map<String, Object> addItems(ToolArguments arguments) {
     UUID listId = arguments.requiredUuid("listId");
     List<ToolArguments> items = arguments.objects("items", MAX_ITEMS);
-    UUID memberId = members.current().id();
-    lock.lock();
+    UUID memberId = writes.lockedMember();
     SeenList list = visible(memberId, listId);
     ListContents contents = lists.contents(listId, memberId, false);
     Set<String> open = new HashSet<>();
@@ -203,8 +189,7 @@ class ListWrites {
   @Transactional
   Map<String, Object> updateItem(ToolArguments arguments) {
     UUID itemId = arguments.requiredUuid("itemId");
-    UUID memberId = members.current().id();
-    lock.lock();
+    UUID memberId = writes.lockedMember();
     ItemSummary item = lists.items(List.of(itemId)).get(itemId);
     if (item == null) {
       throw new ApiException(

@@ -4,14 +4,12 @@ import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.Children;
-import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantImports.ImportedRecord;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.mcp.server.ToolArguments.DayAndTime;
 import io.github.aborgatin.familyapp.medical.MedicalCards;
 import io.github.aborgatin.familyapp.medical.MedicalCards.IllnessOrCondition;
 import io.github.aborgatin.familyapp.medical.MedicalCards.MedicineName;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.TimeOfDay;
 import io.github.aborgatin.familyapp.sync.Write;
 import java.math.BigDecimal;
@@ -62,27 +60,17 @@ class MedicalWrites {
   /** How recent an Illness's latest event must be for a new dose or Temperature to join it. */
   static final Duration JOIN_WINDOW = Duration.ofDays(2); // 48 hours
 
-  private final Members members;
   private final Children children;
   private final MedicalCards cards;
   private final AssistantWrites writes;
-  private final SyncLock lock;
   private final AppUrls urls;
   private final Clock clock;
 
   MedicalWrites(
-      Members members,
-      Children children,
-      MedicalCards cards,
-      AssistantWrites writes,
-      SyncLock lock,
-      AppUrls urls,
-      Clock clock) {
-    this.members = members;
+      Children children, MedicalCards cards, AssistantWrites writes, AppUrls urls, Clock clock) {
     this.children = children;
     this.cards = cards;
     this.writes = writes;
-    this.lock = lock;
     this.urls = urls;
     this.clock = clock;
   }
@@ -239,13 +227,9 @@ class MedicalWrites {
    * taken, before the card is read. Every tool checks its own arguments first.
    */
   private Call begin(ToolArguments arguments) {
-    Call call =
-        new Call(
-            members.current().id(),
-            arguments.importId("importId"),
-            arguments.flag("dryRun", false));
-    lock.lock();
-    return call;
+    String importId = arguments.importId("importId");
+    boolean dryRun = arguments.flag("dryRun", false);
+    return new Call(writes.lockedMember(), importId, dryRun);
   }
 
   /**
