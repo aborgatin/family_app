@@ -186,6 +186,43 @@ final class Summaries {
     return "Записал итоги %s".formatted(MONTHS_OF[month.getMonthValue() - 1]);
   }
 
+  /** {@code create_goal}: «Создал цель «80 силовых» (2027) и её список задач». */
+  static String goalCreated(String goalName, int year) {
+    return "Создал цель «%s» (%d) и её список задач".formatted(goalName, year);
+  }
+
+  /** {@code update_goal}: «Изменил цель «Вес»». */
+  static String goalChanged(String goalName) {
+    return "Изменил цель «%s»".formatted(goalName);
+  }
+
+  /** {@code update_goal} to ACHIEVED: «Отметил цель «Марафон» достигнутой». */
+  static String goalAchieved(String goalName) {
+    return "Отметил цель «%s» достигнутой".formatted(goalName);
+  }
+
+  /** {@code create_habit}: «Создал привычку «Зал», 2 раза в неделю». */
+  static String habitCreated(String habitName, GoalWrites.Period period, int times) {
+    String per =
+        switch (period) {
+          case DAY -> "в день";
+          case WEEK -> "в неделю";
+          case MONTH -> "в месяц";
+        };
+    return "Создал привычку «%s», %d %s %s"
+        .formatted(habitName, times, plural(times, "раз", "раза", "раз"), per);
+  }
+
+  /** {@code update_habit}: «Изменил привычку «Зал»». */
+  static String habitChanged(String habitName) {
+    return "Изменил привычку «%s»".formatted(habitName);
+  }
+
+  /** {@code update_habit} stopping or resuming it: «Остановил привычку «Anki»». */
+  static String habitStopped(boolean stopped, String habitName) {
+    return "%s привычку «%s»".formatted(stopped ? "Остановил" : "Возобновил", habitName);
+  }
+
   /** What a List of this kind holds, in the accusative after a count: 1 товар, 2 задачи… */
   private static String noun(ListKind kind, int count) {
     return switch (kind) {

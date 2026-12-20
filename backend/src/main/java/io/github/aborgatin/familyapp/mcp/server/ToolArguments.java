@@ -189,6 +189,11 @@ final class ToolArguments {
     throw failed(field(name), FieldErrors.VALUE_INVALID);
   }
 
+  /** A whole number from {@code min} to {@code max}; {@code required} when left out. */
+  int requiredNumber(String name, int min, int max) {
+    return number(name, min, max).orElseThrow(() -> failed(field(name), FieldErrors.REQUIRED));
+  }
+
   /**
    * Whose Medical card (spec #167 "Tools"): {@code "me"}, the Member's own, as {@code null}; else a
    * Child's id. {@code required} when left out, {@code value.invalid} when neither.

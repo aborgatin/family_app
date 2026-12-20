@@ -112,6 +112,9 @@ class McpServerTest {
 
     assertThat(initialized.instructions())
         .startsWith("Family app «Семья». You act as the signed-in Member and see what they see.")
+        .contains(
+            "Create Goals and Habits only when the Member asked for them; Life areas can't be"
+                + " created or changed here, use their ids from get_goals_overview.")
         .endsWith("Give the url of what you created.");
   }
 
@@ -137,7 +140,11 @@ class McpServerTest {
             "check_in",
             "rate_month",
             "set_goal_value",
-            "save_review_answers");
+            "save_review_answers",
+            "create_goal",
+            "update_goal",
+            "create_habit",
+            "update_habit");
   }
 
   @Test

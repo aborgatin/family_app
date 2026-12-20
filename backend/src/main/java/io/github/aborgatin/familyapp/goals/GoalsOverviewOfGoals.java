@@ -347,6 +347,7 @@ class GoalsOverviewOfGoals implements GoalsOverview {
         code(details.period()),
         details.timesPerPeriod(),
         details.stopped(),
+        details.stoppedPeriods().stream().map(stop -> new Stop(stop.from(), stop.to())).toList(),
         Streak.thisPeriod(details.period(), days, today),
         Streak.of(rule, days, today));
   }

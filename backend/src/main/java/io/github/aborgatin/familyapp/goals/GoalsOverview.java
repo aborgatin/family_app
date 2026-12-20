@@ -106,7 +106,8 @@ public interface GoalsOverview {
 
   /**
    * A Habit: {@code period} {@code day}, {@code week} or {@code month}, its N times per period, the
-   * Check-ins in the current period and its Streak.
+   * Check-ins in the current period and its Streak; {@code stoppedPeriods} the days it was stopped,
+   * oldest first, the last one open while it is stopped.
    */
   record HabitSummary(
       UUID id,
@@ -115,8 +116,12 @@ public interface GoalsOverview {
       String period,
       int timesPerPeriod,
       boolean stopped,
+      List<Stop> stoppedPeriods,
       int thisPeriod,
       int streak) {}
+
+  /** A stopped period of a Habit, as written: {@code to} {@code null} while it lasts. */
+  record Stop(String from, @Nullable String to) {}
 
   /**
    * A Monthly review: the Area ratings of the month in Life area order, what changed in it (the

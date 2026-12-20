@@ -59,7 +59,10 @@ class GoalReads {
     return answer;
   }
 
-  /** The Member's Habit as {@code get_goals_overview} gives it, for {@code check_in}'s answer. */
+  /**
+   * The Member's Habit as {@code get_goals_overview} gives it, for the answers of the Habit write
+   * tools.
+   */
   Map<String, Object> habit(GoalsOverview.HabitSummary habit, UUID memberId) {
     return habit(habit, byId(goals.lifeAreas(memberId)));
   }
@@ -70,11 +73,14 @@ class GoalReads {
   }
 
   /**
-   * The Member's Number Goal as {@code get_goals_overview} gives it, for {@code set_goal_value}'s
-   * answer.
+   * The Member's Goal as {@code get_goals_overview} gives it, for the answers of the Goals write
+   * tools.
    */
-  Map<String, Object> numberGoal(GoalsOverview.GoalSummary goal, UUID memberId) {
-    return goal(goal, byId(goals.lifeAreas(memberId)), Map.of());
+  Map<String, Object> goal(GoalsOverview.GoalSummary goal, UUID memberId) {
+    UUID habitId = goal.progress() == null ? null : goal.progress().habitId();
+    Map<UUID, String> habitNames =
+        habitId == null ? Map.of() : Map.of(habitId, goals.habit(memberId, habitId).name());
+    return goal(goal, byId(goals.lifeAreas(memberId)), habitNames);
   }
 
   /** The Member's Monthly review of the month as {@code get_month_review} gives it. */

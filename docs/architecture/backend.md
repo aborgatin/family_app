@@ -1014,7 +1014,8 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   answers; a `null` month is the one the review screen opens on (the previous month in days 1–7
   while it has no Area rating, else the current one, web `defaultReviewMonth`). For the write
   tools (#177): `lifeAreas(memberId)`, `goal(memberId, goalId)` (any year, its progress against
-  its own year's Year marker), `habit(memberId, habitId)` and `checkedIn(memberId, habitId, day)`;
+  its own year's Year marker), `habit(memberId, habitId)` (with its `stoppedPeriods`, for
+  `update_habit`, #203) and `checkedIn(memberId, habitId, day)`;
   another Member's, a deleted or an unknown Goal or Habit is `goals.not_found` (`params.goalId` /
   `habitId`). "Today" is `InstallationDay.today`.
 - **Java ports** (spec #167 "Java ports"): `Progress` (Number, By tasks, From habit, `checkInsIn`),
@@ -1291,9 +1292,10 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     - `set_child_field(childId, fieldId, value)`: a new `child_field_value` entry, unless the value
       (trimmed) is the latest one, which answers `unchanged: true` and writes nothing. `get_family`
       gives each field value's `id` and every field as `childFields [{id, name}]`.
-    - The Goals writes (#177, `GoalWrites`, on `goals.GoalsOverview` and `goals.GoalRowIds`):
-      each is `goals.disabled` while the Member's Goals switch is off, and none creates or changes a
-      Goal, Habit or Life area beyond a Number Goal's value.
+    - The Goals writes (#177, #203; `GoalWrites`, on `goals.GoalsOverview` and `goals.GoalRowIds`):
+      each is `goals.disabled` while the Member's Goals switch is off. Goals and Habits are created
+      and changed (#203 reversed spec #167's Q4) through the same sync rules as the app's writes;
+      Life areas never (their ids come from `get_goals_overview`), and nothing is deleted.
       - `check_in(habitId, day?=today)`: an upsert of `check_in` with the name-based id of the
         Habit and day, the phone's own, so both are one row and checking in a day the phone
         unchecked restores it. A day already checked in writes and logs nothing and answers
@@ -1310,12 +1312,41 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
       - `save_review_answers(month, worked?, didnt?, focus?)`: the same months, by the table; an upsert of
         `monthly_review` with the name-based id of the Member and month and only the answers the
         call carries (`null` clears). Answers the month as `get_month_review`.
+      - `create_goal(year, name, why?, lifeAreaId?, progressKind, start?, target?, unit?,
+        habitId?)` (#203): the Goal (ACTIVE, new random id) and its Goal list (`TODO`, `PRIVATE`,
+        named «Задачи» as the web's `goalListWrite`, `goalId`) in **one** `sync.Writes` push, as the
+        web's `upsertRows([newGoalWrite, goalListWrite])`, so a Goal never exists without its list.
+        `number` needs `start` and `target` (`current` starts at `start`, `unit` optional);
+        `from_habit` needs `target` and `habitId` (left out: the table's `goal.habit_required`);
+        `by_tasks` and `none` take neither; an argument the kind doesn't take is
+        `validation.failed`. The year, `target` ≠ `start`, the Habit and the Life area are the
+        table's rules (`goal.year_out_of_range`, `goal.target_equals_start`,
+        `goal.habit_required`, `goals.not_found`). A Goal of that year with the same name (trimmed,
+        ignoring case) answers `existing: true` and writes nothing. No limit of its own (the
+        tool-call limit applies). Answers `{existing, goal}`, the Goal as `get_goals_overview`
+        gives it, with `listId` (for `add_items`: `create_goal` adds no steps) and `url`.
+      - `update_goal(goalId, name?, why?, lifeAreaId?, status?, start?, target?, unit?)` (#203):
+        an upsert of only the arguments carried; `null` clears `why`, `unit` and `lifeAreaId`
+        («Без сферы»). Becoming ACHIEVED sends `achievedOn` = `InstallationDay.today`, as the web
+        sends its day; leaving ACHIEVED the table clears it. `start`, `target`, `unit` on a Goal
+        that isn't Number is `goal.not_number`. There is no `progressKind` or `year` argument:
+        the Progress kind stays immutable, and moving a Goal to another year stays «Перенести».
+      - `create_habit(name, period, timesPerPeriod, lifeAreaId?)` (#203): created today
+        (`createdOn`), not stopped, `stoppedPeriods` `[]`, as `useHabits.create`; times per
+        period by the table (`habit.target_out_of_range`). A Habit of the Member with the same
+        name (trimmed, ignoring case) answers `existing: true`. Answers `{existing, habit}`.
+      - `update_habit(habitId, name?, lifeAreaId?, stopped?)` (#203): `stopped: true` opens a
+        stopped period today, `false` closes the open one today, as the web's «Остановить» and
+        «Возобновить» (it reads them from `GoalsOverview.HabitSummary.stoppedPeriods`); the same
+        state again writes nothing. Period and times per period change only in the app.
       - `ToolErrors` has its own message for `check_in.day_out_of_range` («Отметить привычку
         можно не позже завтрашнего дня.», as `CheckInService` takes tomorrow too);
         `area_rating.month_out_of_range` gets the web app's.
       - Log targets `habit:<id>`, `goal:<id>`, `month:<YYYY-MM>`; the summaries «Отметил «Бег» за
         10 декабря», «Оценил декабрь: Спорт 8, Деньги 5», «Записал «Вес»: 84,5 кг», «Записал
-        итоги декабря».
+        итоги декабря», «Создал цель «80 силовых» (2027) и её список задач», «Изменил цель
+        «Вес»», «Отметил цель «Марафон» достигнутой», «Создал привычку «Зал», 2 раза в неделю»,
+        «Изменил привычку «Зал»», «Остановил привычку «Anki»», «Возобновил привычку «Anki»».
     - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
       filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
       `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.

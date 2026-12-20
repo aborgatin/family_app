@@ -84,7 +84,8 @@ name of its own (the Unnamed category as «Без категории», spec #16
 log stores the Russian sentence each write tool makes («Добавил 12 товаров в «Mercadona»», spec #167
 "Assistant actions log", `mcp.server.Summaries`), which Settings shows as it is, the name of an
 Illness an Assistant's dose or Temperature starts («Болезнь 19 декабря 2026», as the web app names
-it; `Summaries.newIllnessName`), and its tool descriptions and `instructions` are English prose
+it; `Summaries.newIllnessName`), the name «Задачи» of the Goal list `create_goal` creates (as the
+web's `goalListWrite` names it; `GoalWrites.GOAL_LIST_NAME`), and its tool descriptions and `instructions` are English prose
 for the model (backend.md "`mcp`").
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
