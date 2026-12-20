@@ -1,36 +1,57 @@
 #!/usr/bin/env bash
 # Runs every local check in one command, from any directory:
 #
-#   scripts/check.sh            # guards, cheap web checks, backend build + tests, web tests + build
-#   scripts/check.sh --image    # also builds the Docker image and runs scripts/image-smoke-test.sh
+#   scripts/check.sh               # guards, web checks, backend build + tests, web tests + build
+#   scripts/check.sh --keep-going  # after a failed step, run the later ones anyway
+#   scripts/check.sh --image       # also builds the Docker image and runs scripts/image-smoke-test.sh
+#   scripts/check.sh --stack       # --image, then also scripts/deploy-stack-test.sh on that image
 #
 # Steps, cheapest first so a slip fails in seconds, not after the backend build:
 #   1. guards, each after its self-test: scripts/check-migrations.sh against origin/main,
-#      check-error-codes.sh (I3), check-shell.sh (pipes under pipefail), check-doc-index.sh (doc
-#      indexes), check-screens.sh (real clicks), and the screenshot-test.sh, dev-test.sh,
-#      with-toolchain.sh and .claude/hooks/no-pattern-kill.sh self-tests;
+#      check-error-codes.sh (I3, the mcp registry), check-shell.sh (pipes under pipefail),
+#      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
+#      clicks), and the screenshot-test.sh, dev-test.sh, with-toolchain.sh, lib-source.sh and
+#      .claude/hooks/no-pattern-kill.sh self-tests;
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
-#      `npm run format` (Prettier writes in place, as spotlessApply does for Java; CI runs
-#      format:check), `lint`, `typecheck`;
-#   3. backend `./gradlew spotlessApply build` (spotlessApply reformats Java in place, build runs
-#      spotlessCheck, Error Prone and the tests);
-#   4. web `test`, `build`.
-# Stops at the first failing step and names it. Needs Docker running (backend tests use
-# Testcontainers), JDK 21 and Node 22+ (found as scripts/with-toolchain.sh finds them). CI runs the
-# same checks as separate jobs (.github/workflows/ci.yml).
+#      `format:check`, `lint`, `typecheck`;
+#   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
+#   4. web `test`, `build`;
+#   5. with --image or --stack: `docker build`, the image smoke test; with --stack the deploy stack
+#      test (Compose + Caddy over HTTPS), on an image tagged for this worktree.
+# Formatting is checked, not applied, as CI does: an unformatted file fails its step, which names
+# the command that formats it (scripts/quick-check.sh --fix runs both). It ends with a summary of
+# every step: passed, failed, or skipped after a failure (unless --keep-going).
+#
+# One run per worktree: check.sh holds .check.lock at the repo root while it runs. A second check.sh
+# in the same worktree waits for it; a `gradlew test` there fails at once, naming it (the lock in
+# backend/build.gradle.kts). A lock whose process is gone is taken over.
+#
+# Other worktrees' backend tests share this Docker: before the backend step check.sh warns when
+# CHECK_WARN_TEST_RUNS (default 2) or more other test runs have PostgreSQL containers up, as a
+# backend test may then fail from load, not from this tree. Rerun just the failed class
+# (`../scripts/with-toolchain.sh ./gradlew test --tests '*ThatTest'` from backend/) before
+# concluding anything.
+#
+# Needs Docker running (backend tests use Testcontainers), JDK 21 and Node 22+ (found as
+# scripts/with-toolchain.sh finds them). CI runs the same checks as separate jobs
+# (.github/workflows/ci.yml).
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [--image]" >&2
+  echo "usage: $0 [--keep-going] [--image | --stack]" >&2
   exit 2
 }
 image=false
-case "${1:-}" in
-  "") ;;
-  --image) image=true ;;
-  *) usage ;;
-esac
-(($# <= 1)) || usage
+stack=false
+keep_going=false
+for arg in "$@"; do
+  case "$arg" in
+    --image) image=true ;;
+    --stack) image=true stack=true ;;
+    --keep-going) keep_going=true ;;
+    *) usage ;;
+  esac
+done
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -47,74 +68,158 @@ source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
 use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
 
+# --- one run per worktree -------------------------------------------------------------------------
+lock="$root/.check.lock"
+token="check-$$-$RANDOM"
+export FAMILY_APP_CHECK_TOKEN="$token" # lets this run's own `gradlew test` through the lock
+held=false
+release() { if $held && grep -qx "token=$token" "$lock/owner" 2>/dev/null; then rm -rf "$lock"; fi; }
+waiting=false
+until mkdir "$lock" 2>/dev/null; do
+  owner="$(cat "$lock/owner" 2>/dev/null || true)"
+  pid="$(sed -n 's/^pid=//p' <<<"$owner")"
+  if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
+    rm -rf "$lock" # stale: its process is gone
+    continue
+  fi
+  if [[ -n "$pid" ]] && ! $waiting; then
+    echo "check.sh: waiting for $(sed -n 's/^by=//p' <<<"$owner") (pid $pid, since" \
+      "$(sed -n 's/^started=//p' <<<"$owner")) to finish in this worktree; Ctrl-C to give up." >&2
+    waiting=true
+  fi
+  sleep 2
+done
+held=true
+printf 'pid=%s\nby=scripts/check.sh\nstarted=%s\ntoken=%s\n' "$$" "$(date +%Y-%m-%dT%H:%M:%S)" "$token" \
+  >"$lock/owner"
+
 # --- steps ----------------------------------------------------------------------------------------
-current=""
-trap '[[ -n "$current" ]] && echo "check.sh: FAILED at: $current" >&2' EXIT
-step() {
-  current="$1"
+names=()
+results=()
+hints=()
+failed=false
+finished=false
+
+summary() {
+  release
+  ((${#names[@]} > 0)) || return 0
   echo
-  echo "=== $1"
+  echo "=== summary"
+  local i
+  for i in "${!names[@]}"; do
+    printf "  %-7s %s\n" "${results[$i]:-stopped}" "${names[$i]}"
+  done
+  if $failed; then
+    for i in "${!names[@]}"; do
+      [[ "${results[$i]:-}" == failed && -n "${hints[$i]}" ]] && echo "check.sh: ${names[$i]}: ${hints[$i]}" >&2
+    done
+    echo "check.sh: FAILED" >&2
+  elif $finished; then
+    echo "check.sh: all checks passed"
+  else
+    echo "check.sh: stopped before the last step" >&2
+  fi
+}
+trap summary EXIT
+trap 'exit 130' INT TERM
+
+# step <name> <hint on failure, or ""> <command...>: runs the command with errexit in a subshell;
+# after a failure the later steps are skipped, unless --keep-going.
+step() {
+  local name="$1" hint="$2" status=0
+  shift 2
+  names+=("$name")
+  hints+=("$hint")
+  if $failed && ! $keep_going; then
+    results+=(skipped)
+    return 0
+  fi
+  echo
+  echo "=== $name"
+  set +e
+  (
+    set -e
+    "$@"
+  )
+  status=$?
+  set -e
+  if ((status == 0)); then
+    results+=(passed)
+  else
+    results+=(failed)
+    failed=true
+  fi
 }
 
-step "migration guard"
-(cd "$root" && scripts/check-migrations.sh)
+# self_test <script>: runs a guard's self-test, printing only its failures.
+self_test() { "$root/$1" | { grep -v '^ok ' || true; }; }
 
-step "error-code guard"
-"$root/scripts/check-error-codes-test.sh" | { grep -v '^ok ' || true; }
-"$root/scripts/check-error-codes.sh"
+guard_migrations() { cd "$root" && scripts/check-migrations.sh; }
+guard_error_codes() { self_test scripts/check-error-codes-test.sh && "$root/scripts/check-error-codes.sh"; }
+guard_shell() {
+  self_test scripts/check-shell-test.sh
+  "$root/scripts/check-shell.sh"
+  self_test .claude/hooks/no-pattern-kill-test.sh
+}
+guard_doc_index() { self_test scripts/check-doc-index-test.sh && "$root/scripts/check-doc-index.sh"; }
+guard_doc_width() { self_test scripts/check-doc-width-test.sh && "$root/scripts/check-doc-width.sh"; }
+guard_screens() { self_test scripts/check-screens-test.sh && "$root/scripts/check-screens.sh"; }
 
-step "shell guard"
-"$root/scripts/check-shell-test.sh" | { grep -v '^ok ' || true; }
-"$root/scripts/check-shell.sh"
-"$root/.claude/hooks/no-pattern-kill-test.sh" | { grep -v '^ok ' || true; }
+web() { cd "$root/web" && "$@"; }
+backend() { cd "$root/backend" && "$@"; }
 
-step "doc index guard"
-"$root/scripts/check-doc-index-test.sh" | { grep -v '^ok ' || true; }
-"$root/scripts/check-doc-index.sh"
+# Other test runs with PostgreSQL containers on this Docker (by their Testcontainers session).
+warn_busy_docker() {
+  local runs
+  runs="$(docker ps --filter label=org.testcontainers.sessionId \
+    --format '{{.Image}}	{{.Label "org.testcontainers.sessionId"}}' |
+    awk -F'\t' '$1 ~ /^postgres/ { print $2 }' | sort -u | awk 'END { print NR }')"
+  if ((runs >= ${CHECK_WARN_TEST_RUNS:-2})); then
+    echo "check.sh: warning: $runs other backend test runs have PostgreSQL containers up on this" \
+      "Docker; a backend test may fail from load, not from this tree. Rerun just a failed class" \
+      "before concluding anything." >&2
+  fi
+}
 
-step "screenshot guard (real clicks)"
-"$root/scripts/check-screens-test.sh" | { grep -v '^ok ' || true; }
-"$root/scripts/check-screens.sh"
+step "migration guard" "" guard_migrations
+step "error-code guard" "" guard_error_codes
+step "shell guard" "" guard_shell
+step "doc index guard" "" guard_doc_index
+step "doc width guard" "" guard_doc_width
+step "screenshot guard (real clicks)" "" guard_screens
+step "screenshot script self-test (dates, gallery)" "" "$root/scripts/screenshot-test.sh"
+step "dev.sh new-migration gate self-test" "" self_test scripts/dev-test.sh
+step "toolchain wrapper self-test" "" self_test scripts/with-toolchain-test.sh
+step "lib-source.sh self-test" "" self_test scripts/lib-source-test.sh
 
-step "screenshot script self-test (dates, gallery)"
-"$root/scripts/screenshot-test.sh"
-
-step "dev.sh new-migration gate self-test"
-"$root/scripts/dev-test.sh" | { grep -v '^ok ' || true; }
-
-step "toolchain wrapper self-test"
-"$root/scripts/with-toolchain-test.sh" | { grep -v '^ok ' || true; }
-
-cd "$root/web"
-if [[ ! -f node_modules/.package-lock.json || package-lock.json -nt node_modules/.package-lock.json ]]; then
-  step "web: npm ci"
-  npm ci
+if [[ ! -f "$root/web/node_modules/.package-lock.json" || "$root/web/package-lock.json" -nt "$root/web/node_modules/.package-lock.json" ]]; then
+  step "web: npm ci" "" web npm ci
 fi
-step "repeat-test.sh self-test"
-"$root/scripts/repeat-test-test.sh" | { grep -v '^ok ' || true; }
-# Cheap web steps before the backend build; format writes in place (CI runs format:check).
-for script in format lint typecheck; do
-  step "web: $script"
-  npm run "$script"
-done
+step "repeat-test.sh self-test" "" self_test scripts/repeat-test-test.sh
+step "web: format:check" "format with: cd web && npm run format" web npm run format:check
+step "web: lint" "" web npm run lint
+step "web: typecheck" "" web npm run typecheck
 
-step "backend: spotlessApply build"
-(cd "$root/backend" && ./gradlew spotlessApply build)
+warn_busy_docker
+step "backend: spotlessCheck" "format with: cd backend && ../scripts/with-toolchain.sh ./gradlew spotlessApply" \
+  backend ./gradlew spotlessCheck
+step "backend: build (Error Prone, tests)" \
+  "a test that fails here but passes alone may be load from other worktrees: rerun it with --tests" \
+  backend ./gradlew build
 
-cd "$root/web"
-for script in test build; do
-  step "web: $script"
-  npm run "$script"
-done
+step "web: test" "" web npm run test
+step "web: build" "" web npm run build
 
 if $image; then
-  tag="family-app:check"
-  step "image: docker build"
-  docker build -t "$tag" "$root"
-  step "image: smoke test"
-  "$root/scripts/image-smoke-test.sh" "$tag"
+  # One tag per worktree, so two worktrees' runs don't replace each other's image.
+  tag="check-$(basename "$root" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_.\n-' '-')"
+  ref="ghcr.io/aborgatin/family_app:$tag"
+  step "image: docker build" "" docker build -t "$ref" "$root"
+  step "image: smoke test" "" "$root/scripts/image-smoke-test.sh" "$ref"
+  if $stack; then
+    step "image: deploy stack test (Compose + Caddy over HTTPS)" "" "$root/scripts/deploy-stack-test.sh" "$tag"
+  fi
 fi
 
-current=""
-echo
-echo "check.sh: all checks passed"
+finished=true
+if $failed; then exit 1; fi
