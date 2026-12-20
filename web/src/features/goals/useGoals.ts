@@ -2,8 +2,9 @@ import { useCallback } from 'react';
 import { goalListWrite } from '@/features/lists';
 import { ApiError } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
-import { byId, upsertRow, upsertRows, useSyncedRows, type RowWrite } from '@/shared/sync';
+import { upsertRow, upsertRows, useSyncedRows, type RowWrite } from '@/shared/sync';
 import { parseDecimal, type GoalNumbers } from './goalRules';
+import { inCreationOrder, trimmedOrNone } from './goalsRows';
 
 /** The Goal status (GLOSSARY), in the order the hub lists them. */
 export const GOAL_STATUSES = ['ACTIVE', 'PAUSED', 'ACHIEVED', 'DROPPED'] as const;
@@ -74,15 +75,15 @@ export interface NewGoal {
  * its copy arrives, this device's.
  */
 export function newGoalWrite(id: string, goal: NewGoal): RowWrite {
-  const why = goal.why.trim();
-  const unit = goal.numbers?.unit.trim() ?? '';
+  const why = trimmedOrNone(goal.why);
+  const unit = trimmedOrNone(goal.numbers?.unit ?? '');
   return {
     table: 'goal',
     id,
     fields: {
       year: goal.year,
       name: goal.name.trim(),
-      ...(why !== '' && { why }),
+      ...(why !== null && { why }),
       ...(goal.lifeAreaId !== null && { lifeAreaId: goal.lifeAreaId }),
       status: 'ACTIVE',
       progressKind: goal.progressKind,
@@ -90,7 +91,7 @@ export function newGoalWrite(id: string, goal: NewGoal): RowWrite {
         start: goal.numbers.start,
         target: goal.numbers.target,
         current: goal.numbers.start,
-        ...(unit !== '' && { unit }),
+        ...(unit !== null && { unit }),
       }),
       ...(goal.fromHabit !== undefined && {
         habitId: goal.fromHabit.habitId,
@@ -99,13 +100,6 @@ export function newGoalWrite(id: string, goal: NewGoal): RowWrite {
     },
     local: { createdAt: new Date().toISOString() },
   };
-}
-
-/** By creation, ties by id, so every device agrees. */
-function inOrder(goals: Goal[]): Goal[] {
-  return [...goals].sort((a, b) =>
-    a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : byId(a, b),
-  );
 }
 
 /** A new Goal's id, made on the device (S3) once when its sheet opens. */
@@ -122,7 +116,7 @@ export function newGoalId(): string {
  * (`DEPENDENT_TABLES`).
  */
 export function useGoals() {
-  const { load, save, remove: removeRow } = useSyncedRows<Goal>('goal', inOrder);
+  const { load, save, remove: removeRow } = useSyncedRows<Goal>('goal', inCreationOrder);
 
   /**
    * Creates it ACTIVE, then its Goal list (every Goal has one), both in one Outbox batch; texts
@@ -145,9 +139,9 @@ export function useGoals() {
   /** Sets its «Зачем», trimmed; blank clears it. Resolves with the text as saved. */
   const setWhy = useCallback(
     async (goal: Goal, why: string): Promise<string> => {
-      const trimmed = why.trim();
-      await save(goal.id, { why: trimmed === '' ? null : trimmed });
-      return trimmed;
+      const saved = trimmedOrNone(why);
+      await save(goal.id, { why: saved });
+      return saved ?? '';
     },
     [save],
   );

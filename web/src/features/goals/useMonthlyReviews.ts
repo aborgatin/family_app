@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { useSession } from '@/features/auth';
 import { throwIfTooLong } from '@/shared/api';
-import { byId, nameBasedId, useSyncedRows } from '@/shared/sync';
+import { useSyncedRows } from '@/shared/sync';
+import { inIdOrder, monthlyReviewId, trimmedOrNone } from './goalsRows';
 
 /** The three answers of a Monthly review, as the sync API names them. */
 export const REVIEW_ANSWERS = ['worked', 'didnt', 'focus'] as const;
@@ -21,10 +22,6 @@ export interface MonthlyReview {
 /** The longest answer, in code points (the server's limit). */
 const MAX_ANSWER_LENGTH = 2000;
 
-function inOrder(reviews: MonthlyReview[]): MonthlyReview[] {
-  return [...reviews].sort(byId);
-}
-
 /**
  * The Member's Monthly reviews and answering one: reads the local store and writes through the
  * Outbox (S4), so it works the same offline. One review per month, its id the UUID v5 of the month
@@ -32,7 +29,7 @@ function inOrder(reviews: MonthlyReview[]): MonthlyReview[] {
  * saved on its own (Last write wins per field).
  */
 export function useMonthlyReviews() {
-  const { load, save } = useSyncedRows<MonthlyReview>('monthly_review', inOrder);
+  const { load, save } = useSyncedRows<MonthlyReview>('monthly_review', inIdOrder);
   const memberId = useSession().session.member?.id;
 
   /**
@@ -42,14 +39,11 @@ export function useMonthlyReviews() {
    */
   const answer = useCallback(
     async (month: string, field: ReviewAnswer, text: string): Promise<string> => {
-      const trimmed = text.trim();
-      throwIfTooLong(field, trimmed, MAX_ANSWER_LENGTH);
+      const saved = trimmedOrNone(text);
+      throwIfTooLong(field, saved ?? '', MAX_ANSWER_LENGTH);
       if (memberId === undefined) throw new Error('No Member logged in');
-      await save(nameBasedId(memberId, month), {
-        month,
-        [field]: trimmed === '' ? null : trimmed,
-      });
-      return trimmed;
+      await save(monthlyReviewId(memberId, month), { month, [field]: saved });
+      return saved ?? '';
     },
     [memberId, save],
   );

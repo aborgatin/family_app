@@ -1,5 +1,4 @@
 import { dayOf, localDay } from '@/shared/dates';
-import { nameBasedId } from '@/shared/sync';
 
 /*
  * The Habit rules (spec #151 "Client-side rules", ticket #160), pure: the Streak, the Check-ins of
@@ -98,12 +97,4 @@ export function checkInsThisPeriod(
 export function weekOf(day: string): string[] {
   const monday = periodAround('WEEK', day).first;
   return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
-}
-
-/**
- * A Check-in's id: the UUID v5 of the day in its Habit's id, the same on every device, so a
- * Habit's day is one row however many devices check it in (sync.md).
- */
-export function checkInId(habitId: string, day: string): string {
-  return nameBasedId(habitId, day);
 }

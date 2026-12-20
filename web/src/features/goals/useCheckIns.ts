@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
-import { byId, useSyncedRows } from '@/shared/sync';
-import { checkInId } from './habitRules';
+import { useSyncedRows } from '@/shared/sync';
+import { checkInId, inIdOrder } from './goalsRows';
 import type { Habit } from './useHabits';
 
 /** A Check-in (GLOSSARY): a Habit done on one day. */
@@ -12,17 +12,13 @@ export interface CheckIn {
   day: string;
 }
 
-function inOrder(checkIns: CheckIn[]): CheckIn[] {
-  return [...checkIns].sort(byId);
-}
-
 /**
  * The Member's Check-ins and checking a Habit in: reads the local store and writes through the
  * Outbox (S4), so it works the same offline. One Check-in per Habit and day, its id from both
  * (`checkInId`): unchecking deletes it, checking in again restores the same row.
  */
 export function useCheckIns() {
-  const { load, save, remove } = useSyncedRows<CheckIn>('check_in', inOrder);
+  const { load, save, remove } = useSyncedRows<CheckIn>('check_in', inIdOrder);
 
   /** The days each Habit was checked in, by Habit id. */
   const daysByHabit = useMemo(() => {

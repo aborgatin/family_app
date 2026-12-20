@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { dayOf } from '@/shared/dates';
-import { byId, upsertRow, useSyncedRows } from '@/shared/sync';
+import { upsertRow, useSyncedRows } from '@/shared/sync';
+import { inCreationOrder } from './goalsRows';
 import type { HabitPeriod, StoppedPeriod } from './habitRules';
 
 /** A Habit (GLOSSARY): something the Member means to do N times per day, week or month. */
@@ -29,13 +30,6 @@ export interface NewHabit {
   timesPerPeriod: number;
 }
 
-/** By creation, ties by id, so every device agrees. */
-function inOrder(habits: Habit[]): Habit[] {
-  return [...habits].sort((a, b) =>
-    a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : byId(a, b),
-  );
-}
-
 /** A new Habit's id, made on the device (S3) once when its sheet opens. */
 export function newHabitId(): string {
   return crypto.randomUUID();
@@ -48,7 +42,7 @@ export function newHabitId(): string {
  * Check-ins on the server; the local ones go with its tombstone (`DEPENDENT_TABLES`).
  */
 export function useHabits() {
-  const { load, save, remove: removeRow } = useSyncedRows<Habit>('habit', inOrder);
+  const { load, save, remove: removeRow } = useSyncedRows<Habit>('habit', inCreationOrder);
 
   /** Creates it, not stopped (written out, so the local row has it too), created today; the name
    * trimmed. The server sets `createdAt`; until its copy arrives, this device's. */

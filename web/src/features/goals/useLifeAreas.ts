@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { byId, useSyncedRows } from '@/shared/sync';
 import { positionAfterMove } from '@/shared/ui';
+import { trimmedOrNone } from './goalsRows';
 
 /** A Life area (GLOSSARY): one part of the Member's life on their wheel. */
 export interface LifeArea {
@@ -39,8 +40,8 @@ export function useLifeAreas() {
   async function add(id: string, name: string, anchor: string) {
     const last = areas.at(-1);
     const position = last === undefined ? 1 : last.position + 1;
-    const trimmed = anchor.trim();
-    await save(id, { name: name.trim(), ...(trimmed !== '' && { anchor: trimmed }), position });
+    const saved = trimmedOrNone(anchor);
+    await save(id, { name: name.trim(), ...(saved !== null && { anchor: saved }), position });
   }
 
   /** Renames it, trimmed; resolves with the Life area as saved. */
@@ -56,8 +57,7 @@ export function useLifeAreas() {
   /** Sets the Anchor, trimmed; blank clears it. Resolves with the Life area as saved. */
   const anchorTo = useCallback(
     async (area: LifeArea, anchor: string): Promise<LifeArea> => {
-      const trimmed = anchor.trim();
-      const saved = trimmed === '' ? null : trimmed;
+      const saved = trimmedOrNone(anchor);
       await save(area.id, { anchor: saved });
       return { ...area, anchor: saved };
     },
