@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router';
+import { CONTROL_FOCUS } from './fieldFocus';
 
 interface CardGridProps {
   /** Already translated; shown in small capitals above the cards, and names them (a region). */
@@ -52,8 +53,7 @@ export function Card({ to, title, subtitle, leading }: CardProps) {
         className={
           'flex h-17 items-center gap-2.5 rounded-2xl bg-cell px-3 text-label no-underline ' +
           'select-none inset-ring inset-ring-swatch-edge transition-opacity duration-150 ' +
-          'hover:opacity-85 active:opacity-70 focus-visible:outline-2 ' +
-          'focus-visible:outline-offset-2 focus-visible:outline-accent'
+          `hover:opacity-85 active:opacity-70 ${CONTROL_FOCUS}`
         }
       >
         {leading}

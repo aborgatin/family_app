@@ -13,6 +13,10 @@ interface SheetProps {
   onDone: () => void;
   /** While saving: «Готово» is disabled. */
   busy?: boolean;
+  /** Already translated, in place of «Готово» for a sheet that sends («Отправить»). */
+  doneLabel?: string;
+  /** «Готово» stays disabled, and Enter does nothing, until what it needs is filled in. */
+  doneDisabled?: boolean;
   /** The sheet's `GroupedSection`s. */
   children: ReactNode;
 }
@@ -24,12 +28,21 @@ interface SheetProps {
  * centred dialog. Esc cancels; a tap outside does nothing (it would lose what was typed). Focus
  * starts in the first field and goes back to the trigger.
  */
-export function Sheet({ open, onOpenChange, title, onDone, busy = false, children }: SheetProps) {
+export function Sheet({
+  open,
+  onOpenChange,
+  title,
+  onDone,
+  busy = false,
+  doneLabel,
+  doneDisabled = false,
+  children,
+}: SheetProps) {
   const { t } = useTranslation();
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!busy) onDone();
+    if (!busy && !doneDisabled) onDone();
   }
 
   return (
@@ -67,10 +80,10 @@ export function Sheet({ open, onOpenChange, title, onDone, busy = false, childre
               <Dialog.Title className="truncate text-body font-semibold">{title}</Dialog.Title>
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || doneDisabled}
                 className={`${controlClasses('plain')} justify-self-end font-semibold`}
               >
-                {t('ui.done')}
+                {doneLabel ?? t('ui.done')}
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-safe-8 sm:pb-6">

@@ -41,6 +41,7 @@ describe('Settings', () => {
       'Уведомления',
       'Ассистенты',
       'Цели и сферы',
+      'Идеи',
       'Оформление',
     ]);
     expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();

@@ -26,6 +26,9 @@ const TEXT_PAIRS: [text: string, background: string][] = [
   ['destructive', 'background'],
   ['destructive', 'cell'],
   ['on-accent', 'destructive-fill'],
+  ['on-attention', 'attention-fill'],
+  ['label', 'attention-tint'],
+  ['secondary-label', 'attention-tint'],
 ];
 
 /** `--color-<name>: #rrggbb;` declarations inside the block that starts at `opener`. */

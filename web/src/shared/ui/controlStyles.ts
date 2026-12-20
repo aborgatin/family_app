@@ -1,3 +1,5 @@
+import { CONTROL_FOCUS } from './fieldFocus';
+
 /**
  * Class lists shared by Button and Link, so a link styled as a button and a button look the same.
  * Touch (`pointer-coarse`) gets 44px targets; a fine pointer gets tighter ones. Tailwind applies
@@ -5,8 +7,7 @@
  */
 const BASE =
   'inline-flex items-center justify-center gap-1 select-none cursor-pointer no-underline ' +
-  'rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-  'focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 ' +
+  `rounded-lg ${CONTROL_FOCUS} disabled:cursor-default disabled:opacity-40 ` +
   'transition-opacity duration-150';
 
 const TEXT_TARGET =

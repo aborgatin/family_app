@@ -16,7 +16,7 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `mcp`, `command`, `webapp`), their public API and internals
+  `goals`, `ideas`, `mcp`, `command`, `webapp`), their public API and internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -126,9 +126,10 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children` (with `ChildOverview`), `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
 | `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
-| `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
+| `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
 | `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196), `TextLimit` (`fits`: a text's length in code points, which `notifications.idea` cuts a push's text by; `idea.too_long` inside) | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
@@ -138,18 +139,19 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
-`notifications → error`, `medical → sync`, `medical → family` (`Children`, `ChildDeleted`,
-`Members`, `FamilyLock`), `medical → error`, `goals → sync`, `goals → family` (`Members`,
-`FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and publishes
-`GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements `UnratedMonths`,
-owned by `notifications`, for the month Reminder, #163), never `lists → goals` or `notifications →
-goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`, `Children`,
-`PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`),
-`mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through
-`Operation.memberId()`, and `family` for the `FirstMemberRegistered` and `ChildDeleted` events, for
-`Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the
-spec also allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database
-objects from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+`notifications → ideas` (its three events, `TextLimit`), `notifications → error`, `medical → sync`,
+`medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas
+→ sync`, `ideas → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals →
+error`, `goals → lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by
+`lists`, #158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`,
+for the month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest`
+checks both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp →
+lists` (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → error`, and nothing → `mcp`
+(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
+`FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child lists, #90) and for
+`Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock` when a
+ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync` only reads
+`version_seq` for the push answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
 on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
@@ -566,7 +568,8 @@ Item history is in the same package: `ItemHistoryEntity` (`list_id`, `normalized
 
 Push messages (spec #104). Ticket #107 built the module's base: the Notifications switch's effect,
 push subscriptions and the push gateway. #109 added Batches and the scheduler step, #110 Reminders,
-#111 Mute, #121 Announcements (spec #120), #136 the dose Notification (spec #128).
+#111 Mute, #121 Announcements (spec #120), #136 the dose Notification (spec #128), #196 Idea
+Notifications (spec #189).
 
 - **`Pushes.sendTo(memberId, payload, ttl, urgency)`** (public) is the one way out: if the
   Member's Notifications switch is on (`family.Members.notificationsEnabled`), it sends the payload
@@ -736,6 +739,30 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   (`PushPayloads.childIllnessUrl`, `/children/:id/medical/illnesses/:illnessId`); never the Medicine
   or the amount. A dose logged offline notifies when its push reaches the server. Tested by
   `notifications.DoseNotificationTest`.
+- **Idea Notifications** (spec #189 "Notifications", ticket #196;
+  `notifications.idea.IdeaNotifications`): `ideas` publishes three events inside the push operation.
+  `IdeaProposed(ideaId, ideaTitle, byMemberId, via)` when an Idea is created (not for an edit);
+  `IdeaCommented(ideaId, ideaTitle, ideaAuthorId, participants, text, asksAuthor, declines,
+  byMemberId, via)` for each new comment, `participants` the author and every Member who has
+  commented, the writer included, each once; `IdeaStatusChanged(ideaId, ideaTitle, ideaAuthorId,
+  status, byMemberId, via)` when a push moves an Idea to another status (not the same one again, and
+  never for the `declined` a declining comment sets: its `IdeaCommented` tells that). `via` is the
+  operation's Assistant, `null` from a device; Assistants writing Ideas arrive with #197. Each is
+  handled as the dose Notification is: a `@TransactionalEventListener` after the commit reads the
+  actor (`family.Members.byId`; gone, nothing is sent) and hands the sends to the class's own
+  single-thread executor (`idea-push`), in the order the changes were made. Sent at once, never
+  batched, Mute does not apply, never to the actor; `Pushes.sendTo` leaves out those whose switch is
+  off. Recipients: a new Idea, `family.Members.developers()` (the Developer switch on); a comment,
+  every participant, where the Idea's author gets `question` for a Question to the author and
+  `decline` for a declining comment (one push, the reason as its text) instead of `comment`; a
+  status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per recipient and
+  event. The payload is the `idea` of the contract in `web/src/serviceWorker/pushPayload.ts`:
+  `event` (`new`, `comment`, `question`, `decline`, `status`), `actorName`,
+  `actorGrammaticalGender`, `ideaTitle`, `text` (the comment, cut by the server at 120 code points
+  with «…», `IdeaNotifications.cut`, measured by `ideas.TextLimit.fits`: a 4000-character comment
+  would not fit a push's 4 KB; left out for `new` and `status`), `status` (the wire name, for
+  `status` only), `via` (left out when `null`), `url` (`PushPayloads.ideaUrl`, `/ideas/:id`). Tested
+  by `notifications.IdeaNotificationsTest` (three Members, who gets each push and who does not).
 
 ### `medical`
 
@@ -1015,6 +1042,55 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   the module adds its case to `tables()`), plus the Goal list's `list` and `item` cases (their
   Member field `ownerId` / `creatorId`, the rejection `list.not_found`).
 
+### `ideas`
+
+Ideas «Идеи» (spec #189, ADR-0013): Members' suggestions for the app, written only by the push and
+read only by the pull, no REST endpoints.
+
+- `idea` (`IdeaService`, #191): every Member pulls every Idea, a deleted Member's included (its
+  `authorId` still names them). An upsert of an unknown id creates it: `authorId` must be the
+  pushing Member (else `idea.not_author`), `status` absent or `new` (else `idea.not_new`),
+  `title` trimmed and non-blank (`idea.title_blank`), at most 120 code points, `details` trimmed
+  (blank is none), at most 4000 (`idea.too_long`); the server sets `createdAt` and
+  `lastActivityAt` from the `Clock`. An upsert of a known id carrying `authorId` (only a create
+  does) whose `authorId` is the pusher and the stored author, and whose `title` and `details`
+  (trimmed, absent is none) are the stored ones, is the create sent again after its answer was lost
+  (S3): `APPLIED`, nothing changed, whatever the status has moved to since. Otherwise, an upsert of
+  a known one carrying `title` or `details`
+  changes them only when the pusher is the author (`idea.not_author`) and the stored status is
+  `new` (`idea.not_new`), with the same checks. One carrying `status` (#194) moves the Idea, any
+  Member, back too: `new`, `discussing`, `in_progress` or `done`; `declined` is
+  `idea.decline_needs_reason` (only a declining comment sets it, #192), other text
+  `validation.failed` (`value.invalid`). Title and details are checked against the stored
+  status, before the move. A move to another status sets `lastActivityAt` from the `Clock`; the
+  same status again changes nothing. Anything else an upsert carries is ignored. A delete follows
+  the author and `new` rules; delete wins. Pull: `authorId`, `title`, `details`, `status`,
+  `createdAt`, `lastActivityAt`.
+- `idea_comment` (`IdeaCommentService`, #192): an Idea's Discussion, every Member pulls every
+  comment. An upsert of an unknown id writes it: `ideaId` required and an Idea that exists
+  (`validation.failed`, `value.invalid` otherwise; one of a deleted Idea is `IGNORED`), `text`
+  trimmed, non-blank (`required`), at most 4000 code points (`idea.too_long`), `asksAuthor` and
+  `declines` booleans (absent is false); the writer is the pushing Member (`authorId` in the
+  fields is ignored) and `createdAt` the `Clock`'s. `asksAuthor` from the Idea's author is
+  `idea.question_from_author`. Append-only: an upsert of a known id changes nothing (`APPLIED`), a
+  delete is `sync.read_only`. Applying it, after saving the comment, the server sets the Idea's
+  `lastActivityAt` and, when it `declines`, its status to `declined` (a move, any status), so the
+  comment's Version is below the status's. Deleting an Idea (`IdeaService`) soft-deletes its
+  comments first (`deleteCommentsOf`). Pull: `ideaId`, `authorId`, `text`, `asksAuthor`,
+  `declines`, `createdAt`. Tested by `ideas.IdeaCommentsSyncTest`.
+- `IdeaStatus`: the status as an enum, stored and sent as its lowercase wire name
+  (`IdeaStatus.Column`, a JPA converter).
+- Tested by `ideas.IdeasSyncTest` (two Members, with a `TestClock`).
+- The Developer switch (#195) is `member.developer` in `family`, not here: the Member's own
+  profile field, off by default, changed by `PATCH /api/members/me` `{developer}` and returned in
+  the session's `member`, like `notificationsEnabled`; no endpoint changes another Member's.
+  Tested by `family.DeveloperSwitchTest`. `family.Members.developers()` lists the Members with it
+  on, for the new-Idea push.
+- Events (#196, the module's public API): `IdeaProposed` (`IdeaService`, a create),
+  `IdeaStatusChanged` (`IdeaService`, a move to another status) and `IdeaCommented`
+  (`IdeaCommentService`, a new comment, with the Discussion's participants), published inside the
+  push operation after the write; `notifications.idea` sends the pushes (see `notifications`).
+
 ### `mcp`
 
 The OAuth server for Assistants, the MCP server on `/mcp` and the Assistant actions log:
@@ -1074,7 +1150,7 @@ there):
 | `GET/POST /api/invites`, `DELETE /api/invites/{id}`            | list active / create (response has `url`) / revoke                                 |
 | `GET /api/invites/by-token/{token}` (public)                   | `{expiresAt}` or the Invite's state error                                          |
 | `POST /api/invites/by-token/{token}/accept` (public)           | `201 Member`, logs in                                                              |
-| `GET /api/members`, `PATCH /api/members/me`                    | list (by display name, then email) / change own `displayName`, `grammaticalGender`, `notificationsEnabled` |
+| `GET /api/members`, `PATCH /api/members/me`                    | list (by display name, then email) / change own `displayName`, `grammaticalGender`, `notificationsEnabled`, `developer` (the Developer switch, #195) |
 | `GET /api/push/vapid-public-key`                               | `{publicKey}`: the key the browser subscribes with                                 |
 | `POST /api/push/subscriptions`                                 | `204`; body `{endpoint, keys: {p256dh, auth}}`: this device, this Member and session |
 | `DELETE /api/push/subscriptions`                               | `204`; body `{endpoint}`: the caller's own; unknown is a no-op                     |
@@ -1179,12 +1255,16 @@ November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with
 one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone) being
 `value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period other
 than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day
-after tomorrow, today ±1 day in the installation's time zone). An operation on a deleted Child,
-Child field, List, Item or Category, and creating an Item or Category in a deleted List, is
-`ignored`, not `409 child.deleted` / `child_field.deleted` any more. For Child field values:
-`child.not_found` (`params.childId`) and `child_field.not_found` (`params.childFieldId`) for an
-entry naming a Child or Child field that never existed; one naming a deleted Child or Child field is
-`ignored`.
+after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author` (403:
+an Idea created for another Member, or changed or deleted by someone other than its author),
+`idea.not_new` (409: an Idea created in another status, or changed or deleted once it is no longer
+`new`), `idea.title_blank` (400), `idea.too_long` (400: a title over 120 or details over 4000
+characters) and `idea.decline_needs_reason` (400: `declined` pushed as a status, #194). An operation
+on a deleted Child, Child field, List, Item or Category, and creating an Item or Category in a
+deleted List, is `ignored`, not `409 child.deleted` / `child_field.deleted` any more. For Child
+field values: `child.not_found` (`params.childId`) and `child_field.not_found`
+(`params.childFieldId`) for an entry naming a Child or Child field that never existed; one naming a
+deleted Child or Child field is `ignored`.
 
 Rows marked "added" are not in spec #5's error catalogue. They cover failures Spring raises before
 or outside an endpoint's own checks (a body that isn't JSON, an unknown path, a wrong method, an
@@ -1341,6 +1421,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V36__pending_batch_via.sql`    | `pending_batch.via` (nullable text): the Assistant a pending Batch came through (#175) |
 | `V37__assistant_import.sql`     | `assistant_import_record` (`record_id` key, `member_id` → `member` cascading, `assistant`, `import_id`, `record_table`, `kind`, `created_at`; index on `(member_id, assistant, import_id)`): the records of each Assistant import, for the log's counts and its undo (#179, #180) |
 | `V38__assistant_upload.sql`     | `assistant_upload` (`token_hash` key: the SHA-256 of the upload URL's token; `member_id` → `member` cascading, `assistant`, `import_id`, `child_id`, `file_name`, `mime_type`, `declared_size`, `expires_at`, `used_at`, `document_id`; index on `expires_at`): an Assistant's one-time upload URLs (#180); `assistant_import_record.version` (bigint): a record's Version as its import left it, so `undo_import` keeps one changed since (#180) |
+| `V39__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
+| `V40__idea_comment.sql`         | `idea_comment` (syncable; `idea_id` → `idea`, `author_id` → `member`; `text`, `asks_author`, `declines`, `created_at`): an Idea's Discussion, append-only (#192) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

@@ -2,6 +2,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { createContext, useContext, useLayoutEffect, useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServerReachable } from '@/shared/api';
+import { CONTROL_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
 
 /**
@@ -57,7 +58,7 @@ export function OfflineIndicator() {
         className={
           'inline-flex cursor-pointer items-center justify-center rounded-lg px-2 ' +
           'text-secondary-label hover:opacity-70 active:opacity-50 ' +
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+          `${CONTROL_FOCUS} ` +
           'pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-fine:min-h-7 pointer-fine:min-w-7'
         }
       >

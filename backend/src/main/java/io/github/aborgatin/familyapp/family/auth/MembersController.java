@@ -38,8 +38,8 @@ class MembersController {
   }
 
   /**
-   * Changes only the fields sent: {@code {displayName?, grammaticalGender?,
-   * notificationsEnabled?}}.
+   * Changes only the fields sent: {@code {displayName?, grammaticalGender?, notificationsEnabled?,
+   * developer?}}.
    */
   @PatchMapping("/me")
   MemberResponse updateProfile(

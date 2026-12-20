@@ -14,6 +14,8 @@ export interface Member {
   grammaticalGender: GrammaticalGender;
   /** The Notifications switch: whether this Member gets push messages at all (spec #104). */
   notificationsEnabled: boolean;
+  /** The Developer switch: whether this Member hears of every new Idea (spec #189). */
+  developer: boolean;
   version: number;
   updatedAt: string;
 }

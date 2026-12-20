@@ -6,6 +6,11 @@ import { Spinner } from './Spinner';
 interface InputRowProps {
   /** Already translated; shown inline at the left of the row. */
   label: string;
+  /**
+   * The label names the field for assistive technology only and the field takes the whole row:
+   * for a group whose header already says what the field is («Коротко» on «Новая идея»).
+   */
+  labelHidden?: boolean;
   /** Names the row for the group footer's messages (`SectionMessage.row`). */
   name: string;
   value: string;
@@ -33,6 +38,7 @@ interface InputRowProps {
  */
 export function InputRow({
   label,
+  labelHidden = false,
   name,
   value,
   onChange,
@@ -59,7 +65,12 @@ export function InputRow({
 
   return (
     <div className={ROW_CLASSES}>
-      <label htmlFor={id} className={`py-2.5 wrap-break-word ${invalid ? 'text-destructive' : ''}`}>
+      <label
+        htmlFor={id}
+        className={
+          labelHidden ? 'sr-only' : `py-2.5 wrap-break-word ${invalid ? 'text-destructive' : ''}`
+        }
+      >
         {label}
       </label>
       <input
@@ -77,7 +88,7 @@ export function InputRow({
         onKeyDown={onKeyDown}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        className={FIELD}
+        className={labelHidden ? `${FIELD} col-span-full` : FIELD}
       />
       {busy && (
         <span className="absolute top-1/2 right-4 -translate-y-1/2">

@@ -153,8 +153,21 @@ public final class FieldErrors {
 
   public void throwIfAny() {
     if (!errors.isEmpty()) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "validation.failed", Map.of("errors", List.copyOf(errors)));
+      throw exception();
     }
+  }
+
+  /**
+   * The {@code validation.failed} of one field's failure, to throw where a value turns out wrong
+   * outside a request's checks: {@code repository.findById(id).orElseThrow(() ->
+   * FieldErrors.of("ideaId", VALUE_INVALID))}.
+   */
+  public static ApiException of(String field, String code) {
+    return new FieldErrors().add(field, code).exception();
+  }
+
+  private ApiException exception() {
+    return new ApiException(
+        HttpStatus.BAD_REQUEST, "validation.failed", Map.of("errors", List.copyOf(errors)));
   }
 }

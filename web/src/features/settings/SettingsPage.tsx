@@ -4,6 +4,7 @@ import { LogoutSection } from '@/features/auth';
 import { ChildFieldsSettings } from '@/features/child-fields';
 import { ChildrenSettings } from '@/features/children';
 import { GoalsSection } from '@/features/goals';
+import { IdeasSection } from '@/features/ideas';
 import { MedicinesSettings } from '@/features/medical';
 import { MembersSettings } from '@/features/members';
 import { NotificationsSection } from '@/features/notifications';
@@ -31,6 +32,7 @@ export function SettingsPage({ homePath }: SettingsPageProps) {
         <NotificationsSection />
         <AssistantsSection />
         <GoalsSection />
+        <IdeasSection />
         <AppearanceSection />
         <LogoutSection />
       </Sections>

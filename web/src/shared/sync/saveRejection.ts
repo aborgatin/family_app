@@ -87,6 +87,18 @@ const REJECTION_KEYS = {
   // A dose or Temperature into a Condition: never offered (they go to Illnesses only), but its own
   // reason, like `list.hide_done_not_todo`.
   'illness.condition_takes_notes_only': 'sync.rejected.conditionTakesNotesOnly',
+  // The Idea screen offers fixing and deleting only to the author while the Idea is «Новая», and
+  // the sheet sends only a non-blank title within the limits: these come from another device's
+  // change meanwhile (the status moved on) or from an older app.
+  'idea.not_author': 'sync.rejected.ideaNotAuthor',
+  'idea.not_new': 'sync.rejected.ideaNotNew',
+  'idea.title_blank': 'sync.rejected.ideaTitleBlank',
+  'idea.too_long': 'sync.rejected.ideaTooLong',
+  // The status steps never offer «Не будем» (declining goes through a reason, #192): from an older
+  // app or another client.
+  'idea.decline_needs_reason': 'sync.rejected.ideaDeclineNeedsReason',
+  // The Composer offers «Вопрос к автору» only to other Members: from another client.
+  'idea.question_from_author': 'sync.rejected.ideaQuestionFromAuthor',
 } as const satisfies Readonly<Record<string, ErrorMessage['key']>>;
 
 export function rejectionMessage(code: string): ErrorMessage {

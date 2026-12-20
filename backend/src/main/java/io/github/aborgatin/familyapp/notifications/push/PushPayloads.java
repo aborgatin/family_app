@@ -44,6 +44,11 @@ public class PushPayloads {
     return "/goals/reviews/" + month;
   }
 
+  /** An Idea's screen: {@code /ideas/:id}. */
+  public static String ideaUrl(UUID ideaId) {
+    return "/ideas/" + ideaId;
+  }
+
   /** An Illness on a Child's Medical card: {@code /children/:id/medical/illnesses/:illnessId}. */
   public static String childIllnessUrl(UUID childId, UUID illnessId) {
     return "/children/" + childId + "/medical/illnesses/" + illnessId;

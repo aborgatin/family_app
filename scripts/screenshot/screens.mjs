@@ -374,6 +374,86 @@ const showInvites = async (page) => {
   await page.evaluate(() => window.scrollBy(0, 200));
 };
 
+/** The «+» of «Идеи», named «Предложить идею». */
+const SUGGEST = 'role=banner >> role=button[name="Предложить идею"]';
+/** Steps on /ideas that suggest an Idea through «Новая идея», back on the list. */
+const suggestIdea = (title, details) => [
+  { click: SUGGEST },
+  { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: title },
+  ...(details ? [{ fill: 'role=dialog >> role=textbox[name="Подробнее"]', value: details }] : []),
+  { click: 'role=dialog >> role=button[name="Отправить"]' },
+  { waitFor: `role=region[name="Идеи"] >> role=link[name=/^${title}/]` },
+];
+/** Steps on /ideas that suggest two Ideas, the second the newest. */
+const twoIdeas = [
+  ...suggestIdea("Напоминать, когда заканчивается лекарство"),
+  ...suggestIdea(
+    "Подарки ко дням рождения детей",
+    "Хочу видеть, у кого из детей скоро день рождения, и сразу список идей подарков, чтобы не придумывать в последний день.",
+  ),
+];
+/**
+ * An Idea of Борис's, which no screen of Анна's can make: written by SQL, made yesterday, then the
+ * list reloaded.
+ */
+const borisIdea = async (page, { sql }) => {
+  await sql(`INSERT INTO idea (id, author_id, title, details, status, created_at, last_activity_at)
+    SELECT gen_random_uuid(), id, 'Тёмная тема по расписанию', 'Вечером экран слепит, днём тёмная не нужна.',
+      'new', now() - interval '1 day', now() - interval '1 day'
+    FROM member WHERE email = 'boris@example.com';`);
+  await page.reload();
+  await page.waitForSelector('role=link[name=/^Тёмная тема/]');
+};
+
+/**
+ * Moves the Idea with this title to `status` by SQL (the other Member's doing, or «Не будем» without
+ * a reason), as its latest activity, then reloads the screen.
+ */
+const ideaStatus = (title, status) => async (page, { sql }) => {
+  await sql(`UPDATE idea SET status = '${status}', last_activity_at = now() WHERE title = '${title}';`);
+  await page.reload();
+  await page.waitForSelector("role=main");
+};
+/** Steps on /ideas: an Idea of each status but «Новая», and one «Новая». */
+const ideaOfEachStatus = [
+  { waitFor: "text=Идей пока нет" },
+  borisIdea,
+  ...twoIdeas,
+  ...suggestIdea("Виджет погоды"),
+  ...suggestIdea("Общий чат"),
+  ideaStatus("Тёмная тема по расписанию", "in_progress"),
+  ideaStatus("Подарки ко дням рождения детей", "discussing"),
+  ideaStatus("Виджет погоды", "done"),
+  ideaStatus("Общий чат", "declined"),
+];
+/**
+ * A comment of the Member with this email on the Idea with this title, by SQL (the other Member's,
+ * which no screen of Анна's can write), `minutesAgo` minutes ago, then the screen reloaded.
+ */
+const ideaComment =
+  (title, email, text, { asksAuthor = false, minutesAgo = 30 } = {}) =>
+  async (page, { sql }) => {
+    await sql(`INSERT INTO idea_comment
+        (id, idea_id, author_id, text, asks_author, declines, created_at)
+      SELECT gen_random_uuid(), idea.id, member.id, '${text}', ${asksAuthor}, FALSE,
+        now() - interval '${minutesAgo} minutes'
+      FROM idea, member WHERE idea.title = '${title}' AND member.email = '${email}';`);
+    await page.reload();
+    await page.waitForSelector("role=main");
+  };
+/** Steps on an Idea's screen that send a comment, a Question to the author when `ask`. */
+const writeComment = (text, ask = false) => [
+  ...(ask ? [{ click: 'role=button[name="Вопрос к автору"]' }] : []),
+  { fill: 'role=textbox[name="Комментарий"]', value: text },
+  { click: 'role=button[name="Отправить"]' },
+  { waitFor: `role=region[name="Обсуждение"] >> text=${text}` },
+];
+/** Steps on /ideas that open the Idea with this title, at its status steps. */
+const openIdea = (title) => [
+  { click: `role=link[name=/^${title}/]` },
+  { waitFor: 'role=group[name="Статус"]' },
+];
+
 export default {
   routes: [
     // Auth
@@ -2082,7 +2162,7 @@ export default {
 
     // Settings
     { name: "settings", path: "/settings" },
-    // «Цели и сферы» (#154): off, between «Ассистенты» and «Оформление».
+    // «Цели и сферы» (#154): off, between «Ассистенты» and «Идеи».
     {
       name: "settings-goals",
       path: "/settings",
@@ -2288,6 +2368,53 @@ export default {
         { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
         { waitFor: "text=Нужен интернет, чтобы включить" },
         toSection("Цели и сферы", 120),
+        { wait: 400 },
+      ],
+    },
+    // «Идеи» (#195): «Предложить идею» and the Developer switch «Разработчик», off, after «Цели и
+    // сферы».
+    {
+      name: "settings-ideas",
+      path: "/settings",
+      fullPage: false,
+      steps: [toSection("Идеи", 120)],
+    },
+    {
+      name: "settings-ideas-on",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        { click: `${section("Идеи")} >> text=Разработчик` },
+        { waitFor: 'role=switch[name="Разработчик"][checked=true]' },
+        toSection("Идеи", 120),
+      ],
+    },
+    {
+      // Offline the switch stays off and says why.
+      name: "settings-ideas-offline",
+      path: "/settings",
+      offline: "afterLoad",
+      fullPage: false,
+      steps: [
+        { click: `${section("Идеи")} >> text=Разработчик` },
+        { waitFor: `${section("Идеи")} >> text=Нужен интернет, чтобы включить` },
+        toSection("Идеи", 120),
+        { wait: 400 },
+      ],
+    },
+    {
+      // An Idea sent from Settings: Settings stays, the footer says where it went.
+      name: "settings-ideas-sent",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        { click: `${section("Идеи")} >> role=button[name="Предложить идею"]` },
+        { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: "Тёмная тема по расписанию" },
+        { click: 'role=dialog >> role=button[name="Отправить"]' },
+        { waitFor: "text=Идея отправлена — она в разделе «Идеи»" },
+        toSection("Идеи", 120),
         { wait: 400 },
       ],
     },
@@ -3232,6 +3359,234 @@ export default {
         { click: 'role=button[name="Удалить ребёнка"]' },
         { waitFor: "role=dialog" },
         { wait: 400 },
+      ],
+    },
+    // «Идеи» on Home, after «Цели и сферы» (#191).
+    {
+      name: "home-ideas",
+      group: "Ideas",
+      path: "/",
+      steps: [{ waitFor: 'role=link[name="Идеи"]' }],
+    },
+    // No Ideas yet: the invitation and «Предложить идею» (#191).
+    {
+      name: "ideas-empty",
+      group: "Ideas",
+      path: "/ideas",
+      steps: [{ waitFor: "text=Идей пока нет. Что хочется улучшить в приложении?" }],
+    },
+    // Two of Анна's Ideas and one of Борис's, newest first, the footer and «Предложить идею» (#191).
+    {
+      name: "ideas-list",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [{ waitFor: "text=Идей пока нет" }, borisIdea, ...twoIdeas],
+    },
+    // «+»: the «Новая идея» sheet, «Коротко» and «Подробнее» filled in (#191).
+    {
+      name: "ideas-new",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      steps: [
+        { click: SUGGEST },
+        { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: "Тёмная тема по расписанию" },
+        { fill: 'role=dialog >> role=textbox[name="Подробнее"]', value: "Вечером экран слепит." },
+        { wait: 300 },
+      ],
+    },
+    // The author's own Idea while «Новая»: «Коротко» and «Подробнее» to fix, «Удалить идею» (#191).
+    {
+      name: "idea-author",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...twoIdeas,
+        { click: 'role=link[name=/^Подарки ко дням рождения/]' },
+        { waitFor: 'role=button[name="Удалить идею"]' },
+      ],
+    },
+    // «В работе · 2»: one being discussed (Badge «Обсуждаем»), one being built (#194).
+    {
+      name: "ideas-active",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [...ideaOfEachStatus, { click: "text=В работе · 2" }, { wait: 300 }],
+    },
+    // «Закрытые»: one done, one declined (Badge «Не будем») (#194).
+    {
+      name: "ideas-closed",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [...ideaOfEachStatus, { click: "text=Закрытые" }, { wait: 300 }],
+    },
+    // An empty segment: «В работе ничего нет» (#194).
+    {
+      name: "ideas-segment-empty",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...suggestIdea("Виджет погоды"),
+        { click: "text=В работе · 0" },
+        { waitFor: "text=В работе ничего нет" },
+      ],
+    },
+    // An Idea in each status but «Новая» (idea-author): the steps, «Не будем» in place of «Готово»
+    // when declined (#194).
+    ...[
+      ["idea-discussing", "В работе · 2", "Подарки ко дням рождения детей"],
+      ["idea-in-progress", "В работе · 2", "Тёмная тема по расписанию"],
+      ["idea-done", "Закрытые", "Виджет погоды"],
+      ["idea-declined", "Закрытые", "Общий чат"],
+    ].map(([name, segment, title]) => ({
+      name,
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [...ideaOfEachStatus, { click: `text=${segment}` }, ...openIdea(title)],
+    })),
+    // A tap on «В работе»: «Перевести в «В работе»?» (#194).
+    {
+      name: "idea-status-confirm",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...suggestIdea("Виджет погоды"),
+        ...openIdea("Виджет погоды"),
+        { click: 'role=group[name="Статус"] >> role=button[name="В работе"]' },
+        { waitFor: 'role=dialog[name="Перевести в «В работе»?"]' },
+        { wait: 300 },
+      ],
+    },
+    // A tap on «Готово»: «Перевести в «Готово»?» with the red «Не будем» under «Перевести» (#192).
+    {
+      name: "idea-done-confirm",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...suggestIdea("Общий чат"),
+        ...openIdea("Общий чат"),
+        { click: 'role=group[name="Статус"] >> role=button[name="Готово"]' },
+        { waitFor: 'role=dialog[name="Перевести в «Готово»?"]' },
+        { wait: 300 },
+      ],
+    },
+    // Борис's Idea, as Анна sees it: Борис's comment, Анна's reply and her Question to the author
+    // awaiting his answer (tinted, «Ждёт ответа»), the chip «Вопрос к автору» (#192).
+    {
+      name: "idea-discussion",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        borisIdea,
+        ideaComment(
+          "Тёмная тема по расписанию",
+          "boris@example.com",
+          "Хочу, чтобы тёмная включалась сама после заката.",
+        ),
+        { click: 'role=link[name=/^Тёмная тема/]' },
+        { waitFor: 'role=region[name="Обсуждение"]' },
+        ...writeComment("Хорошая мысль, и в Настройках тоже."),
+        ...writeComment("По закату или по часам, например с 21:00?", true),
+      ],
+    },
+    // Анна's own Idea, Борис's question awaiting her answer: no chip for the author (#192).
+    {
+      name: "idea-awaiting",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...twoIdeas,
+        ideaStatus("Подарки ко дням рождения детей", "discussing"),
+        ideaComment("Подарки ко дням рождения детей", "boris@example.com", "За сколько напоминать: за неделю или за месяц?", { asksAuthor: true }),
+        { click: "text=В работе · 1" },
+        ...openIdea("Подарки ко дням рождения детей"),
+        { waitFor: "text=Ждёт ответа" },
+      ],
+    },
+    // «Готово» → «Не будем»: the sheet «Почему не будем?», the reason typed (#192).
+    {
+      name: "idea-decline-sheet",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...suggestIdea("Общий чат"),
+        ...openIdea("Общий чат"),
+        { click: 'role=group[name="Статус"] >> role=button[name="Готово"]' },
+        { click: 'role=dialog[name="Перевести в «Готово»?"] >> role=button[name="Не будем"]' },
+        { fill: 'role=dialog[name="Почему не будем?"] >> role=textbox[name="Причина"]', value: "Для переписки уже есть мессенджеры." },
+        { wait: 300 },
+      ],
+    },
+    // Declined with a reason: «Не будем» in place of «Готово», the reason as a comment (#192).
+    {
+      name: "idea-declined-reason",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...suggestIdea("Общий чат"),
+        ...openIdea("Общий чат"),
+        { click: 'role=group[name="Статус"] >> role=button[name="Готово"]' },
+        { click: 'role=dialog[name="Перевести в «Готово»?"] >> role=button[name="Не будем"]' },
+        { fill: 'role=dialog[name="Почему не будем?"] >> role=textbox[name="Причина"]', value: "Для переписки уже есть мессенджеры." },
+        { click: 'role=dialog[name="Почему не будем?"] >> role=button[name="Готово"]' },
+        { waitFor: 'role=group[name="Статус"] >> role=button[name="Не будем"]' },
+      ],
+    },
+    // The list: comment counts (one, two, five) and «Ждёт ответа» (#192).
+    {
+      name: "ideas-comments",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        borisIdea,
+        ...twoIdeas,
+        ideaComment("Тёмная тема по расписанию", "boris@example.com", "Можно по часам.", { minutesAgo: 50 }),
+        ...[1, 2].map((n) =>
+          ideaComment("Напоминать, когда заканчивается лекарство", "boris@example.com", `Мысль ${n}`, { minutesAgo: 40 - n }),
+        ),
+        ...[1, 2, 3, 4].map((n) =>
+          ideaComment("Подарки ко дням рождения детей", "anna@example.com", `Заметка ${n}`, { minutesAgo: 30 - n }),
+        ),
+        ideaComment("Подарки ко дням рождения детей", "boris@example.com", "За сколько напоминать?", { asksAuthor: true, minutesAgo: 1 }),
+        { waitFor: "text=Ждёт ответа" },
+      ],
+    },
+    // Борис's Idea, as Анна sees it: text only (#191).
+    {
+      name: "idea-other",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        borisIdea,
+        { click: 'role=link[name=/^Тёмная тема/]' },
+        { waitFor: 'role=heading[level=1][name="Тёмная тема по расписанию"]' },
       ],
     },
     {

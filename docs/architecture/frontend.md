@@ -26,7 +26,7 @@ step with the headings).
 - [Look and theme](#look-and-theme): Tailwind tokens, light and dark theme, where the UI kit is
   specified
 - [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and
-  this device's push subscription, «Цели и сферы», theme, Child fields, Medicines
+  this device's push subscription, «Цели и сферы», «Идеи», theme, Child fields, Medicines
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child
   page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness
@@ -34,6 +34,9 @@ step with the headings).
   «Лекарства» in Settings
 - [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and
   its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
+- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas` and its segments, the sheet «Новая идея»,
+  an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and declining, Settings
+  «Идеи» and the Developer switch
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
@@ -118,6 +121,8 @@ web/src/
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
                         habitTexts, useGoalCounts() (what each Goal's progress is counted from)
+    ideas/              IdeasRow (Home), IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
+                        (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), ideaTexts («Анна · вчера»), ideasPaths
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
@@ -204,6 +209,8 @@ frame around every screen and the place a sidebar goes later.
 | `/goals/reviews`         | `ReviewsArchivePage` «Итоги» (to Home while the switch is off) | logged in |
 | `/goals/reviews/:month`  | `MonthlyReviewPage` (to Home while the switch is off; a path that is no `YYYY-MM` goes to the hub) | logged in |
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
+| `/ideas`                 | `IdeasPage` «Идеи» | logged in |
+| `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -329,14 +336,16 @@ code that touches IndexedDB or the sync API:
   14 indexes `list` by `goalId`, for Goal lists (#158), a dependent table of the Goal; version 15
   adds `habit`, the Member's Habits, not a dependent table of their Life area (as Goals), and
   `check_in`, indexed by `habitId`, a dependent table of its Habit, #160; version 16 adds
-  `monthly_review`, the Member's Monthly reviews, #162). A row of `KEPT_WHEN_DELETED` (`medicine`)
-  stays when deleted, here or on the server, marked `deleted: true` (sync.md, Client). A row holds
-  the fields the pull sent and `version`, the Version it was pulled with (none on a row created here
-  until the pull brings it back). Also there: `outbox` (`++seq`) and `meta` (the stored Version, the
-  owner: the Member whose data it holds, and the owner copy the app starts from offline). Internal
-  to the folder, except `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` /
-  `ownerCopy()` (see "Offline cold start" above). `wipeLocalStore()` clears every table Dexie knows
-  (`localStore.tables`), so a table added later is wiped without changes there.
+  `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
+  Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
+  #192). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked
+  `deleted: true` (sync.md, Client). A row holds the fields the pull sent and `version`, the Version
+  it was pulled with (none on a row created here until the pull brings it back). Also there:
+  `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose data it holds, and
+  the owner copy the app starts from offline). Internal to the folder, except
+  `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold
+  start" above). `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table
+  added later is wiped without changes there.
 - `nameBasedId.ts`: `nameBasedId(namespace, name)`, the UUID v5 of `name` in a namespace UUID
   (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
   device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
@@ -389,16 +398,16 @@ code that touches IndexedDB or the sync API:
     rejected (`saveRejection.ts`, I3: `list.not_found`, `list.owner_only`, `list.kind_immutable`,
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
     `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
-    `item.assignee_on_private_list`,
-    `item.assignee_not_found`, `list.hide_done_not_todo`, `list.keep_bought_not_shopping`,
-    `mute.private_list`, `medical.not_found`,
-    `medicine.duplicate`, `illness.condition_takes_notes_only` map to
+    `item.assignee_on_private_list`, `item.assignee_not_found`, `list.hide_done_not_todo`,
+    `list.keep_bought_not_shopping`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
+    `illness.condition_takes_notes_only`, `idea.not_author`, `idea.not_new`, `idea.title_blank`,
+    `idea.too_long`, `idea.decline_needs_reason`, `idea.question_from_author` map to
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
     cleared by the Member's next change, `dismiss()` or a logout. Its one user is
     `app/SaveRejectedToast`, placed next to `AppShell` in `routes.tsx`, which shows it in a `Toast`
-    once, wherever the Member is (not in a screen's footer: the screen that made the change may
-    be gone).
+    once, wherever the Member is (not in a screen's footer: the screen that made the change may be
+    gone).
 
 **Adding a syncable table** on the client: add the name to `SYNCED_TABLES` and declare it in a new
 entry at the end of `STORE_SCHEMA` in `localStore.ts` (one entry per Dexie version; keep the older
@@ -815,21 +824,21 @@ auto-saved `InputRow`, «Пол» as an auto-saved `SegmentedControl`; each chan
 field and updates the session and the Members list; then the «Изменить пароль» chevron row), «Дети»
 (below), «Поля профиля» (below), «Лекарства» (`MedicinesSettings` from `features/medical`, see
 [Medical cards](#medical-cards)), «Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection`
-from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)),
-«Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`; after
-logging out the guard shows `/login`). Logout sends the Outbox first; when that fails (other than
-`401`) a second `ActionSheet` warns «Нет соединения с сервером. Несохранённые изменения будут
-потеряны» with a red «Выйти» (log out, wipe) and «Отменить» (keep everything). A `401` there means
-the session already ended: the guard shows `/login` and the store stays for the same Member. When
-`POST /api/auth/logout` can't reach the server either, the device logs out on its own (wipe,
-`/login`) and tells the server later (pending logout, see the auth guard); any other failure of it
-keeps the device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as
-`homePath`, since `home` already imports `settings`. Auto-save and its failure footer are the
-`shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see `design.md`).
-Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a failed delete or
-load, `form({...})` for a form's field errors and its failure. The edit-mode lists («Приглашения»,
-«Дети», «Поля профиля») keep their edit mode, the row being deleted and the failure in
-`useEditableList()`.
+from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи»
+(`IdeasSection`, see [Ideas](#ideas)), «Оформление», and the red «Выйти» row (`LogoutSection` from
+`features/auth`, a `ConfirmRow`; after logging out the guard shows `/login`). Logout sends the
+Outbox first; when that fails (other than `401`) a second `ActionSheet` warns «Нет соединения с
+сервером. Несохранённые изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить»
+(keep everything). A `401` there means the session already ended: the guard shows `/login` and the
+store stays for the same Member. When `POST /api/auth/logout` can't reach the server either, the
+device logs out on its own (wipe, `/login`) and tells the server later (pending logout, see the auth
+guard); any other failure of it keeps the device logged in and the footer says so. `app/routes.tsx`
+passes `HOME_PATH` in as `homePath`, since `home` already imports `settings`. Auto-save and its
+failure footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and
+`autoSaveMessages` (see `design.md`). Other footer lines come from `useFooterLines()`:
+`failure(error, retry?)` for a failed delete or load, `form({...})` for a form's field errors and
+its failure. The edit-mode lists («Приглашения», «Дети», «Поля профиля») keep their edit mode, the
+row being deleted and the failure in `useEditableList()`.
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
 switch and this device, an untitled group (`label`, no `header`): its first row already says
@@ -1216,7 +1225,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   Notifications switch), resolves with whether it is on, then `requestSync()`, so the row the
   server wrote arrives; the Member's other devices get it on their next pull (the live update).
 - **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Ассистенты» and
-  «Оформление», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
+  «Идеи», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
   and the footer «Колесо сфер, цели, привычки и итоги месяца. Видны только вам.»
   (`goals.settingsAbout`). Unreachable server: the switch goes back and the footer says «Нужен
   интернет, чтобы включить» (`goals.needsInternet`), or «…чтобы выключить»
@@ -1468,6 +1477,97 @@ the cards the Member may see (their own and the Children's); the client still fi
   `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app gives it), `STARTER_AREAS` and
   `goalsSwitchServer()` (which seeds the starter set the first time on).
 
+## Ideas
+
+«Идеи» (spec #189, tickets #191, #192 and #194), `features/ideas`:
+
+- **Data**: `useIdeas()` → `{load, add(id, authorId, title, details), retitle(idea, title),
+  describe(idea, details), move(idea, status), remove(idea)}` on the local store and the Outbox
+  (`useSyncedRows('idea', …)`), offline too. `load` is every Idea, newest `lastActivityAt` first,
+  then id. `add` sends `authorId` (the session's Member), the trimmed `title`, `details` when not
+  blank and `status: 'new'`; until the pull brings the server's copy, `createdAt` and
+  `lastActivityAt` are this device's now (`upsertRow`'s `local`), so the new Idea is on top with
+  «сегодня». `retitle` and `describe` send only that field (blank details clear them).
+  `canChange(idea, memberId)`: its author, while `status` is `new`; the server holds the same rule
+  (backend.md "`ideas`"). `move` sends only `status` (an `IdeaStep`: any but `declined`), any
+  Member; `lastActivityAt` is this device's now until the pull brings the server's.
+  `segmentOf(idea)`: `new`, `active` (`discussing`, `in_progress`) or `closed` (`done`, `declined`);
+  `hasStatusBadge(idea)`: `discussing` or `declined`; `stepsOf(idea)`: the four steps, `declined` in
+  place of `done` once declined (one table of what each status means). `newIdeaId()` makes the id
+  once when the sheet opens.
+- **Discussion data** (#192): `useIdeaComments()` → `{load, comment(idea, authorId, text,
+  asksAuthor), decline(idea, authorId, reason)}` (`useSyncedRows('idea_comment', …)`), offline too.
+  `load` is every comment, oldest `createdAt` first, then id; `discussionsByIdea(comments)` each
+  Idea's, by its id. Both writers make a new id (`newIdeaCommentId()`) and send `ideaId`,
+  `authorId`, the trimmed `text`, `asksAuthor` and `declines`; `createdAt` is this device's now
+  until the pull brings the server's. `decline` sends only a comment with `declines: true`, never a
+  status: the server sets «Не будем» after it, and the Idea shows it once the push's pull brings it
+  (offline: once back online). `awaitedQuestion(idea, discussion)`: the latest Question to the
+  author while the author has written nothing after it (awaiting an answer, computed here, never
+  stored); `canAskAuthor(idea, memberId)`: anyone but the author. Comments are never changed or
+  deleted; deleting the Idea takes them (a dependent table).
+- **Home** `IdeasRow`: a `GroupedSection` with the row «Идеи» (no count) after «Цели и сферы»,
+  to `/ideas`.
+- **The list** `IdeasPage` (`/ideas`, back to «Семья»): «+» in the nav bar (`Button` `icon="add"`,
+  named «Предложить идею»); the Ideas as `ListRow`s (the author's `Initials`, the title wrapped,
+  «Анна · вчера» as the subtitle: `ideaByline`, «сегодня», «вчера», «3 дня назад» within a week,
+  else «12 нояб.»; just the day while the author's row isn't on the device; then
+  `ideaRowByline`'s «· 2 комментария», комментарий / комментария / комментариев, nothing with
+  none; the orange `Badge` «Ждёт ответа» while a question awaits an answer) opening the Idea;
+  the footer about who sees them; then the `primary` «Предложить идею». Above them a
+  `SegmentedControl` (`labelHidden`, in a `GroupedSection` of its own): «Новые · N», «В работе ·
+  N», «Закрытые» (no count), «Новые» on every visit (component state, not remembered); a row of
+  a `discussing` or `declined` Idea has the `Badge` «Обсуждаем» / «Не будем» (`ListRow`'s
+  `badges`). An empty segment: the `EmptyState` «Новых идей нет» / «В работе ничего нет» /
+  «Закрытых пока нет». None at all yet: the `EmptyState` «Идей пока нет. Что хочется улучшить в
+  приложении?» with «Предложить идею», no segments. The footer about who sees them shows in both
+  too, under the `EmptyState` (a `GroupedSection` with no rows, its footer alone).
+- **«Новая идея»** `NewIdeaSheet`, opened through `useNewIdeaSheet(onSent?)` → `{open, sheet}`
+  (the list's «+» and «Предложить идею», Settings' row): `open` makes the id (`newIdeaId()`) once
+  per opening, `sheet` is the open sheet to render; it adds the Idea as the signed-in Member, then
+  calls `onSent`. A `Sheet` with `doneLabel` «Отправить», `doneDisabled` until
+  «Коротко» (`InputRow`) has more than spaces; «Подробнее» (`TextAreaRow`) with the footer «Пишите
+  как есть, в двух словах. Детали уточним в обсуждении.». «Отправить» writes and closes at once,
+  offline too; «Отмена» drops what was typed.
+- **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title,
+  `Page`'s `subtitle` «Анна · вчера». While `canChange`: «Коротко» and «Подробнее», auto-saved
+  (`useAutoSaveText`, the title `required`), and the `ConfirmRow` «Удалить идею» asking «Удалить
+  идею „Подарки“ вместе с обсуждением?», which leaves for `/ideas` first, then deletes. Otherwise
+  the details, if any, as a `readOnly` `TextAreaRow`. «Статус», for every Member: `StatusSteps`
+  «Новая», «Обсуждаем», «В работе», «Готово» («Не будем» in its place for a declined Idea),
+  asking «Перевести в «В работе»?» / «Перевести», then `move`; the footer «Статус меняется тапом
+  по шагу. Если решили не делать — вместо «Готово» шаг «Не будем».». Moved back to «Новая», it is
+  its author's to fix and delete again. The sheet of «Готово» also offers the red «Не будем»
+  (`StatusSteps`' `alternative`), which opens the `Sheet` «Почему не будем?» with the required
+  `TextAreaRow` «Причина» («Готово» disabled while blank, «Отмена» drops it); «Готово» calls
+  `decline` and closes at once. A declined Idea moves on by any other step, as any status.
+  «Обсуждение» (#192): a `GroupedSection` of `CommentRow`s, oldest first, each the writer's
+  `Initials`, `commentByline` «Анна · сегодня 10:12» («вчера 18:40», else «12 нояб. 09:05»), the
+  text; the question awaiting an answer tinted with the `Badge` «Ждёт ответа». Under the cell
+  (`below`) the `Composer` «Комментарий» / «Отправить», sending with `comment` and clearing, and
+  for a Member other than the author the chip «Вопрос к автору», off again after sending; the
+  footer «Пишут оба взрослых и Claude от имени подключившего. Вопрос к автору приходит ему
+  уведомлением.».
+- **Settings** `IdeasSection` (#195): a `GroupedSection` with the header «Идеи» after «Цели и
+  сферы». The `ListRow` «Предложить идею» (`accent`) opens `NewIdeaSheet` over Settings; once sent,
+  Settings stays and the footer starts with «Идея отправлена — она в разделе «Идеи»» (`announce`)
+  until the screen is left. The `SwitchRow` «Разработчик» is the Developer switch, read and saved as
+  the Notifications switch is: the session's `member.developer`, `useAutoSaveChoice` with `PATCH
+  /api/members/me` `{developer}`, online only, `memberChanged` updating the session; its footer
+  «Разработчику приходят уведомления о новых идеях. Больше в приложении ничего не меняется.»,
+  replaced while a save fails; offline «Нужен интернет, чтобы включить» (turning it off:
+  «…выключить»).
+- Tested by `ideas/ideas.test.tsx` (the Home row, the list and its order, the segments, their
+  counts, badges and empty states, the sheet online and offline, editing and deleting by the author,
+  read-only for the other Member and once not new, the status steps: asking, cancelling, pushing,
+  moving back to «Новая», the other Member's move arriving; a rejection's message, the store upgrade
+  from version 16), `ideas/ideaDiscussion.test.tsx` (#192: the Discussion in order, commenting
+  online, offline and not while blank, the chip only for another Member, awaiting an answer and the
+  author's reply clearing it, the other Member's comment arriving, the decline sheet sending one
+  comment and no status, cancelling it, the list's counts in every plural form and «Ждёт ответа»,
+  the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the Settings section: its
+  place, the sheet staying in Settings with the footer, the switch on, off and offline).
+
 ## PWA
 
 All PWA configuration is in `web/vite.config.ts` (a second TS config file imported from it triggers
@@ -1538,6 +1638,18 @@ a Vite native-config-loader warning).
     (CODING_STANDARDS I1: no Russian in the backend). A worker from before #163 shows «Семья»
     opening `/` for it, so the release is not installed on a 1st (deployment.md "Adding an
     Announcement to a release").
+  - `type: 'idea'` (spec #189 "Notifications", ticket #196): `event` (`new`, `comment`,
+    `question`, `decline`, `status`), `actorName`, `actorGrammaticalGender` (as in a
+    `notification`), `ideaTitle`, `text` (the comment, question or reason, for those three events;
+    the server cuts it at 120 characters with «…»), `status` (`new`, `discussing`, `in_progress`,
+    `done`, for `status`), `via` (absent unless an Assistant acted, from #197), `url` (the Idea,
+    `/ideas/:id`). Title / body: `push.idea.new` «Анна предложила идею» / the title;
+    `push.idea.comment` «Борис написал в «Подарки»» / the text; `push.idea.question` «… спрашивает
+    про «…»» / the text; `push.idea.decline` «… отказался от «…»» / the reason;
+    `push.idea.status` «… перевёл идею в «В работе»» (the status's name, `ideas.status.*`) / the
+    title. Verbs by the actor's Grammatical gender as i18n `context` («предложил(а)»,
+    «отказался(-ась)» for `null`); with `via` «Борис через Claude написал…» (`push.via`). An event
+    without its `text`, or a `status` event without a known `status`, gives «Семья».
 - **Push texts** come from the `push.*` keys of `ru.json` through the worker's own i18next instance
   (the app's `@/shared/i18n` also loads react-i18next). Added Items are named in quotes when
   `itemNames` holds them all (1–3); more are counted with the names sent («7 товаров: Молоко, Хлеб,

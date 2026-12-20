@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { CONTROL_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
 
 interface ToastProps {
@@ -34,7 +35,7 @@ export function Toast({ message, onClose }: ToastProps) {
           className={
             'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg ' +
             'text-secondary-label hover:opacity-70 active:opacity-50 ' +
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+            `${CONTROL_FOCUS} ` +
             'pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-fine:min-h-7 pointer-fine:min-w-7'
           }
         >

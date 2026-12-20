@@ -64,7 +64,8 @@ type Rejecter = (
  * #133, #134); a deleted Life area takes its Area ratings (`goals.LifeAreaService`, #156); a
  * deleted Goal takes its Goal list (`lists.GoalDeleted`, #158), and with it the list's Items; a
  * deleted Habit takes its Check-ins (`goals.HabitService`, #160), after turning the Goals counting
- * it into Number Goals (`countManually`, #161).
+ * it into Number Goals (`countManually`, #161); a deleted Idea takes its comments
+ * (`ideas.IdeaService`, #192).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -81,6 +82,7 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
   { parent: 'goal', table: 'list', key: 'goalId' },
   { parent: 'habit', table: 'check_in', key: 'habitId' },
+  { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
 ];
 
 /**
@@ -100,6 +102,7 @@ const DETACHES: readonly { parent: string; table: string; key: string }[] = [
 const RESTORED_WITH: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
   { parent: 'habit', table: 'check_in', key: 'habitId' },
+  { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
 ];
 
 /** The rejection used when `rejectWhen`'s predicate just answers `true`. */
@@ -317,6 +320,38 @@ class FakeSyncServer {
         operation.table,
         operation.id,
         { ...operation.fields, recordedAt: new Date().toISOString() },
+        false,
+      );
+    } else if (operation.table === 'idea_comment') {
+      // A comment (#192): never changed once written, stamped by the server, the Idea's latest
+      // activity; one that declines sets the Idea's status after it.
+      if (current !== undefined) return { status: 'applied' };
+      const ideaId = String(operation.fields?.ideaId);
+      const idea = this.stored.get(key('idea', ideaId));
+      if (idea === undefined || idea.deleted) return { status: 'ignored' };
+      const now = this.now();
+      this.write(operation.table, operation.id, { ...operation.fields, createdAt: now }, false);
+      const declined = operation.fields?.declines === true ? { status: 'declined' } : {};
+      this.write('idea', ideaId, { ...idea.fields, ...declined, lastActivityAt: now }, false);
+    } else if (operation.table === 'idea' && current === undefined) {
+      // A new Idea (#191): the server stamps when it was made, its last activity then too.
+      const now = this.now();
+      this.write(
+        operation.table,
+        operation.id,
+        { status: 'new', ...operation.fields, createdAt: now, lastActivityAt: now },
+        false,
+      );
+    } else if (
+      operation.table === 'idea' &&
+      operation.fields?.status !== undefined &&
+      operation.fields.status !== current?.fields.status
+    ) {
+      // A status move (#194) is the Idea's latest activity, stamped by the server.
+      this.write(
+        operation.table,
+        operation.id,
+        { ...current?.fields, ...operation.fields, lastActivityAt: this.now() },
         false,
       );
     } else {

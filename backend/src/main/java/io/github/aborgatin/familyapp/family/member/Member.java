@@ -42,6 +42,9 @@ public class Member implements SyncedRecord {
   @Column(nullable = false)
   private boolean notificationsEnabled;
 
+  @Column(nullable = false)
+  private boolean developer;
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -82,6 +85,10 @@ public class Member implements SyncedRecord {
     this.notificationsEnabled = enabled;
   }
 
+  void switchDeveloper(boolean on) {
+    this.developer = on;
+  }
+
   @Override
   public UUID id() {
     return id;
@@ -106,6 +113,11 @@ public class Member implements SyncedRecord {
   /** The Notifications switch: whether this Member gets push messages at all (spec #104). */
   public boolean notificationsEnabled() {
     return notificationsEnabled;
+  }
+
+  /** The Developer switch: whether this Member hears of every new Idea (spec #189). */
+  public boolean developer() {
+    return developer;
   }
 
   /** Replaces the password; the caller has validated and hashed it. */

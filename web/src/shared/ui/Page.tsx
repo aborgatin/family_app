@@ -11,6 +11,8 @@ export interface PageBack {
 interface PageProps {
   /** Already translated screen title: the large title, and the small one in the bar. */
   title: string;
+  /** Already translated; a line in `secondary-label` under the large title («Анна · вчера»). */
+  subtitle?: string;
   /** The previous screen: the back button shows its title. */
   back?: PageBack;
   /** The nav bar's trailing slot: one or two icon `Button`s / `Link`s. */
@@ -23,7 +25,7 @@ interface PageProps {
  * wide. The large title scrolls away with the content; once it has gone under the bar, a small
  * centred title fades into the sticky translucent bar, as on iOS.
  */
-export function Page({ title, back, actions, children }: PageProps) {
+export function Page({ title, subtitle, back, actions, children }: PageProps) {
   const largeTitle = useRef<HTMLHeadingElement>(null);
   const bar = useRef<HTMLElement>(null);
   const { underBar, titleGone } = useScrolledUnder(largeTitle, bar);
@@ -65,6 +67,9 @@ export function Page({ title, back, actions, children }: PageProps) {
         <h1 ref={largeTitle} className="pt-1 pb-2 text-large-title font-bold">
           {title}
         </h1>
+        {subtitle !== undefined && (
+          <p className="-mt-1 pb-3 text-subhead text-secondary-label">{subtitle}</p>
+        )}
         {children}
       </main>
     </>
