@@ -12,10 +12,10 @@ step with the headings).
 
 - [Stack](#stack): Spring Boot, Java 21, Error Prone, Spotless, what the build copies from the web app
 - [Configuration](#configuration): the environment variables `application.yml` reads and their defaults, the screenshot clock
-- [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`, `goals`, `command`, `webapp`), their public API and internals
+- [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`, `goals`, `mcp`, `command`, `webapp`), their public API and internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
-- [Security, sessions, CSRF](#security-sessions-csrf): the security chains, public endpoints, sessions, CSRF, login limits
+- [Security, sessions, CSRF](#security-sessions-csrf): the security chains (the OAuth server's and `/mcp`'s too), public endpoints, sessions, CSRF, login limits
 - [Flyway](#flyway): every migration and what it creates; append-only (S5)
 - [Adding a syncable table](#adding-a-syncable-table): the steps from migration to client store, with the tests to copy
 - [Testing](#testing): the one `Clock`, the HTTP seam, shared test helpers and when to use each, running tests
@@ -53,6 +53,8 @@ step with the headings).
 | `PASSWORD_RESET_TTL`                                                | `1h`              | `PasswordResets`                                          |
 | `DOMAIN`                                                            | `localhost`       | links `https://<DOMAIN>/invite/…` and `/reset-password/…` |
 | `LOGIN_LIMIT_PER_EMAIL`, `LOGIN_LIMIT_PER_IP`, `LOGIN_LIMIT_WINDOW` | `10`, `20`, `15m` | `LoginLimits`                                             |
+| `ASSISTANTS_REGISTRATION_LIMIT_PER_IP`, `ASSISTANTS_REGISTRATION_LIMIT_WINDOW` | `20`, `1h` | `mcp.oauth.RegistrationLimits`: client registrations per IP |
+| `ASSISTANTS_ISSUER` (`assistants.issuer`)                           | `https://<DOMAIN>` | the OAuth issuer Assistants see; the MCP resource is `<issuer>/mcp`. Only `scripts/dev.sh` sets it (Vite's `http://localhost:5173`) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                             | none (required)   | Web Push key pair, P-256 in base64url (`WebPushGateway`)  |
 | `VAPID_SUBJECT`                                                     | none (required)   | `mailto:` contact sent to the push services               |
 | `REMINDER_MORNING_TIME`                                             | `09:00`           | when a Due date without a time is due, in `TZ`            |
@@ -92,6 +94,12 @@ database's `now()` stays real. It takes both: the property without the profile s
 startup (`TimeConfigTest`), so a stray variable never moves production's time. Neither goes in
 `deploy/`, nor anywhere but the screenshot script.
 
+The MCP server's settings are fixed in `application.yml` under `spring.ai.mcp.server` (spec #167
+"Transport"): `protocol: STATELESS` (endpoint `/mcp`, JSON answers, no sessions), the name
+`family-app`, resources, prompts and completions off, and `instructions`, the server instructions
+sent at initialize (the spec's text, word for word). The profile `dev` (`scripts/dev.sh`) also lets
+MCP Inspector register (`mcp`, below).
+
 Durations use Spring's format (`180d`, `15m`, `1h`). `spring.jpa.hibernate.ddl-auto` is `validate`
 and `open-in-view` is off. A new setting needs a line in `deploy/.env.example` and in the `app`
 service's `environment:` in `deploy/docker-compose.yml` (see [`deployment.md`](deployment.md)).
@@ -104,12 +112,13 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 
 | Module    | Public API (root package)                                                                              | Internal                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children`, `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
+| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children`, `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
 | `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on)                                                  | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
 | `webapp`  | none                                                                                                   | `WebBundleConfig`                                                                         |
@@ -122,7 +131,9 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
 `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
 (it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
-`lists → goals` or `notifications → goals` (`ModularityTest` checks both directions). (`lists` reaches Members through `Operation.memberId()`, and
+`lists → goals` or `notifications → goals` (`ModularityTest` checks both directions);
+`mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → goals` (`GoalsSwitch`),
+`mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
 `family` for the `FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child
 lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
 allows `FamilyLock` when a ticket needs it.) The Version
@@ -897,6 +908,64 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   to the module adds its case to `tables()`), plus the Goal list's `list` and `item` cases (their
   Member field `ownerId` / `creatorId`, the rejection `list.not_found`).
 
+### `mcp`
+
+Assistants (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 server, through which an
+Assistant (Claude, ChatGPT) connects as a Member, and the stateless MCP server on `/mcp`. It has no
+public API; nothing depends on it.
+
+- `mcp.oauth`, the OAuth server (Spring Authorization Server 1.5.8, the line for Boot 3.5):
+  - `AuthorizationServerConfig`: its `SecurityFilterChain` (Security, below) over Spring's
+    endpoints (`/oauth2/authorize`, `/oauth2/token`, `/oauth2/revoke`, `/oauth2/introspect`,
+    `/.well-known/oauth-authorization-server`, `/oauth2/jwks`) and the JDBC services. What Spring
+    lacks in 1.5 is added there: `iss` on every authorization response, success and error (RFC
+    9207; the metadata says `authorization_response_iss_parameter_supported`); a refresh-token
+    generator and a client authentication for public clients (Spring issues none to a client
+    without a secret, and every Assistant is one); the metadata's `scopes_supported` (`family`,
+    `offline_access`), `registration_endpoint`, `none` among the token endpoint's methods, and only
+    the code and refresh grants. The consent page is the web app's `/oauth/consent`.
+  - `Audience` (RFC 8707): an access token's audience is the `resource` of the token request, else
+    of the authorization request, else the app's own `<issuer>/mcp`.
+  - `AssistantClients`: registered clients (`oauth2_registered_client`) with their Assistant
+    (`assistant_client`). Every client is public, PKCE S256 only, asks for consent (once per client
+    and scopes), and gets opaque access tokens for 1 hour and refresh tokens for 90 days, a new one
+    on every use (the old one is then `invalid_grant`).
+  - `ClientRegistrationController` (`POST /oauth2/register`, RFC 7591, open: Spring's own needs an
+    initial access token): only redirect URIs of `RedirectTable`: claude.ai's callback;
+    chatgpt.com's `connector_platform_oauth_redirect` and `connector/oauth/<id>`; loopback
+    `http://localhost:<any port>/callback` and `127.0.0.1`, whose Assistant is the `client_name`'s
+    («Claude» → Claude, «Codex» → ChatGPT, else `invalid_client_metadata`); MCP Inspector's
+    `/oauth/callback` only in the profile `dev`. Others are `invalid_redirect_uri`. Answers and
+    errors are RFC 7591's JSON, not `{code, params}`. Every attempt's `client_name` and redirect
+    URIs are logged (`Client registration: client_name="…"`). `RegistrationLimits` counts every
+    attempt per client IP in memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
+  - `ProtectedResourceMetadataController`: RFC 9728 at `/.well-known/oauth-protected-resource` and
+    `…/mcp`: `resource` `<issuer>/mcp`, the app as the authorization server, `scopes_supported`
+    `family`.
+  - `OAuthRequestCache`, `OAuthContinueController` (`GET /api/assistants/oauth-continue`): the
+    authorization request saved before login, handed to the web app once (`{url}`, a path on this
+    origin), or `204`.
+  - `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
+    `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
+  - `McpSecurityConfig`: the `/mcp` chain and its token check (Security, below).
+  - `MemberAuthorizations`: stores an authorization's principal as just the Member id (Spring
+    keeps the session's principal as JSON, and `family`'s type is internal).
+  - `ConnectionsEnd`: on `family.PasswordResetCompleted`, published inside the reset's
+    transaction, deletes the Member's authorizations and consents, so the reset and the revocation
+    commit together. Logout revokes nothing.
+- `mcp.server`, the MCP server (Spring AI 1.1.8's stateless WebMVC server, MCP Java SDK 0.18.3):
+  - `Tools`: the tools as `SyncToolSpecification` beans, each result JSON text; an error is a
+    result with `isError` and `{code, params}`. `whoami` (`Whoami`): the Member's name, `today`
+    (the installation's day, `TZ`), the adults and Children by name, `goalsEnabled` and
+    `medicalPermissions` (empty until the Medical scopes).
+  - `ScopedTransport`, `ToolScopes`: `tools/list` and `tools/call` by the token's scopes (`whoami`
+    needs `family`). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
+    per-request filter (ADR-0012), so the server's request handler is wrapped on the transport (a
+    `@Primary` `McpStatelessServerTransport` around Spring AI's `WebMvcStatelessServerTransport`):
+    `tools/list` leaves out what the token can't use, and a call to such a tool answers
+    `mcp.scope_required` (`params.scope`) without running it. A tool reads its Member with
+    `Members.current()`: the stateless server runs tools on the request's thread.
+
 ### `command`
 
 Operator commands run from the same image. `FamilyAppApplication.main` checks
@@ -920,7 +989,8 @@ Because commands start without a web server, every web-only bean must be
 `WebBundleConfig` serves the web bundle from `classpath:/static/` (the Dockerfile copies `web/dist`
 there):
 
-- Any `GET`/`HEAD` outside `/api` and `/actuator` is answered from the bundle: the file if it
+- Any `GET`/`HEAD` outside the server's paths (`/api`, `/actuator`, and for Assistants `/oauth2`,
+  `/.well-known` and `/mcp`) is answered from the bundle: the file if it
   exists, else `index.html` (SPA fallback).
 - `/assets/**` (hashed file names): `Cache-Control: max-age=31536000, public, immutable`; a missing
   asset is a plain 404.
@@ -1003,6 +1073,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 404    | `not_found`                                       | added: no handler for the path                                                |
 | 404    | `invite.not_found`                                | unknown Invite id or token                                                    |
 | 404    | `password_reset.not_found`                        | unknown reset token                                                           |
+| 404    | `assistant_client.not_found`                      | `GET /api/assistants/clients/{clientId}`: no such registered client (`params.clientId`) |
 | 404    | `medical.not_found`                               | Documents API: a card the Member doesn't see, a Child or Illness event not there, a deleted or unknown Document (`params.memberId`, `childId`, `illnessEventId` or `documentId`) |
 | 404    | `document.file_missing`                           | `GET /api/documents/{id}/file`: the Document is there, its object is gone (`params.documentId`) |
 | 405    | `method.not_allowed`                              | added: wrong HTTP method                                                      |
@@ -1056,13 +1127,34 @@ A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 
 ## Security, sessions, CSRF
 
-`family.auth.SecurityConfig` holds the API chain (no matcher, no `@Order`, so it runs after the
-`webapp` chain):
+Four chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
+(`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`) and
+the API chain.
+
+- **The OAuth server's chain** matches only Spring Authorization Server's endpoints. Authorize
+  needs the Member's session from the app's login (both chains read the same `SecurityContext`
+  from the session). Without one, it saves the `GET /oauth2/authorize` in its own request cache
+  (`OAuthRequestCache`, a session attribute of its own) and redirects to `/login?continue=oauth`;
+  the web app logs in, takes the saved request from `GET /api/assistants/oauth-continue` and loads
+  it as a whole page, only on its own origin. The consent screen posts to `/oauth2/authorize`
+  (Spring's chain ignores CSRF there; the session cookie is `SameSite=Lax`).
+- **The `/mcp` chain** is a resource server: bearer token only, stateless, no CSRF, no request
+  cache. A token is looked up in `oauth2_authorization` on every request (opaque, so a disconnect
+  or a Password reset takes effect at once); it must be active, have this resource
+  (`<issuer>/mcp`) in its audience, and its Member must still be there. Any failure, a missing
+  token included, is `401` with `WWW-Authenticate: Bearer
+  resource_metadata="<issuer>/.well-known/oauth-protected-resource"`, never a redirect. The
+  principal's name is the Member id, its authorities `SCOPE_<scope>`.
+
+`family.auth.SecurityConfig` holds the API chain (no matcher, no `@Order`, so it runs last):
 
 - Public: `/actuator/health`, `GET /api/auth/session`, `POST /api/auth/bootstrap`,
   `POST /api/auth/login`, `GET /api/invites/by-token/*`, `POST /api/invites/by-token/*/accept`,
-  `GET /api/password-resets/by-token/*`, `POST /api/password-resets/by-token/*/complete`. A new
-  public endpoint goes into this list.
+  `GET /api/password-resets/by-token/*`, `POST /api/password-resets/by-token/*/complete`, and for
+  Assistants the OAuth metadata (`/.well-known/oauth-authorization-server`,
+  `/.well-known/oauth-protected-resource[/mcp]`), `POST /oauth2/register` (also exempt from CSRF:
+  an Assistant's call, without a session), `POST /oauth2/token` and `/oauth2/authorize` (the last
+  two answered by the OAuth server's chain first). A new public endpoint goes into this list.
 - Authenticated: everything else under `/api/**` and `/actuator/**`. Failures return
   `401 auth.required`, never a redirect or HTML. Form login, HTTP Basic, Security's logout and the
   request cache are disabled.
@@ -1083,7 +1175,8 @@ A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
   and stores an `AuthenticatedMember` whose `getName()` is the Member id. Spring Session indexes
   that as `principal_name`, so `FindByIndexNameSessionRepository.findByPrincipalName(memberId)`
   finds all of a Member's sessions. `PasswordResetCompletion` sets the new password, uses up the
-  link and deletes them all in one transaction, so a failure changes nothing; then
+  link and deletes them all in one transaction, publishing `family.PasswordResetCompleted` in it
+  (the `mcp` module revokes the Member's Assistant connections there), so a failure changes nothing; then
   `PasswordResetController` logs in on the current device. For that, Spring Session's JDBC writes
   join a surrounding transaction (`SessionTransactionConfig` defines
   `springSessionTransactionOperations` with `PROPAGATION_REQUIRED`; Spring Session's default is
@@ -1158,6 +1251,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V30__habit_check_in.sql`       | `habit` (syncable; Member → `member`, Life area → `life_area`, nullable; `period`, `times_per_period` checked against it, `stopped`, `stopped_periods` `jsonb`, `created_on`, `created_at`) and `check_in` (syncable; Habit → `habit`, `day`; unique (`habit_id`, `day`) among live rows): Habits and Check-ins (#160) |
 | `V31__goal_habit.sql`           | `goal.habit_id` (→ `habit`, set exactly for FROM_HABIT, whose `target` is 1 or more), index on it: Goals counted from a Habit (#161) |
 | `V32__monthly_review.sql`       | `monthly_review` (syncable; Member → `member`; `month` `YYYY-MM`, `worked`, `didnt`, `focus` (nullable text, at most 2000 characters, checked by the server); unique (`member_id`, `month`) among live rows): Monthly reviews (#162) |
+| `V33__oauth.sql`                | Spring Authorization Server's tables for PostgreSQL (`blob` → `text`, `timestamp` → `timestamptz`): `oauth2_registered_client` (`redirect_uris` widened to 4000), `oauth2_authorization` (indexes on `principal_name`, `state` and the code, access and refresh token values), `oauth2_authorization_consent`; and `assistant_client` (→ `oauth2_registered_client` cascading: the client's `assistant` and `loopback`): Assistants (#171) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1172,7 +1266,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
   write.
 - Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
-  `pending_batch`, `pending_batch_item`, `scheduler_step`, `announcement_sent`) have no sync columns
+  `pending_batch`, `pending_batch_item`, `scheduler_step`, `announcement_sent`, the `oauth2_*`
+  tables, `assistant_client`) have no sync columns
   and may be hard-deleted. `token_hash` columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
@@ -1258,7 +1353,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   (every module's tests import them):
   - `Browser`: one device on MockMvc. Keeps cookies, sends `X-XSRF-TOKEN` on writes, and has its own
     client IP (`new Browser(mvc)`; `new Browser(mvc, ip)` to share one; `Browser.newDeviceIp()`).
-    Methods: `openApp()` (`GET /api/auth/session`), `get`, `post(path)` (no body), `postJson`,
+    Methods: `openApp()` (`GET /api/auth/session`), `get` (a `String` path is encoded; a `URI` is
+    sent as is), `post(path)` (no body), `postForm(path, fields)` (form-encoded, a field once per
+    value), `postJson`,
     `putJson`, `patchJson`, `delete`, `deleteJson`, `postMultipart(path, fields, file)` (a
     `FormData` upload). Login-limit counters live for the whole cached context, so
     tests that fail logins use unique emails.
@@ -1315,6 +1412,11 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
 - **Real-port tests**: `HttpDevice` (public) also works in a `RANDOM_PORT` `@SpringBootTest` via
   `new HttpDevice().at(context)`; `openLines(path)` streams a long response line
   by line. `sync.LiveUpdatesTest` reads `/api/sync/events` that way (heartbeat set to `200ms`).
+- **Assistants** (`mcp` tests): `mcp.Assistants` registers a client, builds an `Attempt` (a PKCE
+  pair, the authorize URL with `resource`, the code exchange and refresh forms), answers the
+  consent screen as the web app does (`consent`), and `connect`s a logged-in Member to tokens.
+  `McpServerTest` (`RANDOM_PORT`) calls `/mcp` through the MCP Java SDK's client
+  (`HttpClientStreamableHttpTransport` with the bearer header), and posts raw requests for the 401s.
 - Other: `ModularityTest` (Modulith verify), `WebBundleServingTest` (RANDOM_PORT +
   `TestRestTemplate`; test bundle in `src/test/resources/static/`), `ForwardedHeadersTest`
   (`TRUSTED_PROXIES=127\.0\.0\.1` + `X-Forwarded-For`), `PasswordResetCommandTest` (runs the command

@@ -17,8 +17,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
 
 /**
- * Any GET outside {@code /api} and {@code /actuator} is answered from the bundle: the file itself
- * if it exists, otherwise {@code index.html} so the client router can handle deep links.
+ * Any GET outside the server's paths ({@code /api}, {@code /actuator}, {@code /oauth2}, {@code
+ * /.well-known}, {@code /mcp}) is answered from the bundle: the file itself if it exists, otherwise
+ * {@code index.html} so the client router can handle deep links.
  *
  * <p>Caching (spec #5, "Serving the bundle"): files under {@code /assets} carry a content hash in
  * their name, so they are cached for a year as immutable, and a missing one is a plain 404 rather
@@ -71,9 +72,16 @@ class WebBundleConfig implements WebMvcConfigurer {
     return !isServerPath(path.startsWith("/") ? path.substring(1) : path);
   }
 
-  /** {@code path} is relative to the context root, without a leading slash. */
+  /**
+   * {@code path} is relative to the context root, without a leading slash. Besides the API: the
+   * OAuth server for Assistants, its metadata and the MCP endpoint (spec #167).
+   */
   private static boolean isServerPath(String path) {
-    return isUnder(path, "api") || isUnder(path, "actuator");
+    return isUnder(path, "api")
+        || isUnder(path, "actuator")
+        || isUnder(path, "oauth2")
+        || isUnder(path, ".well-known")
+        || isUnder(path, "mcp");
   }
 
   private static boolean isUnder(String path, String prefix) {

@@ -89,6 +89,7 @@ Ctrl-C). Then it seeds through the real API:
   Description), «Общий анализ крови» (a PDF, 12 days ago), and «Выписка из поликлиники» (400 days
   ago, its row only: the file is missing, so it opens as «Файл недоступен»).
 - One active Invite.
+- Four Assistant clients registered through `POST /oauth2/register` (the path tokens below).
 
 Browser context: installed Google Chrome (`SHOOT_CHANNEL` to override), locale `ru-RU`,
 `Europe/Berlin` (the backend's `TZ` too, so both count today alike), reduced motion, service
@@ -100,7 +101,9 @@ workers blocked, clipboard permissions granted.
 or update its route there, so the next change shoots it too. A route has:
 
 - `name`, `path`. In the path, `{inviteToken}` is the active Invite's token and `{resetToken}` a
-  password reset token made with the backend's `reset-password` command.
+  password reset token made with the backend's `reset-password` command; `{claudeClient}`,
+  `{chatGptClient}`, `{claudeCodeClient}` and `{codexClient}` are OAuth clients the seed registers
+  (claude.ai, chatgpt.com, and loopback Claude Code and Codex) for the consent screen.
 - `group`: optional, the heading the gallery puts it under (the Goals routes have one: «Goals:
   hub», «Goals: a Goal», …); without it, the route name up to its first `-`.
 - `description`: optional, a line the gallery shows under the name.

@@ -30,6 +30,17 @@ class ModularityTest {
     assertThat(dependsOn("goals", "lists")).isTrue();
   }
 
+  @Test
+  void nothingDependsOnMcp() {
+    // Spec #167: Assistants are a leaf; other modules never call into them.
+    assertThat(modules.stream().map(ApplicationModule::getIdentifier))
+        .extracting(Object::toString)
+        .filteredOn(module -> !module.equals("mcp"))
+        .filteredOn(module -> dependsOn(module, "mcp"))
+        .isEmpty();
+    assertThat(dependsOn("mcp", "family")).isTrue();
+  }
+
   private boolean dependsOn(String module, String other) {
     return modules
         .getModuleByName(module)

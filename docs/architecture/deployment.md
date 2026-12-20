@@ -187,6 +187,7 @@ the backup scripts (`ENV_FILE` overrides the path; process environment wins over
 | `INVITE_TTL`                                                        | `7d`                                       | app                                                                    |
 | `PASSWORD_RESET_TTL`                                                | `1h`                                       | app                                                                    |
 | `LOGIN_LIMIT_PER_EMAIL`, `LOGIN_LIMIT_PER_IP`, `LOGIN_LIMIT_WINDOW` | `10`, `20`, `15m`                          | app: failed-login limits (in memory)                                   |
+| `ASSISTANTS_REGISTRATION_LIMIT_PER_IP`, `ASSISTANTS_REGISTRATION_LIMIT_WINDOW` | `20`, `1h`                      | app: Assistant client registrations per IP (in memory)                 |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                             | required; see [Push keys](#push-keys-vapid) | app: signs and encrypts push messages                                  |
 | `VAPID_SUBJECT`                                                     | `mailto:you@example.com` (required)        | app: the contact push services may use                                 |
 | `REMINDER_MORNING_TIME`                                             | `09:00`                                    | app: when a Due date without a time is due, in `TZ`                    |

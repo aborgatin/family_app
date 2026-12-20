@@ -7,6 +7,7 @@ import {
   type PrecacheEntry,
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { SERVER_PATHS } from './serverPaths';
 import { openScreen } from './notificationClick';
 import { readPushMessage } from './pushMessages';
 
@@ -24,12 +25,12 @@ void self.skipWaiting();
 clientsClaim();
 
 // The built shell, precached; old precaches removed. No runtime caching: the API always goes to
-// the network, and navigations under /api and /actuator never get the cached shell.
+// the network, and navigations to the server's own paths (SERVER_PATHS) never get the cached shell.
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/api(\/|$)/, /^\/actuator(\/|$)/],
+    denylist: [...SERVER_PATHS],
   }),
 );
 

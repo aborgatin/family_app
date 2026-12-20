@@ -426,7 +426,8 @@
     "documentTooLarge": "Файл больше 20 МБ",
     "documentUnsupportedType": "Можно прикрепить PDF или фото",
     "documentFileMissing": "Файл недоступен",
-    "documentEventHasDocument": "К этой записи уже прикреплён документ"
+    "documentEventHasDocument": "К этой записи уже прикреплён документ",
+    "assistantClientNotFound": "Запрос на подключение не найден. Начните подключение в ассистенте заново."
   },
   "ui": {
     "saving": "Сохраняем…",
@@ -664,7 +665,7 @@
     "events_other": "{{count}} события",
     "since": "с {{date}}",
     "temperature": "Температура",
-    "temperatureValue": "{{value}}\u00a0°C",
+    "temperatureValue": "{{value}} °C",
     "date": "Дата",
     "time": "Время",
     "description": "Описание",
@@ -739,5 +740,21 @@
     "namePlaceholder": "Ибупрофен 20 мг/мл",
     "nameOf": "Название лекарства «{{name}}»",
     "confirmDelete": "Удалить лекарство „{{name}}“?"
+  },
+  "assistants": {
+    "claude": "Claude",
+    "chatGpt": "ChatGPT",
+    "inspector": "MCP Inspector",
+    "claudeCode": "Claude Code",
+    "codex": "Codex",
+    "consent": {
+      "title": "Подключить {{assistant}}?",
+      "titleUnknown": "Подключение ассистента",
+      "signedInFrom": "Вы вошли как {{name}} · запрос от {{origin}}",
+      "signedInOnThisComputer": "Вы вошли как {{name}} · запрос от программы на этом компьютере ({{program}})",
+      "body": "{{assistant}} будет действовать от вашего имени: видеть списки, которые видите вы, детей и, если включены, цели и сферы; создавать списки, добавлять и менять задачи и товары, отмечать привычки и оценки. Удалять он ничего не может.",
+      "allow": "Разрешить",
+      "cancel": "Отмена"
+    }
   }
 }
