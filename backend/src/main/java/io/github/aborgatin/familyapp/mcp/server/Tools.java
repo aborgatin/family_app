@@ -467,8 +467,50 @@ class Tools {
               + " Required with importId.");
 
   @Bean
-  List<SyncToolSpecification> medicalWriteTools(MedicalWrites medical) {
+  List<SyncToolSpecification> medicalWriteTools(MedicalWrites medical, AssistantUploads uploads) {
     return List.of(
+        tool(
+            McpSchema.Tool.builder()
+                .name("start_upload")
+                .title("Start document upload")
+                .description(
+                    "Step 1 of uploading a file (PDF, JPEG or PNG, at most 20 MB) as a Document to"
+                        + " a Medical card. Answers a one-time uploadUrl, valid 10 minutes: step 2"
+                        + " is an HTTP PUT of the file's bytes to it, from a shell on the computer"
+                        + " with the file: curl -sS -T <file> <uploadUrl>. The PUT answers"
+                        + " documentId (and title, url); pass it to add_note to attach it to a"
+                        + " note. Only where you have a shell and network access to this app (Claude"
+                        + " Code, Codex CLI); a plain chat can't upload. A used or expired URL is"
+                        + " 410: start again. Give importId to make the Document part of an import.")
+                .inputSchema(
+                    schema(
+                        Map.of(
+                            "person",
+                            PERSON,
+                            "fileName",
+                            Map.of("type", "string", "maxLength", 255),
+                            "mimeType",
+                            Map.of(
+                                "type",
+                                "string",
+                                "enum",
+                                List.of("application/pdf", "image/jpeg", "image/png")),
+                            "size",
+                            Map.of(
+                                "type",
+                                "integer",
+                                "minimum",
+                                1,
+                                "description",
+                                "The file's size in bytes."),
+                            "importId",
+                            IMPORT_ID),
+                        List.of("person", "fileName", "mimeType", "size")))
+                .annotations(
+                    new McpSchema.ToolAnnotations(
+                        "Start document upload", false, false, false, true, null))
+                .build(),
+            uploads::start),
         tool(
             append(
                 "create_illness",

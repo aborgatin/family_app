@@ -46,7 +46,7 @@ public final class InMemoryFileStore implements FileStore {
   }
 
   /** The keys of every stored object. */
-  Set<String> keys() {
+  public Set<String> keys() {
     return Map.copyOf(objects).keySet();
   }
 

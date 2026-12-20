@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.medical;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
@@ -37,6 +38,20 @@ public interface MedicalCards {
    * params.illnessId}).
    */
   IllnessOnCard illness(UUID viewer, UUID illnessId);
+
+  /**
+   * The state of these records, each an Illness or Condition, an Illness event or a Document on a
+   * card the viewer sees (ticket #180: an Assistant import's undo); ids of none of them, or on
+   * another card, are left out. Deleted ones are included, marked.
+   */
+  List<RecordState> records(UUID viewer, Collection<UUID> ids);
+
+  /**
+   * A record's {@code table} ({@code illness}, {@code illness_event}, {@code document}), Version
+   * and whether it is deleted, and what it holds that isn't deleted: an Illness's events, an
+   * event's Document; nothing for a Document.
+   */
+  record RecordState(UUID id, String table, long version, boolean deleted, List<UUID> holds) {}
 
   /** An Illness or Condition and its card: {@code childId} {@code null} on the viewer's own. */
   record IllnessOnCard(UUID id, @Nullable UUID childId, String name) {}

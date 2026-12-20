@@ -10,10 +10,13 @@ import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -31,7 +34,7 @@ import org.springframework.util.unit.DataSize;
  * the store after the deletion commits.
  */
 @Service
-class DocumentService implements SyncableTable {
+class DocumentService implements SyncableTable, DocumentUploads {
 
   /**
    * The largest file a Document may have: 20 MB, the multipart limit of {@code application.yml},
@@ -101,6 +104,54 @@ class DocumentService implements SyncableTable {
    * Document again and stores nothing.
    */
   Document upload(UUID uploader, Upload upload) {
+    return upload(uploader, upload, Set.of(DocumentType.values()));
+  }
+
+  @Override
+  public Uploaded upload(
+      UUID uploader,
+      @Nullable UUID childId,
+      UUID id,
+      String title,
+      LocalDate date,
+      byte[] file,
+      Set<String> accepted) {
+    Document document =
+        upload(
+            uploader,
+            new Upload(
+                id.toString(),
+                childId == null ? uploader.toString() : null,
+                childId == null ? null : childId.toString(),
+                null,
+                null,
+                title,
+                date.toString(),
+                null,
+                new UploadedFile() {
+                  @Override
+                  public long size() {
+                    return file.length;
+                  }
+
+                  @Override
+                  public byte[] bytes() {
+                    return file;
+                  }
+                }),
+            Arrays.stream(DocumentType.values())
+                .filter(type -> accepted.contains(type.contentType()))
+                .collect(Collectors.toSet()));
+    return new Uploaded(document.id(), document.version());
+  }
+
+  @Override
+  public long maxSize() {
+    return maxSize.toBytes();
+  }
+
+  /** {@link #upload(UUID, Upload)} of a file of one of the {@code accepted} types. */
+  private Document upload(UUID uploader, Upload upload, Set<DocumentType> accepted) {
     FieldErrors errors = new FieldErrors();
     UUID id = errors.requiredUuid("id", upload.id());
     Person person = Person.of(errors, upload.memberId(), upload.childId());
@@ -128,6 +179,7 @@ class DocumentService implements SyncableTable {
     byte[] bytes = file.bytes();
     DocumentType type =
         DocumentType.of(bytes)
+            .filter(accepted::contains)
             .orElseThrow(
                 () ->
                     new ApiException(

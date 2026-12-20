@@ -358,12 +358,31 @@ class MedicalWrites {
     if (call.importId() == null) {
       writes.log(call.memberId(), tool, summary, target, url);
     } else {
-      writes.logImport(call.memberId(), call.importId(), records, tool, Summaries::imported, url);
+      writes.logImport(
+          call.memberId(), call.importId(), versioned(call, records), tool, Summaries::imported, url);
     }
   }
 
+  /** The records with their Versions as this call's push left them. */
+  private List<ImportedRecord> versioned(Call call, List<ImportedRecord> records) {
+    Map<UUID, Long> versions = new HashMap<>();
+    cards
+        .records(call.memberId(), records.stream().map(ImportedRecord::id).toList())
+        .forEach(state -> versions.put(state.id(), state.version()));
+    return records.stream()
+        .map(
+            record ->
+                new ImportedRecord(
+                    record.table(),
+                    record.id(),
+                    record.kind(),
+                    Objects.requireNonNull(versions.get(record.id()))))
+        .toList();
+  }
+
+  /** A record of an import, its Version to be read once it is written. */
   private static ImportedRecord imported(MedicalRecordKind kind, UUID id) {
-    return new ImportedRecord(kind.table(), id, kind.code());
+    return new ImportedRecord(kind.table(), id, kind.code(), 0);
   }
 
   private static Map<String, Object> answer(

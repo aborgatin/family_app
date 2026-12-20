@@ -4,6 +4,8 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Children;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -51,6 +53,66 @@ class MedicalCardReads implements MedicalCards {
     this.medicines = medicines;
     this.files = files;
     this.children = children;
+  }
+
+  @Override
+  public List<RecordState> records(UUID viewer, Collection<UUID> ids) {
+    List<RecordState> found = new ArrayList<>();
+    List<Illness> ofIllnesses =
+        illnesses.findByIdIn(ids).stream()
+            .filter(illness -> illness.person().visibleTo(viewer))
+            .toList();
+    Map<UUID, List<UUID>> eventsOf =
+        events
+            .findByIllnessIdInAndDeletedFalse(ofIllnesses.stream().map(Illness::id).toList())
+            .stream()
+            .collect(
+                Collectors.groupingBy(
+                    IllnessEvent::illnessId,
+                    Collectors.mapping(IllnessEvent::id, Collectors.toList())));
+    ofIllnesses.forEach(
+        illness ->
+            found.add(
+                new RecordState(
+                    illness.id(),
+                    "illness",
+                    illness.version(),
+                    illness.deleted(),
+                    eventsOf.getOrDefault(illness.id(), List.of()))));
+    List<IllnessEvent> ofEvents = events.findByIdIn(ids);
+    Map<UUID, Illness> illnessOf =
+        illnesses.findByIdIn(ofEvents.stream().map(IllnessEvent::illnessId).toList()).stream()
+            .collect(Collectors.toMap(Illness::id, Function.identity()));
+    for (IllnessEvent event : ofEvents) {
+      Illness illness = illnessOf.get(event.illnessId());
+      if (illness != null && illness.person().visibleTo(viewer)) {
+        found.add(
+            new RecordState(
+                event.id(),
+                "illness_event",
+                event.version(),
+                event.deleted(),
+                documents
+                    .findByIllnessEventIdAndDeletedFalse(event.id())
+                    .map(document -> List.of(document.id()))
+                    .orElse(List.of())));
+      }
+    }
+    for (UUID id : ids) {
+      documents
+          .findById(id)
+          .filter(document -> document.person().visibleTo(viewer))
+          .ifPresent(
+              document ->
+                  found.add(
+                      new RecordState(
+                          document.id(),
+                          "document",
+                          document.version(),
+                          document.deleted(),
+                          List.of())));
+    }
+    return found;
   }
 
   @Override

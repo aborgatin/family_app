@@ -39,7 +39,8 @@ final class ToolScopes {
           Map.entry("create_condition", Scopes.MEDICAL_WRITE),
           Map.entry("log_dose", Scopes.MEDICAL_WRITE),
           Map.entry("log_temperature", Scopes.MEDICAL_WRITE),
-          Map.entry("add_note", Scopes.MEDICAL_WRITE));
+          Map.entry("add_note", Scopes.MEDICAL_WRITE),
+          Map.entry("start_upload", Scopes.MEDICAL_WRITE));
 
   private ToolScopes() {}
 

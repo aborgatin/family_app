@@ -20,8 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class AssistantImports {
 
-  /** A record of an import: its table, its id, and what the log counts it as. */
-  public record ImportedRecord(String table, UUID id, String kind) {}
+  /**
+   * A record of an import: its table, its id, what the log counts it as, and its Version as the
+   * import left it (a higher one later means it was changed since, ticket #180).
+   */
+  public record ImportedRecord(String table, UUID id, String kind, long version) {}
 
   private final JdbcTemplate jdbc;
   private final Clock clock;
@@ -42,8 +45,8 @@ public class AssistantImports {
       jdbc.update(
           """
           INSERT INTO assistant_import_record
-            (record_id, member_id, assistant, import_id, record_table, kind, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+            (record_id, member_id, assistant, import_id, record_table, kind, created_at, version)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           """,
           record.id(),
           key.memberId(),
@@ -51,7 +54,8 @@ public class AssistantImports {
           key.importId(),
           record.table(),
           record.kind(),
-          now);
+          now,
+          record.version());
     }
   }
 
