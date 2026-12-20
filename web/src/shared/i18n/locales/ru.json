@@ -36,6 +36,7 @@
       "goalTargetEqualsStart": "Не удалось сохранить: цель должна отличаться от старта",
       "goalYearOutOfRange": "Не удалось сохранить: цель ставится только на этот или следующий год",
       "goalProgressKindImmutable": "Не удалось сохранить: способ подсчёта цели нельзя изменить",
+      "goalHabitRequired": "Не удалось сохранить: выберите привычку",
       "habitTargetOutOfRange": "Не удалось сохранить: привычку можно выполнять раз в день, до 7 раз в неделю или до 28 раз в месяц",
       "checkInDayOutOfRange": "Не удалось сохранить: отметить можно только прошедший день или сегодня"
     }
@@ -520,6 +521,7 @@
       "kind": "Как считать",
       "kinds": {
         "NUMBER": "Число",
+        "FROM_HABIT": "По привычке",
         "BY_TASKS": "По задачам",
         "NONE": "Без прогресса"
       },
@@ -528,6 +530,10 @@
       "unit": "Единица",
       "unitExample": "км",
       "targetEqualsStart": "Цель должна отличаться от старта",
+      "habit": "Привычка",
+      "noHabit": "Не выбрана",
+      "checkIns": "Сколько отметок",
+      "habitRequired": "Выберите привычку",
       "status": "Статус",
       "statuses": {
         "ACTIVE": "В работе",
@@ -542,6 +548,11 @@
       "withUnit": "{{numbers}} {{unit}}",
       "yearPassed": "прошло {{value}} % года",
       "progressAndYear": "{{progress}}, {{year}}",
+      "checkInsDone_one": "{{done}} из {{count}} отметки",
+      "checkInsDone_few": "{{done}} из {{count}} отметок",
+      "checkInsDone_many": "{{done}} из {{count}} отметок",
+      "checkInsDone_other": "{{done}} из {{count}} отметки",
+      "ofHabit": "{{checkIns}} · {{habit}}",
       "stepsDone_one": "{{done}} из {{count}} задачи",
       "stepsDone_few": "{{done}} из {{count}} задач",
       "stepsDone_many": "{{done}} из {{count}} задач",
@@ -606,7 +617,13 @@
       "resume": "Возобновить",
       "delete": "Удалить",
       "confirmDelete": "Удалить «{{name}}»?",
-      "deleteCheckIns": "Отметки удалятся."
+      "deleteCheckIns": "Отметки удалятся.",
+      "deleteKeepsCheckIns_one": "Отметки удалятся. Цель «{{goal}}» сохранит {{count}} отметку и дальше будет считаться вручную.",
+      "deleteKeepsCheckIns_few": "Отметки удалятся. Цель «{{goal}}» сохранит {{count}} отметки и дальше будет считаться вручную.",
+      "deleteKeepsCheckIns_many": "Отметки удалятся. Цель «{{goal}}» сохранит {{count}} отметок и дальше будет считаться вручную.",
+      "deleteKeepsCheckIns_other": "Отметки удалятся. Цель «{{goal}}» сохранит {{count}} отметки и дальше будет считаться вручную.",
+      "deleteKeepsCounted": "Отметки удалятся. Цели {{goals}} сохранят набранное и дальше будут считаться вручную.",
+      "quoted": "«{{name}}»"
     }
   },
   "medical": {

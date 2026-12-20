@@ -81,6 +81,23 @@ export function stepsProgress({ done, all }: GoalSteps): number {
   return all === 0 ? 0 : (100 * done) / all;
 }
 
+/** How many of a Habit's Check-in `days` (`YYYY-MM-DD`) are dated in `year`. */
+export function checkInsIn(year: number, days: readonly string[]): number {
+  const prefix = `${String(year)}-`;
+  return days.filter((day) => day.startsWith(prefix)).length;
+}
+
+/** What a From habit Goal counted: its Habit's Check-ins in its year, out of its target. */
+export interface HabitCount {
+  counted: number;
+  target: number;
+}
+
+/** From habit progress in percent: the Check-ins counted out of the target, clamped to 100. */
+export function habitProgress({ counted, target }: HabitCount): number {
+  return Math.min(100, (100 * counted) / target);
+}
+
 const DECIMAL = /^-?\d+(?:[.,]\d+)?$/;
 
 /**

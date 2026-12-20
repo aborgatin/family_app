@@ -11,9 +11,9 @@ export type GoalStatus = (typeof GOAL_STATUSES)[number];
 
 /**
  * How a Goal's progress is counted (GLOSSARY "Progress kind"), in the order «Как считать» offers
- * them; From habit comes later.
+ * them.
  */
-export const PROGRESS_KINDS = ['NUMBER', 'BY_TASKS', 'NONE'] as const;
+export const PROGRESS_KINDS = ['NUMBER', 'FROM_HABIT', 'BY_TASKS', 'NONE'] as const;
 export type ProgressKind = (typeof PROGRESS_KINDS)[number];
 
 /** A Goal (GLOSSARY): the Member's Goal for one calendar year. */
@@ -29,11 +29,13 @@ export interface Goal {
   /** `YYYY-MM-DD`: the day it became ACHIEVED; `null` otherwise. */
   achievedOn: string | null;
   progressKind: ProgressKind;
-  /** A NUMBER Goal's numbers; `null` for the others. */
+  /** A NUMBER Goal's numbers, and a FROM_HABIT Goal's `target`; `null` for the others. */
   start: number | null;
   target: number | null;
   current: number | null;
   unit: string | null;
+  /** The Habit a FROM_HABIT Goal counts the Check-ins of; `null` for the others. */
+  habitId: string | null;
   /** When it was created (ISO), by the server; this device's time until its copy arrives. */
   createdAt: string;
 }
@@ -45,7 +47,17 @@ export function isNumberGoal(goal: Goal): goal is NumberGoal {
   return goal.progressKind === 'NUMBER';
 }
 
-/** What the «Новая цель» sheet writes; `numbers` only for a NUMBER Goal. */
+/** A FROM_HABIT Goal: the Check-ins of its Habit in its year, `target` of them. */
+export type HabitGoal = Goal & { progressKind: 'FROM_HABIT'; habitId: string; target: number };
+
+export function isHabitGoal(goal: Goal): goal is HabitGoal {
+  return goal.progressKind === 'FROM_HABIT';
+}
+
+/**
+ * What the «Новая цель» sheet writes; `numbers` only for a NUMBER Goal, `fromHabit` only for a
+ * FROM_HABIT one.
+ */
 export interface NewGoal {
   year: number;
   name: string;
@@ -53,11 +65,12 @@ export interface NewGoal {
   lifeAreaId: string | null;
   progressKind: ProgressKind;
   numbers?: { start: number; target: number; unit: string };
+  fromHabit?: { habitId: string; target: number };
 }
 
 /**
  * The write that creates a Goal: ACTIVE, texts trimmed, a blank «Зачем» or unit none, a Number's
- * current value at its start. The server sets `createdAt`; until its copy arrives, this device's.
+ * current value at its start, a From habit's Habit and target. The server sets `createdAt`; until its copy arrives, this device's.
  */
 export function newGoalWrite(id: string, goal: NewGoal): RowWrite {
   const why = goal.why.trim();
@@ -77,6 +90,10 @@ export function newGoalWrite(id: string, goal: NewGoal): RowWrite {
         target: goal.numbers.target,
         current: goal.numbers.start,
         ...(unit !== '' && { unit }),
+      }),
+      ...(goal.fromHabit !== undefined && {
+        habitId: goal.fromHabit.habitId,
+        target: goal.fromHabit.target,
       }),
     },
     local: { createdAt: new Date().toISOString() },

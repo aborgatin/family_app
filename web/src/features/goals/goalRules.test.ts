@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   canCarryOver,
+  checkInsIn,
+  habitProgress,
   hubYear,
   hubYears,
   newGoalYear,
@@ -124,5 +126,19 @@ describe('stepsProgress (By tasks)', () => {
 
   it('is 0 with no steps', () => {
     expect(stepsProgress({ done: 0, all: 0 })).toBe(0);
+  });
+});
+
+describe('From habit progress', () => {
+  it('counts the Check-ins dated in the Goal’s year', () => {
+    const days = ['2025-12-31', '2026-01-01', '2026-06-15', '2026-12-31', '2027-01-01'];
+    expect(checkInsIn(2026, days)).toBe(3);
+    expect(checkInsIn(2028, days)).toBe(0);
+  });
+
+  it('is those Check-ins out of the target, clamped to 100 %', () => {
+    expect(habitProgress({ counted: 34, target: 100 })).toBe(34);
+    expect(habitProgress({ counted: 0, target: 100 })).toBe(0);
+    expect(habitProgress({ counted: 120, target: 100 })).toBe(100);
   });
 });

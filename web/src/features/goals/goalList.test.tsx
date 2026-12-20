@@ -73,7 +73,7 @@ describe('A new Goal', () => {
     await user.click(await screen.findByRole('button', { name: '+ Новая цель' }));
     const sheet = await screen.findByRole('dialog', { name: 'Новая цель' });
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
-    await user.click(within(sheet).getByRole('radio', { name: kind }));
+    await user.selectOptions(within(sheet).getByRole('combobox', { name: 'Как считать' }), kind);
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
   }
 

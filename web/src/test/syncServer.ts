@@ -63,7 +63,8 @@ type Rejecter = (
  * deleted Child takes their Documents, and a deleted event its Document (`medical.DocumentService`,
  * #133, #134); a deleted Life area takes its Area ratings (`goals.LifeAreaService`, #156); a
  * deleted Goal takes its Goal list (`lists.GoalDeleted`, #158), and with it the list's Items; a
- * deleted Habit takes its Check-ins (`goals.HabitService`, #160).
+ * deleted Habit takes its Check-ins (`goals.HabitService`, #160), after turning the Goals counting
+ * it into Number Goals (`countManually`, #161).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -384,6 +385,7 @@ class FakeSyncServer {
    */
   private delete(table: string, id: string) {
     this.write(table, id, this.stored.get(key(table, id))?.fields ?? {}, true);
+    if (table === 'habit') this.countManually(id);
     for (const cascade of CASCADES.filter(({ parent }) => parent === table)) {
       for (const row of [...this.stored.values()]) {
         if (row.table === cascade.table && !row.deleted && row.fields[cascade.key] === id) {
@@ -397,6 +399,34 @@ class FakeSyncServer {
           this.write(row.table, row.id, { ...row.fields, [detach.key]: null }, false);
         }
       }
+    }
+  }
+
+  /**
+   * Turns the live FROM_HABIT Goals counting the Habit into NUMBER Goals from 0 to their target, at
+   * its live Check-ins in their year, before they go (`goals.GoalService.countManually`, #161).
+   */
+  private countManually(habitId: string) {
+    const rows = [...this.stored.values()].filter((row) => !row.deleted);
+    const days = rows
+      .filter((row) => row.table === 'check_in' && row.fields.habitId === habitId)
+      .map((row) => String(row.fields.day));
+    for (const goal of rows) {
+      if (goal.table !== 'goal' || goal.fields.habitId !== habitId) continue;
+      const year = `${String(goal.fields.year)}-`;
+      this.write(
+        'goal',
+        goal.id,
+        {
+          ...goal.fields,
+          progressKind: 'NUMBER',
+          start: 0,
+          current: days.filter((day) => day.startsWith(year)).length,
+          unit: null,
+          habitId: null,
+        },
+        false,
+      );
     }
   }
 

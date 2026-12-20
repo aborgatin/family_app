@@ -6,8 +6,9 @@ import { syncServer } from './syncServer';
 
 /*
  * The «Цели и сферы» fakes (spec #151): the Member's `goals_profile` row (the Goals switch),
- * their `life_area`, `area_rating`, `goal`, `habit` and `check_in` rows, a Goal's Goal list (a `list` row), and `PUT /api/goals/switch`, which writes them on the fake sync server as
- * the real one does.
+ * their `life_area`, `area_rating`, `goal`, `habit` and `check_in` rows, a Goal's Goal list (a
+ * `list` row), and `PUT /api/goals/switch`, which writes them on the fake sync server as the real
+ * one does.
  */
 
 /** Anna's `goals_profile` row as the pull sends it (only the Member's own ever arrives). */
@@ -73,6 +74,7 @@ export function goalRow(n: number, name: string, year: number, more: Record<stri
     status: 'ACTIVE',
     achievedOn: null,
     progressKind: 'NONE',
+    habitId: null as string | null,
     start: null,
     target: null,
     current: null,
@@ -96,6 +98,18 @@ export function numberGoalRow(
     unit: numbers.unit ?? null,
     ...more,
   });
+}
+
+/** `goalRow` counted from a Habit: the Check-ins of `habit` in its year, `target` of them. */
+export function habitGoalRow(
+  n: number,
+  name: string,
+  year: number,
+  habit: { id: string },
+  target: number,
+  more: Record<string, unknown> = {},
+) {
+  return goalRow(n, name, year, { progressKind: 'FROM_HABIT', habitId: habit.id, target, ...more });
 }
 
 /**

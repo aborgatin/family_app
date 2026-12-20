@@ -213,7 +213,7 @@ describe('«Новая цель»', () => {
     await user.type(within(sheet).getByRole('textbox', { name: 'Зачем' }), 'Здоровье');
     await user.selectOptions(within(sheet).getByRole('combobox', { name: 'Сфера' }), 'Работа');
     await user.click(within(sheet).getByRole('radio', { name: '2027' }));
-    await user.click(within(sheet).getByRole('radio', { name: 'Число' }));
+    await user.selectOptions(within(sheet).getByRole('combobox', { name: 'Как считать' }), 'Число');
     await user.type(within(sheet).getByRole('textbox', { name: 'Старт' }), '85,5');
     await user.type(within(sheet).getByRole('textbox', { name: 'Цель' }), '80');
     await user.type(within(sheet).getByRole('textbox', { name: 'Единица' }), 'кг');
@@ -251,7 +251,10 @@ describe('«Новая цель»', () => {
     expect(within(sheet).getByRole('combobox', { name: 'Сфера' })).toHaveDisplayValue('Без сферы');
     expect(within(sheet).getByRole('radio', { name: '2026' })).toBeChecked();
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Читать');
-    await user.click(within(sheet).getByRole('radio', { name: 'Без прогресса' }));
+    await user.selectOptions(
+      within(sheet).getByRole('combobox', { name: 'Как считать' }),
+      'Без прогресса',
+    );
     expect(within(sheet).queryByRole('textbox', { name: 'Старт' })).not.toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 

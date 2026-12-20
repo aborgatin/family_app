@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useGoalSteps, type GoalSteps } from '@/features/lists';
 import {
   GoalProgressBar,
   GroupedSection,
@@ -14,7 +13,9 @@ import { goalPath } from './goalsPaths';
 import { hubYear, hubYears, newGoalYear } from './goalRules';
 import { percentText, progressBar, progressOf } from './goalTexts';
 import { NewGoalSheet } from './NewGoalSheet';
+import { useGoalCounts, type GoalCounts } from './useGoalCounts';
 import { GOAL_STATUSES, newGoalId, useGoals, type Goal } from './useGoals';
+import { useHabits } from './useHabits';
 import { useLifeAreas, type LifeArea } from './useLifeAreas';
 
 /** A Life area's Goals of the year, or those in none (`area` undefined: «Без сферы»). */
@@ -50,7 +51,8 @@ export function GoalsOfYear() {
   const { t } = useTranslation();
   const goals = useGoals();
   const areas = useLifeAreas().load;
-  const steps = useGoalSteps();
+  const countsOf = useGoalCounts();
+  const habits = useHabits().load;
   // The id of the Goal being added, made once when the sheet opens (S3).
   const [addingId, setAddingId] = useState<string>();
   const [chosenYear, setChosenYear] = useState<number>();
@@ -78,6 +80,7 @@ export function GoalsOfYear() {
           id={addingId}
           year={newGoalYear(year, today)}
           areas={areas.value}
+          habits={habits.status === 'ready' ? habits.value : []}
           create={goals.create}
           onClose={() => {
             setAddingId(undefined);
@@ -104,7 +107,7 @@ export function GoalsOfYear() {
           header={group.area?.name ?? t('goals.goal.noArea')}
         >
           {group.goals.map((goal) => (
-            <GoalRow key={goal.id} goal={goal} today={today} steps={steps?.get(goal.id)} />
+            <GoalRow key={goal.id} goal={goal} today={today} counts={countsOf(goal)} />
           ))}
         </GroupedSection>
       ))}
@@ -121,14 +124,14 @@ export function GoalsOfYear() {
   );
 }
 
-function GoalRow({ goal, today, steps }: { goal: Goal; today: Date; steps?: GoalSteps }) {
+function GoalRow({ goal, today, counts }: { goal: Goal; today: Date; counts: GoalCounts }) {
   const { t } = useTranslation();
-  const progress = progressOf(goal, steps);
+  const progress = progressOf(goal, counts);
   return (
     <ListRow
       to={goalPath(goal.id)}
       title={goal.name}
-      subtitle={<GoalProgressBar {...progressBar(t, goal, today, steps)} />}
+      subtitle={<GoalProgressBar {...progressBar(t, goal, today, counts)} />}
       value={
         progress === undefined ? t(`goals.goal.statuses.${goal.status}`) : percentText(t, progress)
       }

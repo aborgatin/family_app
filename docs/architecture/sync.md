@@ -44,7 +44,7 @@ table adds it here.
 | `goals_profile` | `V25__goals_profile.sql`      | server, the first time the Member turns the Goals switch on (`PUT /api/goals/switch`; push: read-only) | R1.4  |
 | `life_area`   | `V26__life_area.sql`            | client (`newLifeAreaId()`); the starter set by the server, the first time the Goals switch goes on (#155) | R1.4  |
 | `area_rating` | `V27__area_rating.sql`          | client: UUID v5 of the month in the Life area's id (`nameBasedId`), so one row per Life area and month on every device (#156) | R1.4  |
-| `goal`        | `V28__goal.sql`                 | client (`newGoalId()`); a Goal for one year, NUMBER, BY_TASKS or NONE so far; deleting its Life area clears its `lifeAreaId` (#157); deleting it deletes its Goal list (#158) | R1.4  |
+| `goal`        | `V28__goal.sql`                 | client (`newGoalId()`); a Goal for one year, NUMBER, FROM_HABIT, BY_TASKS or NONE; deleting its Life area clears its `lifeAreaId` (#157); deleting it deletes its Goal list (#158); deleting its Habit turns a FROM_HABIT Goal into a NUMBER one, on the server only (#161) | R1.4  |
 | `habit`       | `V30__habit_check_in.sql`       | client (`newHabitId()`); «N раз в день / неделю / месяц», stopped and resumed with its `stoppedPeriods`; deleting its Life area clears its `lifeAreaId`; deleting it deletes its Check-ins (#160) | R1.4  |
 | `check_in`    | `V30__habit_check_in.sql`       | client: UUID v5 of the day in the Habit's id (`checkInId`), so one row per Habit and day on every device; unchecking deletes it, checking in again restores it (#160) | R1.4  |
 

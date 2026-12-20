@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { GoalListSection, useGoalSteps, type GoalSteps } from '@/features/lists';
+import { GoalListSection } from '@/features/lists';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -21,8 +21,8 @@ import { lifeAreaOptions, NO_AREA, shownLifeAreaId } from './goalLifeArea';
 import { canCarryOver } from './goalRules';
 import { goalPath, GOALS_PATH } from './goalsPaths';
 import {
+  checkInsText,
   formatNumber,
-  NO_STEPS,
   numbersText,
   percentText,
   progressBar,
@@ -30,6 +30,7 @@ import {
   stepsText,
 } from './goalTexts';
 import { useCarryOver } from './useCarryOver';
+import { useGoalCounts, type GoalCounts } from './useGoalCounts';
 import { GOAL_STATUSES, isNumberGoal, useGoals, type Goal, type NumberGoal } from './useGoals';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { useLifeAreas, type LifeArea } from './useLifeAreas';
@@ -58,7 +59,7 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const { goalId } = useParams();
   const goals = useGoals();
   const areas = useLifeAreas().load;
-  const allSteps = useGoalSteps();
+  const countsOf = useGoalCounts();
   const carryOver = useCarryOver();
   const navigate = useNavigate();
   const back = { to: GOALS_PATH, title: t('goals.title') };
@@ -76,12 +77,13 @@ export function GoalPage({ homePath }: GoalPageProps) {
     );
   }
 
-  const steps = allSteps?.get(goal.id) ?? NO_STEPS;
+  const counts = countsOf(goal);
+  const { steps } = counts;
   return (
     <Page title={goal.name} back={back}>
       <Sections>
         <GoalFields key={goal.id} goal={goal} areas={areas.value} goals={goals} />
-        <ProgressSection goal={goal} goals={goals} steps={steps} />
+        <ProgressSection goal={goal} goals={goals} counts={counts} />
         <GoalListSection goalId={goal.id} />
         <GroupedSection>
           {canCarryOver(goal.year, new Date()) && (
@@ -178,18 +180,30 @@ function GoalFields({
 
 /**
  * «Прогресс»: a Number Goal's numbers, percentage, bar, «Текущее значение» and «Отметить
- * достигнутой»; a By tasks Goal's steps Done, percentage, bar and «Отметить достигнутой»; a Goal
+ * достигнутой»; a From habit Goal's Check-ins of its Habit («34 из 100 отметок · Бег») and a By
+ * tasks Goal's steps Done, each with its percentage, bar and «Отметить достигнутой»; a Goal
  * without progress only the bar, for the year marker.
  */
-function ProgressSection({ goal, goals, steps }: { goal: Goal; goals: Goals; steps: GoalSteps }) {
+function ProgressSection({
+  goal,
+  goals,
+  counts,
+}: {
+  goal: Goal;
+  goals: Goals;
+  counts: GoalCounts;
+}) {
   const { t } = useTranslation();
-  const bar = <GoalProgressBar row {...progressBar(t, goal, new Date(), steps)} />;
+  const bar = <GoalProgressBar row {...progressBar(t, goal, new Date(), counts)} />;
   if (isNumberGoal(goal)) return <NumberProgress goal={goal} goals={goals} bar={bar} />;
-  if (goal.progressKind === 'BY_TASKS') {
-    const progress = progressOf(goal, steps) ?? 0;
+  const counted =
+    checkInsText(t, goal, counts) ??
+    (goal.progressKind === 'BY_TASKS' ? stepsText(t, counts.steps) : undefined);
+  if (counted !== undefined) {
+    const progress = progressOf(goal, counts) ?? 0;
     return (
       <GroupedSection header={t('goals.goal.progress')}>
-        <ListRow title={stepsText(t, steps)} value={percentText(t, progress)} />
+        <ListRow title={counted} value={percentText(t, progress)} />
         {bar}
         <MarkAchieved goal={goal} goals={goals} progress={progress} />
       </GroupedSection>

@@ -73,6 +73,9 @@ const REJECTION_KEYS = {
   'goal.year_out_of_range': 'sync.rejected.goalYearOutOfRange',
   // The app never sends another Progress kind for a Goal.
   'goal.progress_kind_immutable': 'sync.rejected.goalProgressKindImmutable',
+  // «Новая цель» needs a Habit for «По привычке»; this comes from a Habit another device deleted
+  // meanwhile.
+  'goal.habit_required': 'sync.rejected.goalHabitRequired',
   // «Новая привычка» offers only the allowed times per period; these come from another device's
   // change of the period meanwhile, and from a day checked in that the server's date says is still
   // to come.

@@ -13,10 +13,14 @@ import {
 import { lifeAreaOptions, NO_AREA } from './goalLifeArea';
 import { parseDecimal } from './goalRules';
 import { PROGRESS_KINDS, type NewGoal, type ProgressKind } from './useGoals';
+import type { Habit } from './useHabits';
 import type { LifeArea } from './useLifeAreas';
 
-type Field = 'name' | 'start' | 'target';
-const FIELDS: readonly Field[] = ['name', 'start', 'target'];
+type Field = 'name' | 'start' | 'target' | 'habitId' | 'checkIns';
+const FIELDS: readonly Field[] = ['name', 'start', 'target', 'habitId', 'checkIns'];
+
+/** «Привычка» while none is chosen. */
+const NO_HABIT = '';
 
 interface NewGoalSheetProps {
   /** The new Goal's id, made once when the sheet opened (S3). */
@@ -25,6 +29,8 @@ interface NewGoalSheetProps {
   year: number;
   /** The Member's Life areas, in order: the «Сфера» choices after «Без сферы». */
   areas: readonly LifeArea[];
+  /** The Member's Habits, in order: the «Привычка» choices of «По привычке». */
+  habits: readonly Habit[];
   /** Saves the Goal in the local store and the Outbox; resolves at once, offline too. */
   create: (id: string, goal: NewGoal) => Promise<unknown>;
   /** Closes the sheet: after «Отмена», Esc, or once saved. */
@@ -34,10 +40,18 @@ interface NewGoalSheetProps {
 /**
  * «Новая цель»: «Название» (required), «Зачем», «Сфера» («Без сферы» unless chosen), «Год» (this
  * year or next, by the device's date) and «Как считать»: «Число» with «Старт» and «Цель»
- * (required, a decimal comma accepted, the target other than the start) and «Единица», or «Без
- * прогресса». Saved only with «Готово».
+ * (required, a decimal comma accepted, the target other than the start) and «Единица»; «По
+ * привычке» with «Привычка» («Выберите привычку» until one is chosen) and «Сколько отметок» (a
+ * whole number from 1); «По задачам»; or «Без прогресса». Saved only with «Готово».
  */
-export function NewGoalSheet({ id, year: shownYear, areas, create, onClose }: NewGoalSheetProps) {
+export function NewGoalSheet({
+  id,
+  year: shownYear,
+  areas,
+  habits,
+  create,
+  onClose,
+}: NewGoalSheetProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const thisYear = new Date().getFullYear();
@@ -49,6 +63,8 @@ export function NewGoalSheet({ id, year: shownYear, areas, create, onClose }: Ne
   const [start, setStart] = useState('');
   const [target, setTarget] = useState('');
   const [unit, setUnit] = useState('');
+  const [habitId, setHabitId] = useState(NO_HABIT);
+  const [checkIns, setCheckIns] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<Field>>({});
 
   async function done() {
@@ -60,6 +76,13 @@ export function NewGoalSheet({ id, year: shownYear, areas, create, onClose }: Ne
       if (startValue === undefined) errors.start = numberError(start);
       if (targetValue === undefined) errors.target = numberError(target);
       else if (targetValue === startValue) errors.target = 'goals.goal.targetEqualsStart';
+    }
+    const checkInsValue = parseDecimal(checkIns);
+    if (kind === 'FROM_HABIT') {
+      if (habitId === NO_HABIT) errors.habitId = 'goals.goal.habitRequired';
+      if (checkInsValue === undefined || !Number.isInteger(checkInsValue) || checkInsValue < 1) {
+        errors.checkIns = numberError(checkIns);
+      }
     }
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -75,6 +98,8 @@ export function NewGoalSheet({ id, year: shownYear, areas, create, onClose }: Ne
         targetValue !== undefined && {
           numbers: { start: startValue, target: targetValue, unit },
         }),
+      ...(kind === 'FROM_HABIT' &&
+        checkInsValue !== undefined && { fromHabit: { habitId, target: checkInsValue } }),
     });
     onClose();
   }
@@ -114,7 +139,7 @@ export function NewGoalSheet({ id, year: shownYear, areas, create, onClose }: Ne
           value={year}
           onChange={setYear}
         />
-        <SegmentedControl
+        <SelectRow
           label={t('goals.goal.kind')}
           name="progressKind"
           options={PROGRESS_KINDS.map((value) => ({
@@ -149,6 +174,28 @@ export function NewGoalSheet({ id, year: shownYear, areas, create, onClose }: Ne
               placeholder={t('goals.goal.unitExample')}
               value={unit}
               onChange={setUnit}
+            />
+          </>
+        )}
+        {kind === 'FROM_HABIT' && (
+          <>
+            <SelectRow
+              label={t('goals.goal.habit')}
+              name="habitId"
+              options={[
+                { value: NO_HABIT, label: t('goals.goal.noHabit') },
+                ...habits.map((habit) => ({ value: habit.id, label: habit.name })),
+              ]}
+              value={habitId}
+              onChange={setHabitId}
+            />
+            <InputRow
+              label={t('goals.goal.checkIns')}
+              name="checkIns"
+              inputMode="decimal"
+              autoComplete="off"
+              value={checkIns}
+              onChange={setCheckIns}
             />
           </>
         )}

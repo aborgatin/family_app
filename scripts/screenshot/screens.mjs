@@ -125,18 +125,31 @@ const toHub = [
 ];
 /**
  * Steps on the hub that add a Goal through «+ Новая цель»: `name`, a Life area (`area`, or «Без
- * сферы»), and for a Number its `start`, `target` and `unit`, else «По задачам» with `byTasks`
- * (#158), else «Без прогресса» (#157).
+ * сферы»), optionally next year (`year`), and for a Number its `start`, `target` and `unit`, for
+ * a From habit its `habit` and `checkIns` (#161), else «По задачам» with `byTasks` (#158), else
+ * «Без прогресса» (#157).
  */
-const newGoal = ({ name, area, start, target, unit, byTasks = false }) => [
+const newGoal = ({ name, area, year, start, target, unit, habit, checkIns, byTasks = false }) => [
   { click: 'role=button[name="+ Новая цель"]' },
   { waitFor: "role=dialog" },
   { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
   ...(area === undefined
     ? []
     : [{ select: 'role=dialog >> role=combobox[name="Сфера"]', value: area }]),
-  ...(start === undefined
-    ? [{ click: `role=dialog >> text=${byTasks ? "По задачам" : "Без прогресса"}` }]
+  ...(year === undefined ? [] : [{ click: `role=dialog >> text="${year}"` }]),
+  ...(habit !== undefined
+    ? [
+        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
+        { select: 'role=dialog >> role=combobox[name="Привычка"]', value: habit },
+        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: checkIns },
+      ]
+    : start === undefined
+    ? [
+        {
+          select: 'role=dialog >> role=combobox[name="Как считать"]',
+          value: byTasks ? "По задачам" : "Без прогресса",
+        },
+      ]
     : [
         { fill: 'role=dialog >> role=textbox[name="Старт"]', value: start },
         { fill: 'role=dialog >> role=textbox[name="Цель"]', value: target },
@@ -191,6 +204,29 @@ const goalsWithHabits = [
   ...newHabit({ name: "Читать", area: "Развитие", period: "В месяц", times: "8 раз в месяц" }),
   ...checkInOn("Бег", [0, 2]),
   ...checkInOn("Вода", [0, 1, 2, 3]),
+];
+/** Next calendar year by the device's date, as the «Год» choice of «Новая цель» shows it. */
+const NEXT_YEAR = String(new Date().getFullYear() + 1);
+/** Steps on «Привычки», with `goalsWithHabits`, back to the hub. */
+const habitsToHub = [
+  { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+  { waitFor: 'role=button[name="+ Новая цель"]' },
+];
+/** Steps on the hub to «Привычки». */
+const hubToHabits = [
+  { click: 'role=link[name="Все привычки"]' },
+  { waitFor: 'role=heading[level=1][name="Привычки"]' },
+];
+/**
+ * Steps from /settings to «Привычки» whose «Бег» two Goals count (#161): «Полумарафон» this year
+ * and «Бег <next year>»; «Вода» counted by none.
+ */
+const goalsWithHabitGoals = [
+  ...goalsWithHabits,
+  ...habitsToHub,
+  ...newGoal({ name: "Полумарафон", area: "Здоровье и спорт", habit: "Бег", checkIns: "100" }),
+  ...newGoal({ name: `Бег ${NEXT_YEAR}`, year: NEXT_YEAR, habit: "Бег", checkIns: "150" }),
+  ...hubToHabits,
 ];
 /** Steps on «Привычки» that open the actions of the Habit `name` and pick `action`. */
 const habitAction = (name, action) => [
@@ -546,6 +582,54 @@ export default {
         { wait: 400 },
       ],
     },
+    // A From habit Goal's page (#161): «2 из 100 отметок · Бег», its percentage and bar.
+    {
+      name: "goal-from-habit",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsWithHabits,
+        ...habitsToHub,
+        ...newGoal({ name: "Полумарафон", area: "Здоровье и спорт", habit: "Бег", checkIns: "100" }),
+        ...openGoal("Полумарафон"),
+        { waitFor: "text=/отметок · Бег/" },
+      ],
+    },
+    // «Новая цель» «По привычке» (#161): «Привычка» and «Сколько отметок» filled in.
+    {
+      name: "goals-new-from-habit",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsWithHabits,
+        ...habitsToHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Полумарафон" },
+        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
+        { select: 'role=dialog >> role=combobox[name="Привычка"]', value: "Бег" },
+        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: "100" },
+        { wait: 400 },
+      ],
+    },
+    // Its error: «Выберите привычку» while none is chosen.
+    {
+      name: "goals-new-from-habit-error",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        { click: 'role=button[name="+ Новая цель"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Полумарафон" },
+        { select: 'role=dialog >> role=combobox[name="Как считать"]', value: "По привычке" },
+        { fill: 'role=dialog >> role=textbox[name="Сколько отметок"]', value: "100" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "text=Выберите привычку" },
+      ],
+    },
     // «Итоги: <месяц>» (#156): «Оценки» with «было N» from last month, an Anchor under its Life
     // area, «Друзья» still «—».
     {
@@ -631,7 +715,8 @@ export default {
         { wait: 400 },
       ],
     },
-    // Deleting a Habit asks «Удалить «Бег»? Отметки удалятся.».
+    // Deleting a Habit no Goal counts asks «Удалить «Бег»? Отметки удалятся.», with «Удалить»,
+    // «Остановить» (#161) and «Отменить».
     {
       name: "goals-habits-delete-confirm",
       path: "/settings",
@@ -641,6 +726,36 @@ export default {
         ...goalsWithHabits,
         ...habitAction("Бег", "Удалить"),
         { waitFor: 'role=dialog[name="Удалить «Бег»?"]' },
+        { wait: 400 },
+      ],
+    },
+    // Deleting a Habit two Goals count names them (#161): «Цели «Полумарафон», «Бег 2027»
+    // сохранят набранное…».
+    {
+      name: "goals-habits-delete-goals",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsWithHabitGoals,
+        ...habitAction("Бег", "Удалить"),
+        { waitFor: "text=/сохранят набранное/" },
+        { wait: 400 },
+      ],
+    },
+    // Deleting a Habit one Goal counts: «Цель «Полумарафон» сохранит 2 отметки…» (#161).
+    {
+      name: "goals-habits-delete-one-goal",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsWithHabits,
+        ...habitsToHub,
+        ...newGoal({ name: "Полумарафон", habit: "Бег", checkIns: "100" }),
+        ...hubToHabits,
+        ...habitAction("Бег", "Удалить"),
+        { waitFor: "text=/сохранит/" },
         { wait: 400 },
       ],
     },

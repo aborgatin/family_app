@@ -12,9 +12,10 @@ import {
   Sections,
 } from '@/shared/ui';
 import { GOALS_PATH } from './goalsPaths';
-import { streakText, weekGridDays } from './habitTexts';
+import { deleteHabitText, streakText, weekGridDays } from './habitTexts';
 import { NewHabitSheet } from './NewHabitSheet';
 import { useCheckIns } from './useCheckIns';
+import { useGoals } from './useGoals';
 import { newHabitId, useHabits, type Habit } from './useHabits';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { useLifeAreas } from './useLifeAreas';
@@ -29,8 +30,9 @@ interface HabitsPageProps {
  * by creation, a group of its own with its row (the name and «Серия: 5 дней»; a tap offers
  * «Остановить» and «Удалить») and its week grid, past days and today tappable; then the stopped
  * ones in «Остановленные», collapsed («Показать»), offering «Возобновить» and «Удалить»; then «+
- * Новая привычка». Deleting asks «Удалить «Бег»? Отметки удалятся.». Not reachable while the Goals
- * switch is off: it goes to Home.
+ * Новая привычка». Deleting asks «Удалить «Бег»? Отметки удалятся.», naming the Goals counting it
+ * (`deleteHabitText`), and offers «Остановить» instead for an active one. Not reachable while the
+ * Goals switch is off: it goes to Home.
  */
 export function HabitsPage({ homePath }: HabitsPageProps) {
   const { t } = useTranslation();
@@ -50,6 +52,7 @@ function HabitsSections() {
   const habits = useHabits();
   const { load: checkIns, daysByHabit, checkIn } = useCheckIns();
   const areas = useLifeAreas().load;
+  const goals = useGoals().load;
   // The id of the Habit being added, made once when the sheet opens (S3).
   const [addingId, setAddingId] = useState<string>();
   const [showingStopped, setShowingStopped] = useState(false);
@@ -156,7 +159,15 @@ function HabitsSections() {
           if (!open) setDeleting(undefined);
         }}
         title={t('goals.habits.confirmDelete', { name: deleting?.name ?? '' })}
-        message={t('goals.habits.deleteCheckIns')}
+        message={
+          deleting &&
+          deleteHabitText(
+            t,
+            deleting,
+            goals.status === 'ready' ? goals.value : [],
+            daysOf(deleting),
+          )
+        }
         actions={
           deleting === undefined
             ? []
@@ -166,6 +177,14 @@ function HabitsSections() {
                   destructive: true,
                   onSelect: () => void habits.remove(deleting),
                 },
+                ...(deleting.stopped
+                  ? []
+                  : [
+                      {
+                        label: t('goals.habits.stop'),
+                        onSelect: () => void habits.stop(deleting),
+                      },
+                    ]),
               ]
         }
       />

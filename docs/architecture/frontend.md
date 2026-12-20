@@ -99,7 +99,7 @@ web/src/
                         reviewMonth (the months' pure rules), goalsPaths, HabitsPage
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
-                        habitTexts
+                        habitTexts, useGoalCounts() (what each Goal's progress is counted from)
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
@@ -1119,7 +1119,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Goals
 
-«Цели и сферы» (spec #151; tickets #154 to #160 so far), `features/goals`:
+«Цели и сферы» (spec #151; tickets #154 to #161 so far), `features/goals`:
 
 - **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
   store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
@@ -1200,11 +1200,17 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `hubYears(today, years)`, `takesNewGoals(year, today)` (this or next year), `newGoalYear(shown, today)` and `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
   past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
   counts down too), `stepsProgress` (By tasks, #158: Done items / all items of the Goal list,
-  hidden ones counted, 0 for none) and `parseDecimal` (a decimal comma or point, spaces between digits; else
+  hidden ones counted, 0 for none), `checkInsIn(year, days)` and `habitProgress({counted,
+  target})` (From habit, #161: the Habit's Check-ins dated in the Goal's year / target, clamped
+  to 100) and `parseDecimal` (a decimal comma or point, spaces between digits; else
   `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 → 80 кг» (target below start),
-  percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`) and the progress bar's props;
-  `progressOf(goal, steps)` counts a BY_TASKS Goal by `useGoalSteps()` (`features/lists`: each
-  Goal's Done and all items, by Goal id), as the hub's rows and the Goal page do.
+  percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`), «34 из 100 отметок · Бег»
+  (`checkInsText`; without the Habit's name once it is gone here) and the progress bar's props;
+  `progressOf(goal, counts)` counts a FROM_HABIT or BY_TASKS Goal by its `GoalCounts`, which
+  `useGoalCounts()` gives each Goal, as the hub's rows and the Goal page do: its steps
+  (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its
+  Habit's Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isHabitGoal(goal)`
+  narrows a Goal to FROM_HABIT (`habitId`, `target`).
 - **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year
   switcher «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals plus this
   and next year, oldest first), on `hubYear` until another is chosen (kept while the hub is open),
@@ -1216,20 +1222,24 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   starts on `newGoalYear`: the year shown, or the nearest year that takes new Goals (this or next).
 - **«Новая цель»** `NewGoalSheet`: «Название» (required), «Зачем» (`TextAreaRow`), «Сфера»
   (`SelectRow`, «Без сферы» first and default), «Год» (`SegmentedControl`, this year and next by
-  the device's date, the hub's year chosen) and «Как считать» («Число» / «По задачам» / «Без
-  прогресса»); «Число»
+  the device's date, the hub's year chosen) and «Как считать» (a `SelectRow`, #161: four segments
+  don't fit a phone; «Число» / «По привычке» / «По задачам» / «Без прогресса»); «По привычке» (#161) shows «Привычка» (`SelectRow` of the
+  Member's Habits, stopped ones too, «Не выбрана» first and default; none chosen: «Выберите
+  привычку») and «Сколько отметок» (a whole number from 1, else «Недопустимое значение»), written
+  as `habitId` and `target`; «Число»
   shows «Старт» and «Цель» (required, `inputMode` decimal, read by `parseDecimal`; not a number:
   «Некорректное значение»; equal: «Цель должна отличаться от старта») and «Единица»
   (placeholder «км»). Saved only with «Готово». The server's codes, should another device's
   change hit them, show as rejections (`goal.target_equals_start`, `goal.year_out_of_range`,
-  `goal.progress_kind_immutable`, `saveRejection.ts`).
+  `goal.progress_kind_immutable`, `goal.habit_required`, `saveRejection.ts`).
 - **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы»;
   to Home while the switch is off): titled with the name; «Название», «Зачем», «Сфера» and
   «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»), each auto-saved; «Прогресс»:
   for a Number «34 из 80 км» with its percentage, the bar, «Текущее значение» (auto-saved,
   decimal comma; not a number is refused in the footer) and, at 100 % or more while not
-  ACHIEVED, «Отметить достигнутой»; for By tasks «3 из 8 задач» with its percentage (0 % with no
-  steps), the bar and «Отметить достигнутой» the same way; for a Goal without progress the bar
+  ACHIEVED, «Отметить достигнутой»; for From habit «34 из 100 отметок · Бег» and for By tasks
+  «3 из 8 задач», each with its percentage (0 % with no steps), the bar and «Отметить
+  достигнутой» the same way; for a Goal without progress the bar
   alone, for the year marker; then the steps «Задачи» (`GoalListSection` from `features/lists`:
   the Goal list's `ItemsSection`, its add field «+ Добавить»; each step opens on the item screen
   with its Due date and no «Повтор», back to the Goal page); then «Удалить цель» after «Удалить
@@ -1241,7 +1251,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   which the server refuses, `goal.year_out_of_range`). It writes, in one Outbox batch
   (`useCarryOver()(goal)`, resolving with the new id), a new ACTIVE Goal for `year + 1` with the same
   name, «Зачем», Life area, Progress kind, target and unit (a Number's `start` and `current` =
-  the original's `current`), then `useGoalListCopy()(fromGoalId, toGoalId)` from
+  the original's `current`; a From habit counting the same Habit), then `useGoalListCopy()(fromGoalId, toGoalId)` from
   `features/lists`: the new Goal list (`goalListWrite`) and copies of the original's open steps
   in the order added, text and Description only (no Due date, Assignee or Repeat); then opens the
   new Goal's page. The original is left as it is. A past year's Goal stays editable. An unknown
@@ -1276,7 +1286,13 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   today check in and out with a tap, days to come disabled); then «Остановленные», collapsed
   («Показать» / «Скрыть»), only while some Habit is stopped, its rows offering «Возобновить» /
   «Удалить»; then «+ Новая привычка», with «Привычек пока нет» in the footer while there are none.
-  «Удалить» asks «Удалить «Бег»?» with the message «Отметки удалятся.». The «Новая привычка»
+  «Удалить» asks «Удалить «Бег»?» with the message «Отметки удалятся.», followed, when Goals of
+  any year count the Habit (#161, `deleteHabitText`), by «Цель «Полумарафон» сохранит 34
+  отметки и дальше будет считаться вручную.» (`goals.habits.deleteKeepsCheckIns`, plural: its
+  Check-ins in its year) or «Цели «Полумарафон», «Бег 2027» сохранят набранное и дальше будут
+  считаться вручную.» (`deleteKeepsCounted`); its buttons «Удалить», «Остановить» (an active
+  Habit only: stops it instead) and «Отменить». The server turns those Goals into Number Goals,
+  and the pull brings them. The «Новая привычка»
   sheet (`NewHabitSheet`): «Название» (required), «Сфера» («Без сферы» first and default), «Как
   часто» (`SegmentedControl` «Раз в день» / «В неделю» / «В месяц») and, for a week or a month,
   «Сколько раз» (`SelectRow`, «3 раза в неделю», 1–7 or 1–28; 3 and 4 at first). The server's
@@ -1293,10 +1309,12 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `features/goals/goalRules.test.ts`, `features/goals/habits.test.tsx` (the Habits page, the
   week grid, the sheet, stop, resume and delete, «Привычки сегодня», a deleted Life area's
   Habits, the store upgrade from version 14; the device date fixed) and
-  `features/goals/habitRules.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
+  `features/goals/habitRules.test.ts`, `features/goals/goalsFromHabit.test.tsx` (From habit on
+  the Goal page and the hub, «По привычке», carry-over, the Habit delete ActionSheet, the Goal
+  turned into a Number one; #161); `@/test/goals` has `goalsProfileRow(enabled,
   areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
   `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers, more?)`,
-  `goalListRow(n, goal)`, `habitRow(n, name, more?)`, `checkInRow(habit, day)` (its id the UUID
+  `goalListRow(n, goal)`, `habitGoalRow(n, name, year, habit, target, more?)`, `habitRow(n, name, more?)`, `checkInRow(habit, day)` (its id the UUID
   v5 the app gives it),
   `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
 
@@ -1436,7 +1454,8 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   it, in `CASCADES`, as the server does: a Child its Child lists, Child field values,
   Illnesses and Documents, a Child field its Child field values, a List its Items, Categories, Item history and
   Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area
-  leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a Child field value is stamped with `recordedAt`, never
+  leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a deleted Habit first
+  turns the FROM_HABIT Goals counting it into Number Goals (`countManually`, #161); a Child field value is stamped with `recordedAt`, never
   changes once recorded, and is `ignored` for a deleted or unknown Child or Child field; a List
   made Private loses its Items' Assignees; a repeating Item turned Done (created Done or changed), pushed or by `change`,
   loses its Repeat to a new open Item, its next occurrence, counted as the server does from the
