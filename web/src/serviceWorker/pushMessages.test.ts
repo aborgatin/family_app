@@ -124,6 +124,57 @@ describe('a Notification', () => {
   });
 });
 
+describe('a Notification through an Assistant', () => {
+  // Spec #167 "Notifications through an Assistant": «через <Assistant>» after the Member's name,
+  // the verb still in the Member's Grammatical gender.
+  const sasha = { actorName: 'Саша', actorGrammaticalGender: 'MASCULINE', via: 'Claude' } as const;
+
+  it('names the Items added through it', () => {
+    const payload = notification({ ...sasha, itemNames: ['Молоко', 'Хлеб'], addedCount: 2 });
+
+    expect(show(payload, NOW).body).toBe('Саша через Claude добавил «Молоко», «Хлеб»');
+  });
+
+  it('counts the Items added through it', () => {
+    const payload = notification({
+      ...sasha,
+      listName: 'Супермаркет',
+      itemNames: ['Молоко', 'Хлеб', 'Сыр'],
+      addedCount: 7,
+    });
+
+    expect(show(payload, NOW)).toEqual({
+      title: 'Супермаркет',
+      body: 'Саша через Claude добавил 7 товаров: Молоко, Хлеб, Сыр…',
+      url: '/lists/l1',
+    });
+  });
+
+  it('names the Item assigned through it', () => {
+    const payload = notification({
+      ...sasha,
+      listKind: 'TODO',
+      assignedCount: 1,
+      assignedItemName: 'Купить подарок',
+    });
+
+    expect(show(payload, NOW).body).toBe('Саша через Claude назначил вам «Купить подарок»');
+  });
+
+  it('follows the Member’s Grammatical gender, not the Assistant’s name', () => {
+    const dasha = notification({ via: 'ChatGPT', itemNames: ['Молоко'], addedCount: 1 });
+    const unset = notification({
+      ...sasha,
+      actorGrammaticalGender: null,
+      listKind: 'TODO',
+      assignedCount: 2,
+    });
+
+    expect(show(dasha, NOW).body).toBe('Даша через ChatGPT добавила «Молоко»');
+    expect(show(unset, NOW).body).toBe('Саша через Claude назначил(а) вам 2 задачи');
+  });
+});
+
 describe('a Reminder', () => {
   function reminder(fields: Partial<ReminderPayload>): ReminderPayload {
     return {
@@ -294,6 +345,15 @@ describe('the push data as it arrives', () => {
     expect(readPushMessage(data, NOW).body).toBe('Даша добавил(а) «Молоко»');
   });
 
+  it('is read with a field this worker doesn’t know, as a newer server may send', () => {
+    const data = JSON.stringify({
+      ...notification({ itemNames: ['Молоко'], addedCount: 1 }),
+      origin: 'later',
+    });
+
+    expect(readPushMessage(data, NOW).body).toBe('Даша добавила «Молоко»');
+  });
+
   it.each([
     ['no data', undefined],
     ['not JSON', 'Молоко'],
@@ -301,6 +361,12 @@ describe('the push data as it arrives', () => {
     ['an unknown type', JSON.stringify({ type: 'birthday', url: '/' })],
     ['a Notification missing its fields', JSON.stringify({ type: 'notification', url: '/' })],
     ['a Reminder missing its fields', JSON.stringify({ type: 'reminder', itemName: 'Чай' })],
+    [
+      'a Notification whose Assistant is not text',
+      JSON.stringify(
+        notification({ itemNames: ['Чай'], addedCount: 1, via: 7 as unknown as string }),
+      ),
+    ],
     ...ANNOUNCEMENTS_THAT_CANT_BE_READ,
     ...DOSES_THAT_CANT_BE_READ,
     ...MONTH_REMINDERS_THAT_CANT_BE_READ,
