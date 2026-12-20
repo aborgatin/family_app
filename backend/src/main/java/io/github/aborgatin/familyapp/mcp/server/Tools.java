@@ -285,7 +285,7 @@ class Tools {
                 "Marks one of the Member's Habits done on a day (YYYY-MM-DD; default today, the"
                     + " app's day, see whoami): the Check-in the app's habit screen shows. A day"
                     + " already checked in writes nothing and answers alreadyCheckedIn: true. Past"
-                    + " days are fine, future ones are check_in.day_out_of_range. There is no"
+                    + " days are fine, a day after tomorrow is check_in.day_out_of_range. There is no"
                     + " un-check-in. Habit ids are in get_goals_overview. goals.disabled while"
                     + " «Цели и сферы» is off for the Member.",
                 schema(
