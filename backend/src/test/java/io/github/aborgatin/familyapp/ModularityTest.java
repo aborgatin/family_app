@@ -22,4 +22,19 @@ class ModularityTest {
         .extracting(pkg -> pkg.getName())
         .contains("io.github.aborgatin.familyapp.family");
   }
+
+  @Test
+  void listsDoesNotDependOnGoalsWhileGoalsUsesLists() {
+    // Spec #151: the Goal list lives in lists, which asks goals only through its own interface.
+    assertThat(dependsOn("lists", "goals")).isFalse();
+    assertThat(dependsOn("goals", "lists")).isTrue();
+  }
+
+  private boolean dependsOn(String module, String other) {
+    return modules
+        .getModuleByName(module)
+        .orElseThrow()
+        .getAllDependencies(modules)
+        .containsModuleNamed(other);
+  }
 }

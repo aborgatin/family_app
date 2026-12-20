@@ -30,15 +30,26 @@ import org.springframework.test.web.servlet.MockMvc;
  * The visibility rule of the {@code goals} module (spec #151 "Visibility", as the Medical card's),
  * one case per module table: a row goes only to its Member, on all their devices; the other Member
  * pulls neither the row nor a tombstone of it, and any operation of theirs on it is {@code
- * goals.not_found}. A ticket adding a table to the module adds its case to {@link #tables()}.
+ * goals.not_found}. A ticket adding a table to the module adds its case to {@link #tables()}. A
+ * Goal list and its Items follow the same rule, kept by {@code lists}: their Member is the List's
+ * Owner (the Item's Creator), and an operation on them is {@code list.not_found}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(PostgresTestcontainer.class)
 class GoalsVisibilityTest {
 
-  /** A module table, and how Anna makes and then changes a row of it on her phone. */
-  record ModuleTable(String name, RowMaker create, RowMaker change) {
+  /**
+   * A module table, how Anna makes and then changes a row of it on her phone, the field that names
+   * her as its Member, and the rejection of the other Member's operation on it.
+   */
+  record ModuleTable(
+      String name, RowMaker create, RowMaker change, String memberField, String notFound) {
+
+    ModuleTable(String name, RowMaker create, RowMaker change) {
+      this(name, create, change, "memberId", "goals.not_found");
+    }
+
     @Override
     public String toString() {
       return name;
@@ -60,7 +71,19 @@ class GoalsVisibilityTest {
             anna -> lifeArea(anna, "{\"name\":\"Спорт\",\"position\":1}"),
             anna -> lifeArea(anna, "{\"name\":\"Здоровье\"}")),
         new ModuleTable("area_rating", anna -> areaRating(anna, 7), anna -> areaRating(anna, 8)),
-        new ModuleTable("goal", anna -> goal(anna, "Полумарафон"), anna -> goal(anna, "Марафон")));
+        new ModuleTable("goal", anna -> goal(anna, "Полумарафон"), anna -> goal(anna, "Марафон")),
+        new ModuleTable(
+            "list",
+            GoalsVisibilityTest::goalList,
+            anna -> renamedGoalList(anna, "Шаги"),
+            "ownerId",
+            "list.not_found"),
+        new ModuleTable(
+            "item",
+            anna -> goalListItem(anna, "Записаться на забег"),
+            anna -> goalListItem(anna, "Купить кроссовки"),
+            "creatorId",
+            "list.not_found"));
   }
 
   @Autowired MockMvc mvc;
@@ -87,20 +110,22 @@ class GoalsVisibilityTest {
     assertThat(SyncRequests.change(annasLaptop, before, table.name(), id))
         .containsEntry("deleted", false);
     assertThat(SyncRequests.fields(annasLaptop, table.name(), id))
-        .containsEntry("memberId", SyncRequests.memberId(anna));
+        .containsEntry(table.memberField(), SyncRequests.memberId(anna));
   }
 
   @ParameterizedTest
   @MethodSource("tables")
   void theOtherMemberPullsNoRowAndNoTombstone(ModuleTable table) throws Exception {
     long before = SyncRequests.version(SyncRequests.pull(boris, 0));
+    // His own rows of the table, if it has any (his Default Shopping lists, for the Goal list).
+    List<Map<String, Object>> his = changesOf(boris, table.name());
 
     UUID id = table.create().make(anna);
     table.change().make(anna);
 
     assertThat(SyncRequests.change(boris, 0, table.name(), id)).isNull();
     assertThat(SyncRequests.change(boris, before, table.name(), id)).isNull();
-    assertThat(changesOf(boris, table.name())).isEmpty();
+    assertThat(changesOf(boris, table.name())).isEqualTo(his);
   }
 
   @ParameterizedTest
@@ -113,7 +138,7 @@ class GoalsVisibilityTest {
             SyncRequests.upsert(table.name(), id, "{}"),
             SyncRequests.delete(table.name(), id))
         .andExpect(jsonPath("$.results[*].status", contains("rejected", "rejected")))
-        .andExpect(jsonPath("$.results[*].code", contains("goals.not_found", "goals.not_found")));
+        .andExpect(jsonPath("$.results[*].code", contains(table.notFound(), table.notFound())));
   }
 
   /** Turns Anna's Goals switch; returns her profile's id. */
@@ -158,6 +183,41 @@ class GoalsVisibilityTest {
             """
                 .formatted(Year.now(ZoneId.systemDefault()).getValue(), name, LIFE_AREA)));
     return GOAL;
+  }
+
+  /** The id of the Goal list of Anna's one Goal. */
+  static final UUID GOAL_LIST = UUID.fromString("90a11150-0000-4000-8000-000000000001");
+
+  static UUID goalList(Browser anna) throws Exception {
+    goal(anna, "Полумарафон");
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(
+            "list",
+            GOAL_LIST,
+            "{\"name\":\"Задачи\",\"kind\":\"TODO\",\"visibility\":\"PRIVATE\",\"goalId\":\"%s\"}"
+                .formatted(GOAL)));
+    return GOAL_LIST;
+  }
+
+  static UUID renamedGoalList(Browser anna, String name) throws Exception {
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert("list", GOAL_LIST, "{\"name\":\"%s\"}".formatted(name)));
+    return GOAL_LIST;
+  }
+
+  /** The id of the one Item of the Goal list of Anna's one Goal. */
+  static final UUID GOAL_LIST_ITEM = UUID.fromString("90a11171-0000-4000-8000-000000000001");
+
+  static UUID goalListItem(Browser anna, String text) throws Exception {
+    goalList(anna);
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(
+            "item",
+            GOAL_LIST_ITEM,
+            "{\"listId\":\"%s\",\"text\":\"%s\"}".formatted(GOAL_LIST, text)));
+    return GOAL_LIST_ITEM;
   }
 
   static List<Map<String, Object>> changesOf(Browser device, String table) throws Exception {

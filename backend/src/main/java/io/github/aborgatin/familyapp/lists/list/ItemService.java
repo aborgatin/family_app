@@ -245,7 +245,8 @@ class ItemService implements SyncableTable {
    * Repeat with it. Rejected: the field, even {@code null}, on an Item of a List that is not a Todo
    * list ({@code item.list_not_todo}), an unknown value ({@code validation.failed}, {@code
    * value.invalid}), and a Repeat on an Item left without a Due date ({@code
-   * item.repeat_without_due_date}).
+   * item.repeat_without_due_date}), and any Repeat on an Item of a Goal list ({@code
+   * goal_list.repeat_not_allowed}; spec #151: a repeated action is a Habit).
    */
   @Nullable
   private static Repeat repeat(
@@ -258,6 +259,12 @@ class ItemService implements SyncableTable {
     errors.throwIfAny();
     if (repeat == null) {
       return null;
+    }
+    if (list.goalId() != null) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "goal_list.repeat_not_allowed",
+          Map.of("listId", list.id().toString()));
     }
     if (dueDate.day() == null) {
       throw new ApiException(HttpStatus.CONFLICT, "item.repeat_without_due_date");
@@ -329,9 +336,10 @@ class ItemService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     List<ItemEntity> changed = items.findByVersionGreaterThan(version);
-    return SyncRow.changes(
+    return visibleLists.changes(
+        memberId,
         changed,
-        visibleLists.rowsVisibleTo(memberId, changed, ItemEntity::listId),
+        ItemEntity::listId,
         (item, fields) -> {
           fields.put("listId", item.listId().toString());
           fields.put("text", item.text());

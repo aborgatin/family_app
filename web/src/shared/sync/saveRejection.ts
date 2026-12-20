@@ -21,6 +21,15 @@ const REJECTION_KEYS = {
   'list.child_shared_only': 'sync.rejected.listChildSharedOnly',
   'list.child_immutable': 'sync.rejected.listChildImmutable',
   'list.child_not_found': 'sync.rejected.listChildNotFound',
+  // A Goal list (#158) is made by the app with its Goal, a Private Todo list that never changes
+  // Goal: never offered otherwise, but each its own reason, like a Child list's. Its Goal deleted
+  // meanwhile makes the server ignore the create, not reject it.
+  'list.goal_todo_only': 'sync.rejected.listGoalTodoOnly',
+  'list.goal_private_only': 'sync.rejected.listGoalPrivateOnly',
+  'list.goal_immutable': 'sync.rejected.listGoalImmutable',
+  'list.goal_not_found': 'sync.rejected.listGoalNotFound',
+  // The item screen offers no «Повтор» in a Goal list; one chosen on an older app version.
+  'goal_list.repeat_not_allowed': 'sync.rejected.goalListRepeatNotAllowed',
   // «Скрыть» on a Shopping or Wish list: never offered, but its own reason (ticket #93).
   'list.hide_done_not_todo': 'sync.rejected.listHideDoneNotTodo',
   // Keep bought in place on a Todo or Wish list: never offered, but its own reason (ticket #147).

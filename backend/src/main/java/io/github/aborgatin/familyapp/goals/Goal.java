@@ -35,11 +35,13 @@ class Goal implements SyncedRecord {
   }
 
   /**
-   * How its progress is counted (GLOSSARY "Progress kind"). FROM_HABIT and BY_TASKS come with later
-   * tickets (the column already admits them).
+   * How its progress is counted (GLOSSARY "Progress kind"). BY_TASKS is counted by the client from
+   * the Goal's Goal list (ticket #158); FROM_HABIT comes with a later ticket (the column already
+   * admits it).
    */
   enum ProgressKind {
     NUMBER,
+    BY_TASKS,
     NONE
   }
 
@@ -57,7 +59,7 @@ class Goal implements SyncedRecord {
 
   /**
    * A NUMBER Goal's numbers: from {@code start} towards {@code target}, either direction. Stored in
-   * the Goal's own columns, all {@code null} for a NONE Goal.
+   * the Goal's own columns, all {@code null} for a Goal of another kind.
    */
   @Embeddable
   record Numbers(BigDecimal start, BigDecimal target, BigDecimal current, @Nullable String unit) {}

@@ -102,9 +102,10 @@ class CategoryService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     List<CategoryEntity> changed = categories.findByVersionGreaterThan(version);
-    return SyncRow.changes(
+    return visibleLists.changes(
+        memberId,
         changed,
-        visibleLists.rowsVisibleTo(memberId, changed, CategoryEntity::listId),
+        CategoryEntity::listId,
         (category, fields) -> {
           fields.put("listId", category.listId().toString());
           fields.put("name", category.name());

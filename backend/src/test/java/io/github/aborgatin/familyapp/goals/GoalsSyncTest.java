@@ -166,14 +166,33 @@ class GoalsSyncTest {
   }
 
   @Test
-  void onlyNumberAndNoneAreProgressKindsForNow() throws Exception {
+  void aByTasksGoalHasNoNumbers() throws Exception {
+    UUID id = UUID.randomUUID();
+
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(
+            GOAL,
+            id,
+            "{\"year\":2027,\"name\":\"Ремонт\",\"status\":\"ACTIVE\","
+                + "\"progressKind\":\"BY_TASKS\",\"start\":0,\"target\":5}"));
+
+    assertThat(SyncRequests.fields(anna, GOAL, id))
+        .containsEntry("progressKind", "BY_TASKS")
+        .containsEntry("start", null)
+        .containsEntry("target", null)
+        .containsEntry("current", null);
+  }
+
+  @Test
+  void fromHabitIsNoProgressKindYet() throws Exception {
     SyncRequests.push(
             anna,
             SyncRequests.upsert(
                 GOAL,
                 UUID.randomUUID(),
                 "{\"year\":2027,\"name\":\"Бег\",\"status\":\"ACTIVE\","
-                    + "\"progressKind\":\"BY_TASKS\"}"))
+                    + "\"progressKind\":\"FROM_HABIT\"}"))
         .andExpect(
             jsonPath("$.results[0].params.errors[?(@.field=='progressKind')].code")
                 .value("value.invalid"));

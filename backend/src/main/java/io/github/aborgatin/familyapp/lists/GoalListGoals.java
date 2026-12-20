@@ -1,0 +1,23 @@
+package io.github.aborgatin.familyapp.lists;
+
+import java.util.UUID;
+
+/**
+ * What {@code lists} asks about the Goal of a Goal list (spec #151): owned here and implemented by
+ * the {@code goals} module, so that {@code lists} does not depend on {@code goals}.
+ */
+public interface GoalListGoals {
+
+  /** Whether the Goal is there for the Member, as their own. */
+  Presence presence(UUID goalId, UUID memberId);
+
+  /** A Goal as one Member sees it. */
+  enum Presence {
+    /** The Member's own Goal, not deleted. */
+    PRESENT,
+    /** The Member's own Goal, deleted: a Goal list created for it meanwhile is ignored. */
+    DELETED,
+    /** Never created, or another Member's Goal, which is treated as unknown. */
+    UNKNOWN
+  }
+}

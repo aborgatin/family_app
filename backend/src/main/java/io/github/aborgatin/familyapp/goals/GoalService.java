@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.goals;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import io.github.aborgatin.familyapp.lists.GoalDeleted;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
@@ -15,25 +16,33 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
  * The {@code goal} table of the sync push and pull (spec #151 "Yearly Goals", ticket #157): a
- * Member's Goal for this year or next, measured by a Number or by nothing (None), with its Goal
- * status. Past years' Goals stay editable.
+ * Member's Goal for this year or next, measured by a Number, by its Goal list's Done items (By
+ * tasks, ticket #158, counted by the client) or by nothing (None), with its Goal status. Past
+ * years' Goals stay editable.
  */
 @Service
 class GoalService implements SyncableTable {
 
   private final GoalRepository goals;
   private final LifeAreaRepository areas;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
-  GoalService(GoalRepository goals, LifeAreaRepository areas, Clock clock) {
+  GoalService(
+      GoalRepository goals,
+      LifeAreaRepository areas,
+      ApplicationEventPublisher events,
+      Clock clock) {
     this.goals = goals;
     this.areas = areas;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -52,7 +61,8 @@ class GoalService implements SyncableTable {
    * goal.target_equals_start}), above or below it. ACHIEVED stamps {@code achievedOn} with the
    * server's date, leaving it clears it. A Life area that is deleted leaves the Goal in «Без
    * сферы»; another Member's, or none, is {@code goals.not_found}, as is any operation on another
-   * Member's Goal. A delete soft-deletes it.
+   * Member's Goal. A delete soft-deletes it, and its Goal list with its Items ({@link GoalDeleted},
+   * in the same operation).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -237,6 +247,7 @@ class GoalService implements SyncableTable {
   private Outcome delete(Goal goal) {
     goal.markDeleted();
     goals.saveAndFlush(goal);
+    events.publishEvent(new GoalDeleted(goal.id()));
     return Outcome.APPLIED;
   }
 

@@ -84,9 +84,10 @@ class ItemHistoryService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     List<ItemHistoryEntity> changed = history.findByVersionGreaterThan(version);
-    return SyncRow.changes(
+    return visibleLists.changes(
+        memberId,
         changed,
-        visibleLists.rowsVisibleTo(memberId, changed, ItemHistoryEntity::listId),
+        ItemHistoryEntity::listId,
         (row, fields) -> {
           fields.put("listId", row.listId().toString());
           fields.put("name", row.name());
