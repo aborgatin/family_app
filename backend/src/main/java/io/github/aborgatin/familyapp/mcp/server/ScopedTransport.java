@@ -26,21 +26,24 @@ final class ScopedTransport implements McpStatelessServerTransport {
   private final ToolCallLimits limits;
   private final Members members;
   private final ToolScopes scopes;
+  private final ToolErrors errors;
 
   ScopedTransport(
       McpStatelessServerTransport delegate,
       ToolCallLimits limits,
       Members members,
-      ToolScopes scopes) {
+      ToolScopes scopes,
+      ToolErrors errors) {
     this.delegate = delegate;
     this.limits = limits;
     this.members = members;
     this.scopes = scopes;
+    this.errors = errors;
   }
 
   @Override
   public void setMcpHandler(McpStatelessServerHandler handler) {
-    delegate.setMcpHandler(new ScopedHandler(handler, limits, members, scopes));
+    delegate.setMcpHandler(new ScopedHandler(handler, limits, members, scopes, errors));
   }
 
   @Override
@@ -54,7 +57,11 @@ final class ScopedTransport implements McpStatelessServerTransport {
   }
 
   private record ScopedHandler(
-      McpStatelessServerHandler handler, ToolCallLimits limits, Members members, ToolScopes scopes)
+      McpStatelessServerHandler handler,
+      ToolCallLimits limits,
+      Members members,
+      ToolScopes scopes,
+      ToolErrors errors)
       implements McpStatelessServerHandler {
 
     @Override
@@ -102,11 +109,11 @@ final class ScopedTransport implements McpStatelessServerTransport {
      * A tool call answered with a tool error result instead of running: a JSON-RPC result over HTTP
      * 200, as MCP clients show a tool's errors to the model, not an HTTP error status.
      */
-    private static Mono<McpSchema.JSONRPCResponse> refused(
+    private Mono<McpSchema.JSONRPCResponse> refused(
         McpSchema.JSONRPCRequest request, String code, Map<String, ?> params) {
       return Mono.just(
           new McpSchema.JSONRPCResponse(
-              McpSchema.JSONRPC_VERSION, request.id(), ToolErrors.result(code, params), null));
+              McpSchema.JSONRPC_VERSION, request.id(), errors.result(code, params), null));
     }
 
     /** Whole seconds, rounded up, at least 1. */

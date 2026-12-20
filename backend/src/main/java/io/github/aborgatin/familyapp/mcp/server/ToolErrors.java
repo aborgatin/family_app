@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.LinkedHashMap;
@@ -7,15 +8,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Component;
 
 /**
  * A tool error as the Assistant reads it (spec #167 "Tools"): the app's error code and params, and
- * a short Russian message the Assistant can pass on to the Member. Every error code the MCP server
- * answers itself is declared here. The message is the tool's own for a code where the Assistant
- * needs more than the app says ({@link #MESSAGES}: which tool gives the right id, what to ask the
- * Member), else the web app's ({@link WebErrorMessages}), else {@link #OTHER}.
+ * a short Russian message the Assistant can pass on to the Member. Every error code the mcp module
+ * sends is declared here, its one registry ({@code scripts/check-error-codes.sh} rejects a bare
+ * code string elsewhere in the module). The message is the tool's own for a code where the
+ * Assistant needs more than the app says ({@link #MESSAGES}: which tool gives the right id, what to
+ * ask the Member), else the web app's ({@link WebErrorMessages}), else {@link #OTHER}.
  */
-final class ToolErrors {
+@Component
+public final class ToolErrors {
+
+  /** The consent page's Assistant for a {@code client_id} no Assistant registered. */
+  public static final String ASSISTANT_CLIENT_NOT_FOUND = "assistant_client.not_found";
 
   /** A Medical tool called without its scope (spec #167 "Tools"). */
   static final String MEDICAL_SCOPE_REQUIRED = "medical.scope_required";
@@ -122,24 +129,25 @@ final class ToolErrors {
                   + " без ask_author."),
           Map.entry(DAY_OUT_OF_RANGE, "Отметить привычку можно не позже завтрашнего дня."));
 
-  private static final WebErrorMessages WEB = WebErrorMessages.fromClasspath();
-
   /** For a code the web app has no message for, or only its generic one. */
   private static final String OTHER = "Не получилось. Попробуйте ещё раз или откройте приложение.";
 
-  private ToolErrors() {}
+  private final JsonText text;
+  private final WebErrorMessages web;
 
-  static McpSchema.CallToolResult result(String code, @Nullable Map<String, ?> params) {
+  ToolErrors(JsonText text, ObjectMapper json) {
+    this.text = text;
+    this.web = WebErrorMessages.fromClasspath(json);
+  }
+
+  McpSchema.CallToolResult result(String code, @Nullable Map<String, ?> params) {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("code", code);
     Map<String, ?> given = Optional.<Map<String, ?>>ofNullable(params).orElse(Map.of());
     body.put("params", given);
     body.put(
         "message",
-        Optional.ofNullable(MESSAGES.get(code)).or(() -> WEB.message(code, given)).orElse(OTHER));
-    return McpSchema.CallToolResult.builder()
-        .content(List.of(JsonText.of(body)))
-        .isError(true)
-        .build();
+        Optional.ofNullable(MESSAGES.get(code)).or(() -> web.message(code, given)).orElse(OTHER));
+    return McpSchema.CallToolResult.builder().content(List.of(text.of(body))).isError(true).build();
   }
 }

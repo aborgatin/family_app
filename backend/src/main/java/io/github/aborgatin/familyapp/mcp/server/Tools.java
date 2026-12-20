@@ -33,6 +33,14 @@ class Tools {
   private static final McpSchema.JsonSchema NO_ARGUMENTS =
       new McpSchema.JsonSchema("object", Map.of(), List.of(), false, null, null);
 
+  private final JsonText text;
+  private final ToolErrors errors;
+
+  Tools(JsonText text, ToolErrors errors) {
+    this.text = text;
+    this.errors = errors;
+  }
+
   private static final Map<String, Object> KIND =
       Map.of(
           "type",
@@ -76,7 +84,8 @@ class Tools {
         limits,
         members,
         new ToolScopes(
-            tools.orderedStream().flatMap(List::stream).map(SyncToolSpecification::tool).toList()));
+            tools.orderedStream().flatMap(List::stream).map(SyncToolSpecification::tool).toList()),
+        errors);
   }
 
   @Bean
@@ -814,7 +823,7 @@ class Tools {
                         "dryRun",
                         DRY_RUN),
                     List.of("illnessOrConditionId", "date", "text"))),
-            medical::addNote));
+            medical::addNoteEvent));
   }
 
   /** An object schema with these optional properties. */
@@ -898,13 +907,12 @@ class Tools {
   }
 
   /** A tool whose result is its answer as JSON text. */
-  private static SyncToolSpecification tool(
-      McpSchema.Tool tool, Function<ToolArguments, Object> answer) {
-    return contentTool(tool, arguments -> List.of(JsonText.of(answer.apply(arguments))));
+  private SyncToolSpecification tool(McpSchema.Tool tool, Function<ToolArguments, Object> answer) {
+    return contentTool(tool, arguments -> List.of(text.of(answer.apply(arguments))));
   }
 
   /** A tool whose result is these contents, such as a Document's JSON and its pages. */
-  private static SyncToolSpecification contentTool(
+  private SyncToolSpecification contentTool(
       McpSchema.Tool tool, Function<ToolArguments, List<McpSchema.Content>> contents) {
     return SyncToolSpecification.builder()
         .tool(tool)
@@ -914,12 +922,12 @@ class Tools {
         .build();
   }
 
-  private static McpSchema.CallToolResult result(
+  private McpSchema.CallToolResult result(
       Function<ToolArguments, List<McpSchema.Content>> contents, ToolArguments arguments) {
     try {
       return McpSchema.CallToolResult.builder().content(contents.apply(arguments)).build();
     } catch (ApiException e) {
-      return ToolErrors.result(e.error().code(), e.error().params());
+      return errors.result(e.error().code(), e.error().params());
     }
   }
 }

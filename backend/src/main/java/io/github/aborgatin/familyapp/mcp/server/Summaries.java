@@ -100,7 +100,7 @@ final class Summaries {
   }
 
   /** {@code add_note}: the note's text in the Illness or Condition. */
-  static String note(String text, String illnessName, @Nullable String childName) {
+  static String noteEvent(String text, String illnessName, @Nullable String childName) {
     return "Добавил заметку «%s» в «%s»".formatted(text, illnessName) + onCard(childName);
   }
 

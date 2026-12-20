@@ -35,7 +35,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class NullArguments extends OncePerRequestFilter {
 
   private static final String ATTRIBUTE = NullArguments.class.getName();
-  private static final ObjectMapper json = new ObjectMapper();
+
+  private final ObjectMapper json;
+
+  NullArguments(ObjectMapper json) {
+    this.json = json;
+  }
 
   /** The names of the current tool call's arguments that are {@code null}; empty outside one. */
   static Set<String> current() {
@@ -62,7 +67,7 @@ class NullArguments extends OncePerRequestFilter {
     chain.doFilter(new Replayed(request, body), response);
   }
 
-  private static Set<String> nullArguments(byte[] body) {
+  private Set<String> nullArguments(byte[] body) {
     Set<String> names = new HashSet<>();
     try {
       JsonNode message = json.readTree(body);

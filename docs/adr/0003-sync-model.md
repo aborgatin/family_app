@@ -14,7 +14,8 @@ appear on the other's device within seconds. Only two users edit data.
   (client-generated UUIDs) and assigns a monotonically increasing **version** to every changed row.
 - Clients pull "all changes since version N". Deletes are soft (`deleted=true`) so they sync.
 - Conflicts: **last write wins per field**. Adding and checking items never conflict.
-- Live updates: **Server-Sent Events** notify open clients to pull; **Web Push** when the app is closed.
+- Live updates: **Server-Sent Events** notify open clients to pull; **Web Push** when the app is
+  closed.
 
 ## Consequences
 - Simple to implement and debug; no CRDT library.

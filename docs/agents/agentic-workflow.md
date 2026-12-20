@@ -25,11 +25,11 @@ Everything the workflow needs is in the repo, except accounts and tools:
 
 ## 1. Grill: `/grill-with-docs` (user-only)
 
-Paste a brief, or give the issue it was filed as (a brief written in a claude.ai chat is filed as
-an issue titled `Brief: …`): what and why, what is already decided, what is still open. The agent reads
+Paste a brief, or give the issue it was filed as (a brief written in a claude.ai chat is filed as an
+issue titled `Brief: …`): what and why, what is already decided, what is still open. The agent reads
 `GLOSSARY.md`, `docs/PLAN.md`, `docs/adr/`, `CODING_STANDARDS.md` and the relevant
-`docs/architecture/` file, plus any mock-up linked in the brief, then asks questions in rounds,
-each with a recommended answer ("yes" accepts it).
+`docs/architecture/` file, plus any mock-up linked in the brief, then asks questions in rounds, each
+with a recommended answer ("yes" accepts it).
 
 - It looks up facts (code, docs, mock-ups) itself and only asks for decisions.
 - It challenges terms against `GLOSSARY.md` and updates the glossary as soon as a term is
@@ -81,6 +81,8 @@ native blocking links, labelled `ready-for-agent`.
 - It proposes the breakdown first; the human approves it.
 - Each ticket fits one fresh agent context, so the spec's own ticket sketch is often too coarse.
 - Tickets that can run in parallel never add the same new piece (`to-tickets` step 3c).
+- A blocking edge means "merged into the integration branch", so a **gated ticket** left open for
+  its production QA blocks nothing.
 - A lint rule that would fail on code not yet migrated goes in the last ticket, blocked by all
   the migrations.
 - Each ticket points to the shared checks in [`ticket-checks.md`](ticket-checks.md) (tests,
@@ -95,13 +97,17 @@ Start it in a **new session**, on an up-to-date `main`. It runs the ticket graph
 
 - creates the integration branch, and a draft PR after the first merge that closes the spec and
   its tickets;
-- gives each ticket on the frontier (all blockers closed) a fresh implementer agent in its own
+- gives each ticket on the frontier (all blockers merged) a fresh implementer agent in its own
   worktree, built test-first with `/tdd`, run in the background so tickets run in parallel;
 - merges each finished ticket through a merger agent, which checks the diff against the ticket's
-  acceptance criteria and runs `scripts/check.sh`;
+  acceptance criteria and the spec's user stories in the files it touches, runs the Standards
+  review and `scripts/check.sh`;
 - starts newly unblocked tickets as soon as their blockers merge;
-- at the end, runs `/code-review` (standards from `CODING_STANDARDS.md` + spec match) and fixes
-  every finding in one fresh agent.
+- takes a **gated ticket** (a production check before the rest) to `main` in its own PR with a QA
+  checklist for the human, then merges `main` back into the integration branch; the ticket stays
+  open for the QA (#171, PR #181);
+- every 3–4 merges and at the end, runs `/code-review` (standards from `CODING_STANDARDS.md` +
+  spec match) on the whole branch and fixes every finding in one fresh agent.
 
 **Usage budget** (from the M1 retro): a run takes hours and the claude.ai 5-hour usage limit
 stops every running agent at once. The skill:
@@ -133,7 +139,8 @@ spec and its tickets.
 ## 9. Manual QA
 
 Work only a person can do (real phones, accounts, money, the server) is a `ready-for-human`
-ticket with a 🧑 in its title, e.g. #28 (acceptance on real phones). Findings become new issues;
+ticket with a 🧑 in its title, e.g. #28 (acceptance on real phones); the checks on the server
+are in [`deployment.md`](../architecture/deployment.md#production-qa). Findings become new issues;
 M1's manual QA produced spec #35.
 
 ## 10. Retro: `/retro` (user-only)

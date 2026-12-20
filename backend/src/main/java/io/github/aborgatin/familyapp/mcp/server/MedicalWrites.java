@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.Children;
@@ -12,6 +11,7 @@ import io.github.aborgatin.familyapp.medical.MedicalCards.IllnessOrCondition;
 import io.github.aborgatin.familyapp.medical.MedicalCards.MedicineName;
 import io.github.aborgatin.familyapp.sync.TimeOfDay;
 import io.github.aborgatin.familyapp.sync.Write;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -192,7 +192,7 @@ class MedicalWrites {
    * documentId} (an upload of {@code start_upload}) when given.
    */
   @Transactional
-  Map<String, Object> addNote(ToolArguments arguments) {
+  Map<String, Object> addNoteEvent(ToolArguments arguments) {
     UUID illnessId = arguments.requiredUuid("illnessOrConditionId");
     DayAndTime at = new DayAndTime(arguments.requiredDate("date"), arguments.time("time"));
     String text = arguments.requiredText("text");
@@ -218,7 +218,7 @@ class MedicalWrites {
         event,
         "add_note",
         MedicalRecordKind.NOTE,
-        Summaries.note(text, illness.name(), childName(illness.childId())),
+        Summaries.noteEvent(text, illness.name(), childName(illness.childId())),
         documentId);
   }
 

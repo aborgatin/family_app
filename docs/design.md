@@ -4,8 +4,8 @@ The design brief every screen follows (ADR-0008, spec #35). The look is iOS, in 
 iPhone Settings app; the Mac gets the same screens, adapted inside the components. Screens are
 built only from `web/src/shared/ui`; a new look is added there first, with a section here.
 
-Code: tokens and base styles in `web/src/shared/ui/theme.css`, the theme script in
-`web/index.html`, components in `web/src/shared/ui/`. Architecture: [`frontend.md`](architecture/frontend.md).
+Code: tokens and base styles in `web/src/shared/ui/theme.css`, the theme script in `web/index.html`,
+components in `web/src/shared/ui/`. Architecture: [`frontend.md`](architecture/frontend.md).
 
 ## Contents
 
@@ -15,9 +15,17 @@ step with the headings).
 - [Tokens](#tokens): the colour tokens, light and dark, and how components use them
 - [Type](#type): the system font and the iOS type scale
 - [Theme](#theme): «Авто», light and dark, the stored choice and the theme script
-- [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide, keyboard and focus, motion, text and names
-- [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps, CommentRow, Composer, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+- [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide,
+  keyboard and focus, motion, text and names
+- [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with
+  undo or confirmation
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link,
+  Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice,
+  DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl,
+  SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle,
+  SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps,
+  CommentRow, Composer, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card,
+  RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -56,13 +64,15 @@ a new token here, with its light and dark values.
 | `child-face`       | Child color 38% on white | same           | the drawing's face                         |
 
 Contrast is WCAG AA (4.5:1 for text) in both themes, checked by `shared/ui/theme.test.ts` for every
-text/background pair; a new token that carries text or sits under it gets its pair there. The
-Child colors are the same in both themes. The three `child*` tokens mix the Child color the
-element sets in `--child-color` (`@theme inline`, so they mix where used); `label` (the initial) is
-checked on the `child-tint` of every Child color in both themes. Three
-deliberate departures from the iOS values: light destructive text is `#D70015` (iOS `#FF3B30` is
-3.5:1 on white), in dark the filled button is `#0071E3` (white on `#0A84FF` is 3.7:1), and the swipe
-«Удалить» in dark is `#E0262B` (white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with the Child colours; besides controls it only marks progress (a Goal's bar, the steps reached in `StatusSteps`).
+text/background pair; a new token that carries text or sits under it gets its pair there. The Child
+colors are the same in both themes. The three `child*` tokens mix the Child color the element sets
+in `--child-color` (`@theme inline`, so they mix where used); `label` (the initial) is checked on
+the `child-tint` of every Child color in both themes. Three deliberate departures from the iOS
+values: light destructive text is `#D70015` (iOS `#FF3B30` is 3.5:1 on white), in dark the filled
+button is `#0071E3` (white on `#0A84FF` is 3.7:1), and the swipe «Удалить» in dark is `#E0262B`
+(white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with
+the Child colours; besides controls it only marks progress (a Goal's bar, the steps reached in
+`StatusSteps`).
 
 The app icon (`web/public/icon.svg`) is the house in `accent`; maskable and Apple icons are padded
 on white. Manifest `theme_color` / `background_color` are the light `background`.
@@ -92,12 +102,12 @@ starts, so the wrong theme never flashes: it sets `<html data-theme="light|dark"
 `new StorageEvent('storage', { key: 'theme' })` on `window` to apply it in the same window.
 
 The status bar is `default`: opaque, above the page, not over it. The nav bar pads by
-`safe-area-inset-top` (`pt-bar`), plus 1.5rem in the Home Screen app (`display-mode:
-standalone`): iOS 26+ blurs the top of a Home Screen app's page over the nav bar's buttons, and
-neither status-bar style nor a solid bar stopped it on iOS 27.2.1. The page bottom pads by `safe-area-inset-bottom`, the sides by
-`safe-area-inset-left/right`. Components pad with the utilities in `theme.css`: `px-safe-<n>`
-(the side inset, but at least spacing `n`), `pt-safe-<n>` / `pb-safe-<n>` (the inset plus
-spacing `n`).
+`safe-area-inset-top` (`pt-bar`), plus 1.5rem in the Home Screen app (`display-mode: standalone`):
+iOS 26+ blurs the top of a Home Screen app's page over the nav bar's buttons, and neither status-bar
+style nor a solid bar stopped it on iOS 27.2.1. The page bottom pads by `safe-area-inset-bottom`,
+the sides by `safe-area-inset-left/right`. Components pad with the utilities in `theme.css`:
+`px-safe-<n>` (the side inset, but at least spacing `n`), `pt-safe-<n>` / `pb-safe-<n>` (the inset
+plus spacing `n`).
 
 ## Rules every component follows
 
@@ -120,16 +130,16 @@ spacing `n`).
 
 - **Auto-save** for editing what exists: text saves on blur or Enter, a choice saves on tap. Esc
   puts the saved value back. When the saved value changes from elsewhere (a pull, or the server's
-  copy after a rejected change), a row the Member isn't editing shows it. A spinner appears at the right of the row only after ~400 ms. No
-  success toast or checkmark.
-- **On failure** the typed value stays; a red message goes in the group footer under the row
-  («Не удалось сохранить. Проверьте соединение.») with «Повторить». A change the server rejected later,
-  after the sync push, is not a footer line: the screen may be gone by then, so a `Toast` says
-  «Не удалось сохранить» once, wherever the Member is. A validation error (an empty
-  name, with `required` on `useAutoSaveText()`) shows there and sends nothing. A failed choice goes back to the previous value with the
-  same message; a choice that saves online only may say what it needs instead when the server
-  can't be reached (`useAutoSaveChoice`'s `offlineMessage`: «Нужен интернет, чтобы включить» for
-  the Goals switch). Messages come from `errorMessage()` (I3).
+  copy after a rejected change), a row the Member isn't editing shows it. A spinner appears at the
+  right of the row only after ~400 ms. No success toast or checkmark.
+- **On failure** the typed value stays; a red message goes in the group footer under the row («Не
+  удалось сохранить. Проверьте соединение.») with «Повторить». A change the server rejected later,
+  after the sync push, is not a footer line: the screen may be gone by then, so a `Toast` says «Не
+  удалось сохранить» once, wherever the Member is. A validation error (an empty name, with
+  `required` on `useAutoSaveText()`) shows there and sends nothing. A failed choice goes back to the
+  previous value with the same message; a choice that saves online only may say what it needs
+  instead when the server can't be reached (`useAutoSaveChoice`'s `offlineMessage`: «Нужен интернет,
+  чтобы включить» for the Goals switch). Messages come from `errorMessage()` (I3).
 - How: `useAutoSaveText()` / `useAutoSaveChoice()` from `shared/ui` hold all of this. A screen
   gives them the row's `name`, the saved value and a `save(value)` that resolves with the value
   as saved; spreads `input` onto an `InputRow` / `control` onto a `SegmentedControl`; and passes
@@ -201,10 +211,10 @@ line in `subhead` `secondary-label` under the large title, scrolling away with i
 
 Does something. `variant`: `plain` (accent text, default), `destructive` (red text), `primary`
 (filled, full width, for the one confirm action of an auth form). Text, an icon before text
-(`icon`), or an icon alone with a translated `label`. `type="submit"` inside a form.
-`size="small"`: footnote-sized, for a section footer («Повторить»); it keeps its touch target
-without pushing the lines apart. `expanded` marks a button that shows or hides something
-(`aria-expanded`). Touch: 44px target; primary is 50px tall. Fine pointer: 28px (primary 36px). Hover dims it; disabled is 40%
+(`icon`), or an icon alone with a translated `label`. `type="submit"` inside a form. `size="small"`:
+footnote-sized, for a section footer («Повторить»); it keeps its touch target without pushing the
+lines apart. `expanded` marks a button that shows or hides something (`aria-expanded`). Touch: 44px
+target; primary is 50px tall. Fine pointer: 28px (primary 36px). Hover dims it; disabled is 40%
 opacity.
 
 ### Link
@@ -216,11 +226,15 @@ navigating.
 
 ### Icon
 
-`<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `add` (+, «Предложить идею» in the Ideas' nav bar), `back`,
-`check` (the chosen colour), `chevron`, `clear` (a circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a `NavMenu`),
-`expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`), `offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `private` (a lock: a Private List), `reorder` (≡, a drag handle), `settings`, `shared` (two people: a Shared List), `spinner`; a new icon is added to the
-map in `Icon.tsx`. Decorative (`aria-hidden`) unless given a `label`. Takes the current text
-colour, or `secondary-label` with `secondary`; default size 22px.
+`<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `add` (+,
+«Предложить идею» in the Ideas' nav bar), `back`, `check` (the chosen colour), `chevron`, `clear` (a
+circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus`
+(edit mode's ⊖), `more` (⋯, a `NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with
+lines: a PDF in `FileViewer`), `offline` (crossed globe), `paperclip` (an Illness event's Document,
+📎 in the spec), `private` (a lock: a Private List), `reorder` (≡, a drag handle), `settings`,
+`shared` (two people: a Shared List), `spinner`; a new icon is added to the map in `Icon.tsx`.
+Decorative (`aria-hidden`) unless given a `label`. Takes the current text colour, or
+`secondary-label` with `secondary`; default size 22px.
 
 ### EmptyState
 
@@ -299,13 +313,13 @@ bar (`scroll-mt-bar`).
 `below` puts something under the cell and above the footer, not on the cell (the `Composer` under
 an Idea's Discussion); with no rows the header is followed by it directly.
 
-**Untitled group**: with no `header`, the group is just the gap above its cell (the Unnamed
-category on a Shopping list); `label` names it for assistive technology only, so it is still a
-region («Без категории»). Also for a group whose first row already says its title (Settings
-«Уведомления», whose first row is the switch «Уведомления»). **Header being typed**: `headerField` (`{label, value, onChange,
-onCommit, onCancel}`) puts a text field in the header's place and look, focused when it appears,
-with `label` as its placeholder and the group's name: for a group the Member has just asked for
-(a new Category, «Название категории»). Enter or leaving it commits, Esc cancels; the screen
+**Untitled group**: with no `header`, the group is just the gap above its cell (the Unnamed category
+on a Shopping list); `label` names it for assistive technology only, so it is still a region («Без
+категории»). Also for a group whose first row already says its title (Settings «Уведомления», whose
+first row is the switch «Уведомления»). **Header being typed**: `headerField` (`{label, value,
+onChange, onCommit, onCancel}`) puts a text field in the header's place and look, focused when it
+appears, with `label` as its placeholder and the group's name: for a group the Member has just asked
+for (a new Category, «Название категории»). Enter or leaving it commits, Esc cancels; the screen
 decides what an empty one means.
 
 With `edit` (`{editing, onEditingChange}`) the group is an **edit-mode list**: «Изменить» /
@@ -340,16 +354,16 @@ column, 44px tall (about 40px wide on a phone). Fine pointer: smaller circles, t
 
 ### DateRow
 
-An optional date as a row: `label` inline at the left, the browser's own date field at the right
-in a grey pill (the wheel on the iPhone, a calendar popup on the Mac; the format follows the
-browser's language), and a grey ⊗ «Очистить «<label>»» after it while there is a date. `value`
-is `YYYY-MM-DD` or `''`. With `type="time"` (#84) it is an optional time of day, `HH:MM` or `''`,
-in the browser's time field, the same in every other way (a todo item's «Время» under its
-«Срок»). `disabled` dims the label and the field to 40% and takes the ⊗ away: a row that can't
-be set yet («Время» while there is no «Срок»). Auto-saved like an `InputRow` (spread `input` of `useAutoSaveText()`):
-leaving the field or Enter saves, Esc puts the saved date back, clearing saves at once; not on
-every change, since typing a year digit by digit is a valid date at each step. Without
-`onCommit` (in a `Sheet`) Enter submits. Touch: the ⊗ has a 44px target. Fine pointer: 28px.
+An optional date as a row: `label` inline at the left, the browser's own date field at the right in
+a grey pill (the wheel on the iPhone, a calendar popup on the Mac; the format follows the browser's
+language), and a grey ⊗ «Очистить «<label>»» after it while there is a date. `value` is `YYYY-MM-DD`
+or `''`. With `type="time"` (#84) it is an optional time of day, `HH:MM` or `''`, in the browser's
+time field, the same in every other way (a todo item's «Время» under its «Срок»). `disabled` dims
+the label and the field to 40% and takes the ⊗ away: a row that can't be set yet («Время» while
+there is no «Срок»). Auto-saved like an `InputRow` (spread `input` of `useAutoSaveText()`): leaving
+the field or Enter saves, Esc puts the saved date back, clearing saves at once; not on every change,
+since typing a year digit by digit is a valid date at each step. Without `onCommit` (in a `Sheet`)
+Enter submits. Touch: the ⊗ has a 44px target. Fine pointer: 28px.
 
 ### FileRow
 
@@ -406,19 +420,18 @@ fine pointer.
 
 ### InputRow
 
-A text field as a row of a `GroupedSection`: `label` inline at the left (wrapping when it would
-take more than half the row), the field filling the
-rest (`type` text, email or password; `autoComplete`). Its `name` links it to footer messages.
-Touch: 44px row, the caret is the only focus sign, as on iOS. Fine pointer: 36px row, and the
-focused field gets the accent outline. Enter submits the surrounding `Form`, unless the row
-auto-saves: with `onCommit` (from `useAutoSaveText()`), leaving the field or Enter saves, Esc
-(`onRevert`) puts the saved value back, and `busy` shows the `Spinner` at the right of the row.
-`placeholder` shows an example of what to type in `tertiary-label` while the field is empty
-(«Ибупрофен 20 мг/мл», «например, 5 мл»); the label stays the field's name. `inputMode`
-`decimal` asks touch keyboards for digits and a decimal separator (a Goal's numbers); the text
-stays as typed, a decimal comma included. `labelHidden`: under a group header that already names the field
-(«Коротко» on «Новая идея»), the label names it for assistive technology only and the field takes
-the whole row.
+A text field as a row of a `GroupedSection`: `label` inline at the left (wrapping when it would take
+more than half the row), the field filling the rest (`type` text, email or password;
+`autoComplete`). Its `name` links it to footer messages. Touch: 44px row, the caret is the only
+focus sign, as on iOS. Fine pointer: 36px row, and the focused field gets the accent outline. Enter
+submits the surrounding `Form`, unless the row auto-saves: with `onCommit` (from
+`useAutoSaveText()`), leaving the field or Enter saves, Esc (`onRevert`) puts the saved value back,
+and `busy` shows the `Spinner` at the right of the row. `placeholder` shows an example of what to
+type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/мл», «например, 5 мл»); the
+label stays the field's name. `inputMode` `decimal` asks touch keyboards for digits and a decimal
+separator (a Goal's numbers); the text stays as typed, a decimal comma included. `labelHidden`:
+under a group header that already names the field («Коротко» on «Новая идея»), the label names it
+for assistive technology only and the field takes the whole row.
 
 ### TextAreaRow
 
@@ -440,62 +453,62 @@ links followed, not changed; an empty one shows no placeholder (the review leave
 
 ### SegmentedControl
 
-One of two or three choices, as an iOS segmented control in a row of a `GroupedSection`:
-`label` at the left, the segments at the right on the `fill` track, the chosen one on `segment`.
-`value` may be `undefined`: nothing is selected (e.g. «Пол» at registration). Built from radios
+One of two or three choices, as an iOS segmented control in a row of a `GroupedSection`: `label` at
+the left, the segments at the right on the `fill` track, the chosen one on `segment`. `value` may be
+`undefined`: nothing is selected (e.g. «Пол» at registration). Built from radios
 (`role="radiogroup"` named by the label): Tab reaches it, arrow keys move the choice, Space picks.
-Touch: 32px segments drawn in a 48px row, each segment's target reaching the row's top and
-bottom edges (48px tall). Fine pointer: 24px segments. Its `name` links it to footer messages like an `InputRow`.
-Auto-saved (`useAutoSaveChoice()`): each choice saves at once, so arrow keys save on every move;
-`busy` shows the `Spinner` after the label. `labelHidden` keeps the label for screen readers only
-and gives the segments the whole row, for a choice whose options say it all (Visibility
+Touch: 32px segments drawn in a 48px row, each segment's target reaching the row's top and bottom
+edges (48px tall). Fine pointer: 24px segments. Its `name` links it to footer messages like an
+`InputRow`. Auto-saved (`useAutoSaveChoice()`): each choice saves at once, so arrow keys save on
+every move; `busy` shows the `Spinner` after the label. `labelHidden` keeps the label for screen
+readers only and gives the segments the whole row, for a choice whose options say it all (Visibility
 «Личный» / «Общий» in «Новый список», named «Видимость»); not for auto-saved rows yet, since the
 spinner sits with the label.
 
 ### SwitchRow
 
-An on/off setting as a row of a `GroupedSection`, as an iOS switch (#108): `label` at the left,
-the switch at the right; off is the `fill` track, on the `accent` track, with a white thumb
+An on/off setting as a row of a `GroupedSection`, as an iOS switch (#108): `label` at the left, the
+switch at the right; off is the `fill` track, on the `accent` track, with a white thumb
 (`on-accent`) in both themes. Built from a checkbox with `role="switch"` named by the label: Tab
-reaches it, Space flips it, a tap anywhere on the row flips it. Touch: the iOS 51×31 track in a
-44px row. Fine pointer: a smaller 38×22 track. Its `name` links it to footer messages like an
-`InputRow`. Auto-saved with `useAutoSaveChoice()` (spread `control`): a flip saves at once, `busy`
-shows the `Spinner` before the switch, and a failed save flips it back. Settings «Уведомления» is
-the first; a Shopping list's «Переносить купленное вниз» (#147) is another. `disabled` (#179) is a switch that
-depends on another one: the row is dimmed (40% opacity), the checkbox disabled (Tab skips it, a
-tap does nothing); the consent screen's «Запись» while «Чтение» is off.
+reaches it, Space flips it, a tap anywhere on the row flips it. Touch: the iOS 51×31 track in a 44px
+row. Fine pointer: a smaller 38×22 track. Its `name` links it to footer messages like an `InputRow`.
+Auto-saved with `useAutoSaveChoice()` (spread `control`): a flip saves at once, `busy` shows the
+`Spinner` before the switch, and a failed save flips it back. Settings «Уведомления» is the first; a
+Shopping list's «Переносить купленное вниз» (#147) is another. `disabled` (#179) is a switch that
+depends on another one: the row is dimmed (40% opacity), the checkbox disabled (Tab skips it, a tap
+does nothing); the consent screen's «Запись» while «Чтение» is off.
 
 ### SelectRow
 
 One of several choices as a row (#85), for more choices than a `SegmentedControl` holds or ones
-whose number and length aren't known (the Members' names): `label` inline at the left, the
-current choice at the right in a grey pill with a small ⌄ (`Icon` `expand`), as an iOS pop-up
-button. It is the browser's own `select`: a tap or click opens its menu (a pop-up menu with the
-current choice ticked on the iPhone and the Mac); with the keyboard Tab reaches it, Space or the
-arrows open and move, Enter picks. `options` are `{value, label}` in order, `value` is one of
-them; a choice that stands for "none" («Никто») is simply the first option. Its `name` links it
-to footer messages. Auto-saved with `useAutoSaveChoice()` (spread `control`): a pick saves at
-once, `busy` shows the `Spinner` left of the pill, and a failed pick goes back to the previous
-choice. `disabled` dims the label and the pill to 40%. Touch: the pill is 32px tall in a 44px
-row. Fine pointer: tighter, like a `DateRow`'s pill; the focused pill gets the accent outline.
-A todo item's «Повтор» (#86, disabled without a «Срок») and «Ответственный» are two. The Goals hub's year switcher «Год» (#159) is one, not auto-saved:
-the years with Goals plus this year (and next from 1 November), of unknown number. «Как считать» in «Новая цель»
-(#161) is one: four Progress kinds don't fit a phone's segments. The
-**temperature wheel** of the Temperature sheet (#129) is one too: 91 options from «34,0 °C» to
-«43,0 °C», so the iPhone shows its wheel and the Mac a menu; «Добавить к» there is another. On
-a Medicine dose (#130) the wheel is optional: «—» sits right before «37,0 °C» and is chosen at
-first, so the wheel shows «—» until turned and then goes on from 37,0. An Area rating (#156) is
-one more: «—» then 1–10; there the row also has a `subtitle`, a second `subhead` line in
-`secondary-label` under the label, wrapped in full and not part of the select's name (the Life
-area's Anchor), and a `hint`, short `subhead` text in `secondary-label` right before the pill
-(«было 7»). A disabled row dims the subtitle with the label.
+whose number and length aren't known (the Members' names): `label` inline at the left, the current
+choice at the right in a grey pill with a small ⌄ (`Icon` `expand`), as an iOS pop-up button. It is
+the browser's own `select`: a tap or click opens its menu (a pop-up menu with the current choice
+ticked on the iPhone and the Mac); with the keyboard Tab reaches it, Space or the arrows open and
+move, Enter picks. `options` are `{value, label}` in order, `value` is one of them; a choice that
+stands for "none" («Никто») is simply the first option. Its `name` links it to footer messages.
+Auto-saved with `useAutoSaveChoice()` (spread `control`): a pick saves at once, `busy` shows the
+`Spinner` left of the pill, and a failed pick goes back to the previous choice. `disabled` dims the
+label and the pill to 40%. Touch: the pill is 32px tall in a 44px row. Fine pointer: tighter, like a
+`DateRow`'s pill; the focused pill gets the accent outline. A todo item's «Повтор» (#86, disabled
+without a «Срок») and «Ответственный» are two. The Goals hub's year switcher «Год» (#159) is one,
+not auto-saved: the years with Goals plus this year (and next from 1 November), of unknown number.
+«Как считать» in «Новая цель» (#161) is one: four Progress kinds don't fit a phone's segments. The
+**temperature wheel** of the Temperature sheet (#129) is one too: 91 options from «34,0 °C» to «43,0
+°C», so the iPhone shows its wheel and the Mac a menu; «Добавить к» there is another. On a Medicine
+dose (#130) the wheel is optional: «—» sits right before «37,0 °C» and is chosen at first, so the
+wheel shows «—» until turned and then goes on from 37,0. An Area rating (#156) is one more: «—» then
+1–10; there the row also has a `subtitle`, a second `subhead` line in `secondary-label` under the
+label, wrapped in full and not part of the select's name (the Life area's Anchor), and a `hint`,
+short `subhead` text in `secondary-label` right before the pill («было 7»). A disabled row dims the
+subtitle with the label.
 
 ### ListRow
 
-A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (second, smaller line), `leading` (an
-`Initials`, a `ChildAvatar`, a colour dot; centred in an `Initials`-wide slot, and the hairline above the row then starts
-at the text, as on iOS), `value` (right-aligned, secondary colour), `busy` (spinner). What it does
-decides what it is:
+A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (second, smaller line),
+`leading` (an `Initials`, a `ChildAvatar`, a colour dot; centred in an `Initials`-wide slot, and the
+hairline above the row then starts at the text, as on iOS), `value` (right-aligned, secondary
+colour), `busy` (spinner). What it does decides what it is:
 
 - `to`: opens another screen, chevron on the right (a link);
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
@@ -504,20 +517,21 @@ decides what it is:
   #123»);
 - neither: shows something, not tappable (the «Взрослые» rows).
 
-Touch: at least 44px tall, grey while pressed. Fine pointer: 36px, hover tint. Keyboard: tappable rows take focus (accent outline inside the cell),
-Enter / Space activate them.
+Touch: at least 44px tall, grey while pressed. Fine pointer: 36px, hover tint. Keyboard: tappable
+rows take focus (accent outline inside the cell), Enter / Space activate them.
 
-`wrapSubtitle` shows the whole subtitle, wrapped, instead of cutting it with «…» (a link to copy
-by hand). `wrapTitle` does the same for the title, wrapping between words: an Illness event's
-title, whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link that wasn't copied).
-`badges`: `Badge`s in a line of their own under the subtitle, 4px apart, wrapping (an Idea's
-«Обсуждаем»).
+`wrapSubtitle` shows the whole subtitle, wrapped, instead of cutting it with «…» (a link to copy by
+hand). `wrapTitle` does the same for the title, wrapping between words: an Illness event's title,
+whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description
+in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link
+that wasn't copied). `badges`: `Badge`s in a line of their own under the subtitle, 4px apart,
+wrapping (an Idea's «Обсуждаем»).
 
-`accessory` (with `onClick`): a second control in the same cell, a link at the right end beside
-the row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a
-fine pointer), showing an `Icon` (`icon`, in `secondary-label`); `state` goes into the history
-entry it opens. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document while a tap on
-the rest of the row opens the event's sheet.
+`accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the
+row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine
+pointer), showing an `Icon` (`icon`, in `secondary-label`); `state` goes into the history entry it
+opens. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document while a tap on the
+rest of the row opens the event's sheet.
 
 ### LoadingRow
 
@@ -548,16 +562,16 @@ shows the spinner, and its `name` links it to the footer messages. It looks like
 a fine pointer the focused field gets the accent outline. In edit mode the row shows `title`.
 
 `secondary` (with `input`) adds a grey secondary line under the title, in `subhead`
-`secondary-label` (an Item's Description). While the row is being edited (the focus is anywhere
-in it but its `leading` control: pressing the Done circle doesn't open the row, which would move
-the circle away before the release) it is a multi-line text field that grows with its text, with a `placeholder` («Описание»)
-in `tertiary-label`: Enter starts a new line, blur saves, Esc puts the saved text back. Out of it a
-non-empty value is up to two lines cut with «…» (#83; line breaks read as spaces, a long address
-wraps), its http(s) addresses links in `accent` that open in a
-new tab; tapping the line beside them starts editing with the full text and the caret at the end.
-Leaving the row with it empty hides it. Spread `useAutoSaveText()`'s `input` and add `label` and
-`placeholder`; its `name` must differ from the title's, so a footer line about a failed save is
-tied to the field that failed.
+`secondary-label` (an Item's Description). While the row is being edited (the focus is anywhere in
+it but its `leading` control: pressing the Done circle doesn't open the row, which would move the
+circle away before the release) it is a multi-line text field that grows with its text, with a
+`placeholder` («Описание») in `tertiary-label`: Enter starts a new line, blur saves, Esc puts the
+saved text back. Out of it a non-empty value is up to two lines cut with «…» (#83; line breaks read
+as spaces, a long address wraps), its http(s) addresses links in `accent` that open in a new tab;
+tapping the line beside them starts editing with the full text and the caret at the end. Leaving the
+row with it empty hides it. Spread `useAutoSaveText()`'s `input` and add `label` and `placeholder`;
+its `name` must differ from the title's, so a footer line about a failed save is tied to the field
+that failed.
 
 `chip` (with `secondary`) adds a `MenuChip` under the secondary line while the row is being edited
 (an Item's Category); the row stays edited while the chip's menu is open, and the focus goes back
@@ -571,13 +585,12 @@ does). Tapping it saves what was typed in the row first; pressing it doesn't tak
 the field. Tab reaches it after the chip.
 
 `caption` (#84) is a small line under the title and the secondary line, in `footnote`
-`secondary-label`, cut with «…»: facts about the row in a few words, shown in every state of the
-row (being edited, edit mode, a `textTo` row). It takes parts (`{text, tone?}`), joined by
-spaces; a part with `tone: 'destructive'` is in `destructive` (`data-tone="destructive"`). A todo
-item's Due date is one: «Завтра, 15:00», red once overdue; then the repeat mark «↻» when it has
-a Repeat (#86), never red, and never on a Done item (#87); its Assignee's name the next (#85): «· Даша» after a Due date
-(«15 нояб., 15:00 ↻ · Даша»), «Даша» alone without one, never red. No
-parts, no line.
+`secondary-label`, cut with «…»: facts about the row in a few words, shown in every state of the row
+(being edited, edit mode, a `textTo` row). It takes parts (`{text, tone?}`), joined by spaces; a
+part with `tone: 'destructive'` is in `destructive` (`data-tone="destructive"`). A todo item's Due
+date is one: «Завтра, 15:00», red once overdue; then the repeat mark «↻» when it has a Repeat (#86),
+never red, and never on a Done item (#87); its Assignee's name the next (#85): «· Даша» after a Due
+date («15 нояб., 15:00 ↻ · Даша»), «Даша» alone without one, never red. No parts, no line.
 
 `textTo` (#83) makes just the title a link to another screen, for a row whose `leading` is a
 control of its own: a Done Item's text opens the Item screen while its `DoneToggle` still
@@ -585,18 +598,19 @@ unticks it. No chevron; the title keeps its look (`muted` included), dims while 
 target is the row's whole height beside the leading control. Not in edit mode, where the row
 shows plain `title`, and not with `input`.
 
-`highlighted` points the row out (an open Item added again by name): while set the row is
-scrolled into view (nearest edge, smooth) and covered by a 15% `accent` tint above its swipe
-layer (`data-highlighted`); unset, the tint fades out over 0.7 s. The caller unsets it after a moment (1.5 s for Items).
+`highlighted` points the row out (an open Item added again by name): while set the row is scrolled
+into view (nearest edge, smooth) and covered by a 15% `accent` tint above its swipe layer
+(`data-highlighted`); unset, the tint fades out over 0.7 s. The caller unsets it after a moment (1.5
+s for Items).
 
 Children use it for delete only (`to` their screen), Child fields and Categories with `input` and
-`sortable`, Items with `input`, `secondary` (the Description), `details` («Подробнее»), on a Todo list a `caption` (the Due date, the repeat mark and the Assignee), on a Shopping list with named Categories a
-`chip` (the Category), and a `DoneToggle` as `leading` (Done Items `muted`: in a Done section
-without `input`, with `textTo`; in their Category on a list that keeps bought in place with `input`,
-`secondary`, `chip` and `details`, as the open ones),
-Invites plain, a Medical card's Conditions for reordering only (`to`, `subtitle`, `sortable`),
-Life areas («Сферы», #155) with `input` (the name), `secondary` (the Anchor, placeholder
-«Подсказка») and `sortable`.
+`sortable`, Items with `input`, `secondary` (the Description), `details` («Подробнее»), on a Todo
+list a `caption` (the Due date, the repeat mark and the Assignee), on a Shopping list with named
+Categories a `chip` (the Category), and a `DoneToggle` as `leading` (Done Items `muted`: in a Done
+section without `input`, with `textTo`; in their Category on a list that keeps bought in place with
+`input`, `secondary`, `chip` and `details`, as the open ones), Invites plain, a Medical card's
+Conditions for reordering only (`to`, `subtitle`, `sortable`), Life areas («Сферы», #155) with
+`input` (the name), `secondary` (the Anchor, placeholder «Подсказка») and `sortable`.
 
 `muted` (on `ListRow` and `EditableRow`) shows the title in `secondary-label`: something set
 aside, like a Done Item. With `input` the text field is in `secondary-label` too (red while
@@ -632,18 +646,19 @@ suggestions hide while the line has the focus, and picking one adds just the nam
 
 ### SuggestionRows
 
-Up to 5 plain rows directly under the focused `AddRow` (it places them; a List's autocomplete
-from the Item history), or every choice under an `InputRow` that is a picker with search (the
-dose sheet's «Лекарство», #130: the matching Medicines and «+ <typed text>», shown until one is
-picked): each a name in `label`, a hairline above every row as in any group.
-Tapping or clicking a row picks it (`onPick(name, index)`: the index tells two rows of one name
-apart, as a Medicine named «+ Нурофен» and the «+ Нурофен» that adds the typed text); pressing it with the mouse doesn't take the focus from the
-field. With `onRemove` (`AddRow` `onRemoveSuggestion`), each row ends with a × (`clear` icon,
-`tertiary-label`, darker on hover; 44px target on touch, 36px with a mouse) named «Удалить
-подсказку „Малоко“» (`ui.removeSuggestion`): it removes the name at once, with no action sheet,
-and the field keeps its text and the focus, so the other suggestions update in place. A group named «Подсказки» (`ui.suggestions`); each row is a button named by its name, so
-Tab reaches them after the field, Enter or Space picks. Touch: 44px rows; fine pointer: 36px,
-hover tint. Same on narrow and wide windows.
+Up to 5 plain rows directly under the focused `AddRow` (it places them; a List's autocomplete from
+the Item history), or every choice under an `InputRow` that is a picker with search (the dose
+sheet's «Лекарство», #130: the matching Medicines and «+ <typed text>», shown until one is picked):
+each a name in `label`, a hairline above every row as in any group. Tapping or clicking a row picks
+it (`onPick(name, index)`: the index tells two rows of one name apart, as a Medicine named «+
+Нурофен» and the «+ Нурофен» that adds the typed text); pressing it with the mouse doesn't take the
+focus from the field. With `onRemove` (`AddRow` `onRemoveSuggestion`), each row ends with a ×
+(`clear` icon, `tertiary-label`, darker on hover; 44px target on touch, 36px with a mouse) named
+«Удалить подсказку „Малоко“» (`ui.removeSuggestion`): it removes the name at once, with no action
+sheet, and the field keeps its text and the focus, so the other suggestions update in place. A group
+named «Подсказки» (`ui.suggestions`); each row is a button named by its name, so Tab reaches them
+after the field, Enter or Space picks. Touch: 44px rows; fine pointer: 36px, hover tint. Same on
+narrow and wide windows.
 
 ### DoneToggle
 
@@ -770,9 +785,9 @@ button always, as every button).
 A Child's round picture (ticket #124): `name`, `color` (a Child color's `hex`; `undefined` draws in
 `secondary-label`), `avatar` (a code of the Avatar set, or `undefined`) and `size`: `card` (46px,
 Home), `row` (32px, 28px with a fine pointer; `leading` of a Settings row) or `fill` (its parent's
-size, in `PictureChoice`). The circle is `child-tint`; the drawing is flat shapes, hair and clothes in
-`child`, the face in `child-face`; without one the initial in `label` (drawn by CSS, so it
-isn't part of the row's text). Decorative: the name is always next to it or names its control.
+size, in `PictureChoice`). The circle is `child-tint`; the drawing is flat shapes, hair and clothes
+in `child`, the face in `child-face`; without one the initial in `label` (drawn by CSS, so it isn't
+part of the row's text). Decorative: the name is always next to it or names its control.
 
 ### PictureChoice
 
@@ -816,19 +831,19 @@ cards sit on the page `background`.
 
 ### RadarWheel
 
-The wheel of Life areas (spec #151, #156): a row of a `GroupedSection` the whole cell wide, an
-SVG `img` named by its `label` («Колесо сфер») up to 448px wide, with its `legend` under it
-(`subhead`, `secondary-label`): the months shown, each after a short sample of its line (solid
-«ноябрь», dashed «октябрь»), centred and wrapping; with no month shown a `caption` instead
-(«Оценок пока нет»). Without spokes only the legend or caption. A spoke per name, the first straight up and the rest clockwise;
-values 1–10 on the radius, with rings at 2, 4, 6, 8 and 10 and the spokes in `separator` (hairlines,
-the rim a little heavier). The latest month is a 2px `accent` line, filled with `accent` at 15%
-when it closes; the month before is a 1.5px dashed `secondary-label` line under it, not filled. A
-spoke without a value breaks its month's line: the neighbours on either side are not joined
-across it, and a value alone between two gaps is a dot (`wheelLines` in `wheelGeometry.ts`). The
-names sit outside the rim in `secondary-label` at 12 units, anchored away from the centre; one
-longer than 11 characters wraps at its middle space. Only theme tokens, so light and dark follow
-the theme. It never takes input.
+The wheel of Life areas (spec #151, #156): a row of a `GroupedSection` the whole cell wide, an SVG
+`img` named by its `label` («Колесо сфер») up to 448px wide, with its `legend` under it (`subhead`,
+`secondary-label`): the months shown, each after a short sample of its line (solid «ноябрь», dashed
+«октябрь»), centred and wrapping; with no month shown a `caption` instead («Оценок пока нет»).
+Without spokes only the legend or caption. A spoke per name, the first straight up and the rest
+clockwise; values 1–10 on the radius, with rings at 2, 4, 6, 8 and 10 and the spokes in `separator`
+(hairlines, the rim a little heavier). The latest month is a 2px `accent` line, filled with `accent`
+at 15% when it closes; the month before is a 1.5px dashed `secondary-label` line under it, not
+filled. A spoke without a value breaks its month's line: the neighbours on either side are not
+joined across it, and a value alone between two gaps is a dot (`wheelLines` in `wheelGeometry.ts`).
+The names sit outside the rim in `secondary-label` at 12 units, anchored away from the centre; one
+longer than 11 characters wraps at its middle space. Only theme tokens, so light and dark follow the
+theme. It never takes input.
 
 ### GoalProgressBar
 

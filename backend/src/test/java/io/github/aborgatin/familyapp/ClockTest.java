@@ -5,6 +5,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -13,6 +14,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.TimeZone;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -59,6 +61,21 @@ class ClockTest {
         .because(
             "every class takes the one Clock bean by injection, so a test can replace it with a"
                 + " fixed clock (backend.md)")
+        .check(main);
+  }
+
+  @Test
+  void onlyInstallationTimeReadsTheDefaultZone() {
+    noClasses()
+        .that()
+        .doNotHaveFullyQualifiedName(InstallationTime.class.getName())
+        .should()
+        .callMethod(ZoneId.class, "systemDefault")
+        .orShould()
+        .callMethod(TimeZone.class, "getDefault")
+        .because(
+            "the installation's day and time come from InstallationTime (zone(), today(clock),"
+                + " now(clock)), one place that says which zone is the installation's")
         .check(main);
   }
 }

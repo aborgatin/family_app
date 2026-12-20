@@ -1,8 +1,8 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -20,7 +20,7 @@ final class LocalMoment {
 
   /** {@code {date, time}} of the moment. */
   static Map<String, Object> of(Instant at) {
-    LocalDateTime local = LocalDateTime.ofInstant(at, ZoneId.systemDefault());
+    LocalDateTime local = InstallationTime.at(at);
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("date", local.toLocalDate().toString());
     answer.put("time", HH_MM.format(local));

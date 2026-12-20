@@ -17,8 +17,11 @@ How to run things, so the worktree guard lets every call through:
   it covers, see it fail, restore.
 - **`scripts/check.sh` is green** on the branch after merging the integration branch tip.
 - **Every new server error code has a client message** (I3; the guard in `check.sh` enforces it).
-- **Docs in the same PR**: the parts of `docs/architecture/` (`backend.md`, `frontend.md`,
-  `sync.md`, `deployment.md`) and `docs/design.md` that describe what the ticket built.
+- **Docs in the same PR**: the parts of `docs/architecture/*.md` and `docs/design.md` that
+  describe what the ticket built.
+- **Public contracts by exact match**: a test of public metadata (an OAuth or `/.well-known`
+  document) or of response headers compares the whole value: every key, every header and how many
+  times it is sent.
 - **Screenshots of the routes the ticket adds or changes**, including their empty and error states:
   `scripts/screenshot.sh --out <dir> --only <route,route,…>`, at all four variants. Add a route to
   `scripts/screenshot/screens.mjs` for each new screen or state. Shoot only those routes: a full run

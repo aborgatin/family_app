@@ -32,3 +32,11 @@ mcp:
 # WebBundleServingTest checks it.
 server:
   address: 127.0.0.1
+
+# Each cached test context closes when the suite's JVM exits, after the last test: their shutdown
+# lines (Tomcat, JPA, one Hikari pool each) would end every Gradle run, below a failure's report.
+logging:
+  level:
+    com.zaxxer.hikari.HikariDataSource: WARN
+    org.springframework.boot.web.embedded.tomcat.GracefulShutdown: WARN
+    org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean: WARN
