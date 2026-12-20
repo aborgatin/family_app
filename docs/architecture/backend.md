@@ -930,6 +930,18 @@ read only by the pull, no REST endpoints.
   same status again changes nothing. Anything else an upsert carries is ignored. A delete follows
   the author and `new` rules; delete wins. Pull: `authorId`, `title`, `details`, `status`,
   `createdAt`, `lastActivityAt`.
+- `idea_comment` (`IdeaCommentService`, #192): an Idea's Discussion, every Member pulls every
+  comment. An upsert of an unknown id writes it: `ideaId` required and an Idea that exists
+  (`validation.failed`, `value.invalid` otherwise; one of a deleted Idea is `IGNORED`), `text`
+  trimmed, non-blank (`required`), at most 4000 code points (`idea.too_long`), `asksAuthor` and
+  `declines` booleans (absent is false); the writer is the pushing Member (`authorId` in the
+  fields is ignored) and `createdAt` the `Clock`'s. `asksAuthor` from the Idea's author is
+  `idea.question_from_author`. Append-only: an upsert of a known id changes nothing (`APPLIED`), a
+  delete is `sync.read_only`. Applying it, after saving the comment, the server sets the Idea's
+  `lastActivityAt` and, when it `declines`, its status to `declined` (a move, any status), so the
+  comment's Version is below the status's. Deleting an Idea (`IdeaService`) soft-deletes its
+  comments first (`deleteCommentsOf`). Pull: `ideaId`, `authorId`, `text`, `asksAuthor`,
+  `declines`, `createdAt`. Tested by `ideas.IdeaCommentsSyncTest`.
 - `IdeaStatus`: the status as an enum, stored and sent as its lowercase wire name
   (`IdeaStatus.Column`, a JPA converter).
 - Tested by `ideas.IdeasSyncTest` (two Members, with a `TestClock`).
@@ -1293,6 +1305,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V32__monthly_review.sql`       | `monthly_review` (syncable; Member → `member`; `month` `YYYY-MM`, `worked`, `didnt`, `focus` (nullable text, at most 2000 characters, checked by the server); unique (`member_id`, `month`) among live rows): Monthly reviews (#162) |
 | `V33__oauth.sql`                | Spring Authorization Server's tables for PostgreSQL (`blob` → `text`, `timestamp` → `timestamptz`): `oauth2_registered_client` (`redirect_uris` widened to 4000), `oauth2_authorization` (indexes on `principal_name`, `state` and the code, access and refresh token values), `oauth2_authorization_consent`; and `assistant_client` (→ `oauth2_registered_client` cascading: the client's `assistant` and `loopback`): Assistants (#171) |
 | `V34__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
+| `V35__idea_comment.sql`         | `idea_comment` (syncable; `idea_id` → `idea`, `author_id` → `member`; `text`, `asks_author`, `declines`, `created_at`): an Idea's Discussion, append-only (#192) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

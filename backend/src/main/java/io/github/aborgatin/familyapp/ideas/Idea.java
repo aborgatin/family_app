@@ -80,6 +80,11 @@ class Idea implements SyncedRecord {
     }
   }
 
+  /** A comment was written on it: its latest activity. */
+  void commented(Instant now) {
+    this.lastActivityAt = now;
+  }
+
   void markDeleted() {
     this.deleted = true;
   }

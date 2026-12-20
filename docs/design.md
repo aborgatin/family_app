@@ -17,7 +17,7 @@ step with the headings).
 - [Theme](#theme): «Авто», light and dark, the stored choice and the theme script
 - [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide, keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps, CommentRow, Composer, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -47,6 +47,7 @@ a new token here, with its light and dark values.
 | `destructive-fill` | `#D70015`        | `#E0262B`        | background of the swipe «Удалить» button   |
 | `attention-fill`   | `#FF9500`        | `#FF9F0A`        | background of an orange `Badge`            |
 | `on-attention`     | `#000000`        | `#000000`        | text on `attention-fill`                   |
+| `attention-tint`   | `#FFF4E5`        | `#2E2618`        | a row waiting on someone (`CommentRow`)    |
 | `overlay`          | black at 35%     | black at 55%     | the dimmed page behind an action sheet     |
 | `swatch-edge`      | black at 12%     | white at 18%     | hairline around a colour dot (`Swatch`)    |
 | `check-shadow`     | black at 50%     | black at 50%     | keeps the white check on a colour readable |
@@ -288,6 +289,8 @@ row's error an `alert` too (a save that failed after the field was left), and a 
 `role="status"` (a result to report, e.g. «Пароль изменён» under «Ваш профиль» after the password
 screen, «Ссылка скопирована» for a few seconds); `action` adds a small
 text `Button` after the line («Повторить»). A `header` also names the section (a region).
+`below` puts something under the cell and above the footer, not on the cell (the `Composer` under
+an Idea's Discussion); with no rows the header is followed by it directly.
 
 **Untitled group**: with no `header`, the group is just the gap above its cell (the Unnamed
 category on a Shopping list); `label` names it for assistive technology only, so it is still a
@@ -723,9 +726,31 @@ after it: 12px rings in `secondary-label` on `cell`, `separator` lines, labels i
 → `{title, action}` and `onChange`. A tap, click, Enter or Space on another step opens an
 `ActionSheet` with `title` («Перевести в «В работе»?»), its one action (`action`, «Перевести»)
 and «Отменить»; only the action calls `onChange`. The current step is `aria-current="step"` and
-does nothing. Touch: each column at least 44px tall, the whole column the target; fine pointer:
-the same columns, tighter. Same on narrow and wide windows. Focus shows the accent outline inside
-the column.
+does nothing. `confirm` may add an `alternative` step (`{value, label}`) that isn't shown as a
+step: a red second action in the same sheet, which calls `onChange` with its value (on an Idea's
+«Готово»: «Не будем», #192). Touch: each column at least 44px tall, the whole column the target;
+fine pointer: the same columns, tighter. Same on narrow and wide windows. Focus shows the accent
+outline inside the column.
+
+### CommentRow
+
+One comment as a row of a `GroupedSection` (an Idea's Discussion, #192), an `article`: the
+writer's `Initials` (`name`; the space kept empty while the writer isn't known), then a meta line
+in `subhead` `secondary-label` (`meta`, «Анна · сегодня 10:12», and an optional orange `Badge`,
+`badge`, «Ждёт ответа») and the `text` in `body` `label` under it, its line breaks kept, long words
+broken. `tinted`: the row on `attention-tint`, for a question awaiting an answer. The hairline
+starts at the text. Never tappable. Same on every device.
+
+### Composer
+
+Writes a message (a comment in an Idea's Discussion, #192), off the cell (a `GroupedSection`'s
+`below`): a rounded field (`cell`, 22px corners, `body`, its `label` as placeholder and name,
+«Комментарий») growing with its text up to 160px, then a round 44px send button in `accent-fill`
+with an arrow (`sendLabel` its name, «Отправить»), dimmed and disabled while the text is blank.
+Optional `toggle` (`{label, pressed, onPressedChange}`): a chip above the field, a toggle button
+(`aria-pressed`), `fill` with `label` text when off, `accent-fill` with `on-accent` text when on
+(«Вопрос к автору»). Enter starts a new line; Cmd/Ctrl+Enter sends. The screen clears the text after
+sending. Same on every device; focus shows the accent outline with a fine pointer.
 
 ### ChildAvatar
 

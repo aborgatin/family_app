@@ -67,6 +67,11 @@ interface GroupedSectionProps {
    * «Добавить ребёнка»).
    */
   after?: ReactNode;
+  /**
+   * Content under the cell and above the footer, not on the cell (a `Composer` under a
+   * Discussion's comments).
+   */
+  below?: ReactNode;
   children?: ReactNode;
 }
 
@@ -119,6 +124,7 @@ export function GroupedSection({
   edit,
   action,
   after,
+  below,
   children,
 }: GroupedSectionProps) {
   const { t } = useTranslation();
@@ -197,6 +203,7 @@ export function GroupedSection({
           </EditContext>
         </div>
       )}
+      {below !== undefined && <div className="pt-2">{below}</div>}
       {lines.length > 0 && (
         <div className="flex flex-col gap-1 px-4 pt-1.5 text-footnote">
           {lines.map((line) => (
