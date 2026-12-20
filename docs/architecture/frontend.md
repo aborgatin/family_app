@@ -1160,12 +1160,14 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   the Anchor as the row's `subtitle` and «было 7» from the previous month as its `hint`. Unrated
   Life areas are fine. Months other than the current and the previous one are read-only (the
   selects disabled). The answers and the summary come with ticket 6.
-- **Goals** `useGoals()` → `{load, create, rename, explain, moveTo, setStatus, setCurrent,
+- **Goals** `useGoals()` → `{load, create, rename, setWhy, moveTo, setStatus, setCurrent,
   remove}` over `goal` (#157), by `createdAt` then id. `create(id, newGoal)` writes `year`,
   `name`, `why` and `lifeAreaId` when given, `status` ACTIVE, `progressKind`, and for a NUMBER
   Goal `start`, `target`, `current` = `start` and `unit` when given, with a local `createdAt`
   until the server's arrives; `setStatus` keeps a local `achievedOn` (today, on becoming
-  ACHIEVED) the same way. Each other write sends only its field. Rules (`goalRules.ts`,
+  ACHIEVED) the same way. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and
+  rejects one that is no number as a `value.invalid` field error. Each other write sends only its
+  field. Rules (`goalRules.ts`,
   unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
   `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
   past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it

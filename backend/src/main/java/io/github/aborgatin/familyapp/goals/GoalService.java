@@ -66,7 +66,7 @@ class GoalService implements SyncableTable {
   private Outcome upsert(Operation operation, Optional<Goal> existing) {
     FieldErrors errors = new FieldErrors();
     Goal.Details current = existing.map(Goal::details).orElse(null);
-    Carried carried = new Carried(operation, current);
+    CarriedOrKept<Goal.Details> carried = new CarriedOrKept<>(operation, current);
     Goal.ProgressKind kind = progressKind(operation, existing.orElse(null), errors);
     Integer year =
         carried.field(
@@ -139,20 +139,23 @@ class GoalService implements SyncableTable {
   @Nullable
   private static Goal.Numbers numbers(
       Operation operation, @Nullable Goal.Numbers kept, FieldErrors errors) {
+    CarriedOrKept<Goal.Numbers> carried = new CarriedOrKept<>(operation, kept);
     BigDecimal start =
-        kept == null || operation.has("start")
-            ? decimal(errors, "start", operation.number("start"), true)
-            : kept.start();
+        carried.field(
+            "start",
+            () -> decimal(errors, "start", operation.number("start"), true),
+            Goal.Numbers::start);
     BigDecimal target =
-        kept == null || operation.has("target")
-            ? decimal(errors, "target", operation.number("target"), true)
-            : kept.target();
+        carried.field(
+            "target",
+            () -> decimal(errors, "target", operation.number("target"), true),
+            Goal.Numbers::target);
     BigDecimal current =
-        kept == null || operation.has("current")
-            ? decimal(errors, "current", operation.number("current"), kept != null)
-            : kept.current();
-    String unit =
-        kept == null || operation.has("unit") ? operation.trimmedText("unit") : kept.unit();
+        carried.field(
+            "current",
+            () -> decimal(errors, "current", operation.number("current"), kept != null),
+            Goal.Numbers::current);
+    String unit = carried.field("unit", () -> operation.trimmedText("unit"), Goal.Numbers::unit);
     if (start == null || target == null) {
       return null;
     }
@@ -219,12 +222,15 @@ class GoalService implements SyncableTable {
     return LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
   }
 
-  /** A field of the Goal: read from the operation when it carries it (or the Goal is new). */
-  private record Carried(Operation operation, @Nullable Goal.Details current) {
+  /**
+   * Picks each field of what the operation writes: read from the operation when it carries it, or
+   * when there is nothing {@code kept} yet (a new Goal); otherwise the kept value.
+   */
+  private record CarriedOrKept<D>(Operation operation, @Nullable D kept) {
 
     @Nullable
-    <T> T field(String name, Supplier<T> read, Function<Goal.Details, T> kept) {
-      return current == null || operation.has(name) ? read.get() : kept.apply(current);
+    <T> T field(String name, Supplier<T> read, Function<D, T> keep) {
+      return kept == null || operation.has(name) ? read.get() : keep.apply(kept);
     }
   }
 

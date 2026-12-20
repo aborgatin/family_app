@@ -206,7 +206,7 @@ A Member's own choice, off until they turn it on, to use Life areas, Goals, Habi
 _Avoid_: Module flag, feature toggle
 
 **Life area** — «Сфера»:
-One part of a Member's life they rate and set Goals in (health, family, work, money, …). A Member starts with a Russian starter set and renames, reorders, deletes and adds to it.
+One part of a Member's life they rate and set Goals in (health, family, work, money, …). A Member starts with a Russian starter set and renames, reorders, deletes and adds to it. A Goal or Habit in no Life area is shown under «Без сферы» (also where deleting its Life area leaves it); «Без сферы» is not a Life area itself.
 _Avoid_: Area (that word is a Condition's avoided synonym), category, domain, sphere
 
 **Anchor** — «Подсказка»:
@@ -232,6 +232,10 @@ _Avoid_: Done, ended, completed, closed (for goals)
 **Progress kind** — «Как считать»:
 How a Goal's progress is counted: Number (a value moving from a start towards a target, either way), From habit (Check-ins of one Habit in the Goal's year), By tasks (the share of Done items in its Goal list) or None (status only). Chosen when the Goal is created; it changes only when the app turns a From habit Goal into a Number one because its Habit was deleted.
 _Avoid_: Goal type, metric, measure
+
+**Year marker** — —:
+The upright line across a Goal's progress bar showing how far through the Goal's year we are, so the Member sees whether the Goal keeps pace: for the current year the day of the year over the days in it, by the device's date; a past year at the end, the next year at the start.
+_Avoid_: Time marker, today line, pace
 
 **Goal list** — —:
 The Todo list every Goal has, holding the steps towards it; tied to that Goal for good and deleted with it. A step with a Due date is the Goal's checkpoint. Its items never Repeat: an action repeated on a schedule is a Habit.

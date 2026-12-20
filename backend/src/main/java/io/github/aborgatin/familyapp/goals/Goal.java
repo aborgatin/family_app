@@ -2,6 +2,8 @@ package io.github.aborgatin.familyapp.goals;
 
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -53,7 +55,11 @@ class Goal implements SyncedRecord {
       Status status,
       @Nullable Numbers numbers) {}
 
-  /** A NUMBER Goal's numbers: from {@code start} towards {@code target}, either direction. */
+  /**
+   * A NUMBER Goal's numbers: from {@code start} towards {@code target}, either direction. Stored in
+   * the Goal's own columns, all {@code null} for a NONE Goal.
+   */
+  @Embeddable
   record Numbers(BigDecimal start, BigDecimal target, BigDecimal current, @Nullable String unit) {}
 
   @Id private UUID id;
@@ -81,13 +87,7 @@ class Goal implements SyncedRecord {
   @Column(nullable = false)
   private ProgressKind progressKind;
 
-  @Nullable private BigDecimal start;
-
-  @Nullable private BigDecimal target;
-
-  @Nullable private BigDecimal current;
-
-  @Nullable private String unit;
+  @Embedded @Nullable private Numbers numbers;
 
   @Column(nullable = false)
   private Instant createdAt;
@@ -127,11 +127,7 @@ class Goal implements SyncedRecord {
     why = details.why();
     lifeAreaId = details.lifeAreaId();
     status = details.status();
-    Numbers numbers = details.numbers();
-    start = numbers == null ? null : numbers.start();
-    target = numbers == null ? null : numbers.target();
-    current = numbers == null ? null : numbers.current();
-    unit = numbers == null ? null : numbers.unit();
+    numbers = details.numbers();
   }
 
   /** Moves it to «Без сферы»: its Life area was deleted. */
@@ -157,13 +153,7 @@ class Goal implements SyncedRecord {
   }
 
   Details details() {
-    return new Details(
-        year,
-        name,
-        why,
-        lifeAreaId,
-        status,
-        progressKind == ProgressKind.NUMBER ? new Numbers(start, target, current, unit) : null);
+    return new Details(year, name, why, lifeAreaId, status, numbers);
   }
 
   @Nullable

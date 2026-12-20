@@ -391,6 +391,21 @@ describe('The Goal page', () => {
     expect(await screen.findByText('25 %')).toBeInTheDocument();
   });
 
+  it('says «Недопустимое значение» for a current value that is no number, and saves nothing', async () => {
+    today(JUNE_10);
+    const weight = numberGoalRow(1, 'Вес', 2026, { start: 90, target: 80, current: 90 });
+    seed([health], [weight]);
+    const user = userEvent.setup();
+
+    renderApp(`/goals/${weight.id}`);
+    const field = await screen.findByRole('textbox', { name: 'Текущее значение' });
+    await user.clear(field);
+    await user.type(field, 'много{Enter}');
+
+    expect(await screen.findByText('Недопустимое значение')).toBeInTheDocument();
+    expect(syncServer.operations('goal')).toEqual([]);
+  });
+
   it('offers «Отметить достигнутой» once at 100 % or more, and marks it', async () => {
     today(JUNE_10);
     const run = numberGoalRow(1, 'Бег', 2026, { start: 0, target: 80, current: 82, unit: 'км' });

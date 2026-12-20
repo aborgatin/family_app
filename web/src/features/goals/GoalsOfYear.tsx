@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GoalProgressBar, GroupedSection, ListRow, LoadingRow, TitledSections } from '@/shared/ui';
+import { shownLifeAreaId } from './goalLifeArea';
 import { goalPath } from './goalsPaths';
 import { hubYear } from './goalRules';
 import { percentText, progressBar, progressOf } from './goalTexts';
@@ -27,10 +28,7 @@ function groupsOf(goals: readonly Goal[], areas: readonly LifeArea[], year: numb
     area,
     goals: ofYear.filter((goal) => goal.lifeAreaId === area.id),
   }));
-  const known = new Set(areas.map((area) => area.id));
-  groups.push({
-    goals: ofYear.filter((goal) => goal.lifeAreaId === null || !known.has(goal.lifeAreaId)),
-  });
+  groups.push({ goals: ofYear.filter((goal) => shownLifeAreaId(goal, areas) === null) });
   return groups.filter((group) => group.goals.length > 0);
 }
 

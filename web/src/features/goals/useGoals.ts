@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
+import { ApiError } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
 import { byId, upsertRow, useSyncedRows } from '@/shared/sync';
-import type { GoalNumbers } from './goalRules';
+import { parseDecimal, type GoalNumbers } from './goalRules';
 
 /** The Goal status (GLOSSARY), in the order the hub lists them. */
 export const GOAL_STATUSES = ['ACTIVE', 'PAUSED', 'ACHIEVED', 'DROPPED'] as const;
@@ -107,7 +108,7 @@ export function useGoals() {
   );
 
   /** Sets its «Зачем», trimmed; blank clears it. Resolves with the text as saved. */
-  const explain = useCallback(
+  const setWhy = useCallback(
     async (goal: Goal, why: string): Promise<string> => {
       const trimmed = why.trim();
       await save(goal.id, { why: trimmed === '' ? null : trimmed });
@@ -137,9 +138,18 @@ export function useGoals() {
     return status;
   }, []);
 
-  /** Sets a NUMBER Goal's current value. */
+  /**
+   * Sets a NUMBER Goal's current value as the Member typed it (`parseDecimal`); resolves with the
+   * number saved. Text that is no number is rejected as a `value.invalid` field error, unsaved.
+   */
   const setCurrent = useCallback(
-    async (goal: Goal, current: number) => {
+    async (goal: Goal, text: string): Promise<number> => {
+      const current = parseDecimal(text);
+      if (current === undefined) {
+        throw new ApiError(400, 'validation.failed', {
+          errors: [{ field: 'current', code: 'value.invalid' }],
+        });
+      }
       await save(goal.id, { current });
       return current;
     },
@@ -153,5 +163,5 @@ export function useGoals() {
     [removeRow],
   );
 
-  return { load, create, rename, explain, moveTo, setStatus, setCurrent, remove };
+  return { load, create, rename, setWhy, moveTo, setStatus, setCurrent, remove };
 }

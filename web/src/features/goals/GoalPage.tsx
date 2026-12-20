@@ -1,7 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { ApiError } from '@/shared/api';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -17,8 +16,8 @@ import {
   useAutoSaveChoice,
   useAutoSaveText,
 } from '@/shared/ui';
+import { lifeAreaOptions, NO_AREA, shownLifeAreaId } from './goalLifeArea';
 import { GOALS_PATH } from './goalsPaths';
-import { parseDecimal } from './goalRules';
 import { formatNumber, numbersText, percentText, progressBar, progressOf } from './goalTexts';
 import { GOAL_STATUSES, isNumberGoal, useGoals, type Goal, type NumberGoal } from './useGoals';
 import { useGoalsSwitch } from './useGoalsSwitch';
@@ -85,9 +84,6 @@ export function GoalPage({ homePath }: GoalPageProps) {
   );
 }
 
-/** The «Сфера» choice that is no Life area. */
-const NO_AREA = '';
-
 /** «Название» (required), «Зачем», «Сфера» and «Статус», each saved on its own. */
 function GoalFields({
   goal,
@@ -99,7 +95,7 @@ function GoalFields({
   goals: Goals;
 }) {
   const { t } = useTranslation();
-  const { rename, explain, moveTo, setStatus } = goals;
+  const { rename, setWhy, moveTo, setStatus } = goals;
   const name = useAutoSaveText({
     name: 'name',
     saved: goal.name,
@@ -109,10 +105,9 @@ function GoalFields({
   const why = useAutoSaveText({
     name: 'why',
     saved: goal.why ?? '',
-    save: useCallback((value: string) => explain(goal, value), [goal, explain]),
+    save: useCallback((value: string) => setWhy(goal, value), [goal, setWhy]),
   });
-  // A Life area deleted here, before the server's copy of the Goal arrives, is none.
-  const areaId = areas.some((area) => area.id === goal.lifeAreaId) ? goal.lifeAreaId : null;
+  const areaId = shownLifeAreaId(goal, areas);
   const area = useAutoSaveChoice({
     name: 'lifeAreaId',
     saved: areaId ?? NO_AREA,
@@ -134,10 +129,7 @@ function GoalFields({
       <TextAreaRow label={t('goals.goal.why')} {...why.input} />
       <SelectRow
         label={t('goals.goal.area')}
-        options={[
-          { value: NO_AREA, label: t('goals.goal.noArea') },
-          ...areas.map((a) => ({ value: a.id, label: a.name })),
-        ]}
+        options={lifeAreaOptions(t, areas)}
         {...area.control}
       />
       <SelectRow
@@ -173,15 +165,7 @@ function NumberProgress({ goal, goals, bar }: { goal: NumberGoal; goals: Goals; 
     name: 'current',
     saved: formatNumber(goal.current),
     save: useCallback(
-      async (text: string) => {
-        const value = parseDecimal(text);
-        if (value === undefined) {
-          throw new ApiError(400, 'validation.failed', {
-            errors: [{ field: 'current', code: 'value.invalid' }],
-          });
-        }
-        return formatNumber(await setCurrent(goal, value));
-      },
+      async (text: string) => formatNumber(await setCurrent(goal, text)),
       [goal, setCurrent],
     ),
     required: true,

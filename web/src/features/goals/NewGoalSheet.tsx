@@ -10,15 +10,13 @@ import {
   TextAreaRow,
   useFooterLines,
 } from '@/shared/ui';
+import { lifeAreaOptions, NO_AREA } from './goalLifeArea';
 import { parseDecimal } from './goalRules';
 import { PROGRESS_KINDS, type NewGoal, type ProgressKind } from './useGoals';
 import type { LifeArea } from './useLifeAreas';
 
 type Field = 'name' | 'start' | 'target';
 const FIELDS: readonly Field[] = ['name', 'start', 'target'];
-
-/** The «Сфера» choice that is no Life area. */
-const NO_AREA = '';
 
 interface NewGoalSheetProps {
   /** The new Goal's id, made once when the sheet opened (S3). */
@@ -102,10 +100,7 @@ export function NewGoalSheet({ id, year: shownYear, areas, create, onClose }: Ne
         <SelectRow
           label={t('goals.goal.area')}
           name="lifeAreaId"
-          options={[
-            { value: NO_AREA, label: t('goals.goal.noArea') },
-            ...areas.map((a) => ({ value: a.id, label: a.name })),
-          ]}
+          options={lifeAreaOptions(t, areas)}
           value={area}
           onChange={setArea}
         />
