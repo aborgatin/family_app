@@ -86,8 +86,8 @@ class AssistantWrites {
   }
 
   /**
-   * {@link #push}, but the writes send no Notifications: an Assistant import, or a dose dated more
-   * than a day back (spec #167 "Medical write").
+   * {@link #push}, but the writes send no Notifications: an Assistant import (spec #167 "Medical
+   * write").
    */
   List<Outcome> pushQuietly(UUID memberId, List<Write> toWrite) {
     return writes.pushQuietly(memberId, CallingAssistant.current().name(), toWrite);

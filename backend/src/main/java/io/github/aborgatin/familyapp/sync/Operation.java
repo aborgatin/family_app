@@ -16,9 +16,8 @@ import org.springframework.lang.Nullable;
  *
  * <p>{@code via} is the Assistant the Member wrote through ({@code Claude}, {@code ChatGPT}; spec
  * #167 "Notifications through an Assistant"), {@code null} for the Member's own device. {@code
- * quiet} writes send no Notifications (an Assistant import, or an Assistant's dose dated more than
- * a day back; ticket #179): a table that publishes a Notification's event leaves it out then. A
- * device's push is never quiet.
+ * quiet} writes send no Notifications (an Assistant import; ticket #179): a table that publishes a
+ * Notification's event leaves it out then. A device's push is never quiet.
  */
 public record Operation(
     UUID memberId,

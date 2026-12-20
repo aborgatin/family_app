@@ -17,7 +17,6 @@ import io.github.aborgatin.familyapp.notifications.SchedulerStep;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -63,7 +62,8 @@ class McpNotificationsTest {
   void annaAndBoris() throws Exception {
     FreshInstallation.reset(jdbc);
     gateway.reset();
-    clock.set(Instant.now());
+    // Half an hour after the marker dose of sentBefore (2 December 2026, 22:00).
+    clock.set(LocalDateTime.parse("2026-12-02T22:30").atZone(ZoneId.systemDefault()).toInstant());
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
     PushDevices.switchNotifications(anna, true);

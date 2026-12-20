@@ -31,12 +31,30 @@ public final class MedicalOperations {
   /** A Medicine dose on 2 December 2026, 22:00; {@code temperature} may be {@code null}. */
   public static String dose(
       UUID id, UUID illness, UUID medicine, String amount, Double temperature) {
+    return doseOn(id, illness, medicine, "2026-12-02", "22:00", amount, temperature);
+  }
+
+  /** A Medicine dose on this date and time ({@code null}: none); {@code temperature} may be too. */
+  public static String doseOn(
+      UUID id,
+      UUID illness,
+      UUID medicine,
+      String date,
+      String time,
+      String amount,
+      Double temperature) {
     return SyncRequests.upsert(
         "illness_event",
         id,
-        ("{\"illnessId\":\"%s\",\"kind\":\"MEDICINE_DOSE\",\"date\":\"2026-12-02\","
-                + "\"time\":\"22:00\",\"medicineId\":\"%s\",\"amount\":\"%s\",\"temperature\":%s}")
-            .formatted(illness, medicine, amount, temperature));
+        ("{\"illnessId\":\"%s\",\"kind\":\"MEDICINE_DOSE\",\"date\":\"%s\",\"time\":%s,"
+                + "\"medicineId\":\"%s\",\"amount\":\"%s\",\"temperature\":%s}")
+            .formatted(
+                illness,
+                date,
+                time == null ? "null" : "\"" + time + "\"",
+                medicine,
+                amount,
+                temperature));
   }
 
   /** A Medicine of the Family's list. */

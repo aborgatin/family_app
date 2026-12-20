@@ -303,7 +303,7 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
   so the events and live updates are a device's; but all or nothing, without savepoints: the first
   rejection throws its `ApiException` and the caller's transaction (which it joins) rolls back.
   Returns each write's `Outcome`. `Writes.pushQuietly` is the same push with every operation
-  `quiet`: an Assistant import, or an Assistant's dose dated more than a day back (#179).
+  `quiet`: an Assistant import (#179).
 - `SyncableWriteStarted`: the event the lock publishes inside every transaction that writes a
   syncable row; `sync` answers it with live updates after the commit.
 
@@ -706,8 +706,11 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
 - **The dose Notification** (spec #128 "Notification", ticket #136;
   `notifications.dose.DoseNotifications`): `medical` publishes `MedicineDoseLogged(childId,
   illnessId, byMemberId, via)` when a push operation creates a `MEDICINE_DOSE` on a Child's card (not
-  for an edit, a Member's card, another kind, a dose ignored for a deleted Illness, or a quiet
-  operation: an Assistant import or an Assistant's dose dated more than a day back, #179). `via`
+  for an edit, a Member's card, another kind, a dose ignored for a deleted Illness, a dose dated
+  more than a day back, or a quiet operation: an Assistant import, #179). "More than a day back"
+  is `IllnessEventService`'s rule for every push, a device's or an Assistant's: the dose's date
+  and time as written (an untimed one at the end of its day) before now − 24 h in the
+  installation's zone (`DoseNotificationTest`). `via`
   (the Assistant, `null` from a device) goes into the payload as `via`, left out when `null`. A
   `@TransactionalEventListener` (after commit, so a rolled-back push sends nothing; once per
   commit, so sent once) reads the recipients and payload and hands the sends to the class's own
@@ -1244,9 +1247,9 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
       table, id, kind, created at, for the undo of #180), and the import is one log row
       (`AssistantActions.logImport`, target `import:<importId>`), its summary remade from
       `AssistantImports.counts` on every write: «Импорт: 1 наблюдение, 23 заметки».
-    - Outside an import, a dose dated more than a day back (its time, an untimed one at the end of
-      its day, before now − 24 h) is pushed quietly too; a Child's dose now sends the dose
-      Notification with `via`.
+    - Outside an import the push is an ordinary one: a Child's dose now sends the dose
+      Notification with `via`, and one dated more than a day back sends none, by the dose
+      Notification's own rule (as from a device).
     - Answers `{dryRun, importId, illness {id, name, new} (create: {id, kind, name, description,
       ended}), event {id, kind, date, time, …} (not for create), url}`. Each write outside an import
       is a log row: «Создал болезнь «Отит» — Маша», «Создал наблюдение «Зрение»» (the Member's own

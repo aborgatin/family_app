@@ -53,16 +53,14 @@ import org.springframework.transaction.interceptor.TransactionAspectSupport;
  * one row for the whole import. {@code dryRun} runs the same checks and push, answers what would be
  * created, and rolls the transaction back: nothing is written, logged or notified.
  *
- * <p>Notifications: an import's writes send none, nor does a dose dated more than a day back.
+ * <p>Notifications: an import's writes send none ({@code Writes.pushQuietly}); outside one, the
+ * app's rules apply as to a device's push (a dose dated more than a day back sends none).
  */
 @Component
 class MedicalWrites {
 
   /** How recent an Illness's latest event must be for a new dose or Temperature to join it. */
   static final Duration JOIN_WINDOW = Duration.ofDays(2); // 48 hours
-
-  /** A dose dated further back than this sends no Notification. */
-  static final Duration NOTIFY_WINDOW = Duration.ofDays(1);
 
   private static final String ILLNESS = "illness";
   private static final String CONDITION = "condition";
@@ -123,7 +121,7 @@ class MedicalWrites {
     if (ended) {
       toWrite.add(Write.upsert("illness", id, Map.of("ended", true)));
     }
-    push(memberId, call, toWrite, true);
+    push(memberId, call, toWrite);
     String kind = condition ? CONDITION : ILLNESS;
     String url = urls.illness(childId, id);
     if (!call.dryRun()) {
@@ -171,14 +169,12 @@ class MedicalWrites {
     event.put("medicine", Map.of("id", medicine.id().toString(), "name", medicine.name()));
     event.put("amount", amount);
     temperature.ifPresent(value -> event.put("temperature", value));
-    boolean notifies = !olderThan(at, NOTIFY_WINDOW);
     return logEvent(
         placed,
         fields,
         event,
         "log_dose",
         "medicine_dose",
-        notifies,
         Summaries.dose(medicine.name(), amount, childName(childId)));
   }
 
@@ -199,7 +195,6 @@ class MedicalWrites {
         event,
         "log_temperature",
         "temperature",
-        true,
         Summaries.temperature(BigDecimal.valueOf(value), childName(childId)));
   }
 
@@ -234,7 +229,6 @@ class MedicalWrites {
         event,
         "add_note",
         "note",
-        true,
         Summaries.note(text, illness.name(), childName(illness.childId())));
   }
 
@@ -314,15 +308,6 @@ class MedicalWrites {
         .orElseThrow();
   }
 
-  /**
-   * Whether the event is dated further back than {@code window}: its time, or the end of its day
-   * without one (a dose of «today» or «yesterday» written without a time is not old).
-   */
-  private boolean olderThan(DayAndTime at, Duration window) {
-    LocalDateTime moment = at.date().atTime(at.time() == null ? LocalTime.MAX : at.time());
-    return moment.isBefore(now().minus(window));
-  }
-
   private LocalDateTime now() {
     return LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
   }
@@ -334,12 +319,11 @@ class MedicalWrites {
       Map<String, Object> event,
       String tool,
       String kind,
-      boolean notifies,
       String summary) {
     UUID eventId = UUID.randomUUID();
     List<Write> toWrite = new ArrayList<>(placed.illnessWrites());
     toWrite.add(Write.upsert("illness_event", eventId, fields));
-    push(placed.memberId(), placed.call(), toWrite, notifies);
+    push(placed.memberId(), placed.call(), toWrite);
     String url = urls.illness(placed.childId(), placed.illnessId());
     if (!placed.call().dryRun()) {
       List<ImportedRecord> records = new ArrayList<>();
@@ -367,11 +351,11 @@ class MedicalWrites {
   }
 
   /**
-   * The push: quiet (no Notifications) for an import, or when {@code notifies} is false; a dry run
-   * rolls the tool's transaction back after it, so nothing stays and nothing is sent.
+   * The push: quiet (no Notifications) for an import; a dry run rolls the tool's transaction back
+   * after it, so nothing stays and nothing is sent.
    */
-  private void push(UUID memberId, Call call, List<Write> toWrite, boolean notifies) {
-    if (call.importId() != null || !notifies || call.dryRun()) {
+  private void push(UUID memberId, Call call, List<Write> toWrite) {
+    if (call.importId() != null) {
       writes.pushQuietly(memberId, toWrite);
     } else {
       writes.push(memberId, toWrite);
