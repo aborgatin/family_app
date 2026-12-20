@@ -275,7 +275,9 @@ describe('a dose Notification', () => {
   it('names the Assistant a dose came through', () => {
     const data = JSON.stringify({ ...DOSE, via: 'Claude' });
 
-    expect(readPushMessage(data, NOW).body).toBe('Даша через Claude записала приём лекарства: Миша');
+    expect(readPushMessage(data, NOW).body).toBe(
+      'Даша через Claude записала приём лекарства: Миша',
+    );
   });
 });
 
