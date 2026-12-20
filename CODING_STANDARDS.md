@@ -164,6 +164,12 @@ under test are findings.
 **T2 — Changed behaviour has a test.** A behaviour change or bug fix without a test that would fail
 without it is a finding. Pure refactors and config changes are exempt.
 
+**T3 — After a write or a sync step, a web test awaits the screen.** A screen shows the local
+store's copy, which re-renders when a push or pull lands, so the assertion that follows an action,
+or a wait on the fake sync server, is an awaiting one (`findBy…`, or `waitFor` around the
+expectation). A synchronous `getBy…` assertion on a value the write or sync changes, right after
+awaiting the server, is a finding: it passes alone and fails under load (46f81fc, 2e005f1).
+
 ## Naming
 
 **N1 — Use GLOSSARY.md terms.** Class, table, column, endpoint, variable, i18n key and test names use

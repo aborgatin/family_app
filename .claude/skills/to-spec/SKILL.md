@@ -16,7 +16,7 @@ The issue tracker and triage label vocabulary should have been provided to you. 
 
 Check with the user that these seams match their expectations.
 
-3. List every **unconfirmed decision**: anything the spec will settle that the conversation did not (the Announcement, a tie-break, a default value or order, which of several matches wins, a placeholder or a plural form, an error code). Show the list to the user with your choice for each, and wait for their answer. Done when every behaviour in the spec traces to the conversation or to this answered list.
+3. List every **unconfirmed decision**: anything the spec will settle that the conversation did not (the Announcement, a tie-break, a default value or order, a time window such as how far ahead or back a date may be, which of several matches wins, a placeholder or a plural form, an error code). Show the list to the user with your choice for each, and wait for their answer. Done when every behaviour in the spec traces to the conversation or to this answered list.
 
 4. Write the spec using the template below, then publish it to the project issue tracker. Apply the label `docs/agents/triage-labels.md` gives a new spec.
 
