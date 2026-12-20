@@ -428,9 +428,10 @@ class Tools {
                     + " none; it never changes later. lifeAreaId from get_goals_overview (none:"
                     + " «Без сферы»); Life areas can't be created here. A Goal of that year with"
                     + " the same name (ignoring case) is returned with existing: true and nothing"
-                    + " is created. Errors: goal.year_out_of_range, goal.target_equals_start,"
-                    + " goal.habit_required. goals.disabled while «Цели и сферы» is off for the"
-                    + " Member.",
+                    + " is created. An argument the progress kind doesn't take (unit on a"
+                    + " from_habit Goal, start on a by_tasks one, …) is validation.failed. Errors:"
+                    + " goal.year_out_of_range, goal.target_equals_start, goal.habit_required."
+                    + " goals.disabled while «Цели и сферы» is off for the Member.",
                 schema(
                     Map.of(
                         "year",

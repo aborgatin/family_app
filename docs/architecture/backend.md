@@ -124,7 +124,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
 | `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalStatus`, `ProgressKind`, `HabitPeriod` (its enums, #203), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196), `TextLimit` (`fits`: a text's length in code points, which `notifications.idea` cuts a push's text by; `idea.too_long` inside) | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
@@ -1207,7 +1207,8 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     Child has `url` (`AppUrls`: the web app's routes on the issuer's origin, `AssistantsIssuer`).
     `get_goals_overview(year?=current)` and `get_month_review(month?)` (`GoalReads`, #176, on
     `goals.GoalsOverview`): Goal statuses, Progress kinds and Habit periods as lower-case codes
-    (`active`, `from_habit`, `week`, given so by `GoalsOverview`, as `list_lists` gives `kind`),
+    (`active`, `from_habit`, `week`: `GoalStatus`, `ProgressKind`, `HabitPeriod`, the `goals`
+    module's public enums, by their `code()`, as `list_lists` gives `kind`),
     `year` left out is this year by the installation's day (`GoalsOverview` picks it), a Number
     Goal's progress with `start` and `unit` too, percentages and the `yearMarker` to one decimal, `pace`
     `ahead` (at or past the Year marker) or `behind`, a Life area as `{id, name}` (`null` for
@@ -1293,7 +1294,9 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
       (trimmed) is the latest one, which answers `unchanged: true` and writes nothing. `get_family`
       gives each field value's `id` and every field as `childFields [{id, name}]`.
     - The Goals writes (#177, #203; `GoalWrites`, on `goals.GoalsOverview` and `goals.GoalRowIds`):
-      each is `goals.disabled` while the Member's Goals switch is off. Goals and Habits are created
+      each is `goals.disabled` while the Member's Goals switch is off, before its arguments are
+      checked. In and out, statuses, Progress kinds and periods are the lower-case codes the reads
+      give (the tool schemas list them so); any case is taken. Goals and Habits are created
       and changed (#203 reversed spec #167's Q4) through the same sync rules as the app's writes;
       Life areas never (their ids come from `get_goals_overview`), and nothing is deleted.
       - `check_in(habitId, day?=today)`: an upsert of `check_in` with the name-based id of the
@@ -1318,8 +1321,9 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
         web's `upsertRows([newGoalWrite, goalListWrite])`, so a Goal never exists without its list.
         `number` needs `start` and `target` (`current` starts at `start`, `unit` optional);
         `from_habit` needs `target` and `habitId` (left out: the table's `goal.habit_required`);
-        `by_tasks` and `none` take neither; an argument the kind doesn't take is
-        `validation.failed`. The year, `target` ≠ `start`, the Habit and the Life area are the
+        `by_tasks` and `none` take neither; an argument the kind doesn't take (`unit` on a
+        `from_habit` Goal, `start` on a `by_tasks` one) is `validation.failed` with `value.invalid`
+        on that argument, rather than dropped, and the tool's description says so. The year, `target` ≠ `start`, the Habit and the Life area are the
         table's rules (`goal.year_out_of_range`, `goal.target_equals_start`,
         `goal.habit_required`, `goals.not_found`). A Goal of that year with the same name (trimmed,
         ignoring case) answers `existing: true` and writes nothing. No limit of its own (the

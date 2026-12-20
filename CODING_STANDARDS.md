@@ -148,7 +148,9 @@ logic (`familyId` filters, per-family caches, multi-tenant config) is unneeded c
 
 **S7 — Family-specific data is data, not code** (ADR-0005). List names, categories, child fields and
 other per-family values come from the database (seeded on first start), never from constants or
-enums. List kinds, visibility values and repeat rules are code.
+enums. List kinds, visibility values and repeat rules are code. One exception: the name «Задачи» of the Goal
+list an Assistant's `create_goal` creates is a constant (`GoalWrites.GOAL_LIST_NAME`), as the web's
+`goalListWrite` names it and the app never shows it (I1).
 
 ## Security
 

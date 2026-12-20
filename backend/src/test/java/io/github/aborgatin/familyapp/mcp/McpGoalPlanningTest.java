@@ -549,6 +549,17 @@ class McpGoalPlanningTest {
     assertThat(code(claude, "update_habit", Map.of("habitId", habitId, "stopped", true)))
         .isEqualTo("goals.disabled");
     assertThat(summaries(anna)).hasSize(2);
+
+    // The switch is answered before the arguments: an Assistant learns to turn it on first.
+    assertThat(
+            code(
+                claude,
+                "create_goal",
+                Map.of("year", 2027, "name", "Бег", "progressKind", "none", "unit", "км")))
+        .isEqualTo("goals.disabled");
+    assertThat(code(claude, "create_habit", Map.of("name", "Бег"))).isEqualTo("goals.disabled");
+    assertThat(code(claude, "update_goal", Map.of("goalId", "not-an-id")))
+        .isEqualTo("goals.disabled");
   }
 
   /** A stopped period as the web writes it. */

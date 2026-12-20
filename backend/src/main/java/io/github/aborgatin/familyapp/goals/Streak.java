@@ -18,7 +18,7 @@ final class Streak {
 
   /** What the Streak reads of a Habit. */
   record Rule(
-      Habit.Period period,
+      HabitPeriod period,
       int timesPerPeriod,
       LocalDate createdOn,
       List<Habit.StoppedPeriod> stoppedPeriods) {}
@@ -26,7 +26,7 @@ final class Streak {
   /** The first and last day of a period. */
   private record Span(LocalDate first, LocalDate last) {
 
-    static Span around(Habit.Period period, LocalDate day) {
+    static Span around(HabitPeriod period, LocalDate day) {
       return switch (period) {
         case DAY -> new Span(day, day);
         case WEEK -> {
@@ -77,7 +77,7 @@ final class Streak {
   }
 
   /** How many Check-ins fall in the period {@code today} is in. */
-  static int thisPeriod(Habit.Period period, Collection<LocalDate> checkIns, LocalDate today) {
+  static int thisPeriod(HabitPeriod period, Collection<LocalDate> checkIns, LocalDate today) {
     return (int) Span.around(period, today).count(checkIns);
   }
 

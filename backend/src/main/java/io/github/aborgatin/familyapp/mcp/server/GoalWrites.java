@@ -3,9 +3,12 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.goals.GoalRowIds;
+import io.github.aborgatin.familyapp.goals.GoalStatus;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.github.aborgatin.familyapp.goals.GoalsSwitch;
+import io.github.aborgatin.familyapp.goals.HabitPeriod;
 import io.github.aborgatin.familyapp.goals.InstallationDay;
+import io.github.aborgatin.familyapp.goals.ProgressKind;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.sync.Write;
 import java.math.BigDecimal;
@@ -16,7 +19,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,35 +35,12 @@ import org.springframework.transaction.annotation.Transactional;
  * Assistant actions log, in one transaction under the {@link SyncLock}. A Check-in, an Area rating
  * and a Monthly review take the name-based id the phone gives them ({@link GoalRowIds}), so a write
  * from an Assistant and one from the phone for the same day or month are the same row. Every tool
- * is {@code goals.disabled} while the Member's Goals switch is off. Goals and Habits go through the
- * same sync rules as the app's own writes; Life areas are never created or changed here, and
- * nothing is deleted.
+ * is {@code goals.disabled} while the Member's Goals switch is off, before its arguments are
+ * checked. Goals and Habits go through the same sync rules as the app's own writes; Life areas are
+ * never created or changed here, and nothing is deleted.
  */
 @Component
 class GoalWrites {
-
-  /** How a Goal's progress is counted (GLOSSARY "Progress kind"), as the sync names it. */
-  enum ProgressKind {
-    NUMBER,
-    FROM_HABIT,
-    BY_TASKS,
-    NONE
-  }
-
-  /** A Goal's status (GLOSSARY "Goal status"), as the sync names it. */
-  enum Status {
-    ACTIVE,
-    PAUSED,
-    ACHIEVED,
-    DROPPED
-  }
-
-  /** A Habit's period, as the sync names it. */
-  enum Period {
-    DAY,
-    WEEK,
-    MONTH
-  }
 
   /**
    * The name of a Goal list, as the web's {@code goalListWrite} gives it (the app never shows it: a
@@ -108,9 +87,9 @@ class GoalWrites {
    */
   @Transactional
   Map<String, Object> checkIn(ToolArguments arguments) {
+    UUID memberId = lockedMemberWithGoals();
     UUID habitId = arguments.requiredUuid("habitId");
     LocalDate day = arguments.day("day").orElseGet(this::today);
-    UUID memberId = writes.lockedMember();
     GoalsOverview.HabitSummary habit = goals.habit(memberId, habitId);
     boolean alreadyCheckedIn = goals.checkedIn(memberId, habitId, day);
     UUID checkInId = GoalRowIds.checkIn(habitId, day);
@@ -144,9 +123,9 @@ class GoalWrites {
    */
   @Transactional
   Map<String, Object> rateMonth(ToolArguments arguments) {
+    UUID memberId = lockedMemberWithGoals();
     YearMonth month = arguments.requiredMonth("month");
     List<ToolArguments> ratings = arguments.objects("ratings", 50);
-    UUID memberId = writes.lockedMember();
     List<Write> toWrite = new ArrayList<>();
     List<String> ratingPhrases = new ArrayList<>();
     for (ToolArguments rating : ratings) {
@@ -177,11 +156,11 @@ class GoalWrites {
    */
   @Transactional
   Map<String, Object> setGoalValue(ToolArguments arguments) {
+    UUID memberId = lockedMemberWithGoals();
     UUID goalId = arguments.requiredUuid("goalId");
     Number current = arguments.requiredNumber("current");
-    UUID memberId = writes.lockedMember();
     GoalsOverview.GoalSummary goal = goals.goal(memberId, goalId);
-    if (!GoalsOverview.NUMBER_PROGRESS.equals(goal.progressKind())) {
+    if (goal.progressKind() != ProgressKind.NUMBER) {
       throw new ApiException(
           HttpStatus.CONFLICT, ToolErrors.GOAL_NOT_NUMBER, Map.of("goalId", goalId.toString()));
     }
@@ -202,9 +181,8 @@ class GoalWrites {
    */
   @Transactional
   Map<String, Object> saveReviewAnswers(ToolArguments arguments) {
+    UUID memberId = lockedMemberWithGoals();
     YearMonth month = arguments.requiredMonth("month");
-    UUID memberId = writes.lockedMember();
-    goalsSwitch.requireOn(memberId);
     Map<String, Object> fields = new HashMap<>();
     fields.put("month", month.toString());
     for (String answer : List.of("worked", "didnt", "focus")) {
@@ -234,13 +212,14 @@ class GoalWrites {
    */
   @Transactional
   Map<String, Object> createGoal(ToolArguments arguments) {
+    UUID memberId = lockedMemberWithGoals();
     int year = arguments.requiredNumber("year", 1, 9999);
     String name = arguments.requiredText("name");
     ProgressKind kind = arguments.requiredChoice("progressKind", ProgressKind.values());
     Map<String, Object> fields = new HashMap<>();
     fields.put("year", year);
     fields.put("name", name);
-    fields.put("status", "ACTIVE");
+    fields.put("status", GoalStatus.ACTIVE.name());
     fields.put("progressKind", kind.name());
     putIfGiven(fields, "why", arguments.optionalText("why"));
     putIfGiven(fields, "lifeAreaId", idText(arguments.uuid("lifeAreaId")));
@@ -265,10 +244,9 @@ class GoalWrites {
         // No numbers: By tasks counts the Goal list's steps.
       }
     }
-    UUID memberId = writes.lockedMember();
     Optional<GoalsOverview.GoalSummary> existing =
         goals.overview(memberId, year).goals().stream()
-            .filter(goal -> sameName(goal.name(), name))
+            .filter(goal -> Names.same(goal.name(), name))
             .findFirst();
     if (existing.isPresent()) {
       return created("goal", reads.goal(existing.get(), memberId), true);
@@ -308,6 +286,7 @@ class GoalWrites {
    */
   @Transactional
   Map<String, Object> updateGoal(ToolArguments arguments) {
+    UUID memberId = lockedMemberWithGoals();
     UUID goalId = arguments.requiredUuid("goalId");
     Map<String, Object> fields = new HashMap<>();
     if (arguments.has("name")) {
@@ -319,7 +298,7 @@ class GoalWrites {
     if (arguments.has("lifeAreaId")) {
       fields.put("lifeAreaId", idText(arguments.uuid("lifeAreaId")));
     }
-    Optional<Status> status = arguments.choice("status", Status.values());
+    Optional<GoalStatus> status = arguments.choice("status", GoalStatus.values());
     status.ifPresent(value -> fields.put("status", value.name()));
     boolean numbers = false;
     for (String number : List.of("start", "target")) {
@@ -332,15 +311,14 @@ class GoalWrites {
       fields.put("unit", arguments.optionalText("unit"));
       numbers = true;
     }
-    UUID memberId = writes.lockedMember();
     GoalsOverview.GoalSummary goal = goals.goal(memberId, goalId);
-    if (numbers && !GoalsOverview.NUMBER_PROGRESS.equals(goal.progressKind())) {
+    if (numbers && goal.progressKind() != ProgressKind.NUMBER) {
       throw new ApiException(
           HttpStatus.CONFLICT, ToolErrors.GOAL_NOT_NUMBER, Map.of("goalId", goalId.toString()));
     }
     boolean achieved =
-        status.filter(Status.ACHIEVED::equals).isPresent()
-            && !Status.ACHIEVED.name().equalsIgnoreCase(goal.status());
+        status.filter(GoalStatus.ACHIEVED::equals).isPresent()
+            && goal.status() != GoalStatus.ACHIEVED;
     if (achieved) {
       fields.put("achievedOn", today().toString());
     }
@@ -365,14 +343,14 @@ class GoalWrites {
    */
   @Transactional
   Map<String, Object> createHabit(ToolArguments arguments) {
+    UUID memberId = lockedMemberWithGoals();
     String name = arguments.requiredText("name");
-    Period period = arguments.requiredChoice("period", Period.values());
+    HabitPeriod period = arguments.requiredChoice("period", HabitPeriod.values());
     Number times = arguments.requiredNumber("timesPerPeriod");
     UUID lifeAreaId = arguments.uuid("lifeAreaId");
-    UUID memberId = writes.lockedMember();
     Optional<GoalsOverview.HabitSummary> existing =
         goals.overview(memberId, null).habits().stream()
-            .filter(habit -> sameName(habit.name(), name))
+            .filter(habit -> Names.same(habit.name(), name))
             .findFirst();
     if (existing.isPresent()) {
       return created("habit", habitJson(existing.get(), memberId), true);
@@ -405,6 +383,7 @@ class GoalWrites {
    */
   @Transactional
   Map<String, Object> updateHabit(ToolArguments arguments) {
+    UUID memberId = lockedMemberWithGoals();
     UUID habitId = arguments.requiredUuid("habitId");
     Map<String, Object> fields = new HashMap<>();
     if (arguments.has("name")) {
@@ -414,7 +393,6 @@ class GoalWrites {
       fields.put("lifeAreaId", idText(arguments.uuid("lifeAreaId")));
     }
     Boolean stop = arguments.has("stopped") ? arguments.flag("stopped", false) : null;
-    UUID memberId = writes.lockedMember();
     GoalsOverview.HabitSummary habit = goals.habit(memberId, habitId);
     boolean stopChanges = stop != null && stop != habit.stopped();
     if (stopChanges) {
@@ -466,11 +444,6 @@ class GoalWrites {
     return json;
   }
 
-  /** Whether two names are the same, trimmed and ignoring case. */
-  private static boolean sameName(String a, String b) {
-    return a.trim().toLowerCase(Locale.ROOT).equals(b.trim().toLowerCase(Locale.ROOT));
-  }
-
   private static void putIfGiven(Map<String, Object> fields, String name, @Nullable Object value) {
     if (value != null) {
       fields.put(name, value);
@@ -480,6 +453,16 @@ class GoalWrites {
   @Nullable
   private static String idText(@Nullable UUID id) {
     return id == null ? null : id.toString();
+  }
+
+  /**
+   * The calling Member, under the {@link SyncLock}; {@code goals.disabled} while their Goals switch
+   * is off, before any argument is read.
+   */
+  private UUID lockedMemberWithGoals() {
+    UUID memberId = writes.lockedMember();
+    goalsSwitch.requireOn(memberId);
+    return memberId;
   }
 
   private LocalDate today() {

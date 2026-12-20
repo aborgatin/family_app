@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -294,8 +293,8 @@ class GoalsOverviewOfGoals implements GoalsOverview {
         details.name(),
         details.why(),
         details.lifeAreaId(),
-        code(details.status()),
-        code(goal.progressKind()),
+        details.status(),
+        goal.progressKind(),
         progress,
         goalList == null ? null : goalList.id(),
         openSteps);
@@ -328,10 +327,6 @@ class GoalsOverviewOfGoals implements GoalsOverview {
   }
 
   /** An enum's lower-case code ({@code from_habit}). */
-  private static String code(Enum<?> value) {
-    return value.name().toLowerCase(Locale.ROOT);
-  }
-
   private static HabitSummary habitSummary(Habit habit, List<LocalDate> days, LocalDate today) {
     Habit.Details details = habit.details();
     Streak.Rule rule =
@@ -344,7 +339,7 @@ class GoalsOverviewOfGoals implements GoalsOverview {
         habit.id(),
         details.name(),
         details.lifeAreaId(),
-        code(details.period()),
+        details.period(),
         details.timesPerPeriod(),
         details.stopped(),
         details.stoppedPeriods().stream().map(stop -> new Stop(stop.from(), stop.to())).toList(),

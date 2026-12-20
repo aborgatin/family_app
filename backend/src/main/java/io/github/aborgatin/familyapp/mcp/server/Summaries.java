@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import io.github.aborgatin.familyapp.goals.HabitPeriod;
 import io.github.aborgatin.familyapp.lists.ListKind;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -202,7 +203,7 @@ final class Summaries {
   }
 
   /** {@code create_habit}: «Создал привычку «Зал», 2 раза в неделю». */
-  static String habitCreated(String habitName, GoalWrites.Period period, int times) {
+  static String habitCreated(String habitName, HabitPeriod period, int times) {
     String per =
         switch (period) {
           case DAY -> "в день";
