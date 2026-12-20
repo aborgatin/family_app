@@ -6,6 +6,7 @@ import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -31,11 +32,14 @@ class HabitService implements SyncableTable {
   private final HabitRepository habits;
   private final LifeAreaRepository areas;
   private final CheckInService checkIns;
+  private final Clock clock;
 
-  HabitService(HabitRepository habits, LifeAreaRepository areas, CheckInService checkIns) {
+  HabitService(
+      HabitRepository habits, LifeAreaRepository areas, CheckInService checkIns, Clock clock) {
     this.habits = habits;
     this.areas = areas;
     this.checkIns = checkIns;
+    this.clock = clock;
   }
 
   @Override
@@ -47,12 +51,13 @@ class HabitService implements SyncableTable {
    * An upsert of an unknown id creates the pusher's Habit ({@code name}, {@code period}, {@code
    * timesPerPeriod} and {@code createdOn} required; {@code lifeAreaId}, {@code stopped} and {@code
    * stoppedPeriods} optional, not stopped by default); of a known one changes the fields it
-   * carries, {@code createdOn} never. {@code timesPerPeriod} is a whole number, 1 for DAY, 1–7 for
-   * WEEK, 1–28 for MONTH ({@code habit.target_out_of_range}). {@code stoppedPeriods} is a list of
-   * {@code {from, to}} days, {@code to} on or after {@code from}, or {@code null} while it lasts. A
-   * Life area that is deleted leaves it in «Без сферы»; another Member's, or none, is {@code
-   * goals.not_found}, as is any operation on another Member's Habit. A delete soft-deletes it with
-   * its Check-ins. Delete wins.
+   * carries, {@code createdOn} never; the server sets {@code createdAt}, the order they are listed
+   * in. {@code timesPerPeriod} is a whole number, 1 for DAY, 1–7 for WEEK, 1–28 for MONTH ({@code
+   * habit.target_out_of_range}). {@code stoppedPeriods} is a list of {@code {from, to}} days,
+   * {@code to} on or after {@code from}, or {@code null} while it lasts. A Life area that is
+   * deleted leaves it in «Без сферы»; another Member's, or none, is {@code goals.not_found}, as is
+   * any operation on another Member's Habit. A delete soft-deletes it with its Check-ins. Delete
+   * wins.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -112,7 +117,9 @@ class HabitService implements SyncableTable {
             stoppedPeriods);
     Habit habit =
         existing.orElseGet(
-            () -> new Habit(operation.id(), new Owner(operation.memberId()), createdOn));
+            () ->
+                new Habit(
+                    operation.id(), new Owner(operation.memberId()), createdOn, clock.instant()));
     habit.change(details);
     habits.saveAndFlush(habit);
     return Outcome.APPLIED;
@@ -207,6 +214,7 @@ class HabitService implements SyncableTable {
                       })
                   .toList());
           fields.put("createdOn", habit.createdOn().toString());
+          fields.put("createdAt", habit.createdAt().toString());
         });
   }
 }

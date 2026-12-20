@@ -792,16 +792,16 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
 - `HabitService` (`habit`, #160; ADR-0011): an upsert of an unknown id creates the pusher's Habit
   (`name` trimmed, `period` `DAY` | `WEEK` | `MONTH`, `timesPerPeriod` and `createdOn`, a day as
   written, required; `lifeAreaId`, `stopped` and `stoppedPeriods` optional, not stopped by
-  default); of a known one changes the fields it carries, never `createdOn`. `timesPerPeriod`, of
-  a new Habit or after any change of it or of the period, is a whole number, 1 for DAY, 1–7 for
-  WEEK, 1–28 for MONTH, else `habit.target_out_of_range` (a check constraint backs it). The client
+  default); of a known one changes the fields it carries, never `createdOn`; the server sets
+  `createdAt`, the order they are listed in. `timesPerPeriod`, of a new Habit or after any change
+  of it or of the period, is a whole number, 1 for DAY, 1–7 for WEEK, 1–28 for MONTH, else `habit.target_out_of_range` (a check constraint backs it). The client
   stops and resumes it: `stopped` and `stoppedPeriods`, a JSON list (`jsonb`) of `{from, to}`
   days, `to` on or after `from`, or `null` while it lasts (else `value.invalid`), which the
   client's Streak skips. A Life area as for a Goal (`liveOrNone`). Any operation on another
   Member's Habit is `goals.not_found` (`params.habitId`). A delete soft-deletes it (delete wins)
   with its Check-ins (`CheckInService.deleteCheckInsOf`). Pull: `memberId`, `name`,
-  `lifeAreaId`, `period`, `timesPerPeriod`, `stopped`, `stoppedPeriods`, `createdOn`. FROM_HABIT
-  Goals, and a Habit's deletion converting them, come with ticket 8.
+  `lifeAreaId`, `period`, `timesPerPeriod`, `stopped`, `stoppedPeriods`, `createdOn`,
+  `createdAt`. FROM_HABIT Goals, and a Habit's deletion converting them, come with ticket 8.
 - `CheckInService` (`check_in`, #160): the id is the client's UUID v5 of the Habit and the day
   (sync.md "Client UUIDs"), so two devices checking in the same day offline push one row (a
   partial unique index on (`habit_id`, `day`) among live rows backs it; a second id for a day
@@ -1078,7 +1078,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V27__area_rating.sql`          | `area_rating` (syncable; Member → `member`, Life area → `life_area`; `month` `YYYY-MM`, `value` 1–10; unique (`life_area_id`, `month`) among live rows): Area ratings (#156) |
 | `V28__goal.sql`                 | `goal` (syncable; Member → `member`, optional Life area → `life_area`; `year`, `name`, `why`, `status`, `achieved_on` (set exactly while ACHIEVED), `progress_kind` (all four kinds; the server takes NUMBER and NONE so far), `start`/`target`/`current` NUMERIC (required, target ≠ start, for NUMBER), `unit`, `created_at`): Goals (#157) |
 | `V29__list_goal.sql`            | `list.goal_id` (→ `goal`, nullable: a Goal list, #158), partial index on it                         |
-| `V30__habit_check_in.sql`       | `habit` (syncable; Member → `member`, Life area → `life_area`, nullable; `period`, `times_per_period` checked against it, `stopped`, `stopped_periods` `jsonb`, `created_on`) and `check_in` (syncable; Habit → `habit`, `day`; unique (`habit_id`, `day`) among live rows): Habits and Check-ins (#160) |
+| `V30__habit_check_in.sql`       | `habit` (syncable; Member → `member`, Life area → `life_area`, nullable; `period`, `times_per_period` checked against it, `stopped`, `stopped_periods` `jsonb`, `created_on`, `created_at`) and `check_in` (syncable; Habit → `habit`, `day`; unique (`habit_id`, `day`) among live rows): Habits and Check-ins (#160) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

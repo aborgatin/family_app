@@ -26,7 +26,7 @@ const health = lifeAreaRow(1, 'Здоровье и спорт');
 const money = lifeAreaRow(3, 'Деньги');
 
 const jogging = habitRow(1, 'Бег', { period: 'WEEK', timesPerPeriod: 2, lifeAreaId: health.id });
-const water = habitRow(2, 'Вода', { createdOn: '2026-11-02' });
+const water = habitRow(2, 'Вода', { createdAt: '2026-11-01T08:00:00Z' });
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
@@ -100,9 +100,10 @@ describe('`/goals/habits`', () => {
       period: 'MONTH',
       timesPerPeriod: 1,
       createdOn: '2026-10-01',
+      createdAt: '2026-10-01T20:00:00Z',
     });
     seed(
-      [reading, water, jogging],
+      [reading, jogging, water],
       [
         checkInRow(water, '2026-12-07'),
         checkInRow(water, '2026-12-08'),
@@ -126,7 +127,7 @@ describe('`/goals/habits`', () => {
       .getAllByRole('region')
       .map((region) => region.getAttribute('aria-label'))
       .filter((name) => name !== null);
-    expect(names).toEqual(['Чтение', 'Бег', 'Вода']);
+    expect(names).toEqual(['Чтение', 'Вода', 'Бег']);
   });
 
   it('shows the week Monday to Sunday, the days to come disabled', async () => {

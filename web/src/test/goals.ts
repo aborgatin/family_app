@@ -133,6 +133,7 @@ export function habitRow(n: number, name: string, more: Record<string, unknown> 
     stopped: false,
     stoppedPeriods: [] as { from: string; to: string | null }[],
     createdOn: '2026-11-01',
+    createdAt: '2026-11-01T09:00:00Z',
     ...more,
   };
 }

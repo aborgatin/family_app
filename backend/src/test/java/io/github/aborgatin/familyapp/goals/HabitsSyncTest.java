@@ -56,7 +56,7 @@ class HabitsSyncTest {
   }
 
   @Test
-  void aHabitHasANameALifeAreaAPeriodTimesPerPeriodAndTheDayItWasCreated() throws Exception {
+  void aHabitHasANameALifeAreaAPeriodTimesPerPeriodAndWhenItWasCreated() throws Exception {
     UUID id = UUID.randomUUID();
 
     SyncRequests.pushApplied(
@@ -78,7 +78,8 @@ class HabitsSyncTest {
         .containsEntry("timesPerPeriod", 3)
         .containsEntry("stopped", false)
         .containsEntry("stoppedPeriods", List.of())
-        .containsEntry("createdOn", "2026-12-09");
+        .containsEntry("createdOn", "2026-12-09")
+        .containsEntry("createdAt", clock.instant().toString());
   }
 
   @Test

@@ -82,6 +82,9 @@ class Habit implements SyncedRecord {
   @Column(nullable = false)
   private LocalDate createdOn;
 
+  @Column(nullable = false, updatable = false)
+  private Instant createdAt;
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -95,10 +98,11 @@ class Habit implements SyncedRecord {
 
   protected Habit() {}
 
-  Habit(UUID id, Owner owner, LocalDate createdOn) {
+  Habit(UUID id, Owner owner, LocalDate createdOn, Instant createdAt) {
     this.id = id;
     this.memberId = owner.memberId();
     this.createdOn = createdOn;
+    this.createdAt = createdAt;
   }
 
   void change(Details details) {
@@ -134,6 +138,10 @@ class Habit implements SyncedRecord {
 
   LocalDate createdOn() {
     return createdOn;
+  }
+
+  Instant createdAt() {
+    return createdAt;
   }
 
   @Override

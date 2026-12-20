@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { dayOf } from '@/shared/dates';
-import { byId, useSyncedRows } from '@/shared/sync';
+import { byId, upsertRow, useSyncedRows } from '@/shared/sync';
 import type { HabitPeriod, StoppedPeriod } from './habitRules';
 
 /** A Habit (GLOSSARY): something the Member means to do N times per day, week or month. */
@@ -15,8 +15,10 @@ export interface Habit {
   stopped: boolean;
   /** The days it was stopped, oldest first; the last one open (`to: null`) while it is stopped. */
   stoppedPeriods: StoppedPeriod[];
-  /** `YYYY-MM-DD`: the day it was created, on the device that created it. */
+  /** `YYYY-MM-DD`: the day it was created, on the device that created it (for the Streak). */
   createdOn: string;
+  /** When it was created (ISO), by the server; this device's time until its copy arrives. */
+  createdAt: string;
 }
 
 /** What the «Новая привычка» sheet writes. */
@@ -27,13 +29,10 @@ export interface NewHabit {
   timesPerPeriod: number;
 }
 
-/** By creation (U10): the day, then the name, then the id, so every device agrees. */
+/** By creation, ties by id, so every device agrees. */
 function inOrder(habits: Habit[]): Habit[] {
-  return [...habits].sort(
-    (a, b) =>
-      (a.createdOn < b.createdOn ? -1 : a.createdOn > b.createdOn ? 1 : 0) ||
-      a.name.localeCompare(b.name, 'ru') ||
-      byId(a, b),
+  return [...habits].sort((a, b) =>
+    a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : byId(a, b),
   );
 }
 
@@ -52,21 +51,24 @@ export function useHabits() {
   const { load, save, remove: removeRow } = useSyncedRows<Habit>('habit', inOrder);
 
   /** Creates it, not stopped (written out, so the local row has it too), created today; the name
-   * trimmed. */
-  const create = useCallback(
-    async (id: string, habit: NewHabit) => {
-      await save(id, {
+   * trimmed. The server sets `createdAt`; until its copy arrives, this device's. */
+  const create = useCallback(async (id: string, habit: NewHabit) => {
+    const now = new Date();
+    await upsertRow(
+      'habit',
+      id,
+      {
         name: habit.name.trim(),
         ...(habit.lifeAreaId !== null && { lifeAreaId: habit.lifeAreaId }),
         period: habit.period,
         timesPerPeriod: habit.timesPerPeriod,
         stopped: false,
         stoppedPeriods: [],
-        createdOn: dayOf(new Date()),
-      });
-    },
-    [save],
-  );
+        createdOn: dayOf(now),
+      },
+      { createdAt: now.toISOString() },
+    );
+  }, []);
 
   /** «Остановить»: stopped from today. */
   const stop = useCallback(

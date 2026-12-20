@@ -3,7 +3,8 @@
 -- times_per_period: 1 a day, 1–7 a week, 1–28 a month. A Habit can be stopped and resumed;
 -- stopped_periods keeps the days it was stopped (a JSON array of {"from": day, "to": day or null
 -- while it lasts}, both as written), so the Streak skips those periods. created_on is the day the
--- Member created it, as written; the Streak starts no later than its period.
+-- Member created it, as written; the Streak starts no later than its period. created_at, set by the
+-- server, orders the Habits.
 --
 -- Syncable (S1): the client generates the id (S3); deletes are soft (S2), and deleting a Habit
 -- deletes its Check-ins. Seen only by its Member (goals.Owner).
@@ -20,6 +21,7 @@ CREATE TABLE habit (
   stopped          BOOLEAN NOT NULL DEFAULT FALSE,
   stopped_periods  JSONB NOT NULL DEFAULT '[]',
   created_on       DATE NOT NULL,
+  created_at       TIMESTAMPTZ NOT NULL,
   version          BIGINT NOT NULL,
   updated_at       TIMESTAMPTZ NOT NULL,
   deleted          BOOLEAN NOT NULL DEFAULT FALSE

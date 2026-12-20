@@ -250,7 +250,7 @@ A record that a Habit was done on one day; at most one per Habit per day, and pa
 _Avoid_: Log, tick, completion, skip
 
 **Streak** — «Серия»:
-How many periods in a row, up to now, a Habit was done its N times. The current period does not break it until it is over; the first period that falls short ends it. Periods while the Habit is stopped count neither way, and its first period (of its earliest Check-in or of its creation, whichever is earlier) counts only if it was done.
+How many periods in a row, up to now, a Habit was done its N times. The current period does not break it until it is over; the first period that falls short ends it. A period the Habit was stopped on any day of counts neither way, and its first period (of its earliest Check-in or of its creation, whichever is earlier) counts only if it was done.
 _Avoid_: Chain, run, strength
 
 ## Settings

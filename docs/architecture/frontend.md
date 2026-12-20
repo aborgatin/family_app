@@ -1247,9 +1247,9 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   new Goal's page. The original is left as it is. A past year's Goal stays editable. An unknown
   Goal: «Такой цели нет».
 - **Habits** `useHabits()` → `{load, create, stop, resume, remove}` over `habit` (#160), by
-  `createdOn`, then name, then id (U10). `create(id, newHabit)` writes `name` (trimmed),
-  `lifeAreaId` when given, `period`, `timesPerPeriod`, `stopped: false`, `stoppedPeriods: []` and
-  `createdOn` (today by the device). `stop` sets `stopped` and opens a stopped period today
+  `createdAt` (the server's; this device's until its copy arrives), then id. `create(id,
+  newHabit)` writes `name` (trimmed), `lifeAreaId` when given, `period`, `timesPerPeriod`,
+  `stopped: false`, `stoppedPeriods: []` and `createdOn` (today by the device, for the Streak). `stop` sets `stopped` and opens a stopped period today
   (`{from: today, to: null}`); `resume` clears `stopped` and closes it today; the Streak skips the
   periods they touch. `remove` deletes it; the server deletes its Check-ins, and the local ones
   go with its tombstone (`DEPENDENT_TABLES`). A Habit whose Life area is gone is in none.
