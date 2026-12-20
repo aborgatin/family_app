@@ -105,7 +105,8 @@ class AuthorizationServerConfig {
 
   /**
    * Before the app's chain, after the web bundle's (which leaves these paths alone). Its matcher is
-   * only the server's endpoints: metadata, authorize, token, revoke, introspect.
+   * only the server's endpoints: metadata, authorize, token, revoke, and the ones answered {@code
+   * 404} by {@link UnservedEndpoints}.
    */
   @Bean
   @Order(Ordered.HIGHEST_PRECEDENCE + 1)
@@ -158,7 +159,7 @@ class AuthorizationServerConfig {
                                         .claims(
                                             claims ->
                                                 claims.keySet().retainAll(ADVERTISED_METADATA)))))
-        .addFilterBefore(new NotServed(settings), DisableEncodeUrlFilter.class)
+        .addFilterBefore(new UnservedEndpoints(settings), DisableEncodeUrlFilter.class)
         // Caddy sets Strict-Transport-Security; Spring's own would make it twice (#182).
         .headers(headers -> headers.httpStrictTransportSecurity(hsts -> hsts.disable()))
         .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
@@ -256,11 +257,11 @@ class AuthorizationServerConfig {
    * flow, introspection and the JWK set. Spring Authorization Server 1.5 has no switch to turn them
    * off, so this filter runs first in the chain.
    */
-  private static final class NotServed extends OncePerRequestFilter {
+  private static final class UnservedEndpoints extends OncePerRequestFilter {
 
     private final Set<String> paths;
 
-    NotServed(AuthorizationServerSettings settings) {
+    UnservedEndpoints(AuthorizationServerSettings settings) {
       this.paths =
           Set.of(
               settings.getDeviceAuthorizationEndpoint(),

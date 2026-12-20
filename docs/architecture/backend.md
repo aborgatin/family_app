@@ -938,18 +938,18 @@ public API; nothing depends on it.
     `/.well-known/oauth-authorization-server`) and the JDBC services. Spring's endpoints the app
     doesn't serve to Assistants (`/oauth2/device_authorization`, `/oauth2/device_verification`,
     `/oauth2/introspect`, `/oauth2/jwks`) answer `404` from a filter at the head of the chain
-    (`NotServed`: 1.5 has no switch for them; #182). What Spring
-    lacks in 1.5 is added there: `iss` on every authorization response, success and error (RFC
-    9207; the metadata says `authorization_response_iss_parameter_supported`); a refresh-token
-    generator and a client authentication for public clients (Spring issues none to a client
-    without a secret, and every Assistant is one); the metadata's `scopes_supported` (`family`,
-    `offline_access`), `registration_endpoint`, `none` as the only method of the token and
-    revocation endpoints (a public client revokes with its `client_id` alone), and only the code
-    and refresh grants. The metadata keeps only the keys in `ADVERTISED_METADATA`: no device flow,
-    introspection, `jwks_uri`, DPoP or mTLS entries (#182). The consent page is the web app's `/oauth/consent`. Authorize
-    accepts a client's registered loopback redirect on any port, same scheme, host and path (RFC
-    8252 §7.3: Claude Code and Codex listen on a new port each run; Spring itself does this only
-    for `127.0.0.1` and refuses `localhost`); every other redirect must match exactly.
+    (`UnservedEndpoints`: 1.5 has no switch for them; #182). What Spring lacks in 1.5 is added
+    there: `iss` on every authorization response, success and error (RFC 9207; the metadata says
+    `authorization_response_iss_parameter_supported`); a refresh-token generator and a client
+    authentication for public clients (Spring issues none to a client without a secret, and every
+    Assistant is one); the metadata's `scopes_supported` (`family`, `offline_access`),
+    `registration_endpoint`, `none` as the only method of the token and revocation endpoints (a
+    public client revokes with its `client_id` alone), and only the code and refresh grants. The
+    metadata keeps only the keys in `ADVERTISED_METADATA`: no device flow, introspection,
+    `jwks_uri`, DPoP or mTLS entries (#182). The consent page is the web app's `/oauth/consent`.
+    Authorize accepts a client's registered loopback redirect on any port, same scheme, host and
+    path (RFC 8252 §7.3: Claude Code and Codex listen on a new port each run; Spring itself does
+    this only for `127.0.0.1` and refuses `localhost`); every other redirect must match exactly.
   - `Audience` (RFC 8707): an access token's audience is the `resource` of the token request, else
     of the authorization request, else the app's own `<issuer>/mcp`.
   - `AssistantClients`: registered clients (`oauth2_registered_client`) with their Assistant
@@ -961,12 +961,16 @@ public API; nothing depends on it.
     chatgpt.com's `connector_platform_oauth_redirect` and `connector/oauth/<id>`; loopback
     `http://localhost:<any port>/callback` and `127.0.0.1`, whose Assistant is the `client_name`'s
     («Claude» → Claude, «Codex» → ChatGPT, else `invalid_client_metadata`); MCP Inspector's
-    `/oauth/callback` only in the profile `dev`. Others are `invalid_redirect_uri`. A
-    `token_endpoint_auth_method` other than `none` is `invalid_client_metadata` (left out, the
-    client is registered as `none` all the same; #182). Answers and
-    errors are RFC 7591's JSON, not `{code, params}`. Every attempt's `client_name` and redirect
-    URIs are logged (`Client registration: client_name="…"`). `RegistrationLimits` counts every
-    attempt per client IP in memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
+    `/oauth/callback` only in the profile `dev`. Others are `invalid_redirect_uri`.
+    **Registration refuses `client_secret_basic`, `client_secret_post` and any
+    `token_endpoint_auth_method` other than `none`** with `invalid_client_metadata`; left out, the
+    client is registered as `none` all the same (#182). This is deliberate and breaks no
+    Assistant: Claude, Claude Code, ChatGPT and Codex all register as `none`, and ChatGPT picks its
+    method from the intersection with the metadata's `["none"]`. A client that can only send a
+    secret can't connect, as the app issues none. Answers and errors are RFC 7591's JSON, not
+    `{code, params}`. Every attempt's `client_name` and redirect URIs are logged (`Client
+    registration: client_name="…"`). `RegistrationLimits` counts every attempt per client IP in
+    memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
   - `ProtectedResourceMetadataController`: RFC 9728 at `/.well-known/oauth-protected-resource` and
     `…/mcp`: `resource` `<issuer>/mcp`, the app as the authorization server, `scopes_supported`
     `family`.

@@ -15,6 +15,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -68,7 +69,7 @@ class ClientRegistrationController {
     // Every Assistant is a public client with PKCE (#182). Left out, the client gets "none" too:
     // the answer says so, as RFC 7591 lets the server set the metadata it registers.
     Object authMethod = metadata.get("token_endpoint_auth_method");
-    if (authMethod != null && !"none".equals(authMethod)) {
+    if (authMethod != null && !ClientAuthenticationMethod.NONE.getValue().equals(authMethod)) {
       return ResponseEntity.badRequest()
           .body(error("invalid_client_metadata", "token_endpoint_auth_method must be none"));
     }
@@ -92,7 +93,7 @@ class ClientRegistrationController {
     answer.put("redirect_uris", redirectUris);
     answer.put("grant_types", List.of("authorization_code", "refresh_token"));
     answer.put("response_types", List.of("code"));
-    answer.put("token_endpoint_auth_method", "none");
+    answer.put("token_endpoint_auth_method", ClientAuthenticationMethod.NONE.getValue());
     answer.put("scope", String.join(" ", Scopes.SUPPORTED));
     return ResponseEntity.status(HttpStatus.CREATED).body(answer);
   }
