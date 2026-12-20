@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
@@ -13,56 +14,95 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * An Assistant's MCP client for the {@code mcp} tests: the MCP Java SDK's client against {@code
+ * An Assistant's MCP clients for the {@code mcp} tests: the MCP Java SDK's client against {@code
  * /mcp} on the test's port, with the bearer token of a Member's connection, and the JSON text of a
- * tool's answer.
+ * tool's answer. A test makes one in its {@code @BeforeEach} and closes it in its
+ * {@code @AfterEach}, which closes every client it connected.
  */
-final class McpClients {
+final class McpClients implements AutoCloseable {
 
-  private McpClients() {}
+  private final MockMvc mvc;
+  private final int port;
+  private final List<McpSyncClient> open = new ArrayList<>();
 
-  /** Connects claude.ai as the Member logged in on {@code member} and initializes its client. */
-  static McpSyncClient claudeOf(MockMvc mvc, Browser member, int port) throws Exception {
+  McpClients(MockMvc mvc, int port) {
+    this.mvc = mvc;
+    this.port = port;
+  }
+
+  /** claude.ai connected as the Member logged in on {@code member}, without «Медкарты». */
+  McpSyncClient assistantOf(Browser member) throws Exception {
     String clientId = Assistants.register(mvc, "claudeai", Assistants.CLAUDE_AI);
-    Assistants.Tokens tokens =
-        Assistants.connect(mvc, member, Attempt.of(clientId, Assistants.CLAUDE_AI));
-    McpSyncClient client = client(port, tokens.accessToken());
-    client.initialize();
-    return client;
+    return initialized(
+        Assistants.connect(mvc, member, Attempt.of(clientId, Assistants.CLAUDE_AI)).accessToken());
   }
 
   /**
-   * Connects claude.ai as the Member logged in on {@code member}, who allowed «Медкарты» «Чтение»
-   * and «Запись», and initializes its client.
+   * claude.ai connected as the Member logged in on {@code member}, who allowed «Медкарты» «Чтение»
+   * and «Запись».
    */
-  static McpSyncClient claudeWritingMedicalOf(MockMvc mvc, Browser member, int port)
+  McpSyncClient writingMedicalOf(Browser member) throws Exception {
+    return writingMedicalOf(member, "claudeai", Assistants.CLAUDE_AI);
+  }
+
+  /**
+   * The Assistant of {@code redirect} (registered as {@code name}) connected as the Member logged
+   * in on {@code member}, who allowed «Медкарты» «Чтение» and «Запись».
+   */
+  McpSyncClient writingMedicalOf(Browser member, String name, String redirect) throws Exception {
+    return connectedAs(
+        member,
+        name,
+        redirect,
+        "family medical medical_write offline_access",
+        "family",
+        "medical",
+        "medical_write",
+        "offline_access");
+  }
+
+  /**
+   * claude.ai asking for {@code asking} (space-separated scopes), connected by the Member logged in
+   * on {@code member}, whose consent screen allowed {@code granted}.
+   */
+  McpSyncClient connected(Browser member, String asking, String... granted) throws Exception {
+    return connectedAs(member, "claudeai", Assistants.CLAUDE_AI, asking, granted);
+  }
+
+  private McpSyncClient connectedAs(
+      Browser member, String name, String redirect, String asking, String... granted)
       throws Exception {
-    return writingMedicalOf(mvc, member, port, "claudeai", Assistants.CLAUDE_AI);
-  }
-
-  /**
-   * Connects the Assistant of {@code redirect} (registered as {@code name}) as the Member logged in
-   * on {@code member}, who allowed «Медкарты» «Чтение» and «Запись», and initializes its client.
-   */
-  static McpSyncClient writingMedicalOf(
-      MockMvc mvc, Browser member, int port, String name, String redirect) throws Exception {
     String clientId = Assistants.register(mvc, name, redirect);
     Assistants.Tokens tokens =
-        Assistants.connect(
-            mvc,
-            member,
-            Attempt.of(clientId, redirect).asking("family medical medical_write offline_access"),
-            "family",
-            "medical",
-            "medical_write",
-            "offline_access");
-    McpSyncClient client = client(port, tokens.accessToken());
+        Assistants.connect(mvc, member, Attempt.of(clientId, redirect).asking(asking), granted);
+    return initialized(tokens.accessToken());
+  }
+
+  /** A client that sends this access token ({@code null}: none), initialized and closed later. */
+  McpSyncClient initialized(String accessToken) {
+    McpSyncClient client = client(port, accessToken);
+    open.add(client);
     client.initialize();
     return client;
+  }
+
+  @Override
+  public void close() {
+    open.forEach(McpSyncClient::closeGracefully);
+    open.clear();
+  }
+
+  /** Turns the Member's «Цели и сферы» switch on or off, as Settings does. */
+  static void switchGoals(Browser member, boolean on) throws Exception {
+    member
+        .putJson("/api/goals/switch", "{\"enabled\":%s}".formatted(on))
+        .andExpect(status().isOk());
   }
 
   /** The access token of claude.ai connected as the Member logged in on {@code member}. */

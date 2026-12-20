@@ -15,7 +15,6 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -48,10 +47,11 @@ class McpReadToolsTest {
   Browser anna;
   Browser boris;
   final UUID doneItem = UUID.randomUUID();
-  final List<McpSyncClient> clients = new ArrayList<>();
+  McpClients clients;
 
   @BeforeEach
   void annaAndBoris() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     FreshInstallation.removeChildFields(jdbc);
     clock.setToday(LocalDate.of(2026, 12, 20));
@@ -61,7 +61,7 @@ class McpReadToolsTest {
 
   @AfterEach
   void closeClients() {
-    clients.forEach(McpSyncClient::closeGracefully);
+    clients.close();
   }
 
   @Test
@@ -95,7 +95,7 @@ class McpReadToolsTest {
     SyncRequests.pushApplied(
         anna, value(masha, shoeSize, "31"), value(masha, lastVisit, "2026-11-02"));
 
-    String family = call(assistantOf(boris), "get_family", Map.of());
+    String family = call(clients.assistantOf(boris), "get_family", Map.of());
 
     assertThat(JsonPath.<List<String>>read(family, "$.adults[*].name"))
         .containsExactly("Анна", "Борис");
@@ -151,7 +151,7 @@ class McpReadToolsTest {
     goalListOf(anna, "Марафон");
     SyncRequests.pushApplied(boris, list(his, "Гараж", "TODO", "PRIVATE"));
 
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
     String lists = call(claude, "list_lists", Map.of());
 
     assertThat(JsonPath.<List<String>>read(lists, "$.lists[*].name"))
@@ -175,7 +175,8 @@ class McpReadToolsTest {
         .containsExactly("Дом");
     assertThat(
             JsonPath.<List<String>>read(
-                call(assistantOf(boris), "list_lists", Map.of("kind", "TODO")), "$.lists[*].name"))
+                call(clients.assistantOf(boris), "list_lists", Map.of("kind", "TODO")),
+                "$.lists[*].name"))
         .containsExactly("Гараж", "Дом");
   }
 
@@ -203,7 +204,7 @@ class McpReadToolsTest {
             market,
             "\"text\":\"Морковь\",\"categoryId\":\"%s\"".formatted(vegetables)),
         done(milk, true));
-    McpSyncClient claude = assistantOf(boris);
+    McpSyncClient claude = clients.assistantOf(boris);
 
     String open = call(claude, "get_list", Map.of("listId", market.toString()));
 
@@ -243,7 +244,7 @@ class McpReadToolsTest {
         item(doneItem, home, "\"text\":\"Мусор\""),
         done(doneItem, true));
 
-    String todo = call(assistantOf(anna), "get_list", Map.of("listId", home.toString()));
+    String todo = call(clients.assistantOf(anna), "get_list", Map.of("listId", home.toString()));
 
     assertThat(JsonPath.<String>read(todo, "$.list.kind")).isEqualTo("todo");
     assertThat(JsonPath.<List<String>>read(todo, "$.items[*].name"))
@@ -267,7 +268,7 @@ class McpReadToolsTest {
     SyncRequests.pushApplied(
         anna, list(mine, "Моё", "SHOPPING", "PRIVATE"), add(UUID.randomUUID(), mine, "Секрет"));
     UUID steps = goalListOf(anna, "Марафон");
-    McpSyncClient borisClaude = assistantOf(boris);
+    McpSyncClient borisClaude = clients.assistantOf(boris);
 
     for (UUID hidden : List.of(mine, steps, UUID.randomUUID())) {
       String error = McpClients.error(borisClaude, "get_list", Map.of("listId", hidden.toString()));
@@ -276,7 +277,8 @@ class McpReadToolsTest {
     }
     assertThat(
             JsonPath.<List<String>>read(
-                call(assistantOf(anna), "get_list", Map.of("listId", steps.toString())), "$.items"))
+                call(clients.assistantOf(anna), "get_list", Map.of("listId", steps.toString())),
+                "$.items"))
         .isEmpty();
   }
 
@@ -299,7 +301,7 @@ class McpReadToolsTest {
         boris,
         list(his, "Гараж", "TODO", "PRIVATE"),
         item(UUID.randomUUID(), his, due("Шины", "2026-12-21", null)));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String week = call(claude, "get_upcoming", Map.of());
 
@@ -330,8 +332,8 @@ class McpReadToolsTest {
     UUID steps = goalListOf(anna, "Марафон");
     SyncRequests.pushApplied(
         anna, item(UUID.randomUUID(), steps, due("Пробежка", "2026-12-23", null)));
-    McpSyncClient annaClaude = assistantOf(anna);
-    McpSyncClient borisClaude = assistantOf(boris);
+    McpSyncClient annaClaude = clients.assistantOf(anna);
+    McpSyncClient borisClaude = clients.assistantOf(boris);
 
     assertThat(JsonPath.<List<Object>>read(call(annaClaude, "get_upcoming", Map.of()), "$.items"))
         .isEmpty();
@@ -365,7 +367,7 @@ class McpReadToolsTest {
     SyncRequests.pushApplied(anna, item(UUID.randomUUID(), home, "\"text\":\"Лампа в коридор\""));
     SyncRequests.pushApplied(
         boris, list(his, "Гараж", "TODO", "PRIVATE"), add(UUID.randomUUID(), his, "Лампа"));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String found = call(claude, "search_items", Map.of("text", " лАмп "));
 
@@ -393,7 +395,8 @@ class McpReadToolsTest {
 
   @Test
   void aToolsWrongArgumentIsValidationFailed() throws Exception {
-    String error = McpClients.error(assistantOf(anna), "get_list", Map.of("listId", "nope"));
+    String error =
+        McpClients.error(clients.assistantOf(anna), "get_list", Map.of("listId", "nope"));
 
     assertThat(JsonPath.<String>read(error, "$.code")).isEqualTo("validation.failed");
     assertThat(JsonPath.<List<String>>read(error, "$.params.errors[*].field"))
@@ -402,9 +405,9 @@ class McpReadToolsTest {
 
   @Test
   void aMemberGets120ToolCallsAMinuteOverAllTheirAssistants() throws Exception {
-    McpSyncClient claude = assistantOf(anna);
-    McpSyncClient second = assistantOf(anna);
-    McpSyncClient borisClaude = assistantOf(boris);
+    McpSyncClient claude = clients.assistantOf(anna);
+    McpSyncClient second = clients.assistantOf(anna);
+    McpSyncClient borisClaude = clients.assistantOf(boris);
     for (int i = 0; i < 60; i++) {
       call(claude, "whoami", Map.of());
       clock.set(clock.instant().plusMillis(100));
@@ -423,12 +426,6 @@ class McpReadToolsTest {
 
     clock.set(clock.instant().plusSeconds(54));
     call(claude, "whoami", Map.of());
-  }
-
-  private McpSyncClient assistantOf(Browser member) throws Exception {
-    McpSyncClient client = McpClients.claudeOf(mvc, member, port);
-    clients.add(client);
-    return client;
   }
 
   /** Creates the Member's ACTIVE Goal of this year with its Goal list; returns the list's id. */

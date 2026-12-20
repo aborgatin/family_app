@@ -71,10 +71,11 @@ class McpUploadTest {
 
   Browser anna;
   final UUID masha = UUID.randomUUID();
-  final List<McpSyncClient> clients = new ArrayList<>();
+  McpClients clients;
 
   @BeforeEach
   void annaWithMasha() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     files.reset();
     clock.setToday(LocalDate.of(2026, 12, 20));
@@ -85,7 +86,7 @@ class McpUploadTest {
 
   @AfterEach
   void closeClients() {
-    clients.forEach(McpSyncClient::closeGracefully);
+    clients.close();
   }
 
   @Test
@@ -429,16 +430,11 @@ class McpUploadTest {
   }
 
   McpSyncClient claude() throws Exception {
-    McpSyncClient client = McpClients.claudeWritingMedicalOf(mvc, anna, port);
-    clients.add(client);
-    return client;
+    return clients.writingMedicalOf(anna);
   }
 
   McpSyncClient chatGpt() throws Exception {
-    McpSyncClient client =
-        McpClients.writingMedicalOf(mvc, anna, port, "ChatGPT", AssistantConnectionsTest.CHATGPT);
-    clients.add(client);
-    return client;
+    return clients.writingMedicalOf(anna, "ChatGPT", AssistantConnectionsTest.CHATGPT);
   }
 
   HttpResponse<String> put(String uploadUrl, byte[] body) throws Exception {

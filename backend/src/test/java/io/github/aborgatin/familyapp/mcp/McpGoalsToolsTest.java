@@ -15,7 +15,6 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +50,7 @@ class McpGoalsToolsTest {
 
   Browser anna;
   Browser boris;
-  final List<McpSyncClient> clients = new ArrayList<>();
+  McpClients clients;
 
   final UUID sport = UUID.randomUUID();
   final UUID money = UUID.randomUUID();
@@ -66,6 +65,7 @@ class McpGoalsToolsTest {
 
   @BeforeEach
   void annaAndBoris() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     clock.setToday(LocalDate.of(2026, 12, 20));
     anna = SyncRequests.bootstrapAnna(mvc);
@@ -74,12 +74,12 @@ class McpGoalsToolsTest {
 
   @AfterEach
   void closeClients() {
-    clients.forEach(McpSyncClient::closeGracefully);
+    clients.close();
   }
 
   @Test
   void bothToolsAreGoalsDisabledWhileTheSwitchIsOff() throws Exception {
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     for (String tool : List.of("get_goals_overview", "get_month_review")) {
       String error = McpClients.error(claude, tool, Map.of());
@@ -88,9 +88,9 @@ class McpGoalsToolsTest {
       assertThat(JsonPath.<String>read(error, "$.message")).isEqualTo(DISABLED_MESSAGE);
     }
 
-    switchGoals(anna, true);
+    McpClients.switchGoals(anna, true);
     call(claude, "get_goals_overview", Map.of());
-    switchGoals(anna, false);
+    McpClients.switchGoals(anna, false);
 
     assertThat(
             JsonPath.<String>read(McpClients.error(claude, "get_month_review", Map.of()), "$.code"))
@@ -101,7 +101,7 @@ class McpGoalsToolsTest {
   void getGoalsOverviewGivesLifeAreasGoalsWithProgressAndHabitsWithStreaks() throws Exception {
     annasGoals();
 
-    String overview = call(assistantOf(anna), "get_goals_overview", Map.of());
+    String overview = call(clients.assistantOf(anna), "get_goals_overview", Map.of());
 
     assertThat(JsonPath.<Integer>read(overview, "$.year")).isEqualTo(2026);
     assertThat(JsonPath.<String>read(overview, "$.today")).isEqualTo("2026-12-20");
@@ -186,7 +186,7 @@ class McpGoalsToolsTest {
                     .containsEntry("streak", 2)
                     .containsEntry("stopped", false));
 
-    String next = call(assistantOf(anna), "get_goals_overview", Map.of("year", 2027));
+    String next = call(clients.assistantOf(anna), "get_goals_overview", Map.of("year", 2027));
     assertThat(JsonPath.<List<String>>read(next, "$.goals[*].name")).containsExactly("Новый год");
     assertThat(JsonPath.<Double>read(next, "$.yearMarker")).isEqualTo(0.0);
     assertThat(JsonPath.<Map<String, Object>>read(next, "$.goals[0].progress"))
@@ -197,8 +197,8 @@ class McpGoalsToolsTest {
   @Test
   void anotherMembersGoalsAreNeverRead() throws Exception {
     annasGoals();
-    switchGoals(boris, true);
-    McpSyncClient borisClaude = assistantOf(boris);
+    McpClients.switchGoals(boris, true);
+    McpSyncClient borisClaude = clients.assistantOf(boris);
 
     String overview = call(borisClaude, "get_goals_overview", Map.of());
     assertThat(JsonPath.<List<Object>>read(overview, "$.goals")).isEmpty();
@@ -227,7 +227,7 @@ class McpGoalsToolsTest {
             "monthly_review",
             UUID.randomUUID(),
             "{\"month\":\"2026-12\",\"worked\":\"Бегала\",\"focus\":\"Сон\"}"));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String december = call(claude, "get_month_review", Map.of());
 
@@ -268,14 +268,14 @@ class McpGoalsToolsTest {
 
   @Test
   void theDefaultMonthIsTheOneTheReviewScreenOpensOn() throws Exception {
-    switchGoals(anna, true);
-    switchGoals(boris, true);
+    McpClients.switchGoals(anna, true);
+    McpClients.switchGoals(boris, true);
     SyncRequests.pushApplied(
         anna,
         SyncRequests.upsert("life_area", sport, "{\"name\":\"Спорт\",\"position\":0.5}"),
         rating(sport, "2026-12", 8));
-    McpSyncClient annaClaude = assistantOf(anna);
-    McpSyncClient borisClaude = assistantOf(boris);
+    McpSyncClient annaClaude = clients.assistantOf(anna);
+    McpSyncClient borisClaude = clients.assistantOf(boris);
 
     clock.setToday(LocalDate.of(2027, 1, 7));
     // Anna rated December: January; Boris did not: December, until the 7th.
@@ -291,8 +291,8 @@ class McpGoalsToolsTest {
 
   @Test
   void aWrongMonthOrYearIsValidationFailed() throws Exception {
-    switchGoals(anna, true);
-    McpSyncClient claude = assistantOf(anna);
+    McpClients.switchGoals(anna, true);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String month = McpClients.error(claude, "get_month_review", Map.of("month", "2026-13"));
     assertThat(JsonPath.<String>read(month, "$.code")).isEqualTo("validation.failed");
@@ -308,7 +308,7 @@ class McpGoalsToolsTest {
    * «Бег» with its Check-ins, and Goals of every Progress kind.
    */
   private void annasGoals() throws Exception {
-    switchGoals(anna, true);
+    McpClients.switchGoals(anna, true);
     SyncRequests.pushApplied(
         anna,
         SyncRequests.upsert(
@@ -418,17 +418,5 @@ class McpGoalsToolsTest {
     rating.put("previous", previous);
     rating.put("change", change);
     return rating;
-  }
-
-  private static void switchGoals(Browser member, boolean on) throws Exception {
-    member
-        .putJson("/api/goals/switch", "{\"enabled\":%s}".formatted(on))
-        .andExpect(status().isOk());
-  }
-
-  private McpSyncClient assistantOf(Browser member) throws Exception {
-    McpSyncClient client = McpClients.claudeOf(mvc, member, port);
-    clients.add(client);
-    return client;
   }
 }

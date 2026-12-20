@@ -18,7 +18,6 @@ import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,10 +54,11 @@ class McpActionsLogTest {
   Browser anna;
   Browser boris;
   final UUID shop = UUID.randomUUID();
-  final List<McpSyncClient> clients = new ArrayList<>();
+  McpClients clients;
 
   @BeforeEach
   void annaAndBoris() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     clock.set(start);
     anna = SyncRequests.bootstrapAnna(mvc);
@@ -69,12 +69,12 @@ class McpActionsLogTest {
 
   @AfterEach
   void closeClients() {
-    clients.forEach(McpSyncClient::closeGracefully);
+    clients.close();
   }
 
   @Test
   void aWriteIsOneRowWithItsSummaryAndTheUrlOfWhatItChanged() throws Exception {
-    call(assistantOf(anna), "add_items", items("Молоко", "Сыр", "хлеб"));
+    call(clients.assistantOf(anna), "add_items", items("Молоко", "Сыр", "хлеб"));
 
     String page = body(anna.get(ACTIONS).andExpect(status().isOk()));
 
@@ -90,7 +90,7 @@ class McpActionsLogTest {
 
   @Test
   void aCallThatFailsOrWritesNothingIsNotLogged() throws Exception {
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
     error(
         claude,
         "add_items",
@@ -108,8 +108,8 @@ class McpActionsLogTest {
 
   @Test
   void eachMemberReadsOnlyTheirOwnRows() throws Exception {
-    call(assistantOf(anna), "add_items", items("Молоко"));
-    call(assistantOf(boris), "create_list", Map.of("kind", "todo", "name", "Гараж"));
+    call(clients.assistantOf(anna), "add_items", items("Молоко"));
+    call(clients.assistantOf(boris), "create_list", Map.of("kind", "todo", "name", "Гараж"));
 
     String annas = body(anna.get(ACTIONS));
     String boriss = body(boris.get(ACTIONS));
@@ -123,7 +123,7 @@ class McpActionsLogTest {
 
   @Test
   void theLogComesNewestFirstFiftyRowsAPage() throws Exception {
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
     for (int i = 0; i < 51; i++) {
       clock.set(start.plus(Duration.ofMinutes(i)));
       call(claude, "add_items", items("Товар " + i));
@@ -143,7 +143,7 @@ class McpActionsLogTest {
 
   @Test
   void thePruneDeletesRowsOlderThan180Days() throws Exception {
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
     call(claude, "add_items", items("Старое"));
     clock.set(start.plus(Duration.ofDays(1)));
     call(claude, "add_items", items("Новое"));
@@ -161,12 +161,6 @@ class McpActionsLogTest {
         shop.toString(),
         "items",
         List.of(names).stream().map(name -> Map.<String, Object>of("name", name)).toList());
-  }
-
-  private McpSyncClient assistantOf(Browser member) throws Exception {
-    McpSyncClient client = McpClients.claudeOf(mvc, member, port);
-    clients.add(client);
-    return client;
   }
 
   private static String body(org.springframework.test.web.servlet.ResultActions result)

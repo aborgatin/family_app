@@ -15,7 +15,6 @@ import io.github.aborgatin.familyapp.goals.GoalRowIds;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -65,10 +64,11 @@ class McpGoalWritesTest {
 
   Browser anna;
   Browser boris;
-  final List<McpSyncClient> clients = new ArrayList<>();
+  McpClients clients;
 
   @BeforeEach
   void annaAndBoris() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     clock.setToday(LocalDate.of(2026, 12, 20));
     anna = SyncRequests.bootstrapAnna(mvc);
@@ -77,13 +77,13 @@ class McpGoalWritesTest {
 
   @AfterEach
   void closeClients() {
-    clients.forEach(McpSyncClient::closeGracefully);
+    clients.close();
   }
 
   @Test
   void checkInIsTheSameRowThePhoneWritesForTheDay() throws Exception {
     annasJogging();
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String answer =
         call(claude, "check_in", Map.of("habitId", JOGGING.toString(), "day", "2026-12-10"));
@@ -119,7 +119,7 @@ class McpGoalWritesTest {
   @Test
   void checkInOfADayAlreadyCheckedInWritesNothingAndTodayIsTheDefault() throws Exception {
     annasJogging();
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String first = call(claude, "check_in", Map.of("habitId", JOGGING.toString()));
     String again = call(claude, "check_in", Map.of("habitId", JOGGING.toString()));
@@ -138,7 +138,7 @@ class McpGoalWritesTest {
 
     String refused =
         error(
-            assistantOf(anna),
+            clients.assistantOf(anna),
             "check_in",
             Map.of("habitId", JOGGING.toString(), "day", "2026-12-22"));
     assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("check_in.day_out_of_range");
@@ -160,7 +160,7 @@ class McpGoalWritesTest {
             "area_rating",
             SPORT_DECEMBER,
             "{\"lifeAreaId\":\"%s\",\"month\":\"2026-12\",\"value\":6}".formatted(SPORT)));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String review =
         call(
@@ -195,7 +195,7 @@ class McpGoalWritesTest {
     annasJogging();
     SyncRequests.pushApplied(
         anna, SyncRequests.upsert("life_area", SPORT, "{\"name\":\"Спорт\",\"position\":0.5}"));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     for (String month : List.of("2026-10", "2027-01")) {
       assertThat(
@@ -239,7 +239,7 @@ class McpGoalWritesTest {
     annasJogging();
     SyncRequests.pushApplied(
         anna, SyncRequests.upsert("life_area", SPORT, "{\"name\":\"Спорт\",\"position\":0.5}"));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
     clock.setToday(LocalDate.of(2026, 12, 1)); // A Member a day behind still writes October.
 
     call(
@@ -258,14 +258,14 @@ class McpGoalWritesTest {
 
   @Test
   void setGoalValueSetsANumberGoalsCurrentValueOnly() throws Exception {
-    switchGoals(anna, true);
+    McpClients.switchGoals(anna, true);
     UUID weight = UUID.randomUUID();
     UUID none = UUID.randomUUID();
     SyncRequests.pushApplied(
         anna,
         goal(weight, "Вес", NUMBER_FIELDS),
         goal(none, "Пианино", "\"progressKind\":\"NONE\""));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String answer =
         call(claude, "set_goal_value", Map.of("goalId", weight.toString(), "current", 84.5));
@@ -291,7 +291,7 @@ class McpGoalWritesTest {
 
   @Test
   void saveReviewAnswersIsTheSameRowThePhoneWritesAndChangesOnlyTheGivenAnswers() throws Exception {
-    switchGoals(anna, true);
+    McpClients.switchGoals(anna, true);
     UUID annaId = UUID.fromString(SyncRequests.memberId(anna));
     UUID december = GoalRowIds.monthlyReview(annaId, YearMonth.of(2026, 12));
     SyncRequests.pushApplied(
@@ -300,7 +300,7 @@ class McpGoalWritesTest {
             "monthly_review",
             december,
             "{\"month\":\"2026-12\",\"worked\":\"Бегала\",\"didnt\":\"Сон\"}"));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     String review =
         McpClients.callRaw(
@@ -329,8 +329,8 @@ class McpGoalWritesTest {
         anna,
         SyncRequests.upsert("life_area", SPORT, "{\"name\":\"Спорт\",\"position\":0.5}"),
         goal(weight, "Вес", NUMBER_FIELDS));
-    switchGoals(anna, false);
-    McpSyncClient claude = assistantOf(anna);
+    McpClients.switchGoals(anna, false);
+    McpSyncClient claude = clients.assistantOf(anna);
 
     Map<String, Map<String, Object>> calls =
         Map.of(
@@ -350,7 +350,7 @@ class McpGoalWritesTest {
         (tool, arguments) ->
             assertThat(code(claude, tool, arguments)).as(tool).isEqualTo("goals.disabled"));
 
-    switchGoals(anna, true);
+    McpClients.switchGoals(anna, true);
     assertThat(SyncRequests.changes(anna, "check_in")).isEmpty();
     assertThat(SyncRequests.changes(anna, "area_rating")).isEmpty();
     assertThat(SyncRequests.changes(anna, "monthly_review")).isEmpty();
@@ -360,7 +360,7 @@ class McpGoalWritesTest {
 
   @Test
   void noToolCreatesOrChangesGoalsHabitsOrLifeAreas() throws Exception {
-    assertThat(assistantOf(anna).listTools().tools())
+    assertThat(clients.assistantOf(anna).listTools().tools())
         .extracting(tool -> tool.name())
         .contains("check_in", "rate_month", "set_goal_value", "save_review_answers")
         .noneMatch(name -> name.matches(".*(create|update|delete)_(goal|habit|life_area).*"));
@@ -368,12 +368,12 @@ class McpGoalWritesTest {
 
   @Test
   void addItemsAndUpdateItemWriteTheMembersOwnGoalListWhileGoalsIsOn() throws Exception {
-    switchGoals(anna, true);
+    McpClients.switchGoals(anna, true);
     UUID goal = UUID.randomUUID();
     UUID steps = UUID.randomUUID();
     SyncRequests.pushApplied(anna, goal(goal, "Испанский", "\"progressKind\":\"BY_TASKS\""));
     SyncRequests.pushApplied(anna, goalList(steps, goal));
-    McpSyncClient claude = assistantOf(anna);
+    McpSyncClient claude = clients.assistantOf(anna);
     String overview = call(claude, "get_goals_overview", Map.of());
     assertThat(JsonPath.<String>read(overview, "$.goals[0].listId")).isEqualTo(steps.toString());
 
@@ -400,7 +400,7 @@ class McpGoalWritesTest {
     assertThat(summaries(anna))
         .containsExactly("Отметил «Уровень A2» в «Испанский»", "Добавил 2 задачи в «Испанский»");
 
-    switchGoals(anna, false);
+    McpClients.switchGoals(anna, false);
     String off =
         error(
             claude,
@@ -422,8 +422,8 @@ class McpGoalWritesTest {
         SyncRequests.upsert("life_area", SPORT, "{\"name\":\"Спорт\",\"position\":0.5}"),
         goal(number, "Вес", NUMBER_FIELDS));
     SyncRequests.pushApplied(anna, goalList(steps, number));
-    switchGoals(boris, true);
-    McpSyncClient borisClaude = assistantOf(boris);
+    McpClients.switchGoals(boris, true);
+    McpSyncClient borisClaude = clients.assistantOf(boris);
 
     assertThat(code(borisClaude, "check_in", Map.of("habitId", JOGGING.toString())))
         .isEqualTo("goals.not_found");
@@ -455,7 +455,7 @@ class McpGoalWritesTest {
 
   /** Anna's Goals switch on and her Habit «Бег», twice a week, with the phone's id. */
   private void annasJogging() throws Exception {
-    switchGoals(anna, true);
+    McpClients.switchGoals(anna, true);
     SyncRequests.pushApplied(
         anna,
         SyncRequests.upsert(
@@ -497,17 +497,5 @@ class McpGoalWritesTest {
             .getResponse()
             .getContentAsString();
     return JsonPath.read(page, "$.actions[*].summary");
-  }
-
-  private static void switchGoals(Browser member, boolean on) throws Exception {
-    member
-        .putJson("/api/goals/switch", "{\"enabled\":%s}".formatted(on))
-        .andExpect(status().isOk());
-  }
-
-  private McpSyncClient assistantOf(Browser member) throws Exception {
-    McpSyncClient client = McpClients.claudeOf(mvc, member, port);
-    clients.add(client);
-    return client;
   }
 }

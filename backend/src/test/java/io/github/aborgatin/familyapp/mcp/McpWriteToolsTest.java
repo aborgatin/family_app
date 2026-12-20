@@ -51,11 +51,12 @@ class McpWriteToolsTest {
 
   Browser anna;
   Browser boris;
-  final List<McpSyncClient> clients = new ArrayList<>();
+  McpClients clients;
   EventStream events;
 
   @BeforeEach
   void annaAndBoris() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     FreshInstallation.removeChildFields(jdbc);
     clock.setToday(LocalDate.of(2026, 12, 20));
@@ -65,7 +66,7 @@ class McpWriteToolsTest {
 
   @AfterEach
   void closeClients() {
-    clients.forEach(McpSyncClient::closeGracefully);
+    clients.close();
     if (events != null) {
       events.close();
     }
@@ -74,7 +75,7 @@ class McpWriteToolsTest {
   @Test
   void createListMakesAPrivateListOfTheMemberThatOnlyTheyPull() throws Exception {
     String created =
-        call(assistantOf(anna), "create_list", Map.of("kind", "todo", "name", " Ремонт "));
+        call(clients.assistantOf(anna), "create_list", Map.of("kind", "todo", "name", " Ремонт "));
 
     UUID listId = UUID.fromString(JsonPath.read(created, "$.list.id"));
     assertThat(JsonPath.<Map<String, Object>>read(created, "$.list"))
@@ -96,7 +97,8 @@ class McpWriteToolsTest {
     UUID home = UUID.randomUUID();
     SyncRequests.pushApplied(boris, list(home, "Дом", "TODO", "SHARED"));
 
-    String found = call(assistantOf(anna), "create_list", Map.of("kind", "todo", "name", "дом"));
+    String found =
+        call(clients.assistantOf(anna), "create_list", Map.of("kind", "todo", "name", "дом"));
 
     assertThat(JsonPath.<String>read(found, "$.list.id")).isEqualTo(home.toString());
     assertThat(JsonPath.<Boolean>read(found, "$.existing")).isTrue();
@@ -109,7 +111,7 @@ class McpWriteToolsTest {
   void createListPassesTheAppsRulesThrough() throws Exception {
     String refused =
         error(
-            assistantOf(anna),
+            clients.assistantOf(anna),
             "create_list",
             Map.of("kind", "wish", "name", "Подарки", "visibility", "private"));
 
@@ -125,7 +127,7 @@ class McpWriteToolsTest {
         list(shop, "Mercadona", "SHOPPING", "SHARED"),
         category(food, shop, "Еда", 1),
         add(UUID.randomUUID(), shop, "Хлеб"));
-    McpSyncClient claude = assistantOf(boris);
+    McpSyncClient claude = clients.assistantOf(boris);
     Map<String, Object> arguments =
         Map.of(
             "listId",
@@ -170,7 +172,7 @@ class McpWriteToolsTest {
 
     String added =
         call(
-            assistantOf(anna),
+            clients.assistantOf(anna),
             "add_items",
             Map.of(
                 "listId",
@@ -201,7 +203,7 @@ class McpWriteToolsTest {
 
     String refused =
         error(
-            assistantOf(anna),
+            clients.assistantOf(anna),
             "add_items",
             Map.of(
                 "listId",
@@ -224,7 +226,10 @@ class McpWriteToolsTest {
     }
 
     String refused =
-        error(assistantOf(anna), "add_items", Map.of("listId", shop.toString(), "items", many));
+        error(
+            clients.assistantOf(anna),
+            "add_items",
+            Map.of("listId", shop.toString(), "items", many));
 
     assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("validation.failed");
     assertThat(JsonPath.<String>read(refused, "$.params.errors[0].field")).isEqualTo("items");
@@ -236,7 +241,7 @@ class McpWriteToolsTest {
     UUID mineItem = UUID.randomUUID();
     SyncRequests.pushApplied(
         anna, list(mine, "Моё", "TODO", "PRIVATE"), add(mineItem, mine, "Секрет"));
-    McpSyncClient claude = assistantOf(boris);
+    McpSyncClient claude = clients.assistantOf(boris);
 
     String refused =
         error(
@@ -296,7 +301,10 @@ class McpWriteToolsTest {
                 + "\"repeat\":\"WEEKLY\"}"));
 
     String done =
-        call(assistantOf(anna), "update_item", Map.of("itemId", trash.toString(), "done", true));
+        call(
+            clients.assistantOf(anna),
+            "update_item",
+            Map.of("itemId", trash.toString(), "done", true));
 
     assertThat(JsonPath.<Object>read(done, "$.item.done")).isNotNull();
     List<Map<String, Object>> items = SyncRequests.changes(anna, "item");
@@ -317,7 +325,7 @@ class McpWriteToolsTest {
             "child_field",
             shoeSize,
             "{\"name\":\"Размер обуви\",\"valueType\":\"TEXT\",\"position\":1}"));
-    McpSyncClient claude = assistantOf(boris);
+    McpSyncClient claude = clients.assistantOf(boris);
     Map<String, Object> arguments =
         Map.of("childId", masha.toString(), "fieldId", shoeSize.toString(), "value", "31 ");
 
@@ -358,7 +366,7 @@ class McpWriteToolsTest {
     events.nextChanged();
 
     call(
-        assistantOf(anna),
+        clients.assistantOf(anna),
         "add_items",
         Map.of("listId", shop.toString(), "items", List.of(Map.of("name", "Молоко"))));
 
@@ -368,15 +376,9 @@ class McpWriteToolsTest {
 
   @Test
   void thereIsNoDeleteTool() throws Exception {
-    assertThat(assistantOf(anna).listTools().tools())
+    assertThat(clients.assistantOf(anna).listTools().tools())
         .extracting(tool -> tool.name())
         .noneMatch(name -> name.contains("delete") || name.contains("remove"));
-  }
-
-  private McpSyncClient assistantOf(Browser member) throws Exception {
-    McpSyncClient client = McpClients.claudeOf(mvc, member, port);
-    clients.add(client);
-    return client;
   }
 
   @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.

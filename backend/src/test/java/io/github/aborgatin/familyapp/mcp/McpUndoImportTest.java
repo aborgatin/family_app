@@ -16,7 +16,6 @@ import io.github.aborgatin.familyapp.HttpDevice;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
-import io.github.aborgatin.familyapp.mcp.Assistants.Attempt;
 import io.github.aborgatin.familyapp.medical.InMemoryFileStore;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.net.URI;
@@ -63,7 +62,7 @@ class McpUndoImportTest {
   Browser anna;
   Browser boris;
   final UUID masha = UUID.randomUUID();
-  final List<McpSyncClient> clients = new ArrayList<>();
+  McpClients clients;
   EventStream events;
 
   /** The import's records: the Condition, its two notes and their Documents. */
@@ -74,6 +73,7 @@ class McpUndoImportTest {
 
   @BeforeEach
   void annaWithMasha() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     files.reset();
     clock.setToday(LocalDate.of(2026, 12, 20));
@@ -85,7 +85,7 @@ class McpUndoImportTest {
 
   @AfterEach
   void close() {
-    clients.forEach(McpSyncClient::closeGracefully);
+    clients.close();
     if (events != null) {
       events.close();
     }
@@ -306,27 +306,11 @@ class McpUndoImportTest {
   }
 
   McpSyncClient claude(Browser member) throws Exception {
-    McpSyncClient client = McpClients.claudeWritingMedicalOf(mvc, member, port);
-    clients.add(client);
-    return client;
+    return clients.writingMedicalOf(member);
   }
 
   /** ChatGPT connected by the Member with «Чтение» and «Запись» on. */
   McpSyncClient chatGpt(Browser member) throws Exception {
-    String redirect = "https://chatgpt.com/connector_platform_oauth_redirect";
-    String clientId = Assistants.register(mvc, "ChatGPT", redirect);
-    Assistants.Tokens tokens =
-        Assistants.connect(
-            mvc,
-            member,
-            Attempt.of(clientId, redirect).asking("family medical medical_write offline_access"),
-            "family",
-            "medical",
-            "medical_write",
-            "offline_access");
-    McpSyncClient client = McpClients.client(port, tokens.accessToken());
-    client.initialize();
-    clients.add(client);
-    return client;
+    return clients.writingMedicalOf(member, "ChatGPT", AssistantConnectionsTest.CHATGPT);
   }
 }

@@ -56,10 +56,12 @@ class McpNotificationsTest {
 
   Browser anna;
   Browser boris;
+  McpClients clients;
   McpSyncClient claude;
 
   @BeforeEach
   void annaAndBoris() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     gateway.reset();
     // Half an hour after the marker dose of sentBefore (2 December 2026, 22:00).
@@ -72,9 +74,7 @@ class McpNotificationsTest {
 
   @AfterEach
   void closeClient() {
-    if (claude != null) {
-      claude.closeGracefully();
-    }
+    clients.close();
   }
 
   @Test
@@ -82,7 +82,7 @@ class McpNotificationsTest {
     UUID shop = UUID.randomUUID();
     SyncRequests.pushApplied(anna, list(shop, "Супермаркет", "SHOPPING", "SHARED"));
     step.run(); // nothing is pending yet
-    claude = McpClients.claudeOf(mvc, boris, port);
+    claude = clients.assistantOf(boris);
 
     call(
         claude,
@@ -103,7 +103,7 @@ class McpNotificationsTest {
   @Test
   void aDoseAnAssistantLogsNowOnAChildsCardIsPushedThroughIt() throws Exception {
     UUID cold = mashaWithAColdAndIbuprofen();
-    claude = McpClients.claudeWritingMedicalOf(mvc, boris, port);
+    claude = clients.writingMedicalOf(boris);
 
     call(claude, "log_dose", dose(Map.of("illnessId", cold.toString())));
 
@@ -117,7 +117,7 @@ class McpNotificationsTest {
   @Test
   void anAssistantImportSendsNoNotification() throws Exception {
     UUID cold = mashaWithAColdAndIbuprofen();
-    claude = McpClients.claudeWritingMedicalOf(mvc, boris, port);
+    claude = clients.writingMedicalOf(boris);
 
     call(claude, "log_dose", dose(Map.of("illnessId", cold.toString(), "importId", "otitis-2025")));
 
@@ -127,7 +127,7 @@ class McpNotificationsTest {
   @Test
   void anAssistantsDoseDatedMoreThanADayBackSendsNoNotification() throws Exception {
     UUID cold = mashaWithAColdAndIbuprofen();
-    claude = McpClients.claudeWritingMedicalOf(mvc, boris, port);
+    claude = clients.writingMedicalOf(boris);
     String aDayAndAnHourAgo =
         LocalDateTime.ofInstant(clock.instant().minus(Duration.ofHours(25)), ZoneId.systemDefault())
             .truncatedTo(ChronoUnit.MINUTES)

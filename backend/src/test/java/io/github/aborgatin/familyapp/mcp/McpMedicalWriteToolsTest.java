@@ -14,12 +14,9 @@ import io.github.aborgatin.familyapp.MedicalOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
-import io.github.aborgatin.familyapp.mcp.Assistants.Attempt;
-import io.github.aborgatin.familyapp.mcp.Assistants.Pkce;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,10 +64,11 @@ class McpMedicalWriteToolsTest {
   final UUID nurofen = UUID.randomUUID();
   final UUID nurofenForte = UUID.randomUUID();
   final UUID paracetamol = UUID.randomUUID();
-  final List<McpSyncClient> clients = new ArrayList<>();
+  McpClients clients;
 
   @BeforeEach
   void annaAndBorisWithMasha() throws Exception {
+    clients = new McpClients(mvc, port);
     FreshInstallation.reset(jdbc);
     clock.setToday(LocalDate.of(2026, 12, 20));
     anna = SyncRequests.bootstrapAnna(mvc);
@@ -85,7 +83,7 @@ class McpMedicalWriteToolsTest {
 
   @AfterEach
   void closeClients() {
-    clients.forEach(McpSyncClient::closeGracefully);
+    clients.close();
   }
 
   @Test
@@ -117,7 +115,13 @@ class McpMedicalWriteToolsTest {
 
   @Test
   void writeIsGrantedOnlyWithRead() throws Exception {
-    McpSyncClient writeAlone = connected(anna, "family", "medical_write", "offline_access");
+    McpSyncClient writeAlone =
+        clients.connected(
+            anna,
+            "family medical medical_write offline_access",
+            "family",
+            "medical_write",
+            "offline_access");
 
     assertThat(
             JsonPath.<List<String>>read(
@@ -555,33 +559,23 @@ class McpMedicalWriteToolsTest {
 
   /** claude.ai connected by the Member with «Чтение» and «Запись» on. */
   McpSyncClient withWrite(Browser member) throws Exception {
-    return connected(member, "family", "medical", "medical_write", "offline_access");
+    return clients.connected(
+        member,
+        "family medical medical_write offline_access",
+        "family",
+        "medical",
+        "medical_write",
+        "offline_access");
   }
 
   /** claude.ai asking for every scope, connected by the Member with only «Чтение» on. */
   McpSyncClient readOnly(Browser member) throws Exception {
-    return connected(member, "family", "medical", "offline_access");
-  }
-
-  private McpSyncClient connected(Browser member, String... granted) throws Exception {
-    String clientId = Assistants.register(mvc, "claudeai", Assistants.CLAUDE_AI);
-    Attempt attempt =
-        new Attempt(
-            clientId,
-            Assistants.CLAUDE_AI,
-            Pkce.create(),
-            "family medical medical_write offline_access",
-            Assistants.RESOURCE);
-    String consentUrl = Assistants.redirect(member.get(attempt.authorizeUrl("s")));
-    String code =
-        Assistants.query(Assistants.redirect(Assistants.consent(member, consentUrl, granted)))
-            .get("code")
-            .get(0);
-    McpSyncClient client =
-        McpClients.client(port, Assistants.exchange(mvc, attempt, code).accessToken());
-    client.initialize();
-    clients.add(client);
-    return client;
+    return clients.connected(
+        member,
+        "family medical medical_write offline_access",
+        "family",
+        "medical",
+        "offline_access");
   }
 
   static Map<String, Object> arguments(Object... pairs) {
