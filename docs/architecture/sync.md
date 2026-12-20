@@ -12,13 +12,19 @@ web `shared/sync` ([`frontend.md`](frontend.md#local-store-and-sync)).
 Read this index, then only the sections for your area (`scripts/check-doc-index.sh` keeps it in
 step with the headings).
 
-- [Syncable tables](#syncable-tables): the authoritative list of syncable tables (S1) and what each holds
-- [Sync columns, Versions, soft deletes](#sync-columns-versions-soft-deletes): `id`, `version`, `updated_at`, `deleted`, the Version sequence and trigger, tombstones
-- [Push: the only write path](#push-the-only-write-path): `POST /api/sync/push`, per-field Last write wins, delete wins, rejections, per-table rules and cascades
-- [Pull: the only read path](#pull-the-only-read-path): `GET /api/sync/pull?since=N`, what a pull returns, Visibility filtering
-- [Versions commit in order](#versions-commit-in-order): the Family lock that keeps a pull from skipping a slower write
+- [Syncable tables](#syncable-tables): the authoritative list of syncable tables (S1) and what each
+  holds
+- [Sync columns, Versions, soft deletes](#sync-columns-versions-soft-deletes): `id`, `version`,
+  `updated_at`, `deleted`, the Version sequence and trigger, tombstones
+- [Push: the only write path](#push-the-only-write-path): `POST /api/sync/push`, per-field Last
+  write wins, delete wins, rejections, per-table rules and cascades
+- [Pull: the only read path](#pull-the-only-read-path): `GET /api/sync/pull?since=N`, what a pull
+  returns, Visibility filtering
+- [Versions commit in order](#versions-commit-in-order): the Family lock that keeps a pull from
+  skipping a slower write
 - [Live updates: SSE](#live-updates-sse): `GET /api/sync/events`, the `changed` event, heartbeats
-- [Client](#client): the local store, the Outbox, when the engine pushes and pulls, upgrades and offline
+- [Client](#client): the local store, the Outbox, when the engine pushes and pulls, upgrades and
+  offline
 
 ## Syncable tables
 
@@ -77,24 +83,27 @@ repositories extend Spring Data's bare `Repository` and declare no delete method
 deletes a Member yet; `member.deleted` exists, and login, session and `MemberService` lookups
 ignore deleted Members. Email uniqueness counts deleted Members too.
 
-**Client UUIDs** (S3). Children, Child fields, Child field values, Lists, Items and Categories are created with the id the client
-chose; the server never generates one for them, except for the next occurrence of a repeating Item, which the server adds (a random UUID, ADR-0009, #87). Item ids are UUID version 7 (the first 48 bits are
-the time), so Items added on one device and not yet pulled back keep the order they were added in. Members get theirs from the server at registration.
-A row that exists at most once per something takes a name-based id instead, the UUID v5 of a name
-in a namespace UUID (`nameBasedId(namespace, name)` from `@/shared/sync`, RFC 9562, synchronous):
-an Area rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's is the day
+**Client UUIDs** (S3). Children, Child fields, Child field values, Lists, Items and Categories are
+created with the id the client chose; the server never generates one for them, except for the next
+occurrence of a repeating Item, which the server adds (a random UUID, ADR-0009, #87). Item ids are
+UUID version 7 (the first 48 bits are the time), so Items added on one device and not yet pulled
+back keep the order they were added in. Members get theirs from the server at registration. A row
+that exists at most once per something takes a name-based id instead, the UUID v5 of a name in a
+namespace UUID (`nameBasedId(namespace, name)` from `@/shared/sync`, RFC 9562, synchronous): an Area
+rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's is the day
 (`YYYY-MM-DD`) in its Habit's id (`checkInId`, #160); a Monthly review's is the month in its
-Member's id (#162). Two devices writing it offline push the same id, so they write one row
-and the last write wins, with no second row to resolve. Such a row is not delete-wins: an upsert
-of its deleted id restores it (an Area rating rated again after «—», a day checked in again after
+Member's id (#162). Two devices writing it offline push the same id, so they write one row and the
+last write wins, with no second row to resolve. Such a row is not delete-wins: an upsert of its
+deleted id restores it (an Area rating rated again after «—», a day checked in again after
 unchecking it, a month answered again), unless its parent is deleted. Delete-wins would make the row
 unwritable for good once deleted, since the same id is the only one it can have; its tables apply
 operations through `Outcome.upsertRestores` instead of `Outcome.deleteWins` (backend.md "`sync`").
 
-**Ordering keys.** `child_field.position` is `DOUBLE PRECISION`. A move is one upsert carrying
-only the moved field's `position` (midpoint between its new neighbours, computed by the client in
-`positionAfterMove` from `@/shared/ui`, which Categories and Conditions use too), so a reorder is a single-record change. The client sorts by position, ties
-by id (`useChildFields`); the pull sends rows in Version order. Children have no manual order (birthday, then name, then id).
+**Ordering keys.** `child_field.position` is `DOUBLE PRECISION`. A move is one upsert carrying only
+the moved field's `position` (midpoint between its new neighbours, computed by the client in
+`positionAfterMove` from `@/shared/ui`, which Categories and Conditions use too), so a reorder is a
+single-record change. The client sorts by position, ties by id (`useChildFields`); the pull sends
+rows in Version order. Children have no manual order (birthday, then name, then id).
 `category.position` works the same way; the Unnamed category is not a row, and its place is the
 List's `unnamedCategoryPosition` (0 for a new List), ordered with the Categories' positions (on a
 tie it comes first). A new Category goes one past the largest of them (`useCategories`).
@@ -123,10 +132,10 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   rules per table, the same events and live updates, as the Member; `Operation.via` names the
   Assistant. Unlike a device's push it is all or nothing: the first rejection rolls the whole call
   back and is the tool's error. The ids it creates are random UUIDs made on the server, like the
-  next occurrence of a Repeat item, except for the name-based ids ("Client UUIDs"), which the
-  server makes as the phone does (`goals.GoalRowIds`, #177): an Assistant's Check-in, Area rating
-  or Monthly review is the phone's row for that day or month. S3 holds through the tools' own duplicate checks (spec #167
-  "Idempotency").
+  next occurrence of a Repeat item, except for the name-based ids ("Client UUIDs"), which the server
+  makes as the phone does (`goals.GoalRowIds`, #177): an Assistant's Check-in, Area rating or
+  Monthly review is the phone's row for that day or month. S3 holds through the tools' own duplicate
+  checks (spec #167 "Idempotency").
 - **Children** (`child`): `name`, `color` (a palette code), `birthday` and, since ticket #124,
   `avatar` (an Avatar set code or `null`; `avatar.invalid` otherwise). `avatar` is optional on
   create, and an upsert without it leaves it as it is, so a client built before it keeps working.
@@ -134,19 +143,18 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   carrying another one is rejected with `child_field.value_type_immutable`.
 - Codes of the push itself: `sync.table_unknown` (`params.table`), `sync.read_only` (a pull-only
   table such as `member`), `request.invalid` (no valid id or `op`).
-- **Lists** (`list`, tickets #55, #56): an upsert carries `name`, `kind` (`SHOPPING` / `TODO` / `WISH`),
-  `visibility` (`PRIVATE` / `SHARED`) and `unnamedCategoryPosition` (a number, optional on create:
-  0; `null` is `required`; #70); the pull also sends the server-set `ownerId` (the
-  Member who pushed the create) and `createdAt`. Rules: `list.kind_immutable` (kind changed),
+- **Lists** (`list`, tickets #55, #56): an upsert carries `name`, `kind` (`SHOPPING` / `TODO` /
+  `WISH`), `visibility` (`PRIVATE` / `SHARED`) and `unnamedCategoryPosition` (a number, optional on
+  create: 0; `null` is `required`; #70); the pull also sends the server-set `ownerId` (the Member
+  who pushed the create) and `createdAt`. Rules: `list.kind_immutable` (kind changed),
   `list.wish_shared_only` (a Private Wish list, on create or later), `list.owner_only` (a Member
-  other than the Owner changing `visibility` or deleting the List; either Member may rename a
-  Shared List),
-  `list.not_found` (any operation on another Member's Private List), and the Child name limits on
-  `name` (`validation.failed`). Deleting a List is a `delete` operation; anything on it afterwards
-  is `ignored` (delete wins). Deleting a List soft-deletes its Items, Categories and Item history
-  in the same operation. Changing a List to `PRIVATE` removes the Assignee (`assigneeId` becomes
-  `null`) from all its Items, Done ones included, in the same operation, each with a new Version
-  (#85); making it `SHARED` again restores nothing.
+  other than the Owner changing `visibility` or deleting the List; either Member may rename a Shared
+  List), `list.not_found` (any operation on another Member's Private List), and the Child name
+  limits on `name` (`validation.failed`). Deleting a List is a `delete` operation; anything on it
+  afterwards is `ignored` (delete wins). Deleting a List soft-deletes its Items, Categories and Item
+  history in the same operation. Changing a List to `PRIVATE` removes the Assignee (`assigneeId`
+  becomes `null`) from all its Items, Done ones included, in the same operation, each with a new
+  Version (#85); making it `SHARED` again restores nothing.
 - **Child lists** (`list` with a `childId`, ticket #90): a List upsert may carry `childId` (a
   Child's id) on create only; the pull sends `childId` for every List, `null` for an ordinary
   one. The link never changes: a later upsert may repeat the stored value (`null` on an ordinary
@@ -158,101 +166,99 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   create is the Owner, only the Owner deletes, either Member renames. **Deleting a Child**
   soft-deletes, in the same operation, its Child lists with their Items (as a List delete does),
   whoever owns them and whichever Member deletes the Child: the pull sends their tombstones.
-- **Goal lists** (`list` with a `goalId`, ticket #158; spec #151): a Goal's steps. The app
-  creates one with every Goal, right after the Goal in the same Outbox batch. A List upsert may carry
-  `goalId` on create only; the pull sends `goalId` for every List, `null` for an ordinary one,
-  and it never changes (`list.goal_immutable`). A Goal list is a Todo list
-  (`list.goal_todo_only`), Private on create and later (`list.goal_private_only`), owned by the
-  Goal's Member: a Goal that never existed, or another Member's, is `list.goal_not_found`
-  (`params.goalId`); creating one for a Goal deleted meanwhile is `ignored`. Its Items never have
-  a Repeat (`goal_list.repeat_not_allowed`). **Carrying a Goal over** (#159) is the same batch:
-  the new Goal, its Goal list, then copies of the open steps (new ids, no Due date). **Deleting a Goal** soft-deletes, in the same
-  operation, its Goal list with its Items: the pull sends their tombstones (to its Member only,
-  see Pull). The client mirrors it in `DEPENDENT_TABLES` (`goal` → `list`), the fake sync server
-  in `CASCADES`. **Deleting a Habit** (#160) soft-deletes its Check-ins the same way
-  (`DEPENDENT_TABLES` `habit` → `check_in`), and **deleting a Life area** clears `lifeAreaId` on
+- **Goal lists** (`list` with a `goalId`, ticket #158; spec #151): a Goal's steps. The app creates
+  one with every Goal, right after the Goal in the same Outbox batch. A List upsert may carry
+  `goalId` on create only; the pull sends `goalId` for every List, `null` for an ordinary one, and
+  it never changes (`list.goal_immutable`). A Goal list is a Todo list (`list.goal_todo_only`),
+  Private on create and later (`list.goal_private_only`), owned by the Goal's Member: a Goal that
+  never existed, or another Member's, is `list.goal_not_found` (`params.goalId`); creating one for a
+  Goal deleted meanwhile is `ignored`. Its Items never have a Repeat
+  (`goal_list.repeat_not_allowed`). **Carrying a Goal over** (#159) is the same batch: the new Goal,
+  its Goal list, then copies of the open steps (new ids, no Due date). **Deleting a Goal**
+  soft-deletes, in the same operation, its Goal list with its Items: the pull sends their tombstones
+  (to its Member only, see Pull). The client mirrors it in `DEPENDENT_TABLES` (`goal` → `list`), the
+  fake sync server in `CASCADES`. **Deleting a Habit** (#160) soft-deletes its Check-ins the same
+  way (`DEPENDENT_TABLES` `habit` → `check_in`), and **deleting a Life area** clears `lifeAreaId` on
   its Habits as on its Goals (the fake server's `DETACHES`).
-- **Hide done** (`list`, ticket #93): «Скрыть» on a Todo list is a List upsert carrying
-  `hideDone`, a new id (UUID) for each press. The device's clock can't be trusted, so the moment never comes from it: the
-  server sets the List's `doneHiddenAt` to now by its own clock (as it sets an Item's `doneAt`),
-  and the pull sends `doneHiddenAt` for every List (`null` until hidden; a `doneHiddenAt` the
-  push carries is ignored). A Todo list's Done Items with a `doneAt` not after it are hidden
-  from «Выполнено» on every device. Operations apply in Outbox order, so an Item ticked
-  offline before the press gets a `doneAt` before the moment and is hidden with it, and one
-  ticked after it gets a later one. Rejected: `hideDone` other than a UUID is
-  `validation.failed` (`value.invalid`); on a Shopping or Wish list `list.hide_done_not_todo`
-  (`params.listId`; the app never offers it). Either Member may hide a Shared List; a later
-  press (a new id) moves the moment on (Last write wins). The press that set the moment, pushed
-  again, changes nothing, not even the Version (S3: the server keeps that press's id).
+- **Hide done** (`list`, ticket #93): «Скрыть» on a Todo list is a List upsert carrying `hideDone`,
+  a new id (UUID) for each press. The device's clock can't be trusted, so the moment never comes
+  from it: the server sets the List's `doneHiddenAt` to now by its own clock (as it sets an Item's
+  `doneAt`), and the pull sends `doneHiddenAt` for every List (`null` until hidden; a `doneHiddenAt`
+  the push carries is ignored). A Todo list's Done Items with a `doneAt` not after it are hidden
+  from «Выполнено» on every device. Operations apply in Outbox order, so an Item ticked offline
+  before the press gets a `doneAt` before the moment and is hidden with it, and one ticked after it
+  gets a later one. Rejected: `hideDone` other than a UUID is `validation.failed` (`value.invalid`);
+  on a Shopping or Wish list `list.hide_done_not_todo` (`params.listId`; the app never offers it).
+  Either Member may hide a Shared List; a later press (a new id) moves the moment on (Last write
+  wins). The press that set the moment, pushed again, changes nothing, not even the Version (S3: the
+  server keeps that press's id).
 - **Keep bought in place** (`list`, ticket #147): the pull sends `keepBoughtInPlace` (a boolean,
   `false` for a new List and every List made before it) for every List. A List upsert may carry it;
   an upsert without it leaves it as it is (like `unnamedCategoryPosition`). Anything but `true` /
   `false` is `validation.failed` (`value.invalid`); `true` on a Todo or Wish list is 409
   `list.keep_bought_not_shopping` (`params.listId`; the app never offers it). Any Member who sees
   the List may change it, as «Название». It is a List change: no Notification.
-- **Items** (`item`, tickets #57, #58, #69, #70, #84, #85, #86): an upsert carries `listId` (create only; a later upsert
-  naming another List is `validation.failed`, `listId` `value.invalid`), `text` (1–1000 code
-  points after trim), `description` (the Description: optional, ≤ 10000 code points, over is
-  `too_long`; blank is stored as none, `null`), `categoryId` (optional; `null` is the Unnamed
-  category), `dueDate` and `dueTime` (a todo item's Due date, below), `repeat` (its Repeat, below), `assigneeId` (its Assignee, below) and `done` (`true` / `false`; another
-  type is `value.invalid`, `null` is `required`); the pull also sends the server-set `doneById`,
-  `doneAt`, `creatorId` (the Member who pushed the create) and `createdAt`. When `done` turns
-  true the server sets `doneById` to the pushing Member and `doneAt` to now; when it turns false
-  it clears both; setting it to its current value changes nothing, not even the Version (S3).
-  Done on one device and a text edit on the other are both kept (different fields). Rules: an Item of another Member's Private List, or in an unknown List, is
-  `list.not_found` (`params.listId`) for every operation; creating an Item in a deleted List, and
-  anything on a deleted Item, is `ignored` (delete wins). A `categoryId` must name a Category of
-  the Item's own List, which must be a Shopping list, else `item.category_not_found`
-  (`params.categoryId`); one deleted meanwhile is stored as `null` (the Item is kept, in the
-  Unnamed category).
-  **Due date** (#84): `dueDate` is `YYYY-MM-DD` or `null`, `dueTime` is `HH:MM` (24 hours, no
-  seconds) or `null`; both are wall-clock values, stored and sent as written, never an instant or
-  a time zone, and the pull always sends both. Each is its own field for Last write wins (a new
-  day on one device and a new text, or a new time, on the other are all kept). Setting `dueDate`
-  to `null` clears `dueTime` too, unless the same upsert carries one. Rejected: either field, even
-  as `null`, on an Item of a Shopping or Wish list is `item.list_not_todo` (`params.listId`); a
-  value of another shape (`15.11.2026`, `2026-02-30`, `9:05`, `15:00:30`, `25:00`, `""`, a number)
-  is `validation.failed` with `value.invalid` for that field; a time that would be left without a
-  day (a `dueTime` on an Item with no Due date, or sent with `dueDate: null`) is
-  `item.due_time_without_due_date`. The app never sends the first two; the third happens when one
-  device sets a time while the other removes the Due date and its operation arrives first. A Done
-  Item's Due date is not locked by the server (the app shows it read-only).
-  **Repeat** (#86): `repeat` is `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` or `null` (none), only on
-  an Item of a Todo list with a Due date; the pull always sends it. It is its own field for Last
-  write wins. Setting `dueDate` to `null` clears `repeat` too, and a Due date given back later
-  does not bring it back. Rejected: the field, even as `null`, on an Item of a Shopping or Wish
-  list is `item.list_not_todo` (`params.listId`); any other value (`HOURLY`, `weekly`, `""`, a
-  number) is `validation.failed` with `value.invalid` for `repeat`; a Repeat on an Item that would
-  be left without a Due date (none stored, or sent with `dueDate: null`) is
-  `item.repeat_without_due_date`. The app never sends the first two; the third happens when one
-  device chooses a Repeat while the other removes the Due date and its operation arrives first. A
-  Done Item's Repeat is not locked by the server (the app shows it read-only).
-  **Next occurrence** (#87, ADR-0009): when an upsert turns `done` true on an Item that the
-  operation leaves with a Repeat (a change from `false` to `true`, or a create carrying `done:
-  true`), the server, in the same operation, clears that
-  Item's `repeat` and inserts a new open Item with a server-generated id in the same List: the same
-  `text`, `description`, `assigneeId`, `repeat`, `dueTime` and `creatorId` (the original Creator,
-  not the Member who ticked), `categoryId` `null`, `createdAt` now, and `dueDate` the old one
-  advanced by the Repeat's period, at least once, until it is after today. Today is the server
-  clock's date in the installation's time zone (`TZ`, the JVM's default zone). A month or year
-  step to a day the month doesn't have lands on its last day, and later steps go on from there
-  (31 Jan → 28 Feb → 28 Mar; 29 Feb → 28 Feb). Both rows get new Versions, so both Members get
-  them through the pull and a live update. `done: true` on an Item already Done changes nothing,
-  so the other device's tick adds no second copy; `done: false` does nothing extra (the Item is
-  open without a Repeat; the copy stays). Devices never create the copy: marked Done offline, the Item is in «Выполнено» at
-  once and its next occurrence arrives with the next pull.
-  **Assignee** (#85): `assigneeId` is a Member's id or `null` (nobody), only on an Item of a
-  Shared Todo list; the pull always sends it. It is its own field for Last write wins (an
-  Assignee set on one device and a Due date on the other are both kept). Rejected: the field,
-  even as `null`, on an Item of a Shopping or Wish list is `item.list_not_todo`
-  (`params.listId`); a value that isn't a UUID is `validation.failed` with `value.invalid`; a
-  Member on an Item of a Private list is `item.assignee_on_private_list` (`params.listId`); an id
-  that names no Member, or a removed one, is `item.assignee_not_found` (`params.assigneeId`).
-  `null` on a Private Todo list is applied and changes nothing: its Items have no Assignee (see
-  Lists: making a List Private removes them), and the Owner's other device may send it meanwhile.
-  The app never offers the first three; the Private one happens when a device chooses an
-  Assignee while the Owner makes the List Private elsewhere and that arrives first. A Done Item's
-  Assignee is not locked by the server (the app shows it read-only).
+- **Items** (`item`, tickets #57, #58, #69, #70, #84, #85, #86): an upsert carries `listId` (create
+  only; a later upsert naming another List is `validation.failed`, `listId` `value.invalid`), `text`
+  (1–1000 code points after trim), `description` (the Description: optional, ≤ 10000 code points,
+  over is `too_long`; blank is stored as none, `null`), `categoryId` (optional; `null` is the
+  Unnamed category), `dueDate` and `dueTime` (a todo item's Due date, below), `repeat` (its Repeat,
+  below), `assigneeId` (its Assignee, below) and `done` (`true` / `false`; another type is
+  `value.invalid`, `null` is `required`); the pull also sends the server-set `doneById`, `doneAt`,
+  `creatorId` (the Member who pushed the create) and `createdAt`. When `done` turns true the server
+  sets `doneById` to the pushing Member and `doneAt` to now; when it turns false it clears both;
+  setting it to its current value changes nothing, not even the Version (S3). Done on one device and
+  a text edit on the other are both kept (different fields). Rules: an Item of another Member's
+  Private List, or in an unknown List, is `list.not_found` (`params.listId`) for every operation;
+  creating an Item in a deleted List, and anything on a deleted Item, is `ignored` (delete wins). A
+  `categoryId` must name a Category of the Item's own List, which must be a Shopping list, else
+  `item.category_not_found` (`params.categoryId`); one deleted meanwhile is stored as `null` (the
+  Item is kept, in the Unnamed category). **Due date** (#84): `dueDate` is `YYYY-MM-DD` or `null`,
+  `dueTime` is `HH:MM` (24 hours, no seconds) or `null`; both are wall-clock values, stored and sent
+  as written, never an instant or a time zone, and the pull always sends both. Each is its own field
+  for Last write wins (a new day on one device and a new text, or a new time, on the other are all
+  kept). Setting `dueDate` to `null` clears `dueTime` too, unless the same upsert carries one.
+  Rejected: either field, even as `null`, on an Item of a Shopping or Wish list is
+  `item.list_not_todo` (`params.listId`); a value of another shape (`15.11.2026`, `2026-02-30`,
+  `9:05`, `15:00:30`, `25:00`, `""`, a number) is `validation.failed` with `value.invalid` for that
+  field; a time that would be left without a day (a `dueTime` on an Item with no Due date, or sent
+  with `dueDate: null`) is `item.due_time_without_due_date`. The app never sends the first two; the
+  third happens when one device sets a time while the other removes the Due date and its operation
+  arrives first. A Done Item's Due date is not locked by the server (the app shows it read-only).
+  **Repeat** (#86): `repeat` is `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` or `null` (none), only on an
+  Item of a Todo list with a Due date; the pull always sends it. It is its own field for Last write
+  wins. Setting `dueDate` to `null` clears `repeat` too, and a Due date given back later does not
+  bring it back. Rejected: the field, even as `null`, on an Item of a Shopping or Wish list is
+  `item.list_not_todo` (`params.listId`); any other value (`HOURLY`, `weekly`, `""`, a number) is
+  `validation.failed` with `value.invalid` for `repeat`; a Repeat on an Item that would be left
+  without a Due date (none stored, or sent with `dueDate: null`) is `item.repeat_without_due_date`.
+  The app never sends the first two; the third happens when one device chooses a Repeat while the
+  other removes the Due date and its operation arrives first. A Done Item's Repeat is not locked by
+  the server (the app shows it read-only). **Next occurrence** (#87, ADR-0009): when an upsert turns
+  `done` true on an Item that the operation leaves with a Repeat (a change from `false` to `true`,
+  or a create carrying `done: true`), the server, in the same operation, clears that Item's `repeat`
+  and inserts a new open Item with a server-generated id in the same List: the same `text`,
+  `description`, `assigneeId`, `repeat`, `dueTime` and `creatorId` (the original Creator, not the
+  Member who ticked), `categoryId` `null`, `createdAt` now, and `dueDate` the old one advanced by
+  the Repeat's period, at least once, until it is after today. Today is the server clock's date in
+  the installation's time zone (`TZ`, the JVM's default zone). A month or year step to a day the
+  month doesn't have lands on its last day, and later steps go on from there (31 Jan → 28 Feb → 28
+  Mar; 29 Feb → 28 Feb). Both rows get new Versions, so both Members get them through the pull and a
+  live update. `done: true` on an Item already Done changes nothing, so the other device's tick adds
+  no second copy; `done: false` does nothing extra (the Item is open without a Repeat; the copy
+  stays). Devices never create the copy: marked Done offline, the Item is in «Выполнено» at once and
+  its next occurrence arrives with the next pull. **Assignee** (#85): `assigneeId` is a Member's id
+  or `null` (nobody), only on an Item of a Shared Todo list; the pull always sends it. It is its own
+  field for Last write wins (an Assignee set on one device and a Due date on the other are both
+  kept). Rejected: the field, even as `null`, on an Item of a Shopping or Wish list is
+  `item.list_not_todo` (`params.listId`); a value that isn't a UUID is `validation.failed` with
+  `value.invalid`; a Member on an Item of a Private list is `item.assignee_on_private_list`
+  (`params.listId`); an id that names no Member, or a removed one, is `item.assignee_not_found`
+  (`params.assigneeId`). `null` on a Private Todo list is applied and changes nothing: its Items
+  have no Assignee (see Lists: making a List Private removes them), and the Owner's other device may
+  send it meanwhile. The app never offers the first three; the Private one happens when a device
+  chooses an Assignee while the Owner makes the List Private elsewhere and that arrives first. A
+  Done Item's Assignee is not locked by the server (the app shows it read-only).
 - **Item history** (`item_history`, tickets #74, #78): the server writes it; the push may only
   delete a row (a Member removing a mistyped name), and every upsert is `sync.read_only`. Rules
   of the delete: a row of another Member's Private List is `list.not_found`; deleting a deleted or
@@ -302,68 +308,69 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   pull sends a Mute, `listId` only, **to its own Member only**: the other Member's pull leaves it
   out, not even as a tombstone.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
-  name their person, exactly one of `memberId` and `childId` (`medical.Person`, the one place of
-  the visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An `illness` upsert of an unknown id carries the person, `kind`
-  (`ILLNESS` | `CONDITION`) and `name` (trimmed, required); `description` and `position` are
-  optional, `ended` starts `false`, and `createdAt` is the server's clock. No person, or both, is
-  `validation.failed` (`memberId` `required`, or `childId` `value.invalid`); an unknown Child is
-  `child.not_found`, a deleted one `ignored` (stored as deleted, so the events pushed with it are
-  `ignored` too). An `illness_event` upsert of an unknown id carries
-  `illnessId`, `kind` (`MEDICINE_DOSE` | `TEMPERATURE` | `NOTE`) and `date` (`YYYY-MM-DD`), with
-  `time` (`HH:MM`) optional; a CONDITION takes NOTE events only (a dose or TEMPERATURE into one is
-  `illness.condition_takes_notes_only`, 409); a TEMPERATURE needs `temperature`, a NOTE `title`, a dose
-  `medicineId` and `amount` (trimmed, non-blank; a push missing it shows plain «Не удалось
-  сохранить», as any `validation.failed` does: the dose sheet requires it before saving); `temperature` is 34.0–43.0 with at most one decimal (`value.invalid` otherwise);
-  an event for a deleted Illness is `ignored`. **Editing** (#131): an upsert of a known `illness`
-  changes the `name` (trimmed, required) and `description` (blank is none) it carries; its person
-  never changes, nor does its `kind` (a different one is `value.invalid`, as an event's is; the
-  app never sends one). It also changes `ended` (a boolean, «Завершить» / «Возобновить»; `null` is
-  `required`) and `position` (a number or `null`; the client sends one with a reorder of
-  Conditions, #132). Ending touches neither the events nor who sees the row. An upsert of a known `illness_event` changes the fields it carries, checked as a
-  new event's are against the result (clearing a Temperature's `temperature` is `required`); its
-  `kind` never changes (`value.invalid`). A new `illnessId` **moves** the event: the Illness must
-  be on the same card (any other card, one the Member sees included, or an unknown Illness, is
-  `medical.not_found`); a move to a deleted one is `ignored`, and a dose's or TEMPERATURE's to a
-  Condition is `illness.condition_takes_notes_only`. **Visibility**: a Member's card is only that Member's: creating a row
-  on another Member's card, or any operation on a row there, is `medical.not_found`
+  name their person, exactly one of `memberId` and `childId` (`medical.Person`, the one place of the
+  visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
+  `illness` upsert of an unknown id carries the person, `kind` (`ILLNESS` | `CONDITION`) and `name`
+  (trimmed, required); `description` and `position` are optional, `ended` starts `false`, and
+  `createdAt` is the server's clock. No person, or both, is `validation.failed` (`memberId`
+  `required`, or `childId` `value.invalid`); an unknown Child is `child.not_found`, a deleted one
+  `ignored` (stored as deleted, so the events pushed with it are `ignored` too). An `illness_event`
+  upsert of an unknown id carries `illnessId`, `kind` (`MEDICINE_DOSE` | `TEMPERATURE` | `NOTE`) and
+  `date` (`YYYY-MM-DD`), with `time` (`HH:MM`) optional; a CONDITION takes NOTE events only (a dose
+  or TEMPERATURE into one is `illness.condition_takes_notes_only`, 409); a TEMPERATURE needs
+  `temperature`, a NOTE `title`, a dose `medicineId` and `amount` (trimmed, non-blank; a push
+  missing it shows plain «Не удалось сохранить», as any `validation.failed` does: the dose sheet
+  requires it before saving); `temperature` is 34.0–43.0 with at most one decimal (`value.invalid`
+  otherwise); an event for a deleted Illness is `ignored`. **Editing** (#131): an upsert of a known
+  `illness` changes the `name` (trimmed, required) and `description` (blank is none) it carries; its
+  person never changes, nor does its `kind` (a different one is `value.invalid`, as an event's is;
+  the app never sends one). It also changes `ended` (a boolean, «Завершить» / «Возобновить»; `null`
+  is `required`) and `position` (a number or `null`; the client sends one with a reorder of
+  Conditions, #132). Ending touches neither the events nor who sees the row. An upsert of a known
+  `illness_event` changes the fields it carries, checked as a new event's are against the result
+  (clearing a Temperature's `temperature` is `required`); its `kind` never changes
+  (`value.invalid`). A new `illnessId` **moves** the event: the Illness must be on the same card
+  (any other card, one the Member sees included, or an unknown Illness, is `medical.not_found`); a
+  move to a deleted one is `ignored`, and a dose's or TEMPERATURE's to a Condition is
+  `illness.condition_takes_notes_only`. **Visibility**: a Member's card is only that Member's:
+  creating a row on another Member's card, or any operation on a row there, is `medical.not_found`
   (`params.illnessId` / `params.illnessEventId`), and the pull leaves those rows out of the other
-  Member's changes entirely, not even as tombstones (like a Mute). A Child's card is every
-  Member's. **Deleting an Illness** soft-deletes its events and their Documents; **deleting an
-  event** soft-deletes its Document (files after the commit, #134); **deleting a Child** soft-deletes their
+  Member's changes entirely, not even as tombstones (like a Mute). A Child's card is every Member's.
+  **Deleting an Illness** soft-deletes its events and their Documents; **deleting an event**
+  soft-deletes its Document (files after the commit, #134); **deleting a Child** soft-deletes their
   Illnesses and those Illnesses' events, in the same operation. A dose's `medicineId` must name a
   Medicine that exists, a deleted one included; one that never existed is `medical.not_found`
   (`params.medicineId`); one merged into another (below) is stored as that other one.
 - **Medicines** (`medicine`, ticket #130; owned by `medical`): the Family's list, seen by every
-  Member. An upsert creates or renames: `name` (trimmed, required). A name is unique ignoring
-  letter case among Medicines that aren't deleted; the app checks its own list first, so a clash
-  comes only from the other Member's Medicine of the same name pushed first. A **rename** to a
-  taken name is `medicine.duplicate` (409). A **create** with a taken name (both Members added it
-  offline, maybe inline with a dose at night) is `ignored` and stored as a deleted Medicine with
-  its name, **merged into** the first one (`merged_into`, server-only): a dose naming it, pushed
-  with it or later, a new one or an edit, is applied naming the first one instead, so the
-  device that sent it gets the dose back with the surviving `medicineId` on its next pull, and
-  the next dose's prefill, the dose's name and «Лекарства» all count it on the surviving Medicine.
-  The picker shows only the first one. A delete soft-deletes the Medicine and nothing else: doses keep
-  naming it, and anything later on it is `ignored`. **The pull never tombstones a Medicine**: a
-  deleted one comes as a row with its `name` and `deleted: true` (a live one with `deleted:
-  false`), in a full pull too, so a past dose shows its name on every device, a new one included.
+  Member. An upsert creates or renames: `name` (trimmed, required). A name is unique ignoring letter
+  case among Medicines that aren't deleted; the app checks its own list first, so a clash comes only
+  from the other Member's Medicine of the same name pushed first. A **rename** to a taken name is
+  `medicine.duplicate` (409). A **create** with a taken name (both Members added it offline, maybe
+  inline with a dose at night) is `ignored` and stored as a deleted Medicine with its name, **merged
+  into** the first one (`merged_into`, server-only): a dose naming it, pushed with it or later, a
+  new one or an edit, is applied naming the first one instead, so the device that sent it gets the
+  dose back with the surviving `medicineId` on its next pull, and the next dose's prefill, the
+  dose's name and «Лекарства» all count it on the surviving Medicine. The picker shows only the
+  first one. A delete soft-deletes the Medicine and nothing else: doses keep naming it, and anything
+  later on it is `ignored`. **The pull never tombstones a Medicine**: a deleted one comes as a row
+  with its `name` and `deleted: true` (a live one with `deleted: false`), in a full pull too, so a
+  past dose shows its name on every device, a new one included.
 - **Documents** (`document`, ticket #133; owned by `medical`): created only by the upload, `POST
-  /api/documents` (not sync: it needs a connection; backend.md "API conventions"), never by a
-  push: an upsert of an unknown id is `medical.not_found` (`params.documentId`). An upsert of a
-  known one changes the `title` (trimmed, required), `date` (`YYYY-MM-DD`, required) and
-  `description` it carries; the person, `contentType` and `size` never change. `illnessEventId`
-  is set by the upload or, **once**, by an upsert of a Document on no event (#180: an Assistant's
-  upload, then `add_note`): the event must be on the Document's card and not deleted (else
-  `medical.not_found`, `params.illnessEventId`) and carry no Document (else
-  `document.event_has_document`); the same event again changes nothing, another one or `null` is
-  `validation.failed` (`value.invalid`). The web app never sends it.
-  A delete soft-deletes it, and **after the commit** the server deletes its file from the file
-  store (a failure is logged, never a rejection). A Document on an Illness event (`illnessEventId`,
-  one per event, #134) goes with the event, and moves with it (it names the event, not the
-  Illness); an upload that `replaces` the event's Document deletes that one. Seen as the card is (`Person`): another
-  Member's Document is `medical.not_found` and left out of their pull. **Deleting a Child**
-  soft-deletes their Documents in the same operation, and their files after the commit. The pull
-  carries the fields only, never the file.
+  /api/documents` (not sync: it needs a connection; backend.md "API conventions"), never by a push:
+  an upsert of an unknown id is `medical.not_found` (`params.documentId`). An upsert of a known one
+  changes the `title` (trimmed, required), `date` (`YYYY-MM-DD`, required) and `description` it
+  carries; the person, `contentType` and `size` never change. `illnessEventId` is set by the upload
+  or, **once**, by an upsert of a Document on no event (#180: an Assistant's upload, then
+  `add_note`): the event must be on the Document's card and not deleted (else `medical.not_found`,
+  `params.illnessEventId`) and carry no Document (else `document.event_has_document`); the same
+  event again changes nothing, another one or `null` is `validation.failed` (`value.invalid`). The
+  web app never sends it. A delete soft-deletes it, and **after the commit** the server deletes its
+  file from the file store (a failure is logged, never a rejection). A Document on an Illness event
+  (`illnessEventId`, one per event, #134) goes with the event, and moves with it (it names the
+  event, not the Illness); an upload that `replaces` the event's Document deletes that one. Seen as
+  the card is (`Person`): another Member's Document is `medical.not_found` and left out of their
+  pull. **Deleting a Child** soft-deletes their Documents in the same operation, and their files
+  after the commit. The pull carries the fields only, never the file.
 - **Deleting a Child** soft-deletes its Child field values in the same operation; **deleting a
   Child field** soft-deletes its values for every Child. They get new Versions, so devices pull
   their tombstones.
@@ -389,11 +396,12 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   fields. Operations on it are rejected with `list.not_found`, as if it
   didn't exist.
 - **Per-Member rows.** A Mute is pulled only by its own Member; the other Member's pull leaves it
-  out entirely (no tombstone either). So is every row of the `goals` module (`goals_profile`, `life_area`,
-  `area_rating`, `goal`, `habit`, `check_in`, `monthly_review`, spec #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`.
-  So is a Goal list with its Items, Categories and Item history (#158), unlike an ordinary
-  Private List, whose changes the other Member pulls as tombstones; the rule lives in `lists`
-  (`ListEntity.leftOutFor`), and an operation on it by the other Member is `list.not_found`.
+  out entirely (no tombstone either). So is every row of the `goals` module (`goals_profile`,
+  `life_area`, `area_rating`, `goal`, `habit`, `check_in`, `monthly_review`, spec #151), by one rule
+  (`goals.Owner`); an operation on another Member's is `goals.not_found`. So is a Goal list with its
+  Items, Categories and Item history (#158), unlike an ordinary Private List, whose changes the
+  other Member pulls as tombstones; the rule lives in `lists` (`ListEntity.leftOutFor`), and an
+  operation on it by the other Member is `list.not_found`.
 - **Visibility change.** Changing a List's Visibility gives all its Items a new Version (an UPDATE
   that changes nothing; the trigger still runs), and its Categories and Item history too, so the
   next pull sends them again: with their fields to a Member who may now see the List (a List
@@ -454,13 +462,14 @@ auth.required` without one) tells open apps when to pull:
 
 - **Local store** (Dexie, `web/src/shared/sync/localStore.ts`): one IndexedDB table per syncable
   table (`member`, `child`, `child_field`, `child_field_value`, `list`, `item`, `category`,
-  `item_history`, `mute`, `illness`, `illness_event`, `medicine`, `document`), the Outbox (`++seq`) and the stored
-  Version. A row is the fields the pull sent plus `version`, the Version it was pulled with (absent
-  on a row created here and not pulled back yet): what tells the latest Child field value. The app asks for persistent storage at start. Dexie upgrades keep every table not
-  dropped, so the Outbox survives
-  store upgrades. A new field of an existing table (an Item's `dueDate` / `dueTime`, #84, `assigneeId`, #85, and `repeat`, #86) needs no
-  store version: rows are stored whole, and one pulled before the field existed simply has none
-  until the server sends it again.
+  `item_history`, `mute`, `illness`, `illness_event`, `medicine`, `document`), the Outbox (`++seq`)
+  and the stored Version. A row is the fields the pull sent plus `version`, the Version it was
+  pulled with (absent on a row created here and not pulled back yet): what tells the latest Child
+  field value. The app asks for persistent storage at start. Dexie upgrades keep every table not
+  dropped, so the Outbox survives store upgrades. A new field of an existing table (an Item's
+  `dueDate` / `dueTime`, #84, `assigneeId`, #85, and `repeat`, #86) needs no store version: rows are
+  stored whole, and one pulled before the field existed simply has none until the server sends it
+  again.
 - **Writing a change** (`upsertRow`, `deleteRow`): the row changes locally and an operation is
   appended to the Outbox in the same transaction, then the engine is asked to sync. An upsert
   carries only the fields that differ from the local row (none: nothing is written); one written
@@ -476,19 +485,19 @@ auth.required` without one) tells open apps when to pull:
   answered, then pulls. It runs at start, when the app returns to the foreground
   (`visibilitychange`), when the server becomes reachable again (any API answer, or the browser's
   `online` event), after each local change, on a live-update `changed` event above the stored
-  Version (`liveUpdates.ts`, see "Live updates" above), and pulls right after each push. A failure retries
-  with backoff (1 s doubling to 30 s); a `401` (the session has ended) stops it, keeps the store
-  and the Outbox, and tells `onSessionEnded` listeners: the app shows `/login` from where the
-  Member is, and logging in as the same Member resumes ("Owner and logout"). Its requests go
-  through `api`, so `serverReachable` (the offline indicator) stays the only sign of unsent changes.
+  Version (`liveUpdates.ts`, see "Live updates" above), and pulls right after each push. A failure
+  retries with backoff (1 s doubling to 30 s); a `401` (the session has ended) stops it, keeps the
+  store and the Outbox, and tells `onSessionEnded` listeners: the app shows `/login` from where the
+  Member is, and logging in as the same Member resumes ("Owner and logout"). Its requests go through
+  `api`, so `serverReachable` (the offline indicator) stays the only sign of unsent changes.
 - **Applying a pull**: pulled rows replace local ones, tombstones (a deleted or hidden row: id and
   Version, no fields) delete them, then the Outbox operations still pending for those ids are
   applied again on top, so a pull never reverts an unsent local edit. Pending upserts of a
   tombstoned row are not re-applied (delete wins). A full pull (first sync, after a rejection, or
-  when the app has a table the stored Version doesn't cover) replaces every row and leaves deleted ones out without tombstones: of the rows it didn't send,
-  pending upserts come back only when the Outbox still holds the one that creates the row (an
-  unsent new row, marked `creates`), never onto a row the server deleted or hid, which would come
-  back with only the pending fields.
+  when the app has a table the stored Version doesn't cover) replaces every row and leaves deleted
+  ones out without tombstones: of the rows it didn't send, pending upserts come back only when the
+  Outbox still holds the one that creates the row (an unsent new row, marked `creates`), never onto
+  a row the server deleted or hid, which would come back with only the pending fields.
 - **A new table after an update**: an app version skips the pulled rows of a table it doesn't know
   yet, but still stores the Version past them, so a pull since that Version would never send them
   to the updated app. The store therefore records, with the Version, the tables it covers
@@ -496,14 +505,13 @@ auth.required` without one) tells open apps when to pull:
   predates the list), its next pull is a full one.
 - **Gone rows take their dependents**: a row removed locally because it is gone on the server (a
   tombstone, or `ignored` below) takes the rows that belong to it, declared with the tables in
-  `DEPENDENT_TABLES` (`localStore.ts`): a List's Items, Categories and Item history, a Child's
-  Child lists (which take their Items in turn; #90), and the Child field values of a Child and of
-  a Child field (#91), a Child's Illnesses and Documents, an Illness's events and an event's Document
-  (#129, #133, #134), a Life area's Area ratings (#156), a Goal's Goal list (#158) and a Habit's
-  Check-ins (#160). So a tombstoned List
-  (deleted, or made Private by its Owner) takes its local Items, Categories and Item history, and the engine
-  names no table. A Category is not a parent: its tombstone leaves its Items, which then show in
-  the Unnamed category.
+  `DEPENDENT_TABLES` (`localStore.ts`): a List's Items, Categories and Item history, a Child's Child
+  lists (which take their Items in turn; #90), and the Child field values of a Child and of a Child
+  field (#91), a Child's Illnesses and Documents, an Illness's events and an event's Document (#129,
+  #133, #134), a Life area's Area ratings (#156), a Goal's Goal list (#158) and a Habit's Check-ins
+  (#160). So a tombstoned List (deleted, or made Private by its Owner) takes its local Items,
+  Categories and Item history, and the engine names no table. A Category is not a parent: its
+  tombstone leaves its Items, which then show in the Unnamed category.
 - **Ignored operation** (delete wins): dropped from the Outbox, and the local row is removed with
   its dependents: the record is deleted on the server, and a pull may not send its tombstone
   again (it was already pulled, or a full pull left it out).
@@ -511,15 +519,18 @@ auth.required` without one) tells open apps when to pull:
   and an `ignored` operation on one, keep the local row marked `deleted: true` instead of removing
   it, as the server's pull sends it, so a deleted Medicine's name stays on past doses offline too.
 - **Rejected operation**: dropped from the Outbox; «Не удалось сохранить» shows once, app-wide,
-  wherever the Member is by then (`useSaveRejection`, a `Toast` placed by the app), with the
-  reason for the codes the Member can cause (`list.not_found`, `list.owner_only`,
-  `list.kind_immutable`, `list.wish_shared_only`, the four `list.child_*` codes,
-  `list.hide_done_not_todo`, `list.keep_bought_not_shopping`,
-  `child_field.value_type_immutable`, `sync.read_only`, `item.list_not_todo`,
-  `item.due_time_without_due_date`, `item.repeat_without_due_date`, `item.assignee_on_private_list`, `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`, `illness.condition_takes_notes_only`; anything else plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
-  `item.category_not_found` and `mute.not_found`, which the app never sends), until closed or the Member's next change; and the next
-  pull is a full one (`since=0`, replacing every local row and re-applying the Outbox as above),
-  which restores the server's copy even of a row the pull since N would not send again.
+  wherever the Member is by then (`useSaveRejection`, a `Toast` placed by the app), with the reason
+  for the codes the Member can cause (`list.not_found`, `list.owner_only`, `list.kind_immutable`,
+  `list.wish_shared_only`, the four `list.child_*` codes, `list.hide_done_not_todo`,
+  `list.keep_bought_not_shopping`, `child_field.value_type_immutable`, `sync.read_only`,
+  `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
+  `item.assignee_on_private_list`, `item.assignee_not_found`, `mute.private_list`,
+  `medical.not_found`, `medicine.duplicate`, `illness.condition_takes_notes_only`; anything else
+  plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
+  `item.category_not_found` and `mute.not_found`, which the app never sends), until closed or the
+  Member's next change; and the next pull is a full one (`since=0`, replacing every local row and
+  re-applying the Outbox as above), which restores the server's copy even of a row the pull since N
+  would not send again.
 - **Owner and logout**: the store records the Member whose data it holds. At login (and at start
   with a session) `AuthGuard` claims it for the Member before the engine starts: kept when it is
   theirs or nobody's, wiped first when it is another Member's, so their Outbox is never sent under
@@ -543,13 +554,14 @@ auth.required` without one) tells open apps when to pull:
   highest `version`; an entry not pulled back yet has none and is later than every pulled one,
   the last saved first among them by a device-only `savedHereAt` (an `upsertRow` `local` field,
   never sent). Device and server order are never compared.
-- Children, Child fields, Lists and Items are on the store, and live updates (`changed` → pull)
-  run. The List screen has its open Items (add, edit in place, delete; #57), Done and its Done
-  group (#58) and List settings (rename, Visibility, delete; #56); Home shows each List's open
-  Items count (#58). Categories are on the store, and a Shopping list shows its open Items by
-  Category, with «Новая категория» (#70); a Shopping list's «Категории» screen adds, renames,
-  reorders and deletes them (#72). Item history is on the store, and a Shopping list's add fields
-  suggest names from it (#74); the × on a suggestion removes the name, offline too (#78). Adding a name a Shopping list already has never makes a duplicate:
-  an open Item is highlighted (preferred to a Done one), else the most recently created Done one
-  is set open in that field's Category, offline too (#75). Child lists are created on the Child
-  page, offline too, and Home leaves them out (#90; store version 6 indexes `list` by `childId`).
+- Children, Child fields, Lists and Items are on the store, and live updates (`changed` → pull) run.
+  The List screen has its open Items (add, edit in place, delete; #57), Done and its Done group
+  (#58) and List settings (rename, Visibility, delete; #56); Home shows each List's open Items count
+  (#58). Categories are on the store, and a Shopping list shows its open Items by Category, with
+  «Новая категория» (#70); a Shopping list's «Категории» screen adds, renames, reorders and deletes
+  them (#72). Item history is on the store, and a Shopping list's add fields suggest names from it
+  (#74); the × on a suggestion removes the name, offline too (#78). Adding a name a Shopping list
+  already has never makes a duplicate: an open Item is highlighted (preferred to a Done one), else
+  the most recently created Done one is set open in that field's Category, offline too (#75). Child
+  lists are created on the Child page, offline too, and Home leaves them out (#90; store version 6
+  indexes `list` by `childId`).

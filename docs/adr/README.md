@@ -1,7 +1,7 @@
 # Architecture Decision Records
 
-One file per significant decision: context, decision, consequences.
-Add a new file (next number) instead of editing an accepted decision; mark the old one as superseded.
+One file per significant decision: context, decision, consequences. Add a new file (next number)
+instead of editing an accepted decision; mark the old one as superseded.
 
 | # | Decision | Status |
 |---|---|---|

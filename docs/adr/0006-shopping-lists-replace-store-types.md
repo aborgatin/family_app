@@ -18,7 +18,8 @@ named lists already give us.
 - Item history (autocomplete + auto-categorisation) is kept per shopping list.
 
 ## Consequences
-- One concept fewer; mute and notification batching work per store for free, since a store is a list.
+- One concept fewer; mute and notification batching work per store for free, since a store is a
+  list.
 - Two lists for the same kind of store (e.g. two supermarkets) do not share categories; each
   has its own order, which matches reality.
 - An item can't be moved between "store types" inside one list; it is moved to another list instead.
