@@ -143,13 +143,15 @@ source "$root/scripts/lib/dev-secrets.env"
 set +a
 # Cookies without Secure: over plain http (Safari, a phone on the network URL) a browser drops
 # Secure ones, and login fails with «Сессия устарела».
+# Assistants (spec #167): the profile `dev` lets MCP Inspector register, and the OAuth issuer is
+# Vite's address, which proxies /oauth2, /.well-known and /mcp to the backend.
 # Document files go to a folder next to the dev database's backups, shared by every checkout as
 # the dev database is (production stores them in R2).
 documents="${XDG_CACHE_HOME:-$HOME/.cache}/family-app/dev-documents"
 (cd "$root/backend" &&
   DATASOURCE_URL="jdbc:postgresql://localhost:$db_port/family" \
     DATASOURCE_USERNAME=family DATASOURCE_PASSWORD=family DOCUMENTS_FOLDER="$documents" \
-    COOKIES_SECURE=false \
+    COOKIES_SECURE=false SPRING_PROFILES_ACTIVE=dev ASSISTANTS_ISSUER="http://localhost:$web_port" \
     exec ./gradlew bootRun --console=plain) >"$backend_log" 2>&1 &
 pids+=($!)
 backend_pid=$!

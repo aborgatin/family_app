@@ -273,6 +273,8 @@ describe('«Новая привычка»', () => {
     await user.click(await screen.findByRole('button', { name: '+ Новая привычка' }));
     const sheet = screen.getByRole('dialog', { name: 'Новая привычка' });
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), ' Бег ');
+    // The Life areas load after the sheet opens.
+    await within(sheet).findByRole('option', { name: 'Здоровье и спорт' });
     await user.selectOptions(
       within(sheet).getByRole('combobox', { name: 'Сфера' }),
       'Здоровье и спорт',

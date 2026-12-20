@@ -19,6 +19,7 @@ import {
 import { Button, StatusScreen } from '@/shared/ui';
 import { fetchSession, type Member, type Session } from './authApi';
 import { isLogoutPending, sendPendingLogout } from './logoutApi';
+import { continuesToAuthorization, OAuthContinue } from './OAuthContinue';
 import { SessionContext, type SessionState } from './session';
 
 export const SETUP_PATH = '/setup';
@@ -91,7 +92,8 @@ function intendedPath(state: unknown): string {
  * Route guard for the whole app. Asks `GET /api/auth/session` once at start, then sends the user
  * where the answer says: to `/setup` while the installation has no Member yet, away from it after;
  * to `/login` while this device is logged out, remembering the intended path, and back to that
- * path once logged in (but not to the screen this device logged out from: then Home). Password reset and Invite links open whether or not this device is logged
+ * path once logged in (but not to the screen this device logged out from: then Home), or, from
+ * `/login?continue=oauth`, on to the Assistant's authorization the server saved (`OAuthContinue`). Password reset and Invite links open whether or not this device is logged
  * in. With no connection at start it opens as the Member whose data the device holds
  * (`sessionAtStart`).
  */
@@ -259,6 +261,7 @@ export function AuthGuard() {
     return <Navigate to={LOGIN_PATH} state={from} replace />;
   }
   if (member !== null && onLogin) {
+    if (continuesToAuthorization(location.search)) return <OAuthContinue />;
     return <Navigate to={intendedPath(location.state)} replace />;
   }
   return (

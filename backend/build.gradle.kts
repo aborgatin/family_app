@@ -20,7 +20,11 @@ repositories { mavenCentral() }
 extra["flyway.version"] = "11.20.3"
 
 dependencyManagement {
-  imports { mavenBom("org.springframework.modulith:spring-modulith-bom:1.4.14") }
+  imports {
+    mavenBom("org.springframework.modulith:spring-modulith-bom:1.4.14")
+    // The MCP server (spec #167 "Transport"): the 1.1.x line is the last for Spring Boot 3.5.
+    mavenBom("org.springframework.ai:spring-ai-bom:1.1.8")
+  }
 }
 
 dependencies {
@@ -29,6 +33,10 @@ dependencies {
   implementation("org.springframework.boot:spring-boot-starter-data-jpa")
   implementation("org.springframework.boot:spring-boot-starter-actuator")
   implementation("org.springframework.session:spring-session-jdbc")
+  // Assistants (spec #167, ADR-0012): the app's own OAuth server (Spring Authorization Server
+  // 1.5.x, managed by Boot 3.5) and the stateless MCP server on /mcp.
+  implementation("org.springframework.boot:spring-boot-starter-oauth2-authorization-server")
+  implementation("org.springframework.ai:spring-ai-starter-mcp-server-webmvc")
   implementation("org.springframework.modulith:spring-modulith-starter-core")
   implementation("org.flywaydb:flyway-core")
   runtimeOnly("org.flywaydb:flyway-database-postgresql")

@@ -95,6 +95,10 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': { target: backendUrl },
+      // Assistants (spec #167): the OAuth server, its metadata and the MCP endpoint.
+      '/oauth2': { target: backendUrl },
+      '/.well-known': { target: backendUrl },
+      '/mcp': { target: backendUrl },
     },
   },
   test: {
