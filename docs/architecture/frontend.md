@@ -337,7 +337,9 @@ code that touches IndexedDB or the sync API:
     until the server's copy replaces them (an Item's `doneHereAt`); `upsertRows(writes)`: several
     upserts (each a `RowWrite`, with its own `local` fields) in one transaction, so their Outbox
     operations go together and in order (a new Illness, then its first event; a new Goal, then its
-    Goal list); `deleteRow(table, id)`. Both write the row and the Outbox in one transaction and resolve at
+    Goal list); `writeRows(writes)`: the same with deletes among them (a `RowDelete`, `{table, id,
+    delete: true}`: a Habit's delete, then the unit of each Goal it turns into a Number one);
+    `deleteRow(table, id)`. Both write the row and the Outbox in one transaction and resolve at
     once, online or not;
   - `useSaveRejection()` → `{message, dismiss}`: the message about the last operation the server
     rejected (`saveRejection.ts`, I3: `list.not_found`, `list.owner_only`, `list.kind_immutable`,
@@ -1153,6 +1155,11 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   its body is the wheel card `WheelSection`, then «Привычки сегодня» (`HabitsToday`, #160), then
   «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
   (`Navigate replace`), also when it goes off on another device while the hub is open.
+- **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
+  month)`, `checkInId(habitId, day)` and `monthlyReviewId(memberId, month)` (sync.md "Client
+  UUIDs"); `inIdOrder` (Area ratings, Check-ins, Monthly reviews) and `inCreationOrder` (Goals,
+  Habits: `createdAt`, then id), the orders the hooks give `useSyncedRows`; `trimmedOrNone(text)`,
+  a text field as saved (trimmed, blank `null`).
 - **Life areas** `useLifeAreas()` → `{load, add, rename, anchorTo, move, remove}` over `life_area`
   (`useSyncedRows`, by position then id); each write sends only what it changes. The starter set
   comes from the server with the first switch-on.
@@ -1165,7 +1172,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   Goals of any year (`goals.areas.deleteGoals`), «1 привычка перейдёт в «Без сферы»» when it has
   Habits, stopped ones too (`deleteHabits`), «2 цели и 1 привычка перейдут в «Без сферы»» when it
   has both (`deleteGoalsAndHabits` with `goalCount` and `habitCount`), joined to the ratings by a
-  comma (`deleteParts`); «+
+  comma (`deleteParts`) and ending with a full stop (`deleteMessage`): «Удалить «Деньги»?» over
+  «14 оценок будут удалены, 2 цели и 1 привычка перейдут в «Без сферы».»; «+
   Добавить» opens `NewLifeAreaSheet` «Новая сфера» («Название» required, «Подсказка»), adding it
   last. With none: «Сфер пока нет». No limit on their number.
 - **Area ratings** `useAreaRatings()` → `{load, rate}` over `area_rating` (#156): `rate(area,
@@ -1273,13 +1281,14 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   достигнутой» the same way; for a Goal without progress the bar
   alone, for the year marker; then the steps «Задачи» (`GoalListSection` from `features/lists`:
   the Goal list's `ItemsSection`, its add field «+ Добавить»; each step opens on the item screen
-  with its Due date and no «Повтор», back to the Goal page); then «Удалить цель» after «Удалить
+  with its Due date and no «Повтор», back to the Goal page); then «Удалить» after «Удалить
   «Бег»?», with «Вместе с ней удалятся 5 задач.» as the message when it has steps
   (`goals.goal.deleteSteps`, plural), which goes back to the hub; the server deletes the Goal list
   with it, and the local one goes with the Goal's tombstone (`DEPENDENT_TABLES`). Before it, the
   accent row «Перенести в 2027» (#159; `goals.goal.carryOver`) while `canCarryOver(year, today)`:
   `year + 1` is this or next calendar year (up to next year, by the spec; not into a past year,
-  which the server refuses, `goal.year_out_of_range`). It writes, in one Outbox batch
+  which the server refuses, `goal.year_out_of_range`). The first tap disables it (busy) until the
+  new page opens, so tapping twice quickly copies the Goal once. It writes, in one Outbox batch
   (`useCarryOver()(goal)`, resolving with the new id), a new ACTIVE Goal for `year + 1` with the same
   name, «Зачем», Life area, Progress kind, target and unit (a Number's `start` and `current` =
   the original's `current`; a From habit counting the same Habit), then `useGoalListCopy()(fromGoalId, toGoalId)` from
@@ -1322,12 +1331,28 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   отметки и дальше будет считаться вручную.» (`goals.habits.deleteKeepsCheckIns`, plural: its
   Check-ins in its year) or «Цели «Полумарафон», «Бег 2027» сохранят набранное и дальше будут
   считаться вручную.» (`deleteKeepsCounted`); its buttons «Удалить», «Остановить» (an active
-  Habit only: stops it instead) and «Отменить». The server turns those Goals into Number Goals,
-  and the pull brings them. The «Новая привычка»
+  Habit only: stops it instead) and «Отменить». The server turns those Goals into Number Goals
+  without a unit (I1 keeps Russian off the server), and the pull brings them; `remove(habit,
+  goals)` writes, in the same Outbox batch after the Habit's delete (`writeRows`), the unit
+  «отметок» (`goals.habits.checkInsUnit`) for each Goal counting it, so it reads «34 из 100
+  отметок». The «Новая привычка»
   sheet (`NewHabitSheet`): «Название» (required), «Сфера» («Без сферы» first and default), «Как
   часто» (`SegmentedControl` «Раз в день» / «В неделю» / «В месяц») and, for a week or a month,
   «Сколько раз» (`SelectRow`, «3 раза в неделю», 1–7 or 1–28; 3 and 4 at first). The server's
   `habit.target_out_of_range` and `check_in.day_out_of_range` show as rejections.
+- **Departures from spec #151**, kept on purpose:
+  - The Anchor is each rating row's second line (`subtitle`) in the Monthly review, not the
+    section's footer (U13): with nine Life areas, one footer can't hold nine Anchors.
+  - «Как часто» is the segments «Раз в день» / «В неделю» / «В месяц» plus «Сколько раз» for a
+    week or a month, not «Раз в день» / «N раз в неделю» / «N раз в месяц».
+  - A rating can be taken back with «—» (the select's first option), which deletes it.
+  - «Как прошёл месяц» leaves out a Habit created after the month and one stopped for the whole
+    month with no Check-ins in it.
+  - The server accepts changing a Goal's year (to this or next year) and a From-habit Goal's
+    Habit (another live Habit of the Member's); no screen offers either yet.
+- A Goal list has no settings: `/lists/:id/settings` for one (reachable only by its address) goes
+  to its Goal page (`useGoalHome`, as its List screen does), so it never offers the Visibility the
+  server refuses (`list.goal_private_only`).
 - Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9),
   `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10),
   `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the
@@ -1344,7 +1369,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   the Goal page and the hub, «По привычке», carry-over, the Habit delete ActionSheet, the Goal
   turned into a Number one; #161), `features/goals/monthlyReview.test.tsx` (the answers, «Слишком
   длинно», read-only months, «Как прошёл месяц», the archive, the store upgrade from version 15;
-  #162) and `features/goals/reviewSummary.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
+  #162), `features/goals/reviewSummary.test.ts` and `features/goals/goalsRows.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
   areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
   `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers, more?)`,
   `goalListRow(n, goal)`, `habitGoalRow(n, name, year, habit, target, more?)`, `habitRow(n, name, more?)`, `checkInRow(habit, day)` (its id the UUID

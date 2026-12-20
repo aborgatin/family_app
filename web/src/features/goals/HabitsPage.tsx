@@ -175,7 +175,8 @@ function HabitsSections() {
                 {
                   label: t('goals.habits.delete'),
                   destructive: true,
-                  onSelect: () => void habits.remove(deleting),
+                  onSelect: () =>
+                    void habits.remove(deleting, goals.status === 'ready' ? goals.value : []),
                 },
                 ...(deleting.stopped
                   ? []

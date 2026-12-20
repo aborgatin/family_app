@@ -272,10 +272,18 @@ describe('Deleting a Habit that Goals count', () => {
     await user.click(screen.getByRole('link', { name: 'Цели и сферы' }));
     await user.click(await screen.findByRole('link', { name: /Полумарафон/ }));
 
-    // Counted from the pulled copy of the Goal, which the server turned into a Number Goal.
-    expect(await screen.findByText('34 из 100')).toBeInTheDocument();
+    // Counted from the pulled copy of the Goal, which the server turned into a Number Goal; the
+    // device names its unit in the same push, after the Habit's delete.
+    expect(await screen.findByRole('textbox', { name: 'Текущее значение' })).toHaveValue('34');
     const progress = screen.getByRole('region', { name: 'Прогресс' });
-    expect(within(progress).getByRole('textbox', { name: 'Текущее значение' })).toHaveValue('34');
+    expect(within(progress).getByText('34 из 100 отметок')).toBeInTheDocument();
+    const push = syncServer.pushes.find(({ operations }) =>
+      operations.some(({ table }) => table === 'habit'),
+    );
+    expect(push?.operations.map(({ table, op, fields }) => ({ table, op, fields }))).toEqual([
+      { table: 'habit', op: 'delete', fields: undefined },
+      { table: 'goal', op: 'upsert', fields: { unit: 'отметок' } },
+    ]);
   });
 
   it('stops it instead with «Остановить»', async () => {

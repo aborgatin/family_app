@@ -129,22 +129,40 @@ export interface RowWrite {
   local?: Record<string, unknown>;
 }
 
+/** One `deleteRow` of a `writeRows` batch. */
+export interface RowDelete {
+  table: SyncedTable;
+  id: string;
+  delete: true;
+}
+
 /**
  * Several `upsertRow`s in one transaction: their Outbox operations are written together, in this
  * order, or not at all, so the push sends them together (e.g. a new Illness, then its first event;
  * a new Goal, then its Goal list).
  */
 export async function upsertRows(writes: readonly RowWrite[]): Promise<void> {
+  await writeRows(writes);
+}
+
+/**
+ * `upsertRows` with deletes among the writes (`deleteRow`s), in this order: e.g. a Habit's delete,
+ * then the unit of each Goal the server turns into a Number Goal with it.
+ */
+export async function writeRows(writes: readonly (RowWrite | RowDelete)[]): Promise<void> {
   dismissSaveRejection();
   const tables = [...new Set(writes.map(({ table }) => table))].map((table) =>
     localStore.rows(table),
   );
   const written = await localStore.transaction('rw', [...tables, localStore.outbox], async () => {
     let any = false;
-    for (const { table, id, fields, local } of writes) {
+    for (const row of writes) {
+      const { table, id } = row;
       any =
         (await writeIn(table, id, (existing) =>
-          upsertOperation(table, id, fields, existing, local),
+          'delete' in row
+            ? { table, id, op: 'delete' }
+            : upsertOperation(table, id, row.fields, existing, row.local),
         )) || any;
     }
     return any;

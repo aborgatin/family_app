@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { dayOf } from '@/shared/dates';
-import { upsertRow, useSyncedRows } from '@/shared/sync';
+import { upsertRow, useSyncedRows, writeRows } from '@/shared/sync';
+import { isFromHabitGoal, type Goal } from './useGoals';
 import { inCreationOrder } from './goalsRows';
 import type { HabitPeriod, StoppedPeriod } from './habitRules';
 
@@ -42,7 +44,8 @@ export function newHabitId(): string {
  * Check-ins on the server; the local ones go with its tombstone (`DEPENDENT_TABLES`).
  */
 export function useHabits() {
-  const { load, save, remove: removeRow } = useSyncedRows<Habit>('habit', inCreationOrder);
+  const { t } = useTranslation();
+  const { load, save } = useSyncedRows<Habit>('habit', inCreationOrder);
 
   /** Creates it, not stopped (written out, so the local row has it too), created today; the name
    * trimmed. The server sets `createdAt`; until its copy arrives, this device's. */
@@ -89,11 +92,22 @@ export function useHabits() {
     [save],
   );
 
+  /**
+   * Deletes it. The server turns each Goal counting it (among `goals`) into a Number Goal, which
+   * it leaves without a unit (no natural language on the server, I1): in the same Outbox batch,
+   * after the delete, each gets the unit «отметок», so it reads «34 из 100 отметок».
+   */
   const remove = useCallback(
-    async (habit: Habit) => {
-      await removeRow(habit.id);
+    async (habit: Habit, goals: readonly Goal[]) => {
+      const unit = t('goals.habits.checkInsUnit');
+      await writeRows([
+        { table: 'habit', id: habit.id, delete: true },
+        ...goals
+          .filter((goal) => isFromHabitGoal(goal) && goal.habitId === habit.id)
+          .map((goal) => ({ table: 'goal' as const, id: goal.id, fields: { unit } })),
+      ]);
     },
-    [removeRow],
+    [t],
   );
 
   return { load, create, stop, resume, remove };

@@ -10,8 +10,10 @@ export {
   useSyncedRows,
   upsertRow,
   upsertRows,
+  writeRows,
   deleteRow,
   type LocalLoad,
+  type RowDelete,
   type RowWrite,
 } from './rows';
 export { nameBasedId } from './nameBasedId';

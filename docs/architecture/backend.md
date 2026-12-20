@@ -847,8 +847,9 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   with its Check-ins (`CheckInService.deleteCheckInsOf`, which returns their days) and turns
   every live FROM_HABIT Goal counting it, of every year, into a NUMBER Goal in the same operation
   (`GoalService.countManually`, #161): `start` 0, the same `target`, `current` its Check-ins dated
-  in the Goal's year, no `unit` (it reads «34 из 100»: a unit such as «отметок» would be
-  natural-language text written by the server, which I1 rules out), `habitId` cleared. That is the only change of a Progress kind,
+  in the Goal's year, no `unit` (a unit such as «отметок» would be natural-language text written by
+  the server, which I1 rules out; the client writes it in the same push, after the Habit's delete,
+  frontend.md "Goals"), `habitId` cleared. That is the only change of a Progress kind,
   made only by the server; the Goal reaches devices through the pull, and a client pushing
   another `progressKind` still gets `goal.progress_kind_immutable`. Pull: `memberId`, `name`,
   `lifeAreaId`, `period`, `timesPerPeriod`, `stopped`, `stoppedPeriods`, `createdOn`,
