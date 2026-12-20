@@ -294,13 +294,41 @@ class GoalsSyncTest {
   }
 
   @Test
-  void onNewYearsEveTheYearAfterNextIsAllowedForADayAhead() throws Exception {
-    clock.setToday(LocalDate.of(2026, 12, 31));
-    SyncRequests.pushApplied(
-        anna, SyncRequests.upsert(GOAL, UUID.randomUUID(), noneGoal(2028, "А")));
+  void nextYearTakesNoNewGoalBeforeNovember() throws Exception {
+    clock.setToday(LocalDate.of(2026, 6, 10));
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, SyncRequests.upsert(GOAL, id, noneGoal(2026, "Этот")));
 
-    clock.setToday(LocalDate.of(2026, 12, 30));
-    SyncRequests.push(anna, SyncRequests.upsert(GOAL, UUID.randomUUID(), noneGoal(2028, "Б")))
+    SyncRequests.push(
+            anna,
+            SyncRequests.upsert(GOAL, UUID.randomUUID(), noneGoal(2027, "Следующий")),
+            SyncRequests.upsert(GOAL, id, "{\"year\":2027}"))
+        .andExpect(jsonPath("$.results[*].status", contains("rejected", "rejected")))
+        .andExpect(
+            jsonPath(
+                "$.results[*].code", contains("goal.year_out_of_range", "goal.year_out_of_range")));
+  }
+
+  @Test
+  void nextYearOpensOnTheFirstOfNovemberWithADaysLeeway() throws Exception {
+    clock.setToday(LocalDate.of(2026, 10, 30));
+    SyncRequests.push(anna, SyncRequests.upsert(GOAL, UUID.randomUUID(), noneGoal(2027, "А")))
+        .andExpect(jsonPath("$.results[0].code").value("goal.year_out_of_range"));
+
+    clock.setToday(LocalDate.of(2026, 10, 31));
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert(GOAL, UUID.randomUUID(), noneGoal(2027, "Б")));
+
+    clock.setToday(LocalDate.of(2026, 11, 1));
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert(GOAL, UUID.randomUUID(), noneGoal(2027, "В")));
+  }
+
+  @Test
+  void onNewYearsEveTheYearAfterNextIsStillClosed() throws Exception {
+    // A day ahead it is January 1st, and the year after it opens only in November.
+    clock.setToday(LocalDate.of(2026, 12, 31));
+    SyncRequests.push(anna, SyncRequests.upsert(GOAL, UUID.randomUUID(), noneGoal(2028, "А")))
         .andExpect(jsonPath("$.results[0].code").value("goal.year_out_of_range"));
   }
 

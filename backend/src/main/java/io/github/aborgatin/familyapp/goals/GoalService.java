@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -26,6 +27,9 @@ import org.springframework.stereotype.Service;
  */
 @Service
 class GoalService implements SyncableTable {
+
+  /** The month from which next year takes new Goals (the user's rule, after spec #151). */
+  private static final int NEXT_YEAR_OPENS_IN = 11;
 
   private final GoalRepository goals;
   private final LiveLifeAreas areas;
@@ -54,11 +58,11 @@ class GoalService implements SyncableTable {
   /**
    * An upsert of an unknown id creates the pusher's Goal ({@code year}, {@code name}, {@code
    * status} and {@code progressKind} required; a NUMBER Goal also {@code start} and {@code target},
-   * {@code current} starting at {@code start}). Its year is this year or next ({@code
-   * goal.year_out_of_range}). An upsert of a known one changes the fields it carries, a NUMBER
-   * Goal's numbers too, its year only to this year or next; its {@code progressKind} never changes
-   * ({@code goal.progress_kind_immutable}). A FROM_HABIT Goal has a {@code habitId}, a live Habit
-   * of the pusher's ({@code goal.habit_required}; another Member's, or none, {@code
+   * {@code current} starting at {@code start}). Its year is this year, or next year from November
+   * ({@code goal.year_out_of_range}). An upsert of a known one changes the fields it carries, a
+   * NUMBER Goal's numbers too, its year only to one a new Goal may have; its {@code progressKind}
+   * never changes ({@code goal.progress_kind_immutable}). A FROM_HABIT Goal has a {@code habitId},
+   * a live Habit of the pusher's ({@code goal.habit_required}; another Member's, or none, {@code
    * goals.not_found}), and a {@code target}, a whole number of Check-ins from 1. A NUMBER Goal's
    * target differs from its start ({@code goal.target_equals_start}), above or below it. Becoming
    * ACHIEVED stamps {@code achievedOn} with the day the device wrote with it (so a Goal achieved
@@ -278,17 +282,24 @@ class GoalService implements SyncableTable {
   }
 
   /**
-   * This year or next, in the installation's time zone with a day's leeway either way: a Member a
-   * day behind may still write last year's Goal on January 1st, and one a day ahead the year after
-   * next on December 31st.
+   * This year, or next year from November 1st, in the installation's time zone with a day's leeway
+   * either way: a Member a day behind may still write last year's Goal on January 1st, and one a
+   * day ahead next year's on October 31st.
    */
   private void checkYear(int year) {
     LocalDate today = today();
-    int earliest = today.minusDays(1).getYear();
-    int latest = today.plusDays(1).getYear() + 1;
-    if (year < earliest || year > latest) {
+    if (!Stream.of(today.minusDays(1), today, today.plusDays(1))
+        .anyMatch(day -> takesGoalsFor(day, year))) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "goal.year_out_of_range");
     }
+  }
+
+  /**
+   * Whether {@code day} takes a new Goal for {@code year}: its own year, next year from November.
+   */
+  private static boolean takesGoalsFor(LocalDate day, int year) {
+    return year == day.getYear()
+        || (year == day.getYear() + 1 && day.getMonthValue() >= NEXT_YEAR_OPENS_IN);
   }
 
   private LocalDate today() {
