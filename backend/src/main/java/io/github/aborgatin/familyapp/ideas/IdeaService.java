@@ -56,16 +56,16 @@ class IdeaService implements SyncableTable {
       return create(operation);
     }
     Idea idea = existing.get();
-    boolean title = operation.has("title");
-    boolean details = operation.has("details");
-    if (!title && !details) {
+    boolean hasTitle = operation.has("title");
+    boolean hasDetails = operation.has("details");
+    if (!hasTitle && !hasDetails) {
       return Outcome.APPLIED;
     }
     mayChange(idea, operation);
-    if (title) {
+    if (hasTitle) {
       idea.retitle(validTitle(operation));
     }
-    if (details) {
+    if (hasDetails) {
       idea.describe(validDetails(operation));
     }
     ideas.saveAndFlush(idea);
@@ -142,7 +142,7 @@ class IdeaService implements SyncableTable {
     return new ApiException(HttpStatus.CONFLICT, "idea.not_new");
   }
 
-  /** Every Idea, to every Member: Ideas are seen by both adults. */
+  /** Every Idea, to every Member. */
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(

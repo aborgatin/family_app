@@ -25,9 +25,9 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
   const members = useFamilyMembers();
   const memberId = useSession().session.member?.id;
   // The open sheet's new Idea id, made once per opening.
-  const [creating, setCreating] = useState<string>();
+  const [newId, setNewId] = useState<string>();
   const suggest = () => {
-    setCreating(newIdeaId());
+    setNewId(newIdeaId());
   };
   const { load } = ideas;
   const now = new Date();
@@ -72,13 +72,13 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
           </Button>
         </Sections>
       )}
-      {creating !== undefined && memberId !== undefined && (
+      {newId !== undefined && memberId !== undefined && (
         <NewIdeaSheet
-          key={creating}
-          id={creating}
+          key={newId}
+          id={newId}
           add={(id, title, details) => ideas.add(id, memberId, title, details)}
           onClose={() => {
-            setCreating(undefined);
+            setNewId(undefined);
           }}
         />
       )}
