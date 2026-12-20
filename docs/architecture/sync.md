@@ -150,7 +150,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   (`list.goal_todo_only`), Private on create and later (`list.goal_private_only`), owned by the
   Goal's Member: a Goal that never existed, or another Member's, is `list.goal_not_found`
   (`params.goalId`); creating one for a Goal deleted meanwhile is `ignored`. Its Items never have
-  a Repeat (`goal_list.repeat_not_allowed`). **Deleting a Goal** soft-deletes, in the same
+  a Repeat (`goal_list.repeat_not_allowed`). **Carrying a Goal over** (#159) is the same batch:
+  the new Goal, its Goal list, then copies of the open steps (new ids, no Due date). **Deleting a Goal** soft-deletes, in the same
   operation, its Goal list with its Items: the pull sends their tombstones (to its Member only,
   see Pull). The client mirrors it in `DEPENDENT_TABLES` (`goal` → `list`), the fake sync server
   in `CASCADES`.

@@ -1113,7 +1113,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Goals
 
-«Цели и сферы» (spec #151; tickets #154 to #158 so far), `features/goals`:
+«Цели и сферы» (spec #151; tickets #154 to #159 so far), `features/goals`:
 
 - **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
   store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
@@ -1131,7 +1131,11 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   (`goals.needsInternetToTurnOff`) when turning it off, with «Повторить». Turning it off asks
   nothing.
 - **Home** `GoalsRow`: a `GroupedSection` with one `ListRow` «Цели и сферы» to `/goals`, after
-  «Медкарта», only while the switch is on.
+  «Медкарта», only while the switch is on. Its subtitle is the nearest checkpoint (#159),
+  «Записаться на забег · 3 янв.» (`goals.home.checkpoint`, the day by `shortDay`): the earliest
+  open item with a Due date in the Goal lists of ACTIVE Goals, overdue included
+  (`useNextCheckpoint(goalIds)` from `features/lists`, by day, then time, none first); with none,
+  no subtitle.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
   `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`; «Все итоги» comes later);
   its body is the wheel card `WheelSection`, then «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
@@ -1184,7 +1188,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   rejects one that is no number as a `value.invalid` field error. Each other write sends only its
   field. Rules (`goalRules.ts`,
   unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
-  `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
+  `hubYears(today, years)`, `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
   past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
   counts down too), `stepsProgress` (By tasks, #158: Done items / all items of the Goal list,
   hidden ones counted, 0 for none) and `parseDecimal` (a decimal comma or point, spaces between digits; else
@@ -1192,12 +1196,15 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`) and the progress bar's props;
   `progressOf(goal, steps)` counts a BY_TASKS Goal by `useGoalSteps()` (`features/lists`: each
   Goal's Done and all items, by Goal id), as the hub's rows and the Goal page do.
-- **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026» for `hubYear` (the
-  year switcher is ticket 6), with a `GroupedSection` per Life area that has Goals that year, in
+- **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year
+  switcher «Год» (#159; a `SelectRow` of `hubYears(today, years)`: the years with Goals plus this
+  and next year, oldest first), on `hubYear` until another is chosen (kept while the hub is open),
+  with a `GroupedSection` per Life area that has Goals that year, in
   the Life areas' order, then «Без сферы» (also a Goal whose Life area is gone here); within one,
   ACTIVE, PAUSED, ACHIEVED, DROPPED, each by creation. A Goal's row (to its page) shows its name,
   the `GoalProgressBar` under it, and its percentage, or its status for a Goal without progress.
-  Then «+ Новая цель», with «Целей пока нет» in the footer while the year has none.
+  Then «+ Новая цель», with «Целей пока нет» in the footer while the year has none; its sheet
+  starts on the year shown, or the nearest year that takes new Goals (this or next).
 - **«Новая цель»** `NewGoalSheet`: «Название» (required), «Зачем» (`TextAreaRow`), «Сфера»
   (`SelectRow`, «Без сферы» first and default), «Год» (`SegmentedControl`, this year and next by
   the device's date, the hub's year chosen) and «Как считать» («Число» / «По задачам» / «Без
@@ -1219,16 +1226,26 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   with its Due date and no «Повтор», back to the Goal page); then «Удалить цель» after «Удалить
   «Бег»?», with «Вместе с ней удалятся 5 задач.» as the message when it has steps
   (`goals.goal.deleteSteps`, plural), which goes back to the hub; the server deletes the Goal list
-  with it, and the local one goes with the Goal's tombstone (`DEPENDENT_TABLES`). A past year's
-  Goal stays editable. An unknown Goal: «Такой цели нет».
+  with it, and the local one goes with the Goal's tombstone (`DEPENDENT_TABLES`). Before it, the
+  accent row «Перенести в 2027» (#159; `goals.goal.carryOver`) while `canCarryOver(year, today)`:
+  `year + 1` is this or next calendar year (up to next year, by the spec; not into a past year,
+  which the server refuses, `goal.year_out_of_range`). It writes, in one Outbox batch
+  (`useGoals().carryOver(goal, id, writes)`), a new ACTIVE Goal for `year + 1` with the same
+  name, «Зачем», Life area, Progress kind, target and unit (a Number's `start` and `current` =
+  the original's `current`), then `useGoalListCopy()(fromGoalId, toGoalId)` from
+  `features/lists`: the new Goal list (`goalListWrite`) and copies of the original's open steps
+  in the order added, text and Description only (no Due date, Assignee or Repeat); then opens the
+  new Goal's page. The original is left as it is. A past year's Goal stays editable. An unknown
+  Goal: «Такой цели нет».
 - Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9),
   `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10),
   `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the
   store upgrade from version 11; the device date fixed), `features/goals/reviewMonth.test.ts` and
   `shared/ui/wheelGeometry.test.ts`, `features/goals/goals.test.tsx` (the hub's Goals, the
   sheet, the Goal page, a deleted Life area's Goals, the store upgrade from version 12),
-  `features/goals/goalList.test.tsx` (the Goal list, By tasks, the delete message, the store
-  upgrade from version 13) and
+  `features/goals/goalList.test.tsx` (the Goal list, By tasks, the delete message, the Home row's
+  checkpoint, the store upgrade from version 13), `features/goals/goalYears.test.tsx` (the year
+  switcher, carry-over) and
   `features/goals/goalRules.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
   areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
   `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers, more?)`,

@@ -184,6 +184,24 @@ const tickSteps = (texts) => [
     { wait: 300 },
   ]),
 ];
+/**
+ * Steps on a Goal's page that give its step `text` a «Срок» `days` days from today on the item
+ * screen, then go back to the Goal page (#159).
+ */
+const dueStep = (text, days) => [
+  { click: `role=textbox[name="Задача «${text}»"]` },
+  { click: 'role=link[name="Подробнее"]' },
+  { waitFor: 'role=textbox[name="Название"]' },
+  async (page) => {
+    const day = new Date();
+    day.setDate(day.getDate() + days);
+    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    await page.fill("input[type=date] >> nth=0", iso);
+    await page.waitForTimeout(400);
+  },
+  { click: "role=banner >> role=link" },
+  { waitFor: 'role=region[name="Задачи"]' },
+];
 /** Opens the Goal with this name from the hub. */
 const openGoal = (name) => [
   { click: `role=link[name=/${name}/]` },
@@ -431,6 +449,55 @@ export default {
         ...setCurrent("21,1"),
         { click: 'role=button[name="Отметить достигнутой"]' },
         { wait: 600 },
+      ],
+    },
+    // Home's «Цели и сферы» with the nearest checkpoint as its subtitle (#159): «Записаться на
+    // забег · <день>», the earliest open step with a Due date of an active Goal.
+    {
+      name: "home-goals-checkpoint",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        ...openGoal("Полумарафон"),
+        ...addSteps(["Купить кроссовки", "Записаться на забег"]),
+        ...dueStep("Купить кроссовки", 20),
+        ...dueStep("Записаться на забег", 5),
+        { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+        { click: 'role=banner >> role=link[name="Семья"]' },
+        { waitFor: 'role=link[name=/Записаться на забег ·/]' },
+      ],
+    },
+    // The hub's year switcher «Год» (#159), next year chosen: «Целей пока нет».
+    {
+      name: "goals-hub-year",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        // The Goals above are this year's: next year has none yet.
+        async (page) => {
+          const next = String(new Date().getFullYear() + 1);
+          await page.selectOption('role=combobox[name="Год"]', next);
+          await page.waitForSelector(`role=region[name="Цели ${next}"]`);
+        },
+      ],
+    },
+    // A Goal carried over (#159): «Перенести в <год>» on «Вес» with two open steps and a Done one
+    // opens the new Goal: «85,5 → 80 кг» from its current value, the open steps without Due dates.
+    {
+      name: "goal-carried-over",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHubWithGoals,
+        ...openGoal("Вес"),
+        ...addSteps(["Записаться в зал", "Купить весы", "Меньше сладкого"]),
+        ...dueStep("Записаться в зал", 3),
+        ...tickSteps(["Купить весы"]),
+        { click: 'role=button[name=/^Перенести в/]' },
+        { waitFor: 'role=checkbox[name="Выполнено «Меньше сладкого»"]' },
+        { wait: 400 },
       ],
     },
     // «Итоги: <месяц>» (#156): «Оценки» with «было N» from last month, an Anchor under its Life
