@@ -13,7 +13,9 @@
 	@compressible not path /api/sync/events
 	encode @compressible zstd gzip
 
-	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# HSTS comes from here alone (#182): the app sends none. `>` sets it after the app has
+	# answered, so it replaces rather than adds to anything the app might send.
+	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 	# Caddy replaces any client-sent X-Forwarded-For with the real client IP.
 	reverse_proxy app:8080

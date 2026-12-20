@@ -194,6 +194,27 @@ class OAuthFlowTest {
   }
 
   @Test
+  void aPublicClientRevokesItsRefreshTokenWithItsClientIdAlone() throws Exception {
+    // The metadata advertises revocation with "none" (#182): it must work without a secret.
+    Attempt claude = Attempt.of(Assistants.register(mvc, "claudeai", CLAUDE_AI), CLAUDE_AI);
+    Tokens tokens = Assistants.connect(mvc, loggedInAnna(), claude);
+
+    new Browser(mvc)
+        .postForm(
+            "/oauth2/revoke",
+            Map.of(
+                "token", List.of(tokens.refreshToken()),
+                "token_type_hint", List.of("refresh_token"),
+                "client_id", List.of(claude.clientId())))
+        .andExpect(status().isOk());
+
+    new Browser(mvc)
+        .postForm("/oauth2/token", claude.refresh(tokens.refreshToken()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("invalid_grant"));
+  }
+
+  @Test
   void aRefreshOfAnotherClientIsRefused() throws Exception {
     Attempt claude = Attempt.of(Assistants.register(mvc, "claudeai", CLAUDE_AI), CLAUDE_AI);
     Tokens tokens = Assistants.connect(mvc, loggedInAnna(), claude);
