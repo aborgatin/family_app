@@ -123,7 +123,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   rules per table, the same events and live updates, as the Member; `Operation.via` names the
   Assistant. Unlike a device's push it is all or nothing: the first rejection rolls the whole call
   back and is the tool's error. The ids it creates are random UUIDs made on the server, like the
-  next occurrence of a Repeat item; S3 holds through the tools' own duplicate checks (spec #167
+  next occurrence of a Repeat item, except for the name-based ids ("Client UUIDs"), which the
+  server makes as the phone does (`goals.GoalRowIds`, #177): an Assistant's Check-in, Area rating
+  or Monthly review is the phone's row for that day or month. S3 holds through the tools' own duplicate checks (spec #167
   "Idempotency").
 - **Children** (`child`): `name`, `color` (a palette code), `birthday` and, since ticket #124,
   `avatar` (an Avatar set code or `null`; `avatar.invalid` otherwise). `avatar` is optional on

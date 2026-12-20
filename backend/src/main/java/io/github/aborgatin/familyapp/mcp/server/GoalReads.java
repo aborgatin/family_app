@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.github.aborgatin.familyapp.lists.SeenItem;
+import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -78,8 +79,22 @@ class GoalReads {
 
   /** {@code get_month_review(month?)}. */
   Map<String, Object> monthReview(ToolArguments arguments) {
-    GoalsOverview.MonthReview review =
-        goals.review(members.current().id(), arguments.month("month").orElse(null));
+    return review(members.current().id(), arguments.month("month").orElse(null));
+  }
+
+  /**
+   * The Member's Number Goal as {@code get_goals_overview} gives it, for {@code set_goal_value}'s
+   * answer.
+   */
+  Map<String, Object> numberGoal(GoalsOverview.GoalSummary goal, UUID memberId) {
+    Map<UUID, GoalsOverview.Area> areas = new HashMap<>();
+    goals.lifeAreas(memberId).forEach(area -> areas.put(area.id(), area));
+    return goal(goal, areas, Map.of());
+  }
+
+  /** The Member's Monthly review of the month as {@code get_month_review} gives it. */
+  Map<String, Object> review(UUID memberId, @Nullable YearMonth month) {
+    GoalsOverview.MonthReview review = goals.review(memberId, month);
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("month", review.month().toString());
     answer.put(
@@ -140,6 +155,7 @@ class GoalReads {
     json.put("status", goal.status());
     json.put("progressKind", goal.progressKind());
     json.put("progress", progress(goal.progressKind(), goal.progress(), habitNames));
+    json.put("listId", goal.listId() == null ? null : goal.listId().toString());
     json.put("openSteps", goal.openSteps().stream().map(this::step).toList());
     json.put("url", urls.goal(goal.id()));
     return json;

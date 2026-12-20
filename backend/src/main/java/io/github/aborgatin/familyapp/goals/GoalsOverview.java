@@ -30,6 +30,23 @@ public interface GoalsOverview {
    */
   MonthReview review(UUID memberId, @Nullable YearMonth month);
 
+  /** The Member's Life areas in their order, with Anchors. */
+  List<Area> lifeAreas(UUID memberId);
+
+  /**
+   * The Member's Goal, of any year, with its progress against the Year marker of its year; another
+   * Member's, a deleted one or none is {@code goals.not_found}.
+   */
+  GoalSummary goal(UUID memberId, UUID goalId);
+
+  /**
+   * The Member's Habit, today; another Member's, a deleted one or none is {@code goals.not_found}.
+   */
+  HabitSummary habit(UUID memberId, UUID habitId);
+
+  /** Whether the Member's Habit has a Check-in on {@code day}. */
+  boolean checkedIn(UUID memberId, UUID habitId, LocalDate day);
+
   /**
    * {@code goals}: in the hub's order, by Life area ({@code lifeAreas}' order, none last), then by
    * Goal status (active, paused, achieved, dropped), then by creation. {@code habits} in the order
@@ -48,8 +65,9 @@ public interface GoalsOverview {
 
   /**
    * A Goal: {@code status} and {@code progressKind} are lower-case codes ({@code active}, {@code
-   * from_habit}, …); {@code progress} {@code null} for a Goal of Progress kind None; {@code
-   * openSteps} its Goal list's open items in the List screen's order (none without a Goal list).
+   * from_habit}, …); {@code progress} {@code null} for a Goal of Progress kind None; {@code listId}
+   * its Goal list ({@code null} without one) and {@code openSteps} the list's open items in the
+   * List screen's order.
    */
   record GoalSummary(
       UUID id,
@@ -59,6 +77,7 @@ public interface GoalsOverview {
       String status,
       String progressKind,
       @Nullable GoalProgress progress,
+      @Nullable UUID listId,
       List<SeenItem> openSteps) {}
 
   /**

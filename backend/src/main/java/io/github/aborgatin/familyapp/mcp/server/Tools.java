@@ -145,7 +145,8 @@ class Tools {
                     + " year's Goals with Life area, status (active, paused, achieved, dropped),"
                     + " progress kind (number, from_habit, by_tasks, none), progress (value of"
                     + " target, percent, and pace: ahead or behind yearMarker, how far through the"
-                    + " year we are, in percent), the open steps of its Goal list and the url; and"
+                    + " year we are, in percent), its Goal list (listId, for add_items) with its"
+                    + " open steps, and the url; and"
                     + " the Habits with period (day, week, month), times per period, this period's"
                     + " check-ins and the streak (periods in a row done). Only the Member's own;"
                     + " goals.disabled while «Цели и сферы» is off for them.",
@@ -168,7 +169,8 @@ class Tools {
   }
 
   @Bean
-  List<SyncToolSpecification> writeTools(ListWrites lists, ChildFieldWrite childField) {
+  List<SyncToolSpecification> writeTools(
+      ListWrites lists, ChildFieldWrite childField, GoalWrites goals) {
     return List.of(
         tool(
             write(
@@ -202,7 +204,9 @@ class Tools {
                     + " category, ignoring case; an unknown one puts the item into «Без"
                     + " категории» and is reported in unknownCategories. dueDate (YYYY-MM-DD),"
                     + " dueTime (HH:mm) and assigneeId (a Member's id, shared lists only) are for"
-                    + " todo lists. Goal lists can't be written to yet.",
+                    + " todo lists. The Member's own Goal lists (a Goal's steps; listId from"
+                    + " get_upcoming or the Goal's openSteps) are todo lists too, while «Цели и"
+                    + " сферы» is on (goals.disabled otherwise); their items never repeat.",
                 schema(
                     Map.of(
                         "listId",
@@ -238,7 +242,8 @@ class Tools {
                 "Changes an item: only the fields given change, and null clears an optional one"
                     + " (dueDate, dueTime, assigneeId, description). done: true marks it done (an"
                     + " item with a repeat then gets its next occurrence, as in the app), false"
-                    + " opens it again. Nothing can be deleted.",
+                    + " opens it again. Also the steps of the Member's own Goals while «Цели и"
+                    + " сферы» is on. Nothing can be deleted.",
                 schema(
                     Map.of(
                         "itemId",
@@ -272,7 +277,90 @@ class Tools {
                         "value",
                         Map.of("type", "string")),
                     List.of("childId", "fieldId", "value"))),
-            childField::setChildField));
+            childField::setChildField),
+        tool(
+            write(
+                "check_in",
+                "Check in",
+                "Marks one of the Member's Habits done on a day (YYYY-MM-DD; default today, the"
+                    + " app's day, see whoami): the Check-in the app's habit screen shows. A day"
+                    + " already checked in writes nothing and answers alreadyCheckedIn: true. Past"
+                    + " days are fine, future ones are check_in.day_out_of_range. There is no"
+                    + " un-check-in. Habit ids are in get_goals_overview. goals.disabled while"
+                    + " «Цели и сферы» is off for the Member.",
+                schema(
+                    Map.of("habitId", UUID_TEXT, "day", Map.of("type", "string", "format", "date")),
+                    List.of("habitId"))),
+            goals::checkIn),
+        tool(
+            write(
+                "rate_month",
+                "Rate month",
+                "Rates the Member's Life areas (ids in get_goals_overview) for a month (YYYY-MM):"
+                    + " each value a whole number 1–10. Only the month just ended or the current"
+                    + " one (else area_rating.month_out_of_range), and only the Life areas the"
+                    + " Member rated: the others keep their rating or none. Rating again replaces"
+                    + " the value. Answers the month's review as get_month_review does."
+                    + " goals.disabled while «Цели и сферы» is off for the Member.",
+                schema(
+                    Map.of(
+                        "month",
+                        Map.of("type", "string", "pattern", "^\\d{4}-\\d{2}$"),
+                        "ratings",
+                        Map.of(
+                            "type",
+                            "array",
+                            "minItems",
+                            1,
+                            "items",
+                            Map.of(
+                                "type",
+                                "object",
+                                "properties",
+                                Map.of(
+                                    "lifeAreaId",
+                                    UUID_TEXT,
+                                    "value",
+                                    Map.of("type", "integer", "minimum", 1, "maximum", 10)),
+                                "required",
+                                List.of("lifeAreaId", "value")))),
+                    List.of("month", "ratings"))),
+            goals::rateMonth),
+        tool(
+            write(
+                "set_goal_value",
+                "Set goal value",
+                "Sets the current value of one of the Member's Goals whose progress kind is"
+                    + " number («вешу 84,5», «пробежал 42 км»), in the Goal's unit; any other Goal"
+                    + " is goal.not_number. Goal ids are in get_goals_overview. Answers the Goal"
+                    + " with its progress. goals.disabled while «Цели и сферы» is off for the"
+                    + " Member.",
+                schema(
+                    Map.of("goalId", UUID_TEXT, "current", Map.of("type", "number")),
+                    List.of("goalId", "current"))),
+            goals::setGoalValue),
+        tool(
+            write(
+                "save_review_answers",
+                "Save review answers",
+                "Saves the Member's answers in the Monthly review «Итоги месяца» of a month"
+                    + " (YYYY-MM; the month just ended or the current one): worked (what worked),"
+                    + " didnt (what didn't), focus (the focus for next month). Only the answers"
+                    + " given change; null clears one. Answers the month's review as"
+                    + " get_month_review does. goals.disabled while «Цели и сферы» is off for the"
+                    + " Member.",
+                schema(
+                    Map.of(
+                        "month",
+                        Map.of("type", "string", "pattern", "^\\d{4}-\\d{2}$"),
+                        "worked",
+                        NULLABLE_TEXT,
+                        "didnt",
+                        NULLABLE_TEXT,
+                        "focus",
+                        NULLABLE_TEXT),
+                    List.of("month"))),
+            goals::saveReviewAnswers));
   }
 
   /** An object schema with these optional properties. */

@@ -119,7 +119,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on), `GoalsOverview` (a Member's Goals for an Assistant, #176) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
@@ -936,7 +936,7 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   params). `overview(memberId, year)` (`null`: this year): the Life areas in order with Anchors; the year's Goals in the
   hub's order (by Life area, «Без сферы» last, then active, paused, achieved, dropped, then by
   creation), each with its progress (`value` of `target`, `percent`, `ahead` of the Year marker or
-  not; `null` for None) and the open steps of its Goal list; the Habits by creation with this
+  not; `null` for None), its Goal list's id (`listId`) and open steps; the Habits by creation with this
   period's Check-ins and the Streak. By tasks counts the Goal list's open and Done items from
   `lists.Lists.seenBy` (hidden Done items included, as on the web) and reads the open steps with
   `Lists.contents`. `review(memberId, month)`: the month's Area ratings in Life area order with the
@@ -944,12 +944,18 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   end with their Check-ins in it, one stopped all month with none left out; Goals whose
   `achievedOn` is in it; Goal list items Done in it, by the installation's zone) and the three
   answers; a `null` month is the one the review screen opens on (the previous month in days 1–7
-  while it has no Area rating, else the current one, web `defaultReviewMonth`). "Today" is
-  `InstallationDay.today`.
+  while it has no Area rating, else the current one, web `defaultReviewMonth`). For the write
+  tools (#177): `lifeAreas(memberId)`, `goal(memberId, goalId)` (any year, its progress against
+  its own year's Year marker), `habit(memberId, habitId)` and `checkedIn(memberId, habitId, day)`;
+  another Member's, a deleted or an unknown Goal or Habit is `goals.not_found` (`params.goalId` /
+  `habitId`). "Today" is `InstallationDay.today`.
 - **Java ports** (spec #167 "Java ports"): `Progress` (Number, By tasks, From habit, `checkInsIn`),
   `YearMarker` and `Streak` (the Streak and `thisPeriod`) are the web's `goalRules.ts` and
-  `habitRules.ts` rules in Java, in doubles as the web computes them. Both sides run the same case
-  files, `web/src/features/goals/cases/{progress,yearMarker,streak}.json` (the web's `it.each`,
+  `habitRules.ts` rules in Java, in doubles as the web computes them; `GoalRowIds` (#177) is
+  `goalsRows.ts`'s `areaRatingId`, `checkInId` and `monthlyReviewId` over `nameBasedId` (UUID v5,
+  SHA-1 of the namespace's 16 bytes and the name in UTF-8), so a server write and a phone's are one
+  row. Both sides run the same case
+  files, `web/src/features/goals/cases/{progress,yearMarker,streak,nameBasedId}.json` (the web's `it.each`,
   the server's `goals.GoalRuleCasesTest`); a rule change changes the cases, and both sides follow.
   The web stays the source of truth for the UI.
 - Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest`, `goals.AreaRatingsSyncTest`,
@@ -1102,12 +1108,41 @@ Assistant actions log. It has no public API; nothing depends on it.
     - `update_item(itemId, done?, dueDate?, dueTime?, assigneeId?, description?)`: only the
       arguments the call carries go into the upsert, `null` too (it clears); Done on a Repeat item
       makes the next occurrence by the `item` table's own rule (ADR-0009). An unknown or deleted
-      Item is `item.not_found` (an MCP-only code); one of a List the Member doesn't see, or of a
-      Goal list (ticket "Write Goals" opens those), `list.not_found`. Answers the item as
+      Item is `item.not_found` (an MCP-only code); one of a List the Member doesn't see
+      `list.not_found`. Answers the item as
       `get_list` does.
+    - **Goal lists** (#177): `add_items` and `update_item` also take the Member's own Goal lists
+      (`lists.Lists.seenBy` holds only the Member's own; another Member's is `list.not_found`)
+      while their Goals switch is on, else `goals.disabled`; neither tool sets a Repeat, so a Goal
+      list's items never get one (ADR-0011). The log names a Goal list by its Goal. The list's id
+      is the Goal's `listId` in `get_goals_overview`.
     - `set_child_field(childId, fieldId, value)`: a new `child_field_value` entry, unless the value
       (trimmed) is the latest one, which answers `unchanged: true` and writes nothing. `get_family`
       gives each field value's `id` and every field as `childFields [{id, name}]`.
+    - The Goals writes (#177, `GoalWrites`, on `goals.GoalsOverview` and `goals.GoalRowIds`):
+      each is `goals.disabled` while the Member's Goals switch is off, and none creates or changes a
+      Goal, Habit or Life area beyond a Number Goal's value.
+      - `check_in(habitId, day?=today)`: an upsert of `check_in` with the name-based id of the
+        Habit and day, the phone's own, so both are one row and checking in a day the phone
+        unchecked restores it. A day already checked in writes and logs nothing and answers
+        `alreadyCheckedIn: true`; a day after tomorrow is the table's `check_in.day_out_of_range`.
+        Answers `checkIn {id, day}` and the Habit with `thisPeriod` and `streak`.
+      - `rate_month(month, ratings[{lifeAreaId, value}])`: only the month just ended or the
+        current one by the installation's day, stricter than the table's day of leeway
+        (`area_rating.month_out_of_range`); one `area_rating` upsert per Life area named, with
+        the name-based id; a Life area not the Member's is `goals.not_found`, a value outside 1–10
+        the table's `area_rating.value_out_of_range`. Answers the month as `get_month_review`.
+      - `set_goal_value(goalId, current)`: an upsert of the Goal's `current` alone; a Goal whose
+        Progress kind isn't Number is `goal.not_number` (409, `params.goalId`, an MCP-only code
+        with its message in `ToolErrors`). Answers the Goal as `get_goals_overview` does.
+      - `save_review_answers(month, worked?, didnt?, focus?)`: the same months; an upsert of
+        `monthly_review` with the name-based id of the Member and month and only the answers the
+        call carries (`null` clears). Answers the month as `get_month_review`.
+      - `ToolErrors` has messages for `check_in.day_out_of_range` and
+        `area_rating.month_out_of_range` too, which these tools answer most.
+      - Log targets `habit:<id>`, `goal:<id>`, `month:<YYYY-MM>`; the summaries «Отметил «Бег» за
+        10 декабря», «Оценил декабрь: Спорт 8, Деньги 5», «Записал «Вес»: 84,5 кг», «Записал
+        итоги декабря».
     - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
       filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
       `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.
@@ -1117,7 +1152,7 @@ Assistant actions log. It has no public API; nothing depends on it.
 - `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174):
   - `AssistantActions`: `log(member, assistant, tool, summary, target, url)` inserts an
     `assistant_action` row (needs the caller's transaction: `MANDATORY`); `target` is
-    `list:<id>`, `item:<id>`, `child:<id>`; `prune()` deletes rows older than 180 days by the
+    `list:<id>`, `item:<id>`, `child:<id>`, `goal:<id>`, `habit:<id>`, `month:<YYYY-MM>`; `prune()` deletes rows older than 180 days by the
     `Clock`.
   - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
     Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
@@ -1572,7 +1607,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   (T1)**: no HTTP answer can tell a request blocked on the Family lock from a slow one, so the
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
 - **Shared rule cases** (`goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules
-  (`Progress`, `YearMarker`, `Streak`) are called directly on the web's case files, not through
+  (`Progress`, `YearMarker`, `Streak`, `GoalRowIds`) are called directly on the web's case files, not through
   HTTP, because the cases are the contract both sides keep (spec #167 "Java ports"); what an
   Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
 - **Restart tests**: `HttpDevice` (real port, cookies survive restarts) with
