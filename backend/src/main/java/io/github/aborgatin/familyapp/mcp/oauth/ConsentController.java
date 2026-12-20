@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.mcp.oauth;
 
 import io.github.aborgatin.familyapp.error.ApiException;
+import io.github.aborgatin.familyapp.mcp.server.ToolErrors;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
@@ -32,7 +33,7 @@ class ConsentController {
                 () ->
                     new ApiException(
                         HttpStatus.NOT_FOUND,
-                        "assistant_client.not_found",
+                        ToolErrors.ASSISTANT_CLIENT_NOT_FOUND,
                         Map.of("clientId", clientId)));
     return Map.of("assistant", client.assistant().name(), "loopback", client.loopback());
   }

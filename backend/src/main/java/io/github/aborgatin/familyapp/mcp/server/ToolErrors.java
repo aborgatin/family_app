@@ -12,13 +12,17 @@ import org.springframework.stereotype.Component;
 
 /**
  * A tool error as the Assistant reads it (spec #167 "Tools"): the app's error code and params, and
- * a short Russian message the Assistant can pass on to the Member. Every error code the MCP server
- * answers itself is declared here. The message is the tool's own for a code where the Assistant
- * needs more than the app says ({@link #MESSAGES}: which tool gives the right id, what to ask the
- * Member), else the web app's ({@link WebErrorMessages}), else {@link #OTHER}.
+ * a short Russian message the Assistant can pass on to the Member. Every error code the mcp module
+ * sends is declared here, its one registry ({@code scripts/check-error-codes.sh} rejects a bare
+ * code string elsewhere in the module). The message is the tool's own for a code where the
+ * Assistant needs more than the app says ({@link #MESSAGES}: which tool gives the right id, what to
+ * ask the Member), else the web app's ({@link WebErrorMessages}), else {@link #OTHER}.
  */
 @Component
 public final class ToolErrors {
+
+  /** The consent page's Assistant for a {@code client_id} no Assistant registered. */
+  public static final String ASSISTANT_CLIENT_NOT_FOUND = "assistant_client.not_found";
 
   /** A Medical tool called without its scope (spec #167 "Tools"). */
   static final String MEDICAL_SCOPE_REQUIRED = "medical.scope_required";

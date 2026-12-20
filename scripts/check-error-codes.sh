@@ -5,6 +5,8 @@
 #     (web/src/shared/api/errorMessages.ts) or REJECTION_KEYS (web/src/shared/sync/saveRejection.ts),
 #     and isn't in SERVER_ONLY below, or
 #   - a client map has a code the server never sends and that isn't in CLIENT_ONLY below.
+#   - a code in the mcp module (any folder named mcp under backend/src/main/java) is written as a bare
+#     string outside its one registry, ToolErrors.java, unless it is in MCP_NOT_CODES below.
 # Server codes are the dotted string literals in backend/src/main ("list.owner_only", wherever the
 # ApiException is built) plus the field codes declared in FieldErrors.java ("required", ...).
 # Runs in CI (job `migrations`) and in scripts/check.sh, from any directory:
@@ -48,16 +50,25 @@ CLIENT_ONLY="
 network.unavailable  the client's own code for a request that never reached the server
 "
 
+# Dotted literals in the mcp module outside ToolErrors.java that are not error codes. Same format.
+MCP_NOT_CODES="
+errors.generic       the web's generic i18n key, which WebErrorMessages skips
+"
+
 codes_of() { awk 'NF { print $1 }' <<<"$1" | sort -u; }
+
+# Dotted literals as `file<TAB>code`, minus file names ("index.html") and minus the Spring property
+# names in @ConditionalOnProperty(...) and @ConfigurationProperties(...), even when wrapped.
+dotted_literals() {
+  find "$@" -name '*.java' -exec perl -0777 -ne '
+    s/\@(?:ConditionalOnProperty|ConfigurationProperties)\s*\((?:[^()"]|"[^"]*")*\)//g;
+    print "$ARGV\t$1\n" while /"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"/g' {} + |
+    grep -vE '\.(html|js|css|json|sql|txt|png|svg|ico)$' || true
+}
 
 server_codes() {
   {
-    # Dotted literals, minus file names ("index.html") and minus the Spring property names in
-    # @ConditionalOnProperty(...) and @ConfigurationProperties(...), even when wrapped over lines.
-    find "$main" -name '*.java' -exec perl -0777 -ne '
-      s/\@(?:ConditionalOnProperty|ConfigurationProperties)\s*\((?:[^()"]|"[^"]*")*\)//g;
-      print "$1\n" while /"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"/g' {} + |
-      grep -vE '\.(html|js|css|json|sql|txt|png|svg|ico)$' || true
+    dotted_literals "$main" | cut -f2
     # Field codes, dotted or not, declared in FieldErrors.
     find "$main" -name FieldErrors.java -exec \
       sed -nE 's/.*static final String [A-Z_]+ = "([a-z_.]+)";.*/\1/p' {} + || true
@@ -91,6 +102,22 @@ if [[ -n "$stale" ]]; then
   sed 's/^/  /' <<<"$stale" >&2
   echo "  Remove the line (and its i18n key), or add the code to CLIENT_ONLY in $0." >&2
   failures=1
+fi
+
+mcp_dirs=()
+while IFS= read -r dir; do mcp_dirs+=("$dir"); done < <(find "$main/java" -type d -name mcp)
+if ((${#mcp_dirs[@]} > 0)); then
+  bare="$(dotted_literals "${mcp_dirs[@]}" |
+    awk -F'\t' -v not="$(codes_of "$MCP_NOT_CODES" | tr '\n' ' ')" '
+      BEGIN { n = split(not, list, " "); for (i = 1; i <= n; i++) skip[list[i]] = 1 }
+      $1 !~ /\/ToolErrors\.java$/ && !($2 in skip) { print "  " $1 ": \"" $2 "\"" }')"
+  if [[ -n "$bare" ]]; then
+    echo "check-error-codes: error codes in the mcp module written outside its registry, ToolErrors.java:" >&2
+    sed "s|$root/||" <<<"$bare" >&2
+    echo "  Declare each as a constant in ToolErrors and use that, or add a literal that is not a" >&2
+    echo "  code to MCP_NOT_CODES in $0 with the reason." >&2
+    failures=1
+  fi
 fi
 
 ((failures == 0)) && echo "check-error-codes: every server error code has a client message"
