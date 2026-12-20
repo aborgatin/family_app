@@ -6,6 +6,7 @@ import {
   hubYear,
   hubYears,
   newGoalYear,
+  newGoalYears,
   numberProgress,
   parseDecimal,
   stepsProgress,
@@ -31,19 +32,38 @@ describe('hubYear', () => {
   });
 });
 
+describe('newGoalYears', () => {
+  it('is this year alone until October 31st', () => {
+    expect(newGoalYears(new Date(2026, 0, 1))).toEqual([2026]);
+    expect(newGoalYears(new Date(2026, 9, 31, 23, 59))).toEqual([2026]);
+  });
+
+  it('is this year and next from November 1st', () => {
+    expect(newGoalYears(new Date(2026, 10, 1, 0, 1))).toEqual([2026, 2027]);
+    expect(newGoalYears(new Date(2026, 11, 31))).toEqual([2026, 2027]);
+  });
+});
+
 describe('hubYears', () => {
-  it('are the years with Goals, plus this and next year, oldest first', () => {
-    expect(hubYears(new Date(2026, 5, 10), new Set([2024, 2026]))).toEqual([2024, 2026, 2027]);
-    expect(hubYears(new Date(2026, 5, 10), new Set())).toEqual([2026, 2027]);
+  it('are the years with Goals plus this year, oldest first, before November', () => {
+    expect(hubYears(new Date(2026, 5, 10), new Set([2024, 2026]))).toEqual([2024, 2026]);
+    expect(hubYears(new Date(2026, 5, 10), new Set())).toEqual([2026]);
+    expect(hubYears(new Date(2026, 5, 10), new Set([2027]))).toEqual([2026, 2027]);
+  });
+
+  it('take in next year from November', () => {
+    expect(hubYears(new Date(2026, 10, 1), new Set([2024]))).toEqual([2024, 2026, 2027]);
   });
 });
 
 describe('canCarryOver', () => {
-  it('is allowed up to next calendar year', () => {
+  it('takes last year’s Goal to this year, but this year’s to next only from November', () => {
     const june = new Date(2026, 5, 10);
     expect(canCarryOver(2025, june)).toBe(true);
-    expect(canCarryOver(2026, june)).toBe(true);
-    expect(canCarryOver(2027, june)).toBe(false);
+    expect(canCarryOver(2026, june)).toBe(false);
+    expect(canCarryOver(2026, new Date(2026, 9, 31, 23, 59))).toBe(false);
+    expect(canCarryOver(2026, new Date(2026, 10, 1))).toBe(true);
+    expect(canCarryOver(2027, new Date(2026, 10, 1))).toBe(false);
   });
 
   it('is not allowed into a past year, which the server takes no new Goal for', () => {
@@ -55,9 +75,12 @@ describe('newGoalYear', () => {
   it('is the year shown when it takes new Goals, else the nearest that does', () => {
     const june = new Date(2026, 5, 10);
     expect(newGoalYear(2026, june)).toBe(2026);
-    expect(newGoalYear(2027, june)).toBe(2027);
+    expect(newGoalYear(2027, june)).toBe(2026);
     expect(newGoalYear(2024, june)).toBe(2026);
-    expect(newGoalYear(2028, june)).toBe(2027);
+    const november = new Date(2026, 10, 10);
+    expect(newGoalYear(2027, november)).toBe(2027);
+    expect(newGoalYear(2028, november)).toBe(2027);
+    expect(newGoalYear(2024, november)).toBe(2026);
   });
 });
 

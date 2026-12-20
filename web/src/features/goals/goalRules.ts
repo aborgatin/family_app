@@ -11,30 +11,38 @@ export function hubYear(today: Date, years: ReadonlySet<number>): number {
   return today.getMonth() === 11 && years.has(year + 1) ? year + 1 : year;
 }
 
-/** The years the hub's switcher offers: those with Goals (`years`), plus this and next year. */
-export function hubYears(today: Date, years: ReadonlySet<number>): number[] {
-  const year = today.getFullYear();
-  return [...new Set([...years, year, year + 1])].sort((a, b) => a - b);
-}
+/** The month (0-based, November) from which next year takes new Goals: the user's rule after spec #151. */
+const NEXT_YEAR_OPENS_IN = 10;
 
 /**
- * Whether `year` takes a new Goal on `today`: this or next calendar year, as the server allows
- * (`goal.year_out_of_range`).
+ * The years a new Goal may be for on `today` (the device's date), oldest first: this year, and
+ * next year from November 1st, as the server allows (`goal.year_out_of_range`).
  */
+export function newGoalYears(today: Date): number[] {
+  const year = today.getFullYear();
+  return today.getMonth() >= NEXT_YEAR_OPENS_IN ? [year, year + 1] : [year];
+}
+
+/** The years the hub's switcher offers: those with Goals (`years`), plus those taking new Goals. */
+export function hubYears(today: Date, years: ReadonlySet<number>): number[] {
+  return [...new Set([...years, ...newGoalYears(today)])].sort((a, b) => a - b);
+}
+
+/** Whether `year` takes a new Goal on `today` (`newGoalYears`). */
 export function takesNewGoals(year: number, today: Date): boolean {
-  const thisYear = today.getFullYear();
-  return year >= thisYear && year <= thisYear + 1;
+  return newGoalYears(today).includes(year);
 }
 
 /** The year «Новая цель» starts on while the hub shows `shown`: it, or the nearest that takes one. */
 export function newGoalYear(shown: number, today: Date): number {
-  const thisYear = today.getFullYear();
-  return Math.min(Math.max(shown, thisYear), thisYear + 1);
+  const years = newGoalYears(today);
+  return Math.min(Math.max(shown, years[0] ?? shown), years.at(-1) ?? shown);
 }
 
 /**
- * Whether a Goal of `year` can be carried over to `year + 1` on `today`: up to next calendar
- * year, and not into a past one, which takes no new Goal (`takesNewGoals`).
+ * Whether a Goal of `year` can be carried over to `year + 1` on `today`: when `year + 1` takes a
+ * new Goal (`takesNewGoals`), so last year's always, this year's from November, never into a past
+ * year.
  */
 export function canCarryOver(year: number, today: Date): boolean {
   return takesNewGoals(year + 1, today);

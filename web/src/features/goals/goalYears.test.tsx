@@ -18,6 +18,13 @@ import { syncServer } from '@/test/syncServer';
 // the Goal page, which copies the Goal and its open steps into next year.
 
 const JUNE_10 = new Date(2026, 5, 10, 10, 0);
+const NOVEMBER_1 = new Date(2026, 10, 1, 0, 1);
+
+function optionsOf(select: HTMLElement) {
+  return within(select)
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+}
 
 const health = lifeAreaRow(1, 'Здоровье и спорт');
 
@@ -35,20 +42,40 @@ afterEach(() => {
 });
 
 describe('The hub’s year switcher', () => {
-  it('offers the years with Goals, plus this and next year', async () => {
+  it('offers the years with Goals plus this year, without next year before November', async () => {
     syncServer.seed('goal', [goalRow(1, 'Старая', 2024), goalRow(2, 'Эта', 2026)]);
 
     renderApp('/goals');
 
     const year = await screen.findByRole('combobox', { name: 'Год' });
     await waitFor(() => {
-      expect(
-        within(year)
-          .getAllByRole('option')
-          .map((option) => option.textContent),
-      ).toEqual(['2024', '2026', '2027']);
+      expect(optionsOf(year)).toEqual(['2024', '2026']);
     });
     expect(year).toHaveDisplayValue('2026');
+  });
+
+  it('offers next year too from November 1st', async () => {
+    vi.setSystemTime(NOVEMBER_1);
+    syncServer.seed('goal', [goalRow(1, 'Старая', 2024), goalRow(2, 'Эта', 2026)]);
+
+    renderApp('/goals');
+
+    const year = await screen.findByRole('combobox', { name: 'Год' });
+    await waitFor(() => {
+      expect(optionsOf(year)).toEqual(['2024', '2026', '2027']);
+    });
+    expect(year).toHaveDisplayValue('2026');
+  });
+
+  it('offers next year before November once it has Goals', async () => {
+    syncServer.seed('goal', [goalRow(1, 'Марафон', 2027)]);
+
+    renderApp('/goals');
+
+    const year = await screen.findByRole('combobox', { name: 'Год' });
+    await waitFor(() => {
+      expect(optionsOf(year)).toEqual(['2026', '2027']);
+    });
   });
 
   it('shows the chosen year’s Goals', async () => {
@@ -65,6 +92,7 @@ describe('The hub’s year switcher', () => {
   });
 
   it('adds a new Goal to this year while a past year is shown, which takes no new Goals', async () => {
+    vi.setSystemTime(NOVEMBER_1);
     syncServer.seed('goal', [goalRow(1, 'Старая', 2024)]);
     const user = userEvent.setup();
     renderApp('/goals');
@@ -74,6 +102,30 @@ describe('The hub’s year switcher', () => {
 
     const sheet = await screen.findByRole('dialog', { name: 'Новая цель' });
     expect(within(sheet).getByRole('radio', { name: '2026' })).toBeChecked();
+  });
+
+  it('adds a new Goal to this year with no «Год» before November, whatever year is shown', async () => {
+    syncServer.seed('goal', [goalRow(1, 'Старая', 2024), goalRow(2, 'Марафон', 2027)]);
+    const user = userEvent.setup();
+    renderApp('/goals');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Год' }), '2027');
+
+    await user.click(await screen.findByRole('button', { name: '+ Новая цель' }));
+
+    const sheet = await screen.findByRole('dialog', { name: 'Новая цель' });
+    expect(within(sheet).queryByRole('radiogroup', { name: 'Год' })).not.toBeInTheDocument();
+    await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Читать');
+    await user.selectOptions(
+      within(sheet).getByRole('combobox', { name: 'Как считать' }),
+      'Без прогресса',
+    );
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.operations('goal').map((operation) => operation.fields)).toEqual([
+        { year: 2026, name: 'Читать', status: 'ACTIVE', progressKind: 'NONE' },
+      ]);
+    });
   });
 });
 
@@ -88,6 +140,7 @@ describe('«Перенести в <год>»', () => {
   const weightSteps = goalListRow(1, weight);
 
   it('copies the Goal into next year, its start the current value, with its open steps without Due dates', async () => {
+    vi.setSystemTime(NOVEMBER_1);
     syncServer.seed('goal', [weight]);
     syncServer.seed('list', [weightSteps]);
     syncServer.seed('item', [
@@ -152,6 +205,7 @@ describe('«Перенести в <год>»', () => {
   });
 
   it('copies the Goal once when tapped twice quickly', async () => {
+    vi.setSystemTime(NOVEMBER_1);
     syncServer.seed('goal', [weight]);
     syncServer.seed('list', [weightSteps]);
     syncServer.seed('item', [
@@ -172,7 +226,7 @@ describe('«Перенести в <год>»', () => {
     expect(syncServer.operations('list')).toHaveLength(1);
   });
 
-  it('copies a Goal without progress as it is, with no numbers', async () => {
+  it('copies last year’s Goal into this year before November too, one without progress with no numbers', async () => {
     const reading = goalRow(2, 'Читать', 2025, { status: 'DROPPED' });
     syncServer.seed('goal', [reading]);
     syncServer.seed('list', [goalListRow(2, reading)]);
@@ -187,6 +241,16 @@ describe('«Перенести в <год>»', () => {
       ]);
     });
     expect(syncServer.operations('item')).toEqual([]);
+  });
+
+  it('is not offered for this year’s Goal before November', async () => {
+    syncServer.seed('goal', [weight]);
+    syncServer.seed('list', [weightSteps]);
+
+    renderApp(`/goals/${weight.id}`);
+
+    expect(await screen.findByRole('button', { name: 'Удалить' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Перенести/ })).not.toBeInTheDocument();
   });
 
   it('is not offered for next year’s Goal', async () => {

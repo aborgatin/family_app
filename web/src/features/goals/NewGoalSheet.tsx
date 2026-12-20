@@ -11,7 +11,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import { lifeAreaOptions, NO_AREA } from './goalLifeArea';
-import { parseDecimal } from './goalRules';
+import { newGoalYears, parseDecimal } from './goalRules';
 import { PROGRESS_KINDS, type NewGoal, type ProgressKind } from './useGoals';
 import type { Habit } from './useHabits';
 import type { LifeArea } from './useLifeAreas';
@@ -25,7 +25,7 @@ const NO_HABIT = '';
 interface NewGoalSheetProps {
   /** The new Goal's id, made once when the sheet opened (S3). */
   id: string;
-  /** The year chosen at first: the year the hub shows. */
+  /** The year chosen at first: the year the hub shows, if it takes new Goals (`newGoalYear`). */
   year: number;
   /** The Member's Life areas, in order: the «Сфера» choices after «Без сферы». */
   areas: readonly LifeArea[];
@@ -39,7 +39,7 @@ interface NewGoalSheetProps {
 
 /**
  * «Новая цель»: «Название» (required), «Зачем», «Сфера» («Без сферы» unless chosen), «Год» (this
- * year or next, by the device's date) and «Как считать»: «Число» with «Старт» and «Цель»
+ * year and next, by the device's date, from November only: before it, hidden and this year) and «Как считать»: «Число» with «Старт» and «Цель»
  * (required, a decimal comma accepted, the target other than the start) and «Единица»; «По
  * привычке» with «Привычка» («Не выбрана» until one is chosen; saving then says «Выберите
  * привычку») and «Сколько отметок» (a whole number from 1); «По задачам»; or «Без прогресса».
@@ -55,7 +55,7 @@ export function NewGoalSheet({
 }: NewGoalSheetProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
-  const thisYear = new Date().getFullYear();
+  const years = newGoalYears(new Date());
   const [name, setName] = useState('');
   const [why, setWhy] = useState('');
   const [area, setArea] = useState(NO_AREA);
@@ -134,16 +134,18 @@ export function NewGoalSheet({
           value={area}
           onChange={setArea}
         />
-        <SegmentedControl
-          label={t('goals.goal.year')}
-          name="year"
-          options={[thisYear, thisYear + 1].map((value) => ({
-            value: String(value),
-            label: String(value),
-          }))}
-          value={year}
-          onChange={setYear}
-        />
+        {years.length > 1 && (
+          <SegmentedControl
+            label={t('goals.goal.year')}
+            name="year"
+            options={years.map((value) => ({
+              value: String(value),
+              label: String(value),
+            }))}
+            value={year}
+            onChange={setYear}
+          />
+        )}
         <SelectRow
           label={t('goals.goal.kind')}
           name="progressKind"

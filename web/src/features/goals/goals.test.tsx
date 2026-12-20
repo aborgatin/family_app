@@ -13,6 +13,7 @@ import { syncServer } from '@/test/syncServer';
 
 const DECEMBER_20 = new Date(2026, 11, 20, 10, 0);
 const JUNE_10 = new Date(2026, 5, 10, 10, 0);
+const NOVEMBER_10 = new Date(2026, 10, 10, 10, 0);
 
 const health = lifeAreaRow(1, 'Здоровье и спорт');
 const work = lifeAreaRow(2, 'Работа');
@@ -205,9 +206,17 @@ describe('«Новая цель»', () => {
   }
 
   it('saves a Number Goal with a decimal comma, its current value at the start', async () => {
-    today(JUNE_10);
+    today(NOVEMBER_10);
     seed([health, work]);
     const { user, sheet } = await openSheet();
+
+    // From November «Год» offers this year and next, this year chosen.
+    const years = within(sheet).getByRole('radiogroup', { name: 'Год' });
+    expect(within(years).getAllByRole('radio').map((radio) => radio.getAttribute('value'))).toEqual([
+      '2026',
+      '2027',
+    ]);
+    expect(within(years).getByRole('radio', { name: '2026' })).toBeChecked();
 
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), ' Вес ');
     await user.type(within(sheet).getByRole('textbox', { name: 'Зачем' }), 'Здоровье');
@@ -243,13 +252,14 @@ describe('«Новая цель»', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('saves a Goal without progress, this year and in no Life area by default', async () => {
+  it('saves a Goal without progress, this year and in no Life area by default, with no «Год» before November', async () => {
     today(JUNE_10);
     seed([health]);
     const { user, sheet } = await openSheet();
 
     expect(within(sheet).getByRole('combobox', { name: 'Сфера' })).toHaveDisplayValue('Без сферы');
-    expect(within(sheet).getByRole('radio', { name: '2026' })).toBeChecked();
+    expect(within(sheet).queryByRole('radiogroup', { name: 'Год' })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole('radio')).not.toBeInTheDocument();
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Читать');
     await user.selectOptions(
       within(sheet).getByRole('combobox', { name: 'Как считать' }),

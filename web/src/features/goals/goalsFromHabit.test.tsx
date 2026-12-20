@@ -62,6 +62,7 @@ function seed(
 
 describe('A Goal counted from a Habit', () => {
   it('is carried over to next year counting the same Habit, towards the same target', async () => {
+    vi.setSystemTime(new Date(2026, 10, 1, 10, 0));
     const run = habitGoalRow(1, 'Бег', 2026, jogging, 100, { lifeAreaId: health.id });
     seed([run]);
     syncServer.seed('list', [goalListRow(1, run)]);

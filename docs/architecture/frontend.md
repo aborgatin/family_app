@@ -1236,7 +1236,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   rejects one that is no number as a `value.invalid` field error. Each other write sends only its
   field. Rules (`goalRules.ts`,
   unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
-  `hubYears(today, years)`, `takesNewGoals(year, today)` (this or next year), `newGoalYear(shown, today)` and `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
+  `newGoalYears(today)` (this year, and next year from 1 November by the device's date), `hubYears(today, years)`, `takesNewGoals(year, today)` (one of `newGoalYears`), `newGoalYear(shown, today)` and `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
   past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
   counts down too), `stepsProgress` (By tasks, #158: Done items / all items of the Goal list,
   hidden ones counted, 0 for none), `checkInsIn(year, days)` and `habitProgress({counted,
@@ -1252,16 +1252,18 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   narrows a Goal to FROM_HABIT (`habitId`, `target`).
 - **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year
   switcher «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals plus this
-  and next year, oldest first), on `hubYear` until another is chosen (kept while the hub is open),
+  year, and next year from 1 November, oldest first), on `hubYear` until another is chosen (kept while the hub is open),
   with a `GroupedSection` per Life area that has Goals that year, in
   the Life areas' order, then «Без сферы» (also a Goal whose Life area is gone here); within one,
   ACTIVE, PAUSED, ACHIEVED, DROPPED, each by creation. A Goal's row (to its page) shows its name,
   the `GoalProgressBar` under it, and its percentage, or its status for a Goal without progress.
   Then «+ Новая цель», with «Целей пока нет» in the footer while the year has none; its sheet
-  starts on `newGoalYear`: the year shown, or the nearest year that takes new Goals (this or next).
+  starts on `newGoalYear`: the year shown, or the nearest year that takes new Goals
+  (`newGoalYears`).
 - **«Новая цель»** `NewGoalSheet`: «Название» (required), «Зачем» (`TextAreaRow`), «Сфера»
   (`SelectRow`, «Без сферы» first and default), «Год» (`SegmentedControl`, this year and next by
-  the device's date, the hub's year chosen) and «Как считать» (a `SelectRow`, #161: four segments
+  the device's date, the hub's year chosen; only from 1 November: before it, hidden, and the Goal
+  is this year's) and «Как считать» (a `SelectRow`, #161: four segments
   don't fit a phone; «Число» / «По привычке» / «По задачам» / «Без прогресса»); «По привычке» (#161) shows «Привычка» (`SelectRow` of the
   Member's Habits, stopped ones too, «Не выбрана» first and default; none chosen: «Выберите
   привычку») and «Сколько отметок» (a whole number from 1, else «Недопустимое значение»), written
@@ -1286,8 +1288,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   (`goals.goal.deleteSteps`, plural), which goes back to the hub; the server deletes the Goal list
   with it, and the local one goes with the Goal's tombstone (`DEPENDENT_TABLES`). Before it, the
   accent row «Перенести в 2027» (#159; `goals.goal.carryOver`) while `canCarryOver(year, today)`:
-  `year + 1` is this or next calendar year (up to next year, by the spec; not into a past year,
-  which the server refuses, `goal.year_out_of_range`). The first tap disables it (busy) until the
+  `year + 1` takes new Goals (`takesNewGoals`): last year's Goal always, this year's only from
+  1 November; never into a past year (the server refuses both, `goal.year_out_of_range`). The first tap disables it (busy) until the
   new page opens, so tapping twice quickly copies the Goal once. It writes, in one Outbox batch
   (`useCarryOver()(goal)`, resolving with the new id), a new ACTIVE Goal for `year + 1` with the same
   name, «Зачем», Life area, Progress kind, target and unit (a Number's `start` and `current` =
@@ -1348,7 +1350,12 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   - A rating can be taken back with «—» (the select's first option), which deletes it.
   - «Как прошёл месяц» leaves out a Habit created after the month and one stopped for the whole
     month with no Check-ins in it.
-  - The server accepts changing a Goal's year (to this or next year) and a From-habit Goal's
+  - Next year opens for Goals only from 1 November (decided after the spec, 2026-12-20; the spec
+    says "this year or next" throughout): only then does the server take a Goal for it (with the
+    usual day's leeway, so 31 October too), «Новая цель» offer «Год» (hidden before, the Goal is
+    this year's), «Перенести в <год>» show on this year's Goals, and the hub's switcher offer it
+    (earlier only once it has Goals). Last year's Goals carry over to this year all year.
+  - The server accepts changing a Goal's year (to one a new Goal may have) and a From-habit Goal's
     Habit (another live Habit of the Member's); no screen offers either yet.
 - A Goal list has no settings: `/lists/:id/settings` for one (reachable only by its address) goes
   to its Goal page (`useGoalHome`, as its List screen does), so it never offers the Visibility the
