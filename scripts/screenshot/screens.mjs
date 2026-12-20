@@ -216,8 +216,21 @@ const goalsWithHabits = [
   ...checkInOn("Бег", [0, 2]),
   ...checkInOn("Вода", [0, 1, 2, 3]),
 ];
-/** Next calendar year by the device's date, as the «Год» choice of «Новая цель» shows it. */
-const NEXT_YEAR = String(new Date().getFullYear() + 1);
+/** This and last calendar year by the device's date, as the hub's switcher «Год» shows them. */
+const THIS_YEAR = String(new Date().getFullYear());
+const LAST_YEAR = String(new Date().getFullYear() - 1);
+/**
+ * A step that moves the Goals with these names to last year in the database, then reloads so the
+ * app pulls them (the trigger gives each a new Version). No screen makes a past year's Goal, and
+ * next year takes new Goals only from November, so a screen with another year than this one uses
+ * last year's: the switcher offers it, and its Goals carry over to this year, on any day.
+ */
+const toLastYear = (...names) => async (page, { sql }) => {
+  const quoted = names.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
+  await sql(`UPDATE goal SET year = ${LAST_YEAR} WHERE name IN (${quoted});`);
+  await page.reload();
+  await page.waitForSelector('role=combobox[name="Год"]');
+};
 /** Steps on «Привычки», with `goalsWithHabits`, back to the hub. */
 const habitsToHub = [
   { click: 'role=banner >> role=link[name="Цели и сферы"]' },
@@ -230,13 +243,14 @@ const hubToHabits = [
 ];
 /**
  * Steps from /settings to «Привычки» whose «Бег» two Goals count (#161): «Полумарафон» this year
- * and «Бег <next year>»; «Вода» counted by none.
+ * and «Бег <last year>»; «Вода» counted by none.
  */
 const goalsWithHabitGoals = [
   ...goalsWithHabits,
   ...habitsToHub,
   ...newGoal({ name: "Полумарафон", area: "Здоровье и спорт", habit: "Бег", checkIns: "100" }),
-  ...newGoal({ name: `Бег ${NEXT_YEAR}`, year: NEXT_YEAR, habit: "Бег", checkIns: "150" }),
+  ...newGoal({ name: `Бег ${LAST_YEAR}`, habit: "Бег", checkIns: "150" }),
+  toLastYear(`Бег ${LAST_YEAR}`),
   ...hubToHabits,
 ];
 /** Steps on «Привычки» that open the actions of the Habit `name` and pick `action`. */
@@ -575,34 +589,40 @@ export default {
         { waitFor: "role=link[name=/Оцените/]" },
       ],
     },
-    // The hub's year switcher «Год» (#159), next year chosen: «Целей пока нет».
+    // The hub's year switcher «Год» (#159) offering last year, whose Goals these are, on this
+    // year: «Целей пока нет».
     {
       name: "goals-hub-year",
       path: "/settings",
       isolate: true,
       steps: [
         ...goalsHubWithGoals,
-        // The Goals above are this year's: next year has none yet.
-        async (page) => {
-          const next = String(new Date().getFullYear() + 1);
-          await page.selectOption('role=combobox[name="Год"]', next);
-          await page.waitForSelector(`role=region[name="Цели ${next}"]`);
-        },
+        toLastYear("Полумарафон", "Вес", "Читать книги"),
+        { waitFor: `role=region[name="Цели ${THIS_YEAR}"] >> text=Целей пока нет` },
+        // An <option> is never visible: wait for it attached.
+        (page) =>
+          page
+            .locator(`role=combobox[name="Год"] >> role=option[name="${LAST_YEAR}"]`)
+            .waitFor({ state: "attached", timeout: 10_000 }),
       ],
     },
-    // A Goal carried over (#159): «Перенести в <год>» on «Вес» with two open steps and a Done one
-    // opens the new Goal: «85,5 → 80 кг» from its current value, the open steps without Due dates.
+    // A Goal carried over (#159): «Перенести в <этот год>» on last year's «Вес» with two open
+    // steps and a Done one opens the new Goal: «85,5 → 80 кг» from its current value, the open
+    // steps without Due dates.
     {
       name: "goal-carried-over",
       path: "/settings",
       isolate: true,
       steps: [
         ...goalsHubWithGoals,
+        toLastYear("Вес"),
+        { select: 'role=combobox[name="Год"]', value: LAST_YEAR },
+        { waitFor: `role=region[name="Цели ${LAST_YEAR}"]` },
         ...openGoal("Вес"),
         ...addSteps(["Записаться в зал", "Купить весы", "Меньше сладкого"]),
         ...dueStep("Записаться в зал", 3),
         ...tickSteps(["Купить весы"]),
-        { click: 'role=button[name=/^Перенести в/]' },
+        { click: `role=button[name="Перенести в ${THIS_YEAR}"]` },
         { waitFor: 'role=checkbox[name="Выполнено «Меньше сладкого»"]' },
         { wait: 400 },
       ],
@@ -788,7 +808,7 @@ export default {
         { wait: 400 },
       ],
     },
-    // Deleting a Habit two Goals count names them (#161): «Цели «Полумарафон», «Бег 2027»
+    // Deleting a Habit two Goals count names them (#161): «Цели «Полумарафон», «Бег <прошлый год>»
     // сохранят набранное…».
     {
       name: "goals-habits-delete-goals",
