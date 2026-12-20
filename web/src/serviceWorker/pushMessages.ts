@@ -82,12 +82,11 @@ function ideaMessage(payload: IdeaPayload): PushMessage {
     case 'new':
       return { title: t('push.idea.new', params), body: payload.ideaTitle, url };
     case 'status': {
-      // The parser lets a status event through only with a known status.
-      const status = t(`ideas.status.${payload.status ?? 'new'}`);
+      const status = t(`ideas.status.${payload.status}`);
       return { title: t('push.idea.status', { ...params, status }), body: payload.ideaTitle, url };
     }
     default:
-      return { title: t(`push.idea.${payload.event}`, params), body: payload.text ?? '', url };
+      return { title: t(`push.idea.${payload.event}`, params), body: payload.text, url };
   }
 }
 

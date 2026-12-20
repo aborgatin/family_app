@@ -106,21 +106,29 @@ export interface MonthReminderPayload {
  * with the Developer switch on), commented in a Discussion the recipient takes part in, asked them
  * a question or declined their Idea, or moved their Idea to another status.
  */
-export interface IdeaPayload {
+export type IdeaPayload = IdeaPayloadFields &
+  (
+    | { event: 'new' }
+    | {
+        event: 'comment' | 'question' | 'decline';
+        /** The comment, the question or the reason; cut by the server at 120 characters with «…». */
+        text: string;
+      }
+    | {
+        event: 'status';
+        /** The status moved to. */
+        status: (typeof IDEA_STATUSES)[number];
+      }
+  );
+
+/** What every Idea Notification carries, whatever its `event`. */
+interface IdeaPayloadFields {
   type: 'idea';
-  event: (typeof IDEA_EVENTS)[number];
   /** The Member who acted. */
   actorName: string;
   /** As in a Notification: always sent; `null` is still read (the neutral wording). */
   actorGrammaticalGender: (typeof GRAMMATICAL_GENDERS)[number] | null;
   ideaTitle: string;
-  /**
-   * The comment, the question or the reason, for those events; cut by the server at 120
-   * characters with «…».
-   */
-  text?: string;
-  /** The status moved to, for a status change. */
-  status?: (typeof IDEA_STATUSES)[number];
   /** The Assistant the change came through («Claude»); absent for a change made in the app. */
   via?: string;
   /** The screen a tap opens: the Idea's, `/ideas/:id`. */
