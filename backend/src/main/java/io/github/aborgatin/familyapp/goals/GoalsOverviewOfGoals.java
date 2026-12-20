@@ -1,9 +1,9 @@
 package io.github.aborgatin.familyapp.goals;
 
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;

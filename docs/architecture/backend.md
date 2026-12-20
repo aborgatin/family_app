@@ -129,6 +129,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
 | `webapp`  | none                                                                                                   | `WebBundleConfig`                                                                         |
+| `time`    | `InstallationTime` (the installation's zone, today and now in it)                                      | none                                                                                      |
 
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
@@ -148,7 +149,7 @@ allows `FamilyLock` when a ticket needs it.) The Version
 sequence and trigger are database objects from `V1`; `sync` only reads `version_seq` for the push
 answer (see [`sync.md`](sync.md)).
 
-Spec #5 asks for one module, `family`. `error`, `command` and `webapp` go beyond that scope on
+Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope on
 purpose, because none of them belongs to the Family domain and each is shared or stands apart:
 
 - `error`: the `{code, params}` error shape (I1) and its single MVC mapping. Every module throws
@@ -157,6 +158,9 @@ purpose, because none of them belongs to the Family domain and each is shared or
 - `command`: operator commands start the application without a web server and call other modules
   through their public API only, as an outside caller would. A separate module lets Modulith check
   that it never reaches into `family`'s internals.
+- `time`: `InstallationTime`, the one reader of the JVM's default zone (`ClockTest`). In the root
+  package, `family` using it made a cycle (root → `command` → `family` → root); a module that
+  depends on nothing can be used by every module.
 - `webapp`: serving the web bundle (SPA fallback, caching headers, its own public filter chain) is
   infrastructure with no domain code and no dependency on any other module.
 

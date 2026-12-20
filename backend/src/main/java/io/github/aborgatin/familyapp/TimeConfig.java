@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp;
 
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

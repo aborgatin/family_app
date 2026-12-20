@@ -1,11 +1,11 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsSwitch;
 import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;

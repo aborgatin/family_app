@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.Children;
@@ -11,6 +10,7 @@ import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
 import io.github.aborgatin.familyapp.medical.MedicalCards;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

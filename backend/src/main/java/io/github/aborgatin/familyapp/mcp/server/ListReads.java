@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
@@ -10,6 +9,7 @@ import io.github.aborgatin.familyapp.lists.ListKind;
 import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

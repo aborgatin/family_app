@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.medical;
 
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
@@ -8,6 +7,7 @@ import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import io.github.aborgatin.familyapp.sync.TimeOfDay;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;

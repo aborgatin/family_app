@@ -1,7 +1,6 @@
 package io.github.aborgatin.familyapp.notifications.reminder;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.lists.DueItem;
 import io.github.aborgatin.familyapp.lists.ListSummary;
 import io.github.aborgatin.familyapp.lists.Lists;
@@ -9,6 +8,7 @@ import io.github.aborgatin.familyapp.notifications.PushMessage;
 import io.github.aborgatin.familyapp.notifications.UnratedMonths;
 import io.github.aborgatin.familyapp.notifications.push.NotificationsProperties;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;

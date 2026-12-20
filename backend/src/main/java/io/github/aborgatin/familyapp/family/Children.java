@@ -1,7 +1,7 @@
 package io.github.aborgatin.familyapp.family;
 
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.error.ApiException;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;

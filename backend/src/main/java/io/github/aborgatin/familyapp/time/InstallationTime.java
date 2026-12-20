@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp;
+package io.github.aborgatin.familyapp.time;
 
 import java.time.Clock;
 import java.time.Instant;

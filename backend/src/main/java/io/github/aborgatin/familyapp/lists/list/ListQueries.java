@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.lists.list;
 
-import io.github.aborgatin.familyapp.InstallationTime;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.lists.DueItem;
@@ -13,6 +12,7 @@ import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
 import io.github.aborgatin.familyapp.lists.Visibility;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.text.Collator;
 import java.time.Instant;
 import java.time.LocalDate;
