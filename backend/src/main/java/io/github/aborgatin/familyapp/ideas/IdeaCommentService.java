@@ -88,7 +88,7 @@ class IdeaCommentService implements SyncableTable {
             operation.id(),
             ideaId,
             operation.memberId(),
-            IdeaService.withinLimit(text, TEXT_MAX),
+            TextLimit.within(text, TEXT_MAX),
             asksAuthor,
             declines,
             now));

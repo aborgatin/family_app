@@ -751,8 +751,10 @@ Writes a message (a comment in an Idea's Discussion, #192), off the cell (a `Gro
 with an arrow (`sendLabel` its name, «Отправить»), dimmed and disabled while the text is blank.
 Optional `toggle` (`{label, pressed, onPressedChange}`): a chip above the field, a toggle button
 (`aria-pressed`), `fill` with `label` text when off, `accent-fill` with `on-accent` text when on
-(«Вопрос к автору»). Enter starts a new line; Cmd/Ctrl+Enter sends. The screen clears the text after
-sending. Same on every device; focus shows the accent outline with a fine pointer.
+(«Вопрос к автору»); touch: the chip is 32px tall with a 44px target. Enter starts a new line;
+Cmd/Ctrl+Enter sends. The screen clears the text after sending. Same on every device; focus shows
+the accent outline (on the field with a fine pointer only, as every field; on the chip and the send
+button always, as every button).
 
 ### ChildAvatar
 

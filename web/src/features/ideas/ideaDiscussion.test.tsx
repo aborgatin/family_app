@@ -354,11 +354,20 @@ describe('The list', () => {
 
     const list = await screen.findByRole('region', { name: 'Идеи' });
     const row = (title: string) => within(list).findByRole('link', { name: new RegExp(title) });
-    expect(await row('Одна')).toHaveTextContent('Анна · вчера · 1 комментарий');
-    expect(await row('Две')).toHaveTextContent('Анна · вчера · 2 комментария');
-    expect(await row('Пять')).toHaveTextContent('Анна · вчера · 5 комментариев');
+    // The rows come before the comments and the Members: wait for what each row shows.
+    await waitFor(async () => {
+      expect(await row('Одна')).toHaveTextContent('Анна · вчера · 1 комментарий');
+    });
+    await waitFor(async () => {
+      expect(await row('Две')).toHaveTextContent('Анна · вчера · 2 комментария');
+    });
+    await waitFor(async () => {
+      expect(await row('Пять')).toHaveTextContent('Анна · вчера · 5 комментариев');
+    });
+    await waitFor(async () => {
+      expect(await row('С вопросом')).toHaveTextContent('Ждёт ответа');
+    });
     expect(await row('Без комментариев')).toHaveTextContent(/Анна · вчера$/);
-    expect(await row('С вопросом')).toHaveTextContent('Ждёт ответа');
     expect(await row('Одна')).not.toHaveTextContent('Ждёт ответа');
   });
 });

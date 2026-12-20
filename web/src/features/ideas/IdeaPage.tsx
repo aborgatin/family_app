@@ -23,7 +23,7 @@ import { IDEAS_PATH } from './ideasPaths';
 import {
   awaitedQuestion,
   canAskAuthor,
-  discussionOf,
+  discussionsByIdea,
   useIdeaComments,
   type IdeaComment,
 } from './useIdeaComments';
@@ -228,7 +228,7 @@ function Discussion({ idea, comments, memberId }: DiscussionProps) {
   const [asking, setAsking] = useState(false);
   const { load, comment } = comments;
   const discussion: readonly IdeaComment[] =
-    load.status === 'ready' ? discussionOf(load.value, idea.id) : [];
+    (load.status === 'ready' ? discussionsByIdea(load.value).get(idea.id) : undefined) ?? [];
   const awaited = awaitedQuestion(idea, discussion);
   const now = new Date();
   return (

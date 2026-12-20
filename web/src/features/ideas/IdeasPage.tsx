@@ -16,7 +16,7 @@ import {
 import { ideaRowByline } from './ideaTexts';
 import { ideaPath } from './ideasPaths';
 import { NewIdeaSheet } from './NewIdeaSheet';
-import { awaitedQuestion, discussionOf, useIdeaComments } from './useIdeaComments';
+import { awaitedQuestion, discussionsByIdea, useIdeaComments } from './useIdeaComments';
 import {
   hasStatusBadge,
   newIdeaId,
@@ -61,6 +61,7 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
   const now = new Date();
   const bySegment = inSegments(load.status === 'ready' ? load.value : []);
   const shown = bySegment[segment];
+  const discussions = discussionsByIdea(comments.status === 'ready' ? comments.value : []);
 
   return (
     <Page
@@ -105,10 +106,7 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
             <GroupedSection label={t('ideas.title')} messages={[{ text: t('ideas.footer') }]}>
               {shown.map((idea) => {
                 const author = members?.get(idea.authorId);
-                const discussion = discussionOf(
-                  comments.status === 'ready' ? comments.value : [],
-                  idea.id,
-                );
+                const discussion = discussions.get(idea.id) ?? [];
                 const awaiting = awaitedQuestion(idea, discussion) !== undefined;
                 return (
                   <ListRow

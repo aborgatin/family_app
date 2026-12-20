@@ -49,7 +49,10 @@ export function Composer({ label, sendLabel, value, onChange, onSend, toggle }: 
             toggle.onPressedChange(!toggle.pressed);
           }}
           className={
-            'rounded-full px-3 py-1 text-footnote font-semibold pointer-coarse:min-h-8 ' +
+            // Touch: a 32px chip with a 44px target (6px more above and below, invisible).
+            'relative rounded-full px-3 py-1 text-footnote font-semibold pointer-coarse:min-h-8 ' +
+            'pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 ' +
+            'pointer-coarse:before:-inset-y-1.5 ' +
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
             (toggle.pressed ? 'bg-accent-fill text-on-accent' : 'bg-fill text-label')
           }

@@ -61,14 +61,26 @@ class IdeaCommentsSyncTest {
             "{\"authorId\":\"%s\",\"title\":\"Подарки\",\"status\":\"new\"}".formatted(annaId)));
   }
 
-  static String comment(UUID id, UUID idea, String author, String text, String flags) {
+  /** A plain comment: without {@code asksAuthor} and {@code declines}, so both false. */
+  static String comment(UUID id, UUID idea, String author, String text) {
     return SyncRequests.upsert(
         COMMENT,
         id,
         """
-        {"ideaId":"%s","authorId":"%s","text":"%s"%s}
+        {"ideaId":"%s","authorId":"%s","text":"%s"}
         """
-            .formatted(idea, author, text, flags));
+            .formatted(idea, author, text));
+  }
+
+  static String comment(
+      UUID id, UUID idea, String author, String text, boolean asksAuthor, boolean declines) {
+    return SyncRequests.upsert(
+        COMMENT,
+        id,
+        """
+        {"ideaId":"%s","authorId":"%s","text":"%s","asksAuthor":%s,"declines":%s}
+        """
+            .formatted(idea, author, text, asksAuthor, declines));
   }
 
   @Test
@@ -76,7 +88,7 @@ class IdeaCommentsSyncTest {
     UUID id = UUID.randomUUID();
     clock.set(Instant.parse("2026-12-11T10:12:00Z"));
 
-    SyncRequests.pushApplied(boris, comment(id, idea, borisId, " Давай обсудим ", ""));
+    SyncRequests.pushApplied(boris, comment(id, idea, borisId, " Давай обсудим "));
 
     assertThat(SyncRequests.fields(anna, COMMENT, id))
         .containsEntry("ideaId", idea.toString())
@@ -88,14 +100,22 @@ class IdeaCommentsSyncTest {
   }
 
   @Test
+  void theWriterIsThePushingMember() throws Exception {
+    UUID id = UUID.randomUUID();
+
+    SyncRequests.pushApplied(boris, comment(id, idea, annaId, "От имени Анны?"));
+
+    assertThat(SyncRequests.fields(anna, COMMENT, id)).containsEntry("authorId", borisId);
+  }
+
+  @Test
   void aCommentNeverChanges() throws Exception {
     UUID id = UUID.randomUUID();
-    SyncRequests.pushApplied(boris, comment(id, idea, borisId, "Давай обсудим", ""));
+    SyncRequests.pushApplied(boris, comment(id, idea, borisId, "Давай обсудим"));
     long before = SyncRequests.version(SyncRequests.pull(anna, 0));
     clock.set(Instant.parse("2026-12-11T10:12:00Z"));
 
-    SyncRequests.pushApplied(
-        boris, comment(id, idea, borisId, "Другое", ",\"asksAuthor\":true,\"declines\":true"));
+    SyncRequests.pushApplied(boris, comment(id, idea, borisId, "Другое", true, true));
 
     assertThat(SyncRequests.change(anna, before, COMMENT, id)).isNull();
     assertThat(SyncRequests.fields(anna, COMMENT, id))
@@ -109,7 +129,7 @@ class IdeaCommentsSyncTest {
   @Test
   void aCommentIsNeverDeleted() throws Exception {
     UUID id = UUID.randomUUID();
-    SyncRequests.pushApplied(boris, comment(id, idea, borisId, "Давай обсудим", ""));
+    SyncRequests.pushApplied(boris, comment(id, idea, borisId, "Давай обсудим"));
 
     SyncRequests.push(boris, SyncRequests.delete(COMMENT, id))
         .andExpect(jsonPath("$.results[0].status").value("rejected"))
@@ -121,20 +141,19 @@ class IdeaCommentsSyncTest {
   @Test
   void theTextIsNotBlankAndUpTo4000Characters() throws Exception {
     // Code points, not UTF-16 units: an emoji is one character.
-    SyncRequests.pushApplied(
-        boris, comment(UUID.randomUUID(), idea, borisId, "😀".repeat(4000), ""));
+    SyncRequests.pushApplied(boris, comment(UUID.randomUUID(), idea, borisId, "😀".repeat(4000)));
 
     SyncRequests.push(
             boris,
-            comment(UUID.randomUUID(), idea, borisId, "  ", ""),
-            comment(UUID.randomUUID(), idea, borisId, "д".repeat(4001), ""))
+            comment(UUID.randomUUID(), idea, borisId, "  "),
+            comment(UUID.randomUUID(), idea, borisId, "д".repeat(4001)))
         .andExpect(jsonPath("$.results[0].code").value("validation.failed"))
         .andExpect(jsonPath("$.results[1].code").value("idea.too_long"));
   }
 
   @Test
   void aCommentNeedsAnIdea() throws Exception {
-    SyncRequests.push(boris, comment(UUID.randomUUID(), UUID.randomUUID(), borisId, "Да", ""))
+    SyncRequests.push(boris, comment(UUID.randomUUID(), UUID.randomUUID(), borisId, "Да"))
         .andExpect(jsonPath("$.results[0].code").value("validation.failed"));
   }
 
@@ -142,12 +161,10 @@ class IdeaCommentsSyncTest {
   void onlyAnotherMemberAsksTheAuthor() throws Exception {
     UUID question = UUID.randomUUID();
 
-    SyncRequests.push(
-            anna, comment(UUID.randomUUID(), idea, annaId, "Сама себе?", ",\"asksAuthor\":true"))
+    SyncRequests.push(anna, comment(UUID.randomUUID(), idea, annaId, "Сама себе?", true, false))
         .andExpect(jsonPath("$.results[0].status").value("rejected"))
         .andExpect(jsonPath("$.results[0].code").value("idea.question_from_author"));
-    SyncRequests.pushApplied(
-        boris, comment(question, idea, borisId, "Кому подарки?", ",\"asksAuthor\":true"));
+    SyncRequests.pushApplied(boris, comment(question, idea, borisId, "Кому подарки?", true, false));
 
     assertThat(SyncRequests.fields(anna, COMMENT, question)).containsEntry("asksAuthor", true);
   }
@@ -156,7 +173,7 @@ class IdeaCommentsSyncTest {
   void eachCommentIsTheIdeasLatestActivity() throws Exception {
     clock.set(Instant.parse("2026-12-11T10:12:00Z"));
 
-    SyncRequests.pushApplied(boris, comment(UUID.randomUUID(), idea, borisId, "Давай", ""));
+    SyncRequests.pushApplied(boris, comment(UUID.randomUUID(), idea, borisId, "Давай"));
 
     assertThat(SyncRequests.fields(anna, IDEA, idea))
         .containsEntry("status", "new")
@@ -169,7 +186,7 @@ class IdeaCommentsSyncTest {
     clock.set(Instant.parse("2026-12-11T10:12:00Z"));
 
     SyncRequests.pushApplied(
-        boris, comment(reason, idea, borisId, "Уже есть в Списках", ",\"declines\":true"));
+        boris, comment(reason, idea, borisId, "Уже есть в Списках", false, true));
 
     Map<String, Object> comment = SyncRequests.change(anna, 0, COMMENT, reason);
     Map<String, Object> declined = SyncRequests.change(anna, 0, IDEA, idea);
@@ -184,13 +201,13 @@ class IdeaCommentsSyncTest {
   @Test
   void deletingAnIdeaDeletesItsComments() throws Exception {
     UUID id = UUID.randomUUID();
-    SyncRequests.pushApplied(anna, comment(id, idea, annaId, "Подробнее потом", ""));
+    SyncRequests.pushApplied(anna, comment(id, idea, annaId, "Подробнее потом"));
     long before = SyncRequests.version(SyncRequests.pull(boris, 0));
 
     SyncRequests.pushApplied(anna, SyncRequests.delete(IDEA, idea));
 
     assertThat(SyncRequests.change(boris, before, COMMENT, id)).containsEntry("deleted", true);
-    SyncRequests.push(boris, comment(UUID.randomUUID(), idea, borisId, "Поздно", ""))
+    SyncRequests.push(boris, comment(UUID.randomUUID(), idea, borisId, "Поздно"))
         .andExpect(jsonPath("$.results[0].status").value("ignored"));
   }
 }

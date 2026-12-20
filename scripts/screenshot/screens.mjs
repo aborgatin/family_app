@@ -3468,6 +3468,22 @@ export default {
         { wait: 300 },
       ],
     },
+    // A tap on «Готово»: «Перевести в «Готово»?» with the red «Не будем» under «Перевести» (#192).
+    {
+      name: "idea-done-confirm",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...suggestIdea("Общий чат"),
+        ...openIdea("Общий чат"),
+        { click: 'role=group[name="Статус"] >> role=button[name="Готово"]' },
+        { waitFor: 'role=dialog[name="Перевести в «Готово»?"]' },
+        { wait: 300 },
+      ],
+    },
     // Борис's Idea, as Анна sees it: Борис's comment, Анна's reply and her Question to the author
     // awaiting his answer (tinted, «Ждёт ответа»), the chip «Вопрос к автору» (#192).
     {

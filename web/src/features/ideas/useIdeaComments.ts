@@ -21,12 +21,22 @@ function inOrder(comments: IdeaComment[]): IdeaComment[] {
   return [...comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || byId(a, b));
 }
 
-/** The Discussion of the Idea `ideaId`, oldest first, from every comment (oldest first). */
-export function discussionOf(
+/** Each Idea's Discussion by the Idea's id, oldest first, from every comment (oldest first). */
+export function discussionsByIdea(
   comments: readonly IdeaComment[],
-  ideaId: string,
-): readonly IdeaComment[] {
-  return comments.filter((comment) => comment.ideaId === ideaId);
+): ReadonlyMap<string, readonly IdeaComment[]> {
+  const byIdea = new Map<string, IdeaComment[]>();
+  for (const comment of comments) {
+    const discussion = byIdea.get(comment.ideaId);
+    if (discussion === undefined) byIdea.set(comment.ideaId, [comment]);
+    else discussion.push(comment);
+  }
+  return byIdea;
+}
+
+/** A new comment's id. */
+export function newIdeaCommentId(): string {
+  return crypto.randomUUID();
 }
 
 /**
@@ -85,7 +95,7 @@ async function write(
 ) {
   await upsertRow(
     'idea_comment',
-    crypto.randomUUID(),
+    newIdeaCommentId(),
     { ideaId: idea.id, authorId, text: text.trim(), ...flags },
     { createdAt: new Date().toISOString() },
   );

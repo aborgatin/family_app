@@ -4,14 +4,25 @@ import type { FamilyMember } from '@/features/members';
 import type { IdeaComment } from './useIdeaComments';
 import type { Idea } from './useIdeas';
 
+/** How many days before `now`'s day `when` is: 0 today (or later), 1 yesterday. */
+function daysAgo(when: Date, now: Date): number {
+  return -daysFromToday(dayOf(when), now);
+}
+
+/** «сегодня», «вчера», else `farther`. */
+function nearDay(t: TFunction, days: number, farther: () => string): string {
+  if (days <= 0) return t('ideas.today');
+  if (days === 1) return t('ideas.yesterday');
+  return farther();
+}
+
 /** «сегодня», «вчера», «3 дня назад» within a week, else «12 нояб.». */
 export function ideaDay(t: TFunction, at: string, now: Date): string {
   const when = new Date(at);
-  const days = -daysFromToday(dayOf(when), now);
-  if (days <= 0) return t('ideas.today');
-  if (days === 1) return t('ideas.yesterday');
-  if (days < 7) return t('ideas.daysAgo', { count: days });
-  return shortDay(when, now);
+  const days = daysAgo(when, now);
+  return nearDay(t, days, () =>
+    days < 7 ? t('ideas.daysAgo', { count: days }) : shortDay(when, now),
+  );
 }
 
 /**
@@ -55,8 +66,7 @@ export function commentByline(
   now: Date,
 ): string {
   const at = new Date(comment.createdAt);
-  const days = -daysFromToday(dayOf(at), now);
-  const day = days <= 0 ? t('ideas.today') : days === 1 ? t('ideas.yesterday') : shortDay(at, now);
+  const day = nearDay(t, daysAgo(at, now), () => shortDay(at, now));
   const when = t('ideas.commentTime', { day, time: timeOf(at) });
   const writer = members?.get(comment.authorId);
   return writer === undefined ? when : t('ideas.byline', { name: writer.displayName, day: when });

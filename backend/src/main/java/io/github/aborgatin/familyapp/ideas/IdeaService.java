@@ -145,25 +145,14 @@ class IdeaService implements SyncableTable {
     if (title == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "idea.title_blank");
     }
-    return withinLimit(title, TITLE_MAX);
+    return TextLimit.within(title, TITLE_MAX);
   }
 
   /** Trimmed; blank is none. */
   @Nullable
   private static String validDetails(Operation operation) {
     String details = operation.trimmedText("details");
-    return details == null ? null : withinLimit(details, DETAILS_MAX);
-  }
-
-  /**
-   * {@code text} when it is at most {@code max} characters (code points, as the Member sees them),
-   * else {@code idea.too_long}.
-   */
-  static String withinLimit(String text, int max) {
-    if (text.codePointCount(0, text.length()) > max) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "idea.too_long");
-    }
-    return text;
+    return details == null ? null : TextLimit.within(details, DETAILS_MAX);
   }
 
   private static ApiException notAuthor() {

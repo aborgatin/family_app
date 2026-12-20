@@ -1478,8 +1478,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   steps, `declined` in place of `done` once declined (one table of what each status means). `newIdeaId()` makes the id once when the sheet opens.
 - **Discussion data** (#192): `useIdeaComments()` → `{load, comment(idea, authorId, text,
   asksAuthor), decline(idea, authorId, reason)}` (`useSyncedRows('idea_comment', …)`), offline
-  too. `load` is every comment, oldest `createdAt` first, then id; `discussionOf(comments, ideaId)`
-  one Idea's. Both writers make a new id and send `ideaId`, `authorId`, the trimmed `text`,
+  too. `load` is every comment, oldest `createdAt` first, then id; `discussionsByIdea(comments)`
+  each Idea's, by its id. Both writers make a new id (`newIdeaCommentId()`) and send `ideaId`, `authorId`, the trimmed `text`,
   `asksAuthor` and `declines`; `createdAt` is this device's now until the pull brings the
   server's. `decline` sends only a comment with `declines: true`, never a status: the server sets
   «Не будем» after it, and the Idea shows it once the push's pull brings it (offline: once back
