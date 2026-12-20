@@ -1730,7 +1730,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
 - **Time**: there is one `Clock` bean (`TimeConfig`, `Clock.systemUTC()`; shifted only for
   screenshots, Configuration), and every class that needs the time takes it by constructor
   injection into a `Clock clock` field; main code never calls a bare `Instant.now()`,
-  `LocalDate.now()` and the like, nor `Clock.system…()` outside `TimeConfig`. `ClockTest` (ArchUnit) enforces both. A test fixes the time with `TestClock`:
+  `LocalDate.now()` and the like, nor `Clock.system…()` outside `TimeConfig`. The installation's
+  zone, day and wall-clock time come from `InstallationTime` (`zone()`, `today(clock)`,
+  `now(clock)`, `at(instant)`), the one class that calls `ZoneId.systemDefault()`. `ClockTest`
+  (ArchUnit) enforces all three. A test fixes the time with `TestClock`:
   `@Import({PostgresTestcontainer.class, TestClock.Config.class})`, `@Autowired TestClock clock`,
   then `clock.setToday(LocalDate.of(…))` (noon of that day in the JVM's zone, far from midnight)
   or `clock.set(instant)`; see `lists.ItemRepeatCopySyncTest`.
@@ -1841,6 +1844,12 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   arguments that are `null`, so a tool call that sends one goes through `McpClients.callRaw` (a
   plain JSON-RPC POST with `claudeTokenOf`'s token). Tests of the actions log call
   `AssistantActions.prune()` directly with `TestClock`.
+- **Rules as tests** (plain JUnit, no Spring): `ObjectMapperTest` (a `new ObjectMapper()` or
+  `JsonMapper.builder()` only in a `@Configuration` class; every other class takes Boot's bean),
+  `GlossaryNamesTest` (N1: a class, field or method named with a GLOSSARY avoid-word, the list read
+  from the web's `GLOSSARY_AVOID` in `web/eslint.config.js`; its `ALLOWED` names the exceptions),
+  `RussianCopyTest` (I1: Cyrillic in a Java string literal, or anywhere in another `src/main` file,
+  outside its `ALLOWED` files).
 - Other: `ModularityTest` (Modulith verify), `WebBundleServingTest` (RANDOM_PORT +
   `TestRestTemplate`; test bundle in `src/test/resources/static/`), `ForwardedHeadersTest`
   (`TRUSTED_PROXIES=127\.0\.0\.1` + `X-Forwarded-For`), `PasswordResetCommandTest` (runs the command
@@ -1848,7 +1857,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `notifications.announcement.AnnouncementCatalogFileTest` (plain JUnit on the real
   `announcements.json`: the limits in deployment.md "Adding an Announcement to a release").
 - Run with `../scripts/with-toolchain.sh ./gradlew test` from `backend/` (Docker must be running;
-  one class: `--tests '*ItemSyncTest'`). The wrapper finds JDK 21 and Node 22 as `check.sh` does,
+  one class: `--tests '*ItemSyncTest'`). A failing test prints its name, assertion and stack trace
+  in Gradle's output (`testLogging`), so there is no need to read `build/test-results/`. One test
+  run per worktree: `gradlew test` takes `.check.lock` at the repo root (as `check.sh` does), and a
+  second one fails at once, naming the run that holds it. The wrapper finds JDK 21 and Node 22 as `check.sh` does,
   so no `JAVA_HOME` or `source` is needed. CI runs `spotlessCheck`,
   `compileJava compileTestJava` and `test`.
 - **Heap**: the test JVM has Gradle's default 512 MB. Spring keeps each test context it starts
@@ -1862,8 +1874,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
 - A test that fails only sometimes is fixed test-first, as on the web:
   `scripts/repeat-test.sh <path to the test class .java> [n]` red (some runs fail), fix, then n/n.
 - `scripts/check.sh` runs everything from any directory: the guards and the cheap web steps first
-  (`format`, `lint`, `typecheck`), then `./gradlew spotlessApply build`, then the web `test` and
-  `build` (`--image` adds the image build and smoke test).
+  (`format:check`, `lint`, `typecheck`), then `./gradlew spotlessCheck` and `build`, then the web
+  `test` and `build`, and ends with a summary of every step (`--keep-going`, `--image`, `--stack`:
+  its header). Formatting is checked, not applied: `scripts/quick-check.sh --fix` formats, and
+  without `--fix` runs the format checks, lint, typecheck and Error Prone in about 20 s.
 
 ## Local development
 

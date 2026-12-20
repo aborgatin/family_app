@@ -43,7 +43,13 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 | `scripts/check-migrations.sh` | Flyway migrations | changed/deleted migrations merged to `main`, new versions not above `main`'s highest (S5) |
 | `scripts/check-error-codes.sh` | `/backend` + `/web` | a server error code with no client message, a client message for a code the server no longer sends (I3) |
 | `scripts/check-shell.sh` | tracked `*.sh` | a pipe into `grep -q` or `head` in a script with `set -o pipefail` (fails at random when the reader exits early) |
-| ArchUnit `ClockTest` | `/backend` | a bare `Instant.now()`, `LocalDate.now()`… instead of the injected `Clock`; `Clock.system…()` outside the one `Clock` bean (`TimeConfig`) |
+| ArchUnit `ClockTest` | `/backend` | a bare `Instant.now()`, `LocalDate.now()`… instead of the injected `Clock`; `Clock.system…()` outside the one `Clock` bean (`TimeConfig`); `ZoneId.systemDefault()` outside `InstallationTime` |
+| ArchUnit `ObjectMapperTest` | `/backend` | a `new ObjectMapper()` or `JsonMapper.builder()` outside a `@Configuration` class (take Boot's bean) |
+| `GlossaryNamesTest` | `/backend/src/main` | a class, field or method named with a glossary avoid-word, the web's `GLOSSARY_AVOID` list (N1) |
+| `RussianCopyTest` | `/backend/src/main` | Russian in a Java string literal, or in another file, outside the files allowed to hold it (I1) |
+| `scripts/check-error-codes.sh` (mcp) | `/backend` `mcp` | an error code written as a bare string in the `mcp` module instead of a `ToolErrors` constant |
+| `scripts/check-doc-width.sh` | `docs/**/*.md` | a prose line over 100 characters |
+| `WebBundleServingTest` | `/backend` tests | a test's real server listening beyond `127.0.0.1` (`server.address` in the test config, #180) |
 | ArchUnit `WebOnlyBeansTest` | `/backend` | a `@RestController` or `@Controller` without `@ConditionalOnWebApplication` (operator commands start without a web server) |
 | ESLint `reuse/dates-from-shared-dates` | `/web/src` | a `YYYY-MM-DD` day parsed by hand (`split('-').map(Number)`, a `\d{4}-` pattern in a regex literal or a `RegExp` string) outside `@/shared/dates` |
 | eslint-plugin-testing-library (async rules) | `/web` tests | an un-awaited async query or util, `waitFor` around a `getBy`, side effects or several assertions in `waitFor` |
@@ -184,7 +190,8 @@ awaiting the server, is a finding: it passes alone and fails under load (46f81fc
 the canonical English term (`Member`, `Child`, `Item`, `Done`, `Creator`, `Owner`, `Assignee`,
 `Repeat`, `ShoppingList`…). A term from a glossary entry's _Avoid_ line (`User`, `Task`, `StoreType`,
 `completed`, `recurrence`, `author`…) is a finding. In `/web`, lint already rejects the avoid-words
-that have no other meaning in code (the list in `web/eslint.config.js`); review the rest (avoid-words
-that are also ordinary words, like section or entry, and anything in `/backend`), and a canonical
+that have no other meaning in code (the list in `web/eslint.config.js`), and `GlossaryNamesTest`
+rejects the same words in `/backend` class, field and method names; review the rest (avoid-words
+that are also ordinary words, like section or entry, and local names in `/backend`), and a canonical
 term used for something else (a `ChildPage` that isn't the glossary's Child page). A new domain
 concept with no glossary entry is a finding asking for a GLOSSARY.md update in the same PR.
