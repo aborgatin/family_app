@@ -1,7 +1,7 @@
 package io.github.aborgatin.familyapp.goals;
 
-import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -12,13 +12,12 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 /**
- * An Area rating (GLOSSARY): a Member's 1–10 for one Life area in one calendar month ({@code
- * YYYY-MM}, as written). Syncable (S1); {@code version} and {@code updatedAt} are set by the
- * database trigger.
+ * An Area rating (GLOSSARY): a Member's 1–10 for one Life area in one calendar month (stored {@code
+ * YYYY-MM}). Syncable (S1); {@code version} and {@code updatedAt} are set by the database trigger.
  */
 @Entity
 @Table(name = "area_rating")
-class AreaRating implements SyncedRecord {
+class AreaRating implements OwnedRow {
 
   @Id private UUID id;
 
@@ -29,7 +28,8 @@ class AreaRating implements SyncedRecord {
   private UUID lifeAreaId;
 
   @Column(nullable = false)
-  private String month;
+  @Convert(converter = YearMonthConverter.class)
+  private YearMonth month;
 
   @Column(nullable = false)
   private int value;
@@ -51,7 +51,7 @@ class AreaRating implements SyncedRecord {
     this.id = id;
     this.memberId = owner.memberId();
     this.lifeAreaId = lifeAreaId;
-    this.month = month.toString();
+    this.month = month;
     this.value = value;
   }
 
@@ -70,7 +70,8 @@ class AreaRating implements SyncedRecord {
     return id;
   }
 
-  Owner owner() {
+  @Override
+  public Owner owner() {
     return new Owner(memberId);
   }
 
@@ -79,7 +80,7 @@ class AreaRating implements SyncedRecord {
   }
 
   YearMonth month() {
-    return YearMonth.parse(month);
+    return month;
   }
 
   int value() {

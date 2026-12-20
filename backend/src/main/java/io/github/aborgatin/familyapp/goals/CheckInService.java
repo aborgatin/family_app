@@ -23,10 +23,10 @@ import org.springframework.stereotype.Service;
 class CheckInService implements SyncableTable {
 
   private final CheckInRepository checkIns;
-  private final HabitRepository habits;
+  private final LiveHabits habits;
   private final Clock clock;
 
-  CheckInService(CheckInRepository checkIns, HabitRepository habits, Clock clock) {
+  CheckInService(CheckInRepository checkIns, LiveHabits habits, Clock clock) {
     this.checkIns = checkIns;
     this.habits = habits;
     this.clock = clock;
@@ -44,19 +44,18 @@ class CheckInService implements SyncableTable {
    * check_in.day_out_of_range}); a day already checked in under another id is ignored. An upsert of
    * a known one restores it if it was unchecked; it never changes its Habit or day. A delete
    * unchecks it (soft delete). A Check-in of a deleted Habit is ignored; of another Member's, or of
-   * none, {@code goals.not_found}, as is any operation on another Member's Check-in.
+   * none, {@code goals.not_found}, as is any operation on another Member's Check-in. Not
+   * delete-wins, its id being name-based ({@link Outcome#upsertRestores}).
    */
   @Override
   public Outcome apply(Operation operation) {
-    Optional<CheckIn> existing = checkIns.findById(operation.id());
-    if (existing.isPresent() && !existing.get().owner().visibleTo(operation.memberId())) {
-      throw Owner.notFound("checkInId", operation.id());
-    }
-    return switch (operation.type()) {
-      case UPSERT -> existing.map(this::restore).orElseGet(() -> create(operation));
-      case DELETE ->
-          existing.filter(checkIn -> !checkIn.deleted()).map(this::uncheck).orElse(Outcome.IGNORED);
-    };
+    Optional<CheckIn> existing =
+        OwnedRow.ofPusher(checkIns.findById(operation.id()), operation, "checkInId");
+    return Outcome.upsertRestores(operation, existing, this::upsert, this::uncheck);
+  }
+
+  private Outcome upsert(Operation operation, Optional<CheckIn> existing) {
+    return existing.map(this::restore).orElseGet(() -> create(operation));
   }
 
   private Outcome create(Operation operation) {
@@ -64,12 +63,7 @@ class CheckInService implements SyncableTable {
     UUID habitId = errors.requiredUuid("habitId", operation.text("habitId"));
     LocalDate day = errors.requiredParsed("day", operation.text("day"), LocalDate::parse);
     errors.throwIfAny();
-    Habit habit =
-        habits
-            .findById(habitId)
-            .filter(found -> found.owner().visibleTo(operation.memberId()))
-            .orElseThrow(() -> Owner.notFound("habitId", habitId));
-    if (habit.deleted()) {
+    if (habits.visible(habitId, operation.memberId()).deleted()) {
       return Outcome.IGNORED;
     }
     LocalDate latest = InstallationDay.today(clock).plusDays(1);
@@ -89,7 +83,7 @@ class CheckInService implements SyncableTable {
       return Outcome.APPLIED;
     }
     // Unchecked with its Habit's deletion: it stays unchecked.
-    if (habits.findById(checkIn.habitId()).map(Habit::deleted).orElse(true)) {
+    if (habits.deleted(checkIn.habitId())) {
       return Outcome.IGNORED;
     }
     checkIn.restore();
@@ -117,9 +111,7 @@ class CheckInService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(
-        checkIns.findByVersionGreaterThan(version).stream()
-            .filter(checkIn -> checkIn.owner().visibleTo(memberId))
-            .toList(),
+        OwnedRow.visibleTo(checkIns.findByVersionGreaterThan(version), memberId),
         (checkIn, fields) -> {
           fields.put("memberId", checkIn.owner().memberId());
           fields.put("habitId", checkIn.habitId());

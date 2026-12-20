@@ -25,9 +25,7 @@ class UnratedMonthsOfGoals implements UnratedMonths {
   public List<UUID> membersToRemind(YearMonth month) {
     return profiles.findByEnabledTrueAndDeletedFalse().stream()
         .map(profile -> profile.owner().memberId())
-        .filter(
-            memberId ->
-                !ratings.existsByMemberIdAndMonthAndDeletedFalse(memberId, month.toString()))
+        .filter(memberId -> !ratings.existsByMemberIdAndMonthAndDeletedFalse(memberId, month))
         .toList();
   }
 }

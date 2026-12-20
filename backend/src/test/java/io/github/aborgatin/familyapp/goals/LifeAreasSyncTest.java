@@ -94,6 +94,18 @@ class LifeAreasSyncTest {
   }
 
   @Test
+  void enablingFromTwoDevicesCreatesTheNineLifeAreasOnce() throws Exception {
+    Browser annasLaptop = SyncRequests.loginAnna(mvc);
+
+    GoalsSwitchTest.turn(anna, true);
+    GoalsSwitchTest.turn(annasLaptop, true);
+
+    assertThat(areas(annasLaptop))
+        .extracting(area -> area.get("name"))
+        .containsExactlyElementsOf(STARTER_SET);
+  }
+
+  @Test
   void turningTheSwitchOffDeletesNoLifeArea() throws Exception {
     GoalsSwitchTest.turn(anna, true);
 

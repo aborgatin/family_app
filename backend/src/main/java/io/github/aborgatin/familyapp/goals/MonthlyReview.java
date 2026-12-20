@@ -1,7 +1,7 @@
 package io.github.aborgatin.familyapp.goals;
 
-import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -13,13 +13,13 @@ import org.hibernate.generator.EventType;
 import org.springframework.lang.Nullable;
 
 /**
- * A Monthly review (GLOSSARY): a Member's three optional answers for one calendar month ({@code
- * YYYY-MM}, as written). Syncable (S1); {@code version} and {@code updatedAt} are set by the
- * database trigger.
+ * A Monthly review (GLOSSARY): a Member's three optional answers for one calendar month (stored
+ * {@code YYYY-MM}). Syncable (S1); {@code version} and {@code updatedAt} are set by the database
+ * trigger.
  */
 @Entity
 @Table(name = "monthly_review")
-class MonthlyReview implements SyncedRecord {
+class MonthlyReview implements OwnedRow {
 
   /** The three answers, each trimmed, {@code null} when blank. */
   record Answers(@Nullable String worked, @Nullable String didnt, @Nullable String focus) {
@@ -33,7 +33,8 @@ class MonthlyReview implements SyncedRecord {
   private UUID memberId;
 
   @Column(nullable = false)
-  private String month;
+  @Convert(converter = YearMonthConverter.class)
+  private YearMonth month;
 
   @Nullable private String worked;
 
@@ -57,7 +58,7 @@ class MonthlyReview implements SyncedRecord {
   MonthlyReview(UUID id, Owner owner, YearMonth month) {
     this.id = id;
     this.memberId = owner.memberId();
-    this.month = month.toString();
+    this.month = month;
   }
 
   /** Sets the answers, restoring the review if it was deleted. */
@@ -77,12 +78,13 @@ class MonthlyReview implements SyncedRecord {
     return id;
   }
 
-  Owner owner() {
+  @Override
+  public Owner owner() {
     return new Owner(memberId);
   }
 
   YearMonth month() {
-    return YearMonth.parse(month);
+    return month;
   }
 
   Answers answers() {

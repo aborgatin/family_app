@@ -13,8 +13,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -31,14 +29,14 @@ class GoalService implements SyncableTable {
 
   private final GoalRepository goals;
   private final LiveLifeAreas areas;
-  private final HabitRepository habits;
+  private final LiveHabits habits;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
   GoalService(
       GoalRepository goals,
       LiveLifeAreas areas,
-      HabitRepository habits,
+      LiveHabits habits,
       ApplicationEventPublisher events,
       Clock clock) {
     this.goals = goals;
@@ -72,10 +70,8 @@ class GoalService implements SyncableTable {
    */
   @Override
   public Outcome apply(Operation operation) {
-    Optional<Goal> existing = goals.findById(operation.id());
-    if (existing.isPresent() && !existing.get().owner().visibleTo(operation.memberId())) {
-      throw Owner.notFound("goalId", operation.id());
-    }
+    Optional<Goal> existing =
+        OwnedRow.ofPusher(goals.findById(operation.id()), operation, "goalId");
     return Outcome.deleteWins(operation, existing, this::upsert, this::delete);
   }
 
@@ -250,12 +246,7 @@ class GoalService implements SyncableTable {
     if (habitId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "goal.habit_required");
     }
-    Habit habit =
-        habits
-            .findById(habitId)
-            .filter(found -> found.owner().visibleTo(operation.memberId()))
-            .orElseThrow(() -> Owner.notFound("habitId", habitId));
-    if (habit.deleted()) {
+    if (habits.visible(habitId, operation.memberId()).deleted()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "goal.habit_required");
     }
     return habitId;
@@ -279,7 +270,7 @@ class GoalService implements SyncableTable {
       errors.add(field, FieldErrors.REQUIRED);
       return null;
     }
-    if (value != Math.rint(value) || Math.abs(value) > 9999) {
+    if (!WholeNumbers.isWhole(value) || Math.abs(value) > 9999) {
       errors.add(field, FieldErrors.VALUE_INVALID);
       return null;
     }
@@ -302,18 +293,6 @@ class GoalService implements SyncableTable {
 
   private LocalDate today() {
     return InstallationDay.today(clock);
-  }
-
-  /**
-   * Picks each field of what the operation writes: read from the operation when it carries it, or
-   * when there is nothing {@code kept} yet (a new Goal); otherwise the kept value.
-   */
-  private record CarriedOrKept<D>(Operation operation, @Nullable D kept) {
-
-    @Nullable
-    <T> T field(String name, Supplier<T> read, Function<D, T> keep) {
-      return kept == null || operation.has(name) ? read.get() : keep.apply(kept);
-    }
   }
 
   private Outcome delete(Goal goal) {
@@ -351,9 +330,7 @@ class GoalService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(
-        goals.findByVersionGreaterThan(version).stream()
-            .filter(goal -> goal.owner().visibleTo(memberId))
-            .toList(),
+        OwnedRow.visibleTo(goals.findByVersionGreaterThan(version), memberId),
         (goal, fields) -> {
           Goal.Details details = goal.details();
           Goal.Numbers numbers = details.numbers();

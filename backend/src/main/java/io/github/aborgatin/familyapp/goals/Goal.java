@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.goals;
 
-import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -22,7 +21,7 @@ import org.springframework.lang.Nullable;
  */
 @Entity
 @Table(name = "goal")
-class Goal implements SyncedRecord {
+class Goal implements OwnedRow {
 
   /** The Goal status (GLOSSARY). */
   enum Status {
@@ -176,7 +175,8 @@ class Goal implements SyncedRecord {
     return id;
   }
 
-  Owner owner() {
+  @Override
+  public Owner owner() {
     return new Owner(memberId);
   }
 

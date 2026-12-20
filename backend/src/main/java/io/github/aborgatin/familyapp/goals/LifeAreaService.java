@@ -67,10 +67,8 @@ class LifeAreaService implements SyncableTable {
    */
   @Override
   public Outcome apply(Operation operation) {
-    Optional<LifeArea> existing = areas.findById(operation.id());
-    if (existing.isPresent() && !existing.get().owner().visibleTo(operation.memberId())) {
-      throw Owner.notFound("lifeAreaId", operation.id());
-    }
+    Optional<LifeArea> existing =
+        OwnedRow.ofPusher(areas.findById(operation.id()), operation, "lifeAreaId");
     return Outcome.deleteWins(operation, existing, this::upsert, this::delete);
   }
 
@@ -118,9 +116,7 @@ class LifeAreaService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(
-        areas.findByVersionGreaterThan(version).stream()
-            .filter(area -> area.owner().visibleTo(memberId))
-            .toList(),
+        OwnedRow.visibleTo(areas.findByVersionGreaterThan(version), memberId),
         (area, fields) -> {
           fields.put("memberId", area.owner().memberId());
           fields.put("name", area.name());

@@ -87,7 +87,9 @@ an Area rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-
 Member's id (#162). Two devices writing it offline push the same id, so they write one row
 and the last write wins, with no second row to resolve. Such a row is not delete-wins: an upsert
 of its deleted id restores it (an Area rating rated again after «—», a day checked in again after
-unchecking it, a month answered again), unless its parent is deleted.
+unchecking it, a month answered again), unless its parent is deleted. Delete-wins would make the row
+unwritable for good once deleted, since the same id is the only one it can have; its tables apply
+operations through `Outcome.upsertRestores` instead of `Outcome.deleteWins` (backend.md "`sync`").
 
 **Ordering keys.** `child_field.position` is `DOUBLE PRECISION`. A move is one upsert carrying
 only the moved field's `position` (midpoint between its new neighbours, computed by the client in
@@ -107,8 +109,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 - **Last write wins per field, by server arrival.** Operations apply in arrival order; no client
   timestamps are sent or used. Two operations changing different fields of one record both stay.
 - **Delete wins.** Any operation on a deleted record, and deleting an unknown or already deleted
-  id, is `ignored`. The one exception is a row with a name-based id (an Area rating, "Client UUIDs"): an
-  upsert of its deleted id restores it.
+  id, is `ignored`. The one exception is a row with a name-based id (an Area rating, a Check-in, a
+  Monthly review, "Client UUIDs"): an upsert of its deleted id restores it.
 - The answer is `{"results": [...], "version": N}`: one result per operation, in order,
   `{"status": "applied"}`, `{"status": "ignored"}` or
   `{"status": "rejected", "code": …, "params": {…}}` (field validation is the usual

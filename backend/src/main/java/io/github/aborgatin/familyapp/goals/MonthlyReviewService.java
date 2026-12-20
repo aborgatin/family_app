@@ -47,20 +47,18 @@ class MonthlyReviewService implements SyncableTable {
    * optional, trimmed, blank being none, and at most 2000 characters ({@code too_long}). A delete
    * soft-deletes it. The month is the current or the previous one ({@code
    * area_rating.month_out_of_range}), also for a change or a delete. Any operation on another
-   * Member's review is {@code goals.not_found}.
+   * Member's review is {@code goals.not_found}. Not delete-wins, its id being name-based ({@link
+   * Outcome#upsertRestores}).
    */
   @Override
   public Outcome apply(Operation operation) {
-    Optional<MonthlyReview> existing = reviews.findById(operation.id());
-    if (existing.isPresent() && !existing.get().owner().visibleTo(operation.memberId())) {
-      throw Owner.notFound("monthlyReviewId", operation.id());
-    }
-    return switch (operation.type()) {
-      case UPSERT ->
-          existing.map(review -> change(operation, review)).orElseGet(() -> create(operation));
-      case DELETE ->
-          existing.filter(review -> !review.deleted()).map(this::delete).orElse(Outcome.IGNORED);
-    };
+    Optional<MonthlyReview> existing =
+        OwnedRow.ofPusher(reviews.findById(operation.id()), operation, "monthlyReviewId");
+    return Outcome.upsertRestores(operation, existing, this::upsert, this::delete);
+  }
+
+  private Outcome upsert(Operation operation, Optional<MonthlyReview> existing) {
+    return existing.map(review -> change(operation, review)).orElseGet(() -> create(operation));
   }
 
   private Outcome create(Operation operation) {
@@ -102,7 +100,7 @@ class MonthlyReviewService implements SyncableTable {
 
   /** Whether the pusher already has a live review of the month. */
   private boolean liveReviewOf(Operation operation, YearMonth month) {
-    return reviews.existsByMemberIdAndMonthAndDeletedFalse(operation.memberId(), month.toString());
+    return reviews.existsByMemberIdAndMonthAndDeletedFalse(operation.memberId(), month);
   }
 
   /** The answers the operation carries, over the {@code kept} ones. */
@@ -131,9 +129,7 @@ class MonthlyReviewService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(
-        reviews.findByVersionGreaterThan(version).stream()
-            .filter(review -> review.owner().visibleTo(memberId))
-            .toList(),
+        OwnedRow.visibleTo(reviews.findByVersionGreaterThan(version), memberId),
         (review, fields) -> {
           MonthlyReview.Answers answers = review.answers();
           fields.put("memberId", review.owner().memberId());

@@ -245,6 +245,10 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
     record → `IGNORED`; a delete of an unknown one → `IGNORED`; else `delete(record)` or
     `upsert(operation, Optional<record>)` (empty: create it). Checks that come first, such as A1,
     run before it.
+  - `Outcome.upsertRestores(operation, existing, upsert, delete)`: the skeleton of a table whose
+    ids are name-based (sync.md "Client UUIDs"), not delete-wins: an upsert goes to `upsert`
+    whether the record is deleted or not (restoring it), a delete of a live record to `delete`,
+    deleting an unknown or deleted one → `IGNORED`.
   - `SyncRow.changes(records, visible?, (record, fields) -> fields.put(…))`: the `changesSince`
     rows, a tombstone for a deleted record or one `visible` refuses, else the fields in the order
     put.
@@ -744,8 +748,25 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
 
 - `Owner(memberId)`: the one place of the visibility rule, as `medical.Person` for a Member's card:
   `visibleTo(viewer)` (only its Member) and `notFound(param, id)`, the `goals.not_found` (404)
-  rejection. Every table of the module filters its pull with it (another Member's rows are left
-  out entirely, no tombstone) and rejects another Member's operation on a row with it.
+  rejection. Every entity of the module is an `OwnedRow` (`owner()`), whose two static helpers
+  every `SyncableTable` of the module applies: `OwnedRow.ofPusher(findById(id), operation,
+  param)` rejects another Member's operation on a row, and `OwnedRow.visibleTo(rows, memberId)`
+  filters the pull (another Member's rows are left out entirely, no tombstone).
+- `ParentRows` is the lookup of a row other rows hang on, shared by `LiveLifeAreas` (a Life area:
+  Area ratings, Goals, Habits) and `LiveHabits` (a Habit: Check-ins, From-habit Goals), both
+  repository-backed, so no service depends on another for them: `visible(id, memberId)`, the
+  Member's row, deleted or not, else `goals.not_found` with the parent's id; `deleted(id)`, whether
+  a child row deleted with it stays deleted (an Area rating rated again, a Check-in checked in
+  again: `ignored`). `CarriedOrKept` picks each field an upsert of a Goal or Habit writes (the
+  operation's when it carries it or the row is new, else the kept one); `WholeNumbers.isWhole` is
+  the whole-number check of a rating, a year and a count; `YearMonthConverter` stores a month
+  (`area_rating.month`, `monthly_review.month`) as `YYYY-MM` text while entities and repositories
+  use `YearMonth`.
+- Delete handling: Life areas, Goals and Habits are delete-wins (`Outcome.deleteWins`); Area
+  ratings, Check-ins and Monthly reviews have name-based ids (sync.md "Client UUIDs"), so the same
+  id comes back when the Member rates, checks in or answers again, and they use
+  `Outcome.upsertRestores` instead: an upsert restores a deleted one, unless its parent is deleted
+  (`ParentRows.deleted`).
 - The Goals switch: `PUT /api/goals/switch` `{enabled}` → `{enabled}` (`GoalsSwitchController`,
   online only, S4 exception, like the Notifications switch). `GoalsProfileService.turn` takes the
   `FamilyLock`; the first time on creates the Member's `goals_profile` row (its id the server's: no
@@ -996,7 +1017,7 @@ that never existed, or another Member's), `list.keep_bought_not_shopping` (`para
 `category.list_not_shopping` (`params.listId`), and for Items `item.category_not_found`
 (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field (a Due date, a Repeat or an Assignee) on an Item of a Shopping
 or Wish list; its client message names no field), `item.due_time_without_due_date` (a time of day without a Due date), `item.repeat_without_due_date` (a Repeat without a Due date), `item.assignee_on_private_list` (`params.listId`: an Assignee on an Item of a Private list) and
-`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), `goal_list.repeat_not_allowed` (409, `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating or a Monthly review of a month other than the current or the previous one, ±1 day, in the installation's time zone), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than this or next, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another `progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a deleted one), `habit.target_out_of_range` (400: times per period other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day after tomorrow, today ±1 day in the installation's time zone). An operation on a deleted Child, Child field, List,
+`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), `goal_list.repeat_not_allowed` (409, `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous one, ±1 day, in the installation's time zone; Monthly reviews use the same code for their month, as named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than this or next, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another `progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a deleted one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone) being `value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day after tomorrow, today ±1 day in the installation's time zone). An operation on a deleted Child, Child field, List,
 Item or Category, and creating an Item or Category in a deleted List, is `ignored`, not `409 child.deleted` / `child_field.deleted` any more.
 For Child field values: `child.not_found` (`params.childId`) and `child_field.not_found`
 (`params.childFieldId`) for an entry naming a Child or Child field that never existed; one naming a
@@ -1119,7 +1140,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V25__goals_profile.sql`        | `goals_profile` (syncable; Member → `member`, unique among rows not deleted; `enabled`): the Goals switch (#154) |
 | `V26__life_area.sql`            | `life_area` (syncable; Member → `member`; `name`, `anchor`, `position`): Life areas; `goals_profile.areas_seeded` (#155) |
 | `V27__area_rating.sql`          | `area_rating` (syncable; Member → `member`, Life area → `life_area`; `month` `YYYY-MM`, `value` 1–10; unique (`life_area_id`, `month`) among live rows): Area ratings (#156) |
-| `V28__goal.sql`                 | `goal` (syncable; Member → `member`, optional Life area → `life_area`; `year`, `name`, `why`, `status`, `achieved_on` (set exactly while ACHIEVED), `progress_kind` (all four kinds; the server takes NUMBER and NONE so far), `start`/`target`/`current` NUMERIC (required, target ≠ start, for NUMBER), `unit`, `created_at`): Goals (#157) |
+| `V28__goal.sql`                 | `goal` (syncable; Member → `member`, optional Life area → `life_area`; `year`, `name`, `why`, `status`, `achieved_on` (set exactly while ACHIEVED), `progress_kind` (`NUMBER`, `FROM_HABIT`, `BY_TASKS` or `NONE`, all four taken by the server; FROM_HABIT turns into NUMBER when its Habit is deleted, #161), `start`/`target`/`current` NUMERIC (required, target ≠ start, for NUMBER), `unit`, `created_at`): Goals (#157) |
 | `V29__list_goal.sql`            | `list.goal_id` (→ `goal`, nullable: a Goal list, #158), partial index on it                         |
 | `V30__habit_check_in.sql`       | `habit` (syncable; Member → `member`, Life area → `life_area`, nullable; `period`, `times_per_period` checked against it, `stopped`, `stopped_periods` `jsonb`, `created_on`, `created_at`) and `check_in` (syncable; Habit → `habit`, `day`; unique (`habit_id`, `day`) among live rows): Habits and Check-ins (#160) |
 | `V31__goal_habit.sql`           | `goal.habit_id` (→ `habit`, set exactly for FROM_HABIT, whose `target` is 1 or more), index on it: Goals counted from a Habit (#161) |
@@ -1168,7 +1189,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
    - `name()`: the table name the client uses;
    - `apply(operation)`: `return Outcome.deleteWins(operation, repository.findById(id),
      this::upsert, this::delete)` (the entity implements `sync.SyncedRecord`). It answers
-     `IGNORED` for a deleted row and for deleting an unknown one (delete wins). `delete(entity)`:
+     `IGNORED` for a deleted row and for deleting an unknown one (delete wins). A table with name-based
+     ids uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews). `delete(entity)`:
      `markDeleted()`, `saveAndFlush` → `APPLIED`. `upsert(operation, existing)`: merge the carried
      fields (`operation.has/text`) over the stored ones, validate everything (unknown id: every
      required field must be there), throw `FieldErrors`/`ApiException` to reject, then create or

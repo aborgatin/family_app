@@ -23,18 +23,12 @@ import org.springframework.stereotype.Service;
 class AreaRatingService implements SyncableTable {
 
   private final AreaRatingRepository ratings;
-  private final LifeAreaRepository areas;
-  private final LiveLifeAreas liveAreas;
+  private final LiveLifeAreas areas;
   private final Clock clock;
 
-  AreaRatingService(
-      AreaRatingRepository ratings,
-      LifeAreaRepository areas,
-      LiveLifeAreas liveAreas,
-      Clock clock) {
+  AreaRatingService(AreaRatingRepository ratings, LiveLifeAreas areas, Clock clock) {
     this.ratings = ratings;
     this.areas = areas;
-    this.liveAreas = liveAreas;
     this.clock = clock;
   }
 
@@ -52,20 +46,18 @@ class AreaRatingService implements SyncableTable {
    * area_rating.value_out_of_range}); the month, written {@code YYYY-MM}, the current or the
    * previous one ({@code area_rating.month_out_of_range}), also for a change or a delete. A rating
    * of a deleted Life area is ignored; of another Member's, or of none, {@code goals.not_found}, as
-   * is any operation on another Member's rating.
+   * is any operation on another Member's rating. Not delete-wins, its id being name-based ({@link
+   * Outcome#upsertRestores}).
    */
   @Override
   public Outcome apply(Operation operation) {
-    Optional<AreaRating> existing = ratings.findById(operation.id());
-    if (existing.isPresent() && !existing.get().owner().visibleTo(operation.memberId())) {
-      throw Owner.notFound("areaRatingId", operation.id());
-    }
-    return switch (operation.type()) {
-      case UPSERT ->
-          existing.map(rating -> change(operation, rating)).orElseGet(() -> create(operation));
-      case DELETE ->
-          existing.filter(rating -> !rating.deleted()).map(this::delete).orElse(Outcome.IGNORED);
-    };
+    Optional<AreaRating> existing =
+        OwnedRow.ofPusher(ratings.findById(operation.id()), operation, "areaRatingId");
+    return Outcome.upsertRestores(operation, existing, this::upsert, this::delete);
+  }
+
+  private Outcome upsert(Operation operation, Optional<AreaRating> existing) {
+    return existing.map(rating -> change(operation, rating)).orElseGet(() -> create(operation));
   }
 
   private Outcome create(Operation operation) {
@@ -73,7 +65,7 @@ class AreaRatingService implements SyncableTable {
     UUID lifeAreaId = errors.requiredUuid("lifeAreaId", operation.text("lifeAreaId"));
     YearMonth month = errors.requiredParsed("month", operation.text("month"), YearMonth::parse);
     int value = requiredValue(operation, errors);
-    LifeArea area = liveAreas.visible(lifeAreaId, operation.memberId());
+    LifeArea area = areas.visible(lifeAreaId, operation.memberId());
     if (area.deleted()) {
       return Outcome.IGNORED;
     }
@@ -86,7 +78,7 @@ class AreaRatingService implements SyncableTable {
   private Outcome change(Operation operation, AreaRating rating) {
     int value = requiredValue(operation, new FieldErrors());
     // Deleted with its Life area: it stays deleted.
-    if (areas.findById(rating.lifeAreaId()).map(LifeArea::deleted).orElse(true)) {
+    if (areas.deleted(rating.lifeAreaId())) {
       return Outcome.IGNORED;
     }
     checkMonth(rating.month());
@@ -111,7 +103,7 @@ class AreaRatingService implements SyncableTable {
       errors.add("value", FieldErrors.REQUIRED);
     }
     errors.throwIfAny();
-    if (value != Math.rint(value) || value < 1 || value > 10) {
+    if (!WholeNumbers.isWhole(value) || value < 1 || value > 10) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "area_rating.value_out_of_range");
     }
     return value.intValue();
@@ -138,9 +130,7 @@ class AreaRatingService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(
-        ratings.findByVersionGreaterThan(version).stream()
-            .filter(rating -> rating.owner().visibleTo(memberId))
-            .toList(),
+        OwnedRow.visibleTo(ratings.findByVersionGreaterThan(version), memberId),
         (rating, fields) -> {
           fields.put("memberId", rating.owner().memberId());
           fields.put("lifeAreaId", rating.lifeAreaId());

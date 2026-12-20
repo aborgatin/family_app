@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.goals;
 
-import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -24,7 +23,7 @@ import org.springframework.lang.Nullable;
  */
 @Entity
 @Table(name = "habit")
-class Habit implements SyncedRecord {
+class Habit implements OwnedRow {
 
   /** The period a Habit's N times are counted in. */
   enum Period {
@@ -128,7 +127,8 @@ class Habit implements SyncedRecord {
     return id;
   }
 
-  Owner owner() {
+  @Override
+  public Owner owner() {
     return new Owner(memberId);
   }
 

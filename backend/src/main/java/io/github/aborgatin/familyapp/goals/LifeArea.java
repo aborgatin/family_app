@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.goals;
 
-import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -18,7 +17,7 @@ import org.springframework.lang.Nullable;
  */
 @Entity
 @Table(name = "life_area")
-class LifeArea implements SyncedRecord {
+class LifeArea implements OwnedRow {
 
   @Id private UUID id;
 
@@ -75,7 +74,8 @@ class LifeArea implements SyncedRecord {
     return id;
   }
 
-  Owner owner() {
+  @Override
+  public Owner owner() {
     return new Owner(memberId);
   }
 

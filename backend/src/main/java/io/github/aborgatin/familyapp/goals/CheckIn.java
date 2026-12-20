@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.goals;
 
-import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -18,7 +17,7 @@ import org.hibernate.generator.EventType;
  */
 @Entity
 @Table(name = "check_in")
-class CheckIn implements SyncedRecord {
+class CheckIn implements OwnedRow {
 
   @Id private UUID id;
 
@@ -65,7 +64,8 @@ class CheckIn implements SyncedRecord {
     return id;
   }
 
-  Owner owner() {
+  @Override
+  public Owner owner() {
     return new Owner(memberId);
   }
 

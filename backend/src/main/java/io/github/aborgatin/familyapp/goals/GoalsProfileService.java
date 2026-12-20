@@ -71,10 +71,7 @@ class GoalsProfileService implements SyncableTable {
    */
   @Override
   public Outcome apply(Operation operation) {
-    Optional<GoalsProfile> existing = profiles.findById(operation.id());
-    if (existing.isPresent() && !existing.get().owner().visibleTo(operation.memberId())) {
-      throw Owner.notFound("goalsProfileId", operation.id());
-    }
+    OwnedRow.ofPusher(profiles.findById(operation.id()), operation, "goalsProfileId");
     return SyncableTable.super.apply(operation);
   }
 
@@ -82,9 +79,7 @@ class GoalsProfileService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(
-        profiles.findByVersionGreaterThan(version).stream()
-            .filter(profile -> profile.owner().visibleTo(memberId))
-            .toList(),
+        OwnedRow.visibleTo(profiles.findByVersionGreaterThan(version), memberId),
         (profile, fields) -> {
           fields.put("memberId", profile.owner().memberId());
           fields.put("enabled", profile.enabled());

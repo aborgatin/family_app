@@ -68,50 +68,69 @@ class HabitService implements SyncableTable {
    */
   @Override
   public Outcome apply(Operation operation) {
-    Optional<Habit> existing = habits.findById(operation.id());
-    if (existing.isPresent() && !existing.get().owner().visibleTo(operation.memberId())) {
-      throw Owner.notFound("habitId", operation.id());
-    }
+    Optional<Habit> existing =
+        OwnedRow.ofPusher(habits.findById(operation.id()), operation, "habitId");
     return Outcome.deleteWins(operation, existing, this::upsert, this::delete);
   }
 
   private Outcome upsert(Operation operation, Optional<Habit> existing) {
     FieldErrors errors = new FieldErrors();
-    Habit.Details kept = existing.map(Habit::details).orElse(null);
-    boolean isNew = kept == null;
-    String name = isNew || operation.has("name") ? operation.trimmedText("name") : kept.name();
-    if (name == null) {
-      errors.add("name", FieldErrors.REQUIRED);
-    }
+    CarriedOrKept<Habit.Details> carried =
+        new CarriedOrKept<>(operation, existing.map(Habit::details).orElse(null));
+    String name =
+        carried.field(
+            "name",
+            () -> {
+              String text = operation.trimmedText("name");
+              if (text == null) {
+                errors.add("name", FieldErrors.REQUIRED);
+              }
+              return text;
+            },
+            Habit.Details::name);
     UUID lifeAreaId =
-        isNew || operation.has("lifeAreaId")
-            ? errors.uuid("lifeAreaId", operation.text("lifeAreaId"))
-            : kept.lifeAreaId();
+        carried.field(
+            "lifeAreaId",
+            () -> errors.uuid("lifeAreaId", operation.text("lifeAreaId")),
+            Habit.Details::lifeAreaId);
     Habit.Period period =
-        isNew || operation.has("period")
-            ? errors.requiredChoice("period", operation.text("period"), Habit.Period.values())
-            : kept.period();
+        carried.field(
+            "period",
+            () -> errors.requiredChoice("period", operation.text("period"), Habit.Period.values()),
+            Habit.Details::period);
     Double times =
-        isNew || operation.has("timesPerPeriod")
-            ? operation.number("timesPerPeriod")
-            : Double.valueOf(kept.timesPerPeriod());
-    if (times == null) {
-      errors.add("timesPerPeriod", FieldErrors.REQUIRED);
-    }
+        carried.field(
+            "timesPerPeriod",
+            () -> {
+              Double number = operation.number("timesPerPeriod");
+              if (number == null) {
+                errors.add("timesPerPeriod", FieldErrors.REQUIRED);
+              }
+              return number;
+            },
+            details -> Double.valueOf(details.timesPerPeriod()));
     Boolean stopped =
-        operation.has("stopped")
-            ? errors.requiredBoolean("stopped", operation.fields().get("stopped"))
-            : Boolean.valueOf(!isNew && kept.stopped());
+        carried.field(
+            "stopped",
+            () ->
+                operation.has("stopped")
+                    ? errors.requiredBoolean("stopped", operation.fields().get("stopped"))
+                    : Boolean.FALSE,
+            Habit.Details::stopped);
     List<Habit.StoppedPeriod> stoppedPeriods =
-        operation.has(STOPPED_PERIODS)
-            ? stoppedPeriods(operation.fields().get(STOPPED_PERIODS), errors)
-            : isNew ? List.of() : kept.stoppedPeriods();
+        carried.field(
+            STOPPED_PERIODS,
+            () ->
+                operation.has(STOPPED_PERIODS)
+                    ? stoppedPeriods(operation.fields().get(STOPPED_PERIODS), errors)
+                    : List.of(),
+            Habit.Details::stoppedPeriods);
     LocalDate createdOn =
-        isNew
+        existing.isEmpty()
             ? errors.requiredParsed("createdOn", operation.text("createdOn"), LocalDate::parse)
             : null;
     errors.throwIfAny();
-    if (times != Math.rint(times) || times < 1 || times > period.mostTimes) {
+    if (!WholeNumbers.isWhole(times) || times < 1 || times > period.mostTimes) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "habit.target_out_of_range");
     }
     Habit.Details details =
@@ -198,9 +217,7 @@ class HabitService implements SyncableTable {
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
     return SyncRow.changes(
-        habits.findByVersionGreaterThan(version).stream()
-            .filter(habit -> habit.owner().visibleTo(memberId))
-            .toList(),
+        OwnedRow.visibleTo(habits.findByVersionGreaterThan(version), memberId),
         (habit, fields) -> {
           Habit.Details details = habit.details();
           fields.put("memberId", habit.owner().memberId());

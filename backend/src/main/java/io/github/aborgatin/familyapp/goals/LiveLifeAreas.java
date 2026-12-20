@@ -7,23 +7,14 @@ import org.springframework.stereotype.Component;
 /**
  * The Life area a write of this module points at, looked up for its Member: the rule shared by Area
  * ratings, Goals and Habits that another Member's Life area, or one that never existed, is {@code
- * goals.not_found}.
+ * goals.not_found} ({@link #visible}), and that a rating deleted with its Life area stays deleted
+ * ({@link #deleted}).
  */
 @Component
-class LiveLifeAreas {
-
-  private final LifeAreaRepository areas;
+class LiveLifeAreas extends ParentRows<LifeArea> {
 
   LiveLifeAreas(LifeAreaRepository areas) {
-    this.areas = areas;
-  }
-
-  /** The Member's Life area, deleted or not; another Member's, or none, is {@code not_found}. */
-  LifeArea visible(UUID lifeAreaId, UUID memberId) {
-    return areas
-        .findById(lifeAreaId)
-        .filter(found -> found.owner().visibleTo(memberId))
-        .orElseThrow(() -> Owner.notFound("lifeAreaId", lifeAreaId));
+    super(areas::findById, "lifeAreaId");
   }
 
   /**
