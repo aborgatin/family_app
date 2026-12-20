@@ -48,11 +48,7 @@ export function GoalsRow() {
           });
   return (
     <GroupedSection label={t('goals.title')}>
-      <ListRow
-        title={t('goals.title')}
-        to={GOALS_PATH}
-        subtitle={subtitle}
-      />
+      <ListRow title={t('goals.title')} to={GOALS_PATH} subtitle={subtitle} />
     </GroupedSection>
   );
 }

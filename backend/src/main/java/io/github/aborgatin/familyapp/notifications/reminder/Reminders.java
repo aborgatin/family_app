@@ -103,32 +103,25 @@ public class Reminders {
   }
 
   /**
-   * The month Reminders whose moment, the 1st at the morning time in the installation's time zone,
-   * is after {@code after} and at or before {@code now}: one per Member to remind to rate the month
-   * just ended.
+   * The month Reminders, when their moment, the 1st of {@code now}'s month at the morning time in
+   * the installation's time zone, is after {@code after} and at or before {@code now}: one per
+   * Member to remind to rate the month just ended. The window spans at most {@link #CATCH_UP}, so
+   * an earlier month's 1st is never in it.
    */
   private List<PushMessage> monthReminders(Instant after, Instant now) {
     ZoneId zone = ZoneId.systemDefault();
-    List<PushMessage> messages = new ArrayList<>();
-    YearMonth month = YearMonth.from(after.atZone(zone));
-    for (Instant moment = firstMorning(month, zone);
-        !moment.isAfter(now);
-        month = month.plusMonths(1), moment = firstMorning(month, zone)) {
-      if (moment.isAfter(after)) {
-        YearMonth ended = month.minusMonths(1);
-        String payload =
-            payloads.write(
-                new MonthReminderPayload(ended.toString(), PushPayloads.reviewUrl(ended)));
-        for (UUID recipient : unratedMonths.membersToRemind(ended)) {
-          messages.add(PushMessage.reminder(recipient, payload));
-        }
-      }
+    YearMonth month = YearMonth.from(now.atZone(zone));
+    Instant moment =
+        month.atDay(1).atTime(properties.reminderMorningTime()).atZone(zone).toInstant();
+    if (!moment.isAfter(after) || moment.isAfter(now)) {
+      return List.of();
     }
-    return messages;
-  }
-
-  private Instant firstMorning(YearMonth month, ZoneId zone) {
-    return month.atDay(1).atTime(properties.reminderMorningTime()).atZone(zone).toInstant();
+    YearMonth ended = month.minusMonths(1);
+    String payload =
+        payloads.write(new MonthReminderPayload(ended.toString(), PushPayloads.reviewUrl(ended)));
+    return unratedMonths.membersToRemind(ended).stream()
+        .map(recipient -> PushMessage.reminder(recipient, payload))
+        .toList();
   }
 
   /** The Assignee alone, otherwise everyone who sees the List. */

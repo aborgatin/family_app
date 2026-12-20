@@ -88,11 +88,7 @@ export interface MonthReminderPayload {
 }
 
 export type PushPayload =
-  | NotificationPayload
-  | ReminderPayload
-  | AnnouncementPayload
-  | DosePayload
-  | MonthReminderPayload;
+  NotificationPayload | ReminderPayload | AnnouncementPayload | DosePayload | MonthReminderPayload;
 
 /** The payload in the push data (JSON text), or `undefined` when it isn't one this worker reads. */
 export function parsePushPayload(data: string | undefined): PushPayload | undefined {
@@ -160,7 +156,7 @@ function isMonthReminder(value: unknown): value is MonthReminderPayload {
     value.type === 'monthReminder' &&
     isString(value.url) &&
     isString(value.month) &&
-    isMonth(value.month as string)
+    isMonth(value.month)
   );
 }
 
