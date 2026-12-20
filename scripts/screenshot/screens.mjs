@@ -3383,7 +3383,8 @@ export default {
       isolate: true,
       steps: [{ waitFor: "text=Идей пока нет" }, borisIdea, ...twoIdeas],
     },
-    // «+»: the «Новая идея» sheet, «Коротко» and «Подробнее» filled in (#191).
+    // «+»: the «Новая идея» sheet, «Коротко» and «Подробнее» filled in (#191); with no Assistant
+    // connected, «Подключить ассистента» under the footer (#197).
     {
       name: "ideas-new",
       group: "Ideas",
@@ -3394,6 +3395,50 @@ export default {
         { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: "Тёмная тема по расписанию" },
         { fill: 'role=dialog >> role=textbox[name="Подробнее"]', value: "Вечером экран слепит." },
         { wait: 300 },
+      ],
+    },
+    // «Новая идея» to Анна with Claude connected: «Или голосом в Claude: …» (#197). Without a
+    // connection (ideas-new) the footer offers «Подключить ассистента».
+    {
+      name: "ideas-new-assistant",
+      group: "Ideas",
+      path: "/ideas",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25 }),
+        { click: SUGGEST },
+        { waitFor: "role=dialog >> text=/Или голосом в Claude/" },
+        { wait: 300 },
+      ],
+    },
+    // Борис's Idea suggested through Claude, being built, with its issue link «Issue #123» under
+    // the status, and a comment of his through Claude (#197).
+    {
+      name: "idea-via-claude",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        borisIdea,
+        async (page, { sql }) => {
+          await sql(`UPDATE idea SET via = 'Claude', status = 'in_progress',
+              issue_url = 'https://github.com/example/family/issues/123'
+            WHERE title = 'Тёмная тема по расписанию';
+            INSERT INTO idea_comment
+              (id, idea_id, author_id, text, asks_author, declines, created_at, via)
+            SELECT gen_random_uuid(), idea.id, member.id,
+              'Спека готова, делаем с понедельника.', FALSE, FALSE, now() - interval '20 minutes',
+              'Claude'
+            FROM idea, member WHERE idea.title = 'Тёмная тема по расписанию'
+              AND member.email = 'boris@example.com';`);
+          await page.reload();
+          await page.waitForSelector("role=main");
+        },
+        { click: "text=В работе · 1" },
+        ...openIdea("Тёмная тема по расписанию"),
+        { waitFor: 'role=link[name="Issue #123"]' },
       ],
     },
     // The author's own Idea while «Новая»: «Коротко» and «Подробнее» to fix, «Удалить идею» (#191).

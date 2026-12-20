@@ -228,14 +228,22 @@ export function GroupedSection({
                   </Button>
                 </>
               )}
-              {line.link !== undefined && (
-                <>
-                  {line.text !== '' && ' '}
-                  <Link size="small" to={line.link.to}>
-                    {line.link.label}
-                  </Link>
-                </>
-              )}
+              {line.link !== undefined &&
+                (line.text === '' ? (
+                  // Alone on its line: its text, not its padding, lines up with the lines above.
+                  <span className="-ml-1">
+                    <Link size="small" to={line.link.to}>
+                      {line.link.label}
+                    </Link>
+                  </span>
+                ) : (
+                  <>
+                    {' '}
+                    <Link size="small" to={line.link.to}>
+                      {line.link.label}
+                    </Link>
+                  </>
+                ))}
             </p>
           ))}
         </div>
