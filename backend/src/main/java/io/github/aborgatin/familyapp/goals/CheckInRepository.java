@@ -20,6 +20,9 @@ interface CheckInRepository extends Repository<CheckIn, UUID> {
   /** Whether the Habit has a live Check-in on the day. */
   boolean existsByHabitIdAndDayAndDeletedFalse(UUID habitId, LocalDate day);
 
+  /** The Member's live Check-ins, of every Habit. */
+  List<CheckIn> findByMemberIdAndDeletedFalse(UUID memberId);
+
   /** Every Check-in written after this Version, deleted ones included (for the pull). */
   List<CheckIn> findByVersionGreaterThan(long version);
 }

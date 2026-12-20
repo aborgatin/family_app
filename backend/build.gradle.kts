@@ -84,7 +84,13 @@ tasks.withType<JavaCompile>().configureEach {
   options.errorprone.disableWarningsInGeneratedCode = true
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+tasks.withType<Test>().configureEach {
+  useJUnitPlatform()
+  // The suite caches a Spring context per test configuration, and DocumentUploadOverHttpTest sends
+  // a
+  // 20 MB file through one: Gradle's default 512 MB ran out of heap there once #176's tests joined.
+  maxHeapSize = "1g"
+}
 
 // The Child color palette and the Avatar set are defined once, in the web app's shared folder (spec
 // #5: "shared by API validation and the web picker"; ticket #124); the backend reads the same files
@@ -93,6 +99,10 @@ tasks.processResources {
   from("../web/src/shared/palette/childColors.json") { into("palette") }
   from("../web/src/shared/palette/childAvatars.json") { into("palette") }
 }
+
+// Progress, the Year marker and the Streak are computed on both sides (spec #167 "Java ports"):
+// the server's ports run the web's case files, kept next to the web rules.
+tasks.processTestResources { from("../web/src/features/goals/cases") { into("goals/cases") } }
 
 spotless {
   java {

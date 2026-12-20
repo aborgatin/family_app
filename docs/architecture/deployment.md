@@ -50,7 +50,7 @@ every job runs. On a pull request a **changes** job (`dorny/paths-filter`) decid
 
 | Job                    | Runs on a pull request when changed                                                                                                                                              |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend`              | `backend/**`, `web/src/shared/palette/**` (the backend build copies the Child color palette), or `ci.yml`                                                                        |
+| `backend`              | `backend/**`, `web/src/shared/palette/**` (the backend build copies the Child color palette), `web/src/features/goals/cases/**` (the Java ports of the Goals rules run them), or `ci.yml`                                                                        |
 | `web`                  | `web/**`, `backend/src/main/resources/announcements.json` (the catalog route test reads it), or `ci.yml`                                                                         |
 | `image`, `image-arm64` | `backend/**`, `web/**`, `Dockerfile`, `.dockerignore`, `deploy/**`, `scripts/image-smoke-test.sh`, `scripts/deploy-stack-test.sh`, `scripts/backup-restore-test.sh`, or `ci.yml` |
 

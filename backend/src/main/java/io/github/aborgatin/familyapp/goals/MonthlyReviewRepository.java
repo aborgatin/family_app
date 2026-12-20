@@ -17,6 +17,9 @@ interface MonthlyReviewRepository extends Repository<MonthlyReview, UUID> {
   /** Whether the Member has a live review of the month. */
   boolean existsByMemberIdAndMonthAndDeletedFalse(UUID memberId, YearMonth month);
 
+  /** The Member's live review of the month. */
+  Optional<MonthlyReview> findByMemberIdAndMonthAndDeletedFalse(UUID memberId, YearMonth month);
+
   /** Every review written after this Version, deleted ones included (for the pull). */
   List<MonthlyReview> findByVersionGreaterThan(long version);
 }

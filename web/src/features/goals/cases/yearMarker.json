@@ -1,0 +1,47 @@
+{
+  "_about": "The Year marker (GLOSSARY \"Year marker\"; goalRules.ts yearMarker), in percent, run by the web's goalRules.test.ts and the server's goals.YearMarkerCasesTest; compared to 1e-9.",
+  "yearMarker": [
+    {
+      "name": "is the day of the year over the days in it: January 1st",
+      "year": 2026,
+      "today": "2026-01-01",
+      "percent": 0.273972602739726
+    },
+    {
+      "name": "is the day of the year over the days in it: July 2nd",
+      "year": 2026,
+      "today": "2026-07-02",
+      "percent": 50.136986301369866
+    },
+    {
+      "name": "is 100 % on December 31st",
+      "year": 2026,
+      "today": "2026-12-31",
+      "percent": 100
+    },
+    {
+      "name": "counts the 366 days of a leap year",
+      "year": 2028,
+      "today": "2028-12-30",
+      "percent": 99.72677595628416
+    },
+    {
+      "name": "is 100 % for last year",
+      "year": 2025,
+      "today": "2026-01-01",
+      "percent": 100
+    },
+    {
+      "name": "is 100 % for an older year",
+      "year": 2020,
+      "today": "2026-06-01",
+      "percent": 100
+    },
+    {
+      "name": "is 0 % for next year",
+      "year": 2027,
+      "today": "2026-12-31",
+      "percent": 0
+    }
+  ]
+}

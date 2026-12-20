@@ -1272,7 +1272,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   clears it locally until the server's copy arrives. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and
   rejects one that is no number as a `value.invalid` field error. Each other write sends only its
   field. Rules (`goalRules.ts`,
-  unit-tested): `hubYear(today, years)` (in December next year if it has Goals, else this year),
+  unit-tested; the Year marker and the progress rules over the case files `goals/cases/*.json`,
+  which the server's Java ports run too, backend.md "`goals`"): `hubYear(today, years)` (in December next year if it has Goals, else this year),
   `newGoalYears(today)` (this year, and next year from 1 November by the device's date), `hubYears(today, years)`, `takesNewGoals(year, today)` (one of `newGoalYears`), `newGoalYear(shown, today)` and `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
   past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
   counts down too), `stepsProgress` (By tasks, #158: Done items / all items of the Goal list,
@@ -1345,7 +1346,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 - **Check-ins** `useCheckIns()` → `{load, daysByHabit, checkIn}` over `check_in`:
   `checkIn(habit, day, checked)` upserts `{habitId, day}` with the id every device gives it
   (`checkInId(habitId, day)`, the UUID v5 of the day in the Habit's id; sync.md "Client UUIDs"),
-  or deletes it; checking in again restores the same row. Rules (`habitRules.ts`, unit-tested):
+  or deletes it; checking in again restores the same row. Rules (`habitRules.ts`, unit-tested; the Streak and
+  `checkInsThisPeriod` over `goals/cases/streak.json`, shared with the server):
   `streak(habit, days, today)` (consecutive periods done N times, newest first; the current
   period counts once done and is otherwise skipped; a period stopped on any day counts neither
   way; from the period of the earliest Check-in or the creation, whichever is earlier; weeks from

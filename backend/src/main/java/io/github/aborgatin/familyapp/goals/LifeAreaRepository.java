@@ -13,6 +13,9 @@ interface LifeAreaRepository extends Repository<LifeArea, UUID> {
   /** Including soft-deleted ones. */
   Optional<LifeArea> findById(UUID id);
 
+  /** The Member's live Life areas. */
+  List<LifeArea> findByMemberIdAndDeletedFalse(UUID memberId);
+
   /** Every Life area written after this Version, deleted ones included (for the pull). */
   List<LifeArea> findByVersionGreaterThan(long version);
 }

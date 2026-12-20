@@ -2,6 +2,8 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,6 +74,19 @@ final class ToolArguments {
       return number.intValue();
     }
     throw failed(name, FieldErrors.VALUE_INVALID);
+  }
+
+  /** A month as {@code YYYY-MM}; empty when the argument is left out. */
+  Optional<YearMonth> month(String name) {
+    String text = text(name);
+    if (text == null) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(YearMonth.parse(text.trim()));
+    } catch (DateTimeParseException e) {
+      throw failed(name, FieldErrors.VALUE_INVALID);
+    }
   }
 
   @Nullable
