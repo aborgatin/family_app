@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.mcp.oauth.AssistantsIssuer;
+import java.time.YearMonth;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +24,15 @@ class AppUrls {
 
   String list(UUID listId) {
     return origin + "/lists/" + listId;
+  }
+
+  String goal(UUID goalId) {
+    return origin + "/goals/" + goalId;
+  }
+
+  /** The Monthly review of the month ({@code YYYY-MM}). */
+  String review(YearMonth month) {
+    return origin + "/goals/reviews/" + month;
   }
 
   String item(UUID listId, UUID itemId) {

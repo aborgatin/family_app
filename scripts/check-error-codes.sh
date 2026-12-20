@@ -33,6 +33,7 @@ keys.p256dh          not a code: a field name in validation.failed (the browser'
 keys.auth            not a code: a field name in validation.failed (the browser's subscription keys)
 medical.scope_required  an MCP tool result for an Assistant, never an answer the web app gets
 mcp.rate_limited     an MCP tool result for an Assistant (its message is in mcp.server.ToolErrors)
+goals.disabled       an MCP tool result for an Assistant (its message is in mcp.server.ToolErrors)
 "
 
 # Codes only the client produces (no server literal). Same format.

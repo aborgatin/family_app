@@ -21,7 +21,9 @@ final class ToolScopes {
           "list_lists", Scopes.FAMILY,
           "get_list", Scopes.FAMILY,
           "get_upcoming", Scopes.FAMILY,
-          "search_items", Scopes.FAMILY);
+          "search_items", Scopes.FAMILY,
+          "get_goals_overview", Scopes.FAMILY,
+          "get_month_review", Scopes.FAMILY);
 
   private ToolScopes() {}
 
