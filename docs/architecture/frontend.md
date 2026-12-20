@@ -1409,9 +1409,11 @@ a Vite native-config-loader warning).
   - `type: 'monthReminder'` (spec #151, ticket #163; title «Итоги месяца», `goals.review.open`):
     `month` (`YYYY-MM`, the month just ended), `url` (its review, `/goals/reviews/YYYY-MM`). The
     body is `push.monthReminder`, «Пора оценить ноябрь», the month by `monthName` (a month's
-    accusative is its nominative). A `month` not written `YYYY-MM` gives «Семья». A worker from
-    before #163 shows «Семья» opening `/` for it, so the release ships before the 1st that first
-    sends one.
+    accusative is its nominative). A `month` not written `YYYY-MM` gives «Семья». The spec had the
+    server send the text as `{title, body, url}`, needing no new kind; the worker writes it instead
+    (CODING_STANDARDS I1: no Russian in the backend). A worker from before #163 shows «Семья»
+    opening `/` for it, so the release is not installed on a 1st (deployment.md "Adding an
+    Announcement to a release").
 - **Push texts** come from the `push.*` keys of `ru.json` through the worker's own i18next
   instance (the app's `@/shared/i18n` also loads react-i18next). Added Items are named in
   quotes when `itemNames` holds them all (1–3); more are counted with the names sent

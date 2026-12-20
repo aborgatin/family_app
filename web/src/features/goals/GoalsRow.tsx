@@ -32,23 +32,22 @@ export function GoalsRow() {
   const checkpoint = useNextCheckpoint(active);
   const ratings = useAreaRatings().load;
   if (enabled !== true) return null;
-  const toRate =
-    ratings.status === 'ready'
-      ? monthToRate(new Date(), new Set(ratings.value.map((rating) => rating.month)))
-      : undefined;
-  const subtitle =
-    ratings.status !== 'ready'
-      ? undefined
-      : toRate !== undefined
-        ? t('goals.home.rate', { month: monthName(toRate) })
-        : checkpoint &&
-          t('goals.home.checkpoint', {
-            text: checkpoint.text,
-            day: shortDay(localDay(checkpoint.dueDate), new Date()),
-          });
+
+  function subtitle(): string | undefined {
+    if (ratings.status !== 'ready') return undefined;
+    const today = new Date();
+    const toRate = monthToRate(today, new Set(ratings.value.map((rating) => rating.month)));
+    if (toRate !== undefined) return t('goals.home.rate', { month: monthName(toRate) });
+    if (checkpoint === undefined) return undefined;
+    return t('goals.home.checkpoint', {
+      text: checkpoint.text,
+      day: shortDay(localDay(checkpoint.dueDate), today),
+    });
+  }
+
   return (
     <GroupedSection label={t('goals.title')}>
-      <ListRow title={t('goals.title')} to={GOALS_PATH} subtitle={subtitle} />
+      <ListRow title={t('goals.title')} to={GOALS_PATH} subtitle={subtitle()} />
     </GroupedSection>
   );
 }

@@ -118,7 +118,8 @@ public class Reminders {
     }
     YearMonth ended = month.minusMonths(1);
     String payload =
-        payloads.write(new MonthReminderPayload(ended.toString(), PushPayloads.reviewUrl(ended)));
+        payloads.write(
+            new MonthReminderPayload(ended.toString(), PushPayloads.monthlyReviewUrl(ended)));
     return unratedMonths.membersToRemind(ended).stream()
         .map(recipient -> PushMessage.reminder(recipient, payload))
         .toList();

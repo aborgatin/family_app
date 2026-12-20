@@ -40,7 +40,7 @@ public class PushPayloads {
   }
 
   /** A month's Monthly review: {@code /goals/reviews/YYYY-MM}. */
-  public static String reviewUrl(YearMonth month) {
+  public static String monthlyReviewUrl(YearMonth month) {
     return "/goals/reviews/" + month;
   }
 

@@ -628,8 +628,12 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   for the month just ended, which `goals.UnratedMonthsOfGoals` answers with the Members whose Goals
   switch is on and who have no live Area rating for it; `Pushes.sendTo` leaves out those whose
   Notifications switch is off. The payload is the `monthReminder` of the contract: `month`
-  (`YYYY-MM`) and `url` `/goals/reviews/YYYY-MM` (`PushPayloads.reviewUrl`); the worker writes
-  «Итоги месяца» / «Пора оценить ноябрь». Sent as a Reminder (`PushMessage.reminder`: high
+  (`YYYY-MM`) and `url` `/goals/reviews/YYYY-MM` (`PushPayloads.monthlyReviewUrl`); the worker writes
+  «Итоги месяца» / «Пора оценить ноябрь». This departs from the spec, which had the server send
+  `{title, body, url}` with the Russian text and no new push kind: CODING_STANDARDS I1 keeps
+  natural-language text out of the backend, so the month travels as a code like every other
+  Reminder, and its worker ships in the same release (deployment.md "Adding an Announcement to a
+  release", the exception to "Empty catalog first"). Sent as a Reminder (`PushMessage.reminder`: high
   urgency, a day's TTL). Tested by `notifications.MonthReminderTest`.
 - **The dose Notification** (spec #128 "Notification", ticket #136;
   `notifications.dose.DoseNotifications`): `medical` publishes `MedicineDoseLogged(childId,

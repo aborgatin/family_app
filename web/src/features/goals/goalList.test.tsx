@@ -270,7 +270,7 @@ describe('The Home row in the first week of a month (ticket #163)', () => {
     return screen.findByRole('link', { name: /^Цели и сферы/ });
   }
 
-  it('asks to rate last month while it has no rating, over the nearest step, notifications off as they are here', async () => {
+  it('asks to rate last month while it has no rating, over the nearest step, even with the Notifications switch off', async () => {
     renderApp('/');
 
     expect(await within(await homeRow()).findByText('Оцените ноябрь')).toBeInTheDocument();
