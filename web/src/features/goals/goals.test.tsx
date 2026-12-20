@@ -420,7 +420,11 @@ describe('The Goal page', () => {
         { status: 'ACHIEVED' },
       ]);
     });
-    expect(screen.getByRole('combobox', { name: 'Статус' })).toHaveDisplayValue('Достигнута');
+    // The page shows the local store's copy, which may re-render after the push went out.
+    const status = screen.getByRole('combobox', { name: 'Статус' });
+    await waitFor(() => {
+      expect(status).toHaveDisplayValue('Достигнута');
+    });
     expect(screen.queryByRole('button', { name: 'Отметить достигнутой' })).not.toBeInTheDocument();
   });
 
@@ -467,10 +471,10 @@ describe('The Goal page', () => {
         { status: 'PAUSED' },
       ]);
     });
-    expect(screen.getByRole('progressbar', { name: 'Вес' })).toHaveAttribute(
-      'aria-valuetext',
-      '60 %, прошло 100 % года',
-    );
+    const bar = screen.getByRole('progressbar', { name: 'Вес' });
+    await waitFor(() => {
+      expect(bar).toHaveAttribute('aria-valuetext', '60 %, прошло 100 % года');
+    });
   });
 
   it('deletes it after «Удалить «Бег»?» and goes back to the hub', async () => {
