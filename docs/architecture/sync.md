@@ -144,7 +144,7 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   soft-deletes, in the same operation, its Child lists with their Items (as a List delete does),
   whoever owns them and whichever Member deletes the Child: the pull sends their tombstones.
 - **Goal lists** (`list` with a `goalId`, ticket #158; spec #151): a Goal's steps. The app
-  creates one with every Goal, right after the Goal in the Outbox. A List upsert may carry
+  creates one with every Goal, right after the Goal in the same Outbox batch. A List upsert may carry
   `goalId` on create only; the pull sends `goalId` for every List, `null` for an ordinary one,
   and it never changes (`list.goal_immutable`). A Goal list is a Todo list
   (`list.goal_todo_only`), Private on create and later (`list.goal_private_only`), owned by the

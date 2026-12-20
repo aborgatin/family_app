@@ -12,4 +12,4 @@ export {
 } from './listPaths';
 export { ListSettingsPage } from './ListSettingsPage';
 export { GoalListSection } from './GoalListSection';
-export { createGoalList, useGoalSteps, type GoalHome, type GoalSteps } from './useGoalLists';
+export { goalListWrite, useGoalSteps, type GoalHome, type GoalSteps } from './useGoalLists';

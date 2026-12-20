@@ -63,7 +63,7 @@ web/src/
     home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
     lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
                         ListSettingsPage, useListHome (back to Home, or to the Child page),
-                        GoalListSection and useGoalLists (Goal lists: createGoalList,
+                        GoalListSection and useGoalLists (Goal lists: goalListWrite,
                         useGoalSteps, the GoalHome type the app fills from goals),
                         CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
                         DoneEarlierPage («Выполненные ранее» of a Todo list),
@@ -327,8 +327,9 @@ code that touches IndexedDB or the sync API:
     transaction; nothing differs, nothing written), so a screen passes just the changed field and
     a change the other Member made meanwhile stays; `local` fields go only into the local row and the Outbox entry, never to the server,
     until the server's copy replaces them (an Item's `doneHereAt`); `upsertRows(writes)`: several
-    upserts in one transaction, so their Outbox operations go together and in order (a new Illness,
-    then its first event); `deleteRow(table, id)`. Both write the row and the Outbox in one transaction and resolve at
+    upserts (each a `RowWrite`, with its own `local` fields) in one transaction, so their Outbox
+    operations go together and in order (a new Illness, then its first event; a new Goal, then its
+    Goal list); `deleteRow(table, id)`. Both write the row and the Outbox in one transaction and resolve at
     once, online or not;
   - `useSaveRejection()` → `{message, dismiss}`: the message about the last operation the server
     rejected (`saveRejection.ts`, I3: `list.not_found`, `list.owner_only`, `list.kind_immutable`,
@@ -1174,9 +1175,11 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   remove}` over `goal` (#157), by `createdAt` then id. `create(id, newGoal)` writes `year`,
   `name`, `why` and `lifeAreaId` when given, `status` ACTIVE, `progressKind`, and for a NUMBER
   Goal `start`, `target`, `current` = `start` and `unit` when given, with a local `createdAt`
-  until the server's arrives, then its Goal list (`createGoalList(goalId)` from `features/lists`:
-  `name` «Задачи», never shown, `kind` TODO, `visibility` PRIVATE, `goalId`), after the Goal in the
-  Outbox; `setStatus` keeps a local `achievedOn` (today, on becoming
+  until the server's arrives, then its Goal list (`goalListWrite(goalId)` from `features/lists`:
+  `name` «Задачи», never shown, `kind` TODO, `visibility` PRIVATE, `goalId`), after the Goal in
+  one Outbox batch (`upsertRows`), so neither is written without the other and they go in one
+  push; the server can then only reject the Goal list along with its Goal (`list.goal_not_found`
+  after the Goal's own rejection), never on its own; `setStatus` keeps a local `achievedOn` (today, on becoming
   ACHIEVED) the same way. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and
   rejects one that is no number as a `value.invalid` field error. Each other write sends only its
   field. Rules (`goalRules.ts`,

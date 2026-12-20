@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
-import { createGoalList } from '@/features/lists';
+import { goalListWrite } from '@/features/lists';
 import { ApiError } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
-import { byId, upsertRow, useSyncedRows } from '@/shared/sync';
+import { byId, upsertRow, upsertRows, useSyncedRows } from '@/shared/sync';
 import { parseDecimal, type GoalNumbers } from './goalRules';
 
 /** The Goal status (GLOSSARY), in the order the hub lists them. */
@@ -78,16 +78,16 @@ export function useGoals() {
   const { load, save, remove: removeRow } = useSyncedRows<Goal>('goal', inOrder);
 
   /**
-   * Creates it ACTIVE, then its Goal list (every Goal has one); texts trimmed, a blank «Зачем» or
-   * unit is none.
+   * Creates it ACTIVE, then its Goal list (every Goal has one), both in one Outbox batch; texts
+   * trimmed, a blank «Зачем» or unit is none.
    */
   const create = useCallback(async (id: string, goal: NewGoal) => {
     const why = goal.why.trim();
     const unit = goal.numbers?.unit.trim() ?? '';
-    await upsertRow(
-      'goal',
+    const goalWrite = {
+      table: 'goal' as const,
       id,
-      {
+      fields: {
         year: goal.year,
         name: goal.name.trim(),
         ...(why !== '' && { why }),
@@ -101,9 +101,9 @@ export function useGoals() {
           ...(unit !== '' && { unit }),
         }),
       },
-      { createdAt: new Date().toISOString() },
-    );
-    await createGoalList(id);
+      local: { createdAt: new Date().toISOString() },
+    };
+    await upsertRows([goalWrite, goalListWrite(id)]);
   }, []);
 
   /** Renames it, trimmed; resolves with the name as saved. */

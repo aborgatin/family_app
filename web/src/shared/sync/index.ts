@@ -12,6 +12,7 @@ export {
   upsertRows,
   deleteRow,
   type LocalLoad,
+  type RowWrite,
 } from './rows';
 export { nameBasedId } from './nameBasedId';
 export { useSaveRejection } from './saveRejection';

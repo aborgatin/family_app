@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { upsertRow, useRows } from '@/shared/sync';
+import { useRows, type RowWrite } from '@/shared/sync';
 import type { PageBack } from '@/shared/ui';
 import type { Item, List } from './listTypes';
 import { newListId, useLists } from './useLists';
@@ -14,16 +14,16 @@ import { newListId, useLists } from './useLists';
 const GOAL_LIST_NAME = 'Задачи';
 
 /**
- * Creates the Goal's Goal list, after the Goal in the Outbox so the server knows the Goal by then;
- * resolves at once, offline too.
+ * The write that creates the Goal's Goal list, for the batch that creates the Goal (`upsertRows`):
+ * after the Goal, so the server knows the Goal by then, and in the same transaction, so neither is
+ * left without the other in the Outbox.
  */
-export async function createGoalList(goalId: string): Promise<void> {
-  await upsertRow('list', newListId(), {
-    name: GOAL_LIST_NAME,
-    kind: 'TODO',
-    visibility: 'PRIVATE',
-    goalId,
-  });
+export function goalListWrite(goalId: string): RowWrite {
+  return {
+    table: 'list',
+    id: newListId(),
+    fields: { name: GOAL_LIST_NAME, kind: 'TODO', visibility: 'PRIVATE', goalId },
+  };
 }
 
 /** Whether the List holds a Goal's steps. */

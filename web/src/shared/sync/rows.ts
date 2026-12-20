@@ -121,23 +121,31 @@ function upsertOperation(
   return { table, id, op: 'upsert', fields: changed, ...(local !== undefined && { local }) };
 }
 
+/** One `upsertRow` of an `upsertRows` batch, its `local` fields as there. */
+export interface RowWrite {
+  table: SyncedTable;
+  id: string;
+  fields: Record<string, unknown>;
+  local?: Record<string, unknown>;
+}
+
 /**
  * Several `upsertRow`s in one transaction: their Outbox operations are written together, in this
- * order, or not at all, so the push sends them together (e.g. a new Illness, then its first event).
+ * order, or not at all, so the push sends them together (e.g. a new Illness, then its first event;
+ * a new Goal, then its Goal list).
  */
-export async function upsertRows(
-  writes: readonly { table: SyncedTable; id: string; fields: Record<string, unknown> }[],
-): Promise<void> {
+export async function upsertRows(writes: readonly RowWrite[]): Promise<void> {
   dismissSaveRejection();
   const tables = [...new Set(writes.map(({ table }) => table))].map((table) =>
     localStore.rows(table),
   );
   const written = await localStore.transaction('rw', [...tables, localStore.outbox], async () => {
     let any = false;
-    for (const { table, id, fields } of writes) {
+    for (const { table, id, fields, local } of writes) {
       any =
-        (await writeIn(table, id, (existing) => upsertOperation(table, id, fields, existing))) ||
-        any;
+        (await writeIn(table, id, (existing) =>
+          upsertOperation(table, id, fields, existing, local),
+        )) || any;
     }
     return any;
   });

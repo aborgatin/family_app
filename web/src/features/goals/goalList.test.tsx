@@ -92,8 +92,11 @@ describe('A new Goal', () => {
         fields: { name: 'Задачи', kind: 'TODO', visibility: 'PRIVATE', goalId: goal?.id },
       },
     ]);
-    const order = syncServer.pushes.flatMap((push) => push.operations.map(({ table }) => table));
-    expect(order.indexOf('goal')).toBeLessThan(order.indexOf('list'));
+    // One Outbox batch, so neither is ever left without the other: the same push, Goal first.
+    const push = syncServer.pushes.find(({ operations }) =>
+      operations.some(({ table }) => table === 'goal'),
+    );
+    expect(push?.operations.map(({ table }) => table)).toEqual(['goal', 'list']);
   });
 
   it('can be measured «По задачам»', async () => {
@@ -290,6 +293,26 @@ describe('Deleting a Goal', () => {
 
     const sheet = screen.getByRole('dialog', { name: 'Удалить «Марафон»?' });
     expect(within(sheet).queryByText(/Вместе с ней/)).not.toBeInTheDocument();
+  });
+
+  it('leaves no step for a device that first syncs after it', async () => {
+    syncServer.seed('goal', [marathon]);
+    syncServer.seed('list', [steps]);
+    const [race] = seedSteps(['Записаться на забег']);
+    if (race === undefined) throw new Error('no step');
+    // Deleted on another device before this one ever synced: a first sync drops tombstones, so
+    // only the server deleting the Goal list and its Items with the Goal keeps them off here.
+    syncServer.change('goal', marathon.id, 'deleted');
+    syncServer.seed('list', [listRow(2, 'Дела', 'TODO', { visibility: 'PRIVATE' })]);
+
+    const app = renderApp('/');
+    // The first sync is in once Home shows the List it brought.
+    expect(await screen.findByRole('link', { name: /Дела/ })).toBeInTheDocument();
+    await app.router.navigate(`/lists/${steps.id}/items/${race.id}`);
+
+    expect(
+      await screen.findByText('Такого списка нет: возможно, его удалили.'),
+    ).toBeInTheDocument();
   });
 
   it('takes its steps off this device before the server answers', async () => {
