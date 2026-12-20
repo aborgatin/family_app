@@ -734,7 +734,7 @@ Notifications (spec #189).
 - **Idea Notifications** (spec #189 "Notifications", ticket #196;
   `notifications.idea.IdeaNotifications`): `ideas` publishes three events inside the push
   operation. `IdeaProposed(ideaId, title, byMemberId, via)` when an Idea is created (not for an
-  edit); `IdeaCommented(ideaId, ideaTitle, authorId, participants, text, asksAuthor, declines,
+  edit); `IdeaCommented(ideaId, ideaTitle, ideaAuthorId, participants, text, asksAuthor, declines,
   byMemberId, via)` for each new comment, `participants` the author and every Member who has
   commented, the writer included, each once; `IdeaStatusChanged(ideaId, title, authorId, status,
   byMemberId, via)` when a push moves an Idea to another status (not the same one again, and never

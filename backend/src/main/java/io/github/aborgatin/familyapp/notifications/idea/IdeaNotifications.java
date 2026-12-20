@@ -58,6 +58,32 @@ class IdeaNotifications {
       @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String via,
       String url) {
 
+    /** Without a text or a status: a new Idea as it is; add one with the {@code with…} below. */
+    static IdeaPayload of(
+        Event event, MemberSummary actor, String ideaTitle, @Nullable String via, UUID ideaId) {
+      return new IdeaPayload(
+          event.toString(),
+          actor.displayName(),
+          actor.grammaticalGender(),
+          ideaTitle,
+          null,
+          null,
+          via,
+          PushPayloads.ideaUrl(ideaId));
+    }
+
+    /** The comment, question or reason. */
+    IdeaPayload withText(String text) {
+      return new IdeaPayload(
+          event, actorName, actorGrammaticalGender, ideaTitle, text, status, via, url);
+    }
+
+    /** The status moved to, by its wire name. */
+    IdeaPayload withStatus(String status) {
+      return new IdeaPayload(
+          event, actorName, actorGrammaticalGender, ideaTitle, text, status, via, url);
+    }
+
     @JsonProperty
     String type() {
       return "idea";
@@ -94,14 +120,9 @@ class IdeaNotifications {
       return;
     }
     String payload =
-        payload(
-            Event.NEW,
-            actor.get(),
-            proposed.title(),
-            null,
-            null,
-            proposed.via(),
-            proposed.ideaId());
+        payloads.write(
+            IdeaPayload.of(
+                Event.NEW, actor.get(), proposed.title(), proposed.via(), proposed.ideaId()));
     for (MemberSummary developer : members.developers()) {
       send(developer.id(), proposed.byMemberId(), payload);
     }
@@ -121,18 +142,14 @@ class IdeaNotifications {
         comment.declines() ? Event.DECLINE : comment.asksAuthor() ? Event.QUESTION : Event.COMMENT;
     String text = cut(comment.text());
     for (UUID participant : comment.participants()) {
-      Event event = participant.equals(comment.authorId()) ? toAuthor : Event.COMMENT;
+      Event event = participant.equals(comment.ideaAuthorId()) ? toAuthor : Event.COMMENT;
       send(
           participant,
           comment.byMemberId(),
-          payload(
-              event,
-              actor.get(),
-              comment.ideaTitle(),
-              text,
-              null,
-              comment.via(),
-              comment.ideaId()));
+          payloads.write(
+              IdeaPayload.of(
+                      event, actor.get(), comment.ideaTitle(), comment.via(), comment.ideaId())
+                  .withText(text)));
     }
   }
 
@@ -157,34 +174,10 @@ class IdeaNotifications {
     send(
         changed.authorId(),
         changed.byMemberId(),
-        payload(
-            Event.STATUS,
-            actor.get(),
-            changed.title(),
-            null,
-            changed.status(),
-            changed.via(),
-            changed.ideaId()));
-  }
-
-  private String payload(
-      Event event,
-      MemberSummary actor,
-      String ideaTitle,
-      @Nullable String text,
-      @Nullable String status,
-      @Nullable String via,
-      UUID ideaId) {
-    return payloads.write(
-        new IdeaPayload(
-            event.toString(),
-            actor.displayName(),
-            actor.grammaticalGender(),
-            ideaTitle,
-            text,
-            status,
-            via,
-            PushPayloads.ideaUrl(ideaId)));
+        payloads.write(
+            IdeaPayload.of(
+                    Event.STATUS, actor.get(), changed.title(), changed.via(), changed.ideaId())
+                .withStatus(changed.status())));
   }
 
   /** Hands one push to {@link #sender}; never to the Member who acted. */

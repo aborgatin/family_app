@@ -314,7 +314,7 @@ What the server sends to a Member's device through Web Push: a Notification, a R
 _Avoid_: Alert, notification (for the transport)
 
 **Notification** — «Уведомление»:
-A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back; or an Idea event, sent at once: a new Idea to each Member with the Developer switch on, a comment to everyone taking part in its Discussion, a Question to the author and a change of Idea status to its author. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
+A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back; or an Idea event, sent at once: a new Idea to each Member with the Developer switch on, a comment to everyone taking part in its Discussion, a Question to the author, a decline (with its reason, instead of a status push) and a change of Idea status to its author. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
 _Avoid_: Alert, push, message, reminder
 
 **Reminder** — «Напоминание»:

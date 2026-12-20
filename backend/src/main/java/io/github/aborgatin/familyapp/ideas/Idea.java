@@ -73,8 +73,8 @@ class Idea implements SyncedRecord {
   }
 
   /**
-   * Moves it to {@code status}; a move, not staying where it is, is its latest activity. Whether it
-   * moved.
+   * Moves it to {@code status}; a move, not staying where it is, is its latest activity. Returns
+   * whether it moved.
    */
   boolean move(IdeaStatus status, Instant now) {
     if (this.status == status) {
