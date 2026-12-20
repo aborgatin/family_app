@@ -185,17 +185,65 @@ class GoalsSyncTest {
   }
 
   @Test
-  void fromHabitIsNoProgressKindYet() throws Exception {
+  void aFromHabitGoalCountsOneOfItsMembersHabitsTowardsATarget() throws Exception {
+    UUID jogging = habit();
+    UUID id = UUID.randomUUID();
+
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert(GOAL, id, fromHabitGoal(2027, jogging, 100)));
+
+    assertThat(SyncRequests.fields(anna, GOAL, id))
+        .containsEntry("progressKind", "FROM_HABIT")
+        .containsEntry("habitId", jogging.toString())
+        .containsEntry("target", 100.0)
+        .containsEntry("start", null)
+        .containsEntry("current", null)
+        .containsEntry("unit", null);
+  }
+
+  @Test
+  void aFromHabitGoalNeedsALiveHabit() throws Exception {
+    UUID deleted = habit();
+    SyncRequests.pushApplied(anna, SyncRequests.delete("habit", deleted));
+    UUID unknown = UUID.randomUUID();
+
     SyncRequests.push(
             anna,
             SyncRequests.upsert(
                 GOAL,
                 UUID.randomUUID(),
                 "{\"year\":2027,\"name\":\"Бег\",\"status\":\"ACTIVE\","
-                    + "\"progressKind\":\"FROM_HABIT\"}"))
+                    + "\"progressKind\":\"FROM_HABIT\",\"target\":100}"),
+            SyncRequests.upsert(GOAL, UUID.randomUUID(), fromHabitGoal(2027, deleted, 100)),
+            SyncRequests.upsert(GOAL, UUID.randomUUID(), fromHabitGoal(2027, unknown, 100)))
         .andExpect(
-            jsonPath("$.results[0].params.errors[?(@.field=='progressKind')].code")
-                .value("value.invalid"));
+            jsonPath(
+                "$.results[*].code",
+                contains("goal.habit_required", "goal.habit_required", "goals.not_found")))
+        .andExpect(jsonPath("$.results[2].params.habitId").value(unknown.toString()));
+  }
+
+  @Test
+  void aFromHabitGoalsTargetIsAWholeNumberOfCheckInsFromOne() throws Exception {
+    UUID jogging = habit();
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert(GOAL, id, fromHabitGoal(2027, jogging, 100)));
+
+    SyncRequests.push(
+            anna,
+            SyncRequests.upsert(GOAL, UUID.randomUUID(), fromHabitGoal(2027, jogging, 0)),
+            SyncRequests.upsert(GOAL, id, "{\"target\":2.5}"),
+            SyncRequests.upsert(GOAL, id, "{\"target\":null}"))
+        .andExpect(jsonPath("$.results[*].status", contains("rejected", "rejected", "rejected")))
+        .andExpect(
+            jsonPath("$.results[*].params.errors[0].code")
+                .value(contains("value.invalid", "value.invalid", "required")));
+    SyncRequests.pushApplied(anna, SyncRequests.upsert(GOAL, id, "{\"target\":120}"));
+
+    assertThat(SyncRequests.fields(anna, GOAL, id))
+        .containsEntry("target", 120.0)
+        .containsEntry("habitId", jogging.toString());
   }
 
   @Test
@@ -386,5 +434,26 @@ class GoalsSyncTest {
          "current":%s,"unit":"кг"}
         """
         .formatted(year, start, target, start);
+  }
+
+  static String fromHabitGoal(int year, UUID habitId, int target) {
+    return """
+        {"year":%d,"name":"Полумарафон","status":"ACTIVE","progressKind":"FROM_HABIT",
+         "habitId":"%s","target":%d}
+        """
+        .formatted(year, habitId, target);
+  }
+
+  /** A new daily Habit of Anna's: its id. */
+  private UUID habit() throws Exception {
+    UUID id = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(
+            "habit",
+            id,
+            "{\"name\":\"Бег\",\"period\":\"DAY\",\"timesPerPeriod\":1,"
+                + "\"createdOn\":\"2026-12-01\"}"));
+    return id;
   }
 }

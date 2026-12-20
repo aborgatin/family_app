@@ -37,6 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class HabitsSyncTest {
 
   static final String HABIT = "habit";
+  static final String GOAL = "goal";
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -225,6 +226,51 @@ class HabitsSyncTest {
     assertThat(SyncRequests.change(anna, before, "check_in", joggedTuesday))
         .containsEntry("deleted", true);
     assertThat(SyncRequests.change(anna, before, "check_in", readMonday)).isNull();
+  }
+
+  @Test
+  void deletingAHabitTurnsTheGoalsCountingItIntoNumberGoalsWithTheirCheckIns() throws Exception {
+    UUID jogging = UUID.randomUUID();
+    UUID read = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, habit(jogging, "DAY", 1), habit(read, "DAY", 1));
+    UUID thisYear = UUID.randomUUID();
+    UUID nextYear = UUID.randomUUID();
+    UUID reading = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(GOAL, thisYear, GoalsSyncTest.fromHabitGoal(2026, jogging, 100)),
+        SyncRequests.upsert(GOAL, nextYear, GoalsSyncTest.fromHabitGoal(2027, jogging, 150)),
+        SyncRequests.upsert(GOAL, reading, GoalsSyncTest.fromHabitGoal(2026, read, 50)));
+    UUID unchecked = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna,
+        CheckInsSyncTest.checkIn(UUID.randomUUID(), jogging, "2025-12-31"),
+        CheckInsSyncTest.checkIn(UUID.randomUUID(), jogging, "2026-01-01"),
+        CheckInsSyncTest.checkIn(UUID.randomUUID(), jogging, "2026-12-07"),
+        CheckInsSyncTest.checkIn(UUID.randomUUID(), jogging, "2026-12-11"),
+        CheckInsSyncTest.checkIn(unchecked, jogging, "2026-12-08"),
+        CheckInsSyncTest.checkIn(UUID.randomUUID(), read, "2026-12-07"));
+    SyncRequests.pushApplied(anna, SyncRequests.delete("check_in", unchecked));
+    long before = SyncRequests.version(SyncRequests.pull(anna, 0));
+
+    SyncRequests.pushApplied(anna, SyncRequests.delete(HABIT, jogging));
+
+    assertThat(SyncRequests.fields(anna, GOAL, thisYear))
+        .containsEntry("progressKind", "NUMBER")
+        .containsEntry("start", 0.0)
+        .containsEntry("target", 100.0)
+        .containsEntry("current", 3.0)
+        .containsEntry("unit", null)
+        .containsEntry("habitId", null);
+    assertThat(SyncRequests.fields(anna, GOAL, nextYear))
+        .containsEntry("progressKind", "NUMBER")
+        .containsEntry("start", 0.0)
+        .containsEntry("target", 150.0)
+        .containsEntry("current", 0.0);
+    assertThat(SyncRequests.change(anna, before, GOAL, reading)).isNull();
+    SyncRequests.push(
+            anna, SyncRequests.upsert(GOAL, thisYear, "{\"progressKind\":\"FROM_HABIT\"}"))
+        .andExpect(jsonPath("$.results[0].code").value("goal.progress_kind_immutable"));
   }
 
   @Test

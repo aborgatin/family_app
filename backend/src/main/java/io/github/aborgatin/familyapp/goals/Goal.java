@@ -2,8 +2,6 @@ package io.github.aborgatin.familyapp.goals;
 
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -35,19 +33,20 @@ class Goal implements SyncedRecord {
   }
 
   /**
-   * How its progress is counted (GLOSSARY "Progress kind"). BY_TASKS is counted by the client from
-   * the Goal's Goal list (ticket #158); FROM_HABIT comes with a later ticket (the column already
-   * admits it).
+   * How its progress is counted (GLOSSARY "Progress kind"). FROM_HABIT and BY_TASKS are counted by
+   * the client, from the Habit's Check-ins (ticket #161) and from the Goal's Goal list (ticket
+   * #158).
    */
   enum ProgressKind {
     NUMBER,
+    FROM_HABIT,
     BY_TASKS,
     NONE
   }
 
   /**
-   * What the Member writes of a Goal: all but its Progress kind, which never changes. {@code
-   * numbers} only for a NUMBER Goal.
+   * What the Member writes of a Goal: all but its Progress kind, which the Member never changes.
+   * {@code numbers} only for a NUMBER Goal, {@code fromHabit} only for a FROM_HABIT one.
    */
   record Details(
       int year,
@@ -55,14 +54,14 @@ class Goal implements SyncedRecord {
       @Nullable String why,
       @Nullable UUID lifeAreaId,
       Status status,
-      @Nullable Numbers numbers) {}
+      @Nullable Numbers numbers,
+      @Nullable FromHabit fromHabit) {}
 
-  /**
-   * A NUMBER Goal's numbers: from {@code start} towards {@code target}, either direction. Stored in
-   * the Goal's own columns, all {@code null} for a Goal of another kind.
-   */
-  @Embeddable
+  /** A NUMBER Goal's numbers: from {@code start} towards {@code target}, either direction. */
   record Numbers(BigDecimal start, BigDecimal target, BigDecimal current, @Nullable String unit) {}
+
+  /** What a FROM_HABIT Goal counts: the Check-ins of {@code habitId}, {@code target} of them. */
+  record FromHabit(UUID habitId, int target) {}
 
   @Id private UUID id;
 
@@ -89,7 +88,16 @@ class Goal implements SyncedRecord {
   @Column(nullable = false)
   private ProgressKind progressKind;
 
-  @Embedded @Nullable private Numbers numbers;
+  // A NUMBER Goal's numbers; of a FROM_HABIT Goal, only target.
+  @Nullable private BigDecimal start;
+
+  @Nullable private BigDecimal target;
+
+  @Nullable private BigDecimal current;
+
+  @Nullable private String unit;
+
+  @Nullable private UUID habitId;
 
   @Column(nullable = false)
   private Instant createdAt;
@@ -129,7 +137,28 @@ class Goal implements SyncedRecord {
     why = details.why();
     lifeAreaId = details.lifeAreaId();
     status = details.status();
-    numbers = details.numbers();
+    Numbers numbers = details.numbers();
+    FromHabit fromHabit = details.fromHabit();
+    start = numbers == null ? null : numbers.start();
+    current = numbers == null ? null : numbers.current();
+    unit = numbers == null ? null : numbers.unit();
+    target =
+        numbers != null
+            ? numbers.target()
+            : fromHabit == null ? null : BigDecimal.valueOf(fromHabit.target());
+    habitId = fromHabit == null ? null : fromHabit.habitId();
+  }
+
+  /**
+   * Turns a FROM_HABIT Goal into a NUMBER one, its Habit deleted: from 0 to the same target, at
+   * {@code counted}, the Check-ins it had counted. The only change of a Progress kind.
+   */
+  void countManually(int counted) {
+    progressKind = ProgressKind.NUMBER;
+    start = BigDecimal.ZERO;
+    current = BigDecimal.valueOf(counted);
+    unit = null;
+    habitId = null;
   }
 
   /** Moves it to «Без сферы»: its Life area was deleted. */
@@ -155,7 +184,11 @@ class Goal implements SyncedRecord {
   }
 
   Details details() {
-    return new Details(year, name, why, lifeAreaId, status, numbers);
+    Numbers numbers =
+        progressKind == ProgressKind.NUMBER ? new Numbers(start, target, current, unit) : null;
+    FromHabit fromHabit =
+        progressKind == ProgressKind.FROM_HABIT ? new FromHabit(habitId, target.intValue()) : null;
+    return new Details(year, name, why, lifeAreaId, status, numbers, fromHabit);
   }
 
   @Nullable

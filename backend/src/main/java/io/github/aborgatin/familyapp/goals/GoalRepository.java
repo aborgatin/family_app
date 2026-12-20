@@ -16,6 +16,9 @@ interface GoalRepository extends Repository<Goal, UUID> {
   /** A Life area's live Goals, of every year. */
   List<Goal> findByLifeAreaIdAndDeletedFalse(UUID lifeAreaId);
 
+  /** The live Goals counting a Habit's Check-ins (FROM_HABIT), of every year. */
+  List<Goal> findByHabitIdAndDeletedFalse(UUID habitId);
+
   /** Every Goal written after this Version, deleted ones included (for the pull). */
   List<Goal> findByVersionGreaterThan(long version);
 }

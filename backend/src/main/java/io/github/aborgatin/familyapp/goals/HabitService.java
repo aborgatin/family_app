@@ -32,12 +32,19 @@ class HabitService implements SyncableTable {
   private final HabitRepository habits;
   private final LiveLifeAreas areas;
   private final CheckInService checkIns;
+  private final GoalService goals;
   private final Clock clock;
 
-  HabitService(HabitRepository habits, LiveLifeAreas areas, CheckInService checkIns, Clock clock) {
+  HabitService(
+      HabitRepository habits,
+      LiveLifeAreas areas,
+      CheckInService checkIns,
+      GoalService goals,
+      Clock clock) {
     this.habits = habits;
     this.areas = areas;
     this.checkIns = checkIns;
+    this.goals = goals;
     this.clock = clock;
   }
 
@@ -55,8 +62,9 @@ class HabitService implements SyncableTable {
    * habit.target_out_of_range}). {@code stoppedPeriods} is a list of {@code {from, to}} days,
    * {@code to} on or after {@code from}, or {@code null} while it lasts. A Life area that is
    * deleted leaves it in «Без сферы»; another Member's, or none, is {@code goals.not_found}, as is
-   * any operation on another Member's Habit. A delete soft-deletes it with its Check-ins. Delete
-   * wins.
+   * any operation on another Member's Habit. A delete soft-deletes it with its Check-ins and turns
+   * the Goals counting it into NUMBER Goals ({@link GoalService#countManually}), in the same
+   * operation. Delete wins.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -169,7 +177,7 @@ class HabitService implements SyncableTable {
   }
 
   private Outcome delete(Habit habit) {
-    checkIns.deleteCheckInsOf(habit.id());
+    goals.countManually(habit.id(), checkIns.deleteCheckInsOf(habit.id()));
     habit.markDeleted();
     habits.saveAndFlush(habit);
     return Outcome.APPLIED;

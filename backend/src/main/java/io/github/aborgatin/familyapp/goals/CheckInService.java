@@ -105,10 +105,12 @@ class CheckInService implements SyncableTable {
 
   /**
    * Soft-deletes the Habit's Check-ins: called by {@code HabitService} when it deletes the Habit,
-   * in the same push.
+   * in the same push. Returns the days they were on.
    */
-  void deleteCheckInsOf(UUID habitId) {
-    checkIns.findByHabitIdAndDeletedFalse(habitId).forEach(this::uncheck);
+  List<LocalDate> deleteCheckInsOf(UUID habitId) {
+    List<CheckIn> deleted = checkIns.findByHabitIdAndDeletedFalse(habitId);
+    deleted.forEach(this::uncheck);
+    return deleted.stream().map(CheckIn::day).toList();
   }
 
   /** Only the Member's own Check-ins: another Member's are left out, not even tombstoned. */

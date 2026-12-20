@@ -22,22 +22,28 @@ import org.springframework.stereotype.Service;
 
 /**
  * The {@code goal} table of the sync push and pull (spec #151 "Yearly Goals", ticket #157): a
- * Member's Goal for this year or next, measured by a Number, by its Goal list's Done items (By
- * tasks, ticket #158, counted by the client) or by nothing (None), with its Goal status. Past
- * years' Goals stay editable.
+ * Member's Goal for this year or next, measured by a Number, by a Habit's Check-ins (From habit,
+ * ticket #161), by its Goal list's Done items (By tasks, ticket #158), both counted by the client,
+ * or by nothing (None), with its Goal status. Past years' Goals stay editable.
  */
 @Service
 class GoalService implements SyncableTable {
 
   private final GoalRepository goals;
   private final LiveLifeAreas areas;
+  private final HabitRepository habits;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
   GoalService(
-      GoalRepository goals, LiveLifeAreas areas, ApplicationEventPublisher events, Clock clock) {
+      GoalRepository goals,
+      LiveLifeAreas areas,
+      HabitRepository habits,
+      ApplicationEventPublisher events,
+      Clock clock) {
     this.goals = goals;
     this.areas = areas;
+    this.habits = habits;
     this.events = events;
     this.clock = clock;
   }
@@ -53,7 +59,9 @@ class GoalService implements SyncableTable {
    * {@code current} starting at {@code start}). Its year is this year or next ({@code
    * goal.year_out_of_range}). An upsert of a known one changes the fields it carries, a NUMBER
    * Goal's numbers too, its year only to this year or next; its {@code progressKind} never changes
-   * ({@code goal.progress_kind_immutable}). A NUMBER Goal's target differs from its start ({@code
+   * ({@code goal.progress_kind_immutable}). A FROM_HABIT Goal has a {@code habitId}, a live Habit
+   * of the pusher's ({@code goal.habit_required}; another Member's, or none, {@code
+   * goals.not_found}), and a {@code target}, a whole number of Check-ins from 1. A NUMBER Goal's target differs from its start ({@code
    * goal.target_equals_start}), above or below it. ACHIEVED stamps {@code achievedOn} with the
    * server's date, leaving it clears it. A Life area that is deleted leaves the Goal in «Без
    * сферы»; another Member's, or none, is {@code goals.not_found}, as is any operation on another
@@ -105,6 +113,10 @@ class GoalService implements SyncableTable {
         kind == Goal.ProgressKind.NUMBER
             ? numbers(operation, current == null ? null : current.numbers(), errors)
             : null;
+    HabitTarget habitTarget =
+        kind == Goal.ProgressKind.FROM_HABIT
+            ? habitTarget(operation, current == null ? null : current.fromHabit(), errors)
+            : null;
     errors.throwIfAny();
     if (current == null || year != current.year()) {
       checkYear(year);
@@ -112,9 +124,17 @@ class GoalService implements SyncableTable {
     if (numbers != null && numbers.target().compareTo(numbers.start()) == 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "goal.target_equals_start");
     }
+    Goal.FromHabit fromHabit =
+        habitTarget == null ? null : habitTarget.counting(liveHabit(habitTarget, operation));
     Goal.Details details =
         new Goal.Details(
-            year, name, why, areas.liveOrNone(lifeAreaId, operation.memberId()), status, numbers);
+            year,
+            name,
+            why,
+            areas.liveOrNone(lifeAreaId, operation.memberId()),
+            status,
+            numbers,
+            fromHabit);
     Goal goal =
         existing.orElseGet(
             () -> new Goal(operation.id(), new Owner(operation.memberId()), kind, clock.instant()));
@@ -166,6 +186,61 @@ class GoalService implements SyncableTable {
       return null;
     }
     return new Goal.Numbers(start, target, current == null ? start : current, unit);
+  }
+
+  /** A FROM_HABIT Goal's Habit and target as written, the Habit not yet looked up. */
+  private record HabitTarget(@Nullable UUID habitId, int target) {
+
+    Goal.FromHabit counting(UUID habit) {
+      return new Goal.FromHabit(habit, target);
+    }
+  }
+
+  /**
+   * A FROM_HABIT Goal's Habit and target: those carried over {@code kept} (a new Goal carries
+   * both). The target is a whole number of Check-ins, 1 or more.
+   */
+  @Nullable
+  private static HabitTarget habitTarget(
+      Operation operation, @Nullable Goal.FromHabit kept, FieldErrors errors) {
+    CarriedOrKept<Goal.FromHabit> carried = new CarriedOrKept<>(operation, kept);
+    UUID habitId =
+        carried.field(
+            "habitId",
+            () -> errors.uuid("habitId", operation.text("habitId")),
+            Goal.FromHabit::habitId);
+    Integer target =
+        carried.field(
+            "target",
+            () -> {
+              Integer count = wholeNumber(errors, "target", operation.number("target"));
+              if (count != null && count < 1) {
+                errors.add("target", FieldErrors.VALUE_INVALID);
+              }
+              return count;
+            },
+            Goal.FromHabit::target);
+    return target == null ? null : new HabitTarget(habitId, target);
+  }
+
+  /**
+   * The Habit a FROM_HABIT Goal counts: the Member's, live ({@code goal.habit_required} for none or
+   * a deleted one); another Member's, or one that never existed, is {@code goals.not_found}.
+   */
+  private UUID liveHabit(HabitTarget written, Operation operation) {
+    UUID habitId = written.habitId();
+    if (habitId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "goal.habit_required");
+    }
+    Habit habit =
+        habits
+            .findById(habitId)
+            .filter(found -> found.owner().visibleTo(operation.memberId()))
+            .orElseThrow(() -> Owner.notFound("habitId", habitId));
+    if (habit.deleted()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "goal.habit_required");
+    }
+    return habitId;
   }
 
   @Nullable
@@ -241,6 +316,19 @@ class GoalService implements SyncableTable {
     }
   }
 
+  /**
+   * Turns every live FROM_HABIT Goal counting the Habit into a NUMBER Goal from 0 to its target, at
+   * the number of {@code days} (the Habit's Check-ins) in the Goal's year: called by {@code
+   * HabitService} when it deletes the Habit, in the same push. The only change of a Progress kind.
+   */
+  void countManually(UUID habitId, List<LocalDate> days) {
+    for (Goal goal : goals.findByHabitIdAndDeletedFalse(habitId)) {
+      int year = goal.details().year();
+      goal.countManually((int) days.stream().filter(day -> day.getYear() == year).count());
+      goals.saveAndFlush(goal);
+    }
+  }
+
   /** Only the Member's own Goals: another Member's are left out, not even tombstoned. */
   @Override
   public List<SyncRow> changesSince(long version, UUID memberId) {
@@ -251,6 +339,7 @@ class GoalService implements SyncableTable {
         (goal, fields) -> {
           Goal.Details details = goal.details();
           Goal.Numbers numbers = details.numbers();
+          Goal.FromHabit fromHabit = details.fromHabit();
           fields.put("memberId", goal.owner().memberId());
           fields.put("year", details.year());
           fields.put("name", details.name());
@@ -260,9 +349,14 @@ class GoalService implements SyncableTable {
           fields.put("achievedOn", goal.achievedOn() == null ? null : goal.achievedOn().toString());
           fields.put("progressKind", goal.progressKind());
           fields.put("start", numbers == null ? null : numbers.start().doubleValue());
-          fields.put("target", numbers == null ? null : numbers.target().doubleValue());
+          fields.put(
+              "target",
+              numbers != null
+                  ? Double.valueOf(numbers.target().doubleValue())
+                  : fromHabit == null ? null : Double.valueOf(fromHabit.target()));
           fields.put("current", numbers == null ? null : numbers.current().doubleValue());
           fields.put("unit", numbers == null ? null : numbers.unit());
+          fields.put("habitId", fromHabit == null ? null : fromHabit.habitId());
           fields.put("createdAt", goal.createdAt().toString());
         });
   }
