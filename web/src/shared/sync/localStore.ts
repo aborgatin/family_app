@@ -31,6 +31,8 @@ export const SYNCED_TABLES = [
   'life_area',
   'area_rating',
   'goal',
+  'habit',
+  'check_in',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -89,6 +91,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'illness_event', table: 'document', key: 'illnessEventId' },
     { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
     { parent: 'goal', table: 'list', key: 'goalId' },
+    { parent: 'habit', table: 'check_in', key: 'habitId' },
   ];
 
 /**
@@ -141,6 +144,9 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   // Goal lists (#158): a List may hold a Goal's steps, so Lists are indexed by it too (a dependent
   // table of the Goal).
   { list: 'id, childId, goalId' },
+  // The Member's Habits (#160), not dependent on their Life area (as Goals), and their Check-ins,
+  // dependent on their Habit.
+  { habit: 'id', check_in: 'id, habitId' },
 ];
 
 interface Meta {

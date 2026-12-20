@@ -21,6 +21,7 @@ import { GOALS_PATH } from './goalsPaths';
 import { NewLifeAreaSheet } from './NewLifeAreaSheet';
 import { useAreaRatings } from './useAreaRatings';
 import { useGoals } from './useGoals';
+import { useHabits } from './useHabits';
 import { newLifeAreaId, useLifeAreas, type LifeArea } from './useLifeAreas';
 import { useGoalsSwitch } from './useGoalsSwitch';
 
@@ -55,6 +56,7 @@ function LifeAreasSection() {
   const { load, add, rename, anchorTo, move, remove } = useLifeAreas();
   const ratings = useAreaRatings().load;
   const goals = useGoals().load;
+  const habits = useHabits().load;
   const list = useEditableList();
   const failures = useRowFailures();
   // The id of the Life area being added, made once when the sheet opens (S3).
@@ -121,6 +123,11 @@ function LifeAreasSection() {
                     ? goals.value.filter((goal) => goal.lifeAreaId === area.id).length
                     : 0
                 }
+                habitCount={
+                  habits.status === 'ready'
+                    ? habits.value.filter((habit) => habit.lifeAreaId === area.id).length
+                    : 0
+                }
                 onDelete={() => {
                   void list.remove(area.id, areas.length === 1, () => remove(area));
                 }}
@@ -145,6 +152,8 @@ interface LifeAreaRowProps {
   ratingCount: number;
   /** How many Goals it has, of every year, which go to «Без сферы». */
   goalCount: number;
+  /** How many Habits it has, stopped ones too, which go to «Без сферы». */
+  habitCount: number;
   onDelete: () => void;
 }
 
@@ -157,6 +166,7 @@ function LifeAreaRow({
   busy,
   ratingCount,
   goalCount,
+  habitCount,
   onDelete,
 }: LifeAreaRowProps) {
   const { t } = useTranslation();
@@ -172,10 +182,20 @@ function LifeAreaRow({
   const name = useAutoSaveText({ name: area.id, saved: area.name, save: saveName, required: true });
   const anchor = useAutoSaveText({ name: anchorField, saved: area.anchor ?? '', save: saveAnchor });
 
-  // «14 оценок будут удалены, 2 цели перейдут в «Без сферы»», leaving out a part that is zero.
+  // «14 оценок будут удалены, 2 цели и 1 привычка перейдут в «Без сферы»», leaving out a part that
+  // is zero.
+  const moved =
+    goalCount > 0 && habitCount > 0
+      ? t('goals.areas.deleteGoalsAndHabits', {
+          goals: t('goals.areas.goalCount', { count: goalCount }),
+          habits: t('goals.areas.habitCount', { count: habitCount }),
+        })
+      : goalCount > 0
+        ? t('goals.areas.deleteGoals', { count: goalCount })
+        : habitCount > 0 && t('goals.areas.deleteHabits', { count: habitCount });
   const parts = [
     ratingCount > 0 && t('goals.areas.deleteRatings', { count: ratingCount }),
-    goalCount > 0 && t('goals.areas.deleteGoals', { count: goalCount }),
+    moved,
   ].filter((part) => part !== false);
   const message =
     parts.length === 2

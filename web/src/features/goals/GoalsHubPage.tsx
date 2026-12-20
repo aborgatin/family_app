@@ -4,6 +4,7 @@ import { EmptyState, NavMenu, Page, Sections } from '@/shared/ui';
 import { GOALS_AREAS_PATH } from './goalsPaths';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { GoalsOfYear } from './GoalsOfYear';
+import { HabitsToday } from './HabitsToday';
 import { WheelSection } from './WheelSection';
 
 interface GoalsHubPageProps {
@@ -12,9 +13,10 @@ interface GoalsHubPageProps {
 }
 
 /**
- * The hub «Цели и сферы» (`/goals`): the wheel card (`WheelSection`), then the year's Goals
- * (`GoalsOfYear`); today's Habits come with a later ticket, and so does «Все итоги» in its «⋯» menu. Not reachable while the Goals
- * switch is off: it goes to Home, also when the switch goes off on another device.
+ * The hub «Цели и сферы» (`/goals`): the wheel card (`WheelSection`), today's Habits
+ * (`HabitsToday`), then the year's Goals (`GoalsOfYear`); «Все итоги» in its «⋯» menu comes with a
+ * later ticket. Not reachable while the Goals switch is off: it goes to Home, also when the switch
+ * goes off on another device.
  */
 export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
   const { t } = useTranslation();
@@ -36,6 +38,7 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
       ) : (
         <Sections>
           <WheelSection />
+          <HabitsToday />
           <GoalsOfYear />
         </Sections>
       )}

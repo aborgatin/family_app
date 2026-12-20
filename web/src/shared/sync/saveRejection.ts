@@ -73,6 +73,11 @@ const REJECTION_KEYS = {
   'goal.year_out_of_range': 'sync.rejected.goalYearOutOfRange',
   // The app never sends another Progress kind for a Goal.
   'goal.progress_kind_immutable': 'sync.rejected.goalProgressKindImmutable',
+  // «Новая привычка» offers only the allowed times per period; these come from another device's
+  // change of the period meanwhile, and from a day checked in that the server's date says is still
+  // to come.
+  'habit.target_out_of_range': 'sync.rejected.habitTargetOutOfRange',
+  'check_in.day_out_of_range': 'sync.rejected.checkInDayOutOfRange',
   // A Medicine renamed like one the other Member added meanwhile (the app checks its own list; a
   // new one with a taken name is kept deleted instead, so its doses stay).
   'medicine.duplicate': 'sync.rejected.medicineDuplicate',

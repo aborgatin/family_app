@@ -6,7 +6,7 @@ import { syncServer } from './syncServer';
 
 /*
  * The «Цели и сферы» fakes (spec #151): the Member's `goals_profile` row (the Goals switch),
- * their `life_area`, `area_rating` and `goal` rows, a Goal's Goal list (a `list` row), and `PUT /api/goals/switch`, which writes them on the fake sync server as
+ * their `life_area`, `area_rating`, `goal`, `habit` and `check_in` rows, a Goal's Goal list (a `list` row), and `PUT /api/goals/switch`, which writes them on the fake sync server as
  * the real one does.
  */
 
@@ -116,6 +116,30 @@ export function goalListRow(n: number, goal: { id: string }) {
     doneHiddenAt: null as string | null,
     keepBoughtInPlace: false,
   };
+}
+
+/**
+ * Anna's Habit number `n` (1–99), as the pull sends it: once a day, in no Life area, not stopped,
+ * created on 1 November 2026, unless `more` says otherwise.
+ */
+export function habitRow(n: number, name: string, more: Record<string, unknown> = {}) {
+  return {
+    id: `4ab10000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
+    memberId: anna.id,
+    name,
+    lifeAreaId: null as string | null,
+    period: 'DAY',
+    timesPerPeriod: 1,
+    stopped: false,
+    stoppedPeriods: [] as { from: string; to: string | null }[],
+    createdOn: '2026-11-01',
+    ...more,
+  };
+}
+
+/** Anna's Check-in of `habit` on `day` (`YYYY-MM-DD`), with the id every device gives it. */
+export function checkInRow(habit: { id: string }, day: string) {
+  return { id: nameBasedId(habit.id, day), memberId: anna.id, habitId: habit.id, day };
 }
 
 /**

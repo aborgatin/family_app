@@ -62,7 +62,8 @@ type Rejecter = (
  * takes their Illnesses, and a deleted Illness its events (`medical.IllnessService`, #129); a
  * deleted Child takes their Documents, and a deleted event its Document (`medical.DocumentService`,
  * #133, #134); a deleted Life area takes its Area ratings (`goals.LifeAreaService`, #156); a
- * deleted Goal takes its Goal list (`lists.GoalDeleted`, #158), and with it the list's Items.
+ * deleted Goal takes its Goal list (`lists.GoalDeleted`, #158), and with it the list's Items; a
+ * deleted Habit takes its Check-ins (`goals.HabitService`, #160).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -78,15 +79,26 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'illness_event', table: 'document', key: 'illnessEventId' },
   { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
   { parent: 'goal', table: 'list', key: 'goalId' },
+  { parent: 'habit', table: 'check_in', key: 'habitId' },
 ];
 
 /**
  * Rows that only point at a row of another table (`key` holds its id): when it is deleted, the key
- * is cleared and the row stays. A deleted Life area leaves its Goals in «Без сферы»
- * (`goals.GoalService`, #157).
+ * is cleared and the row stays. A deleted Life area leaves its Goals and Habits in «Без сферы»
+ * (`goals.GoalService`, #157; `goals.HabitService`, #160).
  */
 const DETACHES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'life_area', table: 'goal', key: 'lifeAreaId' },
+  { parent: 'life_area', table: 'habit', key: 'lifeAreaId' },
+];
+
+/**
+ * Rows whose id is derived from what they record (UUID v5): deleted, an upsert of the same id
+ * restores them while the row `key` points at is there.
+ */
+const RESTORED_WITH: readonly { parent: string; table: string; key: string }[] = [
+  { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
+  { parent: 'habit', table: 'check_in', key: 'habitId' },
 ];
 
 /** The rejection used when `rejectWhen`'s predicate just answers `true`. */
@@ -248,12 +260,14 @@ class FakeSyncServer {
     }
     const current = this.stored.get(key(operation.table, operation.id));
     if (operation.table === 'medicine') return this.applyToMedicine(operation, current);
-    // An Area rating taken back comes back when rated again, unless its Life area is gone (#156).
+    // An Area rating taken back comes back when rated again, unless its Life area is gone (#156);
+    // a Check-in unchecked, when checked in again, unless its Habit is gone (#160).
+    const parent = RESTORED_WITH.find(({ table }) => table === operation.table);
     const restored =
-      operation.table === 'area_rating' &&
+      parent !== undefined &&
       operation.op === 'upsert' &&
       current !== undefined &&
-      !this.gone('life_area', current.fields.lifeAreaId);
+      !this.gone(parent.parent, current.fields[parent.key]);
     if (
       (current?.deleted === true && !restored) ||
       (operation.op === 'delete' && current === undefined)

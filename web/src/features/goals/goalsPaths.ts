@@ -3,6 +3,9 @@ import { generatePath } from 'react-router';
 /** The hub «Цели и сферы». */
 export const GOALS_PATH = '/goals';
 
+/** The Habits «Привычки», from «Все привычки» on the hub. */
+export const GOALS_HABITS_PATH = '/goals/habits';
+
 /** The Life area editor «Сферы», from «⋯» on the hub. */
 export const GOALS_AREAS_PATH = '/goals/areas';
 

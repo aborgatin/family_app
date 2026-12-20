@@ -51,4 +51,5 @@ export { PictureChoice } from './PictureChoice';
 export { ChildAvatar } from './ChildAvatar';
 export { RadarWheel } from './RadarWheel';
 export { GoalProgressBar } from './GoalProgressBar';
+export { HabitWeekGrid, type HabitWeekDay } from './HabitWeekGrid';
 export { TitledSections } from './TitledSections';
