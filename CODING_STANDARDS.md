@@ -77,7 +77,10 @@ and enum-like values travel as stable machine codes plus parameters, e.g.
 in backend code outside log messages and seed data is a finding. Push notification text is rendered
 from a code + params via the same message files, with one deliberate exception: an Announcement
 (spec #120) carries its hand-written `title` and `body` from the operator's catalog
-(`announcements.json`), shown as written (frontend.md "PWA").
+(`announcements.json`), shown as written (frontend.md "PWA"). The MCP server speaks to an Assistant, not
+to the web app: its tool errors add a short Russian `message` to the code and params (spec #167
+"Tools", `mcp.server.ToolErrors`), and its tool descriptions and `instructions` are English prose
+for the model (backend.md "`mcp`").
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
 placeholders, `aria-label`, `title`, toasts, empty states) goes through the i18n function with a key

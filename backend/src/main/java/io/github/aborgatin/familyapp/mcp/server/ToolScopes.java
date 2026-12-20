@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.security.core.Authentication;
@@ -13,9 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
  */
 final class ToolScopes {
 
-  static final String FAMILY = "family";
-
-  private static final Map<String, String> REQUIRED = Map.of("whoami", FAMILY);
+  private static final Map<String, String> REQUIRED = Map.of("whoami", Scopes.FAMILY);
 
   private ToolScopes() {}
 
@@ -32,7 +31,7 @@ final class ToolScopes {
     boolean granted =
         caller != null
             && caller.getAuthorities().stream()
-                .anyMatch(authority -> ("SCOPE_" + scope).equals(authority.getAuthority()));
+                .anyMatch(authority -> Scopes.authority(scope).equals(authority.getAuthority()));
     return granted ? Optional.empty() : Optional.of(scope);
   }
 

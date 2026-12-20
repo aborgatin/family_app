@@ -90,7 +90,7 @@ class McpServerTest {
 
     assertThat(JsonPath.<String>read(whoami, "$.member.name")).isEqualTo("Анна");
     assertThat(JsonPath.<String>read(whoami, "$.today")).isEqualTo("2026-12-20");
-    assertThat(JsonPath.<List<String>>read(whoami, "$.family.adults[*].name"))
+    assertThat(JsonPath.<List<String>>read(whoami, "$.family.members[*].name"))
         .containsExactly("Анна", "Борис");
     assertThat(JsonPath.<List<String>>read(whoami, "$.family.children[*].name"))
         .containsExactly("Маша");

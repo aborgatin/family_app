@@ -29,26 +29,15 @@ function consentRequest(search: URLSearchParams): ConsentRequest | undefined {
   return { clientId, state, scopes };
 }
 
-function useAssistantTexts() {
-  const { t } = useTranslation();
-  return {
-    name: (assistant: Assistant) =>
-      assistant === 'CLAUDE'
-        ? t('assistants.claude')
-        : assistant === 'CHATGPT'
-          ? t('assistants.chatGpt')
-          : t('assistants.inspector'),
-    /** The Assistant's program on the Member's computer (a loopback client). */
-    program: (assistant: Assistant) =>
-      assistant === 'CLAUDE'
-        ? t('assistants.claudeCode')
-        : assistant === 'CHATGPT'
-          ? t('assistants.codex')
-          : t('assistants.inspector'),
-    /** The site a web client's request comes from. */
-    origin: (assistant: Assistant) => (assistant === 'CHATGPT' ? 'chatgpt.com' : 'claude.ai'),
-  };
-}
+/**
+ * Each Assistant's names on the screen: its own, its program on the Member's computer (a loopback
+ * client), and the site a web client's request comes from.
+ */
+const ASSISTANT_TEXTS = {
+  CLAUDE: { name: 'assistants.claude', program: 'assistants.claudeCode', origin: 'claude.ai' },
+  CHATGPT: { name: 'assistants.chatGpt', program: 'assistants.codex', origin: 'chatgpt.com' },
+  INSPECTOR: { name: 'assistants.inspector', program: 'assistants.inspector', origin: 'claude.ai' },
+} as const satisfies Record<Assistant, { name: string; program: string; origin: string }>;
 
 /**
  * The consent screen of an Assistant connection (`/oauth/consent`, spec #167 "UI and Copy"): the
@@ -70,7 +59,6 @@ export function ConsentPage() {
     clientId,
   );
   const { session } = useSession();
-  const texts = useAssistantTexts();
 
   if (load.status !== 'ready' || request === undefined) {
     const failed = load.status === 'failed';
@@ -109,19 +97,19 @@ export function ConsentPage() {
 
   return (
     <CenteredPage
-      title={t('assistants.consent.title', { assistant: texts.name(assistant) })}
+      title={t('assistants.consent.title', { assistant: t(ASSISTANT_TEXTS[assistant].name) })}
       intro={
         loopback
           ? t('assistants.consent.signedInOnThisComputer', {
               name,
-              program: texts.program(assistant),
+              program: t(ASSISTANT_TEXTS[assistant].program),
             })
-          : t('assistants.consent.signedInFrom', { name, origin: texts.origin(assistant) })
+          : t('assistants.consent.signedInFrom', { name, origin: ASSISTANT_TEXTS[assistant].origin })
       }
     >
       <GroupedSection
-        label={t('assistants.consent.title', { assistant: texts.name(assistant) })}
-        messages={[{ text: t('assistants.consent.body', { assistant: texts.name(assistant) }) }]}
+        label={t('assistants.consent.title', { assistant: t(ASSISTANT_TEXTS[assistant].name) })}
+        messages={[{ text: t('assistants.consent.body', { assistant: t(ASSISTANT_TEXTS[assistant].name) }) }]}
       />
       <Button
         variant="primary"

@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * {@code whoami} (spec #167 "Tools"): the signed-in Member's name, today (the installation's day,
- * which defaults such as «today» use), the family's adults and Children by name, whether «Цели и
+ * which defaults such as «today» use), the family's Members and Children by name, whether «Цели и
  * сферы» is on, and the Medical permissions granted to this connection (none before the Medical
  * scopes exist).
  */
@@ -41,7 +41,7 @@ class Whoami {
     answer.put(
         "family",
         Map.of(
-            "adults", members.all().stream().map(adult -> named(adult.displayName())).toList(),
+            "members", members.all().stream().map(m -> named(m.displayName())).toList(),
             "children", children.names().stream().map(Whoami::named).toList()));
     answer.put("goalsEnabled", goalsSwitch.isOn(member.id()));
     answer.put("medicalPermissions", List.of());

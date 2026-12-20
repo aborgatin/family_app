@@ -77,7 +77,7 @@ class McpSecurityConfig {
         };
     http.securityMatcher(AssistantsIssuer.MCP_PATH, AssistantsIssuer.MCP_PATH + "/**")
         .authorizeHttpRequests(
-            requests -> requests.anyRequest().hasAuthority("SCOPE_" + Scopes.FAMILY))
+            requests -> requests.anyRequest().hasAuthority(Scopes.authority(Scopes.FAMILY)))
         .oauth2ResourceServer(
             resourceServer ->
                 resourceServer
@@ -125,7 +125,7 @@ class McpSecurityConfig {
           OAuth2TokenIntrospectionClaimNames.CLIENT_ID, authorization.getRegisteredClientId());
       List<GrantedAuthority> scopes =
           accessToken.getToken().getScopes().stream()
-              .map(scope -> (GrantedAuthority) new SimpleGrantedAuthority("SCOPE_" + scope))
+              .map(scope -> (GrantedAuthority) new SimpleGrantedAuthority(Scopes.authority(scope)))
               .toList();
       return new OAuth2IntrospectionAuthenticatedPrincipal(memberId, claims, scopes);
     };

@@ -44,7 +44,7 @@ class Tools {
                 .title("Who am I")
                 .description(
                     "The signed-in Member (whom you act as), today's date in the app (YYYY-MM-DD),"
-                        + " the family's adults and children by name, whether «Цели и сферы»"
+                        + " the family's Members and Children by name, whether «Цели и сферы»"
                         + " (Goals) is on, and the Medical permissions of this connection. Call it"
                         + " first.")
                 .inputSchema(NO_ARGUMENTS)

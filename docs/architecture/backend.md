@@ -962,7 +962,7 @@ public API; nothing depends on it.
     params and a short Russian `message` for the Member. The messages are `ToolErrors.MESSAGES`, the
     MCP side's own table (the web app's are in `web/`); a tool that can answer a new code adds its
     message there, and a code without one gets a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
-    (the installation's day, `TZ`), the adults and Children by name, `goalsEnabled` and
+    (the installation's day, `TZ`), the family's Members and Children by name (`family.members`, `family.children`), `goalsEnabled` and
     `medicalPermissions` (empty until the Medical scopes).
   - `ScopedTransport`, `ToolScopes`: `tools/list` and `tools/call` by the token's scopes (`whoami`
     needs `family`; every registered tool must have its scope in `ToolScopes`, or the context fails
