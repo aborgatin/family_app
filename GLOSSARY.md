@@ -1,6 +1,6 @@
 # Family App
 
-A private app for one family: shopping lists, todos, wish lists, children's pages, medical cards and each adult's own goals, used by the adults of the family.
+A private app for one family: shopping lists, todos, wish lists, children's pages, medical cards, each adult's own goals and the family's ideas for the app, used by the adults of the family.
 Canonical names are English (code, API, tickets); the UI is Russian only, so each term also gives its Russian UI label.
 
 Format: **Term** — UI label «…». "—" means the term never appears in the UI.
@@ -271,6 +271,28 @@ _Avoid_: Log entry, audit record, activity
 The records an Assistant added to Medical cards in one go for a Member (an Illness's history, a folder of Documents). Only that Assistant can undo it, whole, within 7 days; records changed since stay. It sends no Notifications.
 _Avoid_: Batch (that is a Notification's), bulk upload, migration
 
+## Ideas
+
+**Idea** — «Идея»:
+A Member's suggestion for the app itself (a wish or something broken), with a short title, an optional text and its Discussion; seen by all Members. Only its author changes its title and text or deletes it, and only while it is New.
+_Avoid_: Feedback, request, ticket, issue, suggestion
+
+**Idea status** — «Новая» / «Обсуждаем» / «В работе» / «Готово» / «Не будем»:
+Where an Idea stands: new, being discussed, being built, shipped, or declined. Any Member changes it; the reason an Idea is declined is said in its Discussion.
+_Avoid_: State, stage, resolution
+
+**Discussion** — «Обсуждение»:
+The thread of comments under one Idea, written by Members and by Assistants as their Member; comments are only ever added.
+_Avoid_: Chat, thread, replies, conversation
+
+**Question to the author** — «Вопрос к автору»:
+A comment in a Discussion marked as asking the Idea's author something; only a Member other than the author can ask one. The Idea is **awaiting an answer** «Ждёт ответа» until its author writes a comment after the latest such question.
+_Avoid_: Clarification, request for info, needs-info
+
+**Developer switch** — «Разработчик»:
+A Member's own choice, off until they turn it on, to be told of every new Idea by another Member. It changes nothing else in the app.
+_Avoid_: Developer role, admin, maintainer
+
 ## Settings
 
 **Settings** — «Настройки»:
@@ -288,7 +310,7 @@ What the server sends to a Member's device through Web Push: a Notification, a R
 _Avoid_: Alert, notification (for the transport)
 
 **Notification** — «Уведомление»:
-A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
+A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back; or an Idea event, sent at once: a new Idea to each Member with the Developer switch on, a comment to everyone taking part in its Discussion, a Question to the author and a change of Idea status to its author. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
 _Avoid_: Alert, push, message, reminder
 
 **Reminder** — «Напоминание»:
