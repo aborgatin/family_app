@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { hubYear, numberProgress, parseDecimal, stepsProgress, yearMarker } from './goalRules';
+import {
+  canCarryOver,
+  hubYear,
+  hubYears,
+  numberProgress,
+  parseDecimal,
+  stepsProgress,
+  yearMarker,
+} from './goalRules';
 
 // The Goals' pure rules (spec #151 "Client-side rules", ticket #157): the hub's year by default,
 // the year marker, Number progress, and reading a decimal as the Member types it.
@@ -17,6 +25,26 @@ describe('hubYear', () => {
   it('is this year in December while next year has no Goals', () => {
     expect(hubYear(new Date(2026, 11, 20), new Set([2026, 2025]))).toBe(2026);
     expect(hubYear(new Date(2026, 11, 20), new Set())).toBe(2026);
+  });
+});
+
+describe('hubYears', () => {
+  it('are the years with Goals, plus this and next year, oldest first', () => {
+    expect(hubYears(new Date(2026, 5, 10), new Set([2024, 2026]))).toEqual([2024, 2026, 2027]);
+    expect(hubYears(new Date(2026, 5, 10), new Set())).toEqual([2026, 2027]);
+  });
+});
+
+describe('canCarryOver', () => {
+  it('is allowed up to next calendar year', () => {
+    const june = new Date(2026, 5, 10);
+    expect(canCarryOver(2025, june)).toBe(true);
+    expect(canCarryOver(2026, june)).toBe(true);
+    expect(canCarryOver(2027, june)).toBe(false);
+  });
+
+  it('is not allowed into a past year, which the server takes no new Goal for', () => {
+    expect(canCarryOver(2024, new Date(2026, 5, 10))).toBe(false);
   });
 });
 

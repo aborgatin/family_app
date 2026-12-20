@@ -10,6 +10,21 @@ export function hubYear(today: Date, years: ReadonlySet<number>): number {
   return today.getMonth() === 11 && years.has(year + 1) ? year + 1 : year;
 }
 
+/** The years the hub's switcher offers: those with Goals (`years`), plus this and next year. */
+export function hubYears(today: Date, years: ReadonlySet<number>): number[] {
+  const year = today.getFullYear();
+  return [...new Set([...years, year, year + 1])].sort((a, b) => a - b);
+}
+
+/**
+ * Whether a Goal of `year` can be carried over to `year + 1` on `today`: up to next calendar
+ * year, and not into a past one, which takes no new Goal (`goal.year_out_of_range`).
+ */
+export function canCarryOver(year: number, today: Date): boolean {
+  const next = year + 1;
+  return next >= today.getFullYear() && next <= today.getFullYear() + 1;
+}
+
 /**
  * How far through `year` we are on `today` (the device's date), in percent: for the current year
  * the day of the year over the days in it, a past year 100, a later one 0.

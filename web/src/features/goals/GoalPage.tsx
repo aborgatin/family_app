@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { GoalListSection, useGoalSteps, type GoalSteps } from '@/features/lists';
+import { GoalListSection, useGoalListCopy, useGoalSteps, type GoalSteps } from '@/features/lists';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -18,7 +18,8 @@ import {
   useAutoSaveText,
 } from '@/shared/ui';
 import { lifeAreaOptions, NO_AREA, shownLifeAreaId } from './goalLifeArea';
-import { GOALS_PATH } from './goalsPaths';
+import { canCarryOver } from './goalRules';
+import { goalPath, GOALS_PATH } from './goalsPaths';
 import {
   formatNumber,
   NO_STEPS,
@@ -28,7 +29,14 @@ import {
   progressOf,
   stepsText,
 } from './goalTexts';
-import { GOAL_STATUSES, isNumberGoal, useGoals, type Goal, type NumberGoal } from './useGoals';
+import {
+  GOAL_STATUSES,
+  isNumberGoal,
+  newGoalId,
+  useGoals,
+  type Goal,
+  type NumberGoal,
+} from './useGoals';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { useLifeAreas, type LifeArea } from './useLifeAreas';
 
@@ -46,7 +54,8 @@ type Goals = ReturnType<typeof useGoals>;
  * with its percentage, the progress bar with the year marker (alone for a Goal without progress)
  * and, once at 100 % or more, «Отметить достигнутой»; the Goal's steps «Задачи» (its Goal list,
  * `GoalListSection`); and «Удалить цель» after «Удалить «Бег»?», saying «Вместе с ней удалятся 5
- * задач.» when it has steps. A past year's Goal stays editable. An unknown Goal, or
+ * задач.» when it has steps; before it, «Перенести в 2027» while `canCarryOver`, which opens the
+ * new Goal's page. A past year's Goal stays editable. An unknown Goal, or
  * one deleted while the screen is open, says so. Not reachable while the Goals switch is off.
  */
 export function GoalPage({ homePath }: GoalPageProps) {
@@ -56,6 +65,7 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const goals = useGoals();
   const areas = useLifeAreas().load;
   const allSteps = useGoalSteps();
+  const copyGoalList = useGoalListCopy();
   const navigate = useNavigate();
   const back = { to: GOALS_PATH, title: t('goals.title') };
 
@@ -80,6 +90,18 @@ export function GoalPage({ homePath }: GoalPageProps) {
         <ProgressSection goal={goal} goals={goals} steps={steps} />
         <GoalListSection goalId={goal.id} />
         <GroupedSection>
+          {canCarryOver(goal.year, new Date()) && (
+            <ListRow
+              accent
+              title={t('goals.goal.carryOver', { year: goal.year + 1 })}
+              onClick={() => {
+                const id = newGoalId();
+                void goals.carryOver(goal, id, copyGoalList(goal.id, id)).then(() => {
+                  void navigate(goalPath(id));
+                });
+              }}
+            />
+          )}
           <ConfirmRow
             title={t('goals.goal.delete')}
             confirm={{

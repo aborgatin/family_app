@@ -532,6 +532,7 @@
       "stepsDone_other": "{{done}} из {{count}} задачи",
       "current": "Текущее значение",
       "markAchieved": "Отметить достигнутой",
+      "carryOver": "Перенести в {{year}}",
       "delete": "Удалить цель",
       "confirmDelete": "Удалить «{{name}}»?",
       "deleteSteps_one": "Вместе с ней удалится {{count}} задача.",

@@ -14,6 +14,7 @@ export { ListSettingsPage } from './ListSettingsPage';
 export { GoalListSection } from './GoalListSection';
 export {
   goalListWrite,
+  useGoalListCopy,
   useGoalSteps,
   useNextCheckpoint,
   type GoalCheckpoint,

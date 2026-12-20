@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGoalSteps, type GoalSteps } from '@/features/lists';
-import { GoalProgressBar, GroupedSection, ListRow, LoadingRow, TitledSections } from '@/shared/ui';
+import {
+  GoalProgressBar,
+  GroupedSection,
+  ListRow,
+  LoadingRow,
+  SelectRow,
+  TitledSections,
+} from '@/shared/ui';
 import { shownLifeAreaId } from './goalLifeArea';
 import { goalPath } from './goalsPaths';
-import { hubYear } from './goalRules';
+import { hubYear, hubYears } from './goalRules';
 import { percentText, progressBar, progressOf } from './goalTexts';
 import { NewGoalSheet } from './NewGoalSheet';
 import { GOAL_STATUSES, newGoalId, useGoals, type Goal } from './useGoals';
@@ -34,9 +41,10 @@ function groupsOf(goals: readonly Goal[], areas: readonly LifeArea[], year: numb
 }
 
 /**
- * The hub's «Цели <год>»: the year by default (`hubYear`), its Goals by Life area, each a row
- * with its name, the progress bar and its percentage (or its status, for a Goal without
- * progress), to its page; then «+ Новая цель». The year switcher comes with a later ticket.
+ * The hub's «Цели <год>»: the year switcher «Год» (`hubYears`), on the year by default
+ * (`hubYear`) until another is chosen; the year's Goals by Life area, each a row with its name,
+ * the progress bar and its percentage (or its status, for a Goal without progress), to its page;
+ * then «+ Новая цель», for the year shown when it takes new Goals, otherwise this year.
  */
 export function GoalsOfYear() {
   const { t } = useTranslation();
@@ -45,6 +53,7 @@ export function GoalsOfYear() {
   const steps = useGoalSteps();
   // The id of the Goal being added, made once when the sheet opens (S3).
   const [addingId, setAddingId] = useState<string>();
+  const [chosenYear, setChosenYear] = useState<number>();
 
   if (goals.load.status !== 'ready' || areas.status !== 'ready') {
     return (
@@ -57,7 +66,9 @@ export function GoalsOfYear() {
   }
 
   const today = new Date();
-  const year = hubYear(today, new Set(goals.load.value.map((goal) => goal.year)));
+  const years = new Set(goals.load.value.map((goal) => goal.year));
+  const year = chosenYear ?? hubYear(today, years);
+  const thisYear = today.getFullYear();
   const groups = groupsOf(goals.load.value, areas.value, year);
 
   return (
@@ -66,7 +77,7 @@ export function GoalsOfYear() {
         <NewGoalSheet
           key={addingId}
           id={addingId}
-          year={year}
+          year={Math.min(Math.max(year, thisYear), thisYear + 1)}
           areas={areas.value}
           create={goals.create}
           onClose={() => {
@@ -74,6 +85,20 @@ export function GoalsOfYear() {
           }}
         />
       )}
+      <GroupedSection>
+        <SelectRow
+          label={t('goals.goal.year')}
+          name="year"
+          options={hubYears(today, years).map((value) => ({
+            value: String(value),
+            label: String(value),
+          }))}
+          value={String(year)}
+          onChange={(value) => {
+            setChosenYear(Number(value));
+          }}
+        />
+      </GroupedSection>
       {groups.map((group) => (
         <GroupedSection
           key={group.area?.id ?? 'none'}

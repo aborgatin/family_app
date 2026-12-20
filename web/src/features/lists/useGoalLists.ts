@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useRows, type RowWrite } from '@/shared/sync';
 import type { PageBack } from '@/shared/ui';
 import type { Item, List } from './listTypes';
+import { compare, sortableTime } from './itemKeys';
+import { newItemId } from './useItems';
 import { newListId, useLists } from './useLists';
 
 /*
@@ -24,6 +26,42 @@ export function goalListWrite(goalId: string): RowWrite {
     id: newListId(),
     fields: { name: GOAL_LIST_NAME, kind: 'TODO', visibility: 'PRIVATE', goalId },
   };
+}
+
+/**
+ * Carrying a Goal over (spec #151 "Carry-over"): `copy(fromGoalId, toGoalId)` makes the writes of
+ * the new Goal's Goal list (`goalListWrite`) followed by copies of the open steps of the old one,
+ * in the order they were added, with their text and Description but no Due date; for the batch
+ * that creates the new Goal, after it. Reads this device's rows.
+ */
+export function useGoalListCopy(): (fromGoalId: string, toGoalId: string) => RowWrite[] {
+  const goalLists = useGoalLists();
+  const items = useRows('item') as Item[] | undefined;
+  return useCallback(
+    (fromGoalId, toGoalId) => {
+      const listWrite = goalListWrite(toGoalId);
+      const from = goalLists?.get(fromGoalId);
+      const open = (items ?? [])
+        .filter((item) => item.listId === from?.id && !item.done)
+        .sort(
+          (a, b) =>
+            compare(sortableTime(a.createdAt), sortableTime(b.createdAt)) || compare(a.id, b.id),
+        );
+      return [
+        listWrite,
+        ...open.map((item): RowWrite => ({
+          table: 'item',
+          id: newItemId(),
+          fields: {
+            listId: listWrite.id,
+            text: item.text,
+            ...(item.description != null && { description: item.description }),
+          },
+        })),
+      ];
+    },
+    [goalLists, items],
+  );
 }
 
 /** Whether the List holds a Goal's steps. */

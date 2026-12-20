@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { goalListWrite } from '@/features/lists';
 import { ApiError } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
-import { byId, upsertRow, upsertRows, useSyncedRows } from '@/shared/sync';
+import { byId, upsertRow, upsertRows, useSyncedRows, type RowWrite } from '@/shared/sync';
 import { parseDecimal, type GoalNumbers } from './goalRules';
 
 /** The Goal status (GLOSSARY), in the order the hub lists them. */
@@ -55,6 +55,34 @@ export interface NewGoal {
   numbers?: { start: number; target: number; unit: string };
 }
 
+/**
+ * The write that creates a Goal: ACTIVE, texts trimmed, a blank «Зачем» or unit none, a Number's
+ * current value at its start. The server sets `createdAt`; until its copy arrives, this device's.
+ */
+function newGoalWrite(id: string, goal: NewGoal): RowWrite {
+  const why = goal.why.trim();
+  const unit = goal.numbers?.unit.trim() ?? '';
+  return {
+    table: 'goal',
+    id,
+    fields: {
+      year: goal.year,
+      name: goal.name.trim(),
+      ...(why !== '' && { why }),
+      ...(goal.lifeAreaId !== null && { lifeAreaId: goal.lifeAreaId }),
+      status: 'ACTIVE',
+      progressKind: goal.progressKind,
+      ...(goal.numbers !== undefined && {
+        start: goal.numbers.start,
+        target: goal.numbers.target,
+        current: goal.numbers.start,
+        ...(unit !== '' && { unit }),
+      }),
+    },
+    local: { createdAt: new Date().toISOString() },
+  };
+}
+
 /** By creation, ties by id, so every device agrees. */
 function inOrder(goals: Goal[]): Goal[] {
   return [...goals].sort((a, b) =>
@@ -82,28 +110,27 @@ export function useGoals() {
    * trimmed, a blank «Зачем» or unit is none.
    */
   const create = useCallback(async (id: string, goal: NewGoal) => {
-    const why = goal.why.trim();
-    const unit = goal.numbers?.unit.trim() ?? '';
-    const goalWrite = {
-      table: 'goal' as const,
-      id,
-      fields: {
-        year: goal.year,
-        name: goal.name.trim(),
-        ...(why !== '' && { why }),
-        ...(goal.lifeAreaId !== null && { lifeAreaId: goal.lifeAreaId }),
-        status: 'ACTIVE',
-        progressKind: goal.progressKind,
-        ...(goal.numbers !== undefined && {
-          start: goal.numbers.start,
-          target: goal.numbers.target,
-          current: goal.numbers.start,
-          ...(unit !== '' && { unit }),
-        }),
-      },
-      local: { createdAt: new Date().toISOString() },
-    };
-    await upsertRows([goalWrite, goalListWrite(id)]);
+    await upsertRows([newGoalWrite(id, goal), goalListWrite(id)]);
+  }, []);
+
+  /**
+   * Carries it over to next year (spec #151 "Carry-over") as a new ACTIVE Goal `id`: the same
+   * name, «Зачем», Life area, Progress kind, target and unit, a Number starting at its current
+   * value; then `goalList`, the new Goal's Goal list with its steps (`useGoalListCopy`), all in one
+   * Outbox batch. The original is left as it is.
+   */
+  const carryOver = useCallback(async (goal: Goal, id: string, goalList: readonly RowWrite[]) => {
+    const write = newGoalWrite(id, {
+      year: goal.year + 1,
+      name: goal.name,
+      why: goal.why ?? '',
+      lifeAreaId: goal.lifeAreaId,
+      progressKind: goal.progressKind,
+      ...(isNumberGoal(goal) && {
+        numbers: { start: goal.current, target: goal.target, unit: goal.unit ?? '' },
+      }),
+    });
+    await upsertRows([write, ...goalList]);
   }, []);
 
   /** Renames it, trimmed; resolves with the name as saved. */
@@ -172,5 +199,5 @@ export function useGoals() {
     [removeRow],
   );
 
-  return { load, create, rename, setWhy, moveTo, setStatus, setCurrent, remove };
+  return { load, create, carryOver, rename, setWhy, moveTo, setStatus, setCurrent, remove };
 }
