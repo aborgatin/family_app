@@ -48,7 +48,7 @@ type Goals = ReturnType<typeof useGoals>;
  * counting down) with its percentage and «Текущее значение», a By tasks Goal's «3 из 8 задач»
  * with its percentage, the progress bar with the year marker (alone for a Goal without progress)
  * and, once at 100 % or more, «Отметить достигнутой»; the Goal's steps «Задачи» (its Goal list,
- * `GoalListSection`); and «Удалить цель» after «Удалить «Бег»?», saying «Вместе с ней удалятся 5
+ * `GoalListSection`); and «Удалить» after «Удалить «Бег»?», saying «Вместе с ней удалятся 5
  * задач.» when it has steps; before it, «Перенести в 2027» while `canCarryOver`, which opens the
  * new Goal's page. A past year's Goal stays editable. An unknown Goal, or
  * one deleted while the screen is open, says so. Not reachable while the Goals switch is off.

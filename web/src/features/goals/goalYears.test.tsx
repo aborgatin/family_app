@@ -175,7 +175,7 @@ describe('«Перенести в <год>»', () => {
 
     renderApp(`/goals/${next.id}`);
 
-    expect(await screen.findByRole('button', { name: 'Удалить цель' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Удалить' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Перенести/ })).not.toBeInTheDocument();
   });
 });

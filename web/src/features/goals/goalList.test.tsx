@@ -384,7 +384,7 @@ describe('Deleting a Goal', () => {
       name: 'Выполнено «Записаться на забег»',
     });
 
-    await user.click(await screen.findByRole('button', { name: 'Удалить цель' }));
+    await user.click(await screen.findByRole('button', { name: 'Удалить' }));
 
     const sheet = screen.getByRole('dialog', { name: 'Удалить «Марафон»?' });
     expect(within(sheet).getByText('Вместе с ней удалятся 2 задачи.')).toBeInTheDocument();
@@ -397,7 +397,7 @@ describe('Deleting a Goal', () => {
     renderApp(`/goals/${marathon.id}`);
     expect(await screen.findByText('Задач пока нет')).toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: 'Удалить цель' }));
+    await user.click(await screen.findByRole('button', { name: 'Удалить' }));
 
     const sheet = screen.getByRole('dialog', { name: 'Удалить «Марафон»?' });
     expect(within(sheet).queryByText(/Вместе с ней/)).not.toBeInTheDocument();

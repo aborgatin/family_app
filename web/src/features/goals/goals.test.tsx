@@ -488,7 +488,7 @@ describe('The Goal page', () => {
     const user = userEvent.setup();
     const app = renderApp(`/goals/${run.id}`);
 
-    await user.click(await screen.findByRole('button', { name: 'Удалить цель' }));
+    await user.click(await screen.findByRole('button', { name: 'Удалить' }));
     const sheet = screen.getByRole('dialog', { name: 'Удалить «Бег»?' });
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
 
@@ -530,7 +530,7 @@ describe('Deleting a Life area with Goals', () => {
 
     const sheet = screen.getByRole('dialog', { name: 'Удалить «Деньги»?' });
     expect(
-      within(sheet).getByText('1 оценка будет удалена, 2 цели перейдут в «Без сферы»'),
+      within(sheet).getByText('1 оценка будет удалена, 2 цели перейдут в «Без сферы».'),
     ).toBeInTheDocument();
   });
 
@@ -546,7 +546,7 @@ describe('Deleting a Life area with Goals', () => {
     await user.click(within(section).getByRole('button', { name: 'Удалить «Деньги»' }));
 
     const sheet = screen.getByRole('dialog', { name: 'Удалить «Деньги»?' });
-    expect(within(sheet).getByText('1 цель перейдёт в «Без сферы»')).toBeInTheDocument();
+    expect(within(sheet).getByText('1 цель перейдёт в «Без сферы».')).toBeInTheDocument();
   });
 
   it('moves its Goals to «Без сферы» on the hub', async () => {

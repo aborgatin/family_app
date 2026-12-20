@@ -497,7 +497,8 @@
       "habitCount_many": "{{count}} привычек",
       "habitCount_other": "{{count}} привычки",
       "deleteGoalsAndHabits": "{{goals}} и {{habits}} перейдут в «Без сферы»",
-      "deleteParts": "{{first}}, {{second}}"
+      "deleteParts": "{{first}}, {{second}}",
+      "deleteMessage": "{{text}}."
     },
     "wheel": {
       "title": "Колесо сфер",
@@ -577,7 +578,7 @@
       "current": "Текущее значение",
       "markAchieved": "Отметить достигнутой",
       "carryOver": "Перенести в {{year}}",
-      "delete": "Удалить цель",
+      "delete": "Удалить",
       "confirmDelete": "Удалить «{{name}}»?",
       "deleteSteps_one": "Вместе с ней удалится {{count}} задача.",
       "deleteSteps_few": "Вместе с ней удалятся {{count}} задачи.",

@@ -286,7 +286,7 @@ describe('Deleting a Life area with ratings', () => {
     await user.click(within(section).getByRole('button', { name: 'Удалить «Деньги»' }));
 
     const sheet = screen.getByRole('dialog', { name: 'Удалить «Деньги»?' });
-    expect(within(sheet).getByText('2 оценки будут удалены')).toBeInTheDocument();
+    expect(within(sheet).getByText('2 оценки будут удалены.')).toBeInTheDocument();
   });
 });
 

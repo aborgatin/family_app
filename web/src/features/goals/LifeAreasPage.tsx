@@ -182,8 +182,8 @@ function LifeAreaRow({
   const name = useAutoSaveText({ name: area.id, saved: area.name, save: saveName, required: true });
   const anchor = useAutoSaveText({ name: anchorField, saved: area.anchor ?? '', save: saveAnchor });
 
-  // «14 оценок будут удалены, 2 цели и 1 привычка перейдут в «Без сферы»», leaving out a part that
-  // is zero.
+  // «14 оценок будут удалены, 2 цели и 1 привычка перейдут в «Без сферы».», leaving out a part
+  // that is zero.
   const moved =
     goalCount > 0 && habitCount > 0
       ? t('goals.areas.deleteGoalsAndHabits', {
@@ -197,10 +197,11 @@ function LifeAreaRow({
     ratingCount > 0 && t('goals.areas.deleteRatings', { count: ratingCount }),
     moved,
   ].filter((part) => part !== false);
-  const message =
+  const text =
     parts.length === 2
       ? t('goals.areas.deleteParts', { first: parts[0], second: parts[1] })
       : parts[0];
+  const message = text === undefined ? undefined : t('goals.areas.deleteMessage', { text });
 
   useReportFailure(onFailure, area.id, name.failure);
   useReportFailure(onFailure, anchorField, anchor.failure);
