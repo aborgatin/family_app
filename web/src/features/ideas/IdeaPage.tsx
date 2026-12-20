@@ -11,6 +11,7 @@ import {
   EmptyState,
   GroupedSection,
   InputRow,
+  ListRow,
   Page,
   Sections,
   Sheet,
@@ -18,7 +19,7 @@ import {
   TextAreaRow,
   useAutoSaveText,
 } from '@/shared/ui';
-import { commentByline, ideaByline } from './ideaTexts';
+import { commentByline, ideaByline, issueLabel } from './ideaTexts';
 import { IDEAS_PATH } from './ideasPaths';
 import {
   awaitedQuestion,
@@ -137,7 +138,8 @@ interface IdeaStatusStepsProps {
 
 /**
  * «Статус»: the steps, a tap on another one asking first; «Готово» offers «Не будем» too, which
- * asks why and sends the reason as a comment that declines the Idea.
+ * asks why and sends the reason as a comment that declines the Idea. Under them «Issue #123», its
+ * issue link, once an Assistant has set one (#197).
  */
 function IdeaStatusSteps({ idea, ideas, comments, memberId }: IdeaStatusStepsProps) {
   const { t } = useTranslation();
@@ -164,6 +166,9 @@ function IdeaStatusSteps({ idea, ideas, comments, memberId }: IdeaStatusStepsPro
           else void move(idea, status satisfies IdeaStep);
         }}
       />
+      {idea.issueUrl != null && (
+        <ListRow href={idea.issueUrl} title={issueLabel(t, idea.issueUrl)} />
+      )}
       {declining && memberId !== undefined && (
         <DeclineSheet
           onDecline={(reason) => comments.decline(idea, memberId, reason)}

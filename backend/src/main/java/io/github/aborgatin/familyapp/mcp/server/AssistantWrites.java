@@ -28,8 +28,8 @@ class AssistantWrites {
   /**
    * What a log row points at: {@code list:<id>}, {@code item:<id>}, {@code child:<id>}, {@code
    * goal:<id>}, {@code habit:<id>}, {@code month:<YYYY-MM>}, {@code illness:<id>}, {@code
-   * illness_event:<id>}, {@code document:<id>}, {@code import_undo:<importId>}; an Assistant
-   * import's row is {@code import:<importId>} ({@link #logImport}).
+   * illness_event:<id>}, {@code document:<id>}, {@code idea:<id>}, {@code import_undo:<importId>};
+   * an Assistant import's row is {@code import:<importId>} ({@link #logImport}).
    */
   record Target(String kind, String id) {
 
@@ -70,6 +70,11 @@ class AssistantWrites {
     /** A Document an Assistant uploaded outside an import (#180). */
     static Target document(UUID id) {
       return new Target("document", id.toString());
+    }
+
+    /** An Idea: added, commented on, its status or issue link set (#197). */
+    static Target idea(UUID id) {
+      return new Target("idea", id.toString());
     }
 
     /** The undo of an Assistant import: a row of its own, apart from the import's. */

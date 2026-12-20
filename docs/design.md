@@ -219,7 +219,8 @@ opacity.
 
 ### Link
 
-Goes to another screen (`to`). Looks like the `Button` of the same `variant`, and takes the same
+Goes to another screen (`to`). Looks like the `Button` of the same `variant` and `size` (`small` in
+a section footer: «Подключить ассистента»), and takes the same
 content (text, icon + text, or icon + `label`). Use `Button` when it does anything besides
 navigating.
 
@@ -304,7 +305,11 @@ Show a row's error instead of its hint, not under it. Messages come from the err
 row's error an `alert` too (a save that failed after the field was left), and a hint a
 `role="status"` (a result to report, e.g. «Пароль изменён» under «Ваш профиль» after the password
 screen, «Ссылка скопирована» for a few seconds); `action` adds a small
-text `Button` after the line («Повторить»). A `header` also names the section (a region).
+text `Button` after the line («Повторить»). A line can also be a `SectionLink` (`{link: {label,
+to}}`, no text): a small `Link` to another screen alone on its line, its text lined up with the
+lines above («Подключить ассистента» under «Новая идея»). A `header` also names the section (a
+region). `id` lets a link scroll to the section (`/settings#assistants`): it stops below the nav
+bar (`scroll-mt-bar`).
 `below` puts something under the cell and above the footer, not on the cell (the `Composer` under
 an Idea's Discussion); with no rows the header is followed by it directly.
 
@@ -508,6 +513,8 @@ colour), `busy` (spinner). What it does decides what it is:
 - `to`: opens another screen, chevron on the right (a link);
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
   accent text for a row that adds something («Пригласить взрослого…», «Добавить ребёнка»);
+- `href`: opens a page outside the app in a new tab, accent text, no chevron (an Idea's «Issue
+  #123»);
 - neither: shows something, not tappable (the «Взрослые» rows).
 
 Touch: at least 44px tall, grey while pressed. Fine pointer: 36px, hover tint. Keyboard: tappable

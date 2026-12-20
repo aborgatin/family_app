@@ -122,6 +122,16 @@
     padding-top: calc(env(safe-area-inset-top) + 1.5rem);
   }
 }
+/*
+ * Where a section scrolled to (`GroupedSection` `id`, a link to `/settings#assistants`) stops: below
+ * the sticky nav bar (`pt-bar` plus its 2.75rem row), with a 1rem gap.
+ */
+@utility scroll-mt-bar {
+  scroll-margin-top: calc(env(safe-area-inset-top) + 3.75rem);
+  @media (display-mode: standalone) {
+    scroll-margin-top: calc(env(safe-area-inset-top) + 5.25rem);
+  }
+}
 @utility pb-safe-* {
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * --value(integer));
 }

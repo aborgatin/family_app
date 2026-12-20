@@ -129,7 +129,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
 | `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
-| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196), `TextLimit` (`fits`: a text's length in code points, which `notifications.idea` cuts a push's text by; `idea.too_long` inside) | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
+| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196), `TextLimit` (`fits`: a text's length in code points, which `notifications.idea` cuts a push's text by; `idea.too_long` inside), `Ideas` (`all`, `byId`: every Idea not deleted with its Discussion and `awaitingAnswer`, for `mcp`'s reads, #197), `IdeaStatus` (its wire names) | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
@@ -146,12 +146,13 @@ error`, `goals → lists` (it implements `GoalListGoals` and publishes `GoalDele
 `lists`, #158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`,
 for the month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest`
 checks both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp →
-lists` (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → error`, and nothing → `mcp`
-(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
-`FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child lists, #90) and for
-`Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock` when a
-ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync` only reads
-`version_seq` for the push answer (see [`sync.md`](sync.md)).
+lists` (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`,
+`IdeaStatus`, #197), `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members
+through `Operation.memberId()`, and `family` for the `FirstMemberRegistered` and `ChildDeleted`
+events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee must be a
+Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version sequence and
+trigger are database objects from `V1`; `sync` only reads `version_seq` for the push answer (see
+[`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
 on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
@@ -747,9 +748,10 @@ Notifications (spec #189).
   commented, the writer included, each once; `IdeaStatusChanged(ideaId, ideaTitle, ideaAuthorId,
   status, byMemberId, via)` when a push moves an Idea to another status (not the same one again, and
   never for the `declined` a declining comment sets: its `IdeaCommented` tells that). `via` is the
-  operation's Assistant, `null` from a device; Assistants writing Ideas arrive with #197. Each is
-  handled as the dose Notification is: a `@TransactionalEventListener` after the commit reads the
-  actor (`family.Members.byId`; gone, nothing is sent) and hands the sends to the class's own
+  operation's Assistant, `null` from a device: the Ideas tools' writes (#197) carry it, so each of
+  their pushes says «<Имя> через Claude» (`mcp.McpIdeasToolsTest`). Each is handled as the dose
+  Notification is: a `@TransactionalEventListener` after the commit reads the actor
+  (`family.Members.byId`; gone, nothing is sent) and hands the sends to the class's own
   single-thread executor (`idea-push`), in the order the changes were made. Sent at once, never
   batched, Mute does not apply, never to the actor; `Pushes.sendTo` leaves out those whose switch is
   off. Recipients: a new Idea, `family.Members.developers()` (the Developer switch on); a comment,
@@ -1063,23 +1065,32 @@ read only by the pull, no REST endpoints.
   `idea.decline_needs_reason` (only a declining comment sets it, #192), other text
   `validation.failed` (`value.invalid`). Title and details are checked against the stored
   status, before the move. A move to another status sets `lastActivityAt` from the `Clock`; the
-  same status again changes nothing. Anything else an upsert carries is ignored. A delete follows
+  same status again changes nothing. One carrying `issueUrl` (#197) sets the issue link, any
+  Member, any status, not an activity: an `https://` URL with a host, at most 2000 characters
+  (else `validation.failed`, `value.invalid` on `issueUrl`); only an Assistant's `set_idea_status`
+  sends it. Anything else an upsert carries is ignored. A create stores the push's `via` (the
+  Assistant it came through, `null` from a device; #197). A delete follows
   the author and `new` rules; delete wins. Pull: `authorId`, `title`, `details`, `status`,
-  `createdAt`, `lastActivityAt`.
+  `createdAt`, `lastActivityAt`, `via`, `issueUrl`.
 - `idea_comment` (`IdeaCommentService`, #192): an Idea's Discussion, every Member pulls every
   comment. An upsert of an unknown id writes it: `ideaId` required and an Idea that exists
   (`validation.failed`, `value.invalid` otherwise; one of a deleted Idea is `IGNORED`), `text`
   trimmed, non-blank (`required`), at most 4000 code points (`idea.too_long`), `asksAuthor` and
-  `declines` booleans (absent is false); the writer is the pushing Member (`authorId` in the
-  fields is ignored) and `createdAt` the `Clock`'s. `asksAuthor` from the Idea's author is
+  `declines` booleans (absent is false); the writer is the pushing Member (`authorId` in the fields
+  is ignored) and `createdAt` the `Clock`'s. `asksAuthor` from the Idea's author is
   `idea.question_from_author`. Append-only: an upsert of a known id changes nothing (`APPLIED`), a
   delete is `sync.read_only`. Applying it, after saving the comment, the server sets the Idea's
   `lastActivityAt` and, when it `declines`, its status to `declined` (a move, any status), so the
   comment's Version is below the status's. Deleting an Idea (`IdeaService`) soft-deletes its
-  comments first (`deleteCommentsOf`). Pull: `ideaId`, `authorId`, `text`, `asksAuthor`,
-  `declines`, `createdAt`. Tested by `ideas.IdeaCommentsSyncTest`.
+  comments first (`deleteCommentsOf`). The comment stores the push's `via` (#197). Pull: `ideaId`,
+  `authorId`, `text`, `asksAuthor`, `declines`, `createdAt`, `via`. Tested by
+  `ideas.IdeaCommentsSyncTest`.
 - `IdeaStatus`: the status as an enum, stored and sent as its lowercase wire name
   (`IdeaStatus.Column`, a JPA converter).
+- `Ideas` (#197), the module's read API for `mcp`: `all()` every Idea not deleted, newest
+  `lastActivityAt` first, then id, and `byId(id)` (empty for none or deleted), each an `IdeaView`
+  with its Discussion oldest first (`CommentView`s with `via`) and `awaitingAnswer()`, computed as
+  the web computes it (the latest Question to the author with no later comment by the author).
 - Tested by `ideas.IdeasSyncTest` (two Members, with a `TestClock`).
 - The Developer switch (#195) is `member.developer` in `family`, not here: the Member's own
   profile field, off by default, changed by `PATCH /api/members/me` `{developer}` and returned in

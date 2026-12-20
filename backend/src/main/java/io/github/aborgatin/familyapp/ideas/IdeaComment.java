@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
+import org.springframework.lang.Nullable;
 
 /**
  * A comment of an Idea's Discussion (GLOSSARY): its text, whether it is a Question to the author
@@ -39,6 +40,9 @@ class IdeaComment implements SyncedRecord {
   @Column(nullable = false)
   private Instant createdAt;
 
+  /** The Assistant it was written through, {@code null} from a device (ticket #197). */
+  @Nullable private String via;
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -59,6 +63,7 @@ class IdeaComment implements SyncedRecord {
       String text,
       boolean asksAuthor,
       boolean declines,
+      @Nullable String via,
       Instant now) {
     this.id = id;
     this.ideaId = ideaId;
@@ -66,6 +71,7 @@ class IdeaComment implements SyncedRecord {
     this.text = text;
     this.asksAuthor = asksAuthor;
     this.declines = declines;
+    this.via = via;
     this.createdAt = now;
   }
 
@@ -100,6 +106,11 @@ class IdeaComment implements SyncedRecord {
 
   Instant createdAt() {
     return createdAt;
+  }
+
+  @Nullable
+  String via() {
+    return via;
   }
 
   @Override

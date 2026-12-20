@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import io.github.aborgatin.familyapp.ideas.IdeaStatus;
 import io.github.aborgatin.familyapp.lists.ListKind;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -184,6 +185,46 @@ final class Summaries {
   /** {@code save_review_answers}: «Записал итоги декабря». */
   static String reviewAnswers(YearMonth month) {
     return "Записал итоги %s".formatted(MONTHS_OF[month.getMonthValue() - 1]);
+  }
+
+  /** {@code add_idea}: «Добавил идею «Подарки»». */
+  static String ideaAdded(String title) {
+    return "Добавил идею «%s»".formatted(title);
+  }
+
+  /**
+   * {@code comment_idea}: «Написал в идею «Подарки»», a Question to the author «Спросил автора идеи
+   * «Подарки»».
+   */
+  static String ideaCommented(String title, boolean asksAuthor) {
+    return (asksAuthor ? "Спросил автора идеи «%s»" : "Написал в идею «%s»").formatted(title);
+  }
+
+  /**
+   * {@code set_idea_status}: what it set of the Idea, its status ({@code null}: unchanged) and its
+   * issue link: «Перевёл идею «Подарки» в «Обсуждаем»», «Отказался от идеи «Подарки»», «Добавил
+   * ссылку на issue к идее «Подарки»», or the status then «, добавил ссылку на issue».
+   */
+  static String ideaStatusSet(String title, @Nullable IdeaStatus status, boolean linked) {
+    if (status == null) {
+      return "Добавил ссылку на issue к идее «%s»".formatted(title);
+    }
+    String moved =
+        status == IdeaStatus.DECLINED
+            ? "Отказался от идеи «%s»".formatted(title)
+            : "Перевёл идею «%s» в «%s»".formatted(title, statusName(status));
+    return linked ? moved + ", добавил ссылку на issue" : moved;
+  }
+
+  /** The Idea status as the app names it. */
+  private static String statusName(IdeaStatus status) {
+    return switch (status) {
+      case NEW -> "Новая";
+      case DISCUSSING -> "Обсуждаем";
+      case IN_PROGRESS -> "В работе";
+      case DONE -> "Готово";
+      case DECLINED -> "Не будем";
+    };
   }
 
   /** What a List of this kind holds, in the accusative after a count: 1 товар, 2 задачи… */

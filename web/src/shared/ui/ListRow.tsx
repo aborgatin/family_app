@@ -6,14 +6,16 @@ import { Spinner } from './Spinner';
 
 type RowAction =
   /** Opens another screen: the row gets a chevron. */
-  | { to: string; onClick?: never; destructive?: never; accent?: never }
+  | { to: string; href?: never; onClick?: never; destructive?: never; accent?: never }
+  /** Opens a page outside the app in a new tab: an accent-coloured row (an Idea's issue link). */
+  | { href: string; to?: never; onClick?: never; destructive?: never; accent?: never }
   /**
    * Does something; `destructive` makes it a red row (e.g. «Выйти», «Удалить …»), `accent` an
    * accent-coloured one that adds something (e.g. «Пригласить взрослого…»).
    */
-  | { onClick: () => void; destructive?: boolean; accent?: boolean; to?: never }
+  | { onClick: () => void; destructive?: boolean; accent?: boolean; to?: never; href?: never }
   /** Only shows something: not tappable. */
-  | { to?: never; onClick?: never; destructive?: never; accent?: never };
+  | { to?: never; href?: never; onClick?: never; destructive?: never; accent?: never };
 
 /** What a row shows, the same in a `ListRow` and an `EditableRow`. */
 export interface RowContentProps {
@@ -58,8 +60,8 @@ type ListRowProps = RowAction &
   };
 
 /**
- * A row of a `GroupedSection` that shows something, opens a screen (`to`, chevron) or does
- * something (`onClick`, optionally `destructive`, optionally with an `accessory` link). Touch: at
+ * A row of a `GroupedSection` that shows something, opens a screen (`to`, chevron), opens a page
+ * outside the app in a new tab (`href`) or does something (`onClick`, optionally `destructive`, optionally with an `accessory` link). Touch: at
  * least 44px tall, grey while pressed; fine pointer: tighter, hover tint.
  */
 export function ListRow({
@@ -88,7 +90,11 @@ export function ListRow({
       muted={muted}
       badges={badges}
       tone={
-        action.destructive === true ? 'destructive' : action.accent === true ? 'accent' : 'label'
+        action.destructive === true
+          ? 'destructive'
+          : action.accent === true || action.href !== undefined
+            ? 'accent'
+            : 'label'
       }
       chevron={action.to !== undefined}
     />
@@ -101,6 +107,18 @@ export function ListRow({
       <RouterLink to={action.to} className={`${ROW} ${TAPPABLE}`}>
         {inside}
       </RouterLink>
+    );
+  }
+  if (action.href !== undefined) {
+    return (
+      <a
+        href={action.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`${ROW} ${TAPPABLE}`}
+      >
+        {inside}
+      </a>
     );
   }
   if (action.onClick !== undefined && accessory !== undefined) {

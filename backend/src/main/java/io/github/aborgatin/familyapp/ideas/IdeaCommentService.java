@@ -98,6 +98,7 @@ class IdeaCommentService implements SyncableTable {
             TextLimit.within(text, TEXT_MAX),
             asksAuthor,
             declines,
+            operation.via(),
             now));
     // After the comment, so the reason comes before the status it sets (a lower Version).
     idea.commented(now);
@@ -148,6 +149,7 @@ class IdeaCommentService implements SyncableTable {
           fields.put("asksAuthor", comment.asksAuthor());
           fields.put("declines", comment.declines());
           fields.put("createdAt", comment.createdAt());
+          fields.put("via", comment.via());
         });
   }
 }

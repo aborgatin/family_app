@@ -25,9 +25,17 @@ export function ideaDay(t: TFunction, at: string, now: Date): string {
   );
 }
 
+/** «Анна», or «Анна через Claude» for what an Assistant wrote as her (#197). */
+function writer(t: TFunction, member: FamilyMember, via: string | null | undefined): string {
+  return via == null
+    ? member.displayName
+    : t('ideas.through', { name: member.displayName, assistant: via });
+}
+
 /**
- * «Анна · вчера»: the author's name and the day the Idea was made; a deleted Member's Ideas keep
- * their name. Just the day while the author is not on this device yet.
+ * «Анна · вчера», «Анна через Claude · вчера» when an Assistant suggested it: the author's name
+ * and the day the Idea was made; a deleted Member's Ideas keep their name. Just the day while the
+ * author is not on this device yet.
  */
 export function ideaByline(
   t: TFunction,
@@ -37,7 +45,7 @@ export function ideaByline(
 ): string {
   const day = ideaDay(t, idea.createdAt, now);
   const author = members?.get(idea.authorId);
-  return author === undefined ? day : t('ideas.byline', { name: author.displayName, day });
+  return author === undefined ? day : t('ideas.byline', { name: writer(t, author, idea.via), day });
 }
 
 /**
@@ -56,8 +64,9 @@ export function ideaRowByline(
 }
 
 /**
- * «Анна · сегодня 10:12»: the writer's name and when; «вчера 18:40», else «12 нояб. 09:05». Just
- * the time while the writer is not on this device yet.
+ * «Анна · сегодня 10:12»: the writer's name, «через Claude» after it when an Assistant wrote it,
+ * and when; «вчера 18:40», else «12 нояб. 09:05». Just the time while the writer is not on this
+ * device yet.
  */
 export function commentByline(
   t: TFunction,
@@ -68,6 +77,17 @@ export function commentByline(
   const at = new Date(comment.createdAt);
   const day = nearDay(t, daysAgo(at, now), () => shortDay(at, now));
   const when = t('ideas.commentTime', { day, time: timeOf(at) });
-  const writer = members?.get(comment.authorId);
-  return writer === undefined ? when : t('ideas.byline', { name: writer.displayName, day: when });
+  const member = members?.get(comment.authorId);
+  return member === undefined
+    ? when
+    : t('ideas.byline', { name: writer(t, member, comment.via), day: when });
+}
+
+/** The issue's number at the end of its link (`…/issues/123`, `…/pull/123`), if it has one. */
+const ISSUE_NUMBER = /\/(?:issues|pull)\/(\d+)\/?$/;
+
+/** «Issue #123» for an issue link, «Issue» for any other `https://` URL. */
+export function issueLabel(t: TFunction, url: string): string {
+  const number = ISSUE_NUMBER.exec(url)?.[1];
+  return number === undefined ? t('ideas.issue') : t('ideas.issueNumber', { number });
 }

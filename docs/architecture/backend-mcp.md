@@ -163,8 +163,9 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
   limit?=30)` (`ListReads`, on `lists.Lists`). Kinds and Visibility are lower-case codes in and out
   (`shopping`, `todo`, `wish`; `private`, `shared`); dates `YYYY-MM-DD`, times `HH:mm`; an item has
   `description`, `dueDate`, `dueTime`, `assignee {id, name}`, `repeat`, `done {by, date, time}` (the
-  done moment in the JVM's zone, or `null` while open) and `url`. `list_lists` leaves Goal lists
-  out, as Home does; `get_list` of a Shopping list answers `categories [{name, items}]` in its
+  done moment in the JVM's zone, `LocalMoment`, or `null` while open) and `url`. A Member in a read
+  answer is `{id, name}` (`MemberNames`, shared with the Ideas tools). `list_lists` leaves Goal
+  lists out, as Home does; `get_list` of a Shopping list answers `categories [{name, items}]` in its
   order, the Unnamed category as «Без категории», empty ones left out, other Lists `items`; another
   Member's Private List or Goal list is `list.not_found`, the app's own, and the Member's own Goal
   list is `goals.disabled` while their Goals switch is off (spec #167 story 22). `get_upcoming`
@@ -286,6 +287,37 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     - Log targets `habit:<id>`, `goal:<id>`, `month:<YYYY-MM>`; the summaries «Отметил «Бег» за
       10 декабря», «Оценил декабрь: Спорт 8, Деньги 5», «Записал «Вес»: 84,5 кг», «Записал
       итоги декабря».
+  - The Ideas tools (#197, spec #189 "MCP tools"; `IdeaReads` on `ideas.Ideas`, `IdeaWrites`),
+    `family` scope, so on every connection. Snake-case arguments as the spec names them
+    (`ask_author`, `issue_url`). An Idea answers `{id, title, details, author {id, name}, via,
+    created, status, issueUrl, awaitingAnswer, lastActivity, discussion, url}`, a comment
+    `{writer {id, name}, via, date, time, text, question, declines}`; statuses are their wire
+    names (`in_progress`, the schema's `enum` from `IdeaStatus`), moments `{date, time}`
+    (`created`, `lastActivity`; flat on a comment) in the JVM's zone as `get_list`'s Done
+    (`LocalMoment`), `url` `/ideas/<id>`; a removed Member's name is `null` (`MemberNames`). The
+    writes read the Idea as `Ideas.IdeaView` (`IdeaReads.view`) and build the answer map only to
+    return it. An unknown or deleted Idea is
+    `idea.not_found` (404, `params.id`, an MCP-only code with its message in `ToolErrors`).
+    - `list_ideas(status?)` (read): `ideas [{id, title, author, status, awaitingAnswer,
+      lastActivity, url}]` of that status, else every one not `done` or `declined`, newest
+      activity first. `get_idea(id)` (read): the Idea with its whole Discussion, oldest first.
+    - `add_idea(title, details?)` (append: each call adds one): an `idea` upsert with a random
+      id, `authorId` the Member, `status` `new`; the table's rules (`idea.title_blank`,
+      `idea.too_long`). Log «Добавил идею «Подарки»».
+    - `comment_idea(id, text, ask_author?=false)` (append): an `idea_comment` upsert; the author
+      asking is the table's `idea.question_from_author`, whose message in `ToolErrors` tells the
+      Assistant to write a plain comment. Log «Написал в идею «Подарки»», «Спросил автора идеи
+      «Подарки»».
+    - `set_idea_status(id, status?, issue_url?, reason?)` (write): neither `status` nor
+      `issue_url` is `validation.failed` (`status` `required`); `reason` is `required` with
+      `declined` and `value.invalid` without it. A move is an `idea` upsert of `status`, a link
+      one of `issueUrl` (in the same upsert with a move), `declined` an `idea_comment` with
+      `declines: true` and the reason as its text, as the app declines. What the Idea already
+      has (its status, its link) writes and logs nothing, so a retry is safe. Log «Перевёл идею
+      «Подарки» в «Обсуждаем»», «Отказался от идеи «Подарки»», «Добавил ссылку на issue к идее
+      «Подарки»», a move with a link «…, добавил ссылку на issue».
+    - Each write answers the Idea as `get_idea`; log target `idea:<id>`. Tested by
+      `mcp.McpIdeasToolsTest` (as two Members, with the `FakePushGateway`).
   - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
     filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
     `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.
