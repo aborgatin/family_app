@@ -1,10 +1,7 @@
-# NNNN — Ideas live in the app; the public repository gets only the developer's own words
+# 0013 — Ideas live in the app; the public repository gets only the developer's own words
 
 - **Status:** Accepted
 - **Date:** 2026-12-20
-
-The number is given when the PR with this decision merges (another ADR, #143, may take the next
-one first).
 
 ## Context
 Ideas «Идеи» (#183) let both Members suggest changes to the app and discuss them, also through
