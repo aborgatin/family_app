@@ -47,7 +47,12 @@ class CheckInsSyncTest {
     clock.setToday(LocalDate.of(2026, 12, 10));
     anna = SyncRequests.bootstrapAnna(mvc);
     jogging = UUID.randomUUID();
-    SyncRequests.pushApplied(anna, HabitsSyncTest.habit(jogging, "WEEK", 3));
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(
+            "habit",
+            jogging,
+            "{\"name\":\"Бег\",\"period\":\"WEEK\",\"timesPerPeriod\":3,\"createdOn\":\"2026-12-01\"}"));
   }
 
   @Test
@@ -71,7 +76,7 @@ class CheckInsSyncTest {
     SyncRequests.pushApplied(anna, checkIn(id, jogging, "2026-12-09"));
     SyncRequests.pushApplied(annasLaptop, checkIn(id, jogging, "2026-12-09"));
 
-    assertThat(GoalsVisibilityTest.changesOf(anna, CHECK_IN)).hasSize(1);
+    assertThat(SyncRequests.changes(anna, CHECK_IN)).hasSize(1);
     assertThat(SyncRequests.fields(annasLaptop, CHECK_IN, id)).containsEntry("day", "2026-12-09");
   }
 

@@ -9,7 +9,6 @@ import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,11 +26,17 @@ class AreaRatingService implements SyncableTable {
 
   private final AreaRatingRepository ratings;
   private final LifeAreaRepository areas;
+  private final LiveLifeAreas liveAreas;
   private final Clock clock;
 
-  AreaRatingService(AreaRatingRepository ratings, LifeAreaRepository areas, Clock clock) {
+  AreaRatingService(
+      AreaRatingRepository ratings,
+      LifeAreaRepository areas,
+      LiveLifeAreas liveAreas,
+      Clock clock) {
     this.ratings = ratings;
     this.areas = areas;
+    this.liveAreas = liveAreas;
     this.clock = clock;
   }
 
@@ -70,11 +75,7 @@ class AreaRatingService implements SyncableTable {
     UUID lifeAreaId = errors.requiredUuid("lifeAreaId", operation.text("lifeAreaId"));
     YearMonth month = errors.requiredParsed("month", operation.text("month"), YearMonth::parse);
     int value = requiredValue(operation, errors);
-    LifeArea area =
-        areas
-            .findById(lifeAreaId)
-            .filter(found -> found.owner().visibleTo(operation.memberId()))
-            .orElseThrow(() -> Owner.notFound("lifeAreaId", lifeAreaId));
+    LifeArea area = liveAreas.visible(lifeAreaId, operation.memberId());
     if (area.deleted()) {
       return Outcome.IGNORED;
     }
@@ -137,7 +138,7 @@ class AreaRatingService implements SyncableTable {
    * ahead the next month on the last day.
    */
   private void checkMonth(YearMonth month) {
-    LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
+    LocalDate today = InstallationDay.today(clock);
     YearMonth behind = YearMonth.from(today.minusDays(1));
     YearMonth ahead = YearMonth.from(today.plusDays(1));
     boolean allowed =

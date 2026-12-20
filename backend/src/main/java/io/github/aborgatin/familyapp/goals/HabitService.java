@@ -30,12 +30,11 @@ class HabitService implements SyncableTable {
   private static final String STOPPED_PERIODS = "stoppedPeriods";
 
   private final HabitRepository habits;
-  private final LifeAreaRepository areas;
+  private final LiveLifeAreas areas;
   private final CheckInService checkIns;
   private final Clock clock;
 
-  HabitService(
-      HabitRepository habits, LifeAreaRepository areas, CheckInService checkIns, Clock clock) {
+  HabitService(HabitRepository habits, LiveLifeAreas areas, CheckInService checkIns, Clock clock) {
     this.habits = habits;
     this.areas = areas;
     this.checkIns = checkIns;

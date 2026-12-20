@@ -75,6 +75,12 @@ public final class SyncRequests {
     return found.isEmpty() ? null : found.get(0);
   }
 
+  /** Every change of {@code table} a first pull (since 0) returns. */
+  public static List<Map<String, Object>> changes(Browser device, String table) throws Exception {
+    String body = pull(device, 0).andReturn().getResponse().getContentAsString();
+    return JsonPath.read(body, "$.changes[?(@.table=='" + table + "')]");
+  }
+
   /** The fields of the row as a first pull (since 0) returns them; {@code null} when absent. */
   @Nullable
   @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.

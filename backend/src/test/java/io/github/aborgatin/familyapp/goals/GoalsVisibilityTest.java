@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
@@ -121,14 +120,14 @@ class GoalsVisibilityTest {
   void theOtherMemberPullsNoRowAndNoTombstone(ModuleTable table) throws Exception {
     long before = SyncRequests.version(SyncRequests.pull(boris, 0));
     // His own rows of the table, if it has any (his Default Shopping lists, for the Goal list).
-    List<Map<String, Object>> his = changesOf(boris, table.name());
+    List<Map<String, Object>> his = SyncRequests.changes(boris, table.name());
 
     UUID id = table.create().make(anna);
     table.change().make(anna);
 
     assertThat(SyncRequests.change(boris, 0, table.name(), id)).isNull();
     assertThat(SyncRequests.change(boris, before, table.name(), id)).isNull();
-    assertThat(changesOf(boris, table.name())).isEqualTo(his);
+    assertThat(SyncRequests.changes(boris, table.name())).isEqualTo(his);
   }
 
   @ParameterizedTest
@@ -257,10 +256,5 @@ class GoalsVisibilityTest {
             GOAL_LIST_ITEM,
             "{\"listId\":\"%s\",\"text\":\"%s\"}".formatted(GOAL_LIST, text)));
     return GOAL_LIST_ITEM;
-  }
-
-  static List<Map<String, Object>> changesOf(Browser device, String table) throws Exception {
-    String body = SyncRequests.pull(device, 0).andReturn().getResponse().getContentAsString();
-    return JsonPath.read(body, "$.changes[?(@.table=='" + table + "')]");
   }
 }

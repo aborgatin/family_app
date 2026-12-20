@@ -38,7 +38,7 @@ CREATE TRIGGER habit_bump_version
 -- Check-ins (ticket #160): a Habit done on one day, as written. The id is the client's UUID v5 of
 -- the Habit and the day, so two devices checking in the same day offline push one row; unchecking
 -- soft-deletes it, checking in again restores it. At most one live Check-in per Habit and day. Any
--- past day; no day after tomorrow in the server's time zone.
+-- past day; no day after tomorrow in the installation's time zone.
 CREATE TABLE check_in (
   id         UUID PRIMARY KEY,
   member_id  UUID NOT NULL REFERENCES member (id),

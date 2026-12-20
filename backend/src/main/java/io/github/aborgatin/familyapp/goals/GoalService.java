@@ -10,7 +10,6 @@ import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,15 +30,12 @@ import org.springframework.stereotype.Service;
 class GoalService implements SyncableTable {
 
   private final GoalRepository goals;
-  private final LifeAreaRepository areas;
+  private final LiveLifeAreas areas;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
   GoalService(
-      GoalRepository goals,
-      LifeAreaRepository areas,
-      ApplicationEventPublisher events,
-      Clock clock) {
+      GoalRepository goals, LiveLifeAreas areas, ApplicationEventPublisher events, Clock clock) {
     this.goals = goals;
     this.areas = areas;
     this.events = events;
@@ -212,7 +208,7 @@ class GoalService implements SyncableTable {
   }
 
   private LocalDate today() {
-    return LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
+    return InstallationDay.today(clock);
   }
 
   /**

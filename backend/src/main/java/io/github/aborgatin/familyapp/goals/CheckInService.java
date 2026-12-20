@@ -8,7 +8,6 @@ import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,7 +40,7 @@ class CheckInService implements SyncableTable {
   /**
    * The id is the client's UUID v5 of the Habit and the day (sync.md). An upsert of an unknown id
    * checks the pusher's Habit in on the day ({@code habitId} and {@code day} required): any past
-   * day, and today with a day's leeway in the server's time zone, never later ({@code
+   * day, and today with a day's leeway in the installation's time zone, never later ({@code
    * check_in.day_out_of_range}); a day already checked in under another id is ignored. An upsert of
    * a known one restores it if it was unchecked; it never changes its Habit or day. A delete
    * unchecks it (soft delete). A Check-in of a deleted Habit is ignored; of another Member's, or of
@@ -73,7 +72,7 @@ class CheckInService implements SyncableTable {
     if (habit.deleted()) {
       return Outcome.IGNORED;
     }
-    LocalDate latest = LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault()).plusDays(1);
+    LocalDate latest = InstallationDay.today(clock).plusDays(1);
     if (day.isAfter(latest)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "check_in.day_out_of_range");
     }

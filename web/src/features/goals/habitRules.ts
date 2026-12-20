@@ -29,30 +29,25 @@ export interface StreakHabit {
   stoppedPeriods: readonly StoppedPeriod[];
 }
 
+/** The day `days` days after `day` (before it when negative). */
+function addDays(day: string, days: number): string {
+  const date = localDay(day);
+  return dayOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
+}
+
 /** The first and last day of the period `day` is in. */
 function periodAround(period: HabitPeriod, day: string): { first: string; last: string } {
   const date = localDay(day);
   if (period === 'DAY') return { first: day, last: day };
   if (period === 'WEEK') {
     // getDay(): 0 is Sunday; Monday starts the week.
-    const monday = new Date(
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate() - ((date.getDay() + 6) % 7),
-    );
-    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
-    return { first: dayOf(monday), last: dayOf(sunday) };
+    const monday = addDays(day, -((date.getDay() + 6) % 7));
+    return { first: monday, last: addDays(monday, 6) };
   }
   return {
     first: dayOf(new Date(date.getFullYear(), date.getMonth(), 1)),
     last: dayOf(new Date(date.getFullYear(), date.getMonth() + 1, 0)),
   };
-}
-
-/** The day before `day`. */
-function dayBefore(day: string): string {
-  const date = localDay(day);
-  return dayOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1));
 }
 
 /** How many of `checkIns` fall from `first` to `last`. */
@@ -84,7 +79,7 @@ export function streak(habit: StreakHabit, checkIns: readonly string[], today: s
       if (done) count += 1;
       else if (first !== current) break;
     }
-    ({ first, last } = periodAround(habit.period, dayBefore(first)));
+    ({ first, last } = periodAround(habit.period, addDays(first, -1)));
   }
   return count;
 }
@@ -101,10 +96,8 @@ export function checkInsThisPeriod(
 
 /** The days of the week `day` is in, Monday to Sunday: the week grid's. */
 export function weekOf(day: string): string[] {
-  const monday = localDay(periodAround('WEEK', day).first);
-  return Array.from({ length: 7 }, (_, index) =>
-    dayOf(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index)),
-  );
+  const monday = periodAround('WEEK', day).first;
+  return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
 }
 
 /**

@@ -245,7 +245,7 @@ class HabitsSyncTest {
     return period;
   }
 
-  static String habit(UUID id, String period, double timesPerPeriod) {
+  private static String habit(UUID id, String period, double timesPerPeriod) {
     return SyncRequests.upsert(
         HABIT,
         id,
