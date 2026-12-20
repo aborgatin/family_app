@@ -17,7 +17,7 @@ step with the headings).
 - [Theme](#theme): «Авто», light and dark, the stored choice and the theme script
 - [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide, keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, TitledSections, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -765,6 +765,19 @@ the year. A `progressbar` named by its `label` (the Goal's name), 0–100, its `
 out («42 %, прошло 44 % года»); a Goal without progress leaves `progress` out: an empty track
 with the marker, no value. Inside a row (the hub's Goal row, under the name) it is as wide as the
 text; with `row` it is a row of its own in a `GroupedSection` (the Goal page).
+
+### HabitWeekGrid
+
+A Habit's week (spec #151, #160): a row of its own in a `GroupedSection`, seven equal columns,
+Monday to Sunday, each the weekday in `caption` `secondary-label` («пн») over a circle with the
+day of the month in `footnote`. Checked in: a filled `accent-fill` circle, the date semibold in
+`on-accent`; not checked in: an empty ring, 1.5px `secondary-label` (3:1 or more on `cell`), the
+date in `label`; a day to come: no ring, the date in `tertiary-label`, disabled. A `group` named
+by its `label` («Неделя «Бег»») of checkboxes (`role="checkbox"`, `aria-checked`), each named
+by the day in full («понедельник, 7 декабря»); `onChange(day, checked)` gets the day and its new
+state. Tap, click, Space or Enter toggles a day; focus shows the accent outline. Touch: 44×44
+targets around a 32px circle; fine pointer: 32×32 around 28px. Same on narrow and wide windows:
+seven columns fit a phone.
 
 ### TitledSections
 

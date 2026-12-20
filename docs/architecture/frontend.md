@@ -96,7 +96,10 @@ web/src/
                         (`/goals`) with WheelSection, LifeAreasPage, MonthlyReviewPage, GoalPage,
                         useGoalHome (a Goal list's back link, given to lists by app), goalsApi
                         (the switch, REST), useGoalsSwitch(), useLifeAreas(), useAreaRatings(),
-                        reviewMonth (the months' pure rules), goalsPaths
+                        reviewMonth (the months' pure rules), goalsPaths, HabitsPage
+                        (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
+                        useCheckIns(), habitRules (the Streak and the Check-in id, pure),
+                        habitTexts
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
@@ -176,6 +179,7 @@ frame around every screen and the place a sidebar goes later.
 | `/medical/documents/:documentId`, `/children/:id/medical/documents/:documentId` | `DocumentPage` (the file full screen) | logged in |
 | `/goals`                 | `GoalsHubPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/areas`           | `LifeAreasPage` (goes to Home while the Goals switch is off) | logged in |
+| `/goals/habits`          | `HabitsPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/reviews/:month`  | `MonthlyReviewPage` (to Home while the switch is off; a path that is no `YYYY-MM` goes to the hub) | logged in |
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 
@@ -278,7 +282,9 @@ code that touches IndexedDB or the sync API:
   areas, with version 11; `area_rating`, indexed by `lifeAreaId` (a dependent table of its Life
   area), with version 12; `goal`, the Member's Goals, with version 13: not a dependent table of
   its Life area, whose deletion only clears the Goal's `lifeAreaId` on the server; version 14
-  indexes `list` by `goalId`, for Goal lists (#158), a dependent table of the Goal). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
+  indexes `list` by `goalId`, for Goal lists (#158), a dependent table of the Goal; version 15
+  adds `habit`, the Member's Habits, not a dependent table of their Life area (as Goals), and
+  `check_in`, indexed by `habitId`, a dependent table of its Habit, #160). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
   or on the server, marked `deleted: true` (sync.md, Client). A row holds the
   fields the pull sent and `version`, the Version it was pulled with (none on a row created here
   until the pull brings it back). Also there:
@@ -1113,7 +1119,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
 
 ## Goals
 
-«Цели и сферы» (spec #151; tickets #154 to #159 so far), `features/goals`:
+«Цели и сферы» (spec #151; tickets #154 to #160 so far), `features/goals`:
 
 - **The Goals switch**: `useGoalsSwitch()` → `{enabled, turn}`. `enabled` comes from the local
   store's `goals_profile` (only the Member's own row is ever pulled): `undefined` until the first
@@ -1138,7 +1144,8 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   no subtitle.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
   `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`; «Все итоги» comes later);
-  its body is the wheel card `WheelSection`, then «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
+  its body is the wheel card `WheelSection`, then «Привычки сегодня» (`HabitsToday`, #160), then
+  «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
   (`Navigate replace`), also when it goes off on another device while the hub is open.
 - **Life areas** `useLifeAreas()` → `{load, add, rename, anchorTo, move, remove}` over `life_area`
   (`useSyncedRows`, by position then id); each write sends only what it changes. The starter set
@@ -1149,8 +1156,10 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   as its `secondary` line (placeholder «Подсказка», `Подсказка к сфере «…»`), both auto-saved;
   delete after «Удалить «Деньги»?», with «2 оценки будут удалены» as the message when it has Area
   ratings (`goals.areas.deleteRatings`, plural) and «2 цели перейдут в «Без сферы»» when it has
-  Goals of any year (`goals.areas.deleteGoals`), joined by a comma when both (`deleteParts`;
-  ticket 7 adds the Habits); «+
+  Goals of any year (`goals.areas.deleteGoals`), «1 привычка перейдёт в «Без сферы»» when it has
+  Habits, stopped ones too (`deleteHabits`), «2 цели и 1 привычка перейдут в «Без сферы»» when it
+  has both (`deleteGoalsAndHabits` with `goalCount` and `habitCount`), joined to the ratings by a
+  comma (`deleteParts`); «+
   Добавить» opens `NewLifeAreaSheet` «Новая сфера» («Название» required, «Подсказка»), adding it
   last. With none: «Сфер пока нет». No limit on their number.
 - **Area ratings** `useAreaRatings()` → `{load, rate}` over `area_rating` (#156): `rate(area,
@@ -1237,6 +1246,41 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   in the order added, text and Description only (no Due date, Assignee or Repeat); then opens the
   new Goal's page. The original is left as it is. A past year's Goal stays editable. An unknown
   Goal: «Такой цели нет».
+- **Habits** `useHabits()` → `{load, create, stop, resume, remove}` over `habit` (#160), by
+  `createdOn`, then name, then id (U10). `create(id, newHabit)` writes `name` (trimmed),
+  `lifeAreaId` when given, `period`, `timesPerPeriod`, `stopped: false`, `stoppedPeriods: []` and
+  `createdOn` (today by the device). `stop` sets `stopped` and opens a stopped period today
+  (`{from: today, to: null}`); `resume` clears `stopped` and closes it today; the Streak skips the
+  periods they touch. `remove` deletes it; the server deletes its Check-ins, and the local ones
+  go with its tombstone (`DEPENDENT_TABLES`). A Habit whose Life area is gone is in none.
+- **Check-ins** `useCheckIns()` → `{load, daysByHabit, checkIn}` over `check_in`:
+  `checkIn(habit, day, checked)` upserts `{habitId, day}` with the id every device gives it
+  (`checkInId(habitId, day)`, the UUID v5 of the day in the Habit's id; sync.md "Client UUIDs"),
+  or deletes it; checking in again restores the same row. Rules (`habitRules.ts`, unit-tested):
+  `streak(habit, days, today)` (consecutive periods done N times, newest first; the current
+  period counts once done and is otherwise skipped; a period stopped on any day counts neither
+  way; from the period of the earliest Check-in or the creation, whichever is earlier; weeks from
+  Monday, calendar months), `checkInsThisPeriod`, `weekOf(day)` (Monday to Sunday), `MOST_TIMES`
+  (1, 7, 28). `habitTexts.ts`: «Серия: 5 дней» / «4 недели» / «2 месяца»
+  (`goals.habits.streakDays|Weeks|Months`, plurals), «1 из 2 на этой неделе» / «3 из 8 в этом
+  месяце», «3 раза в неделю», and the week grid's days.
+- **«Привычки сегодня»** `HabitsToday` on the hub: a `GroupedSection` with a `ListRow` per active
+  Habit, its `leading` a `DoneToggle` «Сегодня «Бег»» that checks it in today (a second tap
+  unchecks it, without asking), its subtitle «1 из 2 на этой неделе» / «3 из 8 в этом месяце»
+  for a weekly or monthly Habit; then «Все привычки» to `/goals/habits`; with none, «Привычек пока
+  нет» in the footer. Stopped Habits are left out.
+- **«Привычки»** `HabitsPage` (`/goals/habits`, `GOALS_HABITS_PATH`, back «Цели и сферы»; to Home
+  while the switch is off): each active Habit a `GroupedSection` of its own, named by the Habit,
+  with its `ListRow` (the name, «Серия: 5 дней»), which opens an `ActionSheet` «Остановить» /
+  «Удалить», and its `HabitWeekGrid` «Неделя «Бег»» (this week, Monday to Sunday; past days and
+  today check in and out with a tap, days to come disabled); then «Остановленные», collapsed
+  («Показать» / «Скрыть»), only while some Habit is stopped, its rows offering «Возобновить» /
+  «Удалить»; then «+ Новая привычка», with «Привычек пока нет» in the footer while there are none.
+  «Удалить» asks «Удалить «Бег»?» with the message «Отметки удалятся.». The «Новая привычка»
+  sheet (`NewHabitSheet`): «Название» (required), «Сфера» («Без сферы» first and default), «Как
+  часто» (`SegmentedControl` «Раз в день» / «В неделю» / «В месяц») and, for a week or a month,
+  «Сколько раз» (`SelectRow`, «3 раза в неделю», 1–7 or 1–28; 3 and 4 at first). The server's
+  `habit.target_out_of_range` and `check_in.day_out_of_range` show as rejections.
 - Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9),
   `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10),
   `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the
@@ -1246,10 +1290,14 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `features/goals/goalList.test.tsx` (the Goal list, By tasks, the delete message, the Home row's
   checkpoint, the store upgrade from version 13), `features/goals/goalYears.test.tsx` (the year
   switcher, carry-over) and
-  `features/goals/goalRules.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
+  `features/goals/goalRules.test.ts`, `features/goals/habits.test.tsx` (the Habits page, the
+  week grid, the sheet, stop, resume and delete, «Привычки сегодня», a deleted Life area's
+  Habits, the store upgrade from version 14; the device date fixed) and
+  `features/goals/habitRules.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
   areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
   `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers, more?)`,
-  `goalListRow(n, goal)`,
+  `goalListRow(n, goal)`, `habitRow(n, name, more?)`, `checkInRow(habit, day)` (its id the UUID
+  v5 the app gives it),
   `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
 
 ## PWA

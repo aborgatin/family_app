@@ -151,6 +151,52 @@ const setCurrent = (value) => [
   { press: "Enter" },
   { wait: 400 },
 ];
+/** Steps from /settings that turn «Цели и сферы» on and open «Привычки» from the hub (#160). */
+const goalsHabits = [
+  ...goalsHub,
+  { click: 'role=link[name="Все привычки"]' },
+  { waitFor: 'role=heading[level=1][name="Привычки"]' },
+];
+/**
+ * Steps on «Привычки» that add a Habit through «+ Новая привычка»: `name`, a Life area (`area`,
+ * or «Без сферы»), and `times` a week or a month (`period` «В неделю» / «В месяц»), else daily.
+ */
+const newHabit = ({ name, area, period, times }) => [
+  { click: 'role=button[name="+ Новая привычка"]' },
+  { waitFor: "role=dialog" },
+  { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
+  ...(area === undefined
+    ? []
+    : [{ select: 'role=dialog >> role=combobox[name="Сфера"]', value: area }]),
+  ...(period === undefined
+    ? []
+    : [
+        { click: `role=dialog >> role=radio[name="${period}"]` },
+        { select: 'role=dialog >> role=combobox[name="Сколько раз"]', value: times },
+      ]),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: `role=region[name="${name}"]` },
+];
+/** Steps on «Привычки» that check `name` in on the days `days` (0 Monday … 6 Sunday) of the week. */
+const checkInOn = (name, days) =>
+  days.flatMap((day) => [
+    { click: `role=group[name="Неделя «${name}»"] >> role=checkbox >> nth=${day}` },
+    { wait: 200 },
+  ]);
+/** Steps from /settings to «Привычки» with three Habits, two checked in this week (#160). */
+const goalsWithHabits = [
+  ...goalsHabits,
+  ...newHabit({ name: "Бег", area: "Здоровье и спорт", period: "В неделю", times: "3 раза в неделю" }),
+  ...newHabit({ name: "Вода" }),
+  ...newHabit({ name: "Читать", area: "Развитие", period: "В месяц", times: "8 раз в месяц" }),
+  ...checkInOn("Бег", [0, 2]),
+  ...checkInOn("Вода", [0, 1, 2, 3]),
+];
+/** Steps on «Привычки» that open the actions of the Habit `name` and pick `action`. */
+const habitAction = (name, action) => [
+  { click: `role=button[name=/^${name}/]` },
+  { click: `role=dialog[name="${name}"] >> role=button[name="${action}"]` },
+];
 /** Steps from /settings to the hub with three Goals of this year, one on its way (#157). */
 const goalsHubWithGoals = [
   ...goalsHub,
@@ -530,6 +576,73 @@ export default {
       path: "/settings",
       isolate: true,
       steps: [...goalsHub, openReview(2)],
+    },
+    // «Привычки сегодня» on the hub (#160): a toggle per active Habit, «1 из 3 на этой неделе».
+    {
+      name: "goals-hub-habits",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsWithHabits,
+        { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+        { waitFor: 'role=checkbox[name="Сегодня «Вода»"]' },
+      ],
+    },
+    // «Привычки» with none yet: «Привычек пока нет», «+ Новая привычка».
+    {
+      name: "goals-habits-empty",
+      path: "/settings",
+      isolate: true,
+      steps: [...goalsHabits, { waitFor: "text=Привычек пока нет" }],
+    },
+    // Three Habits, each with its Streak and week grid.
+    {
+      name: "goals-habits",
+      path: "/settings",
+      isolate: true,
+      steps: goalsWithHabits,
+    },
+    // A stopped Habit in «Остановленные», shown.
+    {
+      name: "goals-habits-stopped",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsWithHabits,
+        ...habitAction("Читать", "Остановить"),
+        { click: 'role=button[name="Показать"]' },
+        { waitFor: 'role=region[name="Остановленные"] >> role=button[name=/^Читать/]' },
+      ],
+    },
+    // «+ Новая привычка»: the sheet, a weekly Habit filled in.
+    {
+      name: "goals-habits-new",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHabits,
+        { click: 'role=button[name="+ Новая привычка"]' },
+        { waitFor: "role=dialog" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Бег" },
+        { select: 'role=dialog >> role=combobox[name="Сфера"]', value: "Здоровье и спорт" },
+        { click: 'role=dialog >> role=radio[name="В неделю"]' },
+        { select: 'role=dialog >> role=combobox[name="Сколько раз"]', value: "3 раза в неделю" },
+        { wait: 400 },
+      ],
+    },
+    // Deleting a Habit asks «Удалить «Бег»? Отметки удалятся.».
+    {
+      name: "goals-habits-delete-confirm",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsWithHabits,
+        ...habitAction("Бег", "Удалить"),
+        { waitFor: 'role=dialog[name="Удалить «Бег»?"]' },
+        { wait: 400 },
+      ],
     },
     // «Сферы» (#155): the starter set, the first Life area given an Anchor («Подсказка»).
     {

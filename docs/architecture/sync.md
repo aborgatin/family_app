@@ -45,6 +45,8 @@ table adds it here.
 | `life_area`   | `V26__life_area.sql`            | client (`newLifeAreaId()`); the starter set by the server, the first time the Goals switch goes on (#155) | R1.4  |
 | `area_rating` | `V27__area_rating.sql`          | client: UUID v5 of the month in the Life area's id (`nameBasedId`), so one row per Life area and month on every device (#156) | R1.4  |
 | `goal`        | `V28__goal.sql`                 | client (`newGoalId()`); a Goal for one year, NUMBER, BY_TASKS or NONE so far; deleting its Life area clears its `lifeAreaId` (#157); deleting it deletes its Goal list (#158) | R1.4  |
+| `habit`       | `V30__habit_check_in.sql`       | client (`newHabitId()`); «N раз в день / неделю / месяц», stopped and resumed with its `stoppedPeriods`; deleting its Life area clears its `lifeAreaId`; deleting it deletes its Check-ins (#160) | R1.4  |
+| `check_in`    | `V30__habit_check_in.sql`       | client: UUID v5 of the day in the Habit's id (`checkInId`), so one row per Habit and day on every device; unchecking deletes it, checking in again restores it (#160) | R1.4  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -79,11 +81,11 @@ chose; the server never generates one for them, except for the next occurrence o
 the time), so Items added on one device and not yet pulled back keep the order they were added in. Members get theirs from the server at registration.
 A row that exists at most once per something takes a name-based id instead, the UUID v5 of a name
 in a namespace UUID (`nameBasedId(namespace, name)` from `@/shared/sync`, RFC 9562, synchronous):
-an Area rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's will be the
-day in its Habit's id. Two devices writing it offline push the same id, so they write one row
+an Area rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's is the day
+(`YYYY-MM-DD`) in its Habit's id (`checkInId`, #160). Two devices writing it offline push the same id, so they write one row
 and the last write wins, with no second row to resolve. Such a row is not delete-wins: an upsert
-of its deleted id restores it (an Area rating rated again after «—»), unless its parent is
-deleted.
+of its deleted id restores it (an Area rating rated again after «—», a day checked in again after
+unchecking it), unless its parent is deleted.
 
 **Ordering keys.** `child_field.position` is `DOUBLE PRECISION`. A move is one upsert carrying
 only the moved field's `position` (midpoint between its new neighbours, computed by the client in
@@ -154,7 +156,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   the new Goal, its Goal list, then copies of the open steps (new ids, no Due date). **Deleting a Goal** soft-deletes, in the same
   operation, its Goal list with its Items: the pull sends their tombstones (to its Member only,
   see Pull). The client mirrors it in `DEPENDENT_TABLES` (`goal` → `list`), the fake sync server
-  in `CASCADES`.
+  in `CASCADES`. **Deleting a Habit** (#160) soft-deletes its Check-ins the same way
+  (`DEPENDENT_TABLES` `habit` → `check_in`), and **deleting a Life area** clears `lifeAreaId` on
+  its Habits as on its Goals (the fake server's `DETACHES`).
 - **Hide done** (`list`, ticket #93): «Скрыть» on a Todo list is a List upsert carrying
   `hideDone`, a new id (UUID) for each press. The device's clock can't be trusted, so the moment never comes from it: the
   server sets the List's `doneHiddenAt` to now by its own clock (as it sets an Item's `doneAt`),
@@ -368,7 +372,7 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   didn't exist.
 - **Per-Member rows.** A Mute is pulled only by its own Member; the other Member's pull leaves it
   out entirely (no tombstone either). So is every row of the `goals` module (`goals_profile`, `life_area`,
-  `area_rating`, `goal`, spec #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`.
+  `area_rating`, `goal`, `habit`, `check_in`, spec #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`.
   So is a Goal list with its Items, Categories and Item history (#158), unlike an ordinary
   Private List, whose changes the other Member pulls as tombstones; the rule lives in `lists`
   (`ListEntity.leftOutFor`), and an operation on it by the other Member is `list.not_found`.
@@ -477,7 +481,8 @@ auth.required` without one) tells open apps when to pull:
   `DEPENDENT_TABLES` (`localStore.ts`): a List's Items, Categories and Item history, a Child's
   Child lists (which take their Items in turn; #90), and the Child field values of a Child and of
   a Child field (#91), a Child's Illnesses and Documents, an Illness's events and an event's Document
-  (#129, #133, #134). So a tombstoned List
+  (#129, #133, #134), a Life area's Area ratings (#156), a Goal's Goal list (#158) and a Habit's
+  Check-ins (#160). So a tombstoned List
   (deleted, or made Private by its Owner) takes its local Items, Categories and Item history, and the engine
   names no table. A Category is not a parent: its tombstone leaves its Items, which then show in
   the Unnamed category.

@@ -98,7 +98,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`) |
+| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
 | `webapp`  | none                                                                                                   | `WebBundleConfig`                                                                         |
@@ -724,7 +724,7 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
 ### `goals`
 
 «Цели и сферы» (spec #151; tickets #154, the Goals switch, #155, Life areas, #156, Area ratings,
-#157, Goals, and #158, Goal lists and By tasks). Every row of the module belongs to one Member and
+#157, Goals, #158, Goal lists and By tasks, and #160, Habits and Check-ins). Every row of the module belongs to one Member and
 carries `memberId`. The Goal list itself lives in `lists` (see there); `goals → lists` only.
 
 - `Owner(memberId)`: the one place of the visibility rule, as `medical.Person` for a Member's card:
@@ -750,7 +750,11 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   carries; a delete soft-deletes it. Delete wins. No limit on their number. Another Member's is
   `goals.not_found` (`params.lifeAreaId`); `changesSince` leaves out another Member's, with no
   tombstone (`memberId`, `name`, `anchor`, `position`). Deleting a Life area soft-deletes its Area
-  ratings of every month in the same operation (`AreaRatingService.deleteRatingsOf`, #156).
+  ratings of every month in the same operation (`AreaRatingService.deleteRatingsOf`, #156) and
+  moves its Goals and Habits to «Без сферы» (`GoalService.leaveLifeArea`,
+  `HabitService.leaveLifeArea`, #160). `LifeAreaRepository.liveOrNone(lifeAreaId, memberId)` is
+  the Life area a Goal or Habit is put in: `null` for none or a deleted one, `goals.not_found`
+  for another Member's or an unknown one.
 - `AreaRatingService` (`area_rating`, #156): the id is the client's UUID v5 of the Life area and
   the month (sync.md "Client UUIDs"), so every device writes a Life area's month as one row (a
   partial unique index on (`life_area_id`, `month`) among live rows backs it) and the last write
@@ -785,8 +789,33 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   year in the same operation (`GoalService.leaveLifeArea`). Pull: `memberId`, `year`, `name`,
   `why`, `lifeAreaId`, `status`, `achievedOn`, `progressKind`, `start`, `target`, `current`,
   `unit` (numbers as JSON numbers, `null` for a NONE Goal), `createdAt`.
-- Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest`, `goals.AreaRatingsSyncTest` and
-  `goals.GoalsSyncTest` (with a `TestClock`), `lists.GoalListsSyncTest` (the Goal list) and
+- `HabitService` (`habit`, #160; ADR-0011): an upsert of an unknown id creates the pusher's Habit
+  (`name` trimmed, `period` `DAY` | `WEEK` | `MONTH`, `timesPerPeriod` and `createdOn`, a day as
+  written, required; `lifeAreaId`, `stopped` and `stoppedPeriods` optional, not stopped by
+  default); of a known one changes the fields it carries, never `createdOn`. `timesPerPeriod`, of
+  a new Habit or after any change of it or of the period, is a whole number, 1 for DAY, 1–7 for
+  WEEK, 1–28 for MONTH, else `habit.target_out_of_range` (a check constraint backs it). The client
+  stops and resumes it: `stopped` and `stoppedPeriods`, a JSON list (`jsonb`) of `{from, to}`
+  days, `to` on or after `from`, or `null` while it lasts (else `value.invalid`), which the
+  client's Streak skips. A Life area as for a Goal (`liveOrNone`). Any operation on another
+  Member's Habit is `goals.not_found` (`params.habitId`). A delete soft-deletes it (delete wins)
+  with its Check-ins (`CheckInService.deleteCheckInsOf`). Pull: `memberId`, `name`,
+  `lifeAreaId`, `period`, `timesPerPeriod`, `stopped`, `stoppedPeriods`, `createdOn`. FROM_HABIT
+  Goals, and a Habit's deletion converting them, come with ticket 8.
+- `CheckInService` (`check_in`, #160): the id is the client's UUID v5 of the Habit and the day
+  (sync.md "Client UUIDs"), so two devices checking in the same day offline push one row (a
+  partial unique index on (`habit_id`, `day`) among live rows backs it; a second id for a day
+  already checked in is `ignored`). An upsert of an unknown id checks the pusher's Habit in
+  (`habitId` and `day` required): any past day, before the Habit's creation too, and today with a
+  day's leeway in the installation's zone by the `Clock`; a later day is
+  `check_in.day_out_of_range`. An upsert of a known one restores it if unchecked (a live one stays
+  as it is), unless its Habit is deleted (`ignored`); it never changes the Habit or day. Not
+  delete-wins. A delete (unchecking) soft-deletes it. A Check-in of a deleted Habit is `ignored`;
+  of another Member's or an unknown one `goals.not_found` (`params.habitId`); any operation on
+  another Member's Check-in `goals.not_found` (`params.checkInId`). Pull: `memberId`, `habitId`,
+  `day`.
+- Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest`, `goals.AreaRatingsSyncTest`,
+  `goals.GoalsSyncTest`, `goals.HabitsSyncTest` and `goals.CheckInsSyncTest` (with a `TestClock`), `lists.GoalListsSyncTest` (the Goal list) and
   `goals.GoalsVisibilityTest`, a parameterized test with one case per module table (a table added
   to the module adds its case to `tables()`), plus the Goal list's `list` and `item` cases (their
   Member field `ownerId` / `creatorId`, the rejection `list.not_found`).
@@ -924,7 +953,7 @@ that never existed, or another Member's), `list.keep_bought_not_shopping` (`para
 `category.list_not_shopping` (`params.listId`), and for Items `item.category_not_found`
 (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field (a Due date, a Repeat or an Assignee) on an Item of a Shopping
 or Wish list; its client message names no field), `item.due_time_without_due_date` (a time of day without a Due date), `item.repeat_without_due_date` (a Repeat without a Due date), `item.assignee_on_private_list` (`params.listId`: an Assignee on an Item of a Private list) and
-`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), `goal_list.repeat_not_allowed` (409, `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId` or `params.goalId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous one, ±1 day, in the installation's time zone), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than this or next, ±1 day) and `goal.progress_kind_immutable` (400: a known Goal pushed with another `progressKind`). An operation on a deleted Child, Child field, List,
+`item.assignee_not_found` (`params.assigneeId`: an Assignee who is no Member), `goal_list.repeat_not_allowed` (409, `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list` (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId` or `params.checkInId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous one, ±1 day, in the installation's time zone), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than this or next, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another `progressKind`), `habit.target_out_of_range` (400: times per period other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day after tomorrow, the server's today ±1 day). An operation on a deleted Child, Child field, List,
 Item or Category, and creating an Item or Category in a deleted List, is `ignored`, not `409 child.deleted` / `child_field.deleted` any more.
 For Child field values: `child.not_found` (`params.childId`) and `child_field.not_found`
 (`params.childFieldId`) for an entry naming a Child or Child field that never existed; one naming a
@@ -1049,6 +1078,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V27__area_rating.sql`          | `area_rating` (syncable; Member → `member`, Life area → `life_area`; `month` `YYYY-MM`, `value` 1–10; unique (`life_area_id`, `month`) among live rows): Area ratings (#156) |
 | `V28__goal.sql`                 | `goal` (syncable; Member → `member`, optional Life area → `life_area`; `year`, `name`, `why`, `status`, `achieved_on` (set exactly while ACHIEVED), `progress_kind` (all four kinds; the server takes NUMBER and NONE so far), `start`/`target`/`current` NUMERIC (required, target ≠ start, for NUMBER), `unit`, `created_at`): Goals (#157) |
 | `V29__list_goal.sql`            | `list.goal_id` (→ `goal`, nullable: a Goal list, #158), partial index on it                         |
+| `V30__habit_check_in.sql`       | `habit` (syncable; Member → `member`, Life area → `life_area`, nullable; `period`, `times_per_period` checked against it, `stopped`, `stopped_periods` `jsonb`, `created_on`) and `check_in` (syncable; Habit → `habit`, `day`; unique (`habit_id`, `day`) among live rows): Habits and Check-ins (#160) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
