@@ -30,26 +30,48 @@ final class ToolErrors {
   /** A Document's PDF that PDFBox can't open: broken, or locked with a password. */
   static final String DOCUMENT_UNREADABLE = "document.unreadable";
 
+  /**
+   * {@code log_dose} naming no Medicine, or several, of the Family's list (ticket #179): {@code
+   * params.medicines} lists them all with their ids.
+   */
+  static final String MEDICINE_NOT_FOUND = "medical.medicine_not_found";
+
   private static final Map<String, String> MESSAGES =
-      Map.of(
-          "medical.not_found",
-          "Такой медкарты или записи нет, или она вам не видна: медкарта другого Взрослого"
-              + " недоступна. person — \"me\" или id ребёнка из get_family.",
-          "document.file_missing",
-          "Файл документа недоступен в хранилище. Его можно загрузить заново в приложении.",
-          DOCUMENT_UNREADABLE,
-          "PDF не открывается: он повреждён или защищён паролем. Откройте его в приложении.",
-          ITEM_NOT_FOUND,
-          "Такой задачи или товара нет: возможно, его удалили. Найдите его через search_items.",
-          LIST_NOT_FOUND,
-          "Такого списка нет или он вам не виден. Возьмите id из list_lists.",
-          MEDICAL_SCOPE_REQUIRED,
-          "Доступ к медкартам не выдан. Попросите Взрослого отключить ассистента в Настройках и"
-              + " подключить снова, включив «Медкарты»",
-          RATE_LIMITED,
-          "Слишком много запросов к приложению. Подождите минуту и попробуйте снова.",
-          GoalsOverview.DISABLED,
-          "«Цели и сферы» выключены. Их можно включить в Настройках приложения.");
+      Map.ofEntries(
+          Map.entry(
+              MEDICINE_NOT_FOUND,
+              "Такого лекарства нет в списке «Лекарства» или подходит несколько. Выберите одно из"
+                  + " params.medicines и передайте его medicineId; новое лекарство добавляют в"
+                  + " Настройках приложения."),
+          Map.entry(
+              "illness.condition_takes_notes_only",
+              "В наблюдение можно добавлять только заметки. Приём и температуру записывайте в"
+                  + " болезнь."),
+          Map.entry(
+              "medical.not_found",
+              "Такой медкарты или записи нет, или она вам не видна: медкарта другого Взрослого"
+                  + " недоступна. person — \"me\" или id ребёнка из get_family."),
+          Map.entry(
+              "document.file_missing",
+              "Файл документа недоступен в хранилище. Его можно загрузить заново в приложении."),
+          Map.entry(
+              DOCUMENT_UNREADABLE,
+              "PDF не открывается: он повреждён или защищён паролем. Откройте его в приложении."),
+          Map.entry(
+              ITEM_NOT_FOUND,
+              "Такой задачи или товара нет: возможно, его удалили. Найдите его через search_items."),
+          Map.entry(
+              LIST_NOT_FOUND, "Такого списка нет или он вам не виден. Возьмите id из list_lists."),
+          Map.entry(
+              MEDICAL_SCOPE_REQUIRED,
+              "Доступ к медкартам не выдан. Попросите Взрослого отключить ассистента в Настройках и"
+                  + " подключить снова, включив «Медкарты»"),
+          Map.entry(
+              RATE_LIMITED,
+              "Слишком много запросов к приложению. Подождите минуту и попробуйте снова."),
+          Map.entry(
+              GoalsOverview.DISABLED,
+              "«Цели и сферы» выключены. Их можно включить в Настройках приложения."));
 
   private static final String OTHER = "Не получилось. Попробуйте ещё раз или откройте приложение.";
 

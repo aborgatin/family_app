@@ -334,6 +334,170 @@ class Tools {
             medical::content));
   }
 
+  private static final Map<String, Object> IMPORT_ID =
+      Map.of(
+          "type",
+          "string",
+          "maxLength",
+          ToolArguments.MAX_IMPORT_ID,
+          "description",
+          "Makes this record part of an Assistant import «Импорт»: give every record of one task"
+              + " (an illness's history, a folder of documents) the same importId of your own"
+              + " choosing. Its records send no notifications, the 48-hour rule doesn't apply"
+              + " (illnessId is required), the log shows the import as one row, and the import"
+              + " can be undone whole within 7 days.");
+
+  private static final Map<String, Object> DRY_RUN =
+      Map.of(
+          "type",
+          "boolean",
+          "default",
+          false,
+          "description",
+          "Check everything and answer what would be created, writing nothing. Before writing"
+              + " more than a few records, run them all with dryRun, show the Member the plan and"
+              + " write only after they confirm.");
+
+  private static final Map<String, Object> AT =
+      Map.of(
+          "type",
+          "string",
+          "description",
+          "When, as the Member said it: YYYY-MM-DD, or YYYY-MM-DDTHH:mm with the time (the app's"
+              + " day and time, see whoami).");
+
+  private static final Map<String, Object> ILLNESS_ID =
+      Map.of(
+          "type",
+          "string",
+          "format",
+          "uuid",
+          "description",
+          "The illness on the same card to add it to (from get_medical_history). Left out, it"
+              + " joins the not-ended illness with the latest event if that event was in the last"
+              + " 48 hours, as the app does; otherwise a new illness «Болезнь <day>» is started."
+              + " Required with importId.");
+
+  @Bean
+  List<SyncToolSpecification> medicalWriteTools(MedicalWrites medical) {
+    return List.of(
+        tool(
+            append(
+                "create_illness",
+                "Create illness",
+                "Adds an illness «Болезнь» (a bout of being ill: a cold, an otitis) to a Medical"
+                    + " card: the Member's own (person \"me\") or a child's. ended: true adds"
+                    + " it as over («Завершена»), for a past one. Answers its id for log_dose,"
+                    + " log_temperature and add_note.",
+                schema(
+                    Map.of(
+                        "person",
+                        PERSON,
+                        "name",
+                        Map.of("type", "string"),
+                        "ended",
+                        Map.of("type", "boolean", "default", false),
+                        "importId",
+                        IMPORT_ID,
+                        "dryRun",
+                        DRY_RUN),
+                    List.of("person", "name"))),
+            medical::createIllness),
+        tool(
+            append(
+                "create_condition",
+                "Create condition",
+                "Adds a condition «Диагноз/наблюдение» (a long-running matter: vision, teeth,"
+                    + " asthma) to a Medical card (person \"me\" or a child's id). It holds"
+                    + " notes only (add_note), never doses or temperatures.",
+                schema(
+                    Map.of(
+                        "person",
+                        PERSON,
+                        "name",
+                        Map.of("type", "string"),
+                        "description",
+                        Map.of("type", "string"),
+                        "importId",
+                        IMPORT_ID,
+                        "dryRun",
+                        DRY_RUN),
+                    List.of("person", "name"))),
+            medical::createCondition),
+        tool(
+            append(
+                "log_dose",
+                "Log medicine dose",
+                "Records that a medicine was given «Приём лекарства»: how much (free text, «5"
+                    + " мл»), when, and the temperature then if measured (34.0–43.0). The"
+                    + " medicine must be in the family's list «Лекарства» (get_medical_history"
+                    + " lists them): medicineId, or medicineName matched ignoring case by"
+                    + " containment; none or several matching is medical.medicine_not_found with"
+                    + " the list. Medicines are never created here. Only with values the Member"
+                    + " said. A dose on a child's card now notifies the other adult.",
+                schema(
+                    Map.ofEntries(
+                        Map.entry("person", PERSON),
+                        Map.entry("medicineId", UUID_TEXT),
+                        Map.entry("medicineName", Map.of("type", "string")),
+                        Map.entry("amount", Map.of("type", "string")),
+                        Map.entry("at", AT),
+                        Map.entry("temperature", Map.of("type", "number")),
+                        Map.entry("illnessId", ILLNESS_ID),
+                        Map.entry("importId", IMPORT_ID),
+                        Map.entry("dryRun", DRY_RUN)),
+                    List.of("person", "amount", "at"))),
+            medical::logDose),
+        tool(
+            append(
+                "log_temperature",
+                "Log temperature",
+                "Records a measured body temperature «Температура» (34.0–43.0 °C, one decimal)"
+                    + " on a Medical card, with no medicine given. Only with a value the Member"
+                    + " said.",
+                schema(
+                    Map.of(
+                        "person",
+                        PERSON,
+                        "value",
+                        Map.of("type", "number"),
+                        "at",
+                        AT,
+                        "illnessId",
+                        ILLNESS_ID,
+                        "importId",
+                        IMPORT_ID,
+                        "dryRun",
+                        DRY_RUN),
+                    List.of("person", "value", "at"))),
+            medical::logTemperature),
+        tool(
+            append(
+                "add_note",
+                "Add note",
+                "Adds a note «Заметка» («Сходили к доктору», a test result) to an illness or a"
+                    + " condition (its id from get_medical_history), dated YYYY-MM-DD with an"
+                    + " optional time HH:mm: text is its title, description the details.",
+                schema(
+                    Map.of(
+                        "illnessOrConditionId",
+                        UUID_TEXT,
+                        "date",
+                        Map.of("type", "string", "format", "date"),
+                        "time",
+                        Map.of("type", "string"),
+                        "text",
+                        Map.of("type", "string"),
+                        "description",
+                        Map.of("type", "string"),
+                        "importId",
+                        IMPORT_ID,
+                        "dryRun",
+                        DRY_RUN),
+                    List.of("illnessOrConditionId", "date", "text"))),
+            medical::addNote));
+  }
+
   /** An object schema with these optional properties. */
   private static McpSchema.JsonSchema schema(Map<String, Object> properties) {
     return schema(properties, List.of());
@@ -368,6 +532,21 @@ class Tools {
         .description(description)
         .inputSchema(input)
         .annotations(new McpSchema.ToolAnnotations(title, false, false, true, false, null))
+        .build();
+  }
+
+  /**
+   * A tool that adds a record each call (a Medical write): it deletes nothing, but a retry adds
+   * another, so it is not idempotent.
+   */
+  private static McpSchema.Tool append(
+      String name, String title, String description, McpSchema.JsonSchema input) {
+    return McpSchema.Tool.builder()
+        .name(name)
+        .title(title)
+        .description(description)
+        .inputSchema(input)
+        .annotations(new McpSchema.ToolAnnotations(title, false, false, false, false, null))
         .build();
   }
 

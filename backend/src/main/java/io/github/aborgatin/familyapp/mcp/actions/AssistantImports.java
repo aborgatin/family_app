@@ -1,0 +1,77 @@
+package io.github.aborgatin.familyapp.mcp.actions;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Assistant imports (spec #167 "Medical write"; ticket #179): which records an Assistant added to
+ * Medical cards for a Member with one {@code importId}, and when, so that its undo (ticket #180)
+ * deletes exactly those. An import is keyed by the Member, the Assistant and the {@code importId}:
+ * another Member's or Assistant's import with the same id is another import.
+ */
+@Component
+public class AssistantImports {
+
+  /** A record of an import: its table, its id, and what the log counts it as. */
+  public record ImportedRecord(String table, UUID id, String kind) {}
+
+  private final JdbcTemplate jdbc;
+  private final Clock clock;
+
+  AssistantImports(JdbcTemplate jdbc, Clock clock) {
+    this.jdbc = jdbc;
+    this.clock = clock;
+  }
+
+  /**
+   * Records that the records were created now as part of the import. Needs the transaction of the
+   * tool's push, so a record is recorded exactly when it is there.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void record(
+      UUID memberId, String assistant, String importId, List<ImportedRecord> records) {
+    Timestamp now = Timestamp.from(clock.instant());
+    for (ImportedRecord record : records) {
+      jdbc.update(
+          """
+          INSERT INTO assistant_import_record
+            (record_id, member_id, assistant, import_id, record_table, kind, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          """,
+          record.id(),
+          memberId,
+          assistant,
+          importId,
+          record.table(),
+          record.kind(),
+          now);
+    }
+  }
+
+  /** How many records of each kind the import holds, in the order the kinds first came. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Map<String, Integer> counts(UUID memberId, String assistant, String importId) {
+    Map<String, Integer> counts = new LinkedHashMap<>();
+    jdbc.query(
+        """
+        SELECT kind, count(*) AS records FROM assistant_import_record
+        WHERE member_id = ? AND assistant = ? AND import_id = ?
+        GROUP BY kind ORDER BY min(created_at), kind
+        """,
+        row -> {
+          counts.put(row.getString("kind"), row.getInt("records"));
+        },
+        memberId,
+        assistant,
+        importId);
+    return counts;
+  }
+}

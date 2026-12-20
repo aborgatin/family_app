@@ -286,9 +286,11 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
   - `SyncRow.changes(records, visible?, (record, fields) -> fields.put(…))`: the `changesSince`
     rows, a tombstone for a deleted record or one `visible` refuses, else the fields in the order
     put.
-- `Operation(memberId, id, type, fields, via)`: `type` `UPSERT` / `DELETE`; `via` the Assistant's
+- `Operation(memberId, id, type, fields, via, quiet)`: `type` `UPSERT` / `DELETE`; `via` the Assistant's
   name (`Claude`, `ChatGPT`) for a write through an Assistant (`Writes`), `null` from a device
-  (spec #167 "Notifications through an Assistant" reads it); `has(field)`,
+  (spec #167 "Notifications through an Assistant" reads it); `quiet` (`Writes.pushQuietly`, #179)
+  for writes that send no Notifications, which `illness_event` honours for the dose Notification
+  (a device's push is never quiet; the five-argument constructor is not quiet); `has(field)`,
   `text(field)`, `number(field)`, `bool(field)` and `uuid(field)` (a value of another JSON type,
   or text that isn't a UUID, is `validation.failed` / `value.invalid`) read the raw JSON fields;
   `optionalNonNull(field, read)` reads a field an upsert may leave out but never send as `null`
@@ -300,7 +302,8 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
   "Writes"), `sync.internal.SyncWrites` → `SyncService.pushAll`. The same lock and `apply` rules,
   so the events and live updates are a device's; but all or nothing, without savepoints: the first
   rejection throws its `ApiException` and the caller's transaction (which it joins) rolls back.
-  Returns each write's `Outcome`.
+  Returns each write's `Outcome`. `Writes.pushQuietly` is the same push with every operation
+  `quiet`: an Assistant import, or an Assistant's dose dated more than a day back (#179).
 - `SyncableWriteStarted`: the event the lock publishes inside every transaction that writes a
   syncable row; `sync` answers it with live updates after the commit.
 
@@ -702,8 +705,10 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   urgency, a day's TTL). Tested by `notifications.MonthReminderTest`.
 - **The dose Notification** (spec #128 "Notification", ticket #136;
   `notifications.dose.DoseNotifications`): `medical` publishes `MedicineDoseLogged(childId,
-  illnessId, byMemberId)` when a push operation creates a `MEDICINE_DOSE` on a Child's card (not
-  for an edit, a Member's card, another kind, or a dose ignored for a deleted Illness). A
+  illnessId, byMemberId, via)` when a push operation creates a `MEDICINE_DOSE` on a Child's card (not
+  for an edit, a Member's card, another kind, a dose ignored for a deleted Illness, or a quiet
+  operation: an Assistant import or an Assistant's dose dated more than a day back, #179). `via`
+  (the Assistant, `null` from a device) goes into the payload as `via`, left out when `null`. A
   `@TransactionalEventListener` (after commit, so a rolled-back push sends nothing; once per
   commit, so sent once) reads the recipients and payload and hands the sends to the class's own
   single-thread executor (`dose-push`, a daemon, as `sync`'s `LiveUpdates` has for heartbeats), so
@@ -725,7 +730,7 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
 Medical cards (spec #128, tickets #129, #130, #131, #132, #133, #136): everything goes through the
 sync push and pull, except uploading and downloading a Document's file (`/api/documents`); the one
 public API is the event `MedicineDoseLogged`, published by `IllnessEventService`
-for a new dose on a Child's card, never for an edit or a move (`notifications` sends the dose
+for a new dose on a Child's card, never for an edit, a move or a quiet operation (#179) (`notifications` sends the dose
 Notification), and the read `MedicalCards` (below). A card is not a row: `illness` and `illness_event` rows name their person. The
 Family's Medicines (`medicine`) belong to no card: every Member sees them.
 
@@ -801,7 +806,9 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
   by date and time, a dose with its Medicine's name, an event with its Document's id; and the
   Family's Medicines that aren't deleted, by name), `documents` (newest first, each with its
   Illness event and that event's Illness) and `document` (one the viewer sees, with its decrypted
-  file; `medical.not_found` or `document.file_missing` as the download). Kinds are lower-case codes
+  file; `medical.not_found` or `document.file_missing` as the download), and `illness` (#179: an
+  Illness or Condition the viewer sees and that isn't deleted, with its card's `childId`, kind, name
+  and `ended`; else `medical.not_found`, `params.illnessId`). Kinds are lower-case codes
   (`illness`, `condition`, `medicine_dose`, `pdf`…); deleted rows are left out.
 - Tested by `medical.MedicalCardSyncTest`, `medical.MedicineSyncTest`, `medical.DocumentsTest`
   (the upload and download, retries, limits, types, visibility, editing, deletion and the Child
@@ -983,7 +990,7 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
 Assistants (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 server, through which an
 Assistant (Claude, ChatGPT) connects as a Member, the stateless MCP server on `/mcp`, and the
 Assistant actions log. It has no public API; nothing depends on it. It reads Medical cards through
-`medical.MedicalCards` (#178).
+`medical.MedicalCards` (#178) and writes them through `sync.Writes` (#179).
 
 - `mcp.oauth`, the OAuth server (Spring Authorization Server 1.5.8, the line for Boot 3.5):
   - `AuthorizationServerConfig`: its `SecurityFilterChain` (Security, below) over Spring's
@@ -995,7 +1002,7 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     there: `iss` on every authorization response, success and error (RFC 9207; the metadata says
     `authorization_response_iss_parameter_supported`); a refresh-token generator and a client
     authentication for public clients (Spring issues none to a client without a secret, and every
-    Assistant is one); the metadata's `scopes_supported` (`family`, `medical`, `offline_access`;
+    Assistant is one); the metadata's `scopes_supported` (`family`, `medical`, `medical_write`, `offline_access`;
     `Scopes`),
     `registration_endpoint`, `none` as the only method of the token and revocation endpoints (a
     public client revokes with its `client_id` alone), and only the code and refresh grants. The
@@ -1030,14 +1037,18 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
   - `ProtectedResourceMetadataController`: RFC 9728 at `/.well-known/oauth-protected-resource` and
     `…/mcp`: `resource` `<issuer>/mcp`, the app as the authorization server, `scopes_supported`
-    `family` and `medical` (so an Assistant asks for both and the Member decides on the consent
-    screen).
+    `family`, `medical` and `medical_write` (so an Assistant asks for all three and the Member
+    decides on the consent screen).
   - `OAuthRequestCache`, `OAuthContinueController` (`GET /api/assistants/oauth-continue`): the
     authorization request saved before login, handed to the web app once (`{url}`, a path on this
     origin), or `204`.
   - `ConsentController` (`GET /api/assistants/clients/{clientId}`): the consent screen's
     `{assistant, loopback}`; an unknown client is `404 assistant_client.not_found`.
-    The screen grants `medical` only with «Медкарты» «Чтение» on; Spring asks for consent again
+    The screen grants `medical` only with «Медкарты» «Чтение» on, and `medical_write` only with
+    «Чтение» and «Запись» on (#179). `medical_write` counts only with `medical`
+    (`Scopes.grantable`): the `/mcp` chain drops it from a token's authorities without `medical`, and
+    Settings and `whoami` show no permission then (a consent customizer can't do this: SAS 1.5
+    takes the authorization's scopes before the customizer runs); Spring asks for consent again
     when an authorization asks for a scope the stored consent lacks («other scopes than last
     time»), and a disconnect deletes the consent, so changing Medical permissions is disconnecting
     and connecting again (ADR-0012).
@@ -1049,8 +1060,8 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     `GET /api/assistants` is `{address, connections, hasActions}`: `address` is `<issuer>/mcp`,
     `hasActions` whether the Member's Assistant actions log has a row, `connections`
     the signed-in Member's own connected Assistants, `[{assistant, lastCall, medical}]` by Assistant
-    code, `medical` `["read"]` when any of its authorizations has the `medical` scope (#178), else
-    `[]`.
+    code, `medical` `["read"]` when any of its authorizations has the `medical` scope (#178),
+    `["read", "write"]` when one has `medical_write` too (#179), else `[]`.
     An Assistant is connected while one of its authorizations of the Member has an unexpired access
     or refresh token (by the `Clock`), so claude.ai and every Claude Code install are one `CLAUDE`;
     `lastCall` is the latest `assistant_call` over all of them (an instant, or `null` before the
@@ -1071,7 +1082,8 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     MCP side's own table (the web app's are in `web/`); a tool that can answer a new code adds its
     message there, and a code without one gets a general «Не получилось…». `whoami` (`Whoami`): the Member's name, `today`
     (the installation's day, `TZ`), the family's Members and Children by name (`family.members`, `family.children`), `goalsEnabled` and
-    `medicalPermissions` (`["read"]` with the token's `medical` scope, else `[]`).
+    `medicalPermissions` (`["read"]` with the token's `medical` scope, `["read", "write"]` with
+    `medical_write` too, else `[]`).
   - The read tools (#173), all `family` scope, read-only, each reading its Member with
     `Members.current()` and seeing what they see: `get_family` (`FamilyRead`: `adults` from
     `Members.all`, `children` from `Children.overview` with `fields [{id, name, value}]` and `url`;
@@ -1135,7 +1147,7 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     to start). Spring AI 1.1 and SDK 0.18 list every tool to every caller, with no
     per-request filter (ADR-0012), so the server's request handler is wrapped on the transport (a
     `@Primary` `McpStatelessServerTransport` around Spring AI's `WebMvcStatelessServerTransport`;
-    the Medical read tools need `medical`):
+    the Medical read tools need `medical`, the Medical write tools `medical_write`):
     `tools/list` leaves out what the token can't use, and a call to such a tool answers
     `medical.scope_required` (`params.scope`; the `/mcp` chain already requires `family`, so the
     missing scope is a Medical one) without running it. A tool reads its Member with
@@ -1170,9 +1182,48 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
     - `Summaries`: the log's Russian sentence of each write («Добавил 12 товаров в «Mercadona», 2
       пропустил», «Создал список «Дом»», «Отметил «Молоко» в «Mercadona»», «Записал «Размер
       обуви»: 31 — Маша»), the verb always masculine.
-- `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174):
+  - The Medical write tools (#179), scope `medical_write` (`MedicalWrites`, on `medical.MedicalCards`
+    for the reads and `sync.Writes` for the writes, `AssistantWrites` as the list tools do; each
+    call `@Transactional`, the `SyncLock` taken before it reads). `person` and `medical.not_found`
+    as the read tools; an `illnessId` must be on that card (else `medical.not_found`).
+    `create_illness(person, name, ended?)`, `create_condition(person, name, description?)`;
+    `log_dose(person, medicineId | medicineName, amount, at, temperature?, illnessId?)`:
+    `medicineName` names the one Medicine of the Family's list (not deleted) whose name contains
+    it, ignoring case; none or several, or an unknown `medicineId`, is `medical.medicine_not_found`
+    with `params.medicines`; a Medicine is never created; `log_temperature(person, value, at,
+    illnessId?)`; `add_note(illnessOrConditionId, date, time?, text, description?)` (`text` is the
+    Note event's title; its card is the Illness's, `MedicalCards.illness`). `at` is `YYYY-MM-DD` or
+    `YYYY-MM-DDTHH:mm`. Without `illnessId` a dose or Temperature joins the not-Ended Illness with
+    the latest event when that is at or after now − 48 h (the web's `illnessToJoin`, now in the
+    installation's zone, an untimed event at 00:00), else starts one named «Болезнь 19 декабря
+    2026» after the event's day (`Summaries.newIllnessName`, the web's `medical.newIllnessName`).
+    Every one takes `importId?` and `dryRun?`:
+    - `dryRun`: the same checks and the same push, then the transaction is marked rollback-only
+      (`TransactionAspectSupport`): the answer is what would be created (`dryRun: true`, the
+      Illness with `new`), and nothing is written, logged or notified. Advisory: the server doesn't
+      check the Member confirmed.
+    - `importId` (the Assistant's own text, up to 64 characters): an Assistant import. `illnessId`
+      is required for a dose or Temperature (the 48-hour rule doesn't apply); the push is quiet
+      (`Writes.pushQuietly`: no Notifications); each record is recorded in
+      `assistant_import_record` (`AssistantImports.record`: Member, Assistant code, `importId`,
+      table, id, kind, created at, for the undo of #180), and the import is one log row
+      (`AssistantActions.logImport`, target `import:<importId>`), its summary remade from
+      `AssistantImports.counts` on every write: «Импорт: 1 наблюдение, 23 заметки».
+    - Outside an import, a dose dated more than a day back (its time, an untimed one at the end of
+      its day, before now − 24 h) is pushed quietly too; a Child's dose now sends the dose
+      Notification with `via`.
+    - Answers `{dryRun, importId, illness {id, name, new} (create: {id, kind, name, description,
+      ended}), event {id, kind, date, time, …} (not for create), url}`. Each write outside an import
+      is a log row: «Создал болезнь «Отит» — Маша», «Создал наблюдение «Зрение»» (the Member's own
+      card names no one), «Записал приём «Нурофен»: 5 мл — Маша», «Записал температуру 38,5 °C —
+      Маша», «Добавил заметку «…» в «Отит» — Маша»; targets `illness:<id>`,
+      `illness_event:<id>`. The tools are annotated not idempotent: a retry adds another record.
+- `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174), and
+  `AssistantImports` (#179: an import's records, `record` and `counts`):
   - `AssistantActions`: `log(member, assistant, tool, summary, target, url)` inserts an
-    `assistant_action` row (needs the caller's transaction: `MANDATORY`); `target` is
+    `assistant_action` row (needs the caller's transaction: `MANDATORY`); `logImport(member,
+    assistant, importId, tool, summary, url)` updates the import's one row (`import:<importId>`,
+    new time, tool, summary and url) or inserts it (#179); `target` is
     `list:<id>`, `item:<id>`, `child:<id>`; `prune()` deletes rows older than 180 days by the
     `Clock`.
   - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
@@ -1339,11 +1390,13 @@ set code or `null`; `birthday`
 
 MCP tool errors (`mcp.server.ToolErrors`, spec #167 "Tools") carry the same `{code, params}` and a
 Russian `message`, as a tool result, not an HTTP status: the app's codes above pass through
-unchanged, and four are the MCP server's own, listed as `SERVER_ONLY` in
-`scripts/check-error-codes.sh`: `medical.scope_required`, `mcp.rate_limited`, `item.not_found`
-(`params.itemId`: `update_item` of an Item that is not there, #174) and `document.unreadable`
+unchanged, and five are the MCP server's own, listed as `SERVER_ONLY` in
+`scripts/check-error-codes.sh`: `medical.scope_required` (`params.scope`: `medical` or
+`medical_write`), `mcp.rate_limited`, `item.not_found`
+(`params.itemId`: `update_item` of an Item that is not there, #174), `document.unreadable`
 (`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken or locked with a
-password, #178).
+password, #178) and `medical.medicine_not_found` (`params.medicines [{id, name}]`, every Medicine of
+the Family's list: `log_dose` naming none of them, or several, #179).
 
 A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 [`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
@@ -1482,6 +1535,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V34__assistant_call.sql`       | `assistant_call` (`authorization_id` → `oauth2_authorization` cascading, `called_at`): each authorization's last call to `/mcp`, for Settings «Ассистенты» (#172) |
 | `V35__assistant_action.sql`     | `assistant_action` (`member_id` → `member` cascading, `assistant`, `at`, `tool`, `summary`, `target`, `url`; indexes on `(member_id, at)` and `at`): the Assistant actions log (#174) |
 | `V36__pending_batch_via.sql`    | `pending_batch.via` (nullable text): the Assistant a pending Batch came through (#175) |
+| `V37__assistant_import.sql`     | `assistant_import_record` (`record_id` key, `member_id` → `member` cascading, `assistant`, `import_id`, `record_table`, `kind`, `created_at`; index on `(member_id, assistant, import_id)`): the records of each Assistant import, for the log's counts and its undo (#179, #180) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

@@ -35,6 +35,28 @@ final class McpClients {
     return client;
   }
 
+  /**
+   * Connects claude.ai as the Member logged in on {@code member}, who allowed «Медкарты» «Чтение»
+   * and «Запись», and initializes its client.
+   */
+  static McpSyncClient claudeWritingMedicalOf(MockMvc mvc, Browser member, int port)
+      throws Exception {
+    String clientId = Assistants.register(mvc, "claudeai", Assistants.CLAUDE_AI);
+    Assistants.Tokens tokens =
+        Assistants.connect(
+            mvc,
+            member,
+            Attempt.of(clientId, Assistants.CLAUDE_AI)
+                .asking("family medical medical_write offline_access"),
+            "family",
+            "medical",
+            "medical_write",
+            "offline_access");
+    McpSyncClient client = client(port, tokens.accessToken());
+    client.initialize();
+    return client;
+  }
+
   /** The access token of claude.ai connected as the Member logged in on {@code member}. */
   static String claudeTokenOf(MockMvc mvc, Browser member) throws Exception {
     String clientId = Assistants.register(mvc, "claudeai", Assistants.CLAUDE_AI);

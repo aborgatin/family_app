@@ -9,8 +9,11 @@ export interface ConsentClient {
   loopback: boolean;
 }
 
-/** A Medical permission of a connection: `read` with the `medical` scope (ticket #178). */
-export type MedicalPermission = 'read';
+/**
+ * A Medical permission of a connection: `read` with the `medical` scope (ticket #178), `write` too
+ * with `medical_write` (ticket #179).
+ */
+export type MedicalPermission = 'read' | 'write';
 
 export function fetchConsentClient(clientId: string): Promise<ConsentClient> {
   return api.get<ConsentClient>(`/api/assistants/clients/${encodeURIComponent(clientId)}`);

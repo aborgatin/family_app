@@ -453,6 +453,22 @@ export default {
       path: "/oauth/consent?scope=family%20medical%20offline_access&client_id={claudeClient}&state=s",
       steps: [{ click: "text=Чтение" }, { waitFor: 'role=switch[name="Чтение"][checked=true]' }],
     },
+    // «Запись» (#179) when it asks for `medical_write` too: disabled while «Чтение» is off, then
+    // both on.
+    {
+      name: "consent-medical-write",
+      path: "/oauth/consent?scope=family%20medical%20medical_write%20offline_access&client_id={claudeClient}&state=s",
+    },
+    {
+      name: "consent-medical-write-on",
+      path: "/oauth/consent?scope=family%20medical%20medical_write%20offline_access&client_id={claudeClient}&state=s",
+      steps: [
+        { click: "text=Чтение" },
+        { waitFor: 'role=switch[name="Запись"][disabled=false]' },
+        { click: "text=Запись" },
+        { waitFor: 'role=switch[name="Запись"][checked=true]' },
+      ],
+    },
     {
       name: "consent-loading",
       path: "/oauth/consent?scope=family&client_id={claudeClient}&state=s",
@@ -2123,6 +2139,18 @@ export default {
         toSection("Ассистенты", 120),
       ],
     },
+    // «Медкарты: чтение и запись» (#179) under an Assistant that may also write Medical cards.
+    {
+      name: "settings-assistants-medical-write",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25, medical: "write" }),
+        { waitFor: `${section("Ассистенты")} >> text=Медкарты: чтение и запись` },
+        toSection("Ассистенты", 120),
+      ],
+    },
     // «Действия ассистентов» (#174): its row in «Ассистенты» once the log has a row; the log,
     // newest first, each row «когда · кто · что»; the empty log, and the log without the server.
     {
@@ -2155,6 +2183,21 @@ export default {
         { click: 'role=link[name="Действия ассистентов"]' },
         { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
         { waitFor: "role=link[name=/Супермаркет/]" },
+      ],
+    },
+    // An Assistant import (#179) is one row, its summary counting the records so far.
+    {
+      name: "assistant-actions-import",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          { assistant: "CLAUDE", ago: 5, summary: "Импорт: 1 наблюдение, 23 заметки", child: "Маша" },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Импорт: 1 наблюдение, 23 заметки" },
       ],
     },
     {

@@ -57,8 +57,8 @@ class IllnessEventService implements SyncableTable {
    * ignored. A Condition takes Note events only ({@code illness.condition_takes_notes_only}). An
    * Illness that never existed, or is on another Member's card, and an event on such a card, is
    * {@code medical.not_found}; so is a dose of a Medicine that never existed (a deleted one is
-   * fine). A new dose on a Child's card publishes {@link MedicineDoseLogged}; an edit or a move
-   * publishes nothing.
+   * fine). A new dose on a Child's card publishes {@link MedicineDoseLogged}, unless the operation
+   * is quiet; an edit or a move publishes nothing.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -96,8 +96,11 @@ class IllnessEventService implements SyncableTable {
     details = namingSurvivor(details);
     events.saveAndFlush(new IllnessEvent(operation.id(), illnessId, details));
     UUID childId = illness.person().childId();
-    if (details.kind() == IllnessEvent.Kind.MEDICINE_DOSE && childId != null) {
-      publisher.publishEvent(new MedicineDoseLogged(childId, illnessId, operation.memberId()));
+    if (details.kind() == IllnessEvent.Kind.MEDICINE_DOSE
+        && childId != null
+        && !operation.quiet()) {
+      publisher.publishEvent(
+          new MedicineDoseLogged(childId, illnessId, operation.memberId(), operation.via()));
     }
     return Outcome.APPLIED;
   }

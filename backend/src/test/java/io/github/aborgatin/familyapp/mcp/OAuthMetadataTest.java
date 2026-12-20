@@ -46,7 +46,9 @@ class OAuthMetadataTest {
             .andExpect(jsonPath("$.code_challenge_methods_supported", contains("S256")))
             .andExpect(jsonPath("$.authorization_response_iss_parameter_supported").value(true))
             .andExpect(
-                jsonPath("$.scopes_supported", contains("family", "medical", "offline_access")))
+                jsonPath(
+                    "$.scopes_supported",
+                    contains("family", "medical", "medical_write", "offline_access")))
             .andExpect(jsonPath("$.response_types_supported", contains("code")))
             .andExpect(
                 jsonPath(
@@ -110,7 +112,8 @@ class OAuthMetadataTest {
           .andExpect(jsonPath("$.resource").value("https://localhost/mcp"))
           .andExpect(jsonPath("$.authorization_servers", contains("https://localhost")))
           .andExpect(jsonPath("$.bearer_methods_supported", contains("header")))
-          .andExpect(jsonPath("$.scopes_supported", contains("family", "medical")));
+          .andExpect(
+              jsonPath("$.scopes_supported", contains("family", "medical", "medical_write")));
     }
   }
 }

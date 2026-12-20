@@ -76,6 +76,11 @@ export interface DosePayload {
   /** As in a Notification: always sent; `null` is still read (the neutral wording). */
   actorGrammaticalGender: (typeof GRAMMATICAL_GENDERS)[number] | null;
   childName: string;
+  /**
+   * The Assistant the dose was logged through («Claude», ticket #179); absent for a dose logged in
+   * the app. A worker older than the field ignores it.
+   */
+  via?: string;
   /** The screen a tap opens: the Illness, `/children/:id/medical/illnesses/:illnessId`. */
   url: string;
 }
@@ -151,6 +156,7 @@ function isDose(value: unknown): value is DosePayload {
     isFields(value) &&
     value.type === 'dose' &&
     [value.actorName, value.childName, value.url].every(isString) &&
+    (value.via === undefined || isString(value.via)) &&
     (value.actorGrammaticalGender === null ||
       isOneOf(GRAMMATICAL_GENDERS, value.actorGrammaticalGender))
   );

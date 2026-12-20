@@ -138,6 +138,7 @@ class McpSecurityConfig {
           OAuth2TokenIntrospectionClaimNames.CLIENT_ID, authorization.getRegisteredClientId());
       List<GrantedAuthority> scopes =
           accessToken.getToken().getScopes().stream()
+              .filter(scope -> Scopes.grantable(scope, accessToken.getToken().getScopes()))
               .map(scope -> (GrantedAuthority) new SimpleGrantedAuthority(Scopes.authority(scope)))
               .toList();
       return new OAuth2IntrospectionAuthenticatedPrincipal(memberId, claims, scopes);

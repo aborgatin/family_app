@@ -213,8 +213,13 @@ claude.ai» (chatgpt.com; for loopback «…запрос от программы
 «(Codex)»), the body, and «Разрешить» / «Отмена». When the request's `scope` has `medical` (#178),
 a `GroupedSection` «Медкарты» follows the body with the `SwitchRow` «Чтение», off by default, and
 the footer «Ваша медкарта и медкарты детей, с документами. Медкарту другого взрослого <Assistant>
-не увидит.» (always: no Member is named, as a name in Latin script can't be declined). Both buttons post the form to `/oauth2/authorize` as a whole page (`postPage`):
-«Разрешить» with the requested scopes, `medical` only with «Чтение» on, «Отмена» with none, which the OAuth server answers to the
+не увидит.» (always: no Member is named, as a name in Latin script can't be declined). When it
+also has `medical_write` (#179), the group has a second `SwitchRow` «Запись», off by default and
+`disabled` while «Чтение» is off (turning «Чтение» off turns «Запись» off too), with the footer
+«Приёмы, температура, заметки, болезни, наблюдения и документы. Импорт можно отменить в течение 7
+дней, остальное <Assistant> не удаляет.». Both buttons post the form to `/oauth2/authorize` as a whole page (`postPage`):
+«Разрешить» with the requested scopes, `medical` only with «Чтение» on, `medical_write` only with
+both on, «Отмена» with none, which the OAuth server answers to the
 Assistant as `access_denied`. Missing parameters or an unknown client: «Запрос на подключение не
 найден…», no buttons; no connection: the failure with «Повторить». It is a logged-in route, so a
 logged-out Member logs in and comes back to it.
@@ -869,7 +874,8 @@ Claude?» / «Он сразу потеряет доступ. Подключит�
 «Отключить»: `DELETE /api/assistants/connections/{assistant}` (`disconnectAssistant`), the row
 spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. An
 Assistant whose connection may read Medical cards (`medical` `["read"]`, #178) has the subtitle
-«Медкарты: чтение». When the Member's Assistant actions log has a
+«Медкарты: чтение»; one that may also write them (`["read", "write"]`, #179) «Медкарты: чтение и
+запись». When the Member's Assistant actions log has a
 row (`hasActions` of `GET /api/assistants`), the last row is «Действия ассистентов ›», opening
 `/settings/assistants/actions` (#174).
 
@@ -1498,8 +1504,10 @@ a Vite native-config-loader warning).
     gives «Семья», as for the other types.
   - `type: 'dose'` (spec #128, ticket #136; title «Медкарта», `medical.title`): `actorName`,
     `actorGrammaticalGender` (as in a `notification`), `childName`, `url` (the Illness,
-    `/children/:id/medical/illnesses/:illnessId`). The body is `push.dose`, «Даша записала приём
-    лекарства: Миша» («записал» for `MASCULINE`, «записал(а)» for `null`). There is no Medicine
+    `/children/:id/medical/illnesses/:illnessId`), and `via` for a dose an Assistant logged
+    (#179; absent otherwise). The body is `push.dose`, «Даша записала приём
+    лекарства: Миша» («записал» for `MASCULINE`, «записал(а)» for `null`); with `via` «Даша через
+    Claude записала…» (`push.via`, as in a `notification`; an older worker ignores the field). There is no Medicine
     name or amount in the payload, so a lock screen shows nothing medical.
   - `type: 'monthReminder'` (spec #151, ticket #163; title «Итоги месяца», `goals.review.open`):
     `month` (`YYYY-MM`, the month just ended), `url` (its review, `/goals/reviews/YYYY-MM`). The

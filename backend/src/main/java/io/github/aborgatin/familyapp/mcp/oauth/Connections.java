@@ -22,7 +22,8 @@ class Connections {
 
   /**
    * One connected Assistant, its last call ({@code null} before its first), and its Medical
-   * permissions: {@code read} when one of its authorizations has the {@code medical} scope.
+   * permissions: {@code read} when one of its authorizations has the {@code medical} scope, {@code
+   * write} too when one has {@code medical_write}.
    */
   record Connection(Assistant assistant, @Nullable Instant lastCall, List<String> medical) {}
 
@@ -40,7 +41,8 @@ class Connections {
     return jdbc.query(
         """
         SELECT c.assistant, max(k.called_at) AS last_call,
-               bool_or(? = ANY(string_to_array(a.authorized_scopes, ','))) AS medical
+               bool_or(? = ANY(string_to_array(a.authorized_scopes, ','))) AS medical,
+               bool_or(? = ANY(string_to_array(a.authorized_scopes, ','))) AS medical_write
         FROM oauth2_authorization a
         JOIN assistant_client c ON c.registered_client_id = a.registered_client_id
         LEFT JOIN assistant_call k ON k.authorization_id = a.id
@@ -54,9 +56,11 @@ class Connections {
           return new Connection(
               Assistant.valueOf(row.getString("assistant")),
               lastCall == null ? null : lastCall.toInstant(),
-              Scopes.medicalPermissions(row.getBoolean("medical")));
+              Scopes.medicalPermissions(
+                  row.getBoolean("medical"), row.getBoolean("medical_write")));
         },
         Scopes.MEDICAL,
+        Scopes.MEDICAL_WRITE,
         member.toString(),
         now,
         now);

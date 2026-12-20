@@ -2,6 +2,9 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import io.github.aborgatin.familyapp.sync.TimeOfDay;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -225,6 +228,86 @@ final class ToolArguments {
     }
     return pages;
   }
+
+  /** A number (a temperature); empty when the argument is left out or {@code null}. */
+  Optional<Double> decimal(String name) {
+    Object value = arguments.get(name);
+    if (value == null) {
+      return Optional.empty();
+    }
+    if (value instanceof Number number) {
+      return Optional.of(number.doubleValue());
+    }
+    throw failed(field(name), FieldErrors.VALUE_INVALID);
+  }
+
+  /** A number; {@code required} when left out. */
+  double requiredDecimal(String name) {
+    return decimal(name).orElseThrow(() -> failed(field(name), FieldErrors.REQUIRED));
+  }
+
+  /** A day as {@code YYYY-MM-DD}; {@code required} when left out. */
+  LocalDate requiredDate(String name) {
+    String text = requiredText(name);
+    try {
+      return LocalDate.parse(text);
+    } catch (DateTimeParseException e) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+  }
+
+  /** A time of day as {@code HH:mm}; {@code null} when left out. */
+  @Nullable
+  LocalTime time(String name) {
+    String text = optionalText(name);
+    if (text == null) {
+      return null;
+    }
+    try {
+      return TimeOfDay.parse(text);
+    } catch (DateTimeParseException e) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+  }
+
+  /** A day with an optional time, as written: {@code time} {@code null} without one. */
+  record DayAndTime(LocalDate date, @Nullable LocalTime time) {}
+
+  /**
+   * When an Illness event was, as written: {@code YYYY-MM-DD}, or with a time {@code
+   * YYYY-MM-DDTHH:mm} (a space for the {@code T} too); {@code required} when left out.
+   */
+  DayAndTime requiredDayAndTime(String name) {
+    String text = requiredText(name);
+    String[] parts = text.split("[T ]", -1);
+    try {
+      if (parts.length == 1) {
+        return new DayAndTime(LocalDate.parse(parts[0]), null);
+      }
+      if (parts.length == 2) {
+        return new DayAndTime(LocalDate.parse(parts[0]), TimeOfDay.parse(parts[1]));
+      }
+    } catch (DateTimeParseException e) {
+      // value.invalid below
+    }
+    throw failed(field(name), FieldErrors.VALUE_INVALID);
+  }
+
+  /**
+   * An Assistant import's id: text the Assistant chose, trimmed, at most {@link #MAX_IMPORT_ID}
+   * characters ({@code value.invalid} when longer); {@code null} when left out.
+   */
+  @Nullable
+  String importId(String name) {
+    String value = optionalText(name);
+    if (value != null && value.length() > MAX_IMPORT_ID) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+    return value;
+  }
+
+  /** The longest {@code importId}. */
+  static final int MAX_IMPORT_ID = 64;
 
   /** A month as {@code YYYY-MM}; empty when the argument is left out. */
   Optional<YearMonth> month(String name) {

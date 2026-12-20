@@ -15,10 +15,24 @@ import org.springframework.lang.Nullable;
  * id it changes only the fields it carries (Last write wins per field, by server arrival).
  *
  * <p>{@code via} is the Assistant the Member wrote through ({@code Claude}, {@code ChatGPT}; spec
- * #167 "Notifications through an Assistant"), {@code null} for the Member's own device.
+ * #167 "Notifications through an Assistant"), {@code null} for the Member's own device. {@code
+ * quiet} writes send no Notifications (an Assistant import, or an Assistant's dose dated more than
+ * a day back; ticket #179): a table that publishes a Notification's event leaves it out then. A
+ * device's push is never quiet.
  */
 public record Operation(
-    UUID memberId, UUID id, Type type, Map<String, Object> fields, @Nullable String via) {
+    UUID memberId,
+    UUID id,
+    Type type,
+    Map<String, Object> fields,
+    @Nullable String via,
+    boolean quiet) {
+
+  /** An operation that may send Notifications. */
+  public Operation(
+      UUID memberId, UUID id, Type type, Map<String, Object> fields, @Nullable String via) {
+    this(memberId, id, type, fields, via, false);
+  }
 
   /** What an operation does to its record. */
   public enum Type {
