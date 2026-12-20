@@ -126,6 +126,8 @@ class McpServerTest {
             "get_list",
             "get_upcoming",
             "search_items",
+            "get_goals_overview",
+            "get_month_review",
             "create_list",
             "add_items",
             "update_item",

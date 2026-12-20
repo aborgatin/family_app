@@ -41,6 +41,8 @@ jobs:
               - backend/**
               # build.gradle.kts copies the Child color palette from the web app.
               - web/src/shared/palette/**
+              # The Java ports of the Goals rules run the web's case files (spec #167).
+              - web/src/features/goals/cases/**
             web:
               - *workflow
               - web/**

@@ -15,17 +15,19 @@ import org.springframework.security.core.context.SecurityContextHolder;
 final class ToolScopes {
 
   private static final Map<String, String> REQUIRED =
-      Map.of(
-          "whoami", Scopes.FAMILY,
-          "get_family", Scopes.FAMILY,
-          "list_lists", Scopes.FAMILY,
-          "get_list", Scopes.FAMILY,
-          "get_upcoming", Scopes.FAMILY,
-          "search_items", Scopes.FAMILY,
-          "create_list", Scopes.FAMILY,
-          "add_items", Scopes.FAMILY,
-          "update_item", Scopes.FAMILY,
-          "set_child_field", Scopes.FAMILY);
+      Map.ofEntries(
+          Map.entry("whoami", Scopes.FAMILY),
+          Map.entry("get_family", Scopes.FAMILY),
+          Map.entry("list_lists", Scopes.FAMILY),
+          Map.entry("get_list", Scopes.FAMILY),
+          Map.entry("get_upcoming", Scopes.FAMILY),
+          Map.entry("search_items", Scopes.FAMILY),
+          Map.entry("get_goals_overview", Scopes.FAMILY),
+          Map.entry("get_month_review", Scopes.FAMILY),
+          Map.entry("create_list", Scopes.FAMILY),
+          Map.entry("add_items", Scopes.FAMILY),
+          Map.entry("update_item", Scopes.FAMILY),
+          Map.entry("set_child_field", Scopes.FAMILY));
 
   private ToolScopes() {}
 

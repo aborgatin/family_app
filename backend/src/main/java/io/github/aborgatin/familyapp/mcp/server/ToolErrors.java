@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -37,7 +38,9 @@ final class ToolErrors {
           "Доступ к медкартам не выдан. Попросите Взрослого отключить ассистента в Настройках и"
               + " подключить снова, включив «Медкарты»",
           RATE_LIMITED,
-          "Слишком много запросов к приложению. Подождите минуту и попробуйте снова.");
+          "Слишком много запросов к приложению. Подождите минуту и попробуйте снова.",
+          GoalsOverview.DISABLED,
+          "«Цели и сферы» выключены. Их можно включить в Настройках приложения.");
 
   private static final String OTHER = "Не получилось. Попробуйте ещё раз или откройте приложение.";
 

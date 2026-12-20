@@ -2,6 +2,8 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -163,17 +165,35 @@ final class ToolArguments {
 
   /** A whole number from {@code min} to {@code max}, or {@code otherwise} when left out. */
   int number(String name, int otherwise, int min, int max) {
+    return number(name, min, max).orElse(otherwise);
+  }
+
+  /** A whole number from {@code min} to {@code max}; empty when the argument is left out. */
+  Optional<Integer> number(String name, int min, int max) {
     Object value = arguments.get(name);
     if (value == null) {
-      return otherwise;
+      return Optional.empty();
     }
     if (value instanceof Number number
         && number.doubleValue() == Math.rint(number.doubleValue())
         && number.doubleValue() >= min
         && number.doubleValue() <= max) {
-      return number.intValue();
+      return Optional.of(number.intValue());
     }
     throw failed(field(name), FieldErrors.VALUE_INVALID);
+  }
+
+  /** A month as {@code YYYY-MM}; empty when the argument is left out. */
+  Optional<YearMonth> month(String name) {
+    String text = text(name);
+    if (text == null) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(YearMonth.parse(text.trim()));
+    } catch (DateTimeParseException e) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
   }
 
   @Nullable

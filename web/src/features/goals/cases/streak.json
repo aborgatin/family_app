@@ -1,0 +1,276 @@
+{
+  "_about": "The Streak and the Check-ins of the current period (GLOSSARY \"Streak\"; habitRules.ts), run by the web's habitRules.test.ts and the server's goals.StreakCasesTest. 2026-12-10 is a Thursday; 2026-12-07 a Monday.",
+  "streak": [
+    {
+      "name": "is 0 without Check-ins",
+      "habit": {
+        "period": "DAY",
+        "timesPerPeriod": 1,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": [],
+      "today": "2026-12-10",
+      "streak": 0
+    },
+    {
+      "name": "counts the days in a row up to yesterday while today is not checked in yet",
+      "habit": {
+        "period": "DAY",
+        "timesPerPeriod": 1,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": ["2026-12-07", "2026-12-08", "2026-12-09"],
+      "today": "2026-12-10",
+      "streak": 3
+    },
+    {
+      "name": "counts today once it is checked in",
+      "habit": {
+        "period": "DAY",
+        "timesPerPeriod": 1,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": ["2026-12-08", "2026-12-09", "2026-12-10"],
+      "today": "2026-12-10",
+      "streak": 3
+    },
+    {
+      "name": "ends at the first period that falls short",
+      "habit": {
+        "period": "DAY",
+        "timesPerPeriod": 1,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": ["2026-12-05", "2026-12-07", "2026-12-08", "2026-12-09"],
+      "today": "2026-12-10",
+      "streak": 3
+    },
+    {
+      "name": "is 0 when yesterday falls short",
+      "habit": {
+        "period": "DAY",
+        "timesPerPeriod": 1,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": ["2026-12-07", "2026-12-08"],
+      "today": "2026-12-10",
+      "streak": 0
+    },
+    {
+      "name": "counts a week done its N times, weeks from Monday",
+      "habit": {
+        "period": "WEEK",
+        "timesPerPeriod": 2,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": ["2026-11-17", "2026-11-23", "2026-11-29", "2026-12-05", "2026-12-06"],
+      "today": "2026-12-10",
+      "streak": 2
+    },
+    {
+      "name": "does not count weeks from Sunday (Nov 22 – 28 would hold Nov 23 alone)",
+      "habit": {
+        "period": "WEEK",
+        "timesPerPeriod": 2,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": [
+        "2026-11-17",
+        "2026-11-23",
+        "2026-11-29",
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07"
+      ],
+      "today": "2026-12-10",
+      "streak": 2
+    },
+    {
+      "name": "counts this week once it is done",
+      "habit": {
+        "period": "WEEK",
+        "timesPerPeriod": 2,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": [
+        "2026-11-17",
+        "2026-11-23",
+        "2026-11-29",
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08"
+      ],
+      "today": "2026-12-10",
+      "streak": 3
+    },
+    {
+      "name": "counts months across a year boundary",
+      "habit": {
+        "period": "MONTH",
+        "timesPerPeriod": 2,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": ["2026-11-03", "2026-11-20", "2026-12-01", "2026-12-31", "2027-01-02"],
+      "today": "2027-01-15",
+      "streak": 2
+    },
+    {
+      "name": "counts this month across a year boundary once it is done",
+      "habit": {
+        "period": "MONTH",
+        "timesPerPeriod": 2,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": [
+        "2026-11-03",
+        "2026-11-20",
+        "2026-12-01",
+        "2026-12-31",
+        "2027-01-02",
+        "2027-01-14"
+      ],
+      "today": "2027-01-15",
+      "streak": 3
+    },
+    {
+      "name": "counts stopped periods neither way",
+      "habit": {
+        "period": "DAY",
+        "timesPerPeriod": 1,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": [
+          {
+            "from": "2026-12-03",
+            "to": "2026-12-06"
+          }
+        ]
+      },
+      "checkIns": ["2026-12-01", "2026-12-02", "2026-12-07", "2026-12-08", "2026-12-09"],
+      "today": "2026-12-10",
+      "streak": 5
+    },
+    {
+      "name": "is broken by the same days when the Habit was not stopped",
+      "habit": {
+        "period": "DAY",
+        "timesPerPeriod": 1,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": []
+      },
+      "checkIns": ["2026-12-01", "2026-12-02", "2026-12-07", "2026-12-08", "2026-12-09"],
+      "today": "2026-12-10",
+      "streak": 3
+    },
+    {
+      "name": "skips a period the Habit was stopped in for part of it, and one it is still stopped in",
+      "habit": {
+        "period": "WEEK",
+        "timesPerPeriod": 3,
+        "createdOn": "2026-11-01",
+        "stoppedPeriods": [
+          {
+            "from": "2026-12-03",
+            "to": "2026-12-04"
+          },
+          {
+            "from": "2026-12-09",
+            "to": null
+          }
+        ]
+      },
+      "checkIns": ["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-30", "2026-12-01"],
+      "today": "2026-12-10",
+      "streak": 1
+    },
+    {
+      "name": "does not count the first period when it falls short (created on a Wednesday, done twice that week)",
+      "habit": {
+        "period": "WEEK",
+        "timesPerPeriod": 3,
+        "createdOn": "2026-11-25",
+        "stoppedPeriods": []
+      },
+      "checkIns": ["2026-11-26", "2026-11-27", "2026-11-30", "2026-12-02", "2026-12-04"],
+      "today": "2026-12-10",
+      "streak": 1
+    },
+    {
+      "name": "counts the first period when it was done",
+      "habit": {
+        "period": "WEEK",
+        "timesPerPeriod": 3,
+        "createdOn": "2026-11-25",
+        "stoppedPeriods": []
+      },
+      "checkIns": [
+        "2026-11-26",
+        "2026-11-27",
+        "2026-11-29",
+        "2026-11-30",
+        "2026-12-02",
+        "2026-12-04"
+      ],
+      "today": "2026-12-10",
+      "streak": 2
+    },
+    {
+      "name": "starts with the period of the earliest Check-in when it is before the creation",
+      "habit": {
+        "period": "DAY",
+        "timesPerPeriod": 1,
+        "createdOn": "2026-12-05",
+        "stoppedPeriods": []
+      },
+      "checkIns": [
+        "2026-11-28",
+        "2026-11-29",
+        "2026-11-30",
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-04",
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08",
+        "2026-12-09"
+      ],
+      "today": "2026-12-10",
+      "streak": 12
+    }
+  ],
+  "thisPeriod": [
+    {
+      "name": "counts today's Check-ins",
+      "period": "DAY",
+      "checkIns": ["2026-11-30", "2026-12-06", "2026-12-07", "2026-12-10"],
+      "today": "2026-12-10",
+      "count": 1
+    },
+    {
+      "name": "counts this week's, from Monday",
+      "period": "WEEK",
+      "checkIns": ["2026-11-30", "2026-12-06", "2026-12-07", "2026-12-10"],
+      "today": "2026-12-10",
+      "count": 2
+    },
+    {
+      "name": "counts this month's",
+      "period": "MONTH",
+      "checkIns": ["2026-11-30", "2026-12-06", "2026-12-07", "2026-12-10"],
+      "today": "2026-12-10",
+      "count": 3
+    }
+  ]
+}

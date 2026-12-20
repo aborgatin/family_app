@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { localDay } from '@/shared/dates';
 import {
   canCarryOver,
   checkInsIn,
@@ -12,6 +13,8 @@ import {
   stepsProgress,
   yearMarker,
 } from './goalRules';
+import progressCases from './cases/progress.json';
+import yearMarkerCases from './cases/yearMarker.json';
 
 // The Goals' pure rules (spec #151 "Client-side rules", ticket #157): the hub's year by default,
 // the year marker, Number progress, and reading a decimal as the Member types it.
@@ -84,41 +87,18 @@ describe('newGoalYear', () => {
   });
 });
 
+// The Year marker and Progress run the cases the server's Java ports run too (spec #167 "Java
+// ports"): cases/*.json.
+
 describe('yearMarker', () => {
-  it('is the day of the year over the days in it, for the current year', () => {
-    expect(yearMarker(2026, new Date(2026, 0, 1, 9))).toBeCloseTo((100 * 1) / 365);
-    expect(yearMarker(2026, new Date(2026, 6, 2, 23))).toBeCloseTo((100 * 183) / 365);
-    expect(yearMarker(2026, new Date(2026, 11, 31, 23, 59))).toBe(100);
-  });
-
-  it('counts the 366 days of a leap year', () => {
-    expect(yearMarker(2028, new Date(2028, 11, 30))).toBeCloseTo((100 * 365) / 366);
-  });
-
-  it('is 100 % for a past year and 0 % for the next one', () => {
-    expect(yearMarker(2025, new Date(2026, 0, 1))).toBe(100);
-    expect(yearMarker(2020, new Date(2026, 5, 1))).toBe(100);
-    expect(yearMarker(2027, new Date(2026, 11, 31))).toBe(0);
+  it.each(yearMarkerCases.yearMarker)('$name', ({ year, today, percent }) => {
+    expect(yearMarker(year, localDay(today))).toBeCloseTo(percent, 9);
   });
 });
 
 describe('numberProgress', () => {
-  it('is how far the current value went from the start towards the target', () => {
-    expect(numberProgress({ start: 0, target: 80, current: 34 })).toBeCloseTo(42.5);
-    expect(numberProgress({ start: 10, target: 20, current: 10 })).toBe(0);
-    expect(numberProgress({ start: 10, target: 20, current: 20 })).toBe(100);
-  });
-
-  it('counts down when the target is below the start', () => {
-    expect(numberProgress({ start: 90, target: 80, current: 85.5 })).toBeCloseTo(45);
-    expect(numberProgress({ start: 90, target: 80, current: 80 })).toBe(100);
-  });
-
-  it('is clamped to 0–100 %', () => {
-    expect(numberProgress({ start: 0, target: 80, current: 100 })).toBe(100);
-    expect(numberProgress({ start: 0, target: 80, current: -5 })).toBe(0);
-    expect(numberProgress({ start: 90, target: 80, current: 92 })).toBe(0);
-    expect(numberProgress({ start: 90, target: 80, current: 75 })).toBe(100);
+  it.each(progressCases.number)('$name', ({ start, target, current, percent }) => {
+    expect(numberProgress({ start, target, current })).toBeCloseTo(percent, 9);
   });
 });
 
@@ -141,27 +121,17 @@ describe('parseDecimal', () => {
 });
 
 describe('stepsProgress (By tasks)', () => {
-  it('is the Done steps out of all of them', () => {
-    expect(stepsProgress({ done: 3, all: 8 })).toBe(37.5);
-    expect(stepsProgress({ done: 8, all: 8 })).toBe(100);
-    expect(stepsProgress({ done: 0, all: 2 })).toBe(0);
-  });
-
-  it('is 0 with no steps', () => {
-    expect(stepsProgress({ done: 0, all: 0 })).toBe(0);
+  it.each(progressCases.steps)('$name', ({ done, all, percent }) => {
+    expect(stepsProgress({ done, all })).toBeCloseTo(percent, 9);
   });
 });
 
 describe('From habit progress', () => {
-  it('counts the Check-ins dated in the Goal’s year', () => {
-    const days = ['2025-12-31', '2026-01-01', '2026-06-15', '2026-12-31', '2027-01-01'];
-    expect(checkInsIn(2026, days)).toBe(3);
-    expect(checkInsIn(2028, days)).toBe(0);
+  it.each(progressCases.checkInsIn)('$name', ({ year, days, counted }) => {
+    expect(checkInsIn(year, days)).toBe(counted);
   });
 
-  it('is those Check-ins out of the target, clamped to 100 %', () => {
-    expect(habitProgress({ counted: 34, target: 100 })).toBe(34);
-    expect(habitProgress({ counted: 0, target: 100 })).toBe(0);
-    expect(habitProgress({ counted: 120, target: 100 })).toBe(100);
+  it.each(progressCases.habit)('$name', ({ counted, target, percent }) => {
+    expect(habitProgress({ counted, target })).toBeCloseTo(percent, 9);
   });
 });

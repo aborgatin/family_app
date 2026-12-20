@@ -33,7 +33,9 @@ step with the headings).
   `spotlessCheck`.
 - `processResources` copies `web/src/shared/palette/childColors.json` and `childAvatars.json` into
   the jar under `palette/` (the Child color palette and the Avatar set are defined once, in the web
-  app; `ChildColorPalette`, `ChildAvatarSet`).
+  app; `ChildColorPalette`, `ChildAvatarSet`). `processTestResources` copies the Goals rules' case
+  files, `web/src/features/goals/cases/*.json`, to `goals/cases/` on the test classpath (the Java
+  ports run them, `goals` below).
 - AWS SDK for Java v2, only its `s3` module, for Document files in Cloudflare R2 (#135): the
   S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It comes with the
   JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty clients it would
@@ -117,7 +119,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on)                                                  | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on), `GoalsOverview` (a Member's Goals for an Assistant, #176) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
@@ -133,7 +135,7 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 (it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
 `lists → goals` or `notifications → goals` (`ModularityTest` checks both directions);
 `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`),
-`mcp → goals` (`GoalsSwitch`),
+`mcp → goals` (`GoalsSwitch`, `GoalsOverview`),
 `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
 `family` for the `FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child
 lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
@@ -928,6 +930,28 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   `area_rating.month_out_of_range`. Any operation on another Member's review is
   `goals.not_found` (`params.monthlyReviewId`). Pull: `memberId`, `month`, `worked`, `didnt`,
   `focus`.
+- `GoalsOverview` (#176, spec #167), the module's read for other modules (an Assistant's
+  `get_goals_overview` and `get_month_review`), implemented by `GoalsOverviewOfGoals`: only the
+  Member's own rows, and only while their Goals switch is on, else `goals.disabled` (409, no
+  params). `overview(memberId, year)` (`null`: this year): the Life areas in order with Anchors; the year's Goals in the
+  hub's order (by Life area, «Без сферы» last, then active, paused, achieved, dropped, then by
+  creation), each with its progress (`value` of `target`, `percent`, `ahead` of the Year marker or
+  not; `null` for None) and the open steps of its Goal list; the Habits by creation with this
+  period's Check-ins and the Streak. By tasks counts the Goal list's open and Done items from
+  `lists.Lists.seenBy` (hidden Done items included, as on the web) and reads the open steps with
+  `Lists.contents`. `review(memberId, month)`: the month's Area ratings in Life area order with the
+  previous month's value, what changed (the web's «Как прошёл месяц»: Habits there by the month's
+  end with their Check-ins in it, one stopped all month with none left out; Goals whose
+  `achievedOn` is in it; Goal list items Done in it, by the installation's zone) and the three
+  answers; a `null` month is the one the review screen opens on (the previous month in days 1–7
+  while it has no Area rating, else the current one, web `defaultReviewMonth`). "Today" is
+  `InstallationDay.today`.
+- **Java ports** (spec #167 "Java ports"): `Progress` (Number, By tasks, From habit, `checkInsIn`),
+  `YearMarker` and `Streak` (the Streak and `thisPeriod`) are the web's `goalRules.ts` and
+  `habitRules.ts` rules in Java, in doubles as the web computes them. Both sides run the same case
+  files, `web/src/features/goals/cases/{progress,yearMarker,streak}.json` (the web's `it.each`,
+  the server's `goals.GoalRuleCasesTest`); a rule change changes the cases, and both sides follow.
+  The web stays the source of truth for the UI.
 - Tested by `goals.GoalsSwitchTest`, `goals.LifeAreasSyncTest`, `goals.AreaRatingsSyncTest`,
   `goals.GoalsSyncTest`, `goals.HabitsSyncTest`, `goals.CheckInsSyncTest` and `goals.MonthlyReviewsSyncTest` (with a `TestClock`), `lists.GoalListsSyncTest` (the Goal list) and
   `goals.GoalsVisibilityTest`, a parameterized test with one case per module table (a table added
@@ -1033,6 +1057,15 @@ Assistant actions log. It has no public API; nothing depends on it.
     `goal` (the Goal's name on a Goal list, else `null`); Goal lists count in it and in
     `search_items` only while the Member's Goals switch is on (`GoalsSwitch`). Every list, item and
     Child has `url` (`AppUrls`: the web app's routes on the issuer's origin, `AssistantsIssuer`).
+    `get_goals_overview(year?=current)` and `get_month_review(month?)` (`GoalReads`, #176, on
+    `goals.GoalsOverview`): Goal statuses, Progress kinds and Habit periods as lower-case codes
+    (`active`, `from_habit`, `week`, given so by `GoalsOverview`, as `list_lists` gives `kind`),
+    `year` left out is this year by the installation's day (`GoalsOverview` picks it), a Number
+    Goal's progress with `start` and `unit` too, percentages and the `yearMarker` to one decimal, `pace`
+    `ahead` (at or past the Year marker) or `behind`, a Life area as `{id, name}` (`null` for
+    «Без сферы»), every Goal, step and review with its `url` (`/goals/<id>`,
+    `/goals/reviews/<YYYY-MM>`); a rating has `value`, `previous` and `change`. While the Member's
+    Goals switch is off both answer `goals.disabled`, whose message is in `ToolErrors`.
     Arguments are read by `ToolArguments`: a missing or wrong one is `validation.failed` with the
     argument's name as the field.
   - `ToolCallLimits` (spec #167 "Limits"): 120 tool calls per Member per sliding minute, over all
@@ -1538,6 +1571,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `wait_event_type = 'Lock'`; `LockWaits.waitUntil`). **The one exception to "through HTTP only"
   (T1)**: no HTTP answer can tell a request blocked on the Family lock from a slow one, so the
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
+- **Shared rule cases** (`goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules
+  (`Progress`, `YearMarker`, `Streak`) are called directly on the web's case files, not through
+  HTTP, because the cases are the contract both sides keep (spec #167 "Java ports"); what an
+  Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
 - **Restart tests**: `HttpDevice` (real port, cookies survive restarts) with
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);
@@ -1571,6 +1608,14 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   one class: `--tests '*ItemSyncTest'`). The wrapper finds JDK 21 and Node 22 as `check.sh` does,
   so no `JAVA_HOME` or `source` is needed. CI runs `spotlessCheck`,
   `compileJava compileTestJava` and `test`.
+- **Heap**: the test JVM has Gradle's default 512 MB. Spring keeps each test context it starts
+  (one per distinct test configuration: `@Import`s, `properties`, `@DynamicPropertySource`);
+  `src/test/resources/spring.properties` caps that cache at the 8 most recently used
+  (`spring.test.context.cache.maxSize`), so a new test configuration does not raise what the suite
+  needs. Unbounded, the heap still live when `medical.DocumentUploadOverHttpTest` started was
+  ~270 MB and its 20 MB upload (copied several times on its way to the file store) ran out (#176);
+  capped, ~220 MB. Reuse an existing test configuration where a test can; a test that sends a
+  large body streams it (`BodyPublishers.concat`) rather than copying it.
 - A test that fails only sometimes is fixed test-first, as on the web:
   `scripts/repeat-test.sh <path to the test class .java> [n]` red (some runs fail), fix, then n/n.
 - `scripts/check.sh` runs everything from any directory: the guards and the cheap web steps first

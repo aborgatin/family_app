@@ -51,7 +51,8 @@ class Tools {
   }
 
   @Bean
-  List<SyncToolSpecification> familyTools(Whoami whoami, FamilyRead family, ListReads lists) {
+  List<SyncToolSpecification> familyTools(
+      Whoami whoami, FamilyRead family, ListReads lists, GoalReads goals) {
     return List.of(
         tool(
             McpSchema.Tool.builder()
@@ -134,7 +135,36 @@ class Tools {
                         "limit",
                         Map.of("type", "integer", "minimum", 1, "maximum", 200, "default", 30)),
                     List.of("text"))),
-            lists::searchItems));
+            lists::searchItems),
+        tool(
+            read(
+                "get_goals_overview",
+                "Goals overview",
+                "The Member's «Цели и сферы» (Goals) for a year (default: this one): their Life"
+                    + " areas in order with each Anchor (what a rating means in their words); the"
+                    + " year's Goals with Life area, status (active, paused, achieved, dropped),"
+                    + " progress kind (number, from_habit, by_tasks, none), progress (value of"
+                    + " target, percent, and pace: ahead or behind yearMarker, how far through the"
+                    + " year we are, in percent), the open steps of its Goal list and the url; and"
+                    + " the Habits with period (day, week, month), times per period, this period's"
+                    + " check-ins and the streak (periods in a row done). Only the Member's own;"
+                    + " goals.disabled while «Цели и сферы» is off for them.",
+                schema(
+                    Map.of("year", Map.of("type", "integer", "minimum", 2000, "maximum", 2100)))),
+            goals::overview),
+        tool(
+            read(
+                "get_month_review",
+                "Monthly review",
+                "The Member's Monthly review «Итоги месяца» of a month (YYYY-MM; default: the"
+                    + " one the app's review screen opens on, the month just ended in its first 7"
+                    + " days while it is not rated yet, else this month): each Life area's rating"
+                    + " (1–10) with last month's and the change, what changed (Habits with their"
+                    + " check-ins in the month, Goals achieved in it, Goal steps done in it), and"
+                    + " the three answers: what worked, what didn't, the focus for next month."
+                    + " goals.disabled while «Цели и сферы» is off for the Member.",
+                schema(Map.of("month", Map.of("type", "string", "pattern", "^\\d{4}-\\d{2}$")))),
+            goals::monthReview));
   }
 
   @Bean
