@@ -2,6 +2,8 @@ package io.github.aborgatin.familyapp.mcp.actions;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,8 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class AssistantImports {
 
-  /** A record of an import: its table, its id, and what the log counts it as. */
-  public record ImportedRecord(String table, UUID id, String kind) {}
+  /**
+   * A record of an import: its table, its id, what the log counts it as, and its Version as the
+   * import left it (a higher one later means it was changed since, ticket #180).
+   */
+  public record ImportedRecord(String table, UUID id, String kind, long version) {}
 
   private final JdbcTemplate jdbc;
   private final Clock clock;
@@ -42,8 +47,8 @@ public class AssistantImports {
       jdbc.update(
           """
           INSERT INTO assistant_import_record
-            (record_id, member_id, assistant, import_id, record_table, kind, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+            (record_id, member_id, assistant, import_id, record_table, kind, created_at, version)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           """,
           record.id(),
           key.memberId(),
@@ -51,7 +56,69 @@ public class AssistantImports {
           key.importId(),
           record.table(),
           record.kind(),
-          now);
+          now,
+          record.version());
+    }
+  }
+
+  /**
+   * Takes the records' Versions as the import's own: a later write of the import changed them
+   * (ticket #180). Records of another import, or of none, are left as they are.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void rerecord(ImportKey key, List<ImportedRecord> records) {
+    for (ImportedRecord record : records) {
+      jdbc.update(
+          """
+          UPDATE assistant_import_record SET version = ?
+          WHERE record_id = ? AND member_id = ? AND assistant = ? AND import_id = ?
+          """,
+          record.version(),
+          record.id(),
+          key.memberId(),
+          key.assistant(),
+          key.importId());
+    }
+  }
+
+  /** A record as the import keeps it: also when it was created. */
+  public record StoredRecord(ImportedRecord record, Instant createdAt) {}
+
+  /** The import's records, oldest first; none for an import that isn't there. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<StoredRecord> records(ImportKey key) {
+    return jdbc.query(
+        """
+        SELECT record_table, record_id, kind, version, created_at FROM assistant_import_record
+        WHERE member_id = ? AND assistant = ? AND import_id = ?
+        ORDER BY created_at, record_id
+        """,
+        (row, index) ->
+            new StoredRecord(
+                new ImportedRecord(
+                    row.getString("record_table"),
+                    row.getObject("record_id", UUID.class),
+                    row.getString("kind"),
+                    row.getLong("version")),
+                row.getTimestamp("created_at").toInstant()),
+        key.memberId(),
+        key.assistant(),
+        key.importId());
+  }
+
+  /** Forgets these records of the import: they are deleted (its undo, ticket #180). */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void forget(ImportKey key, Collection<UUID> ids) {
+    for (UUID id : ids) {
+      jdbc.update(
+          """
+          DELETE FROM assistant_import_record
+          WHERE record_id = ? AND member_id = ? AND assistant = ? AND import_id = ?
+          """,
+          id,
+          key.memberId(),
+          key.assistant(),
+          key.importId());
     }
   }
 

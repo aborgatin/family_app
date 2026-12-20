@@ -2200,6 +2200,32 @@ export default {
         { waitFor: "text=Импорт: 1 наблюдение, 23 заметки" },
       ],
     },
+    // An import with Documents (#180) counts them; its undo is one row of its own.
+    {
+      name: "assistant-actions-undo",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          {
+            assistant: "CLAUDE",
+            ago: 2,
+            summary: "Отмена импорта: удалено 45, оставлено 2",
+            child: "Маша",
+          },
+          {
+            assistant: "CLAUDE",
+            ago: 40,
+            summary: "Импорт: 1 наблюдение, 23 заметки, 23 документа",
+            child: "Маша",
+          },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Отмена импорта: удалено 45, оставлено 2" },
+      ],
+    },
     {
       name: "assistant-actions-empty",
       path: "/settings/assistants/actions",

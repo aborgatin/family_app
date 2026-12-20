@@ -504,6 +504,45 @@ class DocumentsTest {
   }
 
   @Test
+  void aDocumentOnNoEventIsPutOnOneOfItsCardOnceThroughSync() throws Exception {
+    UUID illness = UUID.randomUUID();
+    UUID event = UUID.randomUUID();
+    UUID other = UUID.randomUUID();
+    UUID carrying = UUID.randomUUID();
+    UUID annas = UUID.randomUUID();
+    UUID annasEvent = UUID.randomUUID();
+    pushApplied(
+        anna,
+        illnessOf("childId", masha, illness, "ОРВИ"),
+        temperature(event, illness, "2026-12-02", "22:00", 38.5),
+        temperature(other, illness, "2026-12-03", "08:00", 37.5),
+        temperature(carrying, illness, "2026-12-04", "08:00", 37.0),
+        illnessOf("memberId", annaId, annas, "Простуда"),
+        temperature(annasEvent, annas, "2026-12-02", "22:00", 37.5));
+    UUID id = UUID.randomUUID();
+    upload(anna, form(id, "childId", masha), pdf()).andExpect(status().isCreated());
+    Map<String, String> onCarrying = form(UUID.randomUUID(), "childId", masha);
+    onCarrying.put("illnessEventId", carrying.toString());
+    upload(anna, onCarrying, pdf()).andExpect(status().isCreated());
+
+    SyncRequests.push(anna, attach(id, annasEvent))
+        .andExpect(jsonPath("$.results[0].code").value("medical.not_found"));
+    SyncRequests.push(anna, attach(id, carrying))
+        .andExpect(jsonPath("$.results[0].code").value("document.event_has_document"));
+    pushApplied(boris, attach(id, event));
+    pushApplied(boris, attach(id, event));
+    SyncRequests.push(anna, attach(id, other))
+        .andExpect(jsonPath("$.results[0].code").value("validation.failed"));
+
+    assertThat(SyncRequests.fields(anna, DOCUMENT, id))
+        .containsEntry("illnessEventId", event.toString());
+  }
+
+  static String attach(UUID document, UUID event) {
+    return SyncRequests.upsert(DOCUMENT, document, "{\"illnessEventId\":\"%s\"}".formatted(event));
+  }
+
+  @Test
   void theTitleDateAndDescriptionAreEditedThroughSync() throws Exception {
     UUID id = UUID.randomUUID();
     upload(anna, form(id, "childId", masha), pdf()).andExpect(status().isCreated());

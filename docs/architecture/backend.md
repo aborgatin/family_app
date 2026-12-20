@@ -123,7 +123,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
-| `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
+| `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
@@ -802,6 +802,12 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
   `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API, path-style
   addressing, region `auto`; a missing object is empty, any other failure throws). `DocumentsConfig`
   selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- `DocumentUploads` (#180), implemented by `DocumentService`: the app's own upload for a file whose
+  bytes arrived another way (an Assistant's PUT): the same checks, storage and row, on the
+  uploader's own card or a Child's, on no Illness event, and only of the `accepted` content types
+  (`PDF_JPEG_PNG` for an Assistant: a HEIC is `document.unsupported_type`); answers the id and
+  Version. `maxSize()` is the multipart limit (20 MB). A sync upsert then puts the Document on an
+  event once (`illnessEventId`, sync.md, Push).
 - `MedicalCards` (#178), the public read for an Assistant (`mcp`), implemented by
   `MedicalCardReads`: for a viewer, their own card (`childId` `null`) or a Child's that is there
   (else `medical.not_found`, `params.person`, which is also what another Member's id gets): `history`
@@ -811,7 +817,11 @@ Family's Medicines (`medicine`) belong to no card: every Member sees them.
   Illness event and that event's Illness) and `document` (one the viewer sees, with its decrypted
   file; `medical.not_found` or `document.file_missing` as the download), and `illness` (#179: an
   Illness or Condition the viewer sees and that isn't deleted, with its card's `childId`, kind, name
-  and `ended`; else `medical.not_found`, `params.illnessId`). Kinds are lower-case codes
+  and `ended`; else `medical.not_found`, `params.illnessId`), and `records` (#180: the state of
+  records by id, each an Illness, an event or a Document on a card the viewer sees, deleted ones
+  included: `table`, Version, `deleted`, `childId`, what it is `on` (an event's Illness, a Document's
+  event) and what it `holds` that isn't deleted (an Illness's events, an event's Document), for
+  `undo_import`). Kinds are lower-case codes
   (`illness`, `condition`, `medicine_dose`, `pdf`…); deleted rows are left out.
 - Tested by `medical.MedicalCardSyncTest`, `medical.MedicineSyncTest`, `medical.DocumentsTest`
   (the upload and download, retries, limits, types, visibility, editing, deletion and the Child
@@ -1259,14 +1269,55 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
       card names no one), «Записал приём «Нурофен»: 5 мл — Маша», «Записал температуру 38,5 °C —
       Маша», «Добавил заметку «…» в «Отит» — Маша»; targets `illness:<id>`,
       `illness_event:<id>`. The tools are annotated not idempotent: a retry adds another record.
+    - `add_note`'s `documentId?` (#180): the same push puts that Document (an upload's) on the new
+      Note event, dated like it (`illnessEventId` and `date`: the sync's attach-once rule, so a
+      Document on another card is `medical.not_found`, on another event `validation.failed`); the
+      answer's `event` has `documentId`. In an import, the Document's recorded Version moves on
+      with this write (`AssistantImports.rerecord`), so it doesn't count as changed since.
+  - **Uploads** (#180, spec #167 "Upload in two steps"; `AssistantUploads`, `UploadController`):
+    `start_upload(person, fileName, mimeType, size, importId?)`, scope `medical_write`: a card the
+    Member sees, `mimeType` one of `application/pdf`, `image/jpeg`, `image/png` (else
+    `document.unsupported_type`, `params.mimeType`), `size` 1 to 20 MB (else `document.too_large`,
+    `params.maxSize`); answers `{uploadUrl, method: "PUT", expiresAt, maxSize, importId}`. The URL is
+    `<issuer>/api/assistants/uploads/<token>`, a random 32-byte token (base64url) of which only the
+    SHA-256 is kept in `assistant_upload` with the Member, the Assistant's code, the card, the file's
+    name, type and declared size and the `importId`; valid 10 minutes by the `Clock`. `PUT` (only:
+    any other method is `405`; no session, no CSRF token) uses the URL up first, in its own
+    transaction (`UPDATE … WHERE used_at IS NULL AND expires_at > now`), whatever comes of the
+    upload: a used, expired or unknown one is `410 assistant_upload.gone`. It then reads at most the
+    declared size (one byte more is `413 document.too_large`) and stores the file through
+    `medical.DocumentUploads` (the type by its signature, PDF, JPEG or PNG only, else `415
+    document.unsupported_type`), titled after the file's name without its extension and dated
+    today (the installation's day), on no Illness event; answers `201 {documentId, title, url}`.
+    In an import the Document is one of its records (`document`, counted «…, 23 документа» in the
+    import's row), else a log row of its own («Загрузил документ «Анализ крови» — Маша», target
+    `document:<id>`), both written after the upload in a second transaction. Nothing logs the
+    path (`McpUploadTest`; Caddy's error log redacts it, deployment.md).
+  - **`undo_import(importId)`** (#180; `ImportUndo`), scope `medical_write`, the only delete in MCP
+    (`McpHasNoOtherDeleteTest`: no other class of `mcp` makes a delete `Write`; the only tool with
+    `destructiveHint`): one `@Transactional` call under the `SyncLock`. The import is the Member's,
+    through the calling Assistant (`ImportKey`): none such is `medical.not_found`
+    (`params.importId`), whoever else has an import of that id. When every record is older than 7
+    days (by the `Clock`) it is `medical.import_expired` (409). Otherwise each record is read
+    through `MedicalCards.records`: one deleted meanwhile is forgotten; one whose Version differs
+    from the recorded one is kept (`changed`), one past 7 days too (`expired`); of the rest, one
+    that holds a record that stays (an Illness or Condition with another event, a note with another
+    Document: `holds_other_records`) or a Document on a note that stays (`on_kept_record`) is kept,
+    until nothing more moves. The rest are deleted in one quiet push (`Write.delete`: Documents,
+    then events, then Illnesses), so devices get the tombstones and `changed`, and a deleted
+    Document's file goes after the commit, by `medical`'s own rule. The deleted and the gone records
+    are forgotten from the import. One log row, target `import_undo:<importId>` (apart from the
+    import's own row): «Отмена импорта: удалено 45, оставлено 2». Answers `{importId, deleted,
+    kept [{id, kind, reason, url}], url}`.
 - `mcp.actions`, the Assistant actions log (spec #167 "Assistant actions log", #174), and
-  `AssistantImports` (#179: an import's records, `record` and `counts`):
+  `AssistantImports` (#179: an import's records, `record` and `counts`; #180: each with the
+  Version its import left it at, `records`, `rerecord` and `forget` for the undo):
   - `AssistantActions`: `log(member, assistant, tool, summary, target, url)` inserts an
     `assistant_action` row (needs the caller's transaction: `MANDATORY`); `logImport(member,
     assistant, importId, tool, summary, url)` updates the import's one row (`import:<importId>`,
     new time, tool, summary and url) or inserts it (#179); `target` is `list:<id>`, `item:<id>`,
     `child:<id>`, `goal:<id>`, `habit:<id>`, `month:<YYYY-MM>`, `illness:<id>`,
-    `illness_event:<id>`, `import:<importId>`; `prune()` deletes rows older than 180 days by the
+    `illness_event:<id>`, `document:<id>`, `import:<importId>`, `import_undo:<importId>`; `prune()` deletes rows older than 180 days by the
     `Clock`.
   - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
     Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
@@ -1437,8 +1488,11 @@ unchanged, and five are the MCP server's own, listed as `SERVER_ONLY` in
 `medical_write`), `mcp.rate_limited`, `item.not_found`
 (`params.itemId`: `update_item` of an Item that is not there, #174), `document.unreadable`
 (`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken or locked with a
-password, #178) and `medical.medicine_not_found` (`params.medicines [{id, name}]`, every Medicine of
-the Family's list: `log_dose` naming none of them, or several, #179).
+password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`, every Medicine of
+the Family's list: `log_dose` naming none of them, or several, #179) and `medical.import_expired`
+(409, `params.importId`: `undo_import` of an import whose records are all older than 7 days,
+#180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
+(#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
 
 A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 [`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
@@ -1476,7 +1530,9 @@ twice (#182). A new chain turns it off too (`StrictTransportSecurityTest`).
   Assistants the OAuth metadata (`/.well-known/oauth-authorization-server`,
   `/.well-known/oauth-protected-resource[/mcp]`), `POST /oauth2/register` (also exempt from CSRF:
   an Assistant's call, without a session), `POST /oauth2/token` and `/oauth2/authorize` (the last
-  two answered by the OAuth server's chain first). A new public endpoint goes into this list.
+  two answered by the OAuth server's chain first), and an Assistant's upload URLs
+  `/api/assistants/uploads/*` (every method, so any but `PUT` is the controller's `405`; exempt
+  from CSRF: the one-time URL is the credential, #180). A new public endpoint goes into this list.
 - Authenticated: everything else under `/api/**` and `/actuator/**`. Failures return
   `401 auth.required`, never a redirect or HTML. Form login, HTTP Basic, Security's logout and the
   request cache are disabled.
@@ -1578,6 +1634,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V35__assistant_action.sql`     | `assistant_action` (`member_id` → `member` cascading, `assistant`, `at`, `tool`, `summary`, `target`, `url`; indexes on `(member_id, at)` and `at`): the Assistant actions log (#174) |
 | `V36__pending_batch_via.sql`    | `pending_batch.via` (nullable text): the Assistant a pending Batch came through (#175) |
 | `V37__assistant_import.sql`     | `assistant_import_record` (`record_id` key, `member_id` → `member` cascading, `assistant`, `import_id`, `record_table`, `kind`, `created_at`; index on `(member_id, assistant, import_id)`): the records of each Assistant import, for the log's counts and its undo (#179, #180) |
+| `V38__assistant_upload.sql`     | `assistant_upload` (`token_hash` key: the SHA-256 of the upload URL's token; `member_id` → `member` cascading, `assistant`, `import_id`, `child_id`, `file_name`, `mime_type`, `declared_size`, `expires_at`, `used_at`, `document_id`; index on `expires_at`): an Assistant's one-time upload URLs (#180); `assistant_import_record.version` (bigint): a record's Version as its import left it, so `undo_import` keeps one changed since (#180) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

@@ -467,8 +467,74 @@ class Tools {
               + " Required with importId.");
 
   @Bean
-  List<SyncToolSpecification> medicalWriteTools(MedicalWrites medical) {
+  List<SyncToolSpecification> medicalWriteTools(
+      MedicalWrites medical, AssistantUploads uploads, ImportUndo undo) {
     return List.of(
+        tool(
+            McpSchema.Tool.builder()
+                .name("start_upload")
+                .title("Start document upload")
+                .description(
+                    "Step 1 of uploading a file (PDF, JPEG or PNG, at most 20 MB) as a Document to"
+                        + " a Medical card. Answers a one-time uploadUrl, valid 10 minutes: step 2"
+                        + " is an HTTP PUT of the file's bytes to it, from a shell on the computer"
+                        + " with the file: curl -sS -T <file> <uploadUrl>. The PUT answers"
+                        + " documentId (and title, url); pass it to add_note to attach it to a"
+                        + " note. Only where you have a shell and network access to this app (Claude"
+                        + " Code, Codex CLI); a plain chat can't upload. A used or expired URL is"
+                        + " 410: start again. Give importId to make the Document part of an import.")
+                .inputSchema(
+                    schema(
+                        Map.of(
+                            "person",
+                            PERSON,
+                            "fileName",
+                            Map.of("type", "string", "maxLength", 255),
+                            "mimeType",
+                            Map.of(
+                                "type",
+                                "string",
+                                "enum",
+                                List.of("application/pdf", "image/jpeg", "image/png")),
+                            "size",
+                            Map.of(
+                                "type",
+                                "integer",
+                                "minimum",
+                                1,
+                                "description",
+                                "The file's size in bytes."),
+                            "importId",
+                            IMPORT_ID),
+                        List.of("person", "fileName", "mimeType", "size")))
+                .annotations(
+                    new McpSchema.ToolAnnotations(
+                        "Start document upload", false, false, false, true, null))
+                .build(),
+            uploads::start),
+        tool(
+            McpSchema.Tool.builder()
+                .name("undo_import")
+                .title("Undo import")
+                .description(
+                    "Deletes what an import (importId) of yours, through this assistant, added to"
+                        + " Medical cards in the last 7 days: its illnesses, conditions, doses,"
+                        + " temperatures, notes and documents. Keeps, and lists in kept with a"
+                        + " reason, records changed since in the app (changed), older than 7 days"
+                        + " (expired), holding records from outside the import"
+                        + " (holds_other_records) or on a note that stays (on_kept_record). After"
+                        + " 7 days it is medical.import_expired. The only delete there is: use it"
+                        + " only when the Member asks to undo an import.")
+                .inputSchema(
+                    schema(
+                        Map.of(
+                            "importId",
+                            Map.of("type", "string", "maxLength", ToolArguments.MAX_IMPORT_ID)),
+                        List.of("importId")))
+                .annotations(
+                    new McpSchema.ToolAnnotations("Undo import", false, true, true, false, null))
+                .build(),
+            undo::undo),
         tool(
             append(
                 "create_illness",
@@ -578,6 +644,16 @@ class Tools {
                         Map.of("type", "string"),
                         "description",
                         Map.of("type", "string"),
+                        "documentId",
+                        Map.of(
+                            "type",
+                            "string",
+                            "format",
+                            "uuid",
+                            "description",
+                            "A Document to attach to the note: the documentId an upload of"
+                                + " start_upload answered, on the same card and on no other"
+                                + " note. It takes the note's date."),
                         "importId",
                         IMPORT_ID,
                         "dryRun",

@@ -103,9 +103,20 @@ final class Summaries {
     return "Добавил заметку «%s» в «%s»".formatted(text, illnessName) + onCard(childName);
   }
 
+  /** An uploaded Document outside an import: «Загрузил документ «Анализ крови» — Маша». */
+  static String uploaded(String title, @Nullable String childName) {
+    return "Загрузил документ «%s»".formatted(title) + onCard(childName);
+  }
+
+  /** {@code undo_import}: «Отмена импорта: удалено 45, оставлено 2». */
+  static String undone(int deleted, int kept) {
+    return "Отмена импорта: удалено %d, оставлено %d".formatted(deleted, kept);
+  }
+
   /**
    * An Assistant import, by its records' counts: «Импорт: 1 наблюдение, 23 заметки». Kinds in a
-   * fixed order: Illnesses, Conditions, doses, Temperatures, Note events.
+   * fixed order: Illnesses, Conditions, doses, Temperatures, Note events, Documents (#180: «…, 23
+   * документа»).
    */
   static String imported(Map<String, Integer> counts) {
     List<String> parts = new ArrayList<>();
@@ -140,7 +151,9 @@ final class Summaries {
               MedicalRecordKind.TEMPERATURE,
               new String[] {"температура", "температуры", "температур"},
               MedicalRecordKind.NOTE,
-              new String[] {"заметка", "заметки", "заметок"}));
+              new String[] {"заметка", "заметки", "заметок"},
+              MedicalRecordKind.DOCUMENT,
+              new String[] {"документ", "документа", "документов"}));
 
   /** «38,5 °C», as the app writes a Temperature. */
   static String temperatureText(BigDecimal value) {

@@ -36,6 +36,9 @@ final class ToolErrors {
    */
   static final String MEDICINE_NOT_FOUND = "medical.medicine_not_found";
 
+  /** {@code undo_import} of an import whose records are all older than 7 days (ticket #180). */
+  static final String IMPORT_EXPIRED = "medical.import_expired";
+
   /** A dose or Temperature for a Condition, which takes Note events only ({@code medical}). */
   static final String CONDITION_TAKES_NOTES_ONLY = "illness.condition_takes_notes_only";
 
@@ -57,6 +60,15 @@ final class ToolErrors {
           Map.entry(
               "document.file_missing",
               "Файл документа недоступен в хранилище. Его можно загрузить заново в приложении."),
+          Map.entry(
+              "document.too_large", "Файл больше 20 МБ: такой документ приложение не примет."),
+          Map.entry(
+              "document.unsupported_type",
+              "Загрузить можно только PDF, JPEG или PNG. Другой формат сначала сохраните как PDF."),
+          Map.entry(
+              IMPORT_EXPIRED,
+              "Прошло больше 7 дней: этот импорт уже не отменить. Записи можно удалить в"
+                  + " приложении."),
           Map.entry(
               DOCUMENT_UNREADABLE,
               "PDF не открывается: он повреждён или защищён паролем. Откройте его в приложении."),

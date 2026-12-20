@@ -26,8 +26,8 @@ class AssistantWrites {
   /**
    * What a log row points at: {@code list:<id>}, {@code item:<id>}, {@code child:<id>}, {@code
    * goal:<id>}, {@code habit:<id>}, {@code month:<YYYY-MM>}, {@code illness:<id>}, {@code
-   * illness_event:<id>}; an Assistant import's row is {@code import:<importId>} ({@link
-   * #logImport}).
+   * illness_event:<id>}, {@code import_undo:<importId>}; an Assistant import's row is {@code
+   * import:<importId>} ({@link #logImport}).
    */
   record Target(String kind, String id) {
 
@@ -63,6 +63,11 @@ class AssistantWrites {
 
     static Target illnessEvent(UUID id) {
       return new Target("illness_event", id.toString());
+    }
+
+    /** The undo of an Assistant import: a row of its own, apart from the import's. */
+    static Target importUndo(String importId) {
+      return new Target("import_undo", importId);
     }
 
     @Override
@@ -108,6 +113,14 @@ class AssistantWrites {
     ImportKey key = new ImportKey(memberId, CallingAssistant.current().code(), importId);
     imports.record(key, records);
     actions.logImport(key, tool, summarize.apply(imports.counts(key)), url);
+  }
+
+  /**
+   * The Versions of records of the calling Assistant's import that a write of the same import just
+   * changed (a Document put on its Note event): no change since the import, for its undo.
+   */
+  void importedAgain(UUID memberId, String importId, List<ImportedRecord> records) {
+    imports.rerecord(new ImportKey(memberId, CallingAssistant.current().code(), importId), records);
   }
 
   /** Logs what the tool changed: its Russian summary, what it points at and the app screen. */

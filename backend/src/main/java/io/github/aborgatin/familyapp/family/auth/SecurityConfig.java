@@ -28,6 +28,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 class SecurityConfig {
 
   private static final String OAUTH_REGISTER = "/oauth2/register";
+  private static final String ASSISTANT_UPLOADS = "/api/assistants/uploads/*";
 
   @Bean
   SecurityFilterChain securityFilterChain(
@@ -71,6 +72,10 @@ class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/oauth2/authorize")
                     .permitAll()
+                    // An Assistant's Document upload (#180): its one-time URL is the credential.
+                    // Every method, so any but PUT is the controller's 405, not a 401.
+                    .requestMatchers(ASSISTANT_UPLOADS)
+                    .permitAll()
                     .requestMatchers("/api/**", "/actuator/**")
                     .authenticated()
                     // The web bundle and its SPA routes are public.
@@ -79,7 +84,8 @@ class SecurityConfig {
         .csrf(
             csrf ->
                 // Registration is a cross-site JSON call by an Assistant: no session, no cookie.
-                csrf.ignoringRequestMatchers(OAUTH_REGISTER)
+                // So is an upload's PUT (curl -T), whose URL is its credential.
+                csrf.ignoringRequestMatchers(OAUTH_REGISTER, ASSISTANT_UPLOADS)
                     .csrfTokenRepository(csrfTokens)
                     .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
         .securityContext(context -> context.securityContextRepository(securityContextRepository))

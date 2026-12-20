@@ -351,7 +351,12 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   /api/documents` (not sync: it needs a connection; backend.md "API conventions"), never by a
   push: an upsert of an unknown id is `medical.not_found` (`params.documentId`). An upsert of a
   known one changes the `title` (trimmed, required), `date` (`YYYY-MM-DD`, required) and
-  `description` it carries; the person, `illnessEventId`, `contentType` and `size` never change.
+  `description` it carries; the person, `contentType` and `size` never change. `illnessEventId`
+  is set by the upload or, **once**, by an upsert of a Document on no event (#180: an Assistant's
+  upload, then `add_note`): the event must be on the Document's card and not deleted (else
+  `medical.not_found`, `params.illnessEventId`) and carry no Document (else
+  `document.event_has_document`); the same event again changes nothing, another one or `null` is
+  `validation.failed` (`value.invalid`). The web app never sends it.
   A delete soft-deletes it, and **after the commit** the server deletes its file from the file
   store (a failure is logged, never a rejection). A Document on an Illness event (`illnessEventId`,
   one per event, #134) goes with the event, and moves with it (it names the event, not the

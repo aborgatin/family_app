@@ -171,7 +171,8 @@ class MedicalWrites {
         event,
         "log_dose",
         MedicalRecordKind.MEDICINE_DOSE,
-        Summaries.dose(medicine.name(), amount, childName(childId)));
+        Summaries.dose(medicine.name(), amount, childName(childId)),
+        null);
   }
 
   /** {@code log_temperature(person, value, at, illnessId?, importId?, dryRun?)}. */
@@ -193,12 +194,14 @@ class MedicalWrites {
         event,
         "log_temperature",
         MedicalRecordKind.TEMPERATURE,
-        Summaries.temperature(BigDecimal.valueOf(value), childName(childId)));
+        Summaries.temperature(BigDecimal.valueOf(value), childName(childId)),
+        null);
   }
 
   /**
-   * {@code add_note(illnessOrConditionId, date, time?, text, description?, importId?, dryRun?)}: a
-   * Note event, its {@code text} the event's title.
+   * {@code add_note(illnessOrConditionId, date, time?, text, description?, documentId?, importId?,
+   * dryRun?)}: a Note event, its {@code text} the event's title, carrying the Document {@code
+   * documentId} (an upload of {@code start_upload}) when given.
    */
   @Transactional
   Map<String, Object> addNote(ToolArguments arguments) {
@@ -206,6 +209,7 @@ class MedicalWrites {
     DayAndTime at = new DayAndTime(arguments.requiredDate("date"), arguments.time("time"));
     String text = arguments.requiredText("text");
     String description = arguments.optionalText("description");
+    UUID documentId = arguments.uuid("documentId");
     Call call = begin(arguments);
     MedicalCards.IllnessOnCard illness = cards.illness(call.memberId(), illnessId);
     Placed placed = Placed.existing(call, illness.childId(), illnessId, illness.name());
@@ -217,13 +221,17 @@ class MedicalWrites {
       fields.put("description", description);
       event.put("description", description);
     }
+    if (documentId != null) {
+      event.put("documentId", documentId.toString());
+    }
     return logEvent(
         placed,
         fields,
         event,
         "add_note",
         MedicalRecordKind.NOTE,
-        Summaries.note(text, illness.name(), childName(illness.childId())));
+        Summaries.note(text, illness.name(), childName(illness.childId())),
+        documentId);
   }
 
   /**
@@ -300,19 +308,37 @@ class MedicalWrites {
         .orElseThrow();
   }
 
-  /** Writes the event (and the Illness it starts), logs it and answers. */
+  /**
+   * Writes the event (and the Illness it starts), puts the Document {@code documentId}, when given,
+   * on it, dated like it (as the web app dates an event's Document), logs it and answers.
+   */
   private Map<String, Object> logEvent(
       Placed placed,
       Map<String, Object> fields,
       Map<String, Object> event,
       String tool,
       MedicalRecordKind kind,
-      String summary) {
+      String summary,
+      @Nullable UUID documentId) {
     UUID eventId = UUID.randomUUID();
     List<Write> toWrite = new ArrayList<>();
     placed.start().ifPresent(toWrite::add);
     toWrite.add(Write.upsert(kind.table(), eventId, fields));
+    if (documentId != null) {
+      toWrite.add(
+          Write.upsert(
+              MedicalRecordKind.DOCUMENT.table(),
+              documentId,
+              Map.of("illnessEventId", eventId.toString(), "date", fields.get("date"))));
+    }
     push(placed.call(), toWrite);
+    if (documentId != null && placed.call().importId() != null && !placed.call().dryRun()) {
+      // The import's own write to its Document is no change since: its Version moves on with it.
+      writes.importedAgain(
+          placed.call().memberId(),
+          placed.call().importId(),
+          versioned(placed.call(), List.of(imported(MedicalRecordKind.DOCUMENT, documentId))));
+    }
     String url = urls.illness(placed.childId(), placed.illnessId());
     if (!placed.call().dryRun()) {
       List<ImportedRecord> records = new ArrayList<>();
@@ -358,12 +384,36 @@ class MedicalWrites {
     if (call.importId() == null) {
       writes.log(call.memberId(), tool, summary, target, url);
     } else {
-      writes.logImport(call.memberId(), call.importId(), records, tool, Summaries::imported, url);
+      writes.logImport(
+          call.memberId(),
+          call.importId(),
+          versioned(call, records),
+          tool,
+          Summaries::imported,
+          url);
     }
   }
 
+  /** The records with their Versions as this call's push left them. */
+  private List<ImportedRecord> versioned(Call call, List<ImportedRecord> records) {
+    Map<UUID, Long> versions = new HashMap<>();
+    cards
+        .records(call.memberId(), records.stream().map(ImportedRecord::id).toList())
+        .forEach(state -> versions.put(state.id(), state.version()));
+    return records.stream()
+        .map(
+            record ->
+                new ImportedRecord(
+                    record.table(),
+                    record.id(),
+                    record.kind(),
+                    Objects.requireNonNull(versions.get(record.id()))))
+        .toList();
+  }
+
+  /** A record of an import, its Version to be read once it is written. */
   private static ImportedRecord imported(MedicalRecordKind kind, UUID id) {
-    return new ImportedRecord(kind.table(), id, kind.code());
+    return new ImportedRecord(kind.table(), id, kind.code(), 0);
   }
 
   private static Map<String, Object> answer(

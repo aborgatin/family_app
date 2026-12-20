@@ -147,6 +147,13 @@ another PostgreSQL container, `-d <database>` for another database).
   `scripts/deploy-stack-test.sh` checks for exactly one header on the bundle, the API and the OAuth
   metadata.
 - Caddy replaces any client-sent `X-Forwarded-For` with the real client IP.
+- **No request path in the logs for an upload URL** (#180): an Assistant's upload URL
+  (`/api/assistants/uploads/<token>`) holds a one-time secret in its path. The site has no `log`
+  directive, so Caddy writes no access log; its error log (`http.log.error`, e.g. a `502` while the
+  app restarts) does name the request, so the global options send that logger through a `filter`
+  that replaces such a `request>uri` with `/api/assistants/uploads/(redacted)` (the `default` logger
+  excludes it). `scripts/deploy-stack-test.sh` checks both, with the app answering and stopped
+  (`check_upload_path_not_logged`). The app logs no request paths (`McpUploadTest`).
 - **Live updates (SSE, `GET /api/sync/events`)**: `reverse_proxy` flushes `text/event-stream`
   responses at once and has no read timeout by default, so it needs no setting. The stream is left
   out of `encode` (`@compressible not path /api/sync/events`) so no compressor holds back an
