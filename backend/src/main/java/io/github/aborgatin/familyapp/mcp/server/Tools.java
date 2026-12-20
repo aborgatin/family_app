@@ -620,6 +620,16 @@ class Tools {
                         Map.of("type", "string"),
                         "description",
                         Map.of("type", "string"),
+                        "documentId",
+                        Map.of(
+                            "type",
+                            "string",
+                            "format",
+                            "uuid",
+                            "description",
+                            "A Document to attach to the note: the documentId an upload of"
+                                + " start_upload answered, on the same card and on no other"
+                                + " note. It takes the note's date."),
                         "importId",
                         IMPORT_ID,
                         "dryRun",

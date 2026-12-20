@@ -315,7 +315,8 @@ class DocumentService implements SyncableTable, DocumentUploads {
 
   /**
    * An upsert of a known Document changes the {@code title} (required), {@code date} (required) and
-   * {@code description} it carries; an upsert of an unknown one is {@code medical.not_found}, since
+   * {@code description} it carries, and puts one on no Illness event on the {@code illnessEventId}
+   * it carries (ticket #180); an upsert of an unknown one is {@code medical.not_found}, since
    * only the upload creates one. A delete deletes it, and its file after the commit. Delete wins. A
    * Document on another Member's card is {@code medical.not_found}.
    */
@@ -343,9 +344,37 @@ class DocumentService implements SyncableTable, DocumentUploads {
                 ? operation.trimmedText("description")
                 : current.description());
     errors.throwIfAny();
+    if (operation.has("illnessEventId")) {
+      attach(
+          document,
+          operation.memberId(),
+          errors.uuid("illnessEventId", operation.text("illnessEventId")),
+          errors);
+    }
+    errors.throwIfAny();
     document.change(details);
     documents.saveAndFlush(document);
     return Outcome.APPLIED;
+  }
+
+  /**
+   * Puts a Document that is on no Illness event on one (ticket #180: {@code add_note} with an
+   * Assistant's upload), the event of an Illness on the Document's card, that isn't deleted and
+   * carries no Document ({@code medical.not_found}, {@code document.event_has_document} else). A
+   * Document's event never changes once set: another one, or none, is {@code value.invalid}; the
+   * same one changes nothing.
+   */
+  private void attach(
+      Document document, UUID pusher, @Nullable UUID eventId, FieldErrors errors) {
+    if (eventId != null && eventId.equals(document.illnessEventId())) {
+      return;
+    }
+    if (eventId == null || document.illnessEventId() != null) {
+      errors.add("illnessEventId", FieldErrors.VALUE_INVALID);
+      return;
+    }
+    checkCanAdd(document.person(), pusher, eventId, null);
+    document.attachTo(eventId);
   }
 
   /** The Details, with a title required ({@code date} is checked by the caller). */

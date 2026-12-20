@@ -59,6 +59,26 @@ public class AssistantImports {
     }
   }
 
+  /**
+   * Takes the records' Versions as the import's own: a later write of the import changed them
+   * (ticket #180). Records of another import, or of none, are left as they are.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void rerecord(ImportKey key, List<ImportedRecord> records) {
+    for (ImportedRecord record : records) {
+      jdbc.update(
+          """
+          UPDATE assistant_import_record SET version = ?
+          WHERE record_id = ? AND member_id = ? AND assistant = ? AND import_id = ?
+          """,
+          record.version(),
+          record.id(),
+          key.memberId(),
+          key.assistant(),
+          key.importId());
+    }
+  }
+
   /** How many records of each kind the import holds, in the order the kinds first came. */
   @Transactional(propagation = Propagation.MANDATORY)
   public Map<String, Integer> counts(ImportKey key) {

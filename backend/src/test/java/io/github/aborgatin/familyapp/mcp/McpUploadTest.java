@@ -249,6 +249,86 @@ class McpUploadTest {
                 .value(contains("Загрузил документ «Анализ крови» — Маша")));
   }
 
+  @Test
+  void addNoteAttachesAnUploadedDocumentDatedLikeTheNote() throws Exception {
+    McpSyncClient claude = claude();
+    String otitis =
+        JsonPath.read(
+            call(claude, "create_illness", arguments("person", masha.toString(), "name", "Отит")),
+            "$.illness.id");
+    String documentId =
+        JsonPath.read(
+            put(uploadUrl(claude, "Анализ крови.pdf", "application/pdf", PDF.length), PDF).body(),
+            "$.documentId");
+
+    String noted =
+        call(
+            claude,
+            "add_note",
+            arguments(
+                "illnessOrConditionId",
+                otitis,
+                "date",
+                "2026-11-02",
+                "text",
+                "Анализ крови",
+                "documentId",
+                documentId));
+
+    String eventId = JsonPath.read(noted, "$.event.id");
+    assertThat(JsonPath.<String>read(noted, "$.event.documentId")).isEqualTo(documentId);
+    String history = call(claude, "get_medical_history", arguments("person", masha.toString()));
+    assertThat(JsonPath.<List<String>>read(history, "$.illnesses[0].events[*].documentId"))
+        .containsExactly(documentId);
+    String listed = call(claude, "list_documents", arguments("person", masha.toString()));
+    assertThat(JsonPath.<List<String>>read(listed, "$.documents[*].event.id"))
+        .containsExactly(eventId);
+    assertThat(JsonPath.<List<String>>read(listed, "$.documents[*].date"))
+        .containsExactly("2026-11-02");
+  }
+
+  @Test
+  void addNoteTakesOnlyADocumentOfTheSameCardOnNoOtherEvent() throws Exception {
+    McpSyncClient claude = claude();
+    String otitis =
+        JsonPath.read(
+            call(claude, "create_illness", arguments("person", masha.toString(), "name", "Отит")),
+            "$.illness.id");
+    String mine =
+        JsonPath.read(
+            call(claude, "create_illness", arguments("person", "me", "name", "Грипп")),
+            "$.illness.id");
+    String documentId =
+        JsonPath.read(
+            put(uploadUrl(claude, "Анализ.pdf", "application/pdf", PDF.length), PDF).body(),
+            "$.documentId");
+    String unattached =
+        JsonPath.read(
+            put(uploadUrl(claude, "Скан.pdf", "application/pdf", PDF.length), PDF).body(),
+            "$.documentId");
+    call(claude, "add_note", note(otitis, documentId));
+
+    String onAnotherEvent = error(claude, "add_note", note(otitis, documentId));
+    String onAnotherCard = error(claude, "add_note", note(mine, unattached));
+
+    assertThat(JsonPath.<String>read(onAnotherEvent, "$.code")).isEqualTo("validation.failed");
+    assertThat(JsonPath.<String>read(onAnotherCard, "$.code")).isEqualTo("medical.not_found");
+    String history = call(claude, "get_medical_history", arguments("person", masha.toString()));
+    assertThat(JsonPath.<List<Object>>read(history, "$.illnesses[0].events")).hasSize(1);
+  }
+
+  static Map<String, Object> note(String illnessId, String documentId) {
+    return arguments(
+        "illnessOrConditionId",
+        illnessId,
+        "date",
+        "2026-12-20",
+        "text",
+        "Анализ",
+        "documentId",
+        documentId);
+  }
+
   String uploadUrl(McpSyncClient claude, String fileName, String mimeType, int size) {
     return JsonPath.read(
         call(

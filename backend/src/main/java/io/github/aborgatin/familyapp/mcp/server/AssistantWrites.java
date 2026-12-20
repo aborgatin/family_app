@@ -110,6 +110,14 @@ class AssistantWrites {
     actions.logImport(key, tool, summarize.apply(imports.counts(key)), url);
   }
 
+  /**
+   * The Versions of records of the calling Assistant's import that a write of the same import just
+   * changed (a Document put on its Note event): no change since the import, for its undo.
+   */
+  void importedAgain(UUID memberId, String importId, List<ImportedRecord> records) {
+    imports.rerecord(new ImportKey(memberId, CallingAssistant.current().code(), importId), records);
+  }
+
   /** Logs what the tool changed: its Russian summary, what it points at and the app screen. */
   void log(UUID memberId, String tool, String summary, Target target, String url) {
     actions.log(memberId, CallingAssistant.current().code(), tool, summary, target.toString(), url);
