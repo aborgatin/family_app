@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { asApiError, errorMessage, type ErrorMessage } from '@/shared/api';
+import { dayAndTime } from '@/shared/dates';
 import { useLoad } from '@/shared/load';
 import {
   ActionSheet,
@@ -12,14 +13,13 @@ import {
   type SectionMessage,
 } from '@/shared/ui';
 import { ACTIONS_PATH } from './AssistantActionsPage';
-import { ASSISTANT_TEXTS } from './assistantNames';
+import { ASSISTANT_TEXTS } from './assistantTexts';
 import {
   type Assistant,
   type Connection,
   disconnectAssistant,
   fetchAssistants,
 } from './assistantsApi';
-import { useMomentText } from './useMomentText';
 
 /** How long the footer says «Адрес скопирован». */
 const COPIED_MS = 3000;
@@ -36,7 +36,6 @@ type Copy = 'idle' | 'copied' | 'failed';
 export function AssistantsSection() {
   const { t } = useTranslation();
   const lines = useFooterLines();
-  const lastCallText = useMomentText('assistants.settings.lastCall');
   const { load, retry, update } = useLoad(fetchAssistants);
   const [asking, setAsking] = useState<Assistant>();
   const [disconnecting, setDisconnecting] = useState<Assistant>();
@@ -118,7 +117,12 @@ export function AssistantsSection() {
                   ? t('assistants.settings.medicalReadWrite')
                   : t('assistants.settings.medicalRead'),
               })}
-              {...(connection.lastCall !== null && { value: lastCallText(connection.lastCall) })}
+              {...(connection.lastCall !== null && {
+                value: t(
+                  'assistants.settings.lastCall',
+                  dayAndTime(t, new Date(connection.lastCall), new Date()),
+                ),
+              })}
               busy={disconnecting === connection.assistant}
               disabled={disconnecting !== undefined}
               onClick={() => {

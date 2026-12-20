@@ -6,7 +6,7 @@ import { postPage } from '@/shared/browser';
 import { useLoad } from '@/shared/load';
 import { Button, CenteredPage, EmptyState, GroupedSection, SwitchRow } from '@/shared/ui';
 import { useSession } from '@/features/auth';
-import { ASSISTANT_TEXTS } from './assistantNames';
+import { ASSISTANT_TEXTS } from './assistantTexts';
 import { type ConsentClient, fetchConsentClient } from './assistantsApi';
 
 export const CONSENT_PATH = '/oauth/consent';

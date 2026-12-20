@@ -91,7 +91,7 @@ describe('Settings «Ассистенты»', () => {
     const region = await assistantsSection();
     const row = await within(region).findByRole('button', { name: /Claude/ });
     expect(row).toHaveTextContent('Claude');
-    expect(row).toHaveTextContent('сегодня в 18:20');
+    expect(row).toHaveTextContent('Сегодня в 18:20');
   });
 
   it('shows «Медкарты: чтение» under an Assistant that may read Medical cards', async () => {
@@ -123,10 +123,10 @@ describe('Settings «Ассистенты»', () => {
 
     const region = await assistantsSection();
     expect(await within(region).findByRole('button', { name: /ChatGPT/ })).toHaveTextContent(
-      'вчера в 12:05',
+      'Вчера в 12:05',
     );
     expect(within(region).getByRole('button', { name: /Claude/ })).toHaveTextContent(
-      'сегодня в 18:20',
+      'Сегодня в 18:20',
     );
   });
 

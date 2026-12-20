@@ -78,8 +78,8 @@ describe('the log screen', () => {
 
     const rows = await screen.findAllByRole('link', { name: /·/ });
     expect(rows.map((row) => row.textContent)).toEqual([
-      'сегодня, 18:20 · Claude · Добавил 12 товаров в «Mercadona», 2 пропустил',
-      'вчера, 09:05 · ChatGPT · Создал список «Дом»',
+      'Сегодня, 18:20 · Claude · Добавил 12 товаров в «Mercadona», 2 пропустил',
+      'Вчера, 09:05 · ChatGPT · Создал список «Дом»',
     ]);
   });
 

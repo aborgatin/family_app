@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { asApiError, errorMessage, type ErrorMessage } from '@/shared/api';
+import { dayAndTime } from '@/shared/dates';
 import { useLoad } from '@/shared/load';
 import {
   EmptyState,
@@ -11,9 +12,8 @@ import {
   useFooterLines,
   type SectionMessage,
 } from '@/shared/ui';
-import { ASSISTANT_TEXTS } from './assistantNames';
+import { ASSISTANT_TEXTS } from './assistantTexts';
 import { type AssistantAction, fetchActions } from './assistantsApi';
-import { useMomentText } from './useMomentText';
 
 /** Path of «Действия ассистентов», opened from Settings «Ассистенты». */
 export const ACTIONS_PATH = '/settings/assistants/actions';
@@ -26,13 +26,12 @@ interface AssistantActionsPageProps {
 /**
  * «Действия ассистентов» (spec #167 "Assistant actions log"; ticket #174), online only like the
  * rest of Settings «Ассистенты»: what the Member's Assistants changed, newest first, one row each
- * («сегодня, 18:20 · Claude · Добавил 12 товаров в «Mercadona», 2 пропустил»), opening the screen
+ * («Сегодня, 18:20 · Claude · Добавил 12 товаров в «Mercadona», 2 пропустил»), opening the screen
  * of what it changed. 50 rows at a time, «Показать ещё» for the next 50.
  */
 export function AssistantActionsPage({ settingsPath }: AssistantActionsPageProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
-  const atText = useMomentText('assistants.actions.at');
   const { load, retry, update } = useLoad(() => fetchActions(0));
   const [pages, setPages] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -74,7 +73,7 @@ export function AssistantActionsPage({ settingsPath }: AssistantActionsPageProps
                 <ListRow
                   key={action.id}
                   title={t('assistants.actions.row', {
-                    at: atText(action.at),
+                    at: t('assistants.actions.at', dayAndTime(t, new Date(action.at), new Date())),
                     assistant: t(ASSISTANT_TEXTS[action.assistant].name),
                     summary: action.summary,
                   })}

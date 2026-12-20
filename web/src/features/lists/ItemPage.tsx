@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { useFamilyMembers, type FamilyMember } from '@/features/members';
-import { shortDay } from '@/shared/dates';
+import { dayText, shortDay } from '@/shared/dates';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -21,7 +21,6 @@ import {
   useAutoSaveText,
 } from '@/shared/ui';
 import { assignable, assigneeOf } from './assignees';
-import { dueDayText } from './dueDates';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listPath } from './listPaths';
 import { KIND_TEXTS, type Item, type List, type Repeat } from './listTypes';
@@ -310,7 +309,7 @@ function DoneTodoFields({ list, item }: { list: List; item: Item }) {
     <GroupedSection>
       <ListRow
         title={t('lists.dueDate')}
-        value={item.dueDate == null ? none : dueDayText(t, item.dueDate, new Date())}
+        value={item.dueDate == null ? none : dayText(t, item.dueDate, new Date())}
       />
       <ListRow title={t('lists.dueTime')} value={item.dueTime ?? none} />
       <ListRow title={t('lists.repeat.label')} value={t(REPEAT_LABELS[item.repeat ?? NO_REPEAT])} />
