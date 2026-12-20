@@ -8,14 +8,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
+import io.github.aborgatin.familyapp.MedicalOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.notifications.SchedulerStep;
+import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -92,5 +98,90 @@ class McpNotificationsTest {
     assertThat(gateway.endpoints()).containsExactly(ANNA_PHONE);
     assertThat(gateway.pushes().get(0).payloadJson().get("via").asText()).isEqualTo("Claude");
     assertThat(gateway.pushes().get(0).payloadJson().get("addedCount").asInt()).isEqualTo(2);
+  }
+
+  @Test
+  void aDoseAnAssistantLogsNowOnAChildsCardIsPushedThroughIt() throws Exception {
+    UUID cold = mashaWithAColdAndIbuprofen();
+    claude = McpClients.claudeWritingMedicalOf(mvc, boris, port);
+
+    call(claude, "log_dose", dose(Map.of("illnessId", cold.toString())));
+
+    List<FakePushGateway.Push> sent = sentBefore();
+    assertThat(sent).extracting(FakePushGateway.Push::endpoint).containsExactly(ANNA_PHONE);
+    assertThat(sent.get(0).payloadJson().get("type").asText()).isEqualTo("dose");
+    assertThat(sent.get(0).payloadJson().get("via").asText()).isEqualTo("Claude");
+    assertThat(sent.get(0).payloadJson().get("actorName").asText()).isEqualTo("Борис");
+  }
+
+  @Test
+  void anAssistantImportSendsNoNotification() throws Exception {
+    UUID cold = mashaWithAColdAndIbuprofen();
+    claude = McpClients.claudeWritingMedicalOf(mvc, boris, port);
+
+    call(claude, "log_dose", dose(Map.of("illnessId", cold.toString(), "importId", "otitis-2025")));
+
+    assertThat(sentBefore()).isEmpty();
+  }
+
+  @Test
+  void anAssistantsDoseDatedMoreThanADayBackSendsNoNotification() throws Exception {
+    UUID cold = mashaWithAColdAndIbuprofen();
+    claude = McpClients.claudeWritingMedicalOf(mvc, boris, port);
+    String aDayAndAnHourAgo =
+        LocalDateTime.ofInstant(clock.instant().minus(Duration.ofHours(25)), ZoneId.systemDefault())
+            .truncatedTo(ChronoUnit.MINUTES)
+            .toString();
+
+    call(claude, "log_dose", dose(Map.of("illnessId", cold.toString(), "at", aDayAndAnHourAgo)));
+
+    assertThat(sentBefore()).isEmpty();
+  }
+
+  private final UUID masha = UUID.randomUUID();
+  private final UUID marker = UUID.randomUUID();
+  private final UUID ibuprofen = UUID.randomUUID();
+
+  /** Маша with an Illness «ОРВИ» and a marker Illness, and the Medicine Ибупрофен; its id. */
+  private UUID mashaWithAColdAndIbuprofen() throws Exception {
+    UUID cold = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert("child", masha, "{\"name\":\"Маша\",\"color\":\"coral\"}"),
+        MedicalOperations.illnessOf("childId", masha, cold, "ОРВИ"),
+        MedicalOperations.illnessOf("childId", masha, marker, "Отит"),
+        MedicalOperations.medicine(ibuprofen, "Ибупрофен 20 мг/мл"));
+    return cold;
+  }
+
+  /** {@code log_dose} of Ибупрофен for Маша now, with these arguments too. */
+  private Map<String, Object> dose(Map<String, Object> more) {
+    Map<String, Object> arguments = new HashMap<>();
+    arguments.put("person", masha.toString());
+    arguments.put("medicineName", "ибупрофен");
+    arguments.put("amount", "5 мл");
+    arguments.put(
+        "at",
+        LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault())
+            .truncatedTo(ChronoUnit.MINUTES)
+            .toString());
+    arguments.putAll(more);
+    return arguments;
+  }
+
+  /**
+   * The pushes sent for what the test did, once they all have been: Boris logs a dose on the marker
+   * Illness from his phone, and its push to Anna, sent after every earlier dose push, is waited for
+   * and left out.
+   */
+  private List<FakePushGateway.Push> sentBefore() throws Exception {
+    SyncRequests.pushApplied(
+        boris, MedicalOperations.dose(UUID.randomUUID(), marker, ibuprofen, "5 мл", null));
+    String markerUrl = PushPayloads.childIllnessUrl(masha, marker);
+    FakePushGateway.Push markerPush =
+        gateway.awaitPush(push -> push.payloadJson().get("url").asText().equals(markerUrl));
+    List<FakePushGateway.Push> all = gateway.pushes();
+    assertThat(all).last().isEqualTo(markerPush);
+    return all.subList(0, all.size() - 1);
   }
 }

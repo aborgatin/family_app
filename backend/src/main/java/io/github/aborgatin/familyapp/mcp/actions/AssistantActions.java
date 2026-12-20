@@ -59,6 +59,35 @@ public class AssistantActions {
         url);
   }
 
+  /**
+   * Logs an Assistant import's latest write (ticket #179): an import is one row, {@code target}
+   * {@code import:<importId>}, so the import's first write inserts it and each later one replaces
+   * its summary, tool, url and time («Импорт: 1 наблюдение, 23 заметки»). Needs the transaction of
+   * the tool's push, like {@link #log}; the push's lock keeps two writes of one import apart.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void logImport(
+      UUID memberId, String assistant, String importId, String tool, String summary, String url) {
+    String target = "import:" + importId;
+    Timestamp now = Timestamp.from(clock.instant());
+    int updated =
+        jdbc.update(
+            """
+            UPDATE assistant_action SET at = ?, tool = ?, summary = ?, url = ?
+            WHERE member_id = ? AND assistant = ? AND target = ?
+            """,
+            now,
+            tool,
+            summary,
+            url,
+            memberId,
+            assistant,
+            target);
+    if (updated == 0) {
+      log(memberId, assistant, tool, summary, target, url);
+    }
+  }
+
   /** The Member's own rows, newest first, {@link #PAGE} from page {@code page} (from 0). */
   @Transactional(readOnly = true)
   List<Action> page(UUID memberId, int page) {

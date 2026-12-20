@@ -114,7 +114,9 @@ export function AssistantsSection() {
               key={connection.assistant}
               title={t(ASSISTANT_TEXTS[connection.assistant].name)}
               {...(connection.medical.includes('read') && {
-                subtitle: t('assistants.settings.medicalRead'),
+                subtitle: connection.medical.includes('write')
+                  ? t('assistants.settings.medicalReadWrite')
+                  : t('assistants.settings.medicalRead'),
               })}
               {...(connection.lastCall !== null && { value: lastCallText(connection.lastCall) })}
               busy={disconnecting === connection.assistant}

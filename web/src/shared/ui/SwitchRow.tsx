@@ -11,20 +11,31 @@ interface SwitchRowProps {
   onChange: (value: boolean) => void;
   /** Shows the spinner before the switch while the change saves (`useAutoSaveChoice()`). */
   busy?: boolean;
+  /** The switch can't be flipped now (it depends on another one): dimmed, skipped by Tab. */
+  disabled?: boolean;
 }
 
 /**
  * An on/off setting as a row of a GroupedSection, as an iOS switch: the label at the left, the
  * switch at the right. A checkbox with `role="switch"`: Tab reaches it, Space flips it; a tap
- * anywhere on the row flips it too.
+ * anywhere on the row flips it too. A disabled one is dimmed and flips on nothing.
  */
-export function SwitchRow({ label, name, value, onChange, busy = false }: SwitchRowProps) {
+export function SwitchRow({
+  label,
+  name,
+  value,
+  onChange,
+  busy = false,
+  disabled = false,
+}: SwitchRowProps) {
   const id = useId();
   const { describedBy, invalid } = useSectionRow(name);
   return (
     <label
       htmlFor={id}
-      className={`${ROW_FRAME} flex cursor-pointer items-center gap-3 select-none`}
+      className={`${ROW_FRAME} flex items-center gap-3 select-none ${
+        disabled ? 'cursor-default opacity-40' : 'cursor-pointer'
+      }`}
     >
       <span className={`min-w-0 flex-1 py-2.5 ${invalid ? 'text-destructive' : ''}`}>{label}</span>
       {busy && <Spinner />}
@@ -34,6 +45,7 @@ export function SwitchRow({ label, name, value, onChange, busy = false }: Switch
         type="checkbox"
         role="switch"
         checked={value}
+        disabled={disabled}
         onChange={(event) => {
           onChange(event.target.checked);
         }}

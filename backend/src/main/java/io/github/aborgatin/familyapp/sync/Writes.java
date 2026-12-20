@@ -20,4 +20,10 @@ public interface Writes {
    * and returns each one's outcome in order.
    */
   List<Outcome> push(UUID memberId, @Nullable String via, List<Write> writes);
+
+  /**
+   * {@link #push}, but the writes send no Notifications ({@link Operation#quiet}): an Assistant
+   * import, or an Assistant's dose dated more than a day back (spec #167 "Medical write").
+   */
+  List<Outcome> pushQuietly(UUID memberId, @Nullable String via, List<Write> writes);
 }

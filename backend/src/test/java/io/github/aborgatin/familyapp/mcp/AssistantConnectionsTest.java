@@ -177,6 +177,21 @@ class AssistantConnectionsTest {
   }
 
   @Test
+  void anAssistantWithMedicalWriteShowsReadAndWrite() throws Exception {
+    Assistants.connect(
+        mvc,
+        anna,
+        attempt(CLAUDE_AI, "claudeai").asking("family medical medical_write offline_access"),
+        "family",
+        "medical",
+        "medical_write",
+        "offline_access");
+
+    anna.get("/api/assistants")
+        .andExpect(jsonPath("$.connections[0].medical", contains("read", "write")));
+  }
+
+  @Test
   void aConnectionWhoseTokensHaveExpiredIsNoLongerListed() throws Exception {
     connect(anna, CLAUDE_AI);
 

@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.notifications.dose;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.MemberSummary;
@@ -13,6 +14,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -21,14 +23,19 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * card goes at once to every other Member, one push each, after the push that logged it commits,
  * from a thread of its own: a slow push service never delays the sync answer. Not batched and Mute
  * doesn't apply; {@link Pushes#sendTo} leaves out those whose switch is off. The payload names the
- * actor and the Child, never the Medicine or the amount, so a lock screen shows nothing medical.
+ * actor and the Child, never the Medicine or the amount, so a lock screen shows nothing medical;
+ * and {@code via}, the Assistant a dose came through (ticket #179), left out for a device's.
  */
 @Component
 class DoseNotifications {
 
   /** The push payload of a dose Notification, as the service worker reads it. */
   record DosePayload(
-      String actorName, String actorGrammaticalGender, String childName, String url) {
+      String actorName,
+      String actorGrammaticalGender,
+      String childName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String via,
+      String url) {
 
     @JsonProperty
     String type() {
@@ -75,6 +82,7 @@ class DoseNotifications {
                 actor.get().displayName(),
                 actor.get().grammaticalGender(),
                 child.get(),
+                dose.via(),
                 PushPayloads.childIllnessUrl(dose.childId(), dose.illnessId())));
     for (MemberSummary member : members.all()) {
       if (!member.id().equals(dose.byMemberId())) {

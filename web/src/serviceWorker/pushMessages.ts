@@ -63,13 +63,23 @@ function pushMessage(payload: PushPayload, now: Date): PushMessage {
   }
 }
 
-/** «Даша записала приём лекарства: Миша»; «записал» for a masculine Member. */
+/**
+ * «Даша записала приём лекарства: Миша»; «записал» for a masculine Member; through an Assistant,
+ * «Даша через Claude записала…».
+ */
 function doseBody(payload: DosePayload): string {
   return t('push.dose', {
-    actor: payload.actorName,
+    actor: actorOf(payload),
     child: payload.childName,
     context: payload.actorGrammaticalGender?.toLowerCase(),
   });
+}
+
+/** The acting Member's name, with the Assistant after it when the change came through one. */
+function actorOf(payload: NotificationPayload | DosePayload): string {
+  return payload.via === undefined
+    ? payload.actorName
+    : t('push.via', { actor: payload.actorName, via: payload.via });
 }
 
 /**
@@ -97,10 +107,7 @@ function reminderBody(payload: ReminderPayload, now: Date): string {
  * через Claude добавил…», the verb still the Member's.
  */
 function notificationBody(payload: NotificationPayload): string {
-  const actor =
-    payload.via === undefined
-      ? payload.actorName
-      : t('push.via', { actor: payload.actorName, via: payload.via });
+  const actor = actorOf(payload);
   const context = payload.actorGrammaticalGender?.toLowerCase();
   const counted = (count: number) => t(`push.count.${payload.listKind}`, { count });
 

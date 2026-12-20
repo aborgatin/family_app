@@ -21,8 +21,9 @@ export const failFetch = (part) =>
  * A step connecting Анна's Assistants straight in the database (no screen makes a connection: it
  * takes an Assistant's OAuth flow), then reloading. `connections` are `{client, called, medical?}`:
  * the seed's registered client by name (`claudeai`, `ChatGPT`, `Claude Code (family)`, `Codex`), its
- * last call to /mcp, minutes before the run's now, or `null` for none yet, and whether it may read
- * Medical cards (the `medical` scope). For an `isolate` route.
+ * last call to /mcp, minutes before the run's now, or `null` for none yet, and its Medical
+ * permissions: `true` to read Medical cards (the `medical` scope), `'write'` to read and write them
+ * (`medical_write` too). For an `isolate` route.
  */
 export const connectAssistants =
   (...connections) =>
@@ -32,7 +33,12 @@ export const connectAssistants =
     const statements = connections.map(({ client, called, medical = false }, i) => {
       const id = `shot-connection-${i}`;
       const name = client.replaceAll("'", "''");
-      const scopes = medical ? 'family,medical,offline_access' : 'family,offline_access';
+      const scopes =
+        medical === 'write'
+          ? 'family,medical,medical_write,offline_access'
+          : medical
+            ? 'family,medical,offline_access'
+            : 'family,offline_access';
       return `
         INSERT INTO oauth2_authorization (id, registered_client_id, principal_name,
           authorization_grant_type, authorized_scopes, access_token_value, access_token_issued_at,
@@ -49,17 +55,27 @@ export const connectAssistants =
 
 /**
  * A step logging Анна's Assistant actions straight in the database (only an Assistant's tool call
- * writes one), then reloading. `actions` are `{assistant, ago, summary, list}`: the Assistant's
- * code, minutes before the run's now, the sentence, and the seed's List by name the row opens. For
- * an `isolate` route.
+ * writes one), then reloading. `actions` are `{assistant, ago, summary, list}` or `{assistant, ago,
+ * summary, child}`: the Assistant's code, minutes before the run's now, the sentence, and the seed's
+ * List by name the row opens, or the seed's Child by name whose Medical card it opens (an Assistant
+ * import, #179). For an `isolate` route.
  */
 export const logAssistantActions =
   (...actions) =>
   async (page, { sql }) => {
     const now = today().getTime();
-    const statements = actions.map(({ assistant, ago, summary, list }) => {
+    const statements = actions.map(({ assistant, ago, summary, list, child }) => {
       const at = `'${new Date(now - ago * 60_000).toISOString()}'`;
       const text = summary.replaceAll("'", "''");
+      if (child !== undefined) {
+        const name = child.replaceAll("'", "''");
+        return `
+        INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
+        SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'add_note', '${text}',
+          'import:shot-' || c.id, 'https://family.example.com/children/' || c.id || '/medical'
+        FROM member m, child c
+        WHERE m.email = 'anna@example.com' AND c.name = '${name}' AND NOT c.deleted;`;
+      }
       const name = list.replaceAll("'", "''");
       return `
         INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)

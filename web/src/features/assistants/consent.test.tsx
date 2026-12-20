@@ -15,6 +15,9 @@ const CONSENT = '/oauth/consent?scope=family%20offline_access&client_id=client-1
 const MEDICAL_CONSENT =
   '/oauth/consent?scope=family%20medical%20offline_access&client_id=client-1&state=st-1';
 
+const MEDICAL_WRITE_CONSENT =
+  '/oauth/consent?scope=family%20medical%20medical_write%20offline_access&client_id=client-1&state=st-1';
+
 function client(answer: { assistant: string; loopback: boolean }) {
   server.use(
     http.get('/api/assistants/clients/:clientId', ({ params }) =>
@@ -138,6 +141,74 @@ describe('Connecting an Assistant', () => {
     const user = userEvent.setup();
 
     renderApp(MEDICAL_CONSENT);
+    await user.click(await screen.findByRole('switch', { name: 'Чтение' }));
+    await user.click(screen.getByRole('button', { name: 'Разрешить' }));
+
+    expect(postPage).toHaveBeenCalledWith('/oauth2/authorize', {
+      client_id: 'client-1',
+      state: 'st-1',
+      scope: ['family', 'medical', 'offline_access'],
+    });
+  });
+
+  it('asks about writing Medical cards with «Запись» off and disabled until «Чтение» is on', async () => {
+    client({ assistant: 'CLAUDE', loopback: false });
+    const user = userEvent.setup();
+
+    renderApp(MEDICAL_WRITE_CONSENT);
+
+    const group = await screen.findByRole('region', { name: 'Медкарты' });
+    const write = within(group).getByRole('switch', { name: 'Запись' });
+    expect(write).not.toBeChecked();
+    expect(write).toBeDisabled();
+    expect(
+      screen.getByText(
+        'Приёмы, температура, заметки, болезни, наблюдения и документы. Импорт можно отменить в течение 7 дней, остальное Claude не удаляет.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(group).getByRole('switch', { name: 'Чтение' }));
+    expect(within(group).getByRole('switch', { name: 'Запись' })).toBeEnabled();
+  });
+
+  it('«Разрешить» with «Чтение» and «Запись» on lets the Assistant write Medical cards', async () => {
+    client({ assistant: 'CLAUDE', loopback: false });
+    const user = userEvent.setup();
+
+    renderApp(MEDICAL_WRITE_CONSENT);
+    await user.click(await screen.findByRole('switch', { name: 'Чтение' }));
+    await user.click(screen.getByRole('switch', { name: 'Запись' }));
+    await user.click(screen.getByRole('button', { name: 'Разрешить' }));
+
+    expect(postPage).toHaveBeenCalledWith('/oauth2/authorize', {
+      client_id: 'client-1',
+      state: 'st-1',
+      scope: ['family', 'medical', 'medical_write', 'offline_access'],
+    });
+  });
+
+  it('turning «Чтение» off again turns «Запись» off and grants neither', async () => {
+    client({ assistant: 'CLAUDE', loopback: false });
+    const user = userEvent.setup();
+
+    renderApp(MEDICAL_WRITE_CONSENT);
+    await user.click(await screen.findByRole('switch', { name: 'Чтение' }));
+    await user.click(screen.getByRole('switch', { name: 'Запись' }));
+    await user.click(screen.getByRole('switch', { name: 'Чтение' }));
+
+    expect(screen.getByRole('switch', { name: 'Запись' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Разрешить' }));
+    expect(postPage).toHaveBeenCalledWith('/oauth2/authorize', {
+      client_id: 'client-1',
+      state: 'st-1',
+      scope: ['family', 'offline_access'],
+    });
+  });
+
+  it('«Разрешить» with only «Чтение» on lets the Assistant read but not write', async () => {
+    client({ assistant: 'CLAUDE', loopback: false });
+    const user = userEvent.setup();
+
+    renderApp(MEDICAL_WRITE_CONSENT);
     await user.click(await screen.findByRole('switch', { name: 'Чтение' }));
     await user.click(screen.getByRole('button', { name: 'Разрешить' }));
 

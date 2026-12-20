@@ -44,7 +44,10 @@ class Whoami {
             "members", members.all().stream().map(m -> named(m.displayName())).toList(),
             "children", children.names().stream().map(Whoami::named).toList()));
     answer.put("goalsEnabled", goalsSwitch.isOn(member.id()));
-    answer.put("medicalPermissions", Scopes.medicalPermissions(ToolScopes.granted(Scopes.MEDICAL)));
+    answer.put(
+        "medicalPermissions",
+        Scopes.medicalPermissions(
+            ToolScopes.granted(Scopes.MEDICAL), ToolScopes.granted(Scopes.MEDICAL_WRITE)));
     return answer;
   }
 

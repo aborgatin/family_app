@@ -10,7 +10,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * Which scope each tool needs (spec #167 "Transport": {@code tools/list} depends on the token's
  * scopes). Read on the request's thread, where the {@code /mcp} chain put the token's scopes as
  * {@code SCOPE_<scope>} authorities. The {@code /mcp} chain already requires {@code family}, so a
- * refusal here is for a Medical scope.
+ * refusal here is for a Medical scope: {@code medical} to read, {@code medical_write} to write.
  */
 final class ToolScopes {
 
@@ -34,7 +34,12 @@ final class ToolScopes {
           Map.entry("save_review_answers", Scopes.FAMILY),
           Map.entry("get_medical_history", Scopes.MEDICAL),
           Map.entry("list_documents", Scopes.MEDICAL),
-          Map.entry("get_document", Scopes.MEDICAL));
+          Map.entry("get_document", Scopes.MEDICAL),
+          Map.entry("create_illness", Scopes.MEDICAL_WRITE),
+          Map.entry("create_condition", Scopes.MEDICAL_WRITE),
+          Map.entry("log_dose", Scopes.MEDICAL_WRITE),
+          Map.entry("log_temperature", Scopes.MEDICAL_WRITE),
+          Map.entry("add_note", Scopes.MEDICAL_WRITE));
 
   private ToolScopes() {}
 

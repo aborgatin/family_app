@@ -16,11 +16,15 @@ const AUTHORIZE = '/oauth2/authorize';
 
 const NOT_FOUND = 'assistant_client.not_found';
 
-/** The «Чтение» row's `name`, which the group's footer refers to. */
+/** The «Чтение» and «Запись» rows' `name`s, which the group's footer refers to. */
 const READ_ROW = 'medicalRead';
+const WRITE_ROW = 'medicalWrite';
 
 /** The scope of reading Medical cards, granted only with «Медкарты» «Чтение» on. */
 const MEDICAL = 'medical';
+
+/** The scope of writing Medical cards, granted only with «Чтение» and «Запись» on (ticket #179). */
+const MEDICAL_WRITE = 'medical_write';
 
 /** The authorization server's redirect to this screen: the client, its scopes, a server state. */
 interface ConsentRequest {
@@ -42,8 +46,10 @@ function consentRequest(search: URLSearchParams): ConsentRequest | undefined {
  * authorization server sends the Member here with the asking client, its scopes and a state. The
  * screen names the Assistant (from the redirect table, via the server) and where the request comes
  * from. When the Assistant asks for `medical`, the group «Медкарты» has the switch «Чтение», off by
- * default, whose footer says another adult's card stays hidden from the Assistant. «Разрешить»
- * posts the requested scopes back to the authorization server, `medical` only with «Чтение» on;
+ * default, whose footer says another adult's card stays hidden from the Assistant; when it asks for
+ * `medical_write` too, the switch «Запись» below it, off and disabled while «Чтение» is off (turning
+ * «Чтение» off turns it off). «Разрешить» posts the requested scopes back to the authorization
+ * server, `medical` only with «Чтение» on, `medical_write` only with both on;
  * «Отмена» none, which the Assistant receives as a refusal. Both leave the app as a full page load.
  */
 export function ConsentPage() {
@@ -60,6 +66,7 @@ export function ConsentPage() {
   );
   const { session } = useSession();
   const [medicalRead, setMedicalRead] = useState(false);
+  const [medicalWrite, setMedicalWrite] = useState(false);
 
   if (load.status !== 'ready' || request === undefined) {
     const failed = load.status === 'failed';
@@ -90,7 +97,12 @@ export function ConsentPage() {
   const name = session.member?.displayName ?? '';
   const assistantName = t(ASSISTANT_TEXTS[assistant].name);
   const asksMedical = request.scopes.includes(MEDICAL);
-  const granted = request.scopes.filter((scope) => scope !== MEDICAL || medicalRead);
+  const asksMedicalWrite = asksMedical && request.scopes.includes(MEDICAL_WRITE);
+  const granted = request.scopes.filter(
+    (scope) =>
+      (scope !== MEDICAL || medicalRead) &&
+      (scope !== MEDICAL_WRITE || (asksMedical && medicalRead && medicalWrite)),
+  );
   const answer = (scopes: readonly string[]) => {
     postPage(AUTHORIZE, {
       client_id: request.clientId,
@@ -126,14 +138,30 @@ export function ConsentPage() {
               text: t('assistants.consent.medical.readAbout', { assistant: assistantName }),
               row: READ_ROW,
             },
+            asksMedicalWrite && {
+              text: t('assistants.consent.medical.writeAbout', { assistant: assistantName }),
+              row: WRITE_ROW,
+            },
           ]}
         >
           <SwitchRow
             label={t('assistants.consent.medical.read')}
             name={READ_ROW}
             value={medicalRead}
-            onChange={setMedicalRead}
+            onChange={(read) => {
+              setMedicalRead(read);
+              if (!read) setMedicalWrite(false);
+            }}
           />
+          {asksMedicalWrite && (
+            <SwitchRow
+              label={t('assistants.consent.medical.write')}
+              name={WRITE_ROW}
+              value={medicalWrite}
+              onChange={setMedicalWrite}
+              disabled={!medicalRead}
+            />
+          )}
         </GroupedSection>
       )}
       <Button

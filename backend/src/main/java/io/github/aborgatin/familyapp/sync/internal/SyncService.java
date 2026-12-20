@@ -94,13 +94,14 @@ class SyncService {
    * back.
    */
   @Transactional
-  List<Outcome> pushAll(UUID memberId, @Nullable String via, List<Write> writes) {
+  List<Outcome> pushAll(UUID memberId, @Nullable String via, boolean quiet, List<Write> writes) {
     lock.lock();
     List<Outcome> outcomes = new ArrayList<>();
     for (Write write : writes) {
       Map<String, Object> fields = write.op() == Operation.Type.DELETE ? Map.of() : write.fields();
       outcomes.add(
-          table(write.table()).apply(new Operation(memberId, write.id(), write.op(), fields, via)));
+          table(write.table())
+              .apply(new Operation(memberId, write.id(), write.op(), fields, via, quiet)));
     }
     return outcomes;
   }

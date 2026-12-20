@@ -20,6 +20,11 @@ class SyncWrites implements Writes {
 
   @Override
   public List<Outcome> push(UUID memberId, @Nullable String via, List<Write> writes) {
-    return sync.pushAll(memberId, via, writes);
+    return sync.pushAll(memberId, via, false, writes);
+  }
+
+  @Override
+  public List<Outcome> pushQuietly(UUID memberId, @Nullable String via, List<Write> writes) {
+    return sync.pushAll(memberId, via, true, writes);
   }
 }

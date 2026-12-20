@@ -30,8 +30,23 @@ final class ToolErrors {
   /** A Document's PDF that PDFBox can't open: broken, or locked with a password. */
   static final String DOCUMENT_UNREADABLE = "document.unreadable";
 
+  /**
+   * {@code log_dose} naming no Medicine, or several, of the Family's list (ticket #179): {@code
+   * params.medicines} lists them all with their ids.
+   */
+  static final String MEDICINE_NOT_FOUND = "medical.medicine_not_found";
+
   private static final Map<String, String> MESSAGES =
       Map.ofEntries(
+          Map.entry(
+              MEDICINE_NOT_FOUND,
+              "Такого лекарства нет в списке «Лекарства» или подходит несколько. Выберите одно из"
+                  + " params.medicines и передайте его medicineId; новое лекарство добавляют в"
+                  + " Настройках приложения."),
+          Map.entry(
+              "illness.condition_takes_notes_only",
+              "В наблюдение можно добавлять только заметки. Приём и температуру записывайте в"
+                  + " болезнь."),
           Map.entry(
               "medical.not_found",
               "Такой медкарты или записи нет, или она вам не видна: медкарта другого Взрослого"

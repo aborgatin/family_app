@@ -271,6 +271,14 @@ describe('a dose Notification', () => {
 
     expect(readPushMessage(data, NOW).body).toBe('Борис записал приём лекарства: Миша');
   });
+
+  it('names the Assistant a dose came through', () => {
+    const data = JSON.stringify({ ...DOSE, via: 'Claude' });
+
+    expect(readPushMessage(data, NOW).body).toBe(
+      'Даша через Claude записала приём лекарства: Миша',
+    );
+  });
 });
 
 /** Dose Notifications with a field missing or of the wrong type. */
@@ -369,6 +377,7 @@ describe('the push data as it arrives', () => {
     ],
     ...ANNOUNCEMENTS_THAT_CANT_BE_READ,
     ...DOSES_THAT_CANT_BE_READ,
+    ['a dose Notification whose Assistant is not text', JSON.stringify({ ...DOSE, via: 7 })],
     ...MONTH_REMINDERS_THAT_CANT_BE_READ,
     [
       'a month Reminder whose month is not YYYY-MM',

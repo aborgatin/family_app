@@ -107,6 +107,16 @@ describe('Settings «Ассистенты»', () => {
     );
   });
 
+  it('shows «Медкарты: чтение и запись» under an Assistant that may also write them', async () => {
+    connected({ ...claudeToday, medical: ['read', 'write'] });
+    renderApp('/settings');
+
+    const region = await assistantsSection();
+    expect(await within(region).findByRole('button', { name: /Claude/ })).toHaveTextContent(
+      'Медкарты: чтение и запись',
+    );
+  });
+
   it('shows two Assistants, each with its own last call', async () => {
     connected(chatGptYesterday, claudeToday);
     renderApp('/settings');

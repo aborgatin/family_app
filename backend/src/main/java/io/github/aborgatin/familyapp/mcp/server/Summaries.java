@@ -1,9 +1,13 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.lists.ListKind;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.lang.Nullable;
 
 /**
@@ -76,6 +80,72 @@ final class Summaries {
     return value.isEmpty()
         ? "Очистил «%s»: %s".formatted(fieldName, childName)
         : "Записал «%s»: %s — %s".formatted(fieldName, value, childName);
+  }
+
+  /** {@code create_illness}, {@code create_condition}: on a Child's card, with their name. */
+  static String illnessCreated(boolean condition, String name, @Nullable String childName) {
+    return "Создал %s «%s»".formatted(condition ? "наблюдение" : "болезнь", name)
+        + onCard(childName);
+  }
+
+  /** {@code log_dose}. */
+  static String dose(String medicineName, String amount, @Nullable String childName) {
+    return "Записал приём «%s»: %s".formatted(medicineName, amount) + onCard(childName);
+  }
+
+  /** {@code log_temperature}: «Записал температуру 38,5 °C — Маша». */
+  static String temperature(BigDecimal value, @Nullable String childName) {
+    return "Записал температуру %s".formatted(temperatureText(value)) + onCard(childName);
+  }
+
+  /** {@code add_note}: the note's text in the Illness or Condition. */
+  static String note(String text, String illnessName, @Nullable String childName) {
+    return "Добавил заметку «%s» в «%s»".formatted(text, illnessName) + onCard(childName);
+  }
+
+  /**
+   * An Assistant import, by its records' counts: «Импорт: 1 наблюдение, 23 заметки». Kinds in a
+   * fixed order: Illnesses, Conditions, doses, Temperatures, Note events.
+   */
+  static String imported(Map<String, Integer> counts) {
+    List<String> parts = new ArrayList<>();
+    IMPORT_NOUNS.forEach(
+        (kind, forms) -> {
+          Integer count = counts.get(kind);
+          if (count != null && count > 0) {
+            parts.add(count + " " + plural(count, forms[0], forms[1], forms[2]));
+          }
+        });
+    return "Импорт: " + String.join(", ", parts);
+  }
+
+  /**
+   * The name of an Illness a dose or Temperature starts, as the web app names it ({@code
+   * medical.newIllnessName}): «Болезнь 2 декабря 2026», after the event's day.
+   */
+  static String newIllnessName(LocalDate day) {
+    return "Болезнь %d %s %d"
+        .formatted(day.getDayOfMonth(), MONTHS_OF[day.getMonthValue() - 1], day.getYear());
+  }
+
+  private static final Map<String, String[]> IMPORT_NOUNS = new LinkedHashMap<>();
+
+  static {
+    IMPORT_NOUNS.put("illness", new String[] {"болезнь", "болезни", "болезней"});
+    IMPORT_NOUNS.put("condition", new String[] {"наблюдение", "наблюдения", "наблюдений"});
+    IMPORT_NOUNS.put("medicine_dose", new String[] {"приём", "приёма", "приёмов"});
+    IMPORT_NOUNS.put("temperature", new String[] {"температура", "температуры", "температур"});
+    IMPORT_NOUNS.put("note", new String[] {"заметка", "заметки", "заметок"});
+  }
+
+  /** «38,5 °C», as the app writes a Temperature. */
+  static String temperatureText(BigDecimal value) {
+    return value.toPlainString().replace('.', ',') + " °C";
+  }
+
+  /** « — Маша» after a write on a Child's card; nothing on the Member's own. */
+  private static String onCard(@Nullable String childName) {
+    return childName == null ? "" : " — " + childName;
   }
 
   /** {@code check_in}: the Habit and the day, «Отметил «Бег» за 10 декабря». */

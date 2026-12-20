@@ -31,6 +31,16 @@ public interface MedicalCards {
    */
   DocumentFile document(UUID viewer, UUID documentId);
 
+  /**
+   * An Illness or Condition the viewer sees and that isn't deleted, with whose card it is on
+   * (ticket #179: a Note event names only its Illness); else {@code medical.not_found} ({@code
+   * params.illnessId}).
+   */
+  IllnessOnCard illness(UUID viewer, UUID illnessId);
+
+  /** An Illness or Condition and its card: {@code childId} {@code null} on the viewer's own. */
+  record IllnessOnCard(UUID id, @Nullable UUID childId, String kind, String name, boolean ended) {}
+
   /** A card's Illnesses and Conditions, and the Family's Medicines. */
   record MedicalHistory(
       List<IllnessOrCondition> illnesses,

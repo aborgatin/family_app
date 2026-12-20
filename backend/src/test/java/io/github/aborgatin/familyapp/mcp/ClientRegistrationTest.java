@@ -67,7 +67,8 @@ class ClientRegistrationTest {
                   .andExpect(
                       jsonPath("$.grant_types", contains("authorization_code", "refresh_token")))
                   .andExpect(jsonPath("$.response_types", contains("code")))
-                  .andExpect(jsonPath("$.scope").value("family medical offline_access")));
+                  .andExpect(
+                      jsonPath("$.scope").value("family medical medical_write offline_access")));
 
       expectAssistant(clientId, "CLAUDE", false);
       assertThat(log.getAll()).contains("client_name=\"claudeai\"");
