@@ -40,6 +40,12 @@ class Idea implements SyncedRecord {
   @Column(nullable = false)
   private Instant lastActivityAt;
 
+  /** The Assistant it was suggested through, {@code null} from a device (ticket #197). */
+  @Nullable private String via;
+
+  /** Its issue link, any {@code https://} URL; {@code null} until set (ticket #197). */
+  @Nullable private String issueUrl;
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -53,12 +59,22 @@ class Idea implements SyncedRecord {
 
   protected Idea() {}
 
-  /** A new Idea, {@link IdeaStatus#NEW}, its last activity its creation. */
-  Idea(UUID id, UUID authorId, String title, @Nullable String details, Instant now) {
+  /**
+   * A new Idea, {@link IdeaStatus#NEW}, its last activity its creation, suggested through the
+   * Assistant {@code via} ({@code null}: from a device).
+   */
+  Idea(
+      UUID id,
+      UUID authorId,
+      String title,
+      @Nullable String details,
+      @Nullable String via,
+      Instant now) {
     this.id = id;
     this.authorId = authorId;
     this.title = title;
     this.details = details;
+    this.via = via;
     this.status = IdeaStatus.NEW;
     this.createdAt = now;
     this.lastActivityAt = now;
@@ -70,6 +86,11 @@ class Idea implements SyncedRecord {
 
   void describe(@Nullable String details) {
     this.details = details;
+  }
+
+  /** Sets its issue link; not an activity. */
+  void link(String issueUrl) {
+    this.issueUrl = issueUrl;
   }
 
   /**
@@ -122,6 +143,16 @@ class Idea implements SyncedRecord {
 
   Instant lastActivityAt() {
     return lastActivityAt;
+  }
+
+  @Nullable
+  String via() {
+    return via;
+  }
+
+  @Nullable
+  String issueUrl() {
+    return issueUrl;
   }
 
   @Override

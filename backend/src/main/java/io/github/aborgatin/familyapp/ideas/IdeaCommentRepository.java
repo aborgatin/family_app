@@ -18,6 +18,9 @@ interface IdeaCommentRepository extends Repository<IdeaComment, UUID> {
   /** The Idea's comments not deleted yet. */
   List<IdeaComment> findByIdeaIdAndDeletedFalse(UUID ideaId);
 
+  /** Every comment not deleted, of every Idea. */
+  List<IdeaComment> findByDeletedFalse();
+
   /** Every comment written after this Version, deleted ones included (for the pull). */
   List<IdeaComment> findByVersionGreaterThan(long version);
 }

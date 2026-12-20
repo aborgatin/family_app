@@ -10,7 +10,7 @@ import java.util.Locale;
  * and in the {@code idea.status} column it is the lowercase name, {@code in_progress} for {@link
  * #IN_PROGRESS}.
  */
-enum IdeaStatus {
+public enum IdeaStatus {
   /** Every Idea starts here; only while it is here does its author change or delete it. */
   NEW,
   DISCUSSING,
@@ -20,7 +20,7 @@ enum IdeaStatus {
   DECLINED;
 
   /** The lowercase name the app and the database use. */
-  String wire() {
+  public String wire() {
     return name().toLowerCase(Locale.ROOT);
   }
 
