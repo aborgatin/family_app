@@ -75,6 +75,17 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
+/**
+ * Sets the phone's clock to `day` of this month at 10:00 and reloads (the server's clock stays):
+ * for the Home row's «Оцените» (days 1–7, #163), which a route shoots on a day of its own.
+ */
+const phoneDay = (day) => async (page) => {
+  const now = new Date();
+  await page.clock.setFixedTime(
+    new Date(now.getFullYear(), now.getMonth(), day, 10, 0),
+  );
+  await page.reload();
+};
 /** Steps on /settings that turn «Цели и сферы» on, then go back to Home, where its row shows. */
 const goalsOn = [
   { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
@@ -540,6 +551,8 @@ export default {
       path: "/settings",
       isolate: true,
       steps: [
+        // Past the 7th, so «Оцените» doesn't take the subtitle (#163).
+        phoneDay(15),
         ...goalsHubWithGoals,
         ...openGoal("Полумарафон"),
         ...addSteps(["Купить кроссовки", "Записаться на забег"]),
@@ -548,6 +561,18 @@ export default {
         { click: 'role=banner >> role=link[name="Цели и сферы"]' },
         { click: 'role=banner >> role=link[name="Семья"]' },
         { waitFor: 'role=link[name=/Записаться на забег ·/]' },
+      ],
+    },
+    // Home's «Цели и сферы» in the first week of a month with last month unrated (#163): «Оцените
+    // <месяц>». The phone's clock is set to the 3rd of this month, the server's left as it is.
+    {
+      name: "home-goals-rate",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsOn,
+        phoneDay(3),
+        { waitFor: "role=link[name=/Оцените/]" },
       ],
     },
     // The hub's year switcher «Год» (#159), next year chosen: «Целей пока нет».

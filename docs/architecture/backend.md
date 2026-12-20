@@ -96,9 +96,9 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `family`  | `Members`, `MemberSummary`, `PasswordResets`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children`, `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
 | `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
-| `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
+| `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
 | `medical` | `MedicineDoseLogged`                                                                                   | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `goals`   | none                                                                                                   | `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
 | `webapp`  | none                                                                                                   | `WebBundleConfig`                                                                         |
@@ -109,8 +109,9 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `notifications → error`, `medical → sync`, `medical → family`
 (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `goals → sync`,
 `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
-`GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158); spec #151 also allows
-`goals → notifications`, never `lists → goals` (`ModularityTest` checks both directions). (`lists` reaches Members through `Operation.memberId()`, and
+`GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
+(it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
+`lists → goals` or `notifications → goals` (`ModularityTest` checks both directions). (`lists` reaches Members through `Operation.memberId()`, and
 `family` for the `FirstMemberRegistered` and `ChildDeleted` events, for `Children` (Child
 lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
 allows `FamilyLock` when a ticket needs it.) The Version
@@ -620,6 +621,16 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   `dueTime` (`HH:mm` or `null`), `url` `/lists/:id/items/:itemId`. Tested by
   `notifications.RemindersTest`, which runs with `REMINDER_MORNING_TIME=08:30` (so the setting is
   seen to be read) and switches the JVM's default zone for one test (so `TZ` is).
+- **The month Reminder** (spec #151, #163; also `Reminders`): its moment is the 1st of every month
+  at `REMINDER_MORNING_TIME` in the installation's `TZ`, and it is sent when that moment falls in
+  the step's window, the same window as above: so once a month, caught up for 24 hours after
+  downtime, and nothing records what was sent. Recipients: `notifications.UnratedMonths.membersToRemind(month)`
+  for the month just ended, which `goals.UnratedMonthsOfGoals` answers with the Members whose Goals
+  switch is on and who have no live Area rating for it; `Pushes.sendTo` leaves out those whose
+  Notifications switch is off. The payload is the `monthReminder` of the contract: `month`
+  (`YYYY-MM`) and `url` `/goals/reviews/YYYY-MM` (`PushPayloads.reviewUrl`); the worker writes
+  «Итоги месяца» / «Пора оценить ноябрь». Sent as a Reminder (`PushMessage.reminder`: high
+  urgency, a day's TTL). Tested by `notifications.MonthReminderTest`.
 - **The dose Notification** (spec #128 "Notification", ticket #136;
   `notifications.dose.DoseNotifications`): `medical` publishes `MedicineDoseLogged(childId,
   illnessId, byMemberId)` when a push operation creates a `MEDICINE_DOSE` on a Child's card (not

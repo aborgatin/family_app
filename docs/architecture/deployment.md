@@ -268,7 +268,9 @@ switch on, telling them what is new. The catalog is
 - **Empty catalog first**: the release that introduced Announcements shipped an **empty** catalog,
   so that every phone had a service worker that reads the `announcement` payload before the first
   one was sent. A future new kind of push message follows the same rule: ship the worker that reads
-  it one release before anything sends it.
+  it one release before anything sends it. The month Reminder (`monthReminder`, #163) ships with its worker:
+  nothing sends one before the 1st after the release, and a worker not yet updated by then shows
+  «Семья» opening `/`.
 
 ## Password reset
 

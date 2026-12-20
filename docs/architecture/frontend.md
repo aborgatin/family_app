@@ -1139,7 +1139,11 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   (`goals.needsInternetToTurnOff`) when turning it off, with «Повторить». Turning it off asks
   nothing.
 - **Home** `GoalsRow`: a `GroupedSection` with one `ListRow` «Цели и сферы» to `/goals`, after
-  «Медкарта», only while the switch is on. Its subtitle is the nearest checkpoint (#159),
+  «Медкарта», only while the switch is on. In days 1–7, while last month has no Area rating, its
+  subtitle is «Оцените ноябрь» (#163; `goals.home.rate`, `monthToRate` in `reviewMonth.ts`, which
+  `defaultReviewMonth` also uses), whatever the Notifications switch; it wins over the checkpoint,
+  and until the ratings are read there is no subtitle, so the checkpoint never flashes first.
+  Otherwise its subtitle is the nearest checkpoint (#159),
   «Записаться на забег · 3 янв.» (`goals.home.checkpoint`, the day by `shortDay`): the earliest
   open item with a Due date in the Goal lists of ACTIVE Goals, overdue included
   (`useNextCheckpoint(goalIds)` from `features/lists`, by day, then time, none first); with none,
@@ -1331,7 +1335,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `shared/ui/wheelGeometry.test.ts`, `features/goals/goals.test.tsx` (the hub's Goals, the
   sheet, the Goal page, a deleted Life area's Goals, the store upgrade from version 12),
   `features/goals/goalList.test.tsx` (the Goal list, By tasks, the delete message, the Home row's
-  checkpoint, the store upgrade from version 13), `features/goals/goalYears.test.tsx` (the year
+  checkpoint and «Оцените» in the first week, the store upgrade from version 13), `features/goals/goalYears.test.tsx` (the year
   switcher, carry-over) and
   `features/goals/goalRules.test.ts`, `features/goals/habits.test.tsx` (the Habits page, the
   week grid, the sheet, stop, resume and delete, «Привычки сегодня», a deleted Life area's
@@ -1402,6 +1406,12 @@ a Vite native-config-loader warning).
     `/children/:id/medical/illnesses/:illnessId`). The body is `push.dose`, «Даша записала приём
     лекарства: Миша» («записал» for `MASCULINE`, «записал(а)» for `null`). There is no Medicine
     name or amount in the payload, so a lock screen shows nothing medical.
+  - `type: 'monthReminder'` (spec #151, ticket #163; title «Итоги месяца», `goals.review.open`):
+    `month` (`YYYY-MM`, the month just ended), `url` (its review, `/goals/reviews/YYYY-MM`). The
+    body is `push.monthReminder`, «Пора оценить ноябрь», the month by `monthName` (a month's
+    accusative is its nominative). A `month` not written `YYYY-MM` gives «Семья». A worker from
+    before #163 shows «Семья» opening `/` for it, so the release ships before the 1st that first
+    sends one.
 - **Push texts** come from the `push.*` keys of `ru.json` through the worker's own i18next
   instance (the app's `@/shared/i18n` also loads react-i18next). Added Items are named in
   quotes when `itemNames` holds them all (1–3); more are counted with the names sent
