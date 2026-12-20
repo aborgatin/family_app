@@ -104,12 +104,17 @@ export function ConsentPage() {
               name,
               program: t(ASSISTANT_TEXTS[assistant].program),
             })
-          : t('assistants.consent.signedInFrom', { name, origin: ASSISTANT_TEXTS[assistant].origin })
+          : t('assistants.consent.signedInFrom', {
+              name,
+              origin: ASSISTANT_TEXTS[assistant].origin,
+            })
       }
     >
       <GroupedSection
         label={t('assistants.consent.title', { assistant: t(ASSISTANT_TEXTS[assistant].name) })}
-        messages={[{ text: t('assistants.consent.body', { assistant: t(ASSISTANT_TEXTS[assistant].name) }) }]}
+        messages={[
+          { text: t('assistants.consent.body', { assistant: t(ASSISTANT_TEXTS[assistant].name) }) },
+        ]}
       />
       <Button
         variant="primary"
