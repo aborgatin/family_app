@@ -1,6 +1,5 @@
 package io.github.aborgatin.familyapp.goals;
 
-import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
@@ -18,7 +17,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,7 +70,7 @@ class GoalsOverviewOfGoals implements GoalsOverview {
 
   @Override
   public Overview overview(UUID memberId, @Nullable Integer shownYear) {
-    requireOn(memberId);
+    goalsSwitch.requireOn(memberId);
     LocalDate today = InstallationDay.today(clock);
     int year = shownYear == null ? today.getYear() : shownYear;
     double marker = YearMarker.percent(year, today);
@@ -110,7 +108,7 @@ class GoalsOverviewOfGoals implements GoalsOverview {
 
   @Override
   public MonthReview review(UUID memberId, @Nullable YearMonth month) {
-    requireOn(memberId);
+    goalsSwitch.requireOn(memberId);
     YearMonth shown = month == null ? defaultMonth(memberId) : month;
     YearMonth before = shown.minusMonths(1);
     Map<UUID, Map<YearMonth, Integer>> valuesByArea = new HashMap<>();
@@ -177,13 +175,19 @@ class GoalsOverviewOfGoals implements GoalsOverview {
 
   @Override
   public List<Area> lifeAreas(UUID memberId) {
-    requireOn(memberId);
+    goalsSwitch.requireOn(memberId);
     return lifeAreasOf(memberId).stream().map(GoalsOverviewOfGoals::area).toList();
   }
 
   @Override
+  public Area lifeArea(UUID memberId, UUID lifeAreaId) {
+    goalsSwitch.requireOn(memberId);
+    return area(live(areas.findById(lifeAreaId), memberId, "lifeAreaId", lifeAreaId));
+  }
+
+  @Override
   public GoalSummary goal(UUID memberId, UUID goalId) {
-    requireOn(memberId);
+    goalsSwitch.requireOn(memberId);
     Goal goal = live(goals.findById(goalId), memberId, "goalId", goalId);
     double marker = YearMarker.percent(goal.details().year(), InstallationDay.today(clock));
     return goalSummary(
@@ -192,7 +196,7 @@ class GoalsOverviewOfGoals implements GoalsOverview {
 
   @Override
   public HabitSummary habit(UUID memberId, UUID habitId) {
-    requireOn(memberId);
+    goalsSwitch.requireOn(memberId);
     Habit habit = live(habits.findById(habitId), memberId, "habitId", habitId);
     return habitSummary(
         habit,
@@ -202,7 +206,7 @@ class GoalsOverviewOfGoals implements GoalsOverview {
 
   @Override
   public boolean checkedIn(UUID memberId, UUID habitId, LocalDate day) {
-    requireOn(memberId);
+    goalsSwitch.requireOn(memberId);
     live(habits.findById(habitId), memberId, "habitId", habitId);
     return checkIns.existsByHabitIdAndDayAndDeletedFalse(habitId, day);
   }
@@ -238,12 +242,6 @@ class GoalsOverviewOfGoals implements GoalsOverview {
             && !ratings.existsByMemberIdAndMonthAndDeletedFalse(memberId, previous)
         ? previous
         : current;
-  }
-
-  private void requireOn(UUID memberId) {
-    if (!goalsSwitch.isOn(memberId)) {
-      throw new ApiException(HttpStatus.CONFLICT, DISABLED, Map.of());
-    }
   }
 
   private List<LifeArea> lifeAreasOf(UUID memberId) {

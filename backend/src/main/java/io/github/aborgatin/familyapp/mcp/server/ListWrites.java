@@ -2,7 +2,6 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
-import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.github.aborgatin.familyapp.goals.GoalsSwitch;
 import io.github.aborgatin.familyapp.lists.ItemSummary;
 import io.github.aborgatin.familyapp.lists.ListContents;
@@ -252,8 +251,8 @@ class ListWrites {
                         HttpStatus.NOT_FOUND,
                         ToolErrors.LIST_NOT_FOUND,
                         Map.of("listId", listId.toString())));
-    if (list.goalId() != null && !goalsSwitch.isOn(memberId)) {
-      throw new ApiException(HttpStatus.CONFLICT, GoalsOverview.DISABLED, Map.of());
+    if (list.goalId() != null) {
+      goalsSwitch.requireOn(memberId);
     }
     return list;
   }

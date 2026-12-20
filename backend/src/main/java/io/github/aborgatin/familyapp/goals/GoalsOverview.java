@@ -34,6 +34,12 @@ public interface GoalsOverview {
   List<Area> lifeAreas(UUID memberId);
 
   /**
+   * The Member's Life area; another Member's, a deleted one or none is {@code goals.not_found}
+   * ({@code params.lifeAreaId}).
+   */
+  Area lifeArea(UUID memberId, UUID lifeAreaId);
+
+  /**
    * The Member's Goal, of any year, with its progress against the Year marker of its year; another
    * Member's, a deleted one or none is {@code goals.not_found}.
    */

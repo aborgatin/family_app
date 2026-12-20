@@ -5,6 +5,7 @@ import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalRowIds;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
 import io.github.aborgatin.familyapp.goals.GoalsSwitch;
+import io.github.aborgatin.familyapp.goals.InstallationDay;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.Write;
@@ -12,7 +13,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -47,7 +47,7 @@ class GoalWrites {
   /** A Check-in of a day the app doesn't take: the {@code check_in} table's own code. */
   static final String DAY_OUT_OF_RANGE = "check_in.day_out_of_range";
 
-  private static final String NUMBER = "number";
+  private static final String NUMBER_KIND = "number";
 
   private final Members members;
   private final GoalsOverview goals;
@@ -89,9 +89,9 @@ class GoalWrites {
     UUID memberId = members.current().id();
     lock.lock();
     GoalsOverview.HabitSummary habit = goals.habit(memberId, habitId);
-    boolean already = goals.checkedIn(memberId, habitId, day);
+    boolean alreadyCheckedIn = goals.checkedIn(memberId, habitId, day);
     UUID checkInId = GoalRowIds.checkIn(habitId, day);
-    if (!already) {
+    if (!alreadyCheckedIn) {
       writes.push(
           memberId,
           List.of(
@@ -109,14 +109,8 @@ class GoalWrites {
     }
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("checkIn", Map.of("id", checkInId.toString(), "day", day.toString()));
-    answer.put("alreadyCheckedIn", already);
-    Map<String, Object> habitJson = new LinkedHashMap<>();
-    habitJson.put("id", habit.id().toString());
-    habitJson.put("name", habit.name());
-    habitJson.put("period", habit.period());
-    habitJson.put("timesPerPeriod", habit.timesPerPeriod());
-    habitJson.put("thisPeriod", habit.thisPeriod());
-    habitJson.put("streak", habit.streak());
+    answer.put("alreadyCheckedIn", alreadyCheckedIn);
+    Map<String, Object> habitJson = reads.habit(habit, memberId);
     habitJson.put("url", urls.habits());
     answer.put("habit", habitJson);
     return answer;
@@ -133,17 +127,11 @@ class GoalWrites {
     List<ToolArguments> ratings = arguments.objects("ratings", 50);
     UUID memberId = members.current().id();
     lock.lock();
-    Map<UUID, GoalsOverview.Area> areas = new HashMap<>();
-    goals.lifeAreas(memberId).forEach(area -> areas.put(area.id(), area));
     List<Write> toWrite = new ArrayList<>();
-    List<String> said = new ArrayList<>();
+    List<String> ratingPhrases = new ArrayList<>();
     for (ToolArguments rating : ratings) {
       UUID lifeAreaId = rating.requiredUuid("lifeAreaId");
-      GoalsOverview.Area area = areas.get(lifeAreaId);
-      if (area == null) {
-        throw new ApiException(
-            HttpStatus.NOT_FOUND, "goals.not_found", Map.of("lifeAreaId", lifeAreaId.toString()));
-      }
+      GoalsOverview.Area area = goals.lifeArea(memberId, lifeAreaId);
       Number value = rating.requiredNumber("value");
       toWrite.add(
           Write.upsert(
@@ -151,13 +139,13 @@ class GoalWrites {
               GoalRowIds.areaRating(lifeAreaId, month),
               Map.of(
                   "lifeAreaId", lifeAreaId.toString(), "month", month.toString(), "value", value)));
-      said.add(area.name() + " " + decimal(value));
+      ratingPhrases.add(area.name() + " " + decimal(value));
     }
     writes.push(memberId, toWrite);
     writes.log(
         memberId,
         "rate_month",
-        Summaries.rated(month, said),
+        Summaries.rated(month, ratingPhrases),
         Target.month(month),
         urls.review(month));
     return reads.review(memberId, month);
@@ -174,7 +162,7 @@ class GoalWrites {
     UUID memberId = members.current().id();
     lock.lock();
     GoalsOverview.GoalSummary goal = goals.goal(memberId, goalId);
-    if (!NUMBER.equals(goal.progressKind())) {
+    if (!NUMBER_KIND.equals(goal.progressKind())) {
       throw new ApiException(
           HttpStatus.CONFLICT, GOAL_NOT_NUMBER, Map.of("goalId", goalId.toString()));
     }
@@ -197,9 +185,7 @@ class GoalWrites {
   Map<String, Object> saveReviewAnswers(ToolArguments arguments) {
     YearMonth month = arguments.requiredMonth("month");
     UUID memberId = members.current().id();
-    if (!goalsSwitch.isOn(memberId)) {
-      throw new ApiException(HttpStatus.CONFLICT, GoalsOverview.DISABLED, Map.of());
-    }
+    goalsSwitch.requireOn(memberId);
     lock.lock();
     Map<String, Object> fields = new HashMap<>();
     fields.put("month", month.toString());
@@ -221,7 +207,7 @@ class GoalWrites {
   }
 
   private LocalDate today() {
-    return LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault());
+    return InstallationDay.today(clock);
   }
 
   /** A number as the Member writes it: «84,5», «8». */
