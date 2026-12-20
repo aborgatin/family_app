@@ -13,6 +13,38 @@ export const today = () => new Date(shotNow());
 export const hang = (part) =>
   `const f = window.fetch; window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('${part}') ? new Promise(() => {}) : f(i, o);`;
 
+/** Init script: every fetch whose URL contains `part` fails like a lost network (an error state). */
+export const failFetch = (part) =>
+  `const f = window.fetch; window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('${part}') ? Promise.reject(new TypeError('Failed to fetch')) : f(i, o);`;
+
+/**
+ * A step connecting Анна's Assistants straight in the database (no screen makes a connection: it
+ * takes an Assistant's OAuth flow), then reloading. `connections` are `{client, called}`: the seed's
+ * registered client by name (`claudeai`, `ChatGPT`, `Claude Code (family)`, `Codex`) and its last
+ * call to /mcp, minutes before the run's now, or `null` for none yet. For an `isolate` route.
+ */
+export const connectAssistants =
+  (...connections) =>
+  async (page, { sql }) => {
+    const now = today().getTime();
+    const at = (minutes) => `'${new Date(now + minutes * 60_000).toISOString()}'`;
+    const statements = connections.map(({ client, called }, i) => {
+      const id = `shot-connection-${i}`;
+      const name = client.replaceAll("'", "''");
+      return `
+        INSERT INTO oauth2_authorization (id, registered_client_id, principal_name,
+          authorization_grant_type, access_token_value, access_token_issued_at,
+          access_token_expires_at, refresh_token_value, refresh_token_expires_at)
+        SELECT '${id}', c.id, m.id::text, 'authorization_code', '${id}-access', ${at(0)},
+          ${at(60)}, '${id}-refresh', ${at(90 * 24 * 60)}
+        FROM oauth2_registered_client c, member m
+        WHERE c.client_name = '${name}' AND m.email = 'anna@example.com';
+        ${called === null ? '' : `INSERT INTO assistant_call VALUES ('${id}', ${at(-called)});`}`;
+    });
+    await sql(statements.join('\n'));
+    await page.reload();
+  };
+
 /** Init script: every sync pull answers without Lists, as if the Family had none yet. */
 export const noLists = `
   const f = window.fetch;

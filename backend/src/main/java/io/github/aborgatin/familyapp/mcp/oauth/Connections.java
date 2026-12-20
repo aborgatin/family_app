@@ -1,0 +1,70 @@
+package io.github.aborgatin.familyapp.mcp.oauth;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * A Member's connected Assistants (spec #167 "Settings «Ассистенты»"). A connection is an
+ * authorization whose tokens still work (its access or refresh token unexpired); an Assistant is
+ * connected when at least one of its clients has one, so claude.ai and every Claude Code install
+ * are one «Claude». Each call to {@code /mcp} records the time on its authorization; an Assistant's
+ * last call is the latest over all of them.
+ */
+@Component
+class Connections {
+
+  /** One connected Assistant and its last call ({@code null} before its first). */
+  record Connection(Assistant assistant, @Nullable Instant lastCall) {}
+
+  private final JdbcTemplate jdbc;
+  private final Clock clock;
+
+  Connections(JdbcTemplate jdbc, Clock clock) {
+    this.jdbc = jdbc;
+    this.clock = clock;
+  }
+
+  @Transactional(readOnly = true)
+  List<Connection> of(UUID member) {
+    Timestamp now = Timestamp.from(clock.instant());
+    return jdbc.query(
+        """
+        SELECT c.assistant, max(k.called_at) AS last_call
+        FROM oauth2_authorization a
+        JOIN assistant_client c ON c.registered_client_id = a.registered_client_id
+        LEFT JOIN assistant_call k ON k.authorization_id = a.id
+        WHERE a.principal_name = ?
+          AND (a.access_token_expires_at > ? OR a.refresh_token_expires_at > ?)
+        GROUP BY c.assistant
+        ORDER BY c.assistant
+        """,
+        (row, i) -> {
+          Timestamp lastCall = row.getTimestamp("last_call");
+          return new Connection(
+              Assistant.valueOf(row.getString("assistant")),
+              lastCall == null ? null : lastCall.toInstant());
+        },
+        member.toString(),
+        now,
+        now);
+  }
+
+  /** Records a call to {@code /mcp} with the token of {@code authorizationId}, now. */
+  @Transactional
+  void called(String authorizationId) {
+    jdbc.update(
+        """
+        INSERT INTO assistant_call (authorization_id, called_at) VALUES (?, ?)
+        ON CONFLICT (authorization_id) DO UPDATE SET called_at = excluded.called_at
+        """,
+        authorizationId,
+        Timestamp.from(clock.instant()));
+  }
+}

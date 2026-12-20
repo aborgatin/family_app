@@ -1,8 +1,10 @@
 // Every screen and state of the web app, as shot for review (README.md has the format). When a
 // change adds or alters a screen, add or update its route here, so the next change shoots it too.
 import {
+  connectAssistants,
   editIn,
   failClipboard,
+  failFetch,
   hang,
   noChildFields,
   noLists,
@@ -2046,12 +2048,77 @@ export default {
 
     // Settings
     { name: "settings", path: "/settings" },
-    // «Цели и сферы» (#154): off, between «Уведомления» and «Оформление».
+    // «Цели и сферы» (#154): off, between «Ассистенты» and «Оформление».
     {
       name: "settings-goals",
       path: "/settings",
       fullPage: false,
       steps: [toSection("Цели и сферы", 120)],
+    },
+    // «Ассистенты» (#172): between «Уведомления» and «Цели и сферы», the address to copy and no
+    // Assistant yet; then one, two (each with its last call), the disconnect question, the address
+    // copied, and the section without the server.
+    {
+      name: "settings-assistants",
+      path: "/settings",
+      fullPage: false,
+      steps: [toSection("Ассистенты", 120)],
+    },
+    {
+      name: "settings-assistants-one",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25 }),
+        { waitFor: `${section("Ассистенты")} >> role=button[name=/Claude/]` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    {
+      name: "settings-assistants-two",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants(
+          { client: "claudeai", called: 25 },
+          { client: "Claude Code (family)", called: 3 * 60 },
+          { client: "ChatGPT", called: 26 * 60 },
+        ),
+        { waitFor: `${section("Ассистенты")} >> role=button[name=/ChatGPT/]` },
+        toSection("Ассистенты", 120),
+      ],
+    },
+    {
+      name: "settings-assistants-disconnect",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25 }, { client: "ChatGPT", called: null }),
+        toSection("Ассистенты", 120),
+        { click: `${section("Ассистенты")} >> role=button[name=/Claude/]` },
+        { waitFor: 'role=dialog[name="Отключить Claude?"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "settings-assistants-copied",
+      path: "/settings",
+      fullPage: false,
+      steps: [
+        toSection("Ассистенты", 120),
+        { click: `${section("Ассистенты")} >> role=button[name="Скопировать"]` },
+        { waitFor: "text=Адрес скопирован" },
+      ],
+    },
+    {
+      name: "settings-assistants-offline",
+      path: "/settings",
+      fullPage: false,
+      initScript: failFetch("/api/assistants"),
+      steps: [{ waitFor: `${section("Ассистенты")} >> text=Повторить` }, toSection("Ассистенты", 120)],
     },
     {
       name: "settings-goals-on",

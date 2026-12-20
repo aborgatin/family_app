@@ -794,7 +794,7 @@ row per Member: initial, name, email, «(вы)» on the own one; not tappable; t
 `SegmentedControl`; each change `PATCH`es only its own field and updates the session and the
 Members list; then the «Изменить пароль» chevron row), «Дети» (below), «Поля профиля» (below),
 «Лекарства» (`MedicinesSettings` from `features/medical`, see [Medical cards](#medical-cards)),
-«Уведомления» (untitled, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
+«Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection` from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
 after logging out the guard shows `/login`). Logout sends the Outbox first; when that fails
 (other than `401`) a second `ActionSheet` warns «Нет соединения с сервером. Несохранённые
 изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить» (keep everything). A
@@ -849,6 +849,21 @@ Outside Settings, `@/shared/push` is used twice by `features/auth`:
   session lasts: `DELETE /api/push/subscriptions` with the device's endpoint. Any failure is
   ignored; the server deletes a session's subscriptions when it ends. The device keeps its own
   subscription; the next login re-sends it (and the server moves it to that Member).
+
+«Ассистенты» (`AssistantsSection`, `features/assistants`, spec #167, #172) is online only (S4
+exception, like the Goals switch): it loads `GET /api/assistants` (`fetchAssistants`) when
+Settings opens, `LoadingRow` meanwhile, and without the server only the failure footer with
+«Повторить». Loaded: the row «Адрес» with the address (`<issuer>/mcp`, from the server) as its
+subtitle and a «Скопировать» `Button` (`navigator.clipboard.writeText`; the footer then says «Адрес
+скопирован» for 3 s, or «Не удалось скопировать адрес»), then one `ListRow` per connected
+Assistant (`ASSISTANT_TEXTS` names it; every client of it is one row), its value the last call:
+«сегодня в 18:20», «вчера в 9:05», else «12 дек. в 9:05» (`shortDay`), none before the first
+call. The footer is «Добавьте в Claude или ChatGPT коннектор с этим адресом…»
+(`assistants.settings.about`). Tapping an Assistant's row opens the `ActionSheet` «Отключить
+Claude?» / «Он сразу потеряет доступ. Подключить снова можно в самом Claude.» with the red
+«Отключить»: `DELETE /api/assistants/connections/{assistant}` (`disconnectAssistant`), the row
+spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. The Medical
+permissions line and «Действия ассистентов ›» come with later tickets of #167.
 
 The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from
 `features/members`) is a `Page` «Изменить пароль», back to «Настройки»: «Текущий пароль» and
@@ -1155,7 +1170,7 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `PUT /api/goals/switch` (`goalsApi.turnGoals`; online only, S4 exception, like the
   Notifications switch), resolves with whether it is on, then `requestSync()`, so the row the
   server wrote arrives; the Member's other devices get it on their next pull (the live update).
-- **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Уведомления» and
+- **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Ассистенты» and
   «Оформление», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
   and the footer «Колесо сфер, цели, привычки и итоги месяца. Видны только вам.»
   (`goals.settingsAbout`). Unreachable server: the switch goes back and the footer says «Нужен
@@ -1530,6 +1545,7 @@ helper a second test file needs moves here.
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
+| `assistantsServer(connections)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections (`server.ts` answers every test with none) and `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf` |
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
@@ -1574,7 +1590,7 @@ fields | 'deleted')` (the other Member's change), `row(table, id)` (the server's
 FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx`.
 - Every `renderApp` test must mock `GET /api/auth/session` (`sessionHandler({...}).handler`; its
   `calls` counts requests). Every test that renders `/settings` must also mock `/api/members`
-  and `/api/invites`.
+  and `/api/invites`; `/api/assistants` is answered for every test (no connections).
 - Lists, Items, Categories and Item history tests (`lists/lists.test.tsx`, `lists/items.test.tsx`,
   `lists/categories.test.tsx`, `lists/categoriesScreen.test.tsx`, `lists/itemHistory.test.tsx`,
   `lists/reAdding.test.tsx`, `lists/doneEarlier.test.tsx`, `lists/itemScreen.test.tsx`: the Item
