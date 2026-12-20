@@ -13,10 +13,11 @@ step with the headings).
 - [CI/CD](#cicd): the CI jobs, which run on a pull request, `scripts/check.sh` locally, image tags
 - [Server layout](#server-layout): the VPS, the `deploy/` copy and `.env` on it
 - [Compose services](#compose-services): the services of `deploy/docker-compose.yml`, logs, and the local dev database (`docker-compose.dev.yml`, `scripts/dev.sh`)
-- [Caddy](#caddy): HTTPS, redirects, compression, headers in `deploy/Caddyfile`
+- [Caddy](#caddy): HTTPS, redirects, compression, which security header comes from where (`deploy/Caddyfile`)
 - [Static sites](#static-sites): other sites the same Caddy serves (`deploy/sites/`, `/var/www`), uploading a page
 - [Environment variables](#environment-variables): every `deploy/.env` setting and what reads it
 - [Deploy and rollback](#deploy-and-rollback): pulling a new image, rolling back to a tag
+- [Production QA](#production-qa): reading the app's log on the server, the client checklist for a release that adds an Assistant integration
 - [Adding an Announcement to a release](#adding-an-announcement-to-a-release): the «Что нового» catalog, when an entry is sent, the empty-catalog-first rule
 - [Password reset](#password-reset): the operator's one-time reset link
 - [Push keys (VAPID)](#push-keys-vapid): generating the key pair push messages need, once per installation
@@ -141,9 +142,11 @@ another PostgreSQL container, `-d <database>` for another database).
 - Site `{$DOMAIN}`: automatic HTTPS (a public domain gets a Let's Encrypt certificate, `localhost`
   gets one from Caddy's local CA), HTTP redirected to HTTPS, `encode zstd gzip` for everything but
   the live-update stream, `reverse_proxy app:8080`.
-- **HSTS comes from Caddy alone** (#182): `header >Strict-Transport-Security "max-age=31536000;
-  includeSubDomains"` is deferred, so it is set after the app has answered and replaces rather than
-  adds to the app's headers; the app sends none (backend.md, Security).
+- **Each security header has one source.** HSTS comes from Caddy alone (#182):
+  `header >Strict-Transport-Security "max-age=31536000; includeSubDomains"` is deferred, so it is
+  set after the app has answered and replaces rather than adds to the app's headers; the app sends
+  none (backend.md, Security). The other security headers (`X-Content-Type-Options`,
+  `X-Frame-Options`) are Spring Security's defaults in the app; Caddy adds none of them.
   `scripts/deploy-stack-test.sh` checks for exactly one header on the bundle, the API and the OAuth
   metadata.
 - Caddy replaces any client-sent `X-Forwarded-For` with the real client IP.
@@ -244,6 +247,38 @@ code still runs on the newer schema. If it doesn't, restore the backup taken bef
 
 GHCR access: the server pulls anonymously once the package is public; otherwise
 `docker login ghcr.io` with a read-only token.
+
+## Production QA
+
+What a person checks on the server after a deploy that changes what an outside client sees (a new
+integration, the OAuth server, `/mcp`). The ticket that asks for the check stays open until it is
+done.
+
+**Logs**: Caddy writes no access log, so the app's log is where a client shows up. In the server's
+`deploy/` directory:
+
+```sh
+docker compose logs --since 1h app | grep 'Client regist'
+```
+
+Every registration attempt logs `Client registration: client_name="…" redirect_uris=…`, refused
+ones too; an accepted one then logs `Client registered: client_id=… assistant=… loopback=…`
+(`mcp.oauth.ClientRegistrationController`). A loopback client's Assistant comes from its
+`client_name` ([`backend-mcp.md`](backend-mcp.md#oauth-server), `ClientRegistrationController`), so
+a new client's real name is read here before it is trusted.
+
+**Client checklist** for a release that adds an Assistant integration (from PR #199), against
+`https://<DOMAIN>/mcp`:
+
+- the OAuth metadata from outside the server
+  (`curl https://<DOMAIN>/.well-known/oauth-authorization-server`);
+- each client connects, consents and answers `whoami`: claude.ai web and mobile, Claude Code,
+  ChatGPT Plus (developer mode), Codex; each one's logged `client_name`;
+- one ask per kind of tool in the Member's words: «что у нас на неделе», «добавь меню в покупки»,
+  «отметь зал»;
+- reconnect with «Медкарты» «Чтение» and «Запись» on; a Medical import through Claude Code with
+  `dryRun`, then `undo_import`;
+- «Отключить» in Settings «Ассистенты», and the Assistant loses access.
 
 ## Adding an Announcement to a release
 
