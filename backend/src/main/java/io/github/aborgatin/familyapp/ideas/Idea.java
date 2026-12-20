@@ -72,12 +72,17 @@ class Idea implements SyncedRecord {
     this.details = details;
   }
 
-  /** Moves it to {@code status}; a move, not staying where it is, is its latest activity. */
-  void move(IdeaStatus status, Instant now) {
-    if (this.status != status) {
-      this.status = status;
-      this.lastActivityAt = now;
+  /**
+   * Moves it to {@code status}; a move, not staying where it is, is its latest activity. Whether it
+   * moved.
+   */
+  boolean move(IdeaStatus status, Instant now) {
+    if (this.status == status) {
+      return false;
     }
+    this.status = status;
+    this.lastActivityAt = now;
+    return true;
   }
 
   /** A comment was written on it: its latest activity. */

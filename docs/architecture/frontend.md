@@ -1615,6 +1615,18 @@ a Vite native-config-loader warning).
     (CODING_STANDARDS I1: no Russian in the backend). A worker from before #163 shows «Семья»
     opening `/` for it, so the release is not installed on a 1st (deployment.md "Adding an
     Announcement to a release").
+  - `type: 'idea'` (spec #189 "Notifications", ticket #196): `event` (`new`, `comment`,
+    `question`, `decline`, `status`), `actorName`, `actorGrammaticalGender` (as in a
+    `notification`), `ideaTitle`, `text` (the comment, question or reason, for those three events;
+    the server cuts it at 120 characters with «…»), `status` (`new`, `discussing`, `in_progress`,
+    `done`, for `status`), `via` (absent unless an Assistant acted, from #197), `url` (the Idea,
+    `/ideas/:id`). Title / body: `push.idea.new` «Анна предложила идею» / the title;
+    `push.idea.comment` «Борис написал в «Подарки»» / the text; `push.idea.question` «… спрашивает
+    про «…»» / the text; `push.idea.decline` «… отказался от «…»» / the reason;
+    `push.idea.status` «… перевёл идею в «В работе»» (the status's name, `ideas.status.*`) / the
+    title. Verbs by the actor's Grammatical gender as i18n `context` («предложил(а)»,
+    «отказался(-ась)» for `null`); with `via` «Борис через Claude написал…» (`push.via`). An event
+    without its `text`, or a `status` event without a known `status`, gives «Семья».
 - **Push texts** come from the `push.*` keys of `ru.json` through the worker's own i18next
   instance (the app's `@/shared/i18n` also loads react-i18next). Added Items are named in
   quotes when `itemNames` holds them all (1–3); more are counted with the names sent

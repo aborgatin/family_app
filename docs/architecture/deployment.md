@@ -290,6 +290,13 @@ switch on, telling them what is new. The catalog is
   whose worker is still the old one by then shows the generic «Семья» notification, which opens
   `/` instead of the month's review; nothing is lost but the one tap. So don't install that release
   on a 1st: a step on the 1st sends the month's Reminders at once, catching up the morning time.
+- **Idea Notifications** (`idea`, spec #189, ticket #196) ship with their worker in the same
+  release too, with the «Идеи» Announcement. Nothing sends one until a Member writes an Idea, a
+  comment or a status in the new app, by which time that Member's own worker is the new one; a
+  phone that hasn't opened the app since shows the generic «Семья» notification for it, which
+  opens `/` instead of the Idea. The Announcement itself is the old `announcement` kind. After
+  this release the operator turns «Разработчик» on for themselves in Settings: it is off for
+  everyone, so otherwise no one hears of new Ideas.
 
 ## Password reset
 

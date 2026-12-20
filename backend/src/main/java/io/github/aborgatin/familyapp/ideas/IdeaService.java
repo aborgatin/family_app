@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -31,11 +32,17 @@ class IdeaService implements SyncableTable {
   private final IdeaRepository ideas;
   private final IdeaCommentService comments;
   private final Clock clock;
+  private final ApplicationEventPublisher publisher;
 
-  IdeaService(IdeaRepository ideas, IdeaCommentService comments, Clock clock) {
+  IdeaService(
+      IdeaRepository ideas,
+      IdeaCommentService comments,
+      Clock clock,
+      ApplicationEventPublisher publisher) {
     this.ideas = ideas;
     this.comments = comments;
     this.clock = clock;
+    this.publisher = publisher;
   }
 
   @Override
@@ -77,10 +84,18 @@ class IdeaService implements SyncableTable {
     if (hasDetails) {
       idea.describe(validDetails(operation));
     }
-    if (status != null) {
-      idea.move(status, clock.instant());
-    }
+    boolean moved = status != null && idea.move(status, clock.instant());
     ideas.saveAndFlush(idea);
+    if (moved) {
+      publisher.publishEvent(
+          new IdeaStatusChanged(
+              idea.id(),
+              idea.title(),
+              idea.authorId(),
+              status.wire(),
+              operation.memberId(),
+              operation.via()));
+    }
     return Outcome.APPLIED;
   }
 
@@ -96,13 +111,16 @@ class IdeaService implements SyncableTable {
     if (status != null && status != IdeaStatus.NEW) {
       throw notNew();
     }
-    ideas.saveAndFlush(
-        new Idea(
-            operation.id(),
-            operation.memberId(),
-            validTitle(operation),
-            validDetails(operation),
-            clock.instant()));
+    Idea idea =
+        ideas.saveAndFlush(
+            new Idea(
+                operation.id(),
+                operation.memberId(),
+                validTitle(operation),
+                validDetails(operation),
+                clock.instant()));
+    publisher.publishEvent(
+        new IdeaProposed(idea.id(), idea.title(), operation.memberId(), operation.via()));
     return Outcome.APPLIED;
   }
 

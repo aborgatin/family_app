@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -28,11 +30,17 @@ class IdeaCommentService implements SyncableTable {
   private final IdeaCommentRepository comments;
   private final IdeaRepository ideas;
   private final Clock clock;
+  private final ApplicationEventPublisher publisher;
 
-  IdeaCommentService(IdeaCommentRepository comments, IdeaRepository ideas, Clock clock) {
+  IdeaCommentService(
+      IdeaCommentRepository comments,
+      IdeaRepository ideas,
+      Clock clock,
+      ApplicationEventPublisher publisher) {
     this.comments = comments;
     this.ideas = ideas;
     this.clock = clock;
+    this.publisher = publisher;
   }
 
   @Override
@@ -98,7 +106,27 @@ class IdeaCommentService implements SyncableTable {
       idea.move(IdeaStatus.DECLINED, now);
     }
     ideas.saveAndFlush(idea);
+    publisher.publishEvent(
+        new IdeaCommented(
+            ideaId,
+            idea.title(),
+            idea.authorId(),
+            participants(idea),
+            text,
+            asksAuthor,
+            declines,
+            operation.memberId(),
+            operation.via()));
     return Outcome.APPLIED;
+  }
+
+  /** The Idea's author and every Member who has commented on it, each once. */
+  private List<UUID> participants(Idea idea) {
+    return Stream.concat(
+            Stream.of(idea.authorId()),
+            comments.findByIdeaIdAndDeletedFalse(idea.id()).stream().map(IdeaComment::authorId))
+        .distinct()
+        .toList();
   }
 
   /** Soft-deletes the Idea's comments: called by {@code IdeaService} when it deletes the Idea. */

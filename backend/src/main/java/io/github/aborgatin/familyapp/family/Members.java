@@ -56,6 +56,15 @@ public class Members {
         .toList();
   }
 
+  /** Every Member with the Developer switch on (spec #189), removed ones left out. */
+  @Transactional(readOnly = true)
+  public List<MemberSummary> developers() {
+    return members.findByDeletedFalseOrderByDisplayNameAscEmailAsc().stream()
+        .filter(Member::developer)
+        .map(Members::summary)
+        .toList();
+  }
+
   /**
    * Whether the Member's Notifications switch is on (spec #104); {@code false} for an unknown or
    * removed Member.

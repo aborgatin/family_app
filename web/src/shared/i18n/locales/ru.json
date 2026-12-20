@@ -396,6 +396,21 @@
       "WISH_few": "{{count}} желания",
       "WISH_many": "{{count}} желаний",
       "WISH_other": "{{count}} желания"
+    },
+    "idea": {
+      "new": "{{actor}} предложил(а) идею",
+      "new_masculine": "{{actor}} предложил идею",
+      "new_feminine": "{{actor}} предложила идею",
+      "comment": "{{actor}} написал(а) в «{{idea}}»",
+      "comment_masculine": "{{actor}} написал в «{{idea}}»",
+      "comment_feminine": "{{actor}} написала в «{{idea}}»",
+      "question": "{{actor}} спрашивает про «{{idea}}»",
+      "decline": "{{actor}} отказался(-ась) от «{{idea}}»",
+      "decline_masculine": "{{actor}} отказался от «{{idea}}»",
+      "decline_feminine": "{{actor}} отказалась от «{{idea}}»",
+      "status": "{{actor}} перевёл(а) идею в «{{status}}»",
+      "status_masculine": "{{actor}} перевёл идею в «{{status}}»",
+      "status_feminine": "{{actor}} перевела идею в «{{status}}»"
     }
   },
   "errors": {

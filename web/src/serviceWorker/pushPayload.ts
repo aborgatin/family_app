@@ -2,7 +2,8 @@
 // parameters, never texts, and the service worker builds the Russian text from the ru i18n file.
 // The one deliberate exception is an Announcement (spec #120): hand-written text with nothing to
 // compose, sent as finished text so any worker that knows the type shows it as written. A dose
-// Notification (spec #128) names the Member and the Child, never the Medicine or the amount.
+// Notification (spec #128) names the Member and the Child, never the Medicine or the amount. An
+// Idea Notification (spec #189) carries the Idea's title and a comment's text, cut by the server.
 // The backend's payload must keep this shape (`PushPayloads`); frontend.md "PWA" documents it.
 
 import { isMonth } from '@/shared/dates';
@@ -10,6 +11,9 @@ import { isMonth } from '@/shared/dates';
 /** The List kinds and Grammatical genders a payload names, as the backend writes them. */
 const LIST_KINDS = ['SHOPPING', 'TODO', 'WISH'] as const;
 const GRAMMATICAL_GENDERS = ['MASCULINE', 'FEMININE'] as const;
+/** What happened to an Idea, and the statuses a status change names. */
+const IDEA_EVENTS = ['new', 'comment', 'question', 'decline', 'status'] as const;
+const IDEA_STATUSES = ['new', 'discussing', 'in_progress', 'done'] as const;
 
 /** A Notification: one Batch of changes by one Member to one List, for one recipient. */
 export interface NotificationPayload {
@@ -97,8 +101,39 @@ export interface MonthReminderPayload {
   url: string;
 }
 
+/**
+ * An Idea Notification (spec #189 "Notifications"): another Member proposed an Idea (to a Member
+ * with the Developer switch on), commented in a Discussion the recipient takes part in, asked them
+ * a question or declined their Idea, or moved their Idea to another status.
+ */
+export interface IdeaPayload {
+  type: 'idea';
+  event: (typeof IDEA_EVENTS)[number];
+  /** The Member who acted. */
+  actorName: string;
+  /** As in a Notification: always sent; `null` is still read (the neutral wording). */
+  actorGrammaticalGender: (typeof GRAMMATICAL_GENDERS)[number] | null;
+  ideaTitle: string;
+  /**
+   * The comment, the question or the reason, for those events; cut by the server at 120
+   * characters with «…».
+   */
+  text?: string;
+  /** The status moved to, for a status change. */
+  status?: (typeof IDEA_STATUSES)[number];
+  /** The Assistant the change came through («Claude»); absent for a change made in the app. */
+  via?: string;
+  /** The screen a tap opens: the Idea's, `/ideas/:id`. */
+  url: string;
+}
+
 export type PushPayload =
-  NotificationPayload | ReminderPayload | AnnouncementPayload | DosePayload | MonthReminderPayload;
+  | NotificationPayload
+  | ReminderPayload
+  | AnnouncementPayload
+  | DosePayload
+  | MonthReminderPayload
+  | IdeaPayload;
 
 /** The payload in the push data (JSON text), or `undefined` when it isn't one this worker reads. */
 export function parsePushPayload(data: string | undefined): PushPayload | undefined {
@@ -113,7 +148,8 @@ export function parsePushPayload(data: string | undefined): PushPayload | undefi
     isReminder(value) ||
     isAnnouncement(value) ||
     isDose(value) ||
-    isMonthReminder(value)
+    isMonthReminder(value) ||
+    isIdea(value)
     ? value
     : undefined;
 }
@@ -160,6 +196,30 @@ function isDose(value: unknown): value is DosePayload {
     (value.actorGrammaticalGender === null ||
       isOneOf(GRAMMATICAL_GENDERS, value.actorGrammaticalGender))
   );
+}
+
+function isIdea(value: unknown): value is IdeaPayload {
+  if (
+    !isFields(value) ||
+    value.type !== 'idea' ||
+    ![value.actorName, value.ideaTitle, value.url].every(isString) ||
+    !(value.via === undefined || isString(value.via)) ||
+    !(
+      value.actorGrammaticalGender === null ||
+      isOneOf(GRAMMATICAL_GENDERS, value.actorGrammaticalGender)
+    ) ||
+    !isOneOf(IDEA_EVENTS, value.event)
+  ) {
+    return false;
+  }
+  switch (value.event) {
+    case 'new':
+      return true;
+    case 'status':
+      return isOneOf(IDEA_STATUSES, value.status);
+    default:
+      return isString(value.text);
+  }
 }
 
 function isMonthReminder(value: unknown): value is MonthReminderPayload {

@@ -122,10 +122,10 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 | `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children` (with `ChildOverview`), `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
 | `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
-| `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose` |
+| `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
 | `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
-| `ideas`   | none (nothing depends on it yet)                                                                       | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`), `TextLimit` (`idea.too_long`) |
+| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196) | `Idea`, `IdeaStatus`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`), `TextLimit` (`idea.too_long`) |
 | `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
 | `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
@@ -134,6 +134,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
+`notifications → ideas` (its three events),
 `notifications → error`, `medical → sync`, `medical → family`
 (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas → sync`,
 `ideas → error`, `goals → sync`,
@@ -559,7 +560,8 @@ Item history is in the same package: `ItemHistoryEntity` (`list_id`, `normalized
 
 Push messages (spec #104). Ticket #107 built the module's base: the Notifications switch's effect,
 push subscriptions and the push gateway. #109 added Batches and the scheduler step, #110 Reminders,
-#111 Mute, #121 Announcements (spec #120), #136 the dose Notification (spec #128).
+#111 Mute, #121 Announcements (spec #120), #136 the dose Notification (spec #128), #196 Idea
+Notifications (spec #189).
 
 - **`Pushes.sendTo(memberId, payload, ttl, urgency)`** (public) is the one way out: if the
   Member's Notifications switch is on (`family.Members.notificationsEnabled`), it sends the payload
@@ -729,6 +731,30 @@ push subscriptions and the push gateway. #109 added Batches and the scheduler st
   `childName`, `url` (`PushPayloads.childIllnessUrl`, `/children/:id/medical/illnesses/:illnessId`);
   never the Medicine or the amount. A dose logged offline notifies when its push reaches the
   server. Tested by `notifications.DoseNotificationTest`.
+- **Idea Notifications** (spec #189 "Notifications", ticket #196;
+  `notifications.idea.IdeaNotifications`): `ideas` publishes three events inside the push
+  operation. `IdeaProposed(ideaId, title, byMemberId, via)` when an Idea is created (not for an
+  edit); `IdeaCommented(ideaId, ideaTitle, authorId, participants, text, asksAuthor, declines,
+  byMemberId, via)` for each new comment, `participants` the author and every Member who has
+  commented, the writer included, each once; `IdeaStatusChanged(ideaId, title, authorId, status,
+  byMemberId, via)` when a push moves an Idea to another status (not the same one again, and never
+  for the `declined` a declining comment sets: its `IdeaCommented` tells that). `via` is the
+  operation's Assistant, `null` from a device; Assistants writing Ideas arrive with #197. Each is
+  handled as the dose Notification is: a `@TransactionalEventListener` after the commit reads the
+  actor (`family.Members.byId`; gone, nothing is sent) and hands the sends to the class's own
+  single-thread executor (`idea-push`), in the order the changes were made. Sent at once, never
+  batched, Mute does not apply, never to the actor; `Pushes.sendTo` leaves out those whose switch
+  is off. Recipients: a new Idea, `family.Members.developers()` (the Developer switch on);
+  a comment, every participant, where the Idea's author gets `question` for a Question to the
+  author and `decline` for a declining comment (one push, the reason as its text) instead of
+  `comment`; a status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per
+  recipient and event. The payload is the `idea` of the contract in
+  `web/src/serviceWorker/pushPayload.ts`: `event` (`new`, `comment`, `question`, `decline`,
+  `status`), `actorName`, `actorGrammaticalGender`, `ideaTitle`, `text` (the comment, cut by the
+  server at 120 code points with «…», `IdeaNotifications.cut`: a 4000-character comment would not
+  fit a push's 4 KB; left out for `new` and `status`), `status` (the wire name, for `status`
+  only), `via` (left out when `null`), `url` (`PushPayloads.ideaUrl`, `/ideas/:id`). Tested by
+  `notifications.IdeaNotificationsTest` (three Members, who gets each push and who does not).
 
 ### `medical`
 
@@ -1044,7 +1070,12 @@ read only by the pull, no REST endpoints.
 - The Developer switch (#195) is `member.developer` in `family`, not here: the Member's own
   profile field, off by default, changed by `PATCH /api/members/me` `{developer}` and returned in
   the session's `member`, like `notificationsEnabled`; no endpoint changes another Member's.
-  Tested by `family.DeveloperSwitchTest`.
+  Tested by `family.DeveloperSwitchTest`. `family.Members.developers()` lists the Members with it
+  on, for the new-Idea push.
+- Events (#196, the module's public API): `IdeaProposed` (`IdeaService`, a create),
+  `IdeaStatusChanged` (`IdeaService`, a move to another status) and `IdeaCommented`
+  (`IdeaCommentService`, a new comment, with the Discussion's participants), published inside the
+  push operation after the write; `notifications.idea` sends the pushes (see `notifications`).
 
 ### `mcp`
 

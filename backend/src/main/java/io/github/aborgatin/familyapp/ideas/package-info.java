@@ -1,7 +1,8 @@
 /**
  * The {@code ideas} module (spec #189, ADR-0013): Ideas «Идеи», Members' suggestions for the app,
- * seen by every Member, and the rules of who changes them. Dependencies: {@code ideas → sync},
- * {@code ideas → error}.
+ * seen by every Member, and the rules of who changes them. Its public API is the events {@code
+ * notifications} sends Idea Notifications for: {@link IdeaProposed}, {@link IdeaCommented}, {@link
+ * IdeaStatusChanged}. Dependencies: {@code ideas → sync}, {@code ideas → error}.
  */
 @ApplicationModule(displayName = "Ideas")
 package io.github.aborgatin.familyapp.ideas;

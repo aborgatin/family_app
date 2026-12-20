@@ -4,6 +4,7 @@ import ru from '@/shared/i18n/locales/ru.json';
 import {
   parsePushPayload,
   type DosePayload,
+  type IdeaPayload,
   type NotificationPayload,
   type PushPayload,
   type ReminderPayload,
@@ -60,6 +61,33 @@ function pushMessage(payload: PushPayload, now: Date): PushMessage {
         body: t('push.monthReminder', { month: monthName(payload.month) }),
         url: payload.url,
       };
+    case 'idea':
+      return ideaMessage(payload);
+  }
+}
+
+/**
+ * «Анна предложила идею» / the title; «Борис написал в «Подарки»» / the comment; «… спрашивает
+ * про «…»» / the question; «… отказался от «…»» / the reason; «… перевёл идею в «В работе»» / the
+ * title. Verbs by the actor's Grammatical gender; through an Assistant, «Борис через Claude…».
+ */
+function ideaMessage(payload: IdeaPayload): PushMessage {
+  const params = {
+    actor: actorOf(payload),
+    idea: payload.ideaTitle,
+    context: payload.actorGrammaticalGender?.toLowerCase(),
+  };
+  const url = payload.url;
+  switch (payload.event) {
+    case 'new':
+      return { title: t('push.idea.new', params), body: payload.ideaTitle, url };
+    case 'status': {
+      // The parser lets a status event through only with a known status.
+      const status = t(`ideas.status.${payload.status ?? 'new'}`);
+      return { title: t('push.idea.status', { ...params, status }), body: payload.ideaTitle, url };
+    }
+    default:
+      return { title: t(`push.idea.${payload.event}`, params), body: payload.text ?? '', url };
   }
 }
 
@@ -76,7 +104,7 @@ function doseBody(payload: DosePayload): string {
 }
 
 /** The acting Member's name, with the Assistant after it when the change came through one. */
-function actorOf(payload: NotificationPayload | DosePayload): string {
+function actorOf(payload: NotificationPayload | DosePayload | IdeaPayload): string {
   return payload.via === undefined
     ? payload.actorName
     : t('push.via', { actor: payload.actorName, via: payload.via });
