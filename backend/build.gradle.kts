@@ -94,6 +94,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
+  // Without it the JVM warns that class sharing is off once Mockito's agent attaches.
+  jvmArgs("-Xshare:off")
   // A failing test prints its name, assertion and stack trace here, so nobody has to read
   // build/test-results/*.xml; passing tests stay quiet.
   testLogging {
