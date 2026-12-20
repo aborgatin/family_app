@@ -934,14 +934,19 @@ public API; nothing depends on it.
 
 - `mcp.oauth`, the OAuth server (Spring Authorization Server 1.5.8, the line for Boot 3.5):
   - `AuthorizationServerConfig`: its `SecurityFilterChain` (Security, below) over Spring's
-    endpoints (`/oauth2/authorize`, `/oauth2/token`, `/oauth2/revoke`, `/oauth2/introspect`,
-    `/.well-known/oauth-authorization-server`, `/oauth2/jwks`) and the JDBC services. What Spring
+    endpoints (`/oauth2/authorize`, `/oauth2/token`, `/oauth2/revoke`,
+    `/.well-known/oauth-authorization-server`) and the JDBC services. Spring's endpoints the app
+    doesn't serve to Assistants (`/oauth2/device_authorization`, `/oauth2/device_verification`,
+    `/oauth2/introspect`, `/oauth2/jwks`) answer `404` from a filter at the head of the chain
+    (`NotServed`: 1.5 has no switch for them; #182). What Spring
     lacks in 1.5 is added there: `iss` on every authorization response, success and error (RFC
     9207; the metadata says `authorization_response_iss_parameter_supported`); a refresh-token
     generator and a client authentication for public clients (Spring issues none to a client
     without a secret, and every Assistant is one); the metadata's `scopes_supported` (`family`,
-    `offline_access`), `registration_endpoint`, `none` among the token endpoint's methods, and only
-    the code and refresh grants. The consent page is the web app's `/oauth/consent`. Authorize
+    `offline_access`), `registration_endpoint`, `none` as the only method of the token and
+    revocation endpoints (a public client revokes with its `client_id` alone), and only the code
+    and refresh grants. The metadata keeps only the keys in `ADVERTISED_METADATA`: no device flow,
+    introspection, `jwks_uri`, DPoP or mTLS entries (#182). The consent page is the web app's `/oauth/consent`. Authorize
     accepts a client's registered loopback redirect on any port, same scheme, host and path (RFC
     8252 §7.3: Claude Code and Codex listen on a new port each run; Spring itself does this only
     for `127.0.0.1` and refuses `localhost`); every other redirect must match exactly.
@@ -956,7 +961,9 @@ public API; nothing depends on it.
     chatgpt.com's `connector_platform_oauth_redirect` and `connector/oauth/<id>`; loopback
     `http://localhost:<any port>/callback` and `127.0.0.1`, whose Assistant is the `client_name`'s
     («Claude» → Claude, «Codex» → ChatGPT, else `invalid_client_metadata`); MCP Inspector's
-    `/oauth/callback` only in the profile `dev`. Others are `invalid_redirect_uri`. Answers and
+    `/oauth/callback` only in the profile `dev`. Others are `invalid_redirect_uri`. A
+    `token_endpoint_auth_method` other than `none` is `invalid_client_metadata` (left out, the
+    client is registered as `none` all the same; #182). Answers and
     errors are RFC 7591's JSON, not `{code, params}`. Every attempt's `client_name` and redirect
     URIs are logged (`Client registration: client_name="…"`). `RegistrationLimits` counts every
     attempt per client IP in memory, like `LoginLimits`: over the limit, `429` with `Retry-After`.
@@ -1192,7 +1199,9 @@ A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 
 Four chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
 (`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`) and
-the API chain.
+the API chain. None of them sends `Strict-Transport-Security`: Caddy sets it (deployment.md,
+Caddy), and Spring's own, added to any request that arrives as HTTPS through the proxy, made it
+twice (#182). A new chain turns it off too (`StrictTransportSecurityTest`).
 
 - **The OAuth server's chain** matches only Spring Authorization Server's endpoints. Authorize
   needs the Member's session from the app's login (both chains read the same `SecurityContext`

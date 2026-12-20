@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp.mcp.oauth;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -9,6 +11,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -56,7 +59,9 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationConverter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.session.DisableEncodeUrlFilter;
 import org.springframework.util.StringUtils;
+import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.UriUtils;
 
@@ -80,6 +85,25 @@ class AuthorizationServerConfig {
   static final String REGISTRATION_PATH = "/oauth2/register";
 
   /**
+   * The metadata keeps only what the app serves to Assistants (#182): Spring's device flow,
+   * introspection, JWK set, DPoP and mTLS entries go.
+   */
+  private static final Set<String> ADVERTISED_METADATA =
+      Set.of(
+          "issuer",
+          "authorization_endpoint",
+          "token_endpoint",
+          "token_endpoint_auth_methods_supported",
+          "registration_endpoint",
+          "revocation_endpoint",
+          "revocation_endpoint_auth_methods_supported",
+          "scopes_supported",
+          "response_types_supported",
+          "grant_types_supported",
+          "code_challenge_methods_supported",
+          "authorization_response_iss_parameter_supported");
+
+  /**
    * Before the app's chain, after the web bundle's (which leaves these paths alone). Its matcher is
    * only the server's endpoints: metadata, authorize, token, revoke, introspect.
    */
@@ -91,6 +115,7 @@ class AuthorizationServerConfig {
       RegisteredClientRepository clients,
       OAuth2AuthorizationService authorizations,
       OAuthRequestCache requestCache,
+      AuthorizationServerSettings settings,
       Clock clock)
       throws Exception {
     OAuth2AuthorizationServerConfigurer server =
@@ -125,14 +150,17 @@ class AuthorizationServerConfig {
                                                 grantTypes.retainAll(
                                                     List.of("authorization_code", "refresh_token")))
                                         .tokenEndpointAuthenticationMethods(
-                                            methods -> {
-                                              if (!methods.contains("none")) {
-                                                methods.add("none");
-                                              }
-                                            })
+                                            AuthorizationServerConfig::onlyPublicClients)
+                                        .tokenRevocationEndpointAuthenticationMethods(
+                                            AuthorizationServerConfig::onlyPublicClients)
                                         .claim(
-                                            "authorization_response_iss_parameter_supported",
-                                            true))))
+                                            "authorization_response_iss_parameter_supported", true)
+                                        .claims(
+                                            claims ->
+                                                claims.keySet().retainAll(ADVERTISED_METADATA)))))
+        .addFilterBefore(new NotServed(settings), DisableEncodeUrlFilter.class)
+        // Caddy sets Strict-Transport-Security; Spring's own would make it twice (#182).
+        .headers(headers -> headers.httpStrictTransportSecurity(hsts -> hsts.disable()))
         .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
         .requestCache(cache -> cache.requestCache(requestCache.cache()))
         .exceptionHandling(
@@ -214,6 +242,42 @@ class AuthorizationServerConfig {
             redirect.andThen(
                 OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_SCOPE_VALIDATOR));
       }
+    }
+  }
+
+  /** Every Assistant is a public client with PKCE: {@code none} is the only method. */
+  private static void onlyPublicClients(List<String> methods) {
+    methods.clear();
+    methods.add(ClientAuthenticationMethod.NONE.getValue());
+  }
+
+  /**
+   * Spring's endpoints the app doesn't serve to Assistants answer {@code 404} (#182): the device
+   * flow, introspection and the JWK set. Spring Authorization Server 1.5 has no switch to turn them
+   * off, so this filter runs first in the chain.
+   */
+  private static final class NotServed extends OncePerRequestFilter {
+
+    private final Set<String> paths;
+
+    NotServed(AuthorizationServerSettings settings) {
+      this.paths =
+          Set.of(
+              settings.getDeviceAuthorizationEndpoint(),
+              settings.getDeviceVerificationEndpoint(),
+              settings.getTokenIntrospectionEndpoint(),
+              settings.getJwkSetEndpoint());
+    }
+
+    @Override
+    protected void doFilterInternal(
+        HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+        throws ServletException, IOException {
+      if (paths.contains(request.getRequestURI().substring(request.getContextPath().length()))) {
+        response.sendError(HttpStatus.NOT_FOUND.value());
+        return;
+      }
+      chain.doFilter(request, response);
     }
   }
 

@@ -142,6 +142,10 @@ another PostgreSQL container, `-d <database>` for another database).
   gets one from Caddy's local CA), HTTP redirected to HTTPS, `encode zstd gzip` for everything but
   the live-update stream, `Strict-Transport-Security "max-age=31536000; includeSubDomains"`,
   `reverse_proxy app:8080`.
+- **HSTS comes from Caddy alone** (#182): `header >Strict-Transport-Security …` is deferred, so it
+  is set after the app has answered and replaces rather than adds to the app's headers; the app
+  sends none (backend.md, Security). `scripts/deploy-stack-test.sh` checks for exactly one header on
+  the bundle, the API and the OAuth metadata.
 - Caddy replaces any client-sent `X-Forwarded-For` with the real client IP.
 - **Live updates (SSE, `GET /api/sync/events`)**: `reverse_proxy` flushes `text/event-stream`
   responses at once and has no read timeout by default, so it needs no setting. The stream is left

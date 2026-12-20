@@ -118,12 +118,15 @@ check_http_redirects_to_https() {
   esac
 }
 
+# Exactly one header, from Caddy (#182): the bundle, the API and the OAuth server's metadata.
 check_hsts() {
-  local headers
-  headers="$(curl -ksSI "$base/")"
-  grep -qi '^strict-transport-security: max-age=' <<<"$headers" ||
-    fail "no Strict-Transport-Security header"
-  echo "ok   HSTS header set"
+  local path headers count
+  for path in / /api/auth/session /.well-known/oauth-authorization-server; do
+    headers="$(curl -ksSI "$base$path")"
+    count="$(grep -ci '^strict-transport-security: max-age=' <<<"$headers" || true)"
+    [ "$count" = 1 ] || fail "$path: $count Strict-Transport-Security headers, expected 1"
+  done
+  echo "ok   one HSTS header, from Caddy"
 }
 
 # Checked on the bundle's script: Caddy leaves responses under 512 bytes uncompressed. Headers are

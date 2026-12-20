@@ -65,6 +65,13 @@ class ClientRegistrationController {
       return ResponseEntity.badRequest()
           .body(error("invalid_client_metadata", "client_name is too long"));
     }
+    // Every Assistant is a public client with PKCE (#182). Left out, the client gets "none" too:
+    // the answer says so, as RFC 7591 lets the server set the metadata it registers.
+    Object authMethod = metadata.get("token_endpoint_auth_method");
+    if (authMethod != null && !"none".equals(authMethod)) {
+      return ResponseEntity.badRequest()
+          .body(error("invalid_client_metadata", "token_endpoint_auth_method must be none"));
+    }
     RedirectTable.Decision decision;
     try {
       decision = table.decide(redirectUris, clientName);
