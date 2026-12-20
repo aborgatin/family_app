@@ -6,6 +6,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.keygen.Base64StringKeyGenerator;
 import org.springframework.security.crypto.keygen.StringKeyGenerator;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  * tokens for 90 days, a new one on every use.
  */
 @Component
+@ConditionalOnWebApplication
 class AssistantClients {
 
   /** A registered client as the consent screen needs it. */
