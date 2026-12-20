@@ -1223,7 +1223,8 @@ Assistant actions log. It has no public API; nothing depends on it. It reads Med
   - The Medical write tools (#179), scope `medical_write` (`MedicalWrites`, on `medical.MedicalCards`
     for the reads and `sync.Writes` for the writes, `AssistantWrites` as the list tools do; each
     call `@Transactional`, the `SyncLock` taken before it reads). `person` and `medical.not_found`
-    as the read tools; an `illnessId` must be on that card (else `medical.not_found`).
+    as the read tools; an `illnessId` must be on that card (else `medical.not_found`: the sync
+    alone would take an Illness on any card the Member sees, so the tool checks it).
     `create_illness(person, name, ended?)`, `create_condition(person, name, description?)`;
     `log_dose(person, medicineId | medicineName, amount, at, temperature?, illnessId?)`:
     `medicineName` names the one Medicine of the Family's list (not deleted) whose name contains
