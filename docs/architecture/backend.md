@@ -11,7 +11,7 @@ Read this index, then only the sections for your area (`scripts/check-doc-index.
 step with the headings).
 
 - [Stack](#stack): Spring Boot, Java 21, Error Prone, Spotless, what the build copies from the web app
-- [Configuration](#configuration): the environment variables `application.yml` reads and their defaults
+- [Configuration](#configuration): the environment variables `application.yml` reads and their defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`, `goals`, `command`, `webapp`), their public API and internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -60,6 +60,7 @@ step with the headings).
 | `DOCUMENTS_FOLDER`                                                  | empty             | keeps Document files in this folder (`FolderFileStore`; `scripts/dev.sh`) |
 | `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | none (required without `DOCUMENTS_FOLDER`) | the S3-compatible bucket of Document files: R2's `https://<account id>.r2.cloudflarestorage.com` and the bucket's name (`S3FileStore`) |
 | `DOCUMENTS_S3_ACCESS_KEY_ID`, `DOCUMENTS_S3_SECRET_ACCESS_KEY`      | none (required without `DOCUMENTS_FOLDER`) | the bucket's API token (`S3FileStore`) |
+| `SCREENSHOT_CLOCK_START` (`screenshot.clock-start`), with the profile `screenshot` | unset | `scripts/screenshot.sh --date` only: the local date-time the `Clock` reads at startup (`TimeConfig`) |
 
 The `notifications.*` keys bind to `notifications.push.NotificationsProperties`. A missing or
 blank VAPID variable, a subject that is not `mailto:`, or keys that are not one P-256 pair stop the
@@ -80,6 +81,16 @@ before it is read (`max-request-size`; the connection then closes); the body is 
 (`resolve-lazily`), when the controller's `file` argument is resolved, so `DocumentsController`'s
 own handler answers `document.too_large`. Parts stay in memory up to 22 MB
 (`file-size-threshold`): an uploaded file is never written in plaintext to the temporary folder.
+
+**Clock for screenshots.** `scripts/screenshot.sh --date 2027-11-05` (and a screen's own `date`)
+starts the backend with `SPRING_PROFILES_ACTIVE=screenshot` and
+`SCREENSHOT_CLOCK_START=2027-11-05T10:00:00`, a local date-time in the installation's zone (`TZ`,
+which the script sets to `Europe/Berlin`, the browser's). `TimeConfig` then makes the one `Clock`
+read that at startup and run on from there (`Clock.offset`), so every service, and the scheduler
+step's minutes (`SchedulerConfig` gives the task scheduler the same `Clock`), see that day; the
+database's `now()` stays real. It takes both: the property without the profile stops the app at
+startup (`TimeConfigTest`), so a stray variable never moves production's time. Neither goes in
+`deploy/`, nor anywhere but the screenshot script.
 
 Durations use Spring's format (`180d`, `15m`, `1h`). `spring.jpa.hibernate.ddl-auto` is `validate`
 and `open-in-view` is off. A new setting needs a line in `deploy/.env.example` and in the `app`
@@ -1215,10 +1226,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
 
 ## Testing
 
-- **Time**: there is one `Clock` bean (`TimeConfig`, `Clock.systemUTC()`), and every class that
-  needs the time takes it by constructor injection into a `Clock clock` field; main code never calls
-  a bare `Instant.now()`, `LocalDate.now()` and the like, nor `Clock.system…()` outside
-  `TimeConfig`. `ClockTest` (ArchUnit) enforces both. A test fixes the time with `TestClock`:
+- **Time**: there is one `Clock` bean (`TimeConfig`, `Clock.systemUTC()`; shifted only for
+  screenshots, Configuration), and every class that needs the time takes it by constructor
+  injection into a `Clock clock` field; main code never calls a bare `Instant.now()`,
+  `LocalDate.now()` and the like, nor `Clock.system…()` outside `TimeConfig`. `ClockTest` (ArchUnit) enforces both. A test fixes the time with `TestClock`:
   `@Import({PostgresTestcontainer.class, TestClock.Config.class})`, `@Autowired TestClock clock`,
   then `clock.setToday(LocalDate.of(…))` (noon of that day in the JVM's zone, far from midnight)
   or `clock.set(instant)`; see `lists.ItemRepeatCopySyncTest`.

@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import java.time.Clock;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
@@ -26,6 +28,8 @@ import org.springframework.test.annotation.DirtiesContext;
 class SchedulerScheduleTest {
 
   @Autowired Set<ScheduledTaskHolder> holders;
+  @Autowired ThreadPoolTaskScheduler scheduler;
+  @Autowired Clock clock;
 
   @Test
   void theStepRunsAtTheStartOfEveryMinute() {
@@ -38,5 +42,10 @@ class SchedulerScheduleTest {
         .anySatisfy(
             task ->
                 assertThat(task).startsWith("0 * * * * * ").endsWith("SchedulerConfig.runStep"));
+  }
+
+  @Test
+  void theScheduleCountsMinutesByTheAppsClock() {
+    assertThat(scheduler.getClock()).isSameAs(clock);
   }
 }

@@ -3,9 +3,12 @@
 #
 #   scripts/screenshot.sh --out <dir>                       # every screen in scripts/screenshot/screens.mjs
 #   scripts/screenshot.sh --out <dir> --only settings,child # just these routes
+#   scripts/screenshot.sh --out <dir> --date 2027-11-05     # as if today were that day, 10:00 Berlin
+#   scripts/screenshot.sh --out <dir> --gallery             # also <dir>/index.html with every shot
 #
 # Starts its own database, backend and Vite on free ports, seeds data through the API and tears
-# everything down after. Needs Docker, Node 22+, JDK 21 (both found as check.sh finds them,
+# everything down after. `--date` shifts the backend's clock and the browser's alike (a route's own
+# `date` wins over it). Needs Docker, Node 22+, JDK 21 (both found as check.sh finds them,
 # scripts/lib/toolchain.sh) and Google Chrome. Options and the screens file format:
 # scripts/screenshot/README.md.
 set -euo pipefail

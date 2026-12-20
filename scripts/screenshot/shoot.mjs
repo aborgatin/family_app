@@ -7,6 +7,8 @@
 // tmpfs), the backend jar (`./gradlew bootJar`, then `java -jar` on a free port), and the Vite dev
 // server (free port, BACKEND_URL pointing at that backend). Seeds data through the real API, shoots
 // every route in 4 variants (390x844 touch / 1280x800 mouse x light / dark), tears everything down.
+// `--date` (or a route's `date`) shifts the backend's clock and the browser's to that day at 10:00
+// Europe/Berlin; `--gallery` writes <out>/index.html with every shot.
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
@@ -14,6 +16,8 @@ import path from 'node:path';
 import net from 'node:net';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { checkDate, localDate, localDateTime, runsByDate, setShotDate, shotClockIsDated, shotNow, ZONE } from './dates.mjs';
+import { writeGallery } from './gallery.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +31,8 @@ function parseArgs(argv) {
     variants: null,
     only: null,
     skipBuild: false,
+    date: null,
+    gallery: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
@@ -37,6 +43,8 @@ function parseArgs(argv) {
     else if (k === '--variants') a.variants = v().split(',');
     else if (k === '--only') a.only = v().split(',');
     else if (k === '--skip-build') a.skipBuild = true;
+    else if (k === '--date') a.date = checkDate(v(), '--date');
+    else if (k === '--gallery') a.gallery = true;
     else if (k === '-h' || k === '--help') a.help = true;
     else throw new Error(`unknown argument ${k}`);
   }
@@ -46,7 +54,8 @@ const args = parseArgs(process.argv.slice(2));
 if (args.help || !args.out) {
   console.error(
     'usage: scripts/screenshot.sh --out <dir> [--only name,...] [--config <screens.mjs|.json>] ' +
-      '[--worktree <path>] [--variants mobile-light,mobile-dark,desktop-light,desktop-dark] [--skip-build]',
+      '[--worktree <path>] [--variants mobile-light,mobile-dark,desktop-light,desktop-dark] [--skip-build] ' +
+      '[--date YYYY-MM-DD] [--gallery]',
   );
   process.exit(2);
 }
@@ -70,10 +79,13 @@ async function loadConfig(file) {
   if (abs.endsWith('.json')) return JSON.parse(fs.readFileSync(abs, 'utf8'));
   return (await import(pathToFileURL(abs).href)).default;
 }
+// The screens file loads on the `--date` clock, so what it works out at load (a year) matches it.
+setShotDate(args.date);
 const config = await loadConfig(args.config);
 let routes = config.routes ?? [];
 if (args.only) routes = routes.filter((r) => args.only.includes(r.name));
 if (!routes.length) throw new Error('no routes to shoot');
+for (const r of routes) if (r.date !== undefined) checkDate(r.date, `route ${r.name}: date`);
 
 // ---------- process management -----------------------------------------------------------------
 const cleanups = [];
@@ -211,8 +223,17 @@ function devSecrets() {
 }
 
 function backendEnv(pg, port) {
+  // A dated run: the Clock bean starts at the run's now (TimeConfig, backend.md "Configuration").
+  // Without a date, neither is passed on, even if this shell has them.
+  const { SPRING_PROFILES_ACTIVE, SCREENSHOT_CLOCK_START, ...env } = process.env;
+  const clock = shotClockIsDated()
+    ? { SPRING_PROFILES_ACTIVE: 'screenshot', SCREENSHOT_CLOCK_START: localDateTime(shotNow()) }
+    : {};
   return {
-    ...process.env,
+    ...env,
+    ...clock,
+    // The installation's zone is the browser's, so both count today alike.
+    TZ: ZONE,
     ...devSecrets(),
     DATASOURCE_URL: `jdbc:postgresql://127.0.0.1:${pg.port}/${DB.name}`,
     DATASOURCE_USERNAME: DB.user,
@@ -228,10 +249,14 @@ function javaBin() {
   return process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', 'java') : 'java';
 }
 
-async function startBackend(jar, pg) {
-  const port = await freePort();
-  log(`backend: java -jar ${path.relative(worktree, jar)} on :${port}`);
-  const proc = startProcess('backend', javaBin(), ['-jar', jar], { env: backendEnv(pg, port) });
+let backendStarts = 0;
+/** Starts the backend on `port` (a free one if not given): again on the same one after a restart. */
+async function startBackend(jar, pg, port) {
+  port ??= await freePort();
+  backendStarts += 1;
+  const date = shotClockIsDated() ? `, clock at ${localDateTime(shotNow())} ${ZONE}` : '';
+  log(`backend: java -jar ${path.relative(worktree, jar)} on :${port}${date}`);
+  const proc = startProcess(backendStarts === 1 ? 'backend' : `backend-${backendStarts}`, javaBin(), ['-jar', jar], { env: backendEnv(pg, port) });
   await waitFor('backend', async () => (await fetch(`http://127.0.0.1:${port}/actuator/health`)).ok, { proc });
   log('backend: healthy');
   return { port, proc };
@@ -503,9 +528,9 @@ async function api(page, method, url, body) {
   );
 }
 
-/** The day `days` days from today (`YYYY-MM-DD`) on the calendar the shots' browser uses. */
+/** The day `days` days from today (`YYYY-MM-DD`) on the run's clock and calendar (the browser's). */
 function dayFromToday(days) {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(Date.now() + days * 86_400_000);
+  return localDate(shotNow() + days * 86_400_000);
 }
 
 /**
@@ -565,7 +590,9 @@ async function pushLists(page, pg, lists, defaults = {}) {
   const pushed = await api(page, 'POST', '/api/sync/push', { operations });
   if (pushed.results.some((r) => r.status !== 'applied')) throw new Error(`seed lists: ${JSON.stringify(pushed.results)}`);
   for (const { id, doneDaysAgo } of doneEarlier) {
-    await psql(pg, `UPDATE item SET done_at = now() - make_interval(days => ${Number(doneDaysAgo)}) WHERE id = '${id}';`);
+    // The run's now, not the database's: a dated run's clock is not PostgreSQL's.
+    const now = new Date(shotNow()).toISOString();
+    await psql(pg, `UPDATE item SET done_at = '${now}'::timestamptz - make_interval(days => ${Number(doneDaysAgo)}) WHERE id = '${id}';`);
   }
 }
 
@@ -831,6 +858,8 @@ async function shootRoute(browser, baseUrl, route, state, variant, pg) {
     storageState: auth === 'member' ? storageState : undefined,
     permissions: ['clipboard-read', 'clipboard-write'],
   });
+  // A dated run: the device's clock starts at the run's now and runs on, as the backend's does.
+  if (shotClockIsDated()) await ctx.clock.install({ time: shotNow() });
   // route.localStorage: {key: value} set before any app script runs (e.g. a stored theme choice).
   if (route.localStorage)
     await ctx.addInitScript((entries) => {
@@ -870,7 +899,8 @@ async function shootRoute(browser, baseUrl, route, state, variant, pg) {
   await page.screenshot({ path: file, fullPage: route.fullPage ?? true, animations: 'disabled' }).catch((e) => errors.push(`screenshot: ${e.message}`));
   const finalUrl = page.url();
   await ctx.close();
-  return { route: route.name, variant, file, url: finalUrl.replace(baseUrl, ''), errors, consoleErrors };
+  const date = shotClockIsDated() ? { date: localDate(shotNow()) } : {};
+  return { route: route.name, variant, ...date, file, url: finalUrl.replace(baseUrl, ''), errors, consoleErrors };
 }
 
 // ---------- main -------------------------------------------------------------------------------
@@ -882,10 +912,13 @@ try {
     throw new Error('Docker is not running');
   });
 
+  // One run per date: the `--date` one (or the real clock), then each date a route has of its own.
+  const runs = runsByDate(routes, args.date);
+  setShotDate(runs[0].date);
   const [pg, jar] = await Promise.all([startPostgres(), buildBackend()]);
-  const backend = await startBackend(jar, pg);
+  let backend = await startBackend(jar, pg);
   const vite = await startVite(backend.port);
-  const migrated = routes.some((r) => r.isolate) ? await snapshotMigratedData(pg) : null;
+  const migrated = routes.some((r) => r.isolate) || runs.length > 1 ? await snapshotMigratedData(pg) : null;
   const browser = await chromium.launch({ channel: process.env.SHOOT_CHANNEL ?? 'chrome', headless: true });
   cleanups.push(() => browser.close());
 
@@ -914,20 +947,39 @@ try {
       }
   };
 
-  // 1. Routes that need a fresh installation (/setup) go first, before anything is seeded; the
-  //    isolated ones (they register) after the others, then the database is emptied again.
-  const fresh = routes.filter((r) => r.auth === 'fresh');
-  await shootAll(fresh.filter((r) => !r.isolate), { tokens: {} });
-  if (fresh.some((r) => r.isolate)) {
-    await shootAll(fresh.filter((r) => r.isolate), { tokens: {} });
-    await restoreMigratedData(pg, migrated);
+  const shootRun = async (list) => {
+    // 1. Routes that need a fresh installation (/setup) go first, before anything is seeded; the
+    //    isolated ones (they register) after the others, then the database is emptied again.
+    const fresh = list.filter((r) => r.auth === 'fresh');
+    await shootAll(fresh.filter((r) => !r.isolate), { tokens: {} });
+    if (fresh.some((r) => r.isolate)) {
+      await shootAll(fresh.filter((r) => r.isolate), { tokens: {} });
+      await restoreMigratedData(pg, migrated);
+    }
+    // 2. Seed, then the routes that only read; isolated routes reseed per variant, so they go last.
+    const shared = list.filter((r) => r.auth !== 'fresh' && !r.isolate);
+    const isolated = list.filter((r) => r.auth !== 'fresh' && r.isolate);
+    if (shared.length) await shootAll(shared, await seedState(shared));
+    await shootAll(isolated, null);
+  };
+
+  for (const [i, run] of runs.entries()) {
+    if (i > 0) {
+      // Another date: the backend restarts on the same port (Vite proxies to it) with its clock
+      // there, on the database as Flyway left it, so the seed is dated by the new clock.
+      log(`run ${i + 1}/${runs.length}: ${run.date ?? 'today'}, ${run.routes.length} route(s)`);
+      await backend.proc.stop();
+      await restoreMigratedData(pg, migrated);
+      setShotDate(run.date);
+      backend = await startBackend(jar, pg, backend.port);
+    }
+    await shootRun(run.routes);
   }
-  // 2. Seed, then the routes that only read; isolated routes reseed per variant, so they go last.
-  const shared = routes.filter((r) => r.auth !== 'fresh' && !r.isolate);
-  const isolated = routes.filter((r) => r.auth !== 'fresh' && r.isolate);
-  if (shared.length) await shootAll(shared, await seedState(shared));
-  await shootAll(isolated, null);
   fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify(results, null, 2));
+  if (args.gallery) {
+    const file = writeGallery(outDir, routes, results, { date: args.date });
+    log(`gallery: ${file}`);
+  }
   const bad = results.filter((r) => r.errors.length);
   log(`done: ${results.length} screenshots in ${outDir}${bad.length ? `, ${bad.length} with step errors (see results.json)` : ''}`);
   if (bad.length) exitCode = 1;

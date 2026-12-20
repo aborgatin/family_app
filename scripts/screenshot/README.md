@@ -7,6 +7,8 @@ what jsdom can't check (layout, touch vs pointer, narrow vs wide, theme). It doe
 ```sh
 scripts/screenshot.sh --out <dir>                    # every route in screens.mjs
 scripts/screenshot.sh --out <dir> --only home,child  # just these
+scripts/screenshot.sh --out <dir> --gallery          # and <dir>/index.html to look through them
+scripts/screenshot.sh --out <dir> --date 2027-11-05  # as if today were 5 November 2027
 ```
 
 | Option | Default | Meaning |
@@ -17,10 +19,44 @@ scripts/screenshot.sh --out <dir> --only home,child  # just these
 | `--worktree <path>` | this checkout | the checkout to build and run |
 | `--variants …` | all four | `mobile-light`, `mobile-dark`, `desktop-light`, `desktop-dark` |
 | `--skip-build` | off | reuse `backend/build/libs/*.jar` instead of `./gradlew bootJar` |
+| `--date YYYY-MM-DD` | today | shoot as if today were that day (below) |
+| `--gallery` | off | write `<out>/index.html`, a page with every shot (below) |
 
 Output is `<route>--<variant>.png`. `results.json` has each shot's final URL, step errors and
-console errors; the exit code is 1 if any step failed. View a PNG with the Read tool. Several runs
+console errors (and the `date` of a dated shot); the exit code is 1 if any step failed. View a PNG
+with the Read tool. Several runs
 from different checkouts can run at once: every service gets a free port and its own container.
+
+## `--date`: another day
+
+`--date 2027-11-05` shoots as if the run started on that day at **10:00 Europe/Berlin** (mid-morning,
+far from either midnight), the clocks running on from there. Both sides agree:
+
+- the backend starts with the profile `screenshot` and `SCREENSHOT_CLOCK_START=2027-11-05T10:00:…`,
+  which shift its one `Clock` bean, and with `TZ=Europe/Berlin` (backend.md "Configuration"). The
+  scheduler step's minutes count by the same clock. Without `--date` neither is set;
+- each browser context installs Playwright's clock (`context.clock.install`) at the same moment, so
+  the device's date is that day too;
+- the seed's relative days («due tomorrow», «done 6 days ago», the Temperatures and Documents) count
+  from it.
+
+PostgreSQL keeps the real clock: the `updated_at` the database stamps is today's.
+
+A route can have a day of its own, `date: 'YYYY-MM-DD'`, for a state only some days show (from
+November «Новая цель» offers next year: `goals-new-next-year`); it wins over `--date`, which is the
+default for the others. The routes run grouped by day: the default day's first, then for each other
+day the backend restarts with its clock there, on an emptied database that is seeded again. In a
+step, read the day with `today()` from `helpers.mjs` (the run's now as a `Date`), never `new
+Date()`; a value worked out at module load sees the `--date` day only.
+
+## `--gallery`: one page with every shot
+
+`--gallery` writes `<out>/index.html` after the run: every shot, grouped by the routes' `group`
+(else the route name up to its first `-`: `list-todo` → `list`), in the routes' order, each labelled
+with its route name, its `description` and its own `date` if it has them, and its step error if
+one failed. Tabs switch the four variants (the choice is remembered); a click shows a shot full size.
+It is plain HTML, CSS and a little JS with relative image paths, nothing from the network, readable
+in light and dark: open it straight from disk, or keep the folder together to share it.
 
 ## What a run starts and seeds
 
@@ -55,7 +91,8 @@ Ctrl-C). Then it seeds through the real API:
 - One active Invite.
 
 Browser context: installed Google Chrome (`SHOOT_CHANNEL` to override), locale `ru-RU`,
-`Europe/Berlin`, reduced motion, service workers blocked, clipboard permissions granted.
+`Europe/Berlin` (the backend's `TZ` too, so both count today alike), reduced motion, service
+workers blocked, clipboard permissions granted.
 
 ## Routes
 
@@ -64,6 +101,10 @@ or update its route there, so the next change shoots it too. A route has:
 
 - `name`, `path`. In the path, `{inviteToken}` is the active Invite's token and `{resetToken}` a
   password reset token made with the backend's `reset-password` command.
+- `group`: optional, the heading the gallery puts it under (the Goals routes have one: «Goals:
+  hub», «Goals: a Goal», …); without it, the route name up to its first `-`.
+- `description`: optional, a line the gallery shows under the name.
+- `date`: optional, `YYYY-MM-DD`, the day this route is shot on, at 10:00 (see `--date`).
 - `auth`: `member` (default), `loggedOut`, or `fresh` (before anything is seeded, for `/setup`;
   with `isolate: true` each variant starts from an empty database, so its steps may register the
   first Member, as `home-defaults` does).
@@ -84,8 +125,8 @@ or update its route there, so the next change shoots it too. A route has:
   the database: only for data no screen can make, in an `isolate` route (`toLastYear` in
   `screens.mjs` moves Goals to last year, since next year takes new Goals only from November and
   the screens must shoot on any day). `helpers.mjs` has `editIn(section)`,
-  `toSection(section, by)`, `rowActions(section)` (swipe on touch, right-click on mouse) and
-  `slowPut(prefix, ms)`. Interactions are real Playwright clicks, taps and keys,
+  `toSection(section, by)`, `rowActions(section)` (swipe on touch, right-click on mouse),
+  `slowPut(prefix, ms)` and `today()` (the run's now, `--date` or the route's `date`). Interactions are real Playwright clicks, taps and keys,
   enforced by `scripts/check-screens.sh` (in `check.sh` and CI; its header lists what it rejects).
 
 Selectors are Playwright's, by role and Russian name like the tests:
