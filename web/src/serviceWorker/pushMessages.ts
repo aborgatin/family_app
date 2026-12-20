@@ -1,5 +1,5 @@
 import { createInstance } from 'i18next';
-import { daysFromToday, localDay, shortDay } from '@/shared/dates';
+import { daysFromToday, localDay, monthName, shortDay } from '@/shared/dates';
 import ru from '@/shared/i18n/locales/ru.json';
 import {
   parsePushPayload,
@@ -54,6 +54,12 @@ function pushMessage(payload: PushPayload, now: Date): PushMessage {
       return { title: payload.title, body: payload.body, url: payload.url };
     case 'dose':
       return { title: t('medical.title'), body: doseBody(payload), url: payload.url };
+    case 'monthReminder':
+      return {
+        title: t('goals.review.open'),
+        body: t('push.monthReminder', { month: monthName(payload.month) }),
+        url: payload.url,
+      };
   }
 }
 

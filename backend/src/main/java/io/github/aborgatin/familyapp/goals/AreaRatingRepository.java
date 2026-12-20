@@ -16,6 +16,9 @@ interface AreaRatingRepository extends Repository<AreaRating, UUID> {
   /** A Life area's live ratings, of every month. */
   List<AreaRating> findByLifeAreaIdAndDeletedFalse(UUID lifeAreaId);
 
+  /** Whether the Member has a live Area rating for the month ({@code YYYY-MM}). */
+  boolean existsByMemberIdAndMonthAndDeletedFalse(UUID memberId, String month);
+
   /** Every Area rating written after this Version, deleted ones included (for the pull). */
   List<AreaRating> findByVersionGreaterThan(long version);
 }

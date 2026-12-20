@@ -5,6 +5,8 @@
 // Notification (spec #128) names the Member and the Child, never the Medicine or the amount.
 // The backend's payload must keep this shape (`PushPayloads`); frontend.md "PWA" documents it.
 
+import { isMonth } from '@/shared/dates';
+
 /** The List kinds and Grammatical genders a payload names, as the backend writes them. */
 const LIST_KINDS = ['SHOPPING', 'TODO', 'WISH'] as const;
 const GRAMMATICAL_GENDERS = ['MASCULINE', 'FEMININE'] as const;
@@ -73,7 +75,24 @@ export interface DosePayload {
   url: string;
 }
 
-export type PushPayload = NotificationPayload | ReminderPayload | AnnouncementPayload | DosePayload;
+/**
+ * The month Reminder (spec #151): on the 1st, the month just ended has no Area rating yet. The
+ * worker writes «Пора оценить ноябрь» from the month.
+ */
+export interface MonthReminderPayload {
+  type: 'monthReminder';
+  /** The month to rate, `YYYY-MM`. */
+  month: string;
+  /** The screen a tap opens: that month's review, `/goals/reviews/YYYY-MM`. */
+  url: string;
+}
+
+export type PushPayload =
+  | NotificationPayload
+  | ReminderPayload
+  | AnnouncementPayload
+  | DosePayload
+  | MonthReminderPayload;
 
 /** The payload in the push data (JSON text), or `undefined` when it isn't one this worker reads. */
 export function parsePushPayload(data: string | undefined): PushPayload | undefined {
@@ -84,7 +103,11 @@ export function parsePushPayload(data: string | undefined): PushPayload | undefi
   } catch {
     return undefined;
   }
-  return isNotification(value) || isReminder(value) || isAnnouncement(value) || isDose(value)
+  return isNotification(value) ||
+    isReminder(value) ||
+    isAnnouncement(value) ||
+    isDose(value) ||
+    isMonthReminder(value)
     ? value
     : undefined;
 }
@@ -128,6 +151,16 @@ function isDose(value: unknown): value is DosePayload {
     [value.actorName, value.childName, value.url].every(isString) &&
     (value.actorGrammaticalGender === null ||
       isOneOf(GRAMMATICAL_GENDERS, value.actorGrammaticalGender))
+  );
+}
+
+function isMonthReminder(value: unknown): value is MonthReminderPayload {
+  return (
+    isFields(value) &&
+    value.type === 'monthReminder' &&
+    isString(value.url) &&
+    isString(value.month) &&
+    isMonth(value.month as string)
   );
 }
 

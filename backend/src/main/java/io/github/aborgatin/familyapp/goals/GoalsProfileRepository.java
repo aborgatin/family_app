@@ -16,6 +16,9 @@ interface GoalsProfileRepository extends Repository<GoalsProfile, UUID> {
   /** The Member's live profile, if they ever turned the switch on. */
   Optional<GoalsProfile> findByMemberIdAndDeletedFalse(UUID memberId);
 
+  /** The live profiles with the Goals switch on. */
+  List<GoalsProfile> findByEnabledTrueAndDeletedFalse();
+
   /** Every profile written after this Version, deleted ones included (for the pull). */
   List<GoalsProfile> findByVersionGreaterThan(long version);
 }

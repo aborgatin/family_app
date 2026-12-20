@@ -230,6 +230,29 @@ const DOSES_THAT_CANT_BE_READ = (
   [`a dose Notification whose ${field} is wrong`, JSON.stringify({ ...DOSE, [field]: 7 })],
 ]);
 
+const MONTH_REMINDER = { type: 'monthReminder', month: '2026-11', url: '/goals/reviews/2026-11' };
+
+describe('the month Reminder', () => {
+  it('asks to rate the month just ended, under «Итоги месяца», and opens its review', () => {
+    expect(readPushMessage(JSON.stringify(MONTH_REMINDER), new Date(2026, 11, 1, 9, 0))).toEqual({
+      title: 'Итоги месяца',
+      body: 'Пора оценить ноябрь',
+      url: '/goals/reviews/2026-11',
+    });
+  });
+});
+
+/** Month Reminders with a field missing or wrong. */
+const MONTH_REMINDERS_THAT_CANT_BE_READ = (['month', 'url'] as const).flatMap(
+  (field): [string, string][] => [
+    [
+      `a month Reminder missing its ${field}`,
+      JSON.stringify({ ...MONTH_REMINDER, [field]: undefined }),
+    ],
+    [`a month Reminder whose ${field} is wrong`, JSON.stringify({ ...MONTH_REMINDER, [field]: 7 })],
+  ],
+);
+
 const ANNOUNCEMENT = { type: 'announcement', title: 'Новое', body: 'Что-то', url: '/' };
 
 /** Announcements with a field missing or of the wrong type. */
@@ -280,6 +303,11 @@ describe('the push data as it arrives', () => {
     ['a Reminder missing its fields', JSON.stringify({ type: 'reminder', itemName: 'Чай' })],
     ...ANNOUNCEMENTS_THAT_CANT_BE_READ,
     ...DOSES_THAT_CANT_BE_READ,
+    ...MONTH_REMINDERS_THAT_CANT_BE_READ,
+    [
+      'a month Reminder whose month is not YYYY-MM',
+      JSON.stringify({ ...MONTH_REMINDER, month: 'ноябрь' }),
+    ],
   ])('that can’t be read (%s) still shows a «Семья» notification opening /', (_, data) => {
     expect(readPushMessage(data, NOW)).toEqual(GENERIC);
   });

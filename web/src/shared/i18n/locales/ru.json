@@ -373,6 +373,7 @@
     "dose": "{{actor}} записал(а) приём лекарства: {{child}}",
     "dose_masculine": "{{actor}} записал приём лекарства: {{child}}",
     "dose_feminine": "{{actor}} записала приём лекарства: {{child}}",
+    "monthReminder": "Пора оценить {{month}}",
     "count": {
       "SHOPPING_one": "{{count}} товар",
       "SHOPPING_few": "{{count}} товара",
