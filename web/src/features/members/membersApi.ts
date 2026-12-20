@@ -13,6 +13,8 @@ export interface ProfileChange {
   grammaticalGender?: GrammaticalGender;
   /** The Notifications switch (Settings «Уведомления», `features/notifications`). */
   notificationsEnabled?: boolean;
+  /** The Developer switch (Settings «Идеи», `features/ideas`). */
+  developer?: boolean;
 }
 
 export function updateProfile(change: ProfileChange): Promise<Member> {

@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { ChildrenCards } from '@/features/children';
 import { GoalsRow } from '@/features/goals';
+import { IdeasRow } from '@/features/ideas';
 import { ListsSection } from '@/features/lists';
 import { MedicalCardRow } from '@/features/medical';
 import { SETTINGS_PATH } from '@/features/settings';
 import { Link, Page, Sections } from '@/shared/ui';
 
-/** Home («Семья»): the Children as tiles, «Медкарта» (the Member's own card), «Цели и сферы» while the Goals switch is on, then the Lists the Member may see. Settings (and logging out) behind the gear. */
+/** Home («Семья»): the Children as tiles, «Медкарта» (the Member's own card), «Цели и сферы» while the Goals switch is on, «Идеи», then the Lists the Member may see. Settings (and logging out) behind the gear. */
 export function HomePage() {
   const { t } = useTranslation();
   return (
@@ -18,6 +19,7 @@ export function HomePage() {
         <ChildrenCards />
         <MedicalCardRow />
         <GoalsRow />
+        <IdeasRow />
         <ListsSection />
       </Sections>
     </Page>

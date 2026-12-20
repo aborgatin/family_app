@@ -42,6 +42,8 @@ export interface RowContentProps {
   busy?: boolean;
   /** The title in the secondary colour: something set aside, e.g. a Done Item. */
   muted?: boolean;
+  /** `Badge`s in a line of their own under the subtitle (an Idea's «Обсуждаем»). */
+  badges?: ReactNode;
 }
 
 type ListRowProps = RowAction &
@@ -69,6 +71,7 @@ export function ListRow({
   value,
   busy = false,
   muted,
+  badges,
   disabled,
   accessory,
   ...action
@@ -83,6 +86,7 @@ export function ListRow({
       value={value}
       busy={busy}
       muted={muted}
+      badges={badges}
       tone={
         action.destructive === true ? 'destructive' : action.accent === true ? 'accent' : 'label'
       }
@@ -165,6 +169,7 @@ export function RowInside({
   value,
   busy = false,
   muted = false,
+  badges,
   tone = 'label',
   chevron = false,
   field = false,
@@ -198,6 +203,7 @@ export function RowInside({
             {subtitle}
           </span>
         )}
+        {badges !== undefined && <span className="mt-1 flex flex-wrap gap-1">{badges}</span>}
       </span>
       {value !== undefined && (
         <span className="shrink-0 truncate text-secondary-label">{value}</span>

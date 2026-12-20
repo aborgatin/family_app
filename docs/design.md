@@ -17,7 +17,7 @@ step with the headings).
 - [Theme](#theme): «Авто», light and dark, the stored choice and the theme script
 - [Rules every component follows](#rules-every-component-follows): touch vs pointer, narrow vs wide, keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps, CommentRow, Composer, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -30,7 +30,7 @@ a new token here, with its light and dark values.
 
 | Token              | Light            | Dark             | Use                                        |
 | ------------------ | ---------------- | ---------------- | ------------------------------------------ |
-| `accent`           | `#0062CC`        | `#0A84FF`        | only things you can act on                 |
+| `accent`           | `#0062CC`        | `#0A84FF`        | things you can act on; how far along something is (`GoalProgressBar`, `StatusSteps`) |
 | `accent-fill`      | `#0062CC`        | `#0071E3`        | background of a filled (primary) button    |
 | `on-accent`        | `#FFFFFF`        | `#FFFFFF`        | text on `accent-fill`                      |
 | `background`       | `#F2F2F7`        | `#000000`        | grouped page background                    |
@@ -45,6 +45,9 @@ a new token here, with its light and dark values.
 | `bar`              | `#F2F2F7` at 80% | `#161617` at 80% | the nav bar once content is under it       |
 | `destructive`      | `#D70015`        | `#FF453A`        | delete, log out, errors                    |
 | `destructive-fill` | `#D70015`        | `#E0262B`        | background of the swipe «Удалить» button   |
+| `attention-fill`   | `#FF9500`        | `#FF9F0A`        | background of an orange `Badge`            |
+| `on-attention`     | `#000000`        | `#000000`        | text on `attention-fill`                   |
+| `attention-tint`   | `#FFF4E5`        | `#2E2618`        | a row waiting on someone (`CommentRow`)    |
 | `overlay`          | black at 35%     | black at 55%     | the dimmed page behind an action sheet     |
 | `swatch-edge`      | black at 12%     | white at 18%     | hairline around a colour dot (`Swatch`)    |
 | `check-shadow`     | black at 50%     | black at 50%     | keeps the white check on a colour readable |
@@ -59,7 +62,7 @@ element sets in `--child-color` (`@theme inline`, so they mix where used); `labe
 checked on the `child-tint` of every Child color in both themes. Three
 deliberate departures from the iOS values: light destructive text is `#D70015` (iOS `#FF3B30` is
 3.5:1 on white), in dark the filled button is `#0071E3` (white on `#0A84FF` is 3.7:1), and the swipe
-«Удалить» in dark is `#E0262B` (white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with the Child colours.
+«Удалить» in dark is `#E0262B` (white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with the Child colours; besides controls it only marks progress (a Goal's bar, the steps reached in `StatusSteps`).
 
 The app icon (`web/public/icon.svg`) is the house in `accent`; maskable and Apple icons are padded
 on white. Manifest `theme_color` / `background_color` are the light `background`.
@@ -151,7 +154,9 @@ spacing `n`).
 All in `web/src/shared/ui`, exported from its `index.ts` (except `OfflineIndicator`,
 `Spinner`, `RowContextMenu` and `LinkedText`, which only other components place; `SuggestionRows`
 is exported for the dose sheet's picker, #130). Text fields
-share their focus sign (`FIELD_FOCUS`), and rows their hairline (`ROW_SEPARATOR`, part of
+share their focus sign (`FIELD_FOCUS`), controls drawn outside `Button` (Composer's chip and
+send button, the close of Toast and OfflineIndicator, `CardGrid`'s cards) the one `Button` has
+(`CONTROL_FOCUS`, beside it), and rows their hairline (`ROW_SEPARATOR`, part of
 `ROW_FRAME`). Feature code uses nothing
 else to draw: no raw `button` / `input` / `select` / `textarea` / `form` / `a`, no `className` or
 `style`, no UI library (CODING_STANDARDS U1, enforced by lint). The auto-save hooks
@@ -178,7 +183,9 @@ layout adds a sidebar next to it here, so screens don't change. Screens never us
 ### Page
 
 Every logged-in screen is one `Page`: `title`, optional `back` (`{to, title}` of the previous
-screen) and `actions` (the nav bar's trailing slot), then the content.
+screen) and `actions` (the nav bar's trailing slot), then the content. Optional `subtitle`: a
+line in `subhead` `secondary-label` under the large title, scrolling away with it (an Idea's
+«Анна · вчера»).
 
 - The nav bar is sticky. At the top it is transparent; once content scrolls under it, it turns
   translucent (`bar` + backdrop blur) with a hairline. The large title (`h1`) scrolls away with the
@@ -208,7 +215,7 @@ navigating.
 
 ### Icon
 
-`<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `back`,
+`<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `add` (+, «Предложить идею» in the Ideas' nav bar), `back`,
 `check` (the chosen colour), `chevron`, `clear` (a circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a `NavMenu`),
 `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`), `offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `private` (a lock: a Private List), `reorder` (≡, a drag handle), `settings`, `shared` (two people: a Shared List), `spinner`; a new icon is added to the
 map in `Icon.tsx`. Decorative (`aria-hidden`) unless given a `label`. Takes the current text
@@ -284,6 +291,8 @@ row's error an `alert` too (a save that failed after the field was left), and a 
 `role="status"` (a result to report, e.g. «Пароль изменён» under «Ваш профиль» after the password
 screen, «Ссылка скопирована» for a few seconds); `action` adds a small
 text `Button` after the line («Повторить»). A `header` also names the section (a region).
+`below` puts something under the cell and above the footer, not on the cell (the `Composer` under
+an Idea's Discussion); with no rows the header is followed by it directly.
 
 **Untitled group**: with no `header`, the group is just the gap above its cell (the Unnamed
 category on a Shopping list); `label` names it for assistive technology only, so it is still a
@@ -369,7 +378,9 @@ an `EmptyState`. No large title: the file gets the room.
 Creates something with an explicit «Готово» (the «Новый ребёнок», «Новое поле» sheets): `title`
 (names the dialog), `onDone`, `onOpenChange` (`false` on «Отмена» or Esc), `busy` (disables
 «Готово» while saving), and the `GroupedSection`s as children. A header «Отмена» · title ·
-«Готово» (semibold), the content on the grouped `background` under it. The sheet is a `form`:
+«Готово» (semibold), the content on the grouped `background` under it. `doneLabel` names the
+confirming button otherwise («Отправить» on «Новая идея»); `doneDisabled` keeps it disabled, and
+Enter doing nothing, until what it needs is filled in («Коротко»). The sheet is a `form`:
 Enter in a text field is «Готово». Narrow windows: slides up from the bottom and fills the
 window but a strip at the top, rounded top corners. Wide windows: a centred dialog at most 540px
 wide. Built on Radix Dialog: focus starts in the first field and goes back to the trigger; Esc
@@ -400,7 +411,9 @@ auto-saves: with `onCommit` (from `useAutoSaveText()`), leaving the field or Ent
 `placeholder` shows an example of what to type in `tertiary-label` while the field is empty
 («Ибупрофен 20 мг/мл», «например, 5 мл»); the label stays the field's name. `inputMode`
 `decimal` asks touch keyboards for digits and a decimal separator (a Goal's numbers); the text
-stays as typed, a decimal comma included.
+stays as typed, a decimal comma included. `labelHidden`: under a group header that already names the field
+(«Коротко» on «Новая идея»), the label names it for assistive technology only and the field takes
+the whole row.
 
 ### TextAreaRow
 
@@ -490,6 +503,8 @@ Enter / Space activate them.
 `wrapSubtitle` shows the whole subtitle, wrapped, instead of cutting it with «…» (a link to copy
 by hand). `wrapTitle` does the same for the title, wrapping between words: an Illness event's
 title, whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link that wasn't copied).
+`badges`: `Badge`s in a line of their own under the subtitle, 4px apart, wrapping (an Idea's
+«Обсуждаем»).
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside
 the row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a
@@ -695,6 +710,53 @@ Context Menu (non-modal, so the action sheet can open from it).
 
 The grey circle with a name's initial, as `leading` of a row about a Member. Decorative. (Not a
 Child avatar: that is `ChildAvatar`.)
+
+### Badge
+
+A small rounded label (6px corners) in `caption` semibold, 6px in from the sides: something
+about a row at a glance, read as part of its text. `tone`: `neutral` (the default, `label` on
+`fill`: an Idea's «Обсуждаем», «Не будем») or `attention` (`on-attention` on the orange
+`attention-fill`: what waits on the Member, «Ждёт ответа»). Never tappable; it doesn't wrap. In a
+`ListRow` it goes in `badges`.
+
+### StatusSteps
+
+Where something stands, as a row of steps (an Idea's status, #194): a row of its own in a
+`GroupedSection`, the steps in equal columns, each a dot over its label (`footnote`), the dots
+joined by 2px lines. The steps before the current one: 12px `accent` dots, `accent` lines; the
+current one: a 16px `accent` dot with a soft `accent` ring, its label semibold `label`; the steps
+after it: 12px rings in `secondary-label` on `cell`, `separator` lines, labels in
+`secondary-label`. `steps` (`{value, label}`), `value`, `label` (names the `group`), `confirm(step)`
+→ `{title, action}` and `onChange`. A tap, click, Enter or Space on another step opens an
+`ActionSheet` with `title` («Перевести в «В работе»?»), its one action (`action`, «Перевести»)
+and «Отменить»; only the action calls `onChange`. The current step is `aria-current="step"` and
+does nothing. `confirm` may add an `alternative` step (`{value, label}`) that isn't shown as a
+step: a red second action in the same sheet, which calls `onChange` with its value (on an Idea's
+«Готово»: «Не будем», #192). Touch: each column at least 44px tall, the whole column the target;
+fine pointer: the same columns, tighter. Same on narrow and wide windows. Focus shows the accent
+outline inside the column.
+
+### CommentRow
+
+One comment as a row of a `GroupedSection` (an Idea's Discussion, #192), an `article`: the
+writer's `Initials` (`name`; the space kept empty while the writer isn't known), then a meta line
+in `subhead` `secondary-label` (`meta`, «Анна · сегодня 10:12», and an optional orange `Badge`,
+`badge`, «Ждёт ответа») and the `text` in `body` `label` under it, its line breaks kept, long words
+broken. `tinted`: the row on `attention-tint`, for a question awaiting an answer. The hairline
+starts at the text. Never tappable. Same on every device.
+
+### Composer
+
+Writes a message (a comment in an Idea's Discussion, #192), off the cell (a `GroupedSection`'s
+`below`): a rounded field (`cell`, 22px corners, `body`, its `label` as placeholder and name,
+«Комментарий») growing with its text up to 160px, then a round 44px send button in `accent-fill`
+with an arrow (`sendLabel` its name, «Отправить»), dimmed and disabled while the text is blank.
+Optional `toggle` (`{label, pressed, onPressedChange}`): a chip above the field, a toggle button
+(`aria-pressed`), `fill` with `label` text when off, `accent-fill` with `on-accent` text when on
+(«Вопрос к автору»); touch: the chip is 32px tall with a 44px target. Enter starts a new line;
+Cmd/Ctrl+Enter sends. The screen clears the text after sending. Same on every device; focus shows
+the accent outline (on the field with a fine pointer only, as every field; on the chip and the send
+button always, as every button).
 
 ### ChildAvatar
 

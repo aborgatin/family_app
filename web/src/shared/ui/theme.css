@@ -39,6 +39,12 @@
   --color-destructive: #d70015;
   /* Background of a filled destructive button (swipe «Удалить»); text on it is on-accent. */
   --color-destructive-fill: #d70015;
+  /* Background of an orange Badge, something waiting on the Member («Ждёт ответа»); text on it is
+     on-attention. */
+  --color-attention-fill: #ff9500;
+  --color-on-attention: #000000;
+  /* A row tinted by something waiting on someone (a question «Ждёт ответа», CommentRow). */
+  --color-attention-tint: #fff4e5;
   /* The dimmed page behind an action sheet or dialog. */
   --color-overlay: rgb(0 0 0 / 0.35);
   /* The hairline around a colour dot (Swatch), so a light colour shows on a cell. */
@@ -144,6 +150,9 @@
     --color-bar: rgb(22 22 23 / 0.8);
     --color-destructive: #ff453a;
     --color-destructive-fill: #e0262b;
+    --color-attention-fill: #ff9f0a;
+    --color-on-attention: #000000;
+    --color-attention-tint: #2e2618;
     --color-overlay: rgb(0 0 0 / 0.55);
     --color-swatch-edge: rgb(255 255 255 / 0.18);
     --color-check-shadow: rgb(0 0 0 / 0.5);

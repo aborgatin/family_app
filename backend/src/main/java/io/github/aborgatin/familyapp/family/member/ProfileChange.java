@@ -6,18 +6,20 @@ import org.springframework.lang.Nullable;
 
 /**
  * A change to a Member's own profile, {@code PATCH /api/members/me}: {@code {displayName?,
- * grammaticalGender?, notificationsEnabled?}}. Only the fields sent are changed; a field sent as
- * {@code null} or blank is {@code required}. A {@code null} component here means "not sent, leave
- * as is".
+ * grammaticalGender?, notificationsEnabled?, developer?}}. Only the fields sent are changed; a
+ * field sent as {@code null} or blank is {@code required}. A {@code null} component here means "not
+ * sent, leave as is".
  */
 public record ProfileChange(
     @Nullable String displayName,
     @Nullable GrammaticalGender grammaticalGender,
-    @Nullable Boolean notificationsEnabled) {
+    @Nullable Boolean notificationsEnabled,
+    @Nullable Boolean developer) {
 
   private static final String DISPLAY_NAME = "displayName";
   private static final String GRAMMATICAL_GENDER = "grammaticalGender";
   private static final String NOTIFICATIONS_ENABLED = "notificationsEnabled";
+  private static final String DEVELOPER = "developer";
 
   /**
    * Validates the request body (a JSON object read as a map, so an absent field can be told apart
@@ -28,6 +30,7 @@ public record ProfileChange(
     String displayName = null;
     GrammaticalGender gender = null;
     Boolean notificationsEnabled = null;
+    Boolean developer = null;
     if (body.containsKey(DISPLAY_NAME) && isText(DISPLAY_NAME, body, errors)) {
       displayName =
           RegistrationRequest.checkDisplayName(
@@ -44,8 +47,11 @@ public record ProfileChange(
       notificationsEnabled =
           errors.requiredBoolean(NOTIFICATIONS_ENABLED, body.get(NOTIFICATIONS_ENABLED));
     }
+    if (body.containsKey(DEVELOPER)) {
+      developer = errors.requiredBoolean(DEVELOPER, body.get(DEVELOPER));
+    }
     errors.throwIfAny();
-    return new ProfileChange(displayName, gender, notificationsEnabled);
+    return new ProfileChange(displayName, gender, notificationsEnabled, developer);
   }
 
   /** A string or null; any other JSON type (number, object, …) is {@code value.invalid}. */

@@ -289,6 +289,118 @@ const DOSES_THAT_CANT_BE_READ = (
   [`a dose Notification whose ${field} is wrong`, JSON.stringify({ ...DOSE, [field]: 7 })],
 ]);
 
+const IDEA = {
+  type: 'idea',
+  event: 'new',
+  actorName: 'Анна',
+  actorGrammaticalGender: 'FEMININE',
+  ideaTitle: 'Список подарков',
+  url: '/ideas/i1',
+};
+
+const BORIS = { actorName: 'Борис', actorGrammaticalGender: 'MASCULINE' };
+
+/** What the worker shows for an Idea push with these fields over {@link IDEA}'s. */
+function showIdea(fields: Record<string, unknown>) {
+  return readPushMessage(JSON.stringify({ ...IDEA, ...fields }), NOW);
+}
+
+describe('an Idea Notification', () => {
+  it('tells of a new Idea by its title, and opens the Idea', () => {
+    expect(showIdea({})).toEqual({
+      title: 'Анна предложила идею',
+      body: 'Список подарков',
+      url: '/ideas/i1',
+    });
+    expect(showIdea(BORIS).title).toBe('Борис предложил идею');
+  });
+
+  it('tells of a comment with its text', () => {
+    const comment = { event: 'comment', text: 'Давай обсудим' };
+
+    expect(showIdea({ ...comment, ...BORIS })).toEqual({
+      title: 'Борис написал в «Список подарков»',
+      body: 'Давай обсудим',
+      url: '/ideas/i1',
+    });
+    expect(showIdea(comment).title).toBe('Анна написала в «Список подарков»');
+  });
+
+  it('tells the author of a question with the question', () => {
+    expect(showIdea({ event: 'question', text: 'Кому подарки?' })).toEqual({
+      title: 'Анна спрашивает про «Список подарков»',
+      body: 'Кому подарки?',
+      url: '/ideas/i1',
+    });
+  });
+
+  it('tells the author of a decline with the reason', () => {
+    const decline = { event: 'decline', text: 'Уже есть в Списках' };
+
+    expect(showIdea({ ...decline, ...BORIS })).toEqual({
+      title: 'Борис отказался от «Список подарков»',
+      body: 'Уже есть в Списках',
+      url: '/ideas/i1',
+    });
+    expect(showIdea(decline).title).toBe('Анна отказалась от «Список подарков»');
+  });
+
+  it('tells the author of a status change by the status’s name, with the title', () => {
+    expect(showIdea({ event: 'status', status: 'in_progress', ...BORIS })).toEqual({
+      title: 'Борис перевёл идею в «В работе»',
+      body: 'Список подарков',
+      url: '/ideas/i1',
+    });
+    expect(showIdea({ event: 'status', status: 'done' }).title).toBe(
+      'Анна перевела идею в «Готово»',
+    );
+  });
+
+  it('uses the neutral verb without a Grammatical gender', () => {
+    const neutral = { actorGrammaticalGender: null };
+
+    expect(showIdea(neutral).title).toBe('Анна предложил(а) идею');
+    expect(showIdea({ ...neutral, event: 'comment', text: 'Да' }).title).toBe(
+      'Анна написал(а) в «Список подарков»',
+    );
+    expect(showIdea({ ...neutral, event: 'decline', text: 'Нет' }).title).toBe(
+      'Анна отказался(-ась) от «Список подарков»',
+    );
+    expect(showIdea({ ...neutral, event: 'status', status: 'discussing' }).title).toBe(
+      'Анна перевёл(а) идею в «Обсуждаем»',
+    );
+  });
+
+  it('names the Assistant a change came through', () => {
+    expect(showIdea({ event: 'comment', text: 'Да', via: 'Claude' }).title).toBe(
+      'Анна через Claude написала в «Список подарков»',
+    );
+  });
+});
+
+/** Idea Notifications with a field missing or wrong. */
+const IDEAS_THAT_CANT_BE_READ: [string, string][] = [
+  ...(['event', 'actorName', 'actorGrammaticalGender', 'ideaTitle', 'url'] as const).flatMap(
+    (field): [string, string][] => [
+      [
+        `an Idea Notification missing its ${field}`,
+        JSON.stringify({ ...IDEA, [field]: undefined }),
+      ],
+      [`an Idea Notification whose ${field} is wrong`, JSON.stringify({ ...IDEA, [field]: 7 })],
+    ],
+  ),
+  ['an Idea Notification of an unknown event', JSON.stringify({ ...IDEA, event: 'liked' })],
+  ['an Idea comment without its text', JSON.stringify({ ...IDEA, event: 'comment' })],
+  ['an Idea question without its text', JSON.stringify({ ...IDEA, event: 'question' })],
+  ['an Idea decline without its reason', JSON.stringify({ ...IDEA, event: 'decline' })],
+  ['an Idea status change without its status', JSON.stringify({ ...IDEA, event: 'status' })],
+  [
+    'an Idea status change to an unknown status',
+    JSON.stringify({ ...IDEA, event: 'status', status: 'paused' }),
+  ],
+  ['an Idea Notification whose Assistant is not text', JSON.stringify({ ...IDEA, via: 7 })],
+];
+
 const MONTH_REMINDER = { type: 'monthReminder', month: '2026-11', url: '/goals/reviews/2026-11' };
 
 describe('the month Reminder', () => {
@@ -379,6 +491,7 @@ describe('the push data as it arrives', () => {
     ...DOSES_THAT_CANT_BE_READ,
     ['a dose Notification whose Assistant is not text', JSON.stringify({ ...DOSE, via: 7 })],
     ...MONTH_REMINDERS_THAT_CANT_BE_READ,
+    ...IDEAS_THAT_CANT_BE_READ,
     [
       'a month Reminder whose month is not YYYY-MM',
       JSON.stringify({ ...MONTH_REMINDER, month: 'ноябрь' }),
