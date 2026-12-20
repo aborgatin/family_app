@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.aborgatin.familyapp.Browser;
+import io.github.aborgatin.familyapp.EventStream;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
+import io.github.aborgatin.familyapp.HttpDevice;
 import io.github.aborgatin.familyapp.MedicalOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.PushDevices;
@@ -31,6 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -52,12 +55,14 @@ class McpNotificationsTest {
   @Autowired TestClock clock;
   @Autowired FakePushGateway gateway;
   @Autowired SchedulerStep step;
+  @Autowired ConfigurableApplicationContext app;
   @LocalServerPort int port;
 
   Browser anna;
   Browser boris;
   McpClients clients;
   McpSyncClient claude;
+  EventStream events;
 
   @BeforeEach
   void annaAndBoris() throws Exception {
@@ -75,6 +80,9 @@ class McpNotificationsTest {
   @AfterEach
   void closeClient() {
     clients.close();
+    if (events != null) {
+      events.close();
+    }
   }
 
   @Test
@@ -136,6 +144,40 @@ class McpNotificationsTest {
     call(claude, "log_dose", dose(Map.of("illnessId", cold.toString(), "at", aDayAndAnHourAgo)));
 
     assertThat(sentBefore()).isEmpty();
+  }
+
+  @Test
+  void aDryRunFiresNoLiveUpdateAndRecordsNoBatchNotificationOrLogRow() throws Exception {
+    UUID cold = mashaWithAColdAndIbuprofen();
+    HttpDevice annasPhone = new HttpDevice().at(app);
+    annasPhone.send("GET", "/api/auth/session", null);
+    annasPhone.send(
+        "POST", "/api/auth/login", "{\"email\":\"anna@example.com\",\"password\":\"secret123\"}");
+    events = EventStream.open(annasPhone, "/api/sync/events");
+    events.nextChanged();
+    claude = clients.writingMedicalOf(boris);
+
+    call(claude, "log_dose", dose(Map.of("illnessId", cold.toString(), "dryRun", true)));
+    call(claude, "log_dose", dose(Map.of("dryRun", true)));
+    call(
+        claude,
+        "log_dose",
+        dose(Map.of("illnessId", cold.toString(), "importId", "otitis-2025", "dryRun", true)));
+    call(
+        claude,
+        "create_condition",
+        Map.of("person", masha.toString(), "name", "Зрение", "dryRun", true));
+
+    for (String table :
+        List.of(
+            "pending_batch", "pending_batch_item", "assistant_action", "assistant_import_record")) {
+      assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class))
+          .as(table)
+          .isZero();
+    }
+    assertThat(sentBefore()).isEmpty();
+    long markerDose = SyncRequests.version(SyncRequests.pull(anna, 0).andExpect(status().isOk()));
+    assertThat(events.nextChanged()).isEqualTo("{\"version\":%d}".formatted(markerDose));
   }
 
   private final UUID masha = UUID.randomUUID();
