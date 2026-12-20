@@ -151,6 +151,25 @@ describe('«Перенести в <год>»', () => {
     expect(await screen.findByRole('heading', { name: 'Вес 80' })).toBeInTheDocument();
   });
 
+  it('copies the Goal once when tapped twice quickly', async () => {
+    syncServer.seed('goal', [weight]);
+    syncServer.seed('list', [weightSteps]);
+    syncServer.seed('item', [itemRow(1, weightSteps.id, 'Меньше сладкого', { creatorId: anna.id })]);
+    const user = userEvent.setup();
+    const app = renderApp(`/goals/${weight.id}`);
+
+    await user.dblClick(await screen.findByRole('button', { name: 'Перенести в 2027' }));
+
+    await waitFor(() => {
+      expect(app.location()).not.toBe(`/goals/${weight.id}`);
+    });
+    await waitFor(() => {
+      expect(syncServer.operations('item').length).toBeGreaterThanOrEqual(1);
+    });
+    expect(syncServer.operations('goal')).toHaveLength(1);
+    expect(syncServer.operations('list')).toHaveLength(1);
+  });
+
   it('copies a Goal without progress as it is, with no numbers', async () => {
     const reading = goalRow(2, 'Читать', 2025, { status: 'DROPPED' });
     syncServer.seed('goal', [reading]);

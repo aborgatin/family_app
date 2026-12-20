@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { GoalListSection } from '@/features/lists';
@@ -61,6 +61,10 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const areas = useLifeAreas().load;
   const countsOf = useGoalCounts();
   const carryOver = useCarryOver();
+  // Set on the first tap of «Перенести», so a second one before the new Goal's page opens copies
+  // nothing more (the ref at once, the state for the row's look).
+  const carrying = useRef(false);
+  const [carryingOver, setCarryingOver] = useState(false);
   const navigate = useNavigate();
   const back = { to: GOALS_PATH, title: t('goals.title') };
 
@@ -90,10 +94,18 @@ export function GoalPage({ homePath }: GoalPageProps) {
             <ListRow
               accent
               title={t('goals.goal.carryOver', { year: goal.year + 1 })}
+              busy={carryingOver}
+              disabled={carryingOver}
               onClick={() => {
-                void carryOver(goal).then((id) => {
-                  void navigate(goalPath(id));
-                });
+                if (carrying.current) return;
+                carrying.current = true;
+                setCarryingOver(true);
+                void carryOver(goal)
+                  .then((id) => navigate(goalPath(id)))
+                  .finally(() => {
+                    carrying.current = false;
+                    setCarryingOver(false);
+                  });
               }}
             />
           )}
