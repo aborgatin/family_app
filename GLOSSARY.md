@@ -161,6 +161,10 @@ _Avoid_: Field type, data type, format
 The medical record of one Member or one Child, holding their Illnesses, Conditions and Documents. A Member's card is always seen only by that Member; a Child's card is seen by both Members.
 _Avoid_: Health record, medical profile, health card
 
+**Medical record** — «Запись медкарты»:
+Any one thing on a Medical card: an Illness, a Condition, an Illness event or a Document.
+_Avoid_: Entry, item
+
 **Document** — «Документ»:
 One file on a Medical card (a doctor's report, a test result), as a PDF or a photo, with a title and the date it is from; added to the card directly or to an Illness event.
 _Avoid_: Attachment, file, scan, record
@@ -268,7 +272,7 @@ One change an Assistant made as a Member, recorded with which Assistant made it,
 _Avoid_: Log entry, audit record, activity
 
 **Assistant import** — «Импорт»:
-The records an Assistant added to Medical cards in one go for a Member (an Illness's history, a folder of Documents). Only that Assistant can undo it, whole, within 7 days; records changed since stay. It sends no Notifications.
+The Medical records an Assistant added to Medical cards in one go for a Member (an Illness's history, a folder of Documents). Only that Assistant can undo it, whole, within 7 days; Medical records changed since stay. It sends no Notifications.
 _Avoid_: Batch (that is a Notification's), bulk upload, migration
 
 ## Settings

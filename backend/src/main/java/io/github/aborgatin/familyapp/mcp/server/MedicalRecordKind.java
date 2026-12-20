@@ -6,10 +6,10 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * What a Medical write tool creates: an Illness or a Condition, an event of one of the event kinds,
- * or a Document. {@link #code} is how the tools' answers, the import's records and the log's counts
- * name it ({@code medicine_dose}); {@link #name} is the {@code kind} the sync takes ({@code
- * MEDICINE_DOSE}).
+ * The kind of Medical record a Medical write tool creates: an Illness or a Condition, an Illness
+ * event of one of the event kinds, or a Document. {@link #code} is how the tools' answers, the
+ * import's records and the log's counts name it ({@code medicine_dose}); {@link #name} is the
+ * {@code kind} the sync takes ({@code MEDICINE_DOSE}).
  */
 enum MedicalRecordKind {
   ILLNESS,
