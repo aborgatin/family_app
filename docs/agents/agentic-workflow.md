@@ -25,7 +25,8 @@ Everything the workflow needs is in the repo, except accounts and tools:
 
 ## 1. Grill: `/grill-with-docs` (user-only)
 
-Paste a brief: what and why, what is already decided, what is still open. The agent reads
+Paste a brief, or give the issue it was filed as (a brief written in a claude.ai chat is filed as
+an issue titled `Brief: …`): what and why, what is already decided, what is still open. The agent reads
 `GLOSSARY.md`, `docs/PLAN.md`, `docs/adr/`, `CODING_STANDARDS.md` and the relevant
 `docs/architecture/` file, plus any mock-up linked in the brief, then asks questions in rounds,
 each with a recommended answer ("yes" accepts it).
@@ -47,6 +48,11 @@ labelled `needs-triage`. Format (see spec #5 and #35): Problem Statement, Soluti
 Implementation Decisions, UI and Copy, Announcement, Testing Decisions, Out of Scope, Ticket
 sketch. Every decision from
 the grill must appear in it.
+
+When the grill started from a brief issue, the spec names it in its first line ("Grilled from the
+brief #N"), and `/to-spec` then closes the brief: a comment "→ Spec #M (#<spec issue>)", then
+`gh issue close <brief> --reason completed`. The brief has done its job once the spec exists; the
+spec, not the brief, is what tickets and merges close later.
 
 ## 3. Decision docs PR
 
