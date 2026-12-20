@@ -5,7 +5,8 @@ import { postPage } from '@/shared/browser';
 import { useLoad } from '@/shared/load';
 import { Button, CenteredPage, EmptyState, GroupedSection } from '@/shared/ui';
 import { useSession } from '@/features/auth';
-import { type Assistant, type ConsentClient, fetchConsentClient } from './assistantsApi';
+import { ASSISTANT_TEXTS } from './assistantNames';
+import { type ConsentClient, fetchConsentClient } from './assistantsApi';
 
 export const CONSENT_PATH = '/oauth/consent';
 
@@ -28,16 +29,6 @@ function consentRequest(search: URLSearchParams): ConsentRequest | undefined {
   const scopes = (search.get('scope') ?? '').split(' ').filter((scope) => scope !== '');
   return { clientId, state, scopes };
 }
-
-/**
- * Each Assistant's names on the screen: its own, its program on the Member's computer (a loopback
- * client), and the site a web client's request comes from.
- */
-const ASSISTANT_TEXTS = {
-  CLAUDE: { name: 'assistants.claude', program: 'assistants.claudeCode', origin: 'claude.ai' },
-  CHATGPT: { name: 'assistants.chatGpt', program: 'assistants.codex', origin: 'chatgpt.com' },
-  INSPECTOR: { name: 'assistants.inspector', program: 'assistants.inspector', origin: 'claude.ai' },
-} as const satisfies Record<Assistant, { name: string; program: string; origin: string }>;
 
 /**
  * The consent screen of an Assistant connection (`/oauth/consent`, spec #167 "UI and Copy"): the

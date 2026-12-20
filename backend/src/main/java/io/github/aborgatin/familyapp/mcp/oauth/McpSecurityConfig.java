@@ -39,7 +39,9 @@ import org.springframework.security.web.access.AccessDeniedHandler;
  * <p>A token is checked against the authorizations table on every request, so a disconnect or a
  * Password reset takes effect at once. It must be active, issued for this resource (its audience),
  * and its Member still there. Its principal is named by the Member id, as a session's is, so {@code
- * family.Members.current()} works unchanged; its authorities are {@code SCOPE_<scope>}.
+ * family.Members.current()} works unchanged; its authorities are {@code SCOPE_<scope>}. Each
+ * accepted token records the call on its authorization, for Settings «Ассистенты» ({@link
+ * Connections}).
  */
 @ConditionalOnWebApplication
 @Configuration(proxyBeanMethods = false)
@@ -51,7 +53,8 @@ class McpSecurityConfig {
       HttpSecurity http,
       AssistantsIssuer issuer,
       OAuth2AuthorizationService authorizations,
-      Members members)
+      Members members,
+      Connections connections)
       throws Exception {
     AuthenticationEntryPoint unauthorized =
         (request, response, exception) -> {
@@ -85,7 +88,8 @@ class McpSecurityConfig {
                     .accessDeniedHandler(withoutFamily)
                     .opaqueToken(
                         opaque ->
-                            opaque.introspector(introspector(issuer, authorizations, members))))
+                            opaque.introspector(
+                                introspector(issuer, authorizations, members, connections))))
         .exceptionHandling(
             exceptions ->
                 exceptions
@@ -102,7 +106,10 @@ class McpSecurityConfig {
   }
 
   private static OpaqueTokenIntrospector introspector(
-      AssistantsIssuer issuer, OAuth2AuthorizationService authorizations, Members members) {
+      AssistantsIssuer issuer,
+      OAuth2AuthorizationService authorizations,
+      Members members,
+      Connections connections) {
     return token -> {
       OAuth2Authorization authorization =
           authorizations.findByToken(token, OAuth2TokenType.ACCESS_TOKEN);
@@ -120,6 +127,7 @@ class McpSecurityConfig {
       if (members.byId(UUID.fromString(memberId)).isEmpty()) {
         throw new BadOpaqueTokenException("the Member is gone");
       }
+      connections.called(authorization.getId());
       claims.put(OAuth2TokenIntrospectionClaimNames.ACTIVE, true);
       claims.put(
           OAuth2TokenIntrospectionClaimNames.CLIENT_ID, authorization.getRegisteredClientId());
