@@ -1133,15 +1133,15 @@ Assistant actions log. It has no public API; nothing depends on it.
         unchecked restores it. A day already checked in writes and logs nothing and answers
         `alreadyCheckedIn: true`; a day after tomorrow is the table's `check_in.day_out_of_range`.
         Answers `checkIn {id, day}` and the Habit with `thisPeriod` and `streak`.
-      - `rate_month(month, ratings[{lifeAreaId, value}])`: only the month just ended or the
-        current one by the installation's day, stricter than the table's day of leeway
-        (`area_rating.month_out_of_range`); one `area_rating` upsert per Life area named, with
+      - `rate_month(month, ratings[{lifeAreaId, value}])`: the month is the table's rule
+        (`ReviewableMonth`: the month just ended or the current one, with a day's leeway,
+        else `area_rating.month_out_of_range`), not a stricter one in the tool; one `area_rating` upsert per Life area named, with
         the name-based id; a Life area not the Member's is `goals.not_found`, a value outside 1–10
         the table's `area_rating.value_out_of_range`. Answers the month as `get_month_review`.
       - `set_goal_value(goalId, current)`: an upsert of the Goal's `current` alone; a Goal whose
         Progress kind isn't Number is `goal.not_number` (409, `params.goalId`, an MCP-only code
         with its message in `ToolErrors`). Answers the Goal as `get_goals_overview` does.
-      - `save_review_answers(month, worked?, didnt?, focus?)`: the same months; an upsert of
+      - `save_review_answers(month, worked?, didnt?, focus?)`: the same months, by the table; an upsert of
         `monthly_review` with the name-based id of the Member and month and only the answers the
         call carries (`null` clears). Answers the month as `get_month_review`.
       - `ToolErrors` has messages for `check_in.day_out_of_range` and

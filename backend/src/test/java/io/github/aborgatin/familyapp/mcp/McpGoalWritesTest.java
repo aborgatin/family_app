@@ -235,6 +235,28 @@ class McpGoalWritesTest {
   }
 
   @Test
+  void rateMonthAndSaveReviewAnswersTakeTheAppsMonthsWithItsDayOfLeeway() throws Exception {
+    annasJogging();
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert("life_area", SPORT, "{\"name\":\"Спорт\",\"position\":0.5}"));
+    McpSyncClient claude = assistantOf(anna);
+    clock.setToday(LocalDate.of(2026, 12, 1)); // A Member a day behind still writes October.
+
+    call(
+        claude,
+        "rate_month",
+        Map.of(
+            "month",
+            "2026-10",
+            "ratings",
+            List.of(Map.of("lifeAreaId", SPORT.toString(), "value", 7))));
+    call(claude, "save_review_answers", Map.of("month", "2026-10", "worked", "Бег"));
+
+    assertThat(SyncRequests.changes(anna, "area_rating")).hasSize(1);
+    assertThat(SyncRequests.changes(anna, "monthly_review")).hasSize(1);
+  }
+
+  @Test
   void setGoalValueSetsANumberGoalsCurrentValueOnly() throws Exception {
     switchGoals(anna, true);
     UUID weight = UUID.randomUUID();

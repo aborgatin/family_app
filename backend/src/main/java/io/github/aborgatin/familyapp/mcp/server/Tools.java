@@ -204,8 +204,8 @@ class Tools {
                     + " category, ignoring case; an unknown one puts the item into «Без"
                     + " категории» and is reported in unknownCategories. dueDate (YYYY-MM-DD),"
                     + " dueTime (HH:mm) and assigneeId (a Member's id, shared lists only) are for"
-                    + " todo lists. The Member's own Goal lists (a Goal's steps; listId from"
-                    + " get_upcoming or the Goal's openSteps) are todo lists too, while «Цели и"
+                    + " todo lists. The Member's own Goal lists (a Goal's steps; each Goal's"
+                    + " listId in get_goals_overview) are todo lists too, while «Цели и"
                     + " сферы» is on (goals.disabled otherwise); their items never repeat.",
                 schema(
                     Map.of(

@@ -39,7 +39,9 @@ class GoalWrites {
   /** {@code set_goal_value} of a Goal whose Progress kind is not Number. */
   static final String GOAL_NOT_NUMBER = "goal.not_number";
 
-  /** A month other than the current one or the one just ended: the app's own code. */
+  /**
+   * A month the app doesn't take for a rating or a review: the {@code area_rating} table's code.
+   */
   static final String MONTH_OUT_OF_RANGE = "area_rating.month_out_of_range";
 
   /** A Check-in of a day the app doesn't take: the {@code check_in} table's own code. */
@@ -121,13 +123,13 @@ class GoalWrites {
   }
 
   /**
-   * {@code rate_month(month, ratings[{lifeAreaId, value}])}: only the Life areas the Member named,
-   * of the month just ended or the current one; a value outside 1–10 is the app's {@code
-   * area_rating.value_out_of_range}.
+   * {@code rate_month(month, ratings[{lifeAreaId, value}])}: only the Life areas the Member named.
+   * The month and the value are the app's rules ({@code area_rating.month_out_of_range}, {@code
+   * area_rating.value_out_of_range}): the month just ended or the current one, with a day's leeway.
    */
   @Transactional
   Map<String, Object> rateMonth(ToolArguments arguments) {
-    YearMonth month = reviewable(arguments.requiredMonth("month"));
+    YearMonth month = arguments.requiredMonth("month");
     List<ToolArguments> ratings = arguments.objects("ratings", 50);
     UUID memberId = members.current().id();
     lock.lock();
@@ -189,11 +191,11 @@ class GoalWrites {
 
   /**
    * {@code save_review_answers(month, worked?, didnt?, focus?)}: only the answers the call carries
-   * change, {@code null} clears one; the month just ended or the current one.
+   * change, {@code null} clears one; the month is the app's rule, as for {@code rate_month}.
    */
   @Transactional
   Map<String, Object> saveReviewAnswers(ToolArguments arguments) {
-    YearMonth month = reviewable(arguments.requiredMonth("month"));
+    YearMonth month = arguments.requiredMonth("month");
     UUID memberId = members.current().id();
     if (!goalsSwitch.isOn(memberId)) {
       throw new ApiException(HttpStatus.CONFLICT, GoalsOverview.DISABLED, Map.of());
@@ -216,15 +218,6 @@ class GoalWrites {
         Target.month(month),
         urls.review(month));
     return reads.review(memberId, month);
-  }
-
-  /** The month just ended or the current one, by the installation's day; else the app's code. */
-  private YearMonth reviewable(YearMonth month) {
-    YearMonth current = YearMonth.from(today());
-    if (!month.equals(current) && !month.equals(current.minusMonths(1))) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, MONTH_OUT_OF_RANGE, Map.of());
-    }
-    return month;
   }
 
   private LocalDate today() {
