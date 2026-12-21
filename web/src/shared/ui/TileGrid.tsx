@@ -45,10 +45,10 @@ export function TileGrid({ header, children }: TileGridProps) {
 
 /**
  * Fixed 76px columns (the 52px square and a one-line «Медкарта» under it), as many to a row as fit,
- * from the left, 12px apart on a row and 6px between rows: four to a row at a 390px phone, all six
+ * from the left, 12px apart on a row and between rows: four to a row at a 390px phone, all six
  * on a desktop.
  */
-const GRID = 'grid grid-cols-[repeat(auto-fill,76px)] gap-x-3 gap-y-1.5 rounded-xl bg-cell p-2';
+const GRID = 'grid grid-cols-[repeat(auto-fill,76px)] gap-3 rounded-xl bg-cell p-2';
 
 interface TileBase {
   /** Already translated short name under the square («Медкарта»). */

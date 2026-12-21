@@ -929,7 +929,7 @@ A grouped cell of tiles, iOS home-screen style: one per module in «Раздел
 `TileGrid` takes a `header` (as a `GroupedSection`'s; it names the section, a region, and its
 `list`) and `Tile`s as children, on one `cell` with rounded corners. **Each tile is a fixed 76px
 column** (the 52px square, and «Медкарта», the longest label, in one line under it), and as many go
-in a row as fit, from the left (an auto-fill grid of fixed columns), **12px apart on a row and 6px
+in a row as fit, from the left (an auto-fill grid of fixed columns), **12px apart on a row and 12px
 between rows** (from one row's labels to the next row's squares); the list's 8px padding all round.
 Four to a row at a 390px phone, all six in one row on a desktop. A tile is only its square and its
 label: no caption line under it, live or upcoming.
