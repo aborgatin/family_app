@@ -26,7 +26,7 @@ import {
   VISIBILITY_CHOICES,
 } from './listTypes';
 import type { GoalHome } from './useGoalLists';
-import { useListHome } from './useListHome';
+import { useListBack, useListOrigin } from './useListHome';
 import { useLists } from './useLists';
 import { useMute } from './useMute';
 
@@ -43,8 +43,8 @@ interface ListSettingsPageProps {
  * (the server enforces all three), «Без уведомлений» on a Shared list (Child lists included; Mute,
  * the Member's own, through `useMute`), a Shopping list's «Категории» with «Переносить купленное
  * вниз» (Keep bought in place), and «Удалить список», only for the Owner (the server enforces
- * it), which asks first and then goes back to Home, or to the Child page for a Child list
- * (`useListHome`). A List that disappears while open says so. A Goal list has no settings
+ * it), which asks first and then goes where the List's back goes: Home, «Списки» or the Child
+ * page (`useListBack`). A List that disappears while open says so. A Goal list has no settings
  * (always Private, deleted with its Goal; the server refuses a Visibility change), so the screen,
  * reachable only by its address, goes to its Goal page. Data only through `useLists()`.
  */
@@ -54,6 +54,7 @@ export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProp
   const { load, save, remove } = useLists();
   const list = useRouteList(load);
   const goalHome = useGoalHome(list?.goalId ?? undefined);
+  const origin = useListOrigin();
 
   if (list === undefined) {
     return <ListMissing load={load} homePath={homePath} />;
@@ -64,7 +65,10 @@ export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProp
   // Until the pull after creating it, a List has no Owner yet: only its creator has it.
   const owned = list.ownerId === undefined || list.ownerId === session.member?.id;
   return (
-    <Page title={t('lists.settings')} back={{ to: listPath(list.id), title: list.name }}>
+    <Page
+      title={t('lists.settings')}
+      back={{ to: listPath(list.id), title: list.name, state: origin }}
+    >
       <Sections>
         <ListDetailsSection key={list.id} list={list} owned={owned} save={save} />
         {list.visibility === 'SHARED' && <MuteSection key={`mute-${list.id}`} list={list} />}
@@ -174,6 +178,7 @@ function CategoriesSection({
 }) {
   const { t } = useTranslation();
   const { id } = list;
+  const origin = useListOrigin();
   // The switch «Переносить купленное вниз» is on when the List does not keep bought in place:
   // `saved` and `save` both negate `keepBoughtInPlace`.
   const keepBoughtSwitch = useAutoSaveChoice<boolean>({
@@ -194,7 +199,7 @@ function CategoriesSection({
         { text: t('lists.keepBoughtInPlace.about') },
       ]}
     >
-      <ListRow title={t('lists.categories')} to={listCategoriesPath(id)} />
+      <ListRow title={t('lists.categories')} to={listCategoriesPath(id)} state={origin} />
       <SwitchRow label={t('lists.keepBoughtInPlace.switch')} {...keepBoughtSwitch.control} />
     </GroupedSection>
   );
@@ -207,13 +212,13 @@ interface DeleteListSectionProps {
 }
 
 /**
- * «Удалить список»: asks «Удалить „…“ со всем содержимым?», deletes, and goes back to Home (to
- * the Child page for a Child list).
+ * «Удалить список»: asks «Удалить „…“ со всем содержимым?», deletes, and goes where the List's
+ * back goes (`useListBack`): Home or «Списки», the Child page for a Child list.
  */
 function DeleteListSection({ list, remove, homePath }: DeleteListSectionProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const home = useListHome(list, homePath);
+  const back = useListBack(list, homePath);
   return (
     <GroupedSection>
       <ConfirmRow
@@ -224,7 +229,7 @@ function DeleteListSection({ list, remove, homePath }: DeleteListSectionProps) {
         }}
         onConfirm={() => {
           // Leave first: the List is gone from the local store as soon as it is deleted.
-          void navigate(home.to, { replace: true });
+          void navigate(back.to, { replace: true });
           void remove(list.id);
         }}
       />

@@ -37,6 +37,14 @@ async function listRows() {
   );
 }
 
+/** Opens «Супермаркет» from Home, then its «Настройки списка». */
+async function openSettingsFromHome(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    await within(await homeSection('Покупки')).findByRole('link', { name: /Супермаркет/ }),
+  );
+  await user.click(await screen.findByRole('link', { name: 'Настройки списка' }));
+}
+
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
@@ -400,7 +408,8 @@ describe('The «Настройки списка» screen', () => {
     syncServer.rejectWhen((op) => op.op === 'delete' && { code: 'list.owner_only' });
     const user = userEvent.setup();
 
-    renderApp(settingsPath);
+    renderApp('/');
+    await openSettingsFromHome(user);
     await user.click(await screen.findByRole('button', { name: 'Удалить список' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
 
@@ -412,11 +421,12 @@ describe('The «Настройки списка» screen', () => {
     });
   });
 
-  it('deletes the List after the action sheet and goes back to Home', async () => {
+  it('deletes the List after the action sheet and goes back to Home, where it was opened', async () => {
     syncServer.seed('list', [groceries, listRow(2, 'Аптека', 'SHOPPING')]);
     const user = userEvent.setup();
 
-    const app = renderApp(settingsPath);
+    const app = renderApp('/');
+    await openSettingsFromHome(user);
     await user.click(await screen.findByRole('button', { name: 'Удалить список' }));
     const sheet = screen.getByRole('dialog', {
       name: 'Удалить „Супермаркет“ со всем содержимым?',

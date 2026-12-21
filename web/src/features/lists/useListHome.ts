@@ -6,11 +6,10 @@ import { LISTS_PATH } from './listPaths';
 import type { List } from './listTypes';
 
 /**
- * Where a List lives, which is where the app goes once the List is deleted: the Child page for a
- * Child list (titled with the Child's name), Home for every other List (and while the List isn't
- * there).
+ * Where a List lives: the Child page for a Child list (titled with the Child's name), Home for
+ * every other List (and while the List isn't there).
  */
-export function useListHome(list: List | undefined, homePath: string): PageBack {
+function useListHome(list: List | undefined, homePath: string): PageBack {
   const { t } = useTranslation();
   const childId = list?.childId ?? undefined;
   const { child } = useChild(childId);
@@ -27,15 +26,26 @@ export function useListHome(list: List | undefined, homePath: string): PageBack 
 export const OPENED_FROM_HOME = { listOpenedFrom: 'home' } as const;
 
 /**
- * Where the List screen goes back to: a Child list's Child page; Home for a List opened from Home
- * (`OPENED_FROM_HOME`); «Списки» for one opened there or directly (a push message, a typed URL,
- * back from its own settings).
+ * Where the List screen on show, or one of its inner screens (an Item, «Выполненные ранее», List
+ * settings, «Категории»), was opened from: `OPENED_FROM_HOME`, or `undefined` for «Списки» or
+ * directly. Every link between the List's screens passes it on as its `state`, so the List keeps
+ * going back where it was opened from.
+ */
+export function useListOrigin(): typeof OPENED_FROM_HOME | undefined {
+  const state: unknown = useLocation().state;
+  return openedFromHome(state) ? OPENED_FROM_HOME : undefined;
+}
+
+/**
+ * Where the List screen goes back to, and where the app goes once the List is deleted: a Child
+ * list's Child page; Home for a List opened from Home (`useListOrigin`); «Списки» for one opened
+ * there or directly (a push message, a typed URL).
  */
 export function useListBack(list: List | undefined, homePath: string): PageBack {
   const { t } = useTranslation();
-  const state: unknown = useLocation().state;
+  const origin = useListOrigin();
   const home = useListHome(list, homePath);
-  if ((list?.childId ?? undefined) !== undefined || openedFromHome(state)) {
+  if ((list?.childId ?? undefined) !== undefined || origin !== undefined) {
     return home;
   }
   return { to: LISTS_PATH, title: t('lists.title') };

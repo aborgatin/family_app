@@ -32,6 +32,8 @@ interface EditableRowProps extends Omit<RowContentProps, 'title'> {
    * edit mode, and not with `input`.
    */
   textTo?: string;
+  /** Goes into the history entry `textTo` and `details` open (where that screen was opened from). */
+  linkState?: unknown;
   /**
    * The action sheet that asks before deleting: the question, and an optional explanation. Without
    * it (and `onDelete`) the row can't be deleted: no ⊖, swipe or right-click menu (e.g. the
@@ -134,6 +136,7 @@ export function EditableRow({
   title,
   to,
   textTo,
+  linkState,
   confirm,
   onDelete,
   sortable,
@@ -171,7 +174,7 @@ export function EditableRow({
       <RowInside
         {...content}
         title={
-          <RouterLink to={textTo} className={TEXT_LINK}>
+          <RouterLink to={textTo} state={linkState} className={TEXT_LINK}>
             {title}
           </RouterLink>
         }
@@ -214,6 +217,7 @@ export function EditableRow({
                       <span className="mt-1.5 ml-auto flex shrink-0">
                         <RouterLink
                           to={details.to}
+                          state={linkState}
                           // The fields keep the focus (Safari gives a clicked link none), so the row
                           // is still being edited, and the link still there, when the click arrives.
                           onMouseDown={(event) => {

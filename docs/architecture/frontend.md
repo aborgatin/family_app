@@ -85,9 +85,9 @@ web/src/
     home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
     lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
                         ListsPage (the tab «Списки», LISTS_PATH) and listsKindChoice (its kind on
-                        the device), ListSettingsPage, useListHome (where a List lives: Home, or
-                        the Child page) and useListBack (the List screen's back: Home, «Списки» or
-                        the Child page),
+                        the device), ListSettingsPage, useListHome.ts: useListBack (the List screen's back, and
+                        where deleting it goes: Home, «Списки» or the Child page) and
+                        useListOrigin (where the List was opened from, passed on by its screens),
                         GoalListSection and useGoalLists (Goal lists: goalListWrite,
                         useGoalSteps, the GoalHome type the app fills from goals),
                         CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
@@ -227,10 +227,12 @@ in a group with no header, then the Member's Private ones under «Только �
 none), each by name; «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in
 the nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a
 Home List row puts `OPENED_FROM_HOME` in the history state, and the List screen then goes back to
-«Семья»; without it (opened from «Списки», a push message, a typed URL, back from its settings) it
-goes back to «Списки». A Child list keeps going back to its Child page, a Goal list's screen is its
-Goal page, and List settings goes back to its List. Deleting a List still goes to Home
-(`useListHome`).
+«Семья»; without it (opened from «Списки», a push message, a typed URL) it goes back to «Списки».
+Every link between a List's screens (its settings and «Категории», an Item, «Выполненные ранее»,
+and their back buttons) passes the origin on (`useListOrigin`), so the List still goes back to
+«Семья» after an inner screen. A Child list keeps going back to its Child page, a Goal list's screen
+is its Goal page, and List settings goes back to its List. Deleting a List goes where its back goes
+(`useListBack`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -425,7 +427,8 @@ code that touches IndexedDB or the sync API:
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
     cleared by the Member's next change, `dismiss()` or a logout. Its one user is
-    `app/SaveRejectedToast`, placed next to `AppShell` in `routes.tsx`, which shows it in a `Toast`
+    `app/SaveRejectedToast`, placed inside `AppShell` in `routes.tsx` (above the tab bar on the tab
+    screens), which shows it in a `Toast`
     once, wherever the Member is (not in a screen's footer: the screen that made the change may be
     gone).
 

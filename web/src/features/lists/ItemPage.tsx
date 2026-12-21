@@ -26,6 +26,7 @@ import { listPath } from './listPaths';
 import { KIND_TEXTS, type Item, type List, type Repeat } from './listTypes';
 import { isGoalList, type GoalHome } from './useGoalLists';
 import { useItems } from './useItems';
+import { useListOrigin } from './useListHome';
 import { useLists } from './useLists';
 
 interface ItemPageProps {
@@ -48,11 +49,17 @@ export function ItemPage({ homePath, useGoalHome }: ItemPageProps) {
   const { load } = useLists();
   const list = useRouteList(load);
   const goalHome = useGoalHome(list?.goalId ?? undefined);
+  const origin = useListOrigin();
 
   if (list === undefined) {
     return <ListMissing load={load} homePath={homePath} />;
   }
-  return <ListItem list={list} back={goalHome ?? { to: listPath(list.id), title: list.name }} />;
+  return (
+    <ListItem
+      list={list}
+      back={goalHome ?? { to: listPath(list.id), title: list.name, state: origin }}
+    />
+  );
 }
 
 /** The Item screen once its List is there. */
@@ -117,7 +124,7 @@ function ListItem({ list, back }: { list: List; back: PageBack }) {
               }}
               onConfirm={() => {
                 // Leave first: the Item is gone from the local store as soon as it is deleted.
-                void navigate(back.to, { replace: true });
+                void navigate(back.to, { replace: true, state: back.state });
                 void remove(item);
               }}
             />

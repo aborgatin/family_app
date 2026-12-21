@@ -5,7 +5,7 @@ import { ItemsSection } from './ItemsSection';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listSettingsPath } from './listPaths';
 import type { GoalHome } from './useGoalLists';
-import { useListBack } from './useListHome';
+import { useListBack, useListOrigin } from './useListHome';
 import { useLists } from './useLists';
 
 interface ListPageProps {
@@ -28,6 +28,7 @@ export function ListPage({ homePath, useGoalHome }: ListPageProps) {
   const { load } = useLists();
   const list = useRouteList(load);
   const back = useListBack(list, homePath);
+  const origin = useListOrigin();
   const goalHome = useGoalHome(list?.goalId ?? undefined);
 
   if (list === undefined) {
@@ -40,7 +41,14 @@ export function ListPage({ homePath, useGoalHome }: ListPageProps) {
     <Page
       title={list.name}
       back={back}
-      actions={<Link to={listSettingsPath(list.id)} icon="settings" label={t('lists.settings')} />}
+      actions={
+        <Link
+          to={listSettingsPath(list.id)}
+          state={origin}
+          icon="settings"
+          label={t('lists.settings')}
+        />
+      }
     >
       <Sections>
         <ItemsSection list={list} />

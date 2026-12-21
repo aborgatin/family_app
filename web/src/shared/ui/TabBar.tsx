@@ -1,5 +1,12 @@
+import { createContext, useContext, useLayoutEffect } from 'react';
 import { NavLink } from 'react-router';
 import { Icon, type IconName } from './Icon';
+
+/** Counts the mounted tab bars, so `AppShell` knows whether one is shown (`TabBarShown`). */
+export const TabBarRegistry = createContext<(() => () => void) | null>(null);
+
+/** Whether a tab bar is shown at the bottom of the window: a `Toast` then floats above it. */
+export const TabBarShown = createContext(false);
 
 /** One tab: the screen it opens, its already translated label and its icon. */
 export interface Tab {
@@ -19,9 +26,11 @@ interface TabBarProps {
  * icon over a `caption` label, `accent` for the current one (`aria-current="page"`, the tab whose
  * path is the location's), `secondary-label` for the others. It pads by the bottom safe-area
  * inset; on a wide window the tabs sit in the 640px column. Given to a `Page` as `tabBar`, which
- * leaves room for it under the content.
+ * leaves room for it under the content; while it is shown, a `Toast` floats above it.
  */
 export function TabBar({ label, tabs }: TabBarProps) {
+  const register = useContext(TabBarRegistry);
+  useLayoutEffect(() => register?.(), [register]);
   return (
     <nav
       aria-label={label}

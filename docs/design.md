@@ -211,7 +211,8 @@ Three more hooks keep screens from writing the same state twice:
 
 The layout route around every screen (`app/routes.tsx`): one content pane, as wide as the window,
 on every device (spec #208 keeps the single pane: no sidebar; the two tab screens get a bottom
-`TabBar` instead). Screens never use it directly.
+`TabBar` instead). Screens never use it directly. Its `children` float over every screen (the
+app's `Toast`) and know whether a `TabBar` is shown.
 
 ### TabBar
 
@@ -229,7 +230,8 @@ screens have none.
 Every logged-in screen is one `Page`: `title`, optional `back` (`{to, title}` of the previous
 screen) and `actions` (the nav bar's trailing slot), then the content. Optional `subtitle`: a
 line in `subhead` `secondary-label` under the large title, scrolling away with it (an Idea's
-«Анна · вчера»). Optional `tabBar`: a `TabBar` at the bottom, given only by the tab screens
+«Анна · вчера»). `back.state` goes into the history entry the back button opens. Optional `tabBar`: a `TabBar` at
+the bottom, given only by the tab screens
 (Home and «Списки»); the content then leaves room under it for the bar.
 
 - The nav bar is sticky. At the top it is transparent; once content scrolls under it, it turns
@@ -254,7 +256,7 @@ opacity.
 
 ### Link
 
-Goes to another screen (`to`). Looks like the `Button` of the same `variant` and `size` (`small` in
+Goes to another screen (`to`; optional `state` goes into the history entry it opens). Looks like the `Button` of the same `variant` and `size` (`small` in
 a section footer: «Подключить ассистента»), and takes the same
 content (text, icon + text, or icon + `label`). Use `Button` when it does anything besides
 navigating.
@@ -632,7 +634,8 @@ date («15 нояб., 15:00 ↻ · Даша»), «Даша» alone without one, 
 control of its own: a Done Item's text opens the Item screen while its `DoneToggle` still
 unticks it. No chevron; the title keeps its look (`muted` included), dims while pressed, and its
 target is the row's whole height beside the leading control. Not in edit mode, where the row
-shows plain `title`, and not with `input`.
+shows plain `title`, and not with `input`. `linkState` goes into the history entry `textTo` and
+`details` open (a List's inner screens pass on where the List was opened from).
 
 `highlighted` points the row out (an open Item added again by name): while set the row is scrolled
 into view (nearest edge, smooth) and covered by a 15% `accent` tint above its swipe layer
@@ -926,9 +929,10 @@ A short message about something that happened away from the screen the Member is
 above the bottom of the window in the 640px column (16px margins on a phone, above the home
 indicator): `cell` with a hairline border and shadow, the text in `destructive`, and an ⓧ
 (`clear` icon, named «Закрыть») that closes it. Announced as an `alert`; it disables nothing.
-Placed once by the app (`app/SaveRejectedToast`), never by a screen. Its only use: «Не удалось
-сохранить» (with the reason) after the server rejected a change, shown once, until closed or the
-Member's next change.
+Placed once by the app (`app/SaveRejectedToast`, inside `AppShell`), never by a screen. On the tab
+screens it floats above the `TabBar` instead of over it (`AppShell` counts the mounted tab bars, as
+it does nav bars). Its only use: «Не удалось сохранить» (with the reason) after the server rejected
+a change, shown once, until closed or the Member's next change.
 
 ### Spinner
 

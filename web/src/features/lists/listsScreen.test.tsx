@@ -24,6 +24,8 @@ import { syncServer } from '@/test/syncServer';
 const TODO = ru.lists.kind.todo;
 const NEW_TODO_LIST = ru.lists.newKind.todo;
 
+type User = ReturnType<typeof userEvent.setup>;
+
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
@@ -289,5 +291,174 @@ describe('Back from a List', () => {
       expect(back()).toHaveAccessibleName('Маша');
     });
     expect(back()).toHaveAttribute('href', `/children/${masha.id}`);
+  });
+});
+
+describe('Back from a List opened from Home, after an inner screen', () => {
+  const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
+  const chores = listRow(5, 'Дом', 'TODO');
+
+  beforeEach(() => {
+    syncServer.seed('list', [groceries, chores]);
+    syncServer.seed('item', [
+      itemRow(1, groceries.id, 'Молоко'),
+      itemRow(2, chores.id, 'Полить цветы', { done: true }),
+    ]);
+  });
+
+  /** The back link in the nav bar. */
+  function back() {
+    const [link] = within(screen.getByRole('banner')).getAllByRole('link');
+    if (link === undefined) throw new Error('no back link');
+    return link;
+  }
+
+  /** Taps back until the List screen named `name` is shown. */
+  async function backTo(user: User, name: string) {
+    while (screen.queryByRole('heading', { level: 1, name }) === null) {
+      await user.click(back());
+      await waitFor(() => {
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      });
+    }
+  }
+
+  it.each<[string, string, string, (user: User) => Promise<void>]>([
+    [
+      'its settings and their «Категории»',
+      'Покупки',
+      'Супермаркет',
+      async (user) => {
+        await user.click(
+          within(screen.getByRole('banner')).getByRole('link', { name: 'Настройки списка' }),
+        );
+        await user.click(await screen.findByRole('link', { name: 'Категории' }));
+        await screen.findByRole('heading', { level: 1, name: 'Категории' });
+      },
+    ],
+    [
+      'an Item',
+      'Покупки',
+      'Супермаркет',
+      async (user) => {
+        await user.click(await screen.findByRole('textbox', { name: 'Товар «Молоко»' }));
+        await user.click(screen.getByRole('link', { name: 'Подробнее' }));
+        await waitFor(() => {
+          expect(screen.queryByRole('heading', { level: 1, name: 'Супермаркет' })).toBeNull();
+        });
+      },
+    ],
+    [
+      '«Выполненные ранее» and an Item there',
+      TODO,
+      'Дом',
+      async (user) => {
+        await user.click(await screen.findByRole('link', { name: 'Выполненные ранее' }));
+        await screen.findByRole('heading', { level: 1, name: 'Выполненные ранее' });
+        await user.click(await screen.findByRole('link', { name: 'Полить цветы' }));
+        await waitFor(() => {
+          expect(screen.queryByRole('heading', { level: 1, name: 'Выполненные ранее' })).toBeNull();
+        });
+      },
+    ],
+  ])('still goes to Home after %s', async (_, kind, name, visit) => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    const section = await screen.findByRole('region', { name: kind });
+    await user.click(await within(section).findByRole('link', { name: new RegExp(name) }));
+    await screen.findByRole('heading', { level: 1, name });
+
+    await visit(user);
+    await backTo(user, name);
+
+    expect(back()).toHaveAccessibleName('Семья');
+    await user.click(back());
+    expect(app.location()).toBe('/');
+  });
+});
+
+describe('Deleting a List', () => {
+  const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
+
+  beforeEach(() => {
+    syncServer.seed('list', [groceries]);
+  });
+
+  async function deleteFromSettings(user: User) {
+    await user.click(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Настройки списка' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Удалить список' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+  }
+
+  it('goes to Home for a List opened from Home', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    const shopping = await screen.findByRole('region', { name: 'Покупки' });
+    await user.click(await within(shopping).findByRole('link', { name: /Супермаркет/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+
+    await deleteFromSettings(user);
+
+    await waitFor(() => {
+      expect(app.location()).toBe('/');
+    });
+  });
+
+  it.each([
+    ['opened from «Списки»', '/lists'],
+    ['opened directly', `/lists/${groceries.id}`],
+  ])('goes to «Списки» for a List %s', async (_, start) => {
+    const user = userEvent.setup();
+    const app = renderApp(start);
+    if (start === '/lists') {
+      await user.click(await screen.findByRole('link', { name: /Супермаркет/ }));
+    }
+    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+
+    await deleteFromSettings(user);
+
+    await waitFor(() => {
+      expect(app.location()).toBe('/lists');
+    });
+  });
+});
+
+describe('A toast on the tab screens', () => {
+  const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
+
+  /** The toast's floating frame, which sets how far above the window's bottom it sits. */
+  async function toastFrame() {
+    const alert = await screen.findByRole('alert');
+    const frame = alert.parentElement;
+    if (frame === null) throw new Error('no toast frame');
+    return frame;
+  }
+
+  it('sits above the tab bar on «Списки» and «Главная», and at the bottom on other screens', async () => {
+    syncServer.seed('list', [groceries]);
+    syncServer.rejectWhen((op) => op.table === 'list' && { code: 'list.owner_only' });
+    const user = userEvent.setup();
+    await listsScreen();
+
+    await user.click(
+      within(screen.getByRole('banner')).getByRole('button', { name: 'Новый список покупок' }),
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Новый список покупок' });
+    await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    expect(await toastFrame()).toHaveClass('pb-safe-17');
+
+    await user.click(await screen.findByRole('link', { name: /Супермаркет/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+    expect(await toastFrame()).toHaveClass('pb-safe-4');
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Списки' }));
+    await screen.findByRole('radiogroup', { name: 'Вид' });
+    await user.click(within(shownTabBar()).getByRole('link', { name: 'Главная' }));
+    await screen.findByRole('heading', { level: 1, name: 'Семья' });
+    expect(await toastFrame()).toHaveClass('pb-safe-17');
   });
 });

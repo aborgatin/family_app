@@ -74,13 +74,11 @@ import { SaveRejectedToast } from './SaveRejectedToast';
 
 export const routes: RouteObject[] = [
   {
-    // The frame around every screen, and the one place that says a
-    // change was rejected.
+    // The frame around every screen, and the one place that says a change was rejected.
     element: (
-      <>
-        <AppShell />
+      <AppShell>
         <SaveRejectedToast />
-      </>
+      </AppShell>
     ),
     children: [
       {
