@@ -920,16 +920,16 @@ shows `/login`). Logout sends the Outbox first; when that fails (other than `401
 «Выйти» (log out, wipe) and «Отменить» (keep everything). A `401` there means the session already
 ended: the guard shows `/login` and the store stays for the same Member. When
 `POST /api/auth/logout` can't reach the server either, the device logs out on its own (wipe,
-`/login`) and tells the server later (pending logout, see the auth guard); any other failure of it keeps the
-device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as `homePath`, since
-`home` already imports `settings`. A hash names a section to scroll to: a `GroupedSection` with that
-`id` (`/settings#assistants`, «Ассистенты», from «Новая идея»'s «Подключить ассистента»), scrolled
-into view on arriving and on every new link to it. Auto-save and its failure footer are the
-`shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see `design.md`).
-Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a failed delete or
-load, `form({...})` for a form's field errors and its failure; a copy's line from `useCopy()`. The
-edit-mode lists («Приглашения», «Дети», «Поля профиля») keep their edit mode, the row being deleted
-and the failure in `useEditableList()`.
+`/login`) and tells the server later (pending logout, see the auth guard); any other failure of it
+keeps the device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as
+`homePath`, since `home` already imports `settings`. A hash names a section to scroll to: a
+`GroupedSection` with that `id` (`/settings#assistants`, «Ассистенты», from «Новая идея»'s
+«Подключить ассистента»), scrolled into view on arriving and on every new link to it. Auto-save and
+its failure footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and
+`autoSaveMessages` (see `design.md`). Other footer lines come from `useFooterLines()`:
+`failure(error, retry?)` for a failed delete or load, `form({...})` for a form's field errors and
+its failure; a copy's line from `useCopy()`. The edit-mode lists («Приглашения», «Дети», «Поля
+профиля») keep their edit mode, the row being deleted and the failure in `useEditableList()`.
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
 switch and this device, an untitled group (`label`, no `header`): its first row already says
