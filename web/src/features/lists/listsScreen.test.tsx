@@ -15,7 +15,7 @@ import {
 } from '@/test/fixtures';
 import ru from '@/shared/i18n/locales/ru.json';
 import { goalListRow, goalRow } from '@/test/goals';
-import { listIconOf } from '@/test/listIcon';
+import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { backLink, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -87,8 +87,8 @@ describe('The tab bar', () => {
 });
 
 /**
- * What «Списки» shows under its segments, top to bottom: each group as «[header]» (none for the
- * Shared group), each List row as «icon · name · count», or the empty text.
+ * What «Списки» shows under its segments, top to bottom: each List row as «icon+badge · text» (name, the
+ * Visibility VoiceOver reads, open count), with «[header]» before a row in a group with a header, or the empty text.
  */
 function shown() {
   const main = screen.getByRole('main');
@@ -97,10 +97,8 @@ function shown() {
   return within(main)
     .queryAllByRole('link')
     .map((row) => {
-      const group = row.closest('section');
-      const header = group?.querySelector('h2')?.textContent;
-      const name = row.textContent;
-      return `${header === undefined ? '' : `[${header}] `}${listIconOf(row)} · ${name}`;
+      const header = row.closest('section')?.querySelector('h2')?.textContent;
+      return `${header === undefined ? '' : `[${header}] `}${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`;
     });
 }
 
@@ -141,7 +139,7 @@ describe('«Списки»', () => {
     ]);
   });
 
-  it('shows «Покупки» first: Shared lists by name, then «Только мои», each with its List icon (#212) and open Items', async () => {
+  it('shows «Покупки» first: Shared and Private lists together by name, each with its List icon (#212), its Visibility badge and open Items', async () => {
     await listsScreen();
 
     expect(screen.getByRole('radio', { name: 'Покупки' })).toBeChecked();
@@ -152,15 +150,23 @@ describe('«Списки»', () => {
     ).toEqual(['Покупки', TODO, 'Желания']);
     await waitFor(() => {
       expect(shown()).toEqual([
-        'pill/pink · Аптека0',
-        'cart/green · Супермаркет2',
-        '[Только мои] cart/green · Бытовое0',
-        '[Только мои] cart/green · Сюрприз1',
+        'pill/pink+shared · Аптека, Общий0',
+        'cart/green+private · Бытовое, Личный0',
+        'cart/green+shared · Супермаркет, Общий2',
+        'cart/green+private · Сюрприз, Личный1',
       ]);
     });
   });
 
-  it('shows the chosen kind’s Lists, without Child lists, Goal lists or «Только мои» when it has none', async () => {
+  it('names each row with its Visibility for VoiceOver', async () => {
+    await listsScreen();
+
+    // jsdom joins the open count without a space; a browser reads it after a pause.
+    expect(await screen.findByRole('link', { name: /^Сюрприз, Личный/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Супермаркет, Общий/ })).toBeInTheDocument();
+  });
+
+  it('shows the chosen kind’s Lists, without Child lists or Goal lists', async () => {
     const user = userEvent.setup();
     await listsScreen();
     await waitFor(() => {
@@ -168,10 +174,10 @@ describe('«Списки»', () => {
     });
 
     await user.click(screen.getByRole('radio', { name: TODO }));
-    expect(shown()).toEqual(['listChecks/blue · Дом0']);
+    expect(shown()).toEqual(['listChecks/blue+shared · Дом, Общий0']);
 
     await user.click(screen.getByRole('radio', { name: 'Желания' }));
-    expect(shown()).toEqual(['gift/pink · Подарки0']);
+    expect(shown()).toEqual(['gift/pink+shared · Подарки, Общий0']);
   });
 
   it('says «Списков пока нет» for a kind with no Lists', async () => {
@@ -194,7 +200,7 @@ describe('«Списки»', () => {
     await listsScreen();
     expect(screen.getByRole('radio', { name: 'Желания' })).toBeChecked();
     await waitFor(() => {
-      expect(shown()).toEqual(['gift/pink · Подарки0']);
+      expect(shown()).toEqual(['gift/pink+shared · Подарки, Общий0']);
     });
   });
 
@@ -211,7 +217,10 @@ describe('«Списки»', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(() => {
-      expect(shown()).toEqual(['listChecks/blue · Дом0', 'listChecks/blue · Ремонт0']);
+      expect(shown()).toEqual([
+        'listChecks/blue+shared · Дом, Общий0',
+        'listChecks/blue+shared · Ремонт, Общий0',
+      ]);
     });
     await waitFor(() => {
       expect(syncServer.operations('list')).toHaveLength(1);
@@ -430,13 +439,17 @@ describe('A toast on the tab screens', () => {
 
   /**
    * The toast's floating frame, which sets how far above the window's bottom it sits: jsdom lays
-   * nothing out, so its bottom padding class is the one thing a test can see of its position.
+   * nothing out, so whether its bottom padding keeps clear of the tab bar (`pb-tab-bar-*`) is the
+   * one thing a test can see of its position.
    */
-  async function toastFrame() {
-    const alert = await screen.findByRole('alert');
-    const frame = alert.parentElement;
+  async function aboveTabBar(message?: RegExp) {
+    const alert =
+      message === undefined
+        ? await screen.findByRole('alert')
+        : (await screen.findByText(message)).closest('[role="alert"]');
+    const frame = alert?.parentElement ?? null;
     if (frame === null) throw new Error('no toast frame');
-    return frame;
+    return /\bpb-tab-bar-/.test(frame.className);
   }
 
   it('sits above the tab bar on «Списки» and «Главная», and at the bottom on other screens', async () => {
@@ -452,16 +465,26 @@ describe('A toast on the tab screens', () => {
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
-    expect(await toastFrame()).toHaveClass('pb-safe-17');
+    expect(await aboveTabBar()).toBe(true);
 
     await user.click(await screen.findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
-    expect(await toastFrame()).toHaveClass('pb-safe-4');
+    expect(await aboveTabBar()).toBe(false);
 
     await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Списки' }));
     await screen.findByRole('radiogroup', { name: 'Вид' });
     await user.click(within(shownTabBar()).getByRole('link', { name: 'Главная' }));
     await screen.findByRole('heading', { level: 1, name: 'Семья' });
-    expect(await toastFrame()).toHaveClass('pb-safe-17');
+    expect(await aboveTabBar()).toBe(true);
+  });
+
+  it('sits above the tab bar for an upcoming tile on Home too', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+    const section = await screen.findByRole('region', { name: 'Разделы' });
+
+    await user.click(within(section).getByRole('button', { name: 'Ссылки, скоро' }));
+
+    expect(await aboveTabBar(/^Скоро/)).toBe(true);
   });
 });

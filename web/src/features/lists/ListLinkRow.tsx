@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { IconSquare, ListRow } from '@/shared/ui';
 import { listIcon } from './listIcon';
 import { listPath } from './listPaths';
@@ -14,17 +15,33 @@ interface ListLinkRowProps {
   to?: string;
   /** The name it shows instead of the List's (a Goal list's Goal). */
   title?: string;
+  /**
+   * Shows the List's Visibility: a badge on its List icon (a lock or two people), which VoiceOver
+   * reads after the name («Личный» / «Общий»). In «Списки» and «Закреплённые», not on a Child page.
+   */
+  showVisibility?: boolean;
 }
 
 /** A row opening a List's screen: its List icon, its name and its count of open Items. */
-export function ListLinkRow({ list, openCounts, state, subtitle, to, title }: ListLinkRowProps) {
+export function ListLinkRow({
+  list,
+  openCounts,
+  state,
+  subtitle,
+  to,
+  title,
+  showVisibility = false,
+}: ListLinkRowProps) {
+  const { t } = useTranslation();
+  const badge = list.visibility === 'PRIVATE' ? 'private' : 'shared';
   return (
     <ListRow
       to={to ?? listPath(list.id)}
       state={state}
       title={title ?? list.name}
       subtitle={subtitle}
-      leading={<IconSquare {...listIcon(list)} />}
+      spokenText={showVisibility ? t(`lists.visibility.${badge}`) : undefined}
+      leading={<IconSquare {...listIcon(list)} badge={showVisibility ? badge : undefined} />}
       value={openCounts === undefined ? undefined : (openCounts.get(list.id) ?? 0)}
     />
   );

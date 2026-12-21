@@ -25,9 +25,10 @@ interface TabBarProps {
 /**
  * The iOS tab bar, fixed at the bottom of the window over `bar` with a top hairline: each tab an
  * icon over a `caption` label, `accent` for the current one (`aria-current="page"`, the tab whose
- * path is the location's), `secondary-label` for the others. It pads by the bottom safe-area
- * inset; on a wide window the tabs sit in the 640px column. Given to a `Page` as `tabBar`, which
- * leaves room for it under the content; while it is shown, a `Toast` floats above it.
+ * path is the location's), `secondary-label` for the others. Its row is `--tab-bar-height` tall
+ * (theme.css), padded by the bottom safe-area inset; on a wide window the tabs sit in the 640px
+ * column. Given to a `Page` as `tabBar`, which leaves room for it under the content
+ * (`pb-tab-bar-12`); while it is shown, a `Toast` floats above it (`pb-tab-bar-5`).
  */
 export function TabBar({ label, tabs }: TabBarProps) {
   useRegisterMounted(TabBarRegistry);
@@ -43,7 +44,7 @@ export function TabBar({ label, tabs }: TabBarProps) {
               to={tab.to}
               end
               className={({ isActive }) =>
-                'flex min-h-12 min-w-16 cursor-pointer flex-col items-center justify-center ' +
+                'flex min-h-(--tab-bar-height) min-w-16 cursor-pointer flex-col items-center justify-center ' +
                 'gap-0.5 rounded-md px-3 pt-1.5 pb-1 text-caption font-medium no-underline ' +
                 'select-none focus-visible:outline-2 focus-visible:-outline-offset-2 ' +
                 'focus-visible:outline-accent ' +

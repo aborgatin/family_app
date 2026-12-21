@@ -25,8 +25,8 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
     <Page
       title={t('goals.title')}
       back={{ to: homePath, title: t('app.name') }}
-      {...(enabled === true && {
-        actions: (
+      actions={
+        enabled === true ? (
           <NavMenu
             label={t('ui.more')}
             items={[
@@ -34,8 +34,8 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
               { label: t('goals.review.all'), to: GOALS_REVIEWS_PATH },
             ]}
           />
-        ),
-      })}
+        ) : undefined
+      }
     >
       {enabled === undefined ? (
         <EmptyState role="status">{t('common.loading')}</EmptyState>

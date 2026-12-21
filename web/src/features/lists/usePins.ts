@@ -10,6 +10,11 @@ interface Pin {
   listId: string;
 }
 
+/** A new Pin's id, made on the client (S3). */
+function newPinId(): string {
+  return crypto.randomUUID();
+}
+
 /**
  * The ids of the Lists the Member pinned to Home (spec #13 "Pin"), from the local store;
  * `undefined` until the first local read. A Pin may name a List this device does not have (made
@@ -39,7 +44,7 @@ export function usePin(
     async (value: boolean) => {
       if (pins === undefined || listId === undefined) return;
       if (value) {
-        if (pins.length === 0) await upsertRow('pin', crypto.randomUUID(), { listId });
+        if (pins.length === 0) await upsertRow('pin', newPinId(), { listId });
         return;
       }
       for (const pin of pins) await deleteRow('pin', pin.id);

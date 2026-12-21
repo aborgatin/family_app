@@ -29,6 +29,7 @@ export {
   IconSquare,
   IconSquareButton,
   ICON_COLORS,
+  type IconBadge,
   type IconColor,
   type IconValue,
 } from './IconSquare';

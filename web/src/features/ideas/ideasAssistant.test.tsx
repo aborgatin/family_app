@@ -2,14 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assistantsServer, type ConnectionFixture } from '@/test/assistants';
-import {
-  anna,
-  boris,
-  fixtureId,
-  invitesHandler,
-  membersHandler,
-  sessionHandler,
-} from '@/test/fixtures';
+import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
+import { commentRow, ideaRow } from '@/test/ideas';
 import { pickFromMoreMenu } from '@/test/navBar';
 import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
@@ -23,39 +17,8 @@ import { syncServer } from '@/test/syncServer';
 
 const DECEMBER_20 = new Date(2026, 11, 20, 12, 0);
 
-let rows = 0;
-
-/** An Idea as the pull sends it: Boris's, «Новая», made yesterday unless `fields` say otherwise. */
-function ideaRow(title: string, fields: Record<string, unknown> = {}) {
-  rows += 1;
-  return {
-    id: fixtureId('idea', rows),
-    authorId: boris.id,
-    title,
-    details: null as string | null,
-    status: 'new',
-    createdAt: '2026-12-19T09:00:00Z',
-    lastActivityAt: '2026-12-19T09:00:00Z',
-    via: null as string | null,
-    issueUrl: null as string | null,
-    ...fields,
-  };
-}
-
-/** A comment as the pull sends it: written today at 10:12 Moscow time. */
-function commentRow(ideaId: string, authorId: string, text: string, via: string | null) {
-  rows += 1;
-  return {
-    id: fixtureId('idea_comment', rows),
-    ideaId,
-    authorId,
-    text,
-    asksAuthor: false,
-    declines: false,
-    createdAt: '2026-12-20T07:12:00Z',
-    via,
-  };
-}
+/** The Ideas here are Boris's (`ideaRow` makes Anna's). */
+const BY_BORIS = { authorId: boris.id };
 
 const claude: ConnectionFixture = { assistant: 'CLAUDE', lastCall: null, medical: [] };
 
@@ -90,11 +53,11 @@ async function comments() {
 
 describe('An Idea through an Assistant', () => {
   it('says «через Claude» on the Idea and on the comments written through it', async () => {
-    const gifts = ideaRow('Подарки', { via: 'Claude' });
+    const gifts = ideaRow('Подарки', { ...BY_BORIS, via: 'Claude' });
     syncServer.seed('idea', [gifts]);
     syncServer.seed('idea_comment', [
-      commentRow(gifts.id, boris.id, 'Кому подарки?', 'Claude'),
-      commentRow(gifts.id, anna.id, 'Детям', null),
+      commentRow(gifts.id, boris.id, 'Кому подарки?', { via: 'Claude' }),
+      commentRow(gifts.id, anna.id, 'Детям'),
     ]);
     renderApp(`/ideas/${gifts.id}`);
 
@@ -109,7 +72,7 @@ describe('An Idea through an Assistant', () => {
 
   it('shows «Issue #N» under the status, linking to the issue', async () => {
     const issue = 'https://github.com/example/family/issues/123';
-    const gifts = ideaRow('Подарки', { status: 'in_progress', issueUrl: issue });
+    const gifts = ideaRow('Подарки', { ...BY_BORIS, status: 'in_progress', issueUrl: issue });
     syncServer.seed('idea', [gifts]);
     renderApp(`/ideas/${gifts.id}`);
 
@@ -122,7 +85,7 @@ describe('An Idea through an Assistant', () => {
 
   it('shows «Issue» for a link with no issue number', async () => {
     const page = 'https://example.com/family/plans/gifts';
-    const gifts = ideaRow('Подарки', { issueUrl: page });
+    const gifts = ideaRow('Подарки', { ...BY_BORIS, issueUrl: page });
     syncServer.seed('idea', [gifts]);
     renderApp(`/ideas/${gifts.id}`);
 
@@ -130,7 +93,7 @@ describe('An Idea through an Assistant', () => {
   });
 
   it('shows no issue link while the Idea has none', async () => {
-    const gifts = ideaRow('Подарки');
+    const gifts = ideaRow('Подарки', BY_BORIS);
     syncServer.seed('idea', [gifts]);
     renderApp(`/ideas/${gifts.id}`);
 
@@ -145,7 +108,7 @@ describe('«Скопировать ссылку»', () => {
   }
 
   it("copies the Idea's app link and says so under its status", async () => {
-    const gifts = ideaRow('Подарки');
+    const gifts = ideaRow('Подарки', BY_BORIS);
     syncServer.seed('idea', [gifts]);
     const user = userEvent.setup();
     const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
@@ -161,7 +124,7 @@ describe('«Скопировать ссылку»', () => {
   });
 
   it('says so when the link could not be copied', async () => {
-    const gifts = ideaRow('Подарки');
+    const gifts = ideaRow('Подарки', BY_BORIS);
     syncServer.seed('idea', [gifts]);
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));

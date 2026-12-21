@@ -28,7 +28,7 @@ export function Toast({ message, onClose, tone = 'error' }: ToastProps) {
     <div
       className={
         'pointer-events-none fixed inset-x-0 bottom-0 z-20 px-safe-4 ' +
-        (aboveTabBar ? 'pb-safe-17' : 'pb-safe-4')
+        (aboveTabBar ? 'pb-tab-bar-5' : 'pb-safe-4')
       }
     >
       <div

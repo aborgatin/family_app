@@ -12,9 +12,9 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { goalListRow, goalRow, goalsProfileRow } from '@/test/goals';
-import { listIconOf } from '@/test/listIcon';
 import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { pinnedRows } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -34,13 +34,6 @@ const own = listRow(5, 'Моё', 'TODO', { visibility: 'PRIVATE' });
 /** «Закреплённые» on Home. */
 function pinnedSection() {
   return screen.findByRole('region', { name: 'Закреплённые' });
-}
-
-/** Each row of «Закреплённые», top to bottom, as «icon · text» (the name, then the open count). */
-async function pinnedRows() {
-  return within(await pinnedSection())
-    .queryAllByRole('link')
-    .map((row) => `${listIconOf(row)} · ${row.textContent}`);
 }
 
 beforeEach(() => {
@@ -69,11 +62,11 @@ describe('«Закреплённые» on Home', () => {
 
     await waitFor(async () => {
       expect(await pinnedRows()).toEqual([
-        'pill/pink · Аптека0',
-        'cart/green · Супермаркет2',
-        'listChecks/blue · Дом0',
-        'listChecks/blue · Моё1',
-        'gift/pink · Подарки0',
+        'pill/pink+shared · Аптека, Общий0',
+        'cart/green+shared · Супермаркет, Общий2',
+        'listChecks/blue+shared · Дом, Общий0',
+        'listChecks/blue+private · Моё, Личный1',
+        'gift/pink+shared · Подарки, Общий0',
       ]);
     });
   });
@@ -115,19 +108,25 @@ describe('«Закреплённые» on Home', () => {
 
     renderApp('/');
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green · Супермаркет0', 'listChecks/blue · Гараж0']);
+      expect(await pinnedRows()).toEqual([
+        'cart/green+shared · Супермаркет, Общий0',
+        'listChecks/blue+shared · Гараж, Общий0',
+      ]);
     });
 
     syncServer.change('list', borisList.id, 'hidden');
     reconnect();
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green · Супермаркет0']);
+      expect(await pinnedRows()).toEqual(['cart/green+shared · Супермаркет, Общий0']);
     });
 
     syncServer.change('list', borisList.id, { visibility: 'SHARED' });
     reconnect();
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green · Супермаркет0', 'listChecks/blue · Гараж0']);
+      expect(await pinnedRows()).toEqual([
+        'cart/green+shared · Супермаркет, Общий0',
+        'listChecks/blue+shared · Гараж, Общий0',
+      ]);
     });
   });
 
@@ -143,7 +142,7 @@ describe('«Закреплённые» on Home', () => {
 
     const app = renderApp('/');
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['listChecks/blue · Марафон1']);
+      expect(await pinnedRows()).toEqual(['listChecks/blue+private · Марафон, Личный1']);
     });
     await user.click(within(await pinnedSection()).getByRole('link', { name: /Марафон/ }));
 
@@ -162,7 +161,7 @@ describe('«Закреплённые» on Home', () => {
     renderApp('/');
 
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green · Супермаркет0']);
+      expect(await pinnedRows()).toEqual(['cart/green+shared · Супермаркет, Общий0']);
     });
   });
 });
@@ -186,6 +185,39 @@ describe('Back from a List opened from «Закреплённые»', () => {
     expect(backLink()).toHaveAccessibleName('Семья');
     await user.click(backLink());
     expect(app.location()).toBe('/');
+  });
+
+  describe('a Goal page', () => {
+    const marathon = goalRow(1, 'Марафон', 2026);
+    const steps = goalListRow(1, marathon);
+
+    beforeEach(() => {
+      syncServer.seed('goals_profile', [goalsProfileRow(true)]);
+      syncServer.seed('goal', [marathon]);
+      syncServer.seed('list', [steps]);
+      syncServer.seed('pin', [pinRow(1, steps.id)]);
+    });
+
+    it('goes to «Семья» from a Goal page opened from a pinned Goal list', async () => {
+      const user = userEvent.setup();
+      const app = renderApp('/');
+      await user.click(await within(await pinnedSection()).findByRole('link', { name: /Марафон/ }));
+      await screen.findByRole('heading', { level: 1, name: 'Марафон' });
+
+      expect(backLink()).toHaveAccessibleName('Семья');
+      await user.click(backLink());
+      expect(app.location()).toBe('/');
+    });
+
+    it('keeps going to the Goals hub from a Goal page opened another way', async () => {
+      const user = userEvent.setup();
+      const app = renderApp(`/goals/${marathon.id}`);
+      await screen.findByRole('heading', { level: 1, name: 'Марафон' });
+
+      expect(backLink()).toHaveAccessibleName('Цели и сферы');
+      await user.click(backLink());
+      expect(app.location()).toBe('/goals');
+    });
   });
 });
 
@@ -215,7 +247,7 @@ describe('«⋯» on the List screen', () => {
     await user.click(await screen.findByRole('link', { name: 'Главная' }));
     expect(app.location()).toBe('/');
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['listChecks/blue · Дом0']);
+      expect(await pinnedRows()).toEqual(['listChecks/blue+shared · Дом, Общий0']);
     });
   });
 
@@ -337,7 +369,7 @@ describe('The local store', () => {
     renderApp('/');
 
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['listChecks/blue · Дом и сад0']);
+      expect(await pinnedRows()).toEqual(['listChecks/blue+shared · Дом и сад, Общий0']);
     });
     await waitFor(() => {
       expect(syncServer.operations('list')).toHaveLength(1);

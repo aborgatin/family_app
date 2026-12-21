@@ -67,7 +67,7 @@ export function Page({ title, subtitle, back, actions, tabBar, children }: PageP
         </div>
       </header>
       <main
-        className={`mx-auto max-w-160 px-safe-4 ${tabBar === undefined ? 'pb-safe-8' : 'pb-safe-24'}`}
+        className={`mx-auto max-w-160 px-safe-4 ${tabBar === undefined ? 'pb-safe-8' : 'pb-tab-bar-12'}`}
       >
         <h1 ref={largeTitle} className="pt-1 pb-2 text-large-title font-bold">
           {title}

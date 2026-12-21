@@ -17,10 +17,10 @@ interface PinnedSectionProps {
 
 /**
  * «Закреплённые» on Home (spec #13): the Lists the Member pinned (`usePinnedListIds`), ordered by
- * List kind (Покупки, TODO, Желания), then by name, each a `ListLinkRow` with its List icon, name
- * and count of open Items, opened from Home (`OPENED_FROM_HOME`). A Pin of a List this device does
- * not have (made Private by the other Member) is left out, and so is a Goal list's while the Goals
- * switch is off. With none, the hint how to pin one.
+ * List kind (Покупки, TODO, Желания), then by name, each a `ListLinkRow` with its List icon, its
+ * Visibility badge, name and count of open Items, opened from Home (`OPENED_FROM_HOME`). A Pin of
+ * a List this device does not have (made Private by the other Member) is left out, and so is a
+ * Goal list's while the Goals switch is off. With none, the hint how to pin one.
  */
 export function PinnedSection({ goalsEnabled, useGoalHome }: PinnedSectionProps) {
   const { t } = useTranslation();
@@ -67,6 +67,7 @@ function PinnedRow({
       list={list}
       openCounts={openCounts}
       state={OPENED_FROM_HOME}
+      showVisibility
       {...(goalHome !== undefined && { to: goalHome.to, title: goalHome.title })}
     />
   );

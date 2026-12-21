@@ -5,20 +5,19 @@ import type { List, ListKind } from './listTypes';
 /** A List icon: a white picture on a coloured square (`IconSquare`). */
 export type ListIcon = IconValue<ListIconPicture>;
 
-/**
- * Each List kind's icon, which a List shows until one is chosen for it; `none` the new List
- * sheet's while no kind is chosen yet (a Child list's).
- */
-const KIND_ICONS: Record<ListKind | 'none', ListIcon> = {
+/** Each List kind's icon, which a List shows until one is chosen for it. */
+const KIND_ICONS: Record<ListKind, ListIcon> = {
   SHOPPING: { icon: 'cart', color: 'green' },
   TODO: { icon: 'listChecks', color: 'blue' },
   WISH: { icon: 'gift', color: 'pink' },
-  none: { icon: 'listChecks', color: 'grey' },
 };
+
+/** The new List sheet's icon while no kind is chosen yet (a Child list's). */
+const NO_KIND_ICON: ListIcon = { icon: 'listChecks', color: 'grey' };
 
 /** The List kind's icon, which a List without one of its own shows; grey with no kind yet. */
 export function kindIcon(kind: ListKind | undefined): ListIcon {
-  return KIND_ICONS[kind ?? 'none'];
+  return kind === undefined ? NO_KIND_ICON : KIND_ICONS[kind];
 }
 
 /**

@@ -13,11 +13,3 @@ export function childIdOf(list: Pick<List, 'childId'>): string | undefined {
 export function isFamilyList(list: List): boolean {
   return childIdOf(list) === undefined && !isGoalList(list);
 }
-
-/** `lists` split by Visibility, each keeping its order: the Shared ones, then the Member's Private. */
-export function byVisibility(lists: readonly List[]): { shared: List[]; mine: List[] } {
-  return {
-    shared: lists.filter((list) => list.visibility === 'SHARED'),
-    mine: lists.filter((list) => list.visibility === 'PRIVATE'),
-  };
-}

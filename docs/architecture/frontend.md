@@ -232,20 +232,22 @@ frame around every screen.
 give their `Page` the app's `tabBar` (`app/AppTabBar`: the `TabBar` «Главная», «Списки»), so inner
 screens have none; `AppShell` draws no tab bar. «Списки» shows the Lists of one List kind, chosen
 with the segments «Покупки» / «TODO» / «Желания» (the kind texts) and kept on the device in
-`localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): Shared lists
-in a group with no header, then the Member's Private ones under «Только мои» (absent when there are
-none), each by name; «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in
-the nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a
-row of Home's «Закреплённые» puts `OPENED_FROM_HOME` in the history state, and the List screen then
-goes back to «Семья», a Child list's too (#214); without it (opened from «Списки», a push message, a
+`localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): one group by
+name, Shared and Private lists together, each List icon with its Visibility badge (a lock or two
+people, `ListLinkRow` `showVisibility`, as in «Закреплённые»; the row's name says «Личный» / «Общий»
+for VoiceOver); «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in the
+nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a row of
+Home's «Закреплённые» puts `OPENED_FROM_HOME` in the history state, and the List screen then goes
+back to «Семья», a Child list's too (#214); without it (opened from «Списки», a push message, a
 typed URL) it goes back to «Списки». A List's screens (the List, its settings and «Категории», an
 Item, «Выполненные ранее») sit under one layout route, `ListScreens`, a `LinkStateScope` (design.md
 "Link") of the origin (`useListOrigin`) that `covers` `/lists/…`: every link and back button among
 them passes it on, so the List still goes back to «Семья» after an inner screen, and a new link
-can't forget it; a link leaving them (to Home, «Списки», a Child or Goal page) takes nothing
-along. A Child list not opened from Home keeps going back to its Child page, a Goal list's screen
-is its Goal page, and List
-settings goes back to its List. Deleting a List goes where its back goes (`useListBack`).
+can't forget it; a link leaving them (to Home, «Списки», a Child or Goal page) takes nothing along.
+A Child list not opened from Home keeps going back to its Child page, a Goal list's screen is its
+Goal page (which goes back to «Семья» when opened from «Закреплённые», reading the same
+`useListOrigin`, and to the Goals hub otherwise), and List settings goes back to its List. Deleting
+a List goes where its back goes (`useListBack`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -584,12 +586,13 @@ The synced hooks:
   for a Goal's Goal list, in the Goal page's «⋯» (which stands for the List screen; there is no
   «Настройки», a Goal list has none). **Home «Закреплённые»** (`PinnedSection`, given the Goals
   switch and `useGoalHome` by `HomePage`): the pinned Lists the device has, ordered by kind in
-  `LIST_KINDS` order, then by name (`useLists()`'s order), each a `ListLinkRow` (List icon, name,
-  count of open Items) carrying `OPENED_FROM_HOME`; a Goal list's row is named after its Goal and
-  opens its Goal page, and is left out while the Goals switch is off; a Pin of a List the device
-  doesn't have (made Private by the other Member) is left out, and shows again when the List comes
-  back. With none, the hint «Закрепите список через «⋯», чтобы он был здесь» under the header. Every
-  List of a kind is on «Списки» (`ListsPage`); Home has no «Добавить …» rows.
+  `LIST_KINDS` order, then by name (`useLists()`'s order), each a `ListLinkRow` (List icon with its
+  Visibility badge, `showVisibility`; name; count of open Items) carrying `OPENED_FROM_HOME`; a
+  Goal list's row is named after its Goal and opens its Goal page, and is left out while the Goals
+  switch is off; a Pin of a List the device doesn't have (made Private by the other Member) is left
+  out, and shows again when the List comes back. With none, the hint «Закрепите список через «⋯»,
+  чтобы он был здесь» under the header. Every List of a kind is on «Списки» (`ListsPage`); Home has
+  no «Добавить …» rows.
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
   undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the
@@ -1444,9 +1447,10 @@ the cards the Member may see (their own and the Children's); the client still fi
   server's codes, should another device's change hit them, show as rejections
   (`goal.target_equals_start`, `goal.year_out_of_range`, `goal.progress_kind_immutable`,
   `goal.habit_required`, `saveRejection.ts`).
-- **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы»; to
-  Home while the switch is off): titled with the name; while the Goal has a Goal list, a «⋯» in the
-  nav bar with «Закрепить на главной» / «Открепить от главной» (`useGoalPinMenuItem`, #214);
+- **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы», or
+  «Семья» when opened from a pinned Goal list in «Закреплённые» (`useListOrigin`, #208);
+  to Home while the switch is off): titled with the name; while the Goal has a Goal list, a «⋯» in
+  the nav bar with «Закрепить на главной» / «Открепить от главной» (`useGoalPinMenuItem`, #214);
   «Название», «Зачем», «Сфера» and «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»),
   each auto-saved; «Прогресс»: for a Number «34 из 80 км» with its percentage, the bar, «Текущее
   значение» (auto-saved, decimal comma; not a number is refused in the footer) and, at 100 % or more
@@ -1812,7 +1816,9 @@ helper a second test file needs moves here.
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed |
-| `listIconOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one) |
+| `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
+| `moduleTiles()`, `moduleTile(name)`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; each row of «Закреплённые» as «icon+badge · text» |
+| `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its «⋯» («Ещё») opened, or opened and `entry` picked |
 | `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |

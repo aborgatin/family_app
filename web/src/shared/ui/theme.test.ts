@@ -30,6 +30,9 @@ const TEXT_PAIRS: [text: string, background: string][] = [
   ['on-attention', 'attention-fill'],
   ['label', 'attention-tint'],
   ['secondary-label', 'attention-tint'],
+  // An IconSquare's Visibility badge: Private's picture, then Shared's.
+  ['cell', 'label'],
+  ['label', 'tertiary-label'],
 ];
 
 /** `--color-<name>: #rrggbb;` declarations inside the block that starts at `opener`. */

@@ -42,6 +42,7 @@ import {
   House,
   List,
   ListChecks,
+  Lock,
   LoaderCircle,
   Menu,
   Minus,
@@ -50,6 +51,8 @@ import {
   Settings,
   ShoppingCart,
   TextAlignStart,
+  // eslint-disable-next-line no-restricted-syntax -- lucide's name for its two-people icon (N1 is about our names)
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -96,10 +99,13 @@ const ICONS = {
   paperclip: Paperclip,
   paw: PawPrint,
   pill: Pill,
+  private: Lock,
   plane: Plane,
   reorder: Menu,
   send: ArrowUp,
   settings: Settings,
+  // eslint-disable-next-line no-restricted-syntax -- lucide's two-people icon, as imported above
+  shared: Users,
   spinner: LoaderCircle,
   sport: Dumbbell,
   star: Star,

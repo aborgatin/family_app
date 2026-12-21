@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { GoalListSection, useGoalPinMenuItem } from '@/features/lists';
+import { GoalListSection, useGoalPinMenuItem, useListOrigin } from '@/features/lists';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -44,7 +44,8 @@ interface GoalPageProps {
 type Goals = ReturnType<typeof useGoals>;
 
 /**
- * A Goal's page (`/goals/:goalId`), back to the hub: titled with its name; «Название», «Зачем»,
+ * A Goal's page (`/goals/:goalId`), back to the hub, or to Home («Семья») when opened from a
+ * pinned Goal list in «Закреплённые» (`useListOrigin`): titled with its name; «Название», «Зачем»,
  * «Сфера» and «Статус», auto-saved; «Прогресс»: a Number Goal's «34 из 80 км» (or «85,5 → 80 кг»
  * counting down) with its percentage and «Текущее значение», a By tasks Goal's «3 из 8 задач»
  * with its percentage, the progress bar with the year marker (alone for a Goal without progress)
@@ -69,7 +70,11 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const carrying = useRef(false);
   const [carryingOver, setCarryingOver] = useState(false);
   const navigate = useNavigate();
-  const back = { to: GOALS_PATH, title: t('goals.title') };
+  // Opened from a pinned Goal list in «Закреплённые», it goes back to Home like a List.
+  const back =
+    useListOrigin() === undefined
+      ? { to: GOALS_PATH, title: t('goals.title') }
+      : { to: homePath, title: t('app.name') };
 
   if (enabled === false) return <Navigate to={homePath} replace />;
   const goal =
@@ -90,7 +95,9 @@ export function GoalPage({ homePath }: GoalPageProps) {
     <Page
       title={goal.name}
       back={back}
-      actions={pinItem !== undefined && <NavMenu label={t('ui.more')} items={[pinItem]} />}
+      actions={
+        pinItem === undefined ? undefined : <NavMenu label={t('ui.more')} items={[pinItem]} />
+      }
     >
       <Sections>
         <GoalFields key={goal.id} goal={goal} areas={areas.value} goals={goals} />

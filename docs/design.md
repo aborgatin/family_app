@@ -126,7 +126,8 @@ iOS 26+ blurs the top of a Home Screen app's page over the nav bar's buttons, an
 style nor a solid bar stopped it on iOS 27.2.1. The page bottom pads by `safe-area-inset-bottom`,
 the sides by `safe-area-inset-left/right`. Components pad with the utilities in `theme.css`:
 `px-safe-<n>` (the side inset, but at least spacing `n`), `pt-safe-<n>` / `pb-safe-<n>` (the inset
-plus spacing `n`).
+plus spacing `n`), `pb-tab-bar-<n>` (the inset, the `TabBar`'s row `--tab-bar-height`, plus spacing
+`n`: what a `Page` and a `Toast` keep clear of on the tab screens).
 
 ## Rules every component follows
 
@@ -214,7 +215,7 @@ Three more hooks keep screens from writing the same state twice:
 The layout route around every screen (`app/routes.tsx`): one content pane, as wide as the window,
 on every device (spec #208 keeps the single pane: no sidebar; the two tab screens get a bottom
 `TabBar` instead). Screens never use it directly. Its `children` float over every screen (the
-app's `Toast`) and know whether a `TabBar` is shown.
+app's `Toast`); they and the screens (a `TileGrid`'s `Toast`) know whether a `TabBar` is shown.
 
 ### TabBar
 
@@ -222,10 +223,11 @@ The iOS tab bar (#213), fixed at the bottom of the window over `bar` (with the b
 top hairline (`separator`). `tabs`: `{to, label, icon}` in order; each tab is a link with an `Icon`
 (24px) over its label in `caption`, `accent` for the current one (`aria-current="page"`: its path is
 the location's, exactly) and `secondary-label` for the others. A `nav` named by `label` («Вкладки»).
-It pads by `safe-area-inset-bottom`. Wide windows get the same bar along the bottom, its tabs spread
-across the 640px column. Keyboard: Tab reaches each tab after the content, Enter opens it. Given to
-a `Page` as `tabBar`, by Home and «Списки» only (`app/AppTabBar`: «Главная», «Списки»), so inner
-screens have none.
+Its row is `--tab-bar-height` (3rem, `theme.css`) tall, padded by `safe-area-inset-bottom`; a
+`Page` (`pb-tab-bar-12`) and a `Toast` (`pb-tab-bar-5`) read the same height. Wide windows get the
+same bar along the bottom, its tabs spread across the 640px column. Keyboard: Tab reaches each tab
+after the content, Enter opens it. Given to a `Page` as `tabBar`, by Home and «Списки» only
+(`app/AppTabBar`: «Главная», «Списки»), so inner screens have none.
 
 ### Page
 
@@ -274,6 +276,7 @@ link leaving them (back to Home) takes nothing along.
 
 `<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `add` (+,
 «Предложить идею» in the Ideas' nav bar), `back`, `cart`, `listChecks` and `gift` (List icons, on an
+`IconSquare`), `private` (a lock) and `shared` (two people) (a List's Visibility badge on an
 `IconSquare`), `check` (the chosen colour), `chevron`, `clear` (a circled ×), `description`
 (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a
 `NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`),
@@ -576,7 +579,8 @@ hand). `wrapTitle` does the same for the title, wrapping between words: an Illne
 whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description
 in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link
 that wasn't copied). `badges`: `Badge`s in a line of their own under the subtitle, 4px apart,
-wrapping (an Idea's «Обсуждаем»).
+wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text VoiceOver reads after the
+title, «, Личный», but not shown: what a picture in the row says (a List's Visibility badge).
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the
 row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine
@@ -774,7 +778,9 @@ disabled. The Goals hub has «Сферы» and «Все итоги»; an Idea ha
 List screen has «Закрепить на главной» (or «Открепить от главной») and «Настройки», and a Goal page
 with a Goal list the first of them (#214). Tap, click, Enter or Space opens it; arrows move, Enter
 opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine pointer:
-compact. Built on Radix DropdownMenu (non-modal).
+compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries leaves it
+out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry that may be
+missing goes in as `...(item === undefined ? [] : [item])` (the List screen's pin entry).
 
 ### RowContextMenu
 
@@ -842,7 +848,14 @@ name, drawn 18px in `on-icon`) and `color` (one of `ICON_COLORS`: red, orange, g
 indigo, purple, pink, grey, the `icon-*` tokens). Sized as a `ListRow` `leading`: 32px with 8px
 corners, 28px with 6px with a fine pointer. A List row's leading shows its List icon
 (`listIcon(list)`). Decorative (`aria-hidden`): the row's title names the List. With `large` it
-is a `Tile`'s square: 52px with 12px corners, the picture 28px, on every pointer.
+is a `Tile`'s square: 52px with 12px corners, the picture 28px, on every pointer. `badge`
+(`private` | `shared`): a List's Visibility as a 19px circle at the square's bottom-right corner,
+overhanging it by 6px, with a 13px picture (`Icon` `private`, a lock; `shared`, two people) and a
+2px ring in `cell` that cuts it from the square. Private stands out: a `label` circle, the picture
+in `cell`; Shared, the usual case, is quieter: a `tertiary-label` circle, the picture in `label`
+(both pairs in `theme.test.ts`). Shown in «Закреплённые» and «Списки» (`ListLinkRow`
+`showVisibility`), not on a Child page, where every List is Shared; still decorative: the row's
+`spokenText` says «Личный» or «Общий».
 `IconSquareButton` (`label`, `onClick`): the square as a button that opens `IconChoice`, at the
 right of «Название» in «Новый список»; a 44px target on touch, the accent ring on keyboard focus.
 

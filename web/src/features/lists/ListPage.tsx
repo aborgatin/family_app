@@ -48,7 +48,7 @@ export function ListPage({ homePath, useGoalHome }: ListPageProps) {
           label={t('ui.more')}
           items={[
             ...(pinItem === undefined ? [] : [pinItem]),
-            { label: t('settings.title'), to: listSettingsPath(list.id) },
+            { label: t('lists.settingsEntry'), to: listSettingsPath(list.id) },
           ]}
         />
       }

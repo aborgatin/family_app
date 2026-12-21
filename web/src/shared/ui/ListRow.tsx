@@ -55,6 +55,11 @@ export interface RowContentProps {
   /** A second, smaller line under the title (e.g. an email). */
   subtitle?: ReactNode;
   /**
+   * Already translated; read by VoiceOver after the title but not shown: what a picture in the
+   * row says (a List's Visibility badge, «Личный»).
+   */
+  spokenText?: string;
+  /**
    * Shows the whole subtitle, wrapped anywhere, instead of cutting it with «…»: for text the user
    * may need to read or select in full (a link to copy by hand).
    */
@@ -98,6 +103,7 @@ type ListRowProps = RowAction &
 export function ListRow({
   title,
   subtitle,
+  spokenText,
   wrapSubtitle,
   wrapTitle,
   leading,
@@ -113,6 +119,7 @@ export function ListRow({
     <RowInside
       title={title}
       subtitle={subtitle}
+      spokenText={spokenText}
       wrapSubtitle={wrapSubtitle}
       wrapTitle={wrapTitle}
       leading={leading}
@@ -212,6 +219,7 @@ const TONES = { label: '', destructive: 'text-destructive', accent: 'text-accent
 export function RowInside({
   title,
   subtitle,
+  spokenText,
   wrapSubtitle = false,
   wrapTitle = false,
   leading,
@@ -243,6 +251,7 @@ export function RowInside({
       >
         <span className={field ? 'block' : wrapTitle ? 'block wrap-break-word' : 'block truncate'}>
           {title}
+          {spokenText !== undefined && <span className="sr-only">, {spokenText}</span>}
         </span>
         {below}
         {subtitle !== undefined && (

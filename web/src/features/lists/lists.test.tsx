@@ -3,8 +3,9 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import ru from '@/shared/i18n/locales/ru.json';
 import { anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
-import { listIconOf } from '@/test/listIcon';
+import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { pickFromMoreMenu } from '@/test/navBar';
+import { pinnedRows } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -19,21 +20,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
 /**
- * Each List row of «Списки» under the chosen kind, top to bottom, as «icon · text»: the icon
- * square's picture and colour, the text the name then the count of open Items.
+ * Each List row of «Списки» under the chosen kind, top to bottom, as «icon+badge · text»: the
+ * icon square's picture and colour and its Visibility badge, the text the name, the Visibility
+ * VoiceOver reads, then the count of open Items.
  */
 async function listRows() {
   await screen.findByRole('radiogroup', { name: 'Вид' });
   return within(screen.getByRole('main'))
     .queryAllByRole('link')
-    .map((row) => `${listIconOf(row)} · ${row.textContent}`);
-}
-
-/** Each row of «Закреплённые» on Home, top to bottom, as «icon · text». */
-async function pinnedRows() {
-  return within(await screen.findByRole('region', { name: 'Закреплённые' }))
-    .queryAllByRole('link')
-    .map((row) => `${listIconOf(row)} · ${row.textContent}`);
+    .map((row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`);
 }
 
 /** Picks «Настройки» from the List screen's «⋯». */
@@ -80,7 +75,10 @@ describe('«Списки»', () => {
     renderApp('/lists');
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['cart/green · Аптека1', 'cart/green · Супермаркет2']);
+      expect(await listRows()).toEqual([
+        'cart/green+shared · Аптека, Общий1',
+        'cart/green+shared · Супермаркет, Общий2',
+      ]);
     });
 
     // Boris ticks Хлеб off and adds Йод to the pharmacy List.
@@ -89,7 +87,10 @@ describe('«Списки»', () => {
     window.dispatchEvent(new Event('online'));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['cart/green · Аптека2', 'cart/green · Супермаркет1']);
+      expect(await listRows()).toEqual([
+        'cart/green+shared · Аптека, Общий2',
+        'cart/green+shared · Супермаркет, Общий1',
+      ]);
     });
   });
 
@@ -118,7 +119,7 @@ describe('The «Новый …» sheet', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['cart/green · Аптека0']);
+      expect(await listRows()).toEqual(['cart/green+shared · Аптека, Общий0']);
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => {
@@ -143,7 +144,7 @@ describe('The «Новый …» sheet', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['listChecks/blue · Ремонт0']);
+      expect(await listRows()).toEqual(['listChecks/blue+private · Ремонт, Личный0']);
     });
     expect(syncServer.pushes).toEqual([]);
 
@@ -370,7 +371,7 @@ describe('The «Настройки списка» screen', () => {
       await screen.findByText('Не удалось сохранить: это может сделать только владелец списка'),
     ).toBeInTheDocument();
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green · Супермаркет0']);
+      expect(await pinnedRows()).toEqual(['cart/green+shared · Супермаркет, Общий0']);
     });
   });
 
@@ -393,7 +394,7 @@ describe('The «Настройки списка» screen', () => {
       expect(app.location()).toBe('/');
     });
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green · Аптека0']);
+      expect(await pinnedRows()).toEqual(['cart/green+shared · Аптека, Общий0']);
     });
     await waitFor(() => {
       expect(syncServer.operations('list')).toEqual([
@@ -436,7 +437,7 @@ describe('The «Настройки списка» screen', () => {
     await user.click(screen.getByRole('link', { name: 'Семья' }));
     expect(app.location()).toBe('/');
     await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green · Аптека0']);
+      expect(await pinnedRows()).toEqual(['cart/green+shared · Аптека, Общий0']);
     });
   });
 

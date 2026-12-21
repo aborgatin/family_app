@@ -608,15 +608,16 @@ export default {
       ],
     },
 
-    // «Списки», the second tab (#213): «Покупки» the first time, Shared lists without a header.
+    // «Списки», the second tab (#213): «Покупки» the first time, one list by name, each List icon
+    // with its Visibility badge (two people on a Shared list).
     {
       name: "lists-shopping",
       group: "Lists tab",
       path: "/lists",
       steps: [{ waitFor: "text=Гипермаркет" }],
     },
-    // The todo kind (the second segment): the Shared ones, then «Ремонт» under «Только мои»;
-    // chosen with a tap.
+    // The todo kind (the second segment), chosen with a tap: Shared and Private together by name,
+    // the lock on the Private «Ремонт».
     {
       name: "lists-todo",
       group: "Lists tab",
@@ -624,7 +625,7 @@ export default {
       steps: [
         { waitFor: "text=Гипермаркет" },
         { click: 'role=radiogroup[name="Вид"] >> label:has-text("TODO")' },
-        { waitFor: "text=Только мои" },
+        { waitFor: "text=Ремонт" },
       ],
     },
     // «Желания», remembered on the device from the last visit.

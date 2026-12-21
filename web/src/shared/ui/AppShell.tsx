@@ -12,8 +12,8 @@ import { useMountCount } from './mountRegistry';
  * It also owns the offline indicator's fallback spot: screens without a nav bar (auth, start-up
  * error) get it in the same top-right corner; a `Page` shows it in its own nav bar.
  *
- * `children` float over every screen (the app's `Toast`); they know whether a `TabBar` is shown
- * (`TabBarShown`), so they stay clear of it.
+ * `children` float over every screen (the app's `Toast`); they and the screens (a `TileGrid`'s
+ * `Toast`) know whether a `TabBar` is shown (`TabBarShown`), so they stay clear of it.
  */
 export function AppShell({ children }: { children?: ReactNode }) {
   const navBars = useMountCount();
@@ -22,13 +22,15 @@ export function AppShell({ children }: { children?: ReactNode }) {
   return (
     <NavBarRegistry value={navBars.register}>
       <TabBarRegistry value={tabBars.register}>
-        <div className="flex min-h-dvh">
-          <div className="min-w-0 flex-1">
-            <Outlet />
+        <TabBarShown value={tabBars.shown}>
+          <div className="flex min-h-dvh">
+            <div className="min-w-0 flex-1">
+              <Outlet />
+            </div>
           </div>
-        </div>
-        <OfflineCorner navBarShown={navBars.shown} />
-        <TabBarShown value={tabBars.shown}>{children}</TabBarShown>
+          <OfflineCorner navBarShown={navBars.shown} />
+          {children}
+        </TabBarShown>
       </TabBarRegistry>
     </NavBarRegistry>
   );
