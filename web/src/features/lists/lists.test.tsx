@@ -343,6 +343,10 @@ describe('The «Настройки списка» screen', () => {
     const sheet = await openSheet(user, ru.lists.kind.todo, NEW.todo);
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+    // Until the sheet has closed, the screen under it (`main`) is hidden from the accessibility tree.
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
     await user.click(await within(screen.getByRole('main')).findByRole('link', { name: /Ремонт/ }));
     await screen.findByRole('heading', { level: 1, name: 'Ремонт' });
     await openSettingsFromMenu(user);
