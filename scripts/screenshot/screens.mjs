@@ -1272,10 +1272,10 @@ export default {
       path: "/",
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить список дел"]' },
+        { click: 'role=button[name="Добавить список покупок"]' },
         {
           fill: 'role=dialog >> role=textbox[name="Название"]',
-          value: "Поездка на море",
+          value: "Дача",
         },
         { click: 'role=dialog >> role=button[name="Иконка"]' },
         { click: 'role=dialog[name="Иконка"] >> role=radio[name="Самолёт"]' },
