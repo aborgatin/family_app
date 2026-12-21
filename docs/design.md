@@ -927,16 +927,15 @@ cards sit on the page `background`.
 
 A grouped cell of tiles, iOS home-screen style: one per module in «Разделы» on Home (ticket #215).
 `TileGrid` takes a `header` (as a `GroupedSection`'s; it names the section, a region, and its
-`list`) and `Tile`s as children, on one `cell` with rounded corners, **four to a row on every
-width** (each a quarter of the cell). **One gap spaces the squares both ways**: `--tile-gap`, a
-quarter of the list's width less the 52px square (33.5px at a 390px phone, `25cqw - 52px`, the list
-being its own container), lies between two neighbouring squares on a row and between the bottom of
-one row's «скоро» line and the next row's squares (each tile pads itself by half of it above and
-below); the list's 8px padding all round keeps the outer squares as far from the cell's edges
-across as down. Every tile keeps the «скоро» line, empty on a live one, so every row is as tall.
+`list`) and `Tile`s as children, on one `cell` with rounded corners. **Each tile is a fixed 76px
+column** (the 52px square, and «Медкарта», the longest label, in one line under it), and as many go
+in a row as fit, from the left (an auto-fill grid of fixed columns), **12px apart both ways**:
+between neighbouring tiles on a row, and between the bottom of one row's «скоро» line and the next
+row's squares; the list's 8px padding all round. Four to a row at a 390px phone, all six in one row
+on a desktop. Every tile keeps the «скоро» line, empty on a live one, so every row is as tall.
 
 A `Tile` is a `large` `IconSquare` (`icon`, `color`) with its `label` under it (`caption`, one
-line, cut with an ellipsis), centred in its quarter:
+line, cut with an ellipsis), centred in its column:
 
 - **Live** (`to`): a link to the module's screen, dimmed while pressed, on hover with a fine
   pointer. Optional `badge` (`{count, label}`): a `CountBadge` at the square's top right corner,

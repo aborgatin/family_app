@@ -19,7 +19,7 @@ interface TileGridProps {
 }
 
 /**
- * A grouped cell of `Tile`s, four to a row on every width (Home «Разделы»), headed like a
+ * A grouped cell of `Tile`s, as many to a row as fit (Home «Разделы»), headed like a
  * `GroupedSection`. It holds the `Toast` an upcoming Tile shows: one at a time, the latest tap's.
  */
 export function TileGrid({ header, children }: TileGridProps) {
@@ -44,13 +44,10 @@ export function TileGrid({ header, children }: TileGridProps) {
 }
 
 /**
- * One value spaces the squares both ways: `--tile-gap`, the space between two neighbouring squares
- * on a row, a quarter of the list (`25cqw`, the list being its own container) less the 52px square:
- * 33.5px at a 390px phone. Each tile pads itself by half of it above and below, so the rows sit
- * `--tile-gap` apart too, from the bottom of one row's «скоро» line to the next row's squares. The
- * list's 8px padding all round then puts the outer squares as far from the cell's edges both ways.
+ * Fixed 76px columns (the 52px square and a one-line «Медкарта» under it), as many to a row as fit,
+ * from the left, 12px apart both ways: four to a row at a 390px phone, all six on a desktop.
  */
-const GRID = '@container grid grid-cols-4 rounded-xl bg-cell p-2 [--tile-gap:calc(25cqw-52px)]';
+const GRID = 'grid grid-cols-[repeat(auto-fill,76px)] gap-3 rounded-xl bg-cell p-2';
 
 interface TileBase {
   /** Already translated short name under the square («Медкарта»). */
@@ -76,7 +73,7 @@ type TileProps = TileBase &
   );
 
 const TARGET =
-  'relative flex w-full flex-col items-center gap-1.5 rounded-xl py-[calc(var(--tile-gap)/2)] ' +
+  'relative flex w-full flex-col items-center gap-1.5 rounded-xl ' +
   'text-label no-underline ' +
   `select-none transition-opacity duration-150 ${CONTROL_FOCUS}`;
 
@@ -126,7 +123,7 @@ export function Tile(props: TileProps) {
         {name}
         <span aria-hidden="true" className={CAPTION_LINE} />
         {badge !== undefined && (
-          <span className="absolute top-[calc(var(--tile-gap)/2)] left-1/2 ml-4 -translate-y-1/3">
+          <span className="absolute top-0 left-1/2 ml-4 -translate-y-1/3">
             <CountBadge count={badge.count} label={badge.label} />
           </span>
         )}
