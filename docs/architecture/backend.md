@@ -656,9 +656,8 @@ Notifications (spec #189).
   carries its own, `PushMessage.notification` `NORMAL` 24 h, `reminder` `HIGH` 24 h,
   `announcement` `NORMAL` 7 days); after the commit each goes out through `Pushes.send` with its
   TTL and urgency, Notifications first, then Reminders, then the Announcement (or the Update
-  summary). A
-  push that throws (a database call on the way out) is logged and costs only itself; the rest of
-  the step is still sent. A crash between the commit and the sending loses those pushes rather
+  summary). A push that throws (a database call on the way out) is logged and costs only itself;
+  the rest of the step is still sent. A crash between the commit and the sending loses those pushes rather
   than sending them twice.
   `notifications.schedule.SchedulerConfig` runs it at second 0 of every minute (`@Scheduled(cron
   = "0 * * * * *")`), in the web app only (`@ConditionalOnWebApplication`, so no operator
