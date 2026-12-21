@@ -20,13 +20,13 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
 
-// «Цели и сферы» (spec #151, ticket #154): the Goals switch in Settings, the hub it opens, and
-// (spec #208) the «Цели» tile on Home, which opens the hub or, with the switch off, its offer to turn it on.
+// «Цели и сферы» (spec #151, ticket #154): the Goals switch, the hub, and (spec #208) the «Цели»
+// tile on Home, which opens the hub or, with the switch off, its offer to turn it on. Since spec
+// #222 the switch is no longer in Settings: the hub's offer «Включить» turns it on and its «⋯»
+// «Выключить цели» turns it off.
 
 const TITLE = 'Цели и сферы';
-const ABOUT = 'Колесо сфер, цели, привычки и итоги месяца. Видны только вам.';
 const NEEDS_INTERNET = 'Нужен интернет, чтобы включить';
-const NEEDS_INTERNET_TO_TURN_OFF = 'Нужен интернет, чтобы выключить';
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
@@ -37,98 +37,9 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
 
-async function goalsSection() {
-  return screen.findByRole('region', { name: TITLE });
-}
-
-async function goalsSwitch() {
-  return within(await goalsSection()).findByRole('switch', { name: TITLE });
-}
-
 function announce(sse: FakeEventSource) {
   sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
 }
-
-/** The section right after the one named `name`. */
-function sectionAfter(name: string) {
-  const regions = screen.getAllByRole('region');
-  return regions[regions.indexOf(screen.getByRole('region', { name })) + 1];
-}
-
-describe('Settings «Цели и сферы»', () => {
-  it('is a section between «Ассистенты» and «Идеи», off, with its footer', async () => {
-    renderApp('/settings');
-
-    expect(await goalsSwitch()).not.toBeChecked();
-    expect(within(await goalsSection()).getByText(ABOUT)).toBeInTheDocument();
-    expect(sectionAfter('Ассистенты')).toBe(await goalsSection());
-    expect(sectionAfter(TITLE)).toBe(screen.getByRole('region', { name: 'Идеи' }));
-  });
-
-  it('shows the switch on when the Member turned it on', async () => {
-    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
-
-    renderApp('/settings');
-
-    await waitFor(async () => {
-      expect(await goalsSwitch()).toBeChecked();
-    });
-  });
-
-  it('turns it on through the server, then off without asking', async () => {
-    const saves = goalsSwitchServer();
-    const user = userEvent.setup();
-    renderApp('/settings');
-
-    await user.click(await goalsSwitch());
-
-    await waitFor(async () => {
-      expect(await goalsSwitch()).toBeChecked();
-    });
-    expect(saves.received).toEqual([{ enabled: true }]);
-
-    await user.click(await goalsSwitch());
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await waitFor(async () => {
-      expect(await goalsSwitch()).not.toBeChecked();
-    });
-    expect(saves.received).toEqual([{ enabled: true }, { enabled: false }]);
-  });
-
-  it('stays off offline and says it needs the internet', async () => {
-    const saves = goalsSwitchServer();
-    const user = userEvent.setup();
-    renderApp('/settings');
-    const toggle = await goalsSwitch();
-
-    network.goOffline();
-    await user.click(toggle);
-
-    expect(await within(await goalsSection()).findByText(NEEDS_INTERNET)).toBeInTheDocument();
-    expect(await goalsSwitch()).not.toBeChecked();
-    expect(saves.received).toEqual([]);
-  });
-
-  it('stays on offline and says turning it off needs the internet', async () => {
-    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
-    const saves = goalsSwitchServer();
-    const user = userEvent.setup();
-    renderApp('/settings');
-    await waitFor(async () => {
-      expect(await goalsSwitch()).toBeChecked();
-    });
-
-    network.goOffline();
-    await user.click(await goalsSwitch());
-
-    const section = await goalsSection();
-    expect(await within(section).findByText(NEEDS_INTERNET_TO_TURN_OFF)).toBeInTheDocument();
-    expect(within(section).queryByText(NEEDS_INTERNET)).not.toBeInTheDocument();
-    expect(await goalsSwitch()).toBeChecked();
-    expect(saves.received).toEqual([]);
-  });
-});
 
 const OFFER =
   'Оценивайте сферы жизни раз в месяц, ставьте цели на год и отмечайте привычки. Это видно только вам.';
@@ -185,10 +96,10 @@ describe('The hub /goals', () => {
     expect(received).toEqual([{ enabled: true }]);
     await hubShown();
     expect(app.location()).toBe('/goals');
-    await app.router.navigate('/settings');
-    await waitFor(async () => {
-      expect(await goalsSwitch()).toBeChecked();
-    });
+    // It stays on: back on Home and into «Цели» again, the hub opens, not the offer.
+    await app.router.navigate('/');
+    await user.click(await moduleTile('Цели'));
+    await hubShown();
   });
 
   it('offers to turn Goals on when the switch was never turned on, once the first sync has come', async () => {

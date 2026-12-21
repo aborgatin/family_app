@@ -68,6 +68,7 @@ export { Sheet } from './Sheet';
 export { positionAfterMove } from './positionAfterMove';
 export { SortableList, type SortableRow } from './SortableList';
 export { Toast } from './Toast';
+export { EditButton, type EditMode } from './EditButton';
 export { Card, CardGrid } from './CardGrid';
 export { Tile, TileGrid } from './TileGrid';
 export { CountBadge } from './CountBadge';

@@ -423,7 +423,7 @@ describe('Deleting in Settings', () => {
 
   it('a Child field deletes its values for every Child, not the other fields’', async () => {
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/family');
     const fields = await screen.findByRole('region', { name: 'Поля профиля' });
     await within(fields).findByRole('textbox', { name: 'Название поля «Размер обуви»' });
 

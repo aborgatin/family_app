@@ -162,38 +162,18 @@ describe('«Новая идея» and Assistants', () => {
   });
 
   it('offers a Member without one to connect an Assistant in Settings «Ассистенты»', async () => {
-    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     const user = userEvent.setup();
     const app = renderApp('/ideas');
 
     const sheet = await openSheet(user);
     await user.click(await within(sheet).findByRole('link', { name: 'Подключить ассистента' }));
 
-    expect(app.location()).toBe('/settings#assistants');
-    const assistants = await screen.findByRole('region', { name: 'Ассистенты' });
-    await waitFor(() => {
-      expect(scrolled.mock.contexts).toContain(assistants);
-    });
+    expect(
+      await screen.findByRole('heading', { name: 'Ассистенты', level: 1 }),
+    ).toBeInTheDocument();
+    expect(app.location()).toBe('/settings/assistants');
     expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Или голосом/)).not.toBeInTheDocument();
-  });
-
-  it('closes when «Подключить ассистента» is tapped from Settings', async () => {
-    const user = userEvent.setup();
-    const app = renderApp('/settings');
-    await user.click(
-      within(await screen.findByRole('region', { name: 'Идеи' })).getByRole('button', {
-        name: 'Предложить идею',
-      }),
-    );
-    const sheet = await screen.findByRole('dialog', { name: 'Новая идея' });
-
-    await user.click(await within(sheet).findByRole('link', { name: 'Подключить ассистента' }));
-
-    expect(app.location()).toBe('/settings#assistants');
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();
-    });
   });
 
   it('says neither offline, where it can’t tell', async () => {

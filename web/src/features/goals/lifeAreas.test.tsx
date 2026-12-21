@@ -81,18 +81,15 @@ describe('Opening «Сферы»', () => {
   });
 
   it('shows the starter set after the switch first goes on', async () => {
+    // Never turned on yet, so no Life areas: turning it on is what creates them.
+    syncServer.seed('goals_profile', [goalsProfileRow(false)]);
     goalsSwitchServer();
     const user = userEvent.setup();
-    const app = renderApp('/settings');
+    const app = renderApp('/goals');
 
-    const toggle = await within(
-      await screen.findByRole('region', { name: 'Цели и сферы' }),
-    ).findByRole('switch', { name: 'Цели и сферы' });
-    await user.click(toggle);
-    await waitFor(() => {
-      expect(toggle).toBeChecked();
-    });
-    await app.router.navigate('/goals/areas');
+    await user.click(await screen.findByRole('button', { name: 'Включить' }));
+    await pickFromMoreMenu(user, 'Сферы');
+    expect(app.location()).toBe('/goals/areas');
 
     await showing(STARTER_AREAS);
   });

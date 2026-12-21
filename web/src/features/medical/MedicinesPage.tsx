@@ -2,9 +2,11 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   EditableRow,
+  EditButton,
   GroupedSection,
   ListRow,
   LoadingRow,
+  Page,
   useAutoSaveText,
   useEditableList,
   useFooterLines,
@@ -16,13 +18,18 @@ import type { Medicine } from './medicalTypes';
 import { NewMedicineSheet } from './NewMedicineSheet';
 import { newMedicineId, useMedicines } from './useMedicines';
 
+interface MedicinesPageProps {
+  /** Path of Settings, where the screen goes back to. */
+  settingsPath: string;
+}
+
 /**
- * «Лекарства» in Settings, built like «Поля профиля»: a row per Medicine, by name, renamed in place
- * (auto-saved; a name the list already has is refused); edit mode, a swipe or right-click deletes,
- * always after the action sheet. «Добавить лекарство» opens the «Новое лекарство» sheet. All data
- * access goes through `useMedicines()`.
+ * Settings «Лекарства», built like «Поля профиля»: a row per Medicine, by name, renamed in place
+ * (auto-saved; a name the list already has is refused); «Изменить» in the nav bar, a swipe or
+ * right-click deletes, always after the action sheet. «Добавить лекарство» opens the «Новое
+ * лекарство» sheet. All data access goes through `useMedicines()`.
  */
-export function MedicinesSettings() {
+export function MedicinesPage({ settingsPath }: MedicinesPageProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { load, add, rename, remove } = useMedicines();
@@ -34,7 +41,11 @@ export function MedicinesSettings() {
   const medicines = load.status === 'ready' ? load.value : [];
 
   return (
-    <>
+    <Page
+      title={t('medicines.title')}
+      back={{ to: settingsPath, title: t('settings.title') }}
+      {...(medicines.length > 0 && { actions: <EditButton {...list.edit} /> })}
+    >
       {addingId !== undefined && (
         <NewMedicineSheet
           key={addingId}
@@ -46,8 +57,8 @@ export function MedicinesSettings() {
         />
       )}
       <GroupedSection
-        header={t('medicines.title')}
-        {...(medicines.length > 0 && { edit: list.edit })}
+        label={t('medicines.title')}
+        {...(medicines.length > 0 && { edit: { ...list.edit, inNavBar: true } })}
         messages={[
           ...failures.messages,
           lines.failure(list.error),
@@ -80,7 +91,7 @@ export function MedicinesSettings() {
           />
         ))}
       </GroupedSection>
-    </>
+    </Page>
   );
 }
 

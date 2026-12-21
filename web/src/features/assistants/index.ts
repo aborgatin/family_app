@@ -1,5 +1,6 @@
 export { CONSENT_PATH, ConsentPage } from './ConsentPage';
-export { ACTIONS_PATH, AssistantActionsPage } from './AssistantActionsPage';
-export { ASSISTANTS_SECTION, AssistantsSection } from './AssistantsSection';
+export { AssistantActionsPage } from './AssistantActionsPage';
+export { ACTIONS_PATH, ASSISTANTS_SETTINGS_PATH } from './assistantsPaths';
+export { AssistantsPage, useConnectedAssistantNames } from './AssistantsPage';
 export { useConnectedAssistant } from './useConnectedAssistant';
 export type { Assistant, AssistantAction, Connection } from './assistantsApi';

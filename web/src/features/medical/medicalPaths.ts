@@ -80,3 +80,9 @@ export function documentBackOf(state: unknown): PageBack | undefined {
     ? { to: back.to, title: back.title }
     : undefined;
 }
+
+/**
+ * Settings «Лекарства» (its own screen since spec #222, ticket #223); under `/settings`, whose
+ * feature imports this one, so the prefix is written out here.
+ */
+export const MEDICINES_SETTINGS_PATH = '/settings/medicines';

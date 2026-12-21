@@ -26,20 +26,20 @@ export function childSettingsPath(id: string): string {
 }
 
 interface ChildSettingsPageProps {
-  /** Path of Settings, where the screen goes back to. */
-  settingsPath: string;
+  /** Path of Settings «Взрослые и дети», where the screen goes back to. */
+  familyPath: string;
 }
 
 /**
  * A Child's settings screen (`/settings/children/:id`; not the Child page, `ChildPage`): Имя, Цвет and День рождения, each saved by itself
- * (auto-save), and «Удалить ребёнка», which asks first and then goes back to Settings. Data only
+ * (auto-save), and «Удалить ребёнка», which asks first and then goes back to «Взрослые и дети». Data only
  * through `useChild(id)`.
  */
-export function ChildSettingsPage({ settingsPath }: ChildSettingsPageProps) {
+export function ChildSettingsPage({ familyPath }: ChildSettingsPageProps) {
   const { t } = useTranslation();
   const { id } = useParams();
   const { load, child, save, remove } = useChild(id);
-  const back = { to: settingsPath, title: t('settings.title') };
+  const back = { to: familyPath, title: t('settings.family.title') };
 
   if (child !== undefined) {
     return (
@@ -49,7 +49,7 @@ export function ChildSettingsPage({ settingsPath }: ChildSettingsPageProps) {
           child={child}
           save={save}
           remove={remove}
-          settingsPath={settingsPath}
+          familyPath={familyPath}
         />
       </Page>
     );
@@ -72,10 +72,10 @@ interface ChildEditorProps {
   child: Child;
   save: (id: string, fields: Partial<ChildDetails>) => Promise<void>;
   remove: (id: string) => Promise<void>;
-  settingsPath: string;
+  familyPath: string;
 }
 
-function ChildEditor({ child, save, remove, settingsPath }: ChildEditorProps) {
+function ChildEditor({ child, save, remove, familyPath }: ChildEditorProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const navigate = useNavigate();
@@ -135,7 +135,7 @@ function ChildEditor({ child, save, remove, settingsPath }: ChildEditorProps) {
     setDeleteError(undefined);
     try {
       await remove(id);
-      await navigate(settingsPath, { replace: true });
+      await navigate(familyPath, { replace: true });
     } catch (failure: unknown) {
       setDeleting(false);
       setDeleteError(errorMessage(asApiError(failure)));

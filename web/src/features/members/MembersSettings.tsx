@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useSession, type Member } from '@/features/auth';
+import { useSession } from '@/features/auth';
 import { errorMessage } from '@/shared/api';
 import type { ReactNode } from 'react';
 import {
@@ -11,24 +11,18 @@ import {
   type SectionMessage,
 } from '@/shared/ui';
 import { InvitesSection, useInviteMember, useInvites } from './InvitesSettings';
-import { ProfileSection } from './ProfileSection';
 import { useMembers, type MembersLoad } from './useMembers';
 
 /**
- * The Members' sections of Settings: «Взрослые», the Invites, the logged-in Member's own profile
- * (which opens the password screen). All of it is online-only by design (S4 exception).
+ * The Members' sections of Settings «Взрослые и дети»: «Взрослые» and the Invites. All of it is
+ * online-only by design (S4 exception).
  */
 export function MembersSettings() {
-  const { session, memberChanged } = useSession();
-  const { load, retry, replaced } = useMembers();
+  const { session } = useSession();
+  const { load, retry } = useMembers();
   const me = session.member;
   const invites = useInvites();
   const inviting = useInviteMember(invites.added);
-
-  function saved(member: Member) {
-    memberChanged(member);
-    replaced(member);
-  }
 
   return (
     <>
@@ -40,7 +34,6 @@ export function MembersSettings() {
         inviteMessages={inviting.messages}
       />
       <InvitesSection invites={invites} onRevoked={inviting.revoked} />
-      {me !== null && <ProfileSection member={me} onSaved={saved} />}
     </>
   );
 }

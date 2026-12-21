@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
@@ -18,18 +19,36 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
 
+/** Waits for Settings «Профиль» and returns its «Изменить пароль» group. */
+async function profilePasswordGroup() {
+  await screen.findByRole('heading', { name: 'Профиль', level: 1 });
+  return screen.getByRole('region', { name: 'Изменить пароль' });
+}
+
 describe('Opening the password screen', () => {
-  it('opens from «Изменить пароль» in «Ваш профиль»', async () => {
+  it('opens from «Изменить пароль» in «Профиль»', async () => {
     const user = userEvent.setup();
 
-    const app = renderApp('/settings');
-    const profile = await screen.findByRole('region', { name: 'Ваш профиль' });
+    const app = renderApp('/settings/profile');
+    const profile = await profilePasswordGroup();
     await user.click(within(profile).getByRole('link', { name: 'Изменить пароль' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Изменить пароль', level: 1 }),
     ).toBeInTheDocument();
     expect(app.location()).toBe('/settings/password');
+  });
+
+  it('goes back to «Профиль»', async () => {
+    const user = userEvent.setup();
+
+    const app = renderApp('/settings/password');
+    await screen.findByRole('heading', { name: 'Изменить пароль', level: 1 });
+    expect(backLink()).toHaveTextContent('Профиль');
+    await user.click(backLink());
+
+    await profilePasswordGroup();
+    expect(app.location()).toBe('/settings/profile');
   });
 
   it('opens from a deep link, and only when logged in', async () => {
@@ -89,7 +108,7 @@ describe('Changing the password', () => {
     expect(done()).toBeDisabled();
   });
 
-  it('on «Готово» changes it and goes back to Settings, saying «Пароль изменён»', async () => {
+  it('on «Готово» changes it and goes back to «Профиль», saying «Пароль изменён»', async () => {
     const received = passwordAnswers(changed);
     const user = userEvent.setup();
 
@@ -98,9 +117,9 @@ describe('Changing the password', () => {
     await user.type(next(), 'brand-new-pass');
     await user.click(done());
 
-    const profile = await screen.findByRole('region', { name: 'Ваш профиль' });
+    const profile = await profilePasswordGroup();
     expect(within(profile).getByRole('status')).toHaveTextContent('Пароль изменён');
-    expect(app.location()).toBe('/settings');
+    expect(app.location()).toBe('/settings/profile');
     expect(received).toEqual([
       {
         body: { currentPassword: 'secret123', newPassword: 'brand-new-pass' },
@@ -109,7 +128,7 @@ describe('Changing the password', () => {
     ]);
   });
 
-  it('says «Пароль изменён» only once: not again on coming back to Settings later', async () => {
+  it('says «Пароль изменён» only once: not again on coming back to «Профиль» later', async () => {
     passwordAnswers(changed);
     const user = userEvent.setup();
 
@@ -117,24 +136,24 @@ describe('Changing the password', () => {
     await user.type(current(), 'secret123');
     await user.type(next(), 'brand-new-pass');
     await user.click(done());
-    let profile = await screen.findByRole('region', { name: 'Ваш профиль' });
+    let profile = await profilePasswordGroup();
     expect(within(profile).getByRole('status')).toHaveTextContent('Пароль изменён');
 
     await user.click(within(profile).getByRole('link', { name: 'Изменить пароль' }));
     await screen.findByRole('heading', { name: 'Изменить пароль', level: 1 });
     await app.router.navigate(-1);
 
-    profile = await screen.findByRole('region', { name: 'Ваш профиль' });
-    expect(app.location()).toBe('/settings');
+    profile = await profilePasswordGroup();
+    expect(app.location()).toBe('/settings/profile');
     expect(within(profile).queryByText('Пароль изменён')).not.toBeInTheDocument();
   });
 
-  it('after the change, going back from Settings doesn’t reopen the password screen', async () => {
+  it('after the change, going back from «Профиль» doesn’t reopen the password screen', async () => {
     passwordAnswers(changed);
     const user = userEvent.setup();
 
-    const app = renderApp('/settings');
-    const profile = await screen.findByRole('region', { name: 'Ваш профиль' });
+    const app = renderApp('/settings/profile');
+    const profile = await profilePasswordGroup();
     await user.click(within(profile).getByRole('link', { name: 'Изменить пароль' }));
     await screen.findByRole('heading', { name: 'Изменить пароль', level: 1 });
     await user.type(current(), 'secret123');
@@ -144,8 +163,8 @@ describe('Changing the password', () => {
 
     await app.router.navigate(-1);
 
-    await screen.findByRole('region', { name: 'Ваш профиль' });
-    expect(app.location()).toBe('/settings');
+    await profilePasswordGroup();
+    expect(app.location()).toBe('/settings/profile');
   });
 
   it('submits on Enter', async () => {
@@ -157,7 +176,7 @@ describe('Changing the password', () => {
     await user.type(next(), 'brand-new-pass{Enter}');
 
     await waitFor(() => {
-      expect(app.location()).toBe('/settings');
+      expect(app.location()).toBe('/settings/profile');
     });
     expect(received).toHaveLength(1);
   });
@@ -173,16 +192,16 @@ describe('Changing the password', () => {
     expect(received).toEqual([]);
   });
 
-  it('Settings opened the usual way says nothing about the password', async () => {
-    renderApp('/settings');
+  it('«Профиль» opened the usual way says nothing about the password', async () => {
+    renderApp('/settings/profile');
 
-    const profile = await screen.findByRole('region', { name: 'Ваш профиль' });
+    const profile = await profilePasswordGroup();
     expect(within(profile).queryByText('Пароль изменён')).not.toBeInTheDocument();
   });
 });
 
 describe('Leaving without saving', () => {
-  it('Esc goes back to Settings and sends nothing', async () => {
+  it('Esc goes back to «Профиль» and sends nothing', async () => {
     const received = passwordAnswers(changed);
     const user = userEvent.setup();
 
@@ -190,22 +209,22 @@ describe('Leaving without saving', () => {
     await user.type(current(), 'secret123');
     await user.keyboard('{Escape}');
 
-    expect(await screen.findByRole('region', { name: 'Ваш профиль' })).toBeInTheDocument();
-    expect(app.location()).toBe('/settings');
+    await profilePasswordGroup();
+    expect(app.location()).toBe('/settings/profile');
     expect(screen.queryByText('Пароль изменён')).not.toBeInTheDocument();
     expect(received).toEqual([]);
   });
 
-  it('the back button goes back to Settings and sends nothing', async () => {
+  it('the back button goes back to «Профиль» and sends nothing', async () => {
     const received = passwordAnswers(changed);
     const user = userEvent.setup();
 
     const app = await openScreen();
     await user.type(current(), 'secret123');
-    await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    await user.click(screen.getByRole('link', { name: 'Профиль' }));
 
-    expect(await screen.findByRole('region', { name: 'Ваш профиль' })).toBeInTheDocument();
-    expect(app.location()).toBe('/settings');
+    await profilePasswordGroup();
+    expect(app.location()).toBe('/settings/profile');
     expect(received).toEqual([]);
   });
 });

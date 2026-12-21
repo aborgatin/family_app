@@ -8,7 +8,8 @@ import { fakePushDevice, pushServer, subscriptionJson, VAPID_PUBLIC_KEY } from '
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
-// Settings «Уведомления»: the Notifications switch and this device (spec #104, ticket #108).
+// Settings «Уведомления» (/settings/notifications): the Notifications switch and this device
+// (spec #104, ticket #108; its own screen since spec #222).
 
 const ABOUT =
   'Списки, которые меняет другой взрослый, напоминания о сроках задач и новое в приложении.';
@@ -83,31 +84,31 @@ describe('The «Уведомления» section', () => {
   it('shows the switch as the session has it, with what it covers', async () => {
     loggedInAs(annaWith(true));
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
 
     const toggle = await notificationsSwitch();
     expect(toggle).toBeChecked();
     expect(toggle).toHaveAccessibleDescription(expect.stringContaining(ABOUT));
   });
 
-  it('shows no header, since the switch already says «Уведомления», and comes before «Оформление»', async () => {
+  it('shows no header, since the switch already says «Уведомления», and comes before «Идеи»', async () => {
     loggedInAs(anna);
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
 
     const notifications = await section();
     expect(within(notifications).getByRole('switch', { name: 'Уведомления' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Уведомления' })).not.toBeInTheDocument();
-    const appearance = screen.getByRole('region', { name: 'Оформление' });
-    expect(notifications.compareDocumentPosition(appearance)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(
+      within(notifications).queryByRole('heading', { name: 'Уведомления' }),
+    ).not.toBeInTheDocument();
+    const ideas = screen.getByRole('region', { name: 'Идеи' });
+    expect(notifications.compareDocumentPosition(ideas)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('is off until the Member turns it on', async () => {
     loggedInAs(anna);
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
 
     expect(await notificationsSwitch()).not.toBeChecked();
   });
@@ -119,7 +120,7 @@ describe('The switch', () => {
     const received = profileSaves();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     await user.click(await notificationsSwitch());
 
     await waitFor(() => {
@@ -134,7 +135,7 @@ describe('The switch', () => {
     const received = profileSaves();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     await user.click(await notificationsSwitch());
 
     await waitFor(() => {
@@ -147,7 +148,7 @@ describe('The switch', () => {
     loggedInAs(anna);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     const toggle = await notificationsSwitch();
     network.goOffline();
     await user.click(toggle);
@@ -174,7 +175,7 @@ describe('Turning it on, on a device that can receive push', () => {
     const save = heldProfileSave();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     await user.click(await notificationsSwitch());
 
     // Asked while the switch is still saving: iOS asks only during the tap itself.
@@ -202,7 +203,7 @@ describe('Turning it on, on a device that can receive push', () => {
     const received = profileSaves();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     await user.click(await notificationsSwitch());
 
     expect(await within(await section()).findByText(DENIED)).toBeInTheDocument();
@@ -220,7 +221,7 @@ describe('Turning it on, on a device that can receive push', () => {
     profileSaves();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     await user.click(await notificationsSwitch());
 
     const notifications = await section();
@@ -242,7 +243,7 @@ describe('A device that can’t receive push yet', () => {
     loggedInAs(anna);
     fakePushDevice({ permission: 'denied' });
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
 
     expect(await within(await section()).findByText(DENIED)).toBeInTheDocument();
     expect(screen.queryByText(UNAVAILABLE)).not.toBeInTheDocument();
@@ -254,7 +255,7 @@ describe('A device that can’t receive push yet', () => {
     const push = pushServer();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     const notifications = await section();
     await user.click(await within(notifications).findByRole('button', { name: ENABLE_HERE }));
 
@@ -271,7 +272,7 @@ describe('A device that can’t receive push yet', () => {
     loggedInAs(anna);
     fakePushDevice({ permission: 'default' });
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     await section();
 
     expect(screen.queryByRole('button', { name: ENABLE_HERE })).not.toBeInTheDocument();
@@ -290,7 +291,7 @@ describe('Turning it off', () => {
     const received = profileSaves();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     await user.click(await notificationsSwitch());
 
     await waitFor(() => {
@@ -385,11 +386,11 @@ describe('At launch', () => {
     });
   });
 
-  it('opens Settings with this device subscribed, not offering it again', async () => {
+  it('opens Settings «Уведомления» with this device subscribed, not offering it again', async () => {
     loggedInAs(annaWith(true));
     fakePushDevice({ permission: 'granted' });
     const push = pushServer();
-    // The key comes only once Settings is open, so it opens while the device subscribes.
+    // The key comes only once the screen is open, so it opens while the device subscribes.
     let giveKey: (() => void) | undefined;
     server.use(
       http.get('/api/push/vapid-public-key', async () => {
@@ -400,7 +401,7 @@ describe('At launch', () => {
       }),
     );
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     await section();
     giveKey?.();
     await waitFor(() => {
@@ -446,7 +447,7 @@ describe('Logging out', () => {
     logoutAnswers(requests);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     await logOut(user);
 
     expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();
@@ -466,7 +467,7 @@ describe('Logging out', () => {
     logoutAnswers(requests);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     await logOut(user);
 
     expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();

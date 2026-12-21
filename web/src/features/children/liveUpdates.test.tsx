@@ -33,7 +33,7 @@ let app: ReturnType<typeof renderApp> | undefined;
 /** Settings is open and showing Маша, after the first sync; returns the live-update connection. */
 async function settingsOpenWithMasha() {
   syncServer.seed('child', [masha]);
-  app = renderApp('/settings');
+  app = renderApp('/settings/family');
   expect(await within(await childrenList()).findByText('Маша')).toBeInTheDocument();
   await waitFor(() => {
     expect(FakeEventSource.instances).not.toHaveLength(0);

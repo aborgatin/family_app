@@ -185,16 +185,15 @@ describe('«Что нового»', () => {
 });
 
 describe('«Что нового» in Settings', () => {
-  it('is a row just above «Выйти» that opens the list', async () => {
+  it('is the last row, in its own group after «Общее для семьи», and opens the list', async () => {
     announced(ideas);
     const { location } = renderApp('/settings');
 
     const row = await screen.findByRole('link', { name: TITLE });
-    const logout = screen.getByRole('button', { name: 'Выйти' });
-    const appearance = screen.getByRole('region', { name: 'Оформление' });
-    expect(appearance.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(row.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(row.closest('section')).not.toBe(logout.closest('section'));
+    const shared = screen.getByRole('region', { name: 'Общее для семьи' });
+    expect(shared.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(shared).not.toContainElement(row);
+    expect(within(screen.getByRole('main')).getAllByRole('link').at(-1)).toBe(row);
 
     await userEvent.click(row);
 

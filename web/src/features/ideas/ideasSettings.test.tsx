@@ -6,14 +6,12 @@ import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/t
 import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
 
-// Settings «Идеи» (spec #189, ticket #195): suggesting an Idea from Settings, and the Developer
-// switch «Разработчик».
+// The Developer switch «Разработчик» (spec #189, ticket #195), in the «Идеи» group of Settings
+// «Уведомления» since spec #222; Settings no longer offers «Предложить идею».
 
 const ABOUT =
   'Разработчику приходят уведомления о новых идеях. Больше в приложении ничего не меняется.';
-const SENT = 'Идея отправлена — она в разделе «Идеи»';
 const NEEDS_INTERNET = 'Нужен интернет, чтобы включить';
 
 function loggedInAs(member: typeof anna) {
@@ -55,72 +53,45 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
 
-describe('Settings «Идеи»', () => {
-  it('comes after «Цели и сферы», the switch off, with its footer', async () => {
+describe('Settings «Уведомления» «Идеи»', () => {
+  it('comes after «Уведомления» with only «Разработчик», the switch off, with its footer', async () => {
     loggedInAs(anna);
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
 
     const toggle = await developerSwitch();
     expect(toggle).not.toBeChecked();
     expect(toggle).toHaveAccessibleDescription(expect.stringContaining(ABOUT));
-    expect(sectionAfter('Цели и сферы')).toBe(await section());
+    expect(sectionAfter('Уведомления')).toBe(await section());
     expect(within(await section()).getByRole('heading', { name: 'Идеи' })).toBeInTheDocument();
+    expect(within(await section()).getAllByRole('switch')).toEqual([toggle]);
+    expect(
+      within(await section()).queryByRole('button', { name: 'Предложить идею' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('is not on Settings itself, which has no «Предложить идею», but on «Уведомления»', async () => {
+    loggedInAs(anna);
+    const user = userEvent.setup();
+    const app = renderApp('/settings');
+
+    await screen.findByRole('heading', { name: 'Настройки', level: 1 });
+    expect(screen.queryByRole('button', { name: 'Предложить идею' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Предложить идею' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Разработчик' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: /^Уведомления/ }));
+
+    expect(await developerSwitch()).toBeInTheDocument();
+    expect(app.location()).toBe('/settings/notifications');
   });
 
   it('shows the switch on when the Member turned it on', async () => {
     loggedInAs({ ...anna, developer: true });
 
-    renderApp('/settings');
+    renderApp('/settings/notifications');
 
     expect(await developerSwitch()).toBeChecked();
-  });
-});
-
-describe('«Предложить идею» in Settings', () => {
-  it('opens «Новая идея» over Settings, and after «Отправить» stays there saying where it went', async () => {
-    loggedInAs(anna);
-    const user = userEvent.setup();
-    const app = renderApp('/settings');
-
-    await user.click(within(await section()).getByRole('button', { name: 'Предложить идею' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Новая идея' });
-    expect(app.location()).toBe('/settings');
-    await user.type(within(sheet).getByRole('textbox', { name: 'Коротко' }), 'Тёмная тема');
-    await user.click(within(sheet).getByRole('button', { name: 'Отправить' }));
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();
-    });
-    expect(app.location()).toBe('/settings');
-    // Announced: a screen reader hears where the Idea went once the sheet closes.
-    expect(await within(await section()).findByRole('status')).toHaveTextContent(SENT);
-    expect(within(await section()).getByText(ABOUT)).toBeInTheDocument();
-    await waitFor(() => {
-      expect(syncServer.operations('idea')).toHaveLength(1);
-    });
-    expect(syncServer.operations('idea')[0]?.fields).toEqual({
-      authorId: anna.id,
-      title: 'Тёмная тема',
-      status: 'new',
-    });
-  });
-
-  it('says nothing was sent after «Отмена»', async () => {
-    loggedInAs(anna);
-    const user = userEvent.setup();
-    renderApp('/settings');
-
-    await user.click(within(await section()).getByRole('button', { name: 'Предложить идею' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Новая идея' });
-    await user.click(within(sheet).getByRole('button', { name: 'Отмена' }));
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Новая идея' })).not.toBeInTheDocument();
-    });
-    expect(within(await section()).queryByText(SENT)).not.toBeInTheDocument();
-    expect(within(await section()).queryByRole('status')).not.toBeInTheDocument();
-    expect(within(await section()).getByText(ABOUT)).toBeInTheDocument();
   });
 });
 
@@ -129,7 +100,7 @@ describe('The «Разработчик» switch', () => {
     loggedInAs(anna);
     const received = profileSaves();
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/notifications');
 
     await user.click(await developerSwitch());
 
@@ -154,7 +125,7 @@ describe('The «Разработчик» switch', () => {
     loggedInAs(anna);
     const received = profileSaves();
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/notifications');
     const toggle = await developerSwitch();
 
     network.goOffline();

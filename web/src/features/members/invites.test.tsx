@@ -138,7 +138,7 @@ describe('Inviting a new Member', () => {
     const user = userEvent.setup();
     const clipboard = browserClipboard({ pending: () => !answered });
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const membersSection = await membersRegion();
     await user.click(await within(membersSection).findByRole('button', { name: INVITE }));
 
@@ -157,7 +157,7 @@ describe('Inviting a new Member', () => {
     const user = userEvent.setup();
     browserClipboard();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const membersSection = await membersRegion();
     await user.click(await within(membersSection).findByRole('button', { name: INVITE }));
     expect(await within(membersSection).findByRole('status')).toHaveTextContent(
@@ -177,7 +177,7 @@ describe('Inviting a new Member', () => {
     const user = userEvent.setup();
     const clipboard = browserClipboard({ fails: true });
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const membersSection = await membersRegion();
     await user.click(await within(membersSection).findByRole('button', { name: INVITE }));
     expect(await within(membersSection).findByText(URL)).toBeInTheDocument();
@@ -196,7 +196,7 @@ describe('Inviting a new Member', () => {
     const clipboard = browserClipboard();
     vi.stubGlobal('ClipboardItem', undefined);
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const membersSection = await membersRegion();
     await user.click(await within(membersSection).findByRole('button', { name: INVITE }));
 
@@ -210,7 +210,7 @@ describe('Inviting a new Member', () => {
     const user = userEvent.setup();
     browserClipboard({ fails: true, writeTextFails: true });
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const membersSection = await membersRegion();
     await user.click(await within(membersSection).findByRole('button', { name: INVITE }));
     await user.click(await within(membersSection).findByRole('button', { name: 'Скопировать' }));
@@ -225,7 +225,7 @@ describe('Inviting a new Member', () => {
     const user = userEvent.setup();
     const clipboard = browserClipboard();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const membersSection = await membersRegion();
     await user.click(await within(membersSection).findByRole('button', { name: INVITE }));
 
@@ -242,7 +242,7 @@ describe('Active Invites', () => {
   it('lists the active Invites with when each stops working', async () => {
     server.use(invitesHandler([newer, older]));
 
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     const items = within(await invitesRegion()).getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual([
@@ -254,7 +254,7 @@ describe('Active Invites', () => {
   it('says there are no active Invites when there are none', async () => {
     server.use(invitesHandler([]));
 
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     const region = await invitesRegion();
     expect(await within(region).findByText('Активных приглашений нет')).toBeInTheDocument();
@@ -271,7 +271,7 @@ describe('Active Invites', () => {
     );
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const region = await invitesRegion();
     expect(await within(region).findByRole('alert')).toHaveTextContent(NO_CONNECTION);
     await user.click(within(region).getByRole('button', { name: 'Повторить' }));
@@ -302,7 +302,7 @@ describe('Revoking an Invite', () => {
     const calls = revokeAnswers(revoked);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const region = await invitesRegion();
     await user.click(within(region).getByRole('button', { name: 'Изменить' }));
     expect(within(region).getByRole('button', { name: 'Готово' })).toBeInTheDocument();
@@ -325,7 +325,7 @@ describe('Revoking an Invite', () => {
     const calls = revokeAnswers(revoked);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const region = await invitesRegion();
     await user.click(within(region).getByRole('button', { name: 'Изменить' }));
     await user.click(
@@ -341,7 +341,7 @@ describe('Revoking an Invite', () => {
   it('turns edit mode off with «Готово»', async () => {
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const region = await invitesRegion();
     await user.click(within(region).getByRole('button', { name: 'Изменить' }));
     await user.click(within(region).getByRole('button', { name: 'Готово' }));
@@ -354,7 +354,7 @@ describe('Revoking an Invite', () => {
     const calls = revokeAnswers(revoked);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const region = await invitesRegion();
     await user.pointer({
       keys: '[MouseRight]',
@@ -374,7 +374,7 @@ describe('Revoking an Invite', () => {
     revokeAnswers(() => HttpResponse.error());
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const region = await invitesRegion();
     await user.click(within(region).getByRole('button', { name: 'Изменить' }));
     await user.click(
@@ -391,7 +391,7 @@ describe('Revoking an Invite', () => {
     revokeAnswers(revoked);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const region = await invitesRegion();
     await user.click(within(region).getByRole('button', { name: 'Изменить' }));
     await user.click(
@@ -410,7 +410,7 @@ describe('Revoking an Invite', () => {
     const user = userEvent.setup();
     browserClipboard({ fails: true });
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const membersSection = await membersRegion();
     await user.click(await within(membersSection).findByRole('button', { name: INVITE }));
     expect(await within(membersSection).findByText(URL)).toBeInTheDocument();

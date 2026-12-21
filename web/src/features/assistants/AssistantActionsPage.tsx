@@ -14,22 +14,15 @@ import {
 } from '@/shared/ui';
 import { ASSISTANT_TEXTS } from './assistantTexts';
 import { type AssistantAction, fetchActions } from './assistantsApi';
-
-/** Path of «Действия ассистентов», opened from Settings «Ассистенты». */
-export const ACTIONS_PATH = '/settings/assistants/actions';
-
-interface AssistantActionsPageProps {
-  /** Path of Settings, where the screen goes back to. */
-  settingsPath: string;
-}
+import { ASSISTANTS_SETTINGS_PATH } from './assistantsPaths';
 
 /**
  * «Действия ассистентов» (spec #167 "Assistant actions log"; ticket #174), online only like the
- * rest of Settings «Ассистенты»: what the Member's Assistants changed, newest first, one row each
+ * rest of Settings «Ассистенты», back to it: what the Member's Assistants changed, newest first, one row each
  * («Сегодня, 18:20 · Claude · Добавил 12 товаров в «Mercadona», 2 пропустил»), opening the screen
  * of what it changed. 50 rows at a time, «Показать ещё» for the next 50.
  */
-export function AssistantActionsPage({ settingsPath }: AssistantActionsPageProps) {
+export function AssistantActionsPage() {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { load, retry, update } = useLoad(() => fetchActions(0));
@@ -60,7 +53,7 @@ export function AssistantActionsPage({ settingsPath }: AssistantActionsPageProps
   return (
     <Page
       title={t('assistants.actions.title')}
-      back={{ to: settingsPath, title: t('settings.title') }}
+      back={{ to: ASSISTANTS_SETTINGS_PATH, title: t('assistants.settings.title') }}
     >
       {empty ? (
         <EmptyState>{t('assistants.actions.empty')}</EmptyState>

@@ -303,7 +303,7 @@ describe('Opening a Document', () => {
     expect(fakeCaches.cacheNames()).toContain(FILE_CACHE);
     app.unmount();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     await user.click(await screen.findByRole('button', { name: 'Выйти' }));
     const confirm = await screen.findByRole('dialog', {
       name: 'Выйти из аккаунта на этом устройстве?',

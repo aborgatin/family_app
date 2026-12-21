@@ -93,25 +93,25 @@ const doneEarlier = [
 ];
 /** Home's tile «Цели» in «Разделы» (#215). */
 const GOALS_TILE = 'role=region[name="Разделы"] >> role=link[name="Цели"]';
-/** Steps on /settings that turn «Цели и сферы» on, then go back to Home and its «Цели» tile. */
+/**
+ * Steps from Home that turn Goals on with the hub's offer: the «Цели» tile, «Включить» (#222: the
+ * Settings switch is gone), up to the hub.
+ */
 const goalsOn = [
-  { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
-  { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
-  { click: 'role=link[name="Семья"]' },
-  { waitFor: GOALS_TILE },
+  { click: GOALS_TILE },
+  { click: 'role=button[name="Включить"]' },
+  { waitFor: 'role=button[name="+ Новая цель"]' },
 ];
-/** Steps from /settings that turn «Цели и сферы» on and open «Сферы» from «⋯» on the hub (#155). */
+/** Steps from Home that turn Goals on and open «Сферы» from «⋯» on the hub (#155). */
 const goalsAreas = [
   ...goalsOn,
-  { click: GOALS_TILE },
   { click: 'role=button[name="Ещё"]' },
   { click: 'role=menuitem[name="Сферы"]' },
   { waitFor: 'role=list[name="Сферы"]' },
 ];
-/** Steps from /settings that turn «Цели и сферы» on and open the hub with its wheel card (#156). */
+/** Steps from Home that turn Goals on and wait for the hub's wheel card (#156). */
 const goalsHub = [
   ...goalsOn,
-  { click: GOALS_TILE },
   {
     waitFor:
       'role=region[name="Колесо сфер"] >> role=button[name="Итоги месяца"]',
@@ -190,7 +190,7 @@ const setCurrent = (value) => [
   { press: "Enter" },
   { wait: 400 },
 ];
-/** Steps from /settings that turn «Цели и сферы» on and open «Привычки» from the hub (#160). */
+/** Steps from Home that turn Goals on and open «Привычки» from the hub (#160). */
 const goalsHabits = [
   ...goalsHub,
   { click: 'role=link[name="Все привычки"]' },
@@ -222,7 +222,7 @@ const checkInOn = (name, days) =>
     { click: `role=group[name="Неделя «${name}»"] >> role=checkbox >> nth=${day}` },
     { wait: 200 },
   ]);
-/** Steps from /settings to «Привычки» with three Habits, two checked in this week (#160). */
+/** Steps from Home to «Привычки» with three Habits, two checked in this week (#160). */
 const goalsWithHabits = [
   ...goalsHabits,
   ...newHabit({ name: "Бег", area: "Здоровье и спорт", period: "В неделю", times: "3 раза в неделю" }),
@@ -261,7 +261,7 @@ const hubToHabits = [
   { waitFor: 'role=heading[level=1][name="Привычки"]' },
 ];
 /**
- * Steps from /settings to «Привычки» whose «Бег» two Goals count (#161): «Полумарафон» this year
+ * Steps from Home to «Привычки» whose «Бег» two Goals count (#161): «Полумарафон» this year
  * and «Бег <last year>»; «Вода» counted by none.
  */
 const goalsWithHabitGoals = [
@@ -277,7 +277,7 @@ const habitAction = (name, action) => [
   { click: `role=button[name=/^${name}/]` },
   { click: `role=dialog[name="${name}"] >> role=button[name="${action}"]` },
 ];
-/** Steps from /settings to the hub with three Goals of this year, one on its way (#157). */
+/** Steps from Home to the hub with three Goals of this year, one on its way (#157). */
 const goalsHubWithGoals = [
   ...goalsHub,
   ...newGoal({
@@ -671,9 +671,14 @@ export default {
     {
       name: "home-goals",
       group: "Goals: Home tile",
-      path: "/settings",
+      path: "/",
       isolate: true,
-      steps: [...goalsOn, { waitFor: "text=Супермаркет" }],
+      steps: [
+        ...goalsOn,
+        { click: 'role=banner >> role=link[name="Семья"]' },
+        { waitFor: GOALS_TILE },
+        { waitFor: "text=Супермаркет" },
+      ],
     },
     // The Goals switch off: the hub offers to turn it on, «Включить» (#215).
     {
@@ -687,7 +692,7 @@ export default {
     {
       name: "goals-hub",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [...goalsHub, { waitFor: "text=Оценок пока нет" }],
     },
@@ -695,7 +700,7 @@ export default {
     {
       name: "goals-hub-menu",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -706,7 +711,7 @@ export default {
     {
       name: "goals-turn-off-sheet",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -716,7 +721,7 @@ export default {
     {
       name: "goals-turned-off",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -728,7 +733,7 @@ export default {
     {
       name: "goals-turn-off-offline",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -743,7 +748,7 @@ export default {
     {
       name: "goals-hub-one-month",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [...goalsHub, openReview(0), ...rate(THIS_MONTH), ...toHub],
     },
@@ -751,7 +756,7 @@ export default {
     {
       name: "goals-hub-two-months",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -767,7 +772,7 @@ export default {
     {
       name: "goals-hub-goals",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [...goalsHubWithGoals, { waitFor: "text=Без сферы" }],
     },
@@ -775,7 +780,7 @@ export default {
     {
       name: "goals-new",
       group: "Goals: «Новая цель» sheet",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -798,7 +803,7 @@ export default {
       group: "Goals: «Новая цель» sheet",
       description: "5 November: «Год» offers this year and next",
       date: "2027-11-05",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -814,7 +819,7 @@ export default {
     {
       name: "goals-new-error",
       group: "Goals: «Новая цель» sheet",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -832,7 +837,7 @@ export default {
     {
       name: "goal-number",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [...goalsHubWithGoals, ...openGoal("Вес")],
     },
@@ -841,7 +846,7 @@ export default {
     {
       name: "goal-none",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [...goalsHubWithGoals, ...openGoal("Читать книги")],
     },
@@ -849,7 +854,7 @@ export default {
     {
       name: "goal-steps",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHubWithGoals,
@@ -862,7 +867,7 @@ export default {
     {
       name: "goal-by-tasks",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -877,7 +882,7 @@ export default {
     {
       name: "goal-menu",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -893,7 +898,7 @@ export default {
     {
       name: "goal-delete-steps",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -908,7 +913,7 @@ export default {
     {
       name: "goal-achieved",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHubWithGoals,
@@ -923,7 +928,7 @@ export default {
     {
       name: "goals-hub-year",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHubWithGoals,
@@ -945,7 +950,7 @@ export default {
     {
       name: "goal-carried-over",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHubWithGoals,
@@ -967,7 +972,7 @@ export default {
     {
       name: "goal-from-habit",
       group: "Goals: a Goal",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsWithHabits,
@@ -981,7 +986,7 @@ export default {
     {
       name: "goals-new-from-habit",
       group: "Goals: «Новая цель» sheet",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -1000,7 +1005,7 @@ export default {
     {
       name: "goals-new-from-habit-error",
       group: "Goals: «Новая цель» sheet",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -1019,7 +1024,7 @@ export default {
     {
       name: "goals-review",
       group: "Goals: Monthly reviews",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsAreas,
@@ -1052,7 +1057,7 @@ export default {
     {
       name: "goals-review-read-only",
       group: "Goals: Monthly reviews",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [...goalsHub, openReview(2)],
     },
@@ -1060,7 +1065,7 @@ export default {
     {
       name: "goals-review-too-long",
       group: "Goals: Monthly reviews",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -1074,7 +1079,7 @@ export default {
     {
       name: "goals-reviews",
       group: "Goals: Monthly reviews",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsHub,
@@ -1087,7 +1092,7 @@ export default {
     {
       name: "goals-hub-habits",
       group: "Goals: hub",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsWithHabits,
@@ -1099,7 +1104,7 @@ export default {
     {
       name: "goals-habits-empty",
       group: "Goals: Habits",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [...goalsHabits, { waitFor: "text=Привычек пока нет" }],
     },
@@ -1107,7 +1112,7 @@ export default {
     {
       name: "goals-habits",
       group: "Goals: Habits",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: goalsWithHabits,
     },
@@ -1115,7 +1120,7 @@ export default {
     {
       name: "goals-habits-stopped",
       group: "Goals: Habits",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsWithHabits,
@@ -1128,7 +1133,7 @@ export default {
     {
       name: "goals-habits-new",
       group: "Goals: Habits",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -1147,7 +1152,7 @@ export default {
     {
       name: "goals-habits-delete-confirm",
       group: "Goals: Habits",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -1162,7 +1167,7 @@ export default {
     {
       name: "goals-habits-delete-goals",
       group: "Goals: Habits",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -1176,7 +1181,7 @@ export default {
     {
       name: "goals-habits-delete-one-goal",
       group: "Goals: Habits",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -1193,7 +1198,7 @@ export default {
     {
       name: "goals-areas",
       group: "Goals: Life areas",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsAreas,
@@ -1210,7 +1215,7 @@ export default {
     {
       name: "goals-areas-edit",
       group: "Goals: Life areas",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [...goalsAreas, editIn("Сферы")],
     },
@@ -1218,7 +1223,7 @@ export default {
     {
       name: "goals-areas-delete-confirm",
       group: "Goals: Life areas",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -1233,7 +1238,7 @@ export default {
     {
       name: "goals-areas-delete-ratings",
       group: "Goals: Life areas",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -1256,7 +1261,7 @@ export default {
     {
       name: "goals-areas-empty",
       group: "Goals: Life areas",
-      path: "/settings",
+      path: "/",
       isolate: true,
       steps: [
         ...goalsAreas,
@@ -1273,7 +1278,7 @@ export default {
     {
       name: "goals-areas-new",
       group: "Goals: Life areas",
-      path: "/settings",
+      path: "/",
       isolate: true,
       fullPage: false,
       steps: [
@@ -2343,14 +2348,29 @@ export default {
       steps: [{ waitFor: "role=alert" }],
     },
 
-    // Settings
-    { name: "settings", path: "/settings" },
-    // «Что нового» (#220): its own section, just above «Выйти».
+    // Settings (spec #222): «Настройки» is a table of contents; each section is a screen of its own.
+    // The profile card, «Уведомления» with its value, «Ассистенты», «Тема», «Общее для семьи»
+    // («Взрослые и дети», «Лекарства»), then «Что нового» (#220).
     {
-      name: "settings-whats-new",
+      name: "settings",
       path: "/settings",
-      fullPage: false,
-      steps: [{ scroll: 'role=button[name="Выйти"]' }],
+      steps: [{ waitFor: 'role=link[name=/^Уведомления/]' }, { waitFor: 'role=combobox[name="Тема"]' }],
+    },
+    // «Ассистенты» with Claude connected: its name as the row's value.
+    {
+      name: "settings-assistants-value",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        connectAssistants({ client: "claudeai", called: 25 }),
+        { waitFor: 'role=link[name=/^Ассистенты.*Claude/]' },
+      ],
+    },
+    // «Профиль»: «Имя» and «Пол», «Изменить пароль ›», then «Выйти» with «Вы вошли как …».
+    {
+      name: "settings-profile",
+      path: "/settings/profile",
+      steps: [{ waitFor: 'role=button[name="Выйти"]' }],
     },
     // «Что нового» (#220), the Announcement list: the catalog by the day each arrived, newest day
     // first, with the year for an earlier year; then none yet, and without the server.
@@ -2384,38 +2404,27 @@ export default {
       initScript: failFetch("/api/announcements"),
       steps: [{ waitFor: "text=Нужен интернет, чтобы показать, что нового" }],
     },
-    // «Цели и сферы» (#154): off, between «Ассистенты» and «Идеи».
-    {
-      name: "settings-goals",
-      path: "/settings",
-      fullPage: false,
-      steps: [toSection("Цели и сферы", 120)],
-    },
-    // «Ассистенты» (#172): between «Уведомления» and «Цели и сферы», the address to copy and no
-    // Assistant yet; then one, two (each with its last call), the disconnect question, the address
-    // copied, and the section without the server.
+    // «Ассистенты» (#172, its own screen since #222): no Assistant yet, only «Подключить» with the
+    // address to copy; then one, two (each with its last call), the disconnect question, the
+    // address copied, and the screen without the server.
     {
       name: "settings-assistants",
-      path: "/settings",
-      fullPage: false,
-      steps: [toSection("Ассистенты", 120)],
+      path: "/settings/assistants",
+      steps: [{ waitFor: "text=Адрес" }],
     },
     {
       name: "settings-assistants-one",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
-      fullPage: false,
       steps: [
         connectAssistants({ client: "claudeai", called: 25 }),
         { waitFor: `${section("Ассистенты")} >> role=button[name=/Claude/]` },
-        toSection("Ассистенты", 120),
       ],
     },
     {
       name: "settings-assistants-two",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
-      fullPage: false,
       steps: [
         connectAssistants(
           { client: "claudeai", called: 25 },
@@ -2423,53 +2432,46 @@ export default {
           { client: "ChatGPT", called: 26 * 60 },
         ),
         { waitFor: `${section("Ассистенты")} >> role=button[name=/ChatGPT/]` },
-        toSection("Ассистенты", 120),
       ],
     },
     // «Медкарты: чтение» (#178) under an Assistant that may read Medical cards.
     {
       name: "settings-assistants-medical",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
-      fullPage: false,
       steps: [
         connectAssistants(
           { client: "claudeai", called: 25, medical: true },
           { client: "ChatGPT", called: 26 * 60 },
         ),
         { waitFor: `${section("Ассистенты")} >> role=button[name=/ChatGPT/]` },
-        toSection("Ассистенты", 120),
       ],
     },
     // «Медкарты: чтение и запись» (#179) under an Assistant that may also write Medical cards.
     {
       name: "settings-assistants-medical-write",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
-      fullPage: false,
       steps: [
         connectAssistants({ client: "claudeai", called: 25, medical: "write" }),
         { waitFor: `${section("Ассистенты")} >> text=Медкарты: чтение и запись` },
-        toSection("Ассистенты", 120),
       ],
     },
     // «Действия ассистентов» (#174): its row in «Ассистенты» once the log has a row; the log,
     // newest first, each row «когда · кто · что»; the empty log, and the log without the server.
     {
       name: "settings-assistants-actions-row",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
-      fullPage: false,
       steps: [
         connectAssistants({ client: "claudeai", called: 25 }),
         logAssistantActions(ACTION_ADDED),
         { waitFor: `${section("Ассистенты")} >> role=link[name="Действия ассистентов"]` },
-        toSection("Ассистенты", 120),
       ],
     },
     {
       name: "assistant-actions",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
       steps: [
         logAssistantActions(
@@ -2490,7 +2492,7 @@ export default {
     // An Assistant import (#179) is one row, its summary counting the records so far.
     {
       name: "assistant-actions-import",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
       steps: [
         logAssistantActions(
@@ -2505,7 +2507,7 @@ export default {
     // An import with Documents (#180) counts them; its undo is one row of its own.
     {
       name: "assistant-actions-undo",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
       steps: [
         logAssistantActions(
@@ -2541,12 +2543,11 @@ export default {
     },
     {
       name: "settings-assistants-disconnect",
-      path: "/settings",
+      path: "/settings/assistants",
       isolate: true,
       fullPage: false,
       steps: [
         connectAssistants({ client: "claudeai", called: 25 }, { client: "ChatGPT", called: null }),
-        toSection("Ассистенты", 120),
         { click: `${section("Ассистенты")} >> role=button[name=/Claude/]` },
         { waitFor: 'role=dialog[name="Отключить Claude?"]' },
         { wait: 400 },
@@ -2554,120 +2555,83 @@ export default {
     },
     {
       name: "settings-assistants-copied",
-      path: "/settings",
-      fullPage: false,
+      path: "/settings/assistants",
       steps: [
-        toSection("Ассистенты", 120),
-        { click: `${section("Ассистенты")} >> role=button[name="Скопировать"]` },
+        { click: 'role=button[name="Скопировать"]' },
         { waitFor: "text=Адрес скопирован" },
       ],
     },
     {
       name: "settings-assistants-offline",
-      path: "/settings",
-      fullPage: false,
+      path: "/settings/assistants",
       initScript: failFetch("/api/assistants"),
-      steps: [{ waitFor: `${section("Ассистенты")} >> text=Повторить` }, toSection("Ассистенты", 120)],
+      steps: [{ waitFor: "text=Повторить" }],
     },
+    // «Уведомления» (#222): the Notifications switch and this device, then «Идеи» with the
+    // Developer switch «Разработчик» (#195), off.
     {
-      name: "settings-goals-on",
-      path: "/settings",
-      isolate: true,
-      fullPage: false,
-      steps: [
-        { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
-        { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
-        toSection("Цели и сферы", 120),
-      ],
-    },
-    {
-      // Offline the switch stays off and says why.
-      name: "settings-goals-offline",
-      path: "/settings",
-      offline: "afterLoad",
-      fullPage: false,
-      steps: [
-        { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
-        { waitFor: "text=Нужен интернет, чтобы включить" },
-        toSection("Цели и сферы", 120),
-        { wait: 400 },
-      ],
-    },
-    // «Идеи» (#195): «Предложить идею» and the Developer switch «Разработчик», off, after «Цели и
-    // сферы».
-    {
-      name: "settings-ideas",
-      path: "/settings",
-      fullPage: false,
-      steps: [toSection("Идеи", 120)],
+      name: "settings-notifications",
+      path: "/settings/notifications",
+      steps: [{ waitFor: `${section("Идеи")} >> text=Разработчик` }],
     },
     {
       name: "settings-ideas-on",
-      path: "/settings",
+      path: "/settings/notifications",
       isolate: true,
-      fullPage: false,
       steps: [
         { click: `${section("Идеи")} >> text=Разработчик` },
         { waitFor: 'role=switch[name="Разработчик"][checked=true]' },
-        toSection("Идеи", 120),
       ],
     },
     {
       // Offline the switch stays off and says why.
       name: "settings-ideas-offline",
-      path: "/settings",
+      path: "/settings/notifications",
       offline: "afterLoad",
-      fullPage: false,
       steps: [
         { click: `${section("Идеи")} >> text=Разработчик` },
         { waitFor: `${section("Идеи")} >> text=Нужен интернет, чтобы включить` },
-        toSection("Идеи", 120),
         { wait: 400 },
       ],
     },
-    {
-      // An Idea sent from Settings: Settings stays, the footer says where it went.
-      name: "settings-ideas-sent",
-      path: "/settings",
-      isolate: true,
-      fullPage: false,
-      steps: [
-        { click: `${section("Идеи")} >> role=button[name="Предложить идею"]` },
-        { fill: 'role=dialog >> role=textbox[name="Коротко"]', value: "Тёмная тема по расписанию" },
-        { click: 'role=dialog >> role=button[name="Отправить"]' },
-        { waitFor: "text=Идея отправлена — она в разделе «Идеи»" },
-        toSection("Идеи", 120),
-        { wait: 400 },
-      ],
-    },
+    // «Взрослые и дети» (#222): «Дети», «Поля профиля», «Взрослые» and «Приглашения».
+    { name: "settings-family", path: "/settings/family", steps: [{ waitFor: INVITE }] },
     {
       name: "settings-invites-edit",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       steps: [editIn("Приглашения"), toSection("Приглашения", 120)],
     },
     {
       name: "settings-children-edit",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       steps: [editIn("Дети"), toSection("Дети", 120)],
     },
     {
       name: "settings-fields-edit",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       steps: [editIn("Поля профиля"), toSection("Поля профиля", 120)],
     },
+    // «Лекарства» (#222): an untitled group, «Изменить» in the nav bar while there are Medicines.
+    {
+      name: "settings-medicines",
+      path: "/settings/medicines",
+      steps: [{ waitFor: `${section("Лекарства")} >> role=button[name="Добавить лекарство"]` }],
+    },
     {
       name: "settings-medicines-edit",
-      path: "/settings",
-      fullPage: false,
-      steps: [editIn("Лекарства"), toSection("Лекарства", 120)],
+      path: "/settings/medicines",
+      steps: [
+        { click: 'role=banner >> role=button[name="Изменить"]' },
+        { waitFor: 'role=banner >> role=button[name="Готово"]' },
+      ],
     },
     {
       // «Новое лекарство»: the placeholder shows what to type.
       name: "settings-medicines-new",
-      path: "/settings",
+      path: "/settings/medicines",
       fullPage: false,
       steps: [
         {
@@ -2680,7 +2644,7 @@ export default {
     {
       // A name the list has, in another letter case.
       name: "settings-medicines-duplicate",
-      path: "/settings",
+      path: "/settings/medicines",
       fullPage: false,
       steps: [
         {
@@ -2696,47 +2660,44 @@ export default {
       ],
     },
     {
-      // Both Medicines deleted: «Лекарств пока нет».
+      // Both Medicines deleted: «Лекарств пока нет», no «Изменить» in the nav bar.
       name: "settings-medicines-empty",
-      path: "/settings",
+      path: "/settings/medicines",
       isolate: true,
-      fullPage: false,
       steps: [
-        editIn("Лекарства"),
+        { click: 'role=banner >> role=button[name="Изменить"]' },
         { click: 'role=button[name="Удалить «Ибупрофен 20 мг/мл»"]' },
         { click: 'role=dialog >> role=button[name="Удалить"]' },
         { click: 'role=button[name="Удалить «Парацетамол 120 мг/5 мл»"]' },
         { click: 'role=dialog >> role=button[name="Удалить"]' },
         { waitFor: "text=Лекарств пока нет" },
-        toSection("Лекарства", 120),
       ],
     },
     // Touch variants show the swipe, mouse variants the context menu.
     {
       name: "settings-row-actions",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       steps: [rowActions("Приглашения")],
     },
     {
       name: "settings-save-failed",
-      path: "/settings",
+      path: "/settings/profile",
       offline: "afterLoad",
       fullPage: false,
       steps: [
         {
-          fill: `${section("Ваш профиль")} >> role=textbox[name="Имя"]`,
+          fill: `${section("Профиль")} >> role=textbox[name="Имя"]`,
           value: "Анна Петровна",
         },
         { press: "Enter" },
         { waitFor: 'role=button[name="Повторить"]' },
-        toSection("Ваш профиль"),
         { wait: 300 },
       ],
     },
     {
       name: "settings-link-copied",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       isolate: true,
       steps: [
@@ -2747,7 +2708,7 @@ export default {
     },
     {
       name: "settings-copy-failed",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       isolate: true,
       initScript: failClipboard,
@@ -2761,7 +2722,7 @@ export default {
     },
     {
       name: "settings-no-invites",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       isolate: true,
       steps: [
@@ -2778,38 +2739,25 @@ export default {
     // «Уведомления» by this device's state (pushDevice fakes the Push API; switchOn the session).
     {
       name: "settings-notifications-unavailable",
-      path: "/settings",
-      fullPage: false,
+      path: "/settings/notifications",
       initScript: pushDevice({ permission: "none" }),
-      steps: [
-        { waitFor: "text=/добавьте приложение на экран/" },
-        toSection("Уведомления", -150),
-      ],
+      steps: [{ waitFor: "text=/добавьте приложение на экран/" }],
     },
     {
       name: "settings-notifications-denied",
-      path: "/settings",
-      fullPage: false,
+      path: "/settings/notifications",
       initScript: pushDevice({ permission: "denied", switchOn: true }),
-      steps: [
-        { waitFor: "text=/Уведомления запрещены/" },
-        toSection("Уведомления", -150),
-      ],
+      steps: [{ waitFor: "text=/Уведомления запрещены/" }],
     },
     {
       name: "settings-notifications-not-subscribed",
-      path: "/settings",
-      fullPage: false,
+      path: "/settings/notifications",
       initScript: pushDevice({ permission: "default", switchOn: true }),
-      steps: [
-        { waitFor: 'role=button[name="Включить на этом устройстве"]' },
-        toSection("Уведомления", -150),
-      ],
+      steps: [{ waitFor: 'role=button[name="Включить на этом устройстве"]' }],
     },
     {
       name: "settings-notifications-on",
-      path: "/settings",
-      fullPage: false,
+      path: "/settings/notifications",
       initScript: pushDevice({
         permission: "granted",
         subscribed: true,
@@ -2818,18 +2766,15 @@ export default {
       steps: [
         { waitFor: 'role=switch[name="Уведомления"][checked]' },
         { wait: 300 },
-        toSection("Уведомления", -150),
       ],
     },
     {
       // Turned on offline: the save fails, the switch goes back, the footer offers «Повторить».
       name: "settings-notifications-save-failed",
-      path: "/settings",
+      path: "/settings/notifications",
       offline: "afterLoad",
-      fullPage: false,
       initScript: pushDevice({ permission: "none" }),
       steps: [
-        toSection("Уведомления", -150),
         { click: `${section("Уведомления")} >> label` },
         {
           waitFor: `${section("Уведомления")} >> role=button[name="Повторить"]`,
@@ -2840,11 +2785,9 @@ export default {
     {
       // «Включить на этом устройстве» when this device can't subscribe: the footer says why.
       name: "settings-notifications-device-failed",
-      path: "/settings",
-      fullPage: false,
+      path: "/settings/notifications",
       initScript: pushDevice({ permission: "granted", switchOn: true }),
       steps: [
-        toSection("Уведомления", -150),
         {
           click: `${section("Уведомления")} >> role=button[name="Включить на этом устройстве"]`,
         },
@@ -2854,7 +2797,7 @@ export default {
     },
     {
       name: "settings-logout",
-      path: "/settings",
+      path: "/settings/profile",
       fullPage: false,
       steps: [
         { click: 'role=button[name="Выйти"]' },
@@ -2865,7 +2808,7 @@ export default {
     {
       // Logout with an unsent change (a Child renamed offline): the warning that it will be lost.
       name: "settings-logout-unsent",
-      path: "/settings",
+      path: "/settings/family",
       offline: "afterLoad",
       fullPage: false,
       steps: [
@@ -2875,6 +2818,8 @@ export default {
         { press: "Enter" },
         { wait: 300 },
         async (page) => page.goBack(),
+        { click: 'role=banner >> role=link[name="Настройки"]' },
+        { click: "role=link[name=/Имя, пароль, выход/]" },
         { click: 'role=button[name="Выйти"]' },
         { click: 'role=dialog >> role=button[name="Выйти"]' },
         { waitFor: 'role=dialog[name^="Нет соединения"]' },
@@ -2895,6 +2840,7 @@ export default {
       ],
     },
     {
+      // A saved change lands on «Профиль», its footer «Пароль изменён».
       name: "settings-password-changed",
       path: "/settings/password",
       fullPage: false,
@@ -2904,7 +2850,6 @@ export default {
         { fill: 'input[name="newPassword"]', value: "password456" },
         { click: 'role=button[name="Готово"]' },
         { waitFor: "text=Пароль изменён" },
-        toSection("Ваш профиль", -100),
       ],
     },
 
@@ -3567,7 +3512,7 @@ export default {
     // Child screen and sheets
     {
       name: "child",
-      path: "/settings",
+      path: "/settings/family",
       steps: [
         { click: "role=link[name=/Маша/]" },
         { waitFor: 'role=radiogroup[name="Аватар"]' },
@@ -3575,7 +3520,7 @@ export default {
     },
     {
       name: "child-delete-confirm",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       steps: [
         { click: "role=link[name=/Соня/]" },
@@ -3620,8 +3565,8 @@ export default {
         { wait: 300 },
       ],
     },
-    // «Подключить ассистента» from «Новая идея»: Settings scrolled to «Ассистенты», its header
-    // just below the nav bar (#197).
+    // «Подключить ассистента» from «Новая идея»: Settings «Ассистенты» (#197; its own screen since
+    // #222), nothing connected: «Подключить» with the address.
     {
       name: "ideas-connect-assistant",
       group: "Ideas",
@@ -3630,7 +3575,8 @@ export default {
       steps: [
         { click: SUGGEST },
         { click: 'role=dialog >> role=link[name="Подключить ассистента"]' },
-        { waitFor: 'role=region[name="Ассистенты"] >> text=Адрес' },
+        { waitFor: 'role=heading[level=1][name="Ассистенты"]' },
+        { waitFor: "text=Адрес" },
         { wait: 500 },
       ],
     },
@@ -3888,7 +3834,7 @@ export default {
     },
     {
       name: "new-child-sheet",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       steps: [
         { click: 'role=button[name="Добавить ребёнка"]' },
@@ -3900,7 +3846,7 @@ export default {
     },
     {
       name: "new-field-sheet",
-      path: "/settings",
+      path: "/settings/family",
       fullPage: false,
       steps: [
         { click: 'role=button[name="Добавить поле"]' },
