@@ -657,8 +657,8 @@ Notifications (spec #189).
   `announcement` `NORMAL` 7 days); after the commit each goes out through `Pushes.send` with its
   TTL and urgency, Notifications first, then Reminders, then the Announcement (or the Update
   summary). A push that throws (a database call on the way out) is logged and costs only itself;
-  the rest of the step is still sent. A crash between the commit and the sending loses those pushes rather
-  than sending them twice.
+  the rest of the step is still sent. A crash between the commit and the sending loses those pushes
+  rather than sending them twice.
   `notifications.schedule.SchedulerConfig` runs it at second 0 of every minute (`@Scheduled(cron
   = "0 * * * * *")`), in the web app only (`@ConditionalOnWebApplication`, so no operator
   command runs it) and unless `notifications.scheduler.enabled` is `false` (the tests' setting).
@@ -696,8 +696,8 @@ Notifications (spec #189).
   `announcement_sent` row (V19, `id` primary key, `ON CONFLICT DO NOTHING`). When exactly one row
   is new, that entry becomes one `PushMessage.announcement` per Member (`family.Members.all()`;
   Children are not Members); when two or more are, each Member gets one Update summary instead
-  (spec #219, ticket #221): the `announcement` payload `Announcements.UPDATE_SUMMARY`, «Приложение
-  обновилось» / «Сразу несколько новинок. Нажмите, чтобы посмотреть все.», url `/whats-new`.
+  (spec #219, ticket #221): the `announcement` payload `Announcements.UPDATE_SUMMARY`, whose url is
+  `/whats-new` (its text: deployment.md "Adding an Announcement to a release").
   `Pushes.sendTo` leaves out those whose switch is off, and they never get that one, even after
   turning it on. Mute does not apply. On the first step ever (`StepRuns` has no previous run,
   the Reminders' marker) `SchedulerStep` drops the pushes `takeNew` returns, so every entry is

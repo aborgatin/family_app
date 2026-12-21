@@ -27,15 +27,18 @@ public class Announcements {
   /** Home, {@code /}: the screen an Announcement without a {@code url} opens. */
   private static final String HOME_URL = "/";
 
+  /** «Что нового», {@code /whats-new}: the Announcement list, which the Update summary opens. */
+  private static final String ANNOUNCEMENT_LIST_URL = "/whats-new";
+
   /**
    * The Update summary (GLOSSARY): server-written text, like an Announcement's own (the documented
    * exception to "codes, not texts"); a tap opens the Announcement list.
    */
-  static final AnnouncementPayload UPDATE_SUMMARY =
+  private static final AnnouncementPayload UPDATE_SUMMARY =
       new AnnouncementPayload(
           "Приложение обновилось",
           "Сразу несколько новинок. Нажмите, чтобы посмотреть все.",
-          "/whats-new");
+          ANNOUNCEMENT_LIST_URL);
 
   /**
    * The push payload of an Announcement, as the service worker reads it ({@code pushPayload.ts}).
