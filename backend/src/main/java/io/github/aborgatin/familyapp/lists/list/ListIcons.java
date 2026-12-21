@@ -11,7 +11,7 @@ import java.util.Set;
 final class ListIcons {
 
   /** The pictures: тележка, таблетка, гора, подарок, чек-лист … календарь, лампочка. */
-  static final Set<String> PICTURES =
+  private static final Set<String> PICTURES =
       Set.of(
           "cart",
           "pill",
@@ -45,8 +45,18 @@ final class ListIcons {
           "lightbulb");
 
   /** The nine icon colours, each a token pair of the web app's theme. */
-  static final Set<String> COLORS =
+  private static final Set<String> COLORS =
       Set.of("red", "orange", "green", "teal", "blue", "indigo", "purple", "pink", "grey");
 
   private ListIcons() {}
+
+  /** Whether {@code code} is one of the pictures. */
+  static boolean isPicture(String code) {
+    return PICTURES.contains(code);
+  }
+
+  /** Whether {@code code} is one of the icon colours. */
+  static boolean isColor(String code) {
+    return COLORS.contains(code);
+  }
 }

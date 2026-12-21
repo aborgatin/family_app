@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { goalsProfileRow, goalsSwitchServer, lifeAreaRow, STARTER_AREAS } from '@/test/goals';
@@ -58,7 +58,7 @@ async function nameField(name: string) {
   return within(await areaList()).findByRole('textbox', { name: `Название сферы «${name}»` });
 }
 
-async function startEditing(user: ReturnType<typeof userEvent.setup>) {
+async function startEditing(user: UserEvent) {
   await areaList();
   await user.click(within(await section()).getByRole('button', { name: 'Изменить' }));
 }

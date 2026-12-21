@@ -2,9 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { ColorChoice } from './ColorChoice';
 import { GroupedSection } from './GroupedSection';
 import type { IconName } from './Icon';
-import { ICON_COLORS, IconSquare, type IconValue } from './IconSquare';
+import { ICON_COLORS, type IconColor, IconSquare, type IconValue } from './IconSquare';
 import { PictureChoice } from './PictureChoice';
 import { Sheet } from './Sheet';
+
+/** One pick in IconChoice: a picture or a colour. */
+export type IconPick<T extends IconName> =
+  { icon: T; color?: never } | { color: IconColor; icon?: never };
 
 interface IconChoiceProps<T extends IconName> {
   open: boolean;
@@ -14,8 +18,11 @@ interface IconChoiceProps<T extends IconName> {
   pictures: readonly { value: T; label: string }[];
   /** The current picture and colour, ringed and checked. */
   value: IconValue<T>;
-  /** Each pick, at once: a colour keeps the picture, a picture keeps the colour. */
-  onChange: (value: IconValue<T>) => void;
+  /**
+   * Each pick, at once, with only the field picked: a colour keeps the picture, a picture keeps the
+   * colour, so the other can stay unchosen (a List's kind's).
+   */
+  onChange: (pick: IconPick<T>) => void;
 }
 
 /**
@@ -54,7 +61,7 @@ export function IconChoice<T extends IconName>({
           options={colors}
           value={value.color}
           onChange={(color) => {
-            onChange({ icon: value.icon, color });
+            onChange({ color });
           }}
         />
         <PictureChoice
@@ -67,7 +74,7 @@ export function IconChoice<T extends IconName>({
           }))}
           value={value.icon}
           onChange={(icon) => {
-            onChange({ icon, color: value.color });
+            onChange({ icon });
           }}
         />
       </GroupedSection>

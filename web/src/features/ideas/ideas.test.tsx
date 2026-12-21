@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -304,7 +304,7 @@ describe('The Ideas', () => {
 });
 
 describe('«Новая идея»', () => {
-  async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+  async function openSheet(user: UserEvent) {
     await user.click(
       within(await screen.findByRole('banner')).getByRole('button', { name: 'Предложить идею' }),
     );

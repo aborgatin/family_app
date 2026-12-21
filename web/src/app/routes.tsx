@@ -27,6 +27,7 @@ import {
   LIST_PATH,
   LIST_SETTINGS_PATH,
   ListPage,
+  ListScreens,
   ListSettingsPage,
   ListsPage,
   ListsSection,
@@ -114,19 +115,28 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
-          { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} /> },
           {
-            path: LIST_SETTINGS_PATH,
-            element: <ListSettingsPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
-          },
-          { path: LIST_CATEGORIES_PATH, element: <CategoriesPage homePath={HOME_PATH} /> },
-          {
-            path: LIST_ITEM_PATH,
-            element: <ItemPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
-          },
-          {
-            path: LIST_DONE_EARLIER_PATH,
-            element: <DoneEarlierPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+            // A List's screens: their links pass on where the List was opened from.
+            element: <ListScreens />,
+            children: [
+              {
+                path: LIST_PATH,
+                element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+              },
+              {
+                path: LIST_SETTINGS_PATH,
+                element: <ListSettingsPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+              },
+              { path: LIST_CATEGORIES_PATH, element: <CategoriesPage homePath={HOME_PATH} /> },
+              {
+                path: LIST_ITEM_PATH,
+                element: <ItemPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+              },
+              {
+                path: LIST_DONE_EARLIER_PATH,
+                element: <DoneEarlierPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+              },
+            ],
           },
           { path: '/setup', element: <SetupPage /> },
           { path: '/login', element: <LoginPage /> },

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { childPath, useChild } from '@/features/children';
 import type { PageBack } from '@/shared/ui';
+import { childIdOf } from './listGroups';
 import { LISTS_PATH } from './listPaths';
 import type { List } from './listTypes';
 
@@ -14,7 +15,7 @@ export const OPENED_FROM_HOME = { listOpenedFrom: 'home' } as const;
 /**
  * Where the List screen on show, or one of its inner screens (an Item, «Выполненные ранее», List
  * settings, «Категории»), was opened from: `OPENED_FROM_HOME`, or `undefined` for «Списки» or
- * directly. Every link between the List's screens passes it on as its `state`, so the List keeps
+ * directly. `ListScreens` passes it on to every link between the List's screens, so the List keeps
  * going back where it was opened from.
  */
 export function useListOrigin(): typeof OPENED_FROM_HOME | undefined {
@@ -31,7 +32,7 @@ export function useListOrigin(): typeof OPENED_FROM_HOME | undefined {
 export function useListBack(list: List | undefined, homePath: string): PageBack {
   const { t } = useTranslation();
   const origin = useListOrigin();
-  const childId = list?.childId ?? undefined;
+  const childId = list === undefined ? undefined : childIdOf(list);
   const { child } = useChild(childId);
   if (origin !== undefined) {
     return { to: homePath, title: t('app.name') };

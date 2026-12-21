@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, masha, sessionHandler } from '@/test/fixtures';
 import { doseRow, illnessRow, medicineRow, selectedText } from '@/test/medical';
@@ -22,9 +22,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-type User = ReturnType<typeof userEvent.setup>;
-
-async function openDoseSheetFromCard(user: User, path = '/medical') {
+async function openDoseSheetFromCard(user: UserEvent, path = '/medical') {
   renderApp(path);
   await user.click(await screen.findByRole('button', { name: 'Добавить приём лекарства' }));
   return screen.findByRole('dialog', { name: 'Приём лекарства' });
@@ -52,7 +50,7 @@ function pickerRows(sheet: HTMLElement) {
         .map((row) => row.textContent);
 }
 
-async function done(user: User, sheet: HTMLElement) {
+async function done(user: UserEvent, sheet: HTMLElement) {
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 }
 

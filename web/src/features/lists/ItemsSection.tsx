@@ -32,7 +32,6 @@ import {
 } from './useCategories';
 import { useItemHistory } from './useItemHistory';
 import { useItems } from './useItems';
-import { useListOrigin } from './useListBack';
 
 interface ItemsSectionProps {
   list: List;
@@ -59,7 +58,6 @@ interface ItemsSectionProps {
  */
 export function ItemsSection({ list, newItemLabel }: ItemsSectionProps) {
   const { t } = useTranslation();
-  const origin = useListOrigin();
   const texts = KIND_TEXTS[list.kind];
   const {
     itemsInCategories,
@@ -129,11 +127,7 @@ export function ItemsSection({ list, newItemLabel }: ItemsSectionProps) {
               })}
             after={
               earlierDoneItems.length > 0 && (
-                <ListRow
-                  title={t('lists.doneEarlier')}
-                  to={listDoneEarlierPath(list.id)}
-                  state={origin}
-                />
+                <ListRow title={t('lists.doneEarlier')} to={listDoneEarlierPath(list.id)} />
               )
             }
           />
@@ -471,12 +465,10 @@ interface DoneItemRowProps {
  */
 function DoneItemRow({ item, list, members, setDone, busy, onDelete }: DoneItemRowProps) {
   const { t } = useTranslation();
-  const origin = useListOrigin();
   return (
     <EditableRow
       title={item.text}
       textTo={listItemPath(list.id, item.id)}
-      linkState={origin}
       muted
       caption={itemCaption(list, item, members, t)}
       leading={
@@ -534,7 +526,6 @@ function ItemRow({
   onDelete,
 }: ItemRowProps) {
   const { t } = useTranslation();
-  const origin = useListOrigin();
   const save = useCallback((text: string) => rename(item, text.trim()), [item, rename]);
   const text = useAutoSaveText({ name: item.id, saved: item.text, save, required: true });
   const saveDescription = useCallback((value: string) => describe(item, value), [item, describe]);
@@ -571,7 +562,6 @@ function ItemRow({
       {...(categories !== undefined &&
         categories.length > 0 && { chip: categoryChip(list, categories, item, move, t) })}
       details={{ label: t('lists.itemDetails'), to: listItemPath(list.id, item.id) }}
-      linkState={origin}
       caption={itemCaption(list, item, members, t)}
       confirm={{ title: t('lists.confirmDeleteItem', { text: item.text }) }}
       onDelete={onDelete}

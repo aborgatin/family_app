@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { RouterLink } from './linkState';
 import { ROW_FRAME } from './GroupedSection';
 import { Icon, type IconName } from './Icon';
 import { Spinner } from './Spinner';

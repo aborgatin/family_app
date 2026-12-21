@@ -55,7 +55,7 @@ describe('A List’s row', () => {
 });
 
 describe('«Иконка» in «Настройки списка»', () => {
-  it('shows the List’s icon and opens the choice, which saves each pick at once, whoever owns the List', async () => {
+  it('shows the List’s icon and opens the choice, which saves each pick at once, only the field picked, whoever owns the List', async () => {
     const school = childListRow(1, 'Школа', 'TODO', { ownerId: boris.id });
     syncServer.seed('list', [school]);
     const user = userEvent.setup();
@@ -85,7 +85,7 @@ describe('«Иконка» in «Настройки списка»', () => {
     });
     await waitFor(() => {
       expect(syncServer.operations('list').map((op) => op.fields)).toEqual([
-        { icon: 'listChecks', iconColor: 'purple' },
+        { iconColor: 'purple' },
         { icon: 'star' },
       ]);
     });
@@ -166,6 +166,36 @@ describe('The new List sheet', () => {
     });
     await waitFor(async () => {
       expect(await listIcons()).toEqual(['tree/green']);
+    });
+  });
+
+  it('keeps the kind’s picture when only a colour is chosen', async () => {
+    const user = userEvent.setup();
+    await mashasPage();
+    await user.click(
+      await within(await screen.findByRole('region', { name: 'Списки' })).findByRole('button', {
+        name: 'Добавить список',
+      }),
+    );
+    const newList = screen.getByRole('dialog', { name: 'Новый список' });
+    await user.type(within(newList).getByRole('textbox', { name: 'Название' }), 'Школа');
+    await user.click(within(newList).getByRole('button', { name: 'Иконка' }));
+    const choice = screen.getByRole('dialog', { name: 'Иконка' });
+    await user.click(within(choice).getByRole('radio', { name: 'Красный' }));
+    await user.click(within(choice).getByRole('button', { name: 'Готово' }));
+    await user.click(within(newList).getByRole('radio', { name: 'TODO' }));
+    expect(listIconOf(within(newList).getByRole('button', { name: 'Иконка' }))).toBe(
+      'listChecks/red',
+    );
+    await user.click(within(newList).getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.operations('list').map((op) => op.fields)).toEqual([
+        { name: 'Школа', kind: 'TODO', visibility: 'SHARED', childId: masha.id, iconColor: 'red' },
+      ]);
+    });
+    await waitFor(async () => {
+      expect(await listIcons()).toEqual(['listChecks/red']);
     });
   });
 });

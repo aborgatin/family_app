@@ -1,4 +1,4 @@
-import { Link as RouterLink } from 'react-router';
+import { RouterLink } from './linkState';
 import { ControlInside, type ControlContent } from './Button';
 import { controlClasses, type ControlSize, type ControlVariant } from './controlStyles';
 

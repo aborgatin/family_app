@@ -1,3 +1,4 @@
+import { knownCode } from '@/shared/codes';
 import { deviceValue } from '@/shared/deviceStorage';
 
 /** This device's theme: follow the system («Авто»), or always light / dark. */
@@ -8,8 +9,7 @@ const KEY = 'theme';
 const stored = deviceValue(KEY);
 
 export function readThemeChoice(): ThemeChoice {
-  const choice = stored.read();
-  return choice === 'light' || choice === 'dark' ? choice : 'auto';
+  return knownCode(['light', 'dark'] as const, stored.read()) ?? 'auto';
 }
 
 /**

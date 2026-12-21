@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { liveUpdates } from '@/test/eventSource';
 import { anna, categoryRow, itemRow, listRow, sessionHandler } from '@/test/fixtures';
@@ -41,12 +41,7 @@ async function rowTexts(name: string) {
 }
 
 /** Moves the Item `text` from Category `from` to `to` with its Category chip, in edit mode. */
-async function moveTo(
-  user: ReturnType<typeof userEvent.setup>,
-  text: string,
-  from: string,
-  to: string,
-) {
+async function moveTo(user: UserEvent, text: string, from: string, to: string) {
   await user.click(await screen.findByRole('textbox', { name: `Товар «${text}»` }));
   await user.click(screen.getByRole('button', { name: `Категория: ${from}` }));
   await user.click(await screen.findByRole('menuitemradio', { name: to }));

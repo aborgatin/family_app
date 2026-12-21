@@ -86,12 +86,14 @@ web/src/
     home/               HomePage: Page «Семья» with «Дети» (cards), then «Закреплённые», gear → Settings; HOME_PATH
     lists/              ListsSection («Списки» on the Child page), PinnedSection («Закреплённые» on
                         Home) and usePins.ts (Pins: usePinnedListIds, usePin, the «⋯» entry
-                        usePinMenuItem / useGoalPinMenuItem), NewListSheet, ListPage,
+                        usePinMenuItem / useGoalPinMenuItem), NewListSheet (useNewListSheet),
+                        listGroups (childIdOf, isFamilyList, byVisibility), ListPage,
                         ListsPage (the tab «Списки», LISTS_PATH) and listsKindChoice (its kind on
                         the device), ListLinkRow (a row opening a List), ListSettingsPage,
                         useListBack.ts: useListBack (the List screen's back, and where deleting it
                         goes: Home, «Списки» or the Child page) and useListOrigin (where the List
-                        was opened from, passed on by its screens),
+                        was opened from), ListScreens (the layout route of a List's screens,
+                        passing the origin on to their links),
                         GoalListSection and useGoalLists (Goal lists: goalListWrite,
                         useGoalSteps, the GoalHome type the app fills from goals),
                         CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
@@ -138,6 +140,7 @@ web/src/
     i18n/               i18next set-up, typed keys, locales/ru.json
     load/               useLoad(): load / failed / retry for anything fetched once
     browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app (mocked in tests)
+    codes/              knownCode(codes, value): a stored or synced string narrowed to a known code
     deviceStorage/      deviceValue(key): a value in this device's localStorage, blocked storage
                         falling back to the caller's default (theme, «Списки» kind, pending logout)
     sync/               local store (Dexie), sync engine, useRows / useSyncedRows / upsertRow /
@@ -235,10 +238,12 @@ none), each by name; «Списков пока нет» for a kind with none; no
 the nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a
 row of Home's «Закреплённые» puts `OPENED_FROM_HOME` in the history state, and the List screen then
 goes back to «Семья», a Child list's too (#214); without it (opened from «Списки», a push message, a
-typed URL) it goes back to «Списки». Every link between a List's screens (its settings and
-«Категории», an Item, «Выполненные ранее», and their back buttons) passes the origin on
-(`useListOrigin`), so the List still goes back to «Семья» after an inner screen. A Child list not
-opened from Home keeps going back to its Child page, a Goal list's screen is its Goal page, and List
+typed URL) it goes back to «Списки». A List's screens (the List, its settings and «Категории», an
+Item, «Выполненные ранее») sit under one layout route, `ListScreens`, a `LinkStateScope` (design.md
+"Link") of the origin (`useListOrigin`): every link and back button among them passes it on, so the
+List still goes back to «Семья» after an inner screen, and a new link can't forget it. A Child
+list not opened from Home keeps going back to its Child page, a Goal list's screen is its Goal
+page, and List
 settings goes back to its List. Deleting a List goes where its back goes (`useListBack`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
@@ -502,11 +507,12 @@ The synced hooks:
   List's name as its title and only the Items (`ItemsSection`, below); its nav bar has a «⋯»
   `NavMenu` («Ещё», #214) with «Закрепить на главной», or on a pinned List «Открепить от главной»
   (`usePinMenuItem(listId)`, applied at once, offline too), then «Настройки», which opens
-  `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`, passing on the List's origin as
-  the entry's `state`), a `Page` «Настройки списка» back to the List (the back button shows its
+  `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the List's origin goes along,
+  `ListScreens`), a `Page` «Настройки списка» back to the List (the back button shows its
   name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's
   `IconSquare` as its value, opening `IconChoice` with `useListIconPictures()`; each pick is
-  `save(id, {icon, iconColor})` at once, offline too, by either Member) and Visibility «Личный» /
+  `save(id, {icon})` or `save(id, {iconColor})` at once, only the field picked, so the other stays
+  `null` (the kind's) if it was, offline too, by either Member) and Visibility «Личный» /
   «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
   `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared
   with «Новый список»), then on a Shared list (Child lists included; none on a Private one)
@@ -536,13 +542,17 @@ The synced hooks:
   Home (`ListMissing`). **List icons** (#211): `listIcon(list)` (`lists/listIcon.ts`) gives the
   picture and colour a List row shows: the List's own `icon` and `iconColor` (#212), each its List
   kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO `listChecks` on `blue`, Желания `gift`
-  on `pink`) while it is `null`, absent, or a code this build doesn't know. The pictures are
+  on `pink`; grey `listChecks` with no kind yet) while it is `null`, absent, or a code this build
+  doesn't know. The pictures are
   `LIST_ICON_PICTURES` (`lists/listIconSets.ts`: 30 codes, each its `Icon` name, the same as the
   backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`;
   `listIconSets.test.ts` reads `ListIcons.java` and fails when either set differs. `NewListSheet`
   has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing the icon the List
-  will have, the kind's (grey `listChecks` while no kind is chosen) until the Member picks one in
-  `IconChoice`; only a picked one goes into the create, as `icon` and `iconColor`. Kind texts
+  will have, the kind's (grey `listChecks` while no kind is chosen) until the Member picks a picture
+  or colour in `IconChoice`; only what was picked goes into the create, as `icon` and/or
+  `iconColor`. `useNewListSheet(save, childId?)` opens it with a new id (`open(kind?)`) for
+  `ListsPage` and `ListsSection`; `ListsPage` keeps the `isFamilyList` Lists of the kind and splits
+  them with `byVisibility` (`listGroups.ts`). Kind texts
   (segment, «Новый …» sheet title and its «+» on «Списки», the Child page's subtitle, empty state,
   Items header, «Новый товар», «Товар «…»», the Done label and the Done toggle's name) are in
   `KIND_TEXTS`. **Home** shows «Закреплённые» (`PinnedSection`, #214), see Pins below. **Child
@@ -1801,6 +1811,10 @@ helper a second test file needs moves here.
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
+| `childListRow`, `pinRow` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed |
+| `listIconOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one) |
+| `backLink()`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its «⋯» («Ещё») opened, or opened and `entry` picked |
+| `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
 | `assistantsServer(connections, actions?)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections and `hasActions` (`server.ts` answers every test with none), `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf`, and `GET /api/assistants/actions?page=N` paging `actions` by 50 |
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |

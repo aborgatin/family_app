@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assistantsServer, type ConnectionFixture } from '@/test/assistants';
 import {
@@ -140,7 +140,7 @@ describe('An Idea through an Assistant', () => {
 });
 
 describe('«Скопировать ссылку»', () => {
-  async function copyLink(user: ReturnType<typeof userEvent.setup>) {
+  async function copyLink(user: UserEvent) {
     await pickFromMoreMenu(user, 'Скопировать ссылку');
   }
 
@@ -176,7 +176,7 @@ describe('«Скопировать ссылку»', () => {
 });
 
 describe('«Новая идея» and Assistants', () => {
-  async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+  async function openSheet(user: UserEvent) {
     await user.click(
       within(await screen.findByRole('banner')).getByRole('button', { name: 'Предложить идею' }),
     );

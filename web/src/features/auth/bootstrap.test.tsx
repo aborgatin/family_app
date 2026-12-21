@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, sessionHandler } from '@/test/fixtures';
@@ -12,10 +12,7 @@ function freshInstallation() {
   return session;
 }
 
-async function fillForm(
-  user: ReturnType<typeof userEvent.setup>,
-  { choose = true }: { choose?: boolean } = {},
-) {
+async function fillForm(user: UserEvent, { choose = true }: { choose?: boolean } = {}) {
   await user.type(await screen.findByLabelText('Электронная почта'), 'Anna@Example.com');
   await user.type(screen.getByLabelText('Пароль'), 'secret123');
   await user.type(screen.getByLabelText('Имя'), 'Анна');
@@ -24,7 +21,7 @@ async function fillForm(
   }
 }
 
-function submit(user: ReturnType<typeof userEvent.setup>) {
+function submit(user: UserEvent) {
   return user.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 }
 

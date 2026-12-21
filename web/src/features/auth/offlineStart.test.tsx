@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, invitesHandler, masha, membersHandler, petya } from '@/test/fixtures';
@@ -14,8 +14,6 @@ import { syncServer } from '@/test/syncServer';
 
 const OFFLINE = 'Нет связи с сервером';
 const CSRF = 'XSRF-TOKEN';
-
-type User = ReturnType<typeof userEvent.setup>;
 
 const groceries = {
   id: '1157a000-0000-4000-8000-000000000001',
@@ -85,7 +83,7 @@ async function usedOnline() {
   clearCsrfCookie();
 }
 
-async function addList(user: User, name: string) {
+async function addList(user: UserEvent, name: string) {
   const section = await listsSection();
   await user.click(
     within(screen.getByRole('banner')).getByRole('button', { name: 'Новый список покупок' }),

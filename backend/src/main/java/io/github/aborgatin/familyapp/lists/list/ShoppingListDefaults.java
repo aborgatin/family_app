@@ -68,8 +68,8 @@ class ShoppingListDefaults {
             null,
             clock.instant(),
             new ListDetails(name, ListKind.SHOPPING, Visibility.SHARED, unnamedCategoryPosition));
-    if ((icon != null && !ListIcons.PICTURES.contains(icon))
-        || (iconColor != null && !ListIcons.COLORS.contains(iconColor))) {
+    if ((icon != null && !ListIcons.isPicture(icon))
+        || (iconColor != null && !ListIcons.isColor(iconColor))) {
       throw new IllegalArgumentException("Not a List icon: " + icon + " / " + iconColor);
     }
     list.icon(icon);

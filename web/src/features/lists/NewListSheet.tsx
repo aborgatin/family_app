@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
 import {
@@ -22,12 +22,41 @@ import {
   type Visibility,
   VISIBILITY_CHOICES,
 } from './listTypes';
+import { newListId } from './useLists';
 
 type Field = 'name' | 'kind';
 
-/** The icon button's square while no kind is chosen yet (a Child list's sheet). */
-const NO_KIND_ICON: ListIcon = { icon: 'listChecks', color: 'grey' };
 const FIELDS: readonly Field[] = ['name', 'kind'];
+
+/**
+ * «Новый список» opened from a screen («Списки», a Child page): `open` opens it with a new List's
+ * id, made once per opening (S3), for `kind` (or a kind to choose); `sheet` is the open sheet, to
+ * render, or nothing. With `childId` it creates that Child's Child list.
+ */
+export function useNewListSheet(
+  save: NewListSheetProps['save'],
+  childId?: string,
+): { open: (kind?: ListKind) => void; sheet: ReactNode } {
+  const [adding, setAdding] = useState<{ id: string; kind?: ListKind }>();
+  const sheet = adding !== undefined && (
+    <NewListSheet
+      key={adding.id}
+      id={adding.id}
+      save={save}
+      childId={childId}
+      kind={adding.kind}
+      onClose={() => {
+        setAdding(undefined);
+      }}
+    />
+  );
+  return {
+    open: (kind) => {
+      setAdding({ id: newListId(), kind });
+    },
+    sheet,
+  };
+}
 
 interface NewListSheetProps {
   /** The new List's id, made once when the sheet opened (S3). */
@@ -51,8 +80,8 @@ interface NewListSheetProps {
  * chosen: a Wish list is always Shared. With `childId` it creates a Child list: Вид is TODO /
  * Желания only and there is no Visibility, since a Child list is always Shared. With `kind` the
  * kind is given and Вид is left out. The button next to Название shows the List icon, the kind's
- * (grey while no kind is chosen) until the Member picks one in IconChoice; only a picked one is
- * sent, so a List created without one keeps showing its kind's.
+ * (grey while no kind is chosen) until the Member picks a picture or colour in IconChoice; only
+ * what was picked is sent, so a List keeps showing its kind's picture or colour for the other.
  */
 export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: NewListSheetProps) {
   const { t } = useTranslation();
@@ -62,9 +91,14 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
   const [visibility, setVisibility] = useState<Visibility>('SHARED');
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<Field>>({});
   const pictures = useListIconPictures();
-  const [pickedIcon, setPickedIcon] = useState<ListIcon>();
+  /** The picture and colour the Member picked, each `undefined` until picked. */
+  const [picked, setPicked] = useState<Partial<ListIcon>>({});
   const [choosingIcon, setChoosingIcon] = useState(false);
-  const icon: ListIcon = pickedIcon ?? (kind === undefined ? NO_KIND_ICON : kindIcon(kind));
+  const kindsIcon = kindIcon(kind);
+  const icon: ListIcon = {
+    icon: picked.icon ?? kindsIcon.icon,
+    color: picked.color ?? kindsIcon.color,
+  };
 
   async function done() {
     const missing: FieldMessages<Field> = {};
@@ -78,7 +112,8 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
       kind,
       visibility: choosesVisibility(kind) ? visibility : 'SHARED',
       ...(childId !== undefined && { childId }),
-      ...(pickedIcon !== undefined && { icon: pickedIcon.icon, iconColor: pickedIcon.color }),
+      ...(picked.icon !== undefined && { icon: picked.icon }),
+      ...(picked.color !== undefined && { iconColor: picked.color }),
     });
     onClose();
   }
@@ -145,7 +180,9 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
         onOpenChange={setChoosingIcon}
         pictures={pictures}
         value={icon}
-        onChange={setPickedIcon}
+        onChange={(pick) => {
+          setPicked((before) => ({ ...before, ...pick }));
+        }}
       />
     </Sheet>
   );

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -64,7 +64,7 @@ function bringToForeground() {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
-async function startEditing(user: ReturnType<typeof userEvent.setup>) {
+async function startEditing(user: UserEvent) {
   const fields = await section();
   await within(fields).findByRole('list', { name: 'Поля профиля' });
   await user.click(within(fields).getByRole('button', { name: 'Изменить' }));
@@ -262,7 +262,7 @@ describe('Renaming a Child field', () => {
 });
 
 describe('The «Новое поле» sheet', () => {
-  async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+  async function openSheet(user: UserEvent) {
     await user.click(await within(await section()).findByRole('button', { name: 'Добавить поле' }));
     return screen.getByRole('dialog', { name: 'Новое поле' });
   }
