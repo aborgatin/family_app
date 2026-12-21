@@ -1438,7 +1438,9 @@ Migrations are in `backend/src/main/resources/db/migration`:
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
   `scripts/check.sh`) fails on a changed, deleted or renamed merged migration and on a new version
-  that is not higher; its self-test is `scripts/check-migrations-test.sh`.
+  that is not higher; its self-test is `scripts/check-migrations-test.sh`. It also warns when a new
+  version is new on another fetched branch too (`origin/*`): whichever merges second renumbers, and
+  a dev database that ran the other file needs `scripts/dev.sh --fresh-db`.
 - **Defaults** are inserted by the same migration that creates their table, so they are written
   exactly once per installation and never come back after a Member edits or removes them. The
   exception is the Default Shopping lists: a List needs an Owner, so they come from the first

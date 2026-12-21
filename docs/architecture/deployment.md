@@ -73,9 +73,10 @@ skipped required check would let the PR merge untested.
   `scripts/check-migrations.sh` against the PR's target branch, or on push to `main` against the
   commit before the push (S5); then `scripts/check-error-codes-test.sh` and
   `scripts/check-error-codes.sh` (every server error code has a client message, I3), the shell
-  guard, and the self-test of the agent hook that refuses `pkill` and `killall`
-  (`.claude/hooks/no-pattern-kill.sh`). The job always runs, since a new code can come from either
-  folder.
+  guard, and the self-tests of the agent hooks: the one that refuses `pkill` and `killall`
+  (`.claude/hooks/no-pattern-kill.sh`) and the one that says when a session's branch is behind
+  `main` (`.claude/hooks/behind-main.sh`). The job always runs, since a new code can come from
+  either folder.
 - **backend**: `spotlessCheck`, `compileJava compileTestJava` (Error Prone, `-Werror`), `test`
   (Testcontainers, Modulith).
 - **web**: `npm ci`, `format:check`, `lint`, `typecheck`, `test`, `build`.

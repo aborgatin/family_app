@@ -79,6 +79,45 @@ new_repo numeric
 echo "create table d (id int);" >"$dir/V10__d.sql"
 expect pass "versions compare numerically (V10 > V2_1)"
 
+# expect_warning yes|no <name>: the guard passes, and warns about another branch's version or not.
+expect_warning() {
+  local want="$1" name="$2" out status=0
+  out="$("$guard" main 2>&1)" || status=$?
+  local warned=no
+  grep -q "warning: version" <<<"$out" && warned=yes
+  if ((status == 0)) && [[ "$warned" == "$want" ]]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: expected pass with warning=$want, exit $status, warning=$warned"
+    sed 's/^/     | /' <<<"$out"
+    failures=$((failures + 1))
+  fi
+}
+
+# Another branch, off main, adds $1 as a fetched origin/other.
+other_branch() {
+  git checkout -qb other main
+  echo "create table x (id int);" >"$dir/$1"
+  git add . && git commit -qm other
+  git update-ref refs/remotes/origin/other other
+  git checkout -q feature
+}
+
+new_repo collide
+other_branch V3__x.sql
+echo "create table d (id int);" >"$dir/V3__d.sql"
+expect_warning yes "same new version on another fetched branch"
+
+new_repo no-collide
+other_branch V4__x.sql
+echo "create table d (id int);" >"$dir/V3__d.sql"
+expect_warning no "another branch's new version is different"
+
+new_repo merged-in
+other_branch V3__x.sql
+git merge -q --no-edit other
+expect_warning no "the other branch is already merged into this one"
+
 new_repo stale
 git checkout -q main
 echo "create table d (id int);" >"$dir/V3__d.sql"

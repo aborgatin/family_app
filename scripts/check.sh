@@ -11,7 +11,7 @@
 #      check-error-codes.sh (I3, the mcp registry), check-shell.sh (pipes under pipefail),
 #      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
 #      clicks), and the screenshot-test.sh, dev-test.sh, with-toolchain.sh, lib-source.sh and
-#      .claude/hooks/no-pattern-kill.sh self-tests;
+#      .claude/hooks/no-pattern-kill.sh and behind-main.sh self-tests;
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
 #      `format:check`, `lint`, `typecheck`;
 #   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
@@ -160,6 +160,7 @@ guard_shell() {
   self_test scripts/check-shell-test.sh
   "$root/scripts/check-shell.sh"
   self_test .claude/hooks/no-pattern-kill-test.sh
+  self_test .claude/hooks/behind-main-test.sh
 }
 guard_doc_index() { self_test scripts/check-doc-index-test.sh && "$root/scripts/check-doc-index.sh"; }
 guard_doc_width() { self_test scripts/check-doc-width-test.sh && "$root/scripts/check-doc-width.sh"; }
