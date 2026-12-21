@@ -28,9 +28,10 @@ const BACKGROUNDS: Record<IconColor, string> = {
   grey: 'bg-icon-grey',
 };
 
-interface IconSquareProps {
+/** An icon square's picture and colour: a List icon, IconChoice's value. */
+export interface IconValue<T extends IconName = IconName> {
   /** The picture, white. */
-  icon: IconName;
+  icon: T;
   /** The square's colour. */
   color: IconColor;
 }
@@ -39,7 +40,7 @@ interface IconSquareProps {
  * A white picture on a coloured rounded square, iOS Settings style: a List's icon as a `ListRow`
  * `leading` (32px, 28px with a fine pointer). Decorative: the row's title names what it stands for.
  */
-export function IconSquare({ icon, color }: IconSquareProps) {
+export function IconSquare({ icon, color }: IconValue) {
   return (
     <span
       aria-hidden="true"
@@ -52,7 +53,7 @@ export function IconSquare({ icon, color }: IconSquareProps) {
   );
 }
 
-interface IconSquareButtonProps extends IconSquareProps {
+interface IconSquareButtonProps extends IconValue {
   /** Already translated; names the button («Иконка»). */
   label: string;
   onClick: () => void;

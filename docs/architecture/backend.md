@@ -410,7 +410,7 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   `category.list_not_shopping`). Any Member who sees the List may change it; no event is published.
 - List icon (#212; `list.icon` and `list.icon_color`, nullable, `V42`): an upsert may carry `icon`
   and `iconColor`, each a code from `ListIcons` (the pictures and the nine icon colours, the same
-  codes as the web app's `listIcons.ts`) or `null` (back to the List kind's icon); each is kept as
+  codes as the web app's `listIconSets.ts`) or `null` (back to the List kind's icon); each is kept as
   it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
   `list.icon_invalid` / `list.icon_color_invalid` with `params.field` (`icon` / `iconColor`); a
   value that is not text is `validation.failed`. Any Member who sees the List may change it, as its

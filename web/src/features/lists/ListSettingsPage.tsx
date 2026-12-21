@@ -18,7 +18,7 @@ import {
   useAutoSaveText,
 } from '@/shared/ui';
 import { listIcon } from './listIcon';
-import { useListIconPictures } from './listIcons';
+import { useListIconPictures } from './listIconSets';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listCategoriesPath, listPath } from './listPaths';
 import {

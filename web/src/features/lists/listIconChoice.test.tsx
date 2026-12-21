@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, boris, listRow, masha, sessionHandler } from '@/test/fixtures';
+import { anna, boris, childListRow, masha, sessionHandler } from '@/test/fixtures';
 import { listIconOf } from '@/test/listIcon';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -10,11 +10,6 @@ import { syncServer } from '@/test/syncServer';
 // A List icon chosen per List (spec #13, ticket #212): a picture and a colour of its own, the same
 // for both Members, or none (the List kind's icon). Chosen in «Настройки списка» («Иконка») and in
 // the new List sheet. The rows checked are a Child page's «Списки», which every List row shares.
-
-/** A Child list of Маша's, as the pull sends it. */
-function childList(n: number, name: string, kind: 'TODO' | 'WISH', fields = {}) {
-  return listRow(n, name, kind, { childId: masha.id, ...fields });
-}
 
 /** The picture and colour of each row's icon square in Маша's «Списки», top to bottom. */
 async function listIcons() {
@@ -38,11 +33,11 @@ beforeEach(() => {
 describe('A List’s row', () => {
   it('shows the List’s own icon, and its kind’s while it has none or one this app doesn’t know', async () => {
     syncServer.seed('list', [
-      childList(1, 'А Поездка', 'TODO', { icon: 'plane', iconColor: 'teal' }),
-      childList(2, 'Б Школа', 'TODO', { icon: null, iconColor: null }),
-      childList(3, 'В Желания', 'WISH'),
-      childList(4, 'Г Новое', 'WISH', { icon: 'rocket', iconColor: 'gold' }),
-      childList(5, 'Д Цвет', 'TODO', { iconColor: 'red' }),
+      childListRow(1, 'А Поездка', 'TODO', { icon: 'plane', iconColor: 'teal' }),
+      childListRow(2, 'Б Школа', 'TODO', { icon: null, iconColor: null }),
+      childListRow(3, 'В Желания', 'WISH'),
+      childListRow(4, 'Г Новое', 'WISH', { icon: 'rocket', iconColor: 'gold' }),
+      childListRow(5, 'Д Цвет', 'TODO', { iconColor: 'red' }),
     ]);
 
     await mashasPage();
@@ -61,7 +56,7 @@ describe('A List’s row', () => {
 
 describe('«Иконка» in «Настройки списка»', () => {
   it('shows the List’s icon and opens the choice, which saves each pick at once, whoever owns the List', async () => {
-    const school = childList(1, 'Школа', 'TODO', { ownerId: boris.id });
+    const school = childListRow(1, 'Школа', 'TODO', { ownerId: boris.id });
     syncServer.seed('list', [school]);
     const user = userEvent.setup();
     const app = renderApp(`/lists/${school.id}/settings`);
@@ -97,7 +92,9 @@ describe('«Иконка» in «Настройки списка»', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     expect(screen.queryByRole('dialog', { name: 'Иконка' })).not.toBeInTheDocument();
-    expect(listIconOf(screen.getByRole('button', { name: 'Иконка' }))).toBe('star/purple');
+    await waitFor(() => {
+      expect(listIconOf(screen.getByRole('button', { name: 'Иконка' }))).toBe('star/purple');
+    });
     await app.router.navigate(`/children/${masha.id}`);
     await waitFor(async () => {
       expect(await listIcons()).toEqual(['star/purple']);
@@ -113,7 +110,7 @@ describe('A refused List icon', () => {
       'Не удалось сохранить: такого цвета иконки нет, обновите приложение',
     ],
   ])('says why for %s, and shows the server’s icon again', async (code, message) => {
-    const school = childList(1, 'Школа', 'TODO');
+    const school = childListRow(1, 'Школа', 'TODO');
     syncServer.seed('list', [school]);
     syncServer.rejectWhen((op) => op.table === 'list' && { code });
     const user = userEvent.setup();

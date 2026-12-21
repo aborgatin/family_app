@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   anna,
   boris,
+  childListRow,
   invitesHandler,
   itemRow,
   listRow,
@@ -116,7 +117,7 @@ describe('«Списки»', () => {
   const secret = listRow(3, 'Сюрприз', 'SHOPPING', { visibility: 'PRIVATE' });
   const books = listRow(4, 'Бытовое', 'SHOPPING', { visibility: 'PRIVATE' });
   const chores = listRow(5, 'Дом', 'TODO');
-  const mashas = listRow(6, 'Школа', 'TODO', { childId: masha.id });
+  const mashas = childListRow(6, 'Школа', 'TODO');
   const gifts = listRow(7, 'Подарки', 'WISH');
   const marathon = goalRow(1, 'Марафон', 2026);
 
@@ -226,7 +227,7 @@ describe('«Списки»', () => {
 
 describe('Back from a List', () => {
   const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
-  const mashas = listRow(6, 'Школа', 'TODO', { childId: masha.id });
+  const mashas = childListRow(6, 'Школа', 'TODO');
 
   beforeEach(() => {
     syncServer.seed('child', [masha]);

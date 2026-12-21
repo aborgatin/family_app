@@ -23,8 +23,14 @@ export { Sections } from './Sections';
 export { ListRow } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
-export { IconChoice, type IconValue } from './IconChoice';
-export { IconSquare, IconSquareButton, ICON_COLORS, type IconColor } from './IconSquare';
+export { IconChoice } from './IconChoice';
+export {
+  IconSquare,
+  IconSquareButton,
+  ICON_COLORS,
+  type IconColor,
+  type IconValue,
+} from './IconSquare';
 export { Badge } from './Badge';
 export { StatusSteps, type StatusStep } from './StatusSteps';
 export { CommentRow } from './CommentRow';

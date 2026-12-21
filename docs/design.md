@@ -836,14 +836,14 @@ right of «Название» in «Новый список»; a 44px target on t
 
 The sheet «Иконка» that picks an icon square's picture and colour (a List icon, ticket #212): a
 `Sheet` titled «Иконка», one `GroupedSection` with the `ColorChoice` «Цвет» of the nine icon colours
-(named «Красный» … «Серый», drawn in their `icon-*` token), then the «Значок» grid: the `pictures`
-(`{value, label}`, an `Icon` name each) as `IconSquare`s in the chosen colour, six to a row, the
-current one ringed in `accent` (offset 2px). Picking saves at once (auto-save; `onChange` gets the
-picture and colour, the one picked and the other kept), so «Готово», «Отмена» and Esc only close
-it. Both are radios in a `radiogroup` named by its label: Tab reaches it, the arrows move the focus,
-Space, Enter or a click picks. Touch: 44px targets; fine pointer: 36px. Opened from «Настройки
-списка» («Иконка», each pick a List upsert) and from «Новый список» (kept with the sheet until its
-«Готово»).
+(named «Красный» … «Серый», drawn in their `icon-*` token), then the «Значок» `PictureChoice`
+(`shape="square"`): the `pictures` (`{value, label}`, an `Icon` name each) as `IconSquare`s in the
+chosen colour, six to a row, the current one ringed in `accent` (offset 2px). Picking saves at once
+(auto-save; `onChange` gets the picture and colour, the one picked and the other kept), so «Готово»,
+«Отмена» and Esc only close it. Both are radios in a `radiogroup` named by its label: Tab reaches
+it, the arrows move the focus, Space, Enter or a click picks. Touch: 44px targets; fine pointer:
+36px. Opened from «Настройки списка» («Иконка», each pick a List upsert) and from «Новый список»
+(kept with the sheet until its «Готово»).
 
 ### ChildAvatar
 
@@ -860,7 +860,8 @@ One round picture of a few (the Child avatars), as a row of a `GroupedSection`, 
 `label` on top, the pictures (`options` `{value, label, picture}`) wrapping under it, the chosen one
 ringed in `accent` (offset 2px). Radios in a `radiogroup` named by the label: Tab reaches it, the
 arrows move the focus, Space, Enter or a click picks (and saves, with `useAutoSaveChoice()`'s
-`control`). Touch: 44px circles, 12px apart; fine pointer: 36px.
+`control`). Touch: 44px circles, 12px apart; fine pointer: 36px. `shape="square"` lays the
+pictures out six to a row and rings each as a rounded square: IconChoice's «Значок».
 
 ### ConfirmRow
 

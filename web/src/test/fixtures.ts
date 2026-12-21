@@ -139,6 +139,16 @@ export const masha = {
   avatar: null as string | null,
 };
 
+/** A Child list of Маша's, as the pull sends it: `listRow` with her `childId`. */
+export function childListRow(
+  n: number,
+  name: string,
+  kind: 'TODO' | 'WISH',
+  fields: Record<string, unknown> = {},
+) {
+  return listRow(n, name, kind, { childId: masha.id, ...fields });
+}
+
 /** A second Child, without a birthday. */
 export const petya: typeof masha = {
   id: '0c3e4a52-0000-4000-8000-000000000012',

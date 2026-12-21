@@ -528,7 +528,7 @@ The synced hooks:
   picture and colour a List row shows: the List's own `icon` and `iconColor` (#212), each its List
   kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO `listChecks` on `blue`, Желания `gift`
   on `pink`) while it is `null`, absent, or a code this build doesn't know. The pictures are
-  `LIST_ICON_PICTURES` (`lists/listIcons.ts`: 30 codes, each its `Icon` name, the same as the
+  `LIST_ICON_PICTURES` (`lists/listIconSets.ts`: 30 codes, each its `Icon` name, the same as the
   backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`;
   `listIconSets.test.ts` reads `ListIcons.java` and fails when either set differs.
   `NewListSheet` has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing

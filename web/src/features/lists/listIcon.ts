@@ -1,12 +1,9 @@
-import type { IconColor } from '@/shared/ui';
-import { listIconColor, listIconPicture, type ListIconPicture } from './listIcons';
+import type { IconValue } from '@/shared/ui';
+import { listIconColor, listIconPicture, type ListIconPicture } from './listIconSets';
 import type { List, ListKind } from './listTypes';
 
 /** A List icon: a white picture on a coloured square (`IconSquare`). */
-export interface ListIcon {
-  icon: ListIconPicture;
-  color: IconColor;
-}
+export type ListIcon = IconValue<ListIconPicture>;
 
 /** Each List kind's icon, which a List shows until one is chosen for it. */
 const KIND_ICONS: Record<ListKind, ListIcon> = {

@@ -44,7 +44,10 @@ class ShoppingListDefaults {
     return create(ownerId, name, unnamedCategoryPosition, null, null);
   }
 
-  /** A Default list; with no {@code icon} and {@code iconColor} it shows its kind's icon. */
+  /**
+   * A Default list; with no {@code icon} and {@code iconColor} it shows its kind's icon. Codes
+   * outside {@link ListIcons} fail the bootstrap rather than reach the clients.
+   */
   private UUID create(
       UUID ownerId,
       String name,
@@ -59,6 +62,10 @@ class ShoppingListDefaults {
             null,
             clock.instant(),
             new ListDetails(name, ListKind.SHOPPING, Visibility.SHARED, unnamedCategoryPosition));
+    if ((icon != null && !ListIcons.PICTURES.contains(icon))
+        || (iconColor != null && !ListIcons.COLORS.contains(iconColor))) {
+      throw new IllegalArgumentException("Not a List icon: " + icon + " / " + iconColor);
+    }
     list.icon(icon);
     list.iconColor(iconColor);
     return lists.saveAndFlush(list).id();

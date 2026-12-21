@@ -11,7 +11,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import { kindIcon, type ListIcon } from './listIcon';
-import { useListIconPictures } from './listIcons';
+import { useListIconPictures } from './listIconSets';
 import {
   CHILD_LIST_KINDS,
   hasVisibility,

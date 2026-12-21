@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ICON_COLORS } from '@/shared/ui';
-import { LIST_ICON_PICTURES } from './listIcons';
+import { LIST_ICON_PICTURES } from './listIconSets';
 
 // The fixed List icon sets are written twice (ticket #212): here and in the backend's `ListIcons`,
 // which rejects any other code. This test reads the Java source so the two cannot drift apart: a

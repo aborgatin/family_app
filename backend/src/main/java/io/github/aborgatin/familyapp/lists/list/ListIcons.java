@@ -5,8 +5,8 @@ import java.util.Set;
 /**
  * The fixed sets a List icon is chosen from (spec #13 "Icon set", ticket #212): the pictures and
  * the nine icon colours, by code. Code, not Family data, like the Child color palette; the web
- * app's {@code web/src/features/lists/listIcons.ts} holds the same codes in picker order, and its
- * {@code listIconSets.test.ts} fails when the two differ.
+ * app's {@code web/src/features/lists/listIconSets.ts} holds the same codes in picker order, and
+ * its {@code listIconSets.test.ts} fails when the two differ.
  */
 final class ListIcons {
 
