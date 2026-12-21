@@ -101,6 +101,49 @@ class AnnouncementsTest {
   }
 
   @Test
+  void twoNewEntriesOnOneStepSendEachMemberOneUpdateSummaryOpeningWhatsNew() {
+    announce("Новое: медицинские карты", "Прививки и визиты к врачу", "/medical");
+    announce("Новое: идеи", "Идеи для семьи", null);
+
+    nextStep();
+
+    assertThat(gateway.endpoints()).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
+    for (FakePushGateway.Push sent : gateway.pushes()) {
+      assertThat(sent.payloadJson())
+          .isEqualTo(
+              FakePushGateway.json(
+                  """
+                  {"type":"announcement","title":"Приложение обновилось",\
+                  "body":"Сразу несколько новинок. Нажмите, чтобы посмотреть все.",\
+                  "url":"/whats-new"}"""));
+    }
+  }
+
+  @Test
+  void aMemberWithTheSwitchOffGetsNoUpdateSummary() throws Exception {
+    PushSubscriptionsTest.switchNotifications(anna, false);
+    announce("Первое", "Первое", "/");
+    announce("Второе", "Второе", "/");
+
+    nextStep();
+
+    assertThat(gateway.endpoints()).containsExactly(BORIS_PHONE);
+  }
+
+  @Test
+  void aFreshDatabasesFirstStepSendsNoUpdateSummaryForTheEntriesItFinds() {
+    FreshInstallation.neverRanTheSchedulerStep(jdbc);
+    announce("Первое", "Из прошлого релиза", "/");
+    announce("Второе", "Из прошлого релиза", "/");
+
+    nextStep();
+    assertThat(gateway.pushes()).isEmpty();
+
+    nextStep();
+    assertThat(gateway.pushes()).isEmpty();
+  }
+
+  @Test
   void anEntryWithoutAUrlOpensHome() {
     announce("Новое", "Без ссылки", null);
 
@@ -213,7 +256,7 @@ class AnnouncementsTest {
   }
 
   @Test
-  void pushesGoOutNotificationsThenRemindersThenAnnouncementsInCatalogOrder() throws Exception {
+  void pushesGoOutNotificationsThenRemindersThenTheUpdateSummary() throws Exception {
     aNotificationAndAReminderDueOnTheNextStep();
     announce("Первое", "Первое", "/");
     announce("Второе", "Второе", "/");
@@ -227,10 +270,8 @@ class AnnouncementsTest {
             "notification",
             "reminder",
             "reminder",
-            "Первое",
-            "Первое",
-            "Второе",
-            "Второе");
+            "Приложение обновилось",
+            "Приложение обновилось");
   }
 
   @Test

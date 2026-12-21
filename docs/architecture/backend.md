@@ -655,7 +655,8 @@ Notifications (spec #189).
   Announcements. All come back as `PushMessage`s (recipient, payload, urgency, TTL: each message
   carries its own, `PushMessage.notification` `NORMAL` 24 h, `reminder` `HIGH` 24 h,
   `announcement` `NORMAL` 7 days); after the commit each goes out through `Pushes.send` with its
-  TTL and urgency, Notifications first, then Reminders, then Announcements in catalog order. A
+  TTL and urgency, Notifications first, then Reminders, then the Announcement (or the Update
+  summary). A
   push that throws (a database call on the way out) is logged and costs only itself; the rest of
   the step is still sent. A crash between the commit and the sending loses those pushes rather
   than sending them twice.
@@ -693,9 +694,11 @@ Notifications (spec #189).
   `src/main/resources/announcements.json` once at startup (deployment.md "Adding an Announcement
   to a release"); tests put a `@Primary` one of their own. `Announcements.takeNew(now)` runs
   in the step's transaction: for each entry `SentAnnouncements.recordIfNew` inserts an
-  `announcement_sent` row (V19, `id` primary key, `ON CONFLICT DO NOTHING`), and an entry whose row
-  is new becomes one `PushMessage.announcement` per Member (`family.Members.all()`; Children are not
-  Members). `Pushes.sendTo` leaves out those whose switch is off, and they never get that one, even
+  `announcement_sent` row (V19, `id` primary key, `ON CONFLICT DO NOTHING`). When exactly one row
+  is new, that entry becomes one `PushMessage.announcement` per Member (`family.Members.all()`;
+  Children are not Members); when two or more are, each Member gets one Update summary instead
+  (spec #219, ticket #221): the `announcement` payload `Announcements.UPDATE_SUMMARY`, «Приложение
+  обновилось» / «Сразу несколько новинок. Нажмите, чтобы посмотреть все.», url `/whats-new`. `Pushes.sendTo` leaves out those whose switch is off, and they never get that one, even
   after turning it on. Mute does not apply. On the first step ever (`StepRuns` has no previous run,
   the Reminders' marker) `SchedulerStep` drops the pushes `takeNew` returns, so every entry is
   recorded and nothing is sent, and a new installation gets none

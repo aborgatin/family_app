@@ -320,6 +320,13 @@ switch on, telling them what is new. The catalog is
   `docker compose up -d`), once, with a 7-day TTL so a phone that is off for a few days still gets
   it. There are no quiet hours: deploy when a push is welcome. A Member whose switch is off then
   never gets it, even after turning it on. A failed push is not retried.
+- **Two or more in one release, the Update summary** (spec #219, ticket #221): when one scheduler
+  step handles two or more new entries, each Member gets **one** push instead of one per entry:
+  title «Приложение обновилось», body «Сразу несколько новинок. Нажмите, чтобы посмотреть все.»; a
+  tap opens «Что нового» (`/whats-new`), where every entry of the release is listed. Its text is a
+  constant on the server (`Announcements.UPDATE_SUMMARY`), sent as an `announcement` payload, with
+  the same TTL, no quiet hours and no retry. A release with exactly one new entry sends that entry's
+  own push. Every entry still counts as sent, so none goes out later on its own.
 - **Once per installation**: the server records each `id` it has handled (`announcement_sent`,
   V19), so a restart, a second step, or a rollback followed by a redeploy does not send it again.
   Editing or deleting an entry that was already sent changes nothing; giving it a new `id` sends it
