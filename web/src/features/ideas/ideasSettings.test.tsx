@@ -116,6 +116,26 @@ describe('Settings «Уведомления» «Новые идеи»', () => {
     expect(await newIdeasSwitch()).toBeChecked();
     expect(await newIdeasSwitch()).toHaveAccessibleDescription(ABOUT);
   });
+
+  it('stays off when Notifications are turned on, for a Member who never turned it on', async () => {
+    loggedInAs(anna);
+    const received = profileSaves(anna);
+    const user = userEvent.setup();
+    renderApp('/settings/notifications');
+    expect(await newIdeasSwitch()).toBeDisabled();
+
+    await user.click(
+      within(screen.getByRole('region', { name: 'Уведомления' })).getByRole('switch', {
+        name: 'Уведомления',
+      }),
+    );
+
+    await waitFor(async () => {
+      expect(await newIdeasSwitch()).toBeEnabled();
+    });
+    expect(await newIdeasSwitch()).not.toBeChecked();
+    expect(received).toEqual([{ notificationsEnabled: true }]);
+  });
 });
 
 describe('The «Новые идеи» switch', () => {
