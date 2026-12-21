@@ -30,10 +30,13 @@ const ACTION_ADDED = {
 const childCard = (name) =>
   `role=region[name="Дети"] >> role=link[name=/${name}/]`;
 const ITEM = 'role=textbox[name="Товар «Молоко 3,2%»"]';
-/** Steps from Home to the «Настройки списка» screen of the List with this name. */
+/** Steps from the List screen to its «⋯» menu: «Закрепить на главной» … «Настройки» (#214). */
+const LIST_MENU = { click: 'role=banner >> role=button[name="Ещё"]' };
+/** Steps from Home (or «Списки») to the «Настройки списка» screen of the List with this name. */
 const listSettings = (name) => [
   { click: `role=link[name=/${name}/]` },
-  { click: 'role=link[name="Настройки списка"]' },
+  LIST_MENU,
+  { click: 'role=menuitem[name="Настройки"]' },
   { waitFor: 'role=textbox[name="Название"]' },
 ];
 /** Steps from Home that turn «Переносить купленное вниз» off on «Гипермаркет» and go back to it. */
@@ -561,11 +564,37 @@ export default {
     },
 
     // Home
-    // «Дети» with the seed's three Children (the odd last tile at the left), above «Списки».
+    // «Дети» with the seed's three Children (the odd last tile at the left), above «Закреплённые»:
+    // Анна's pinned Lists by kind, then name, Маша's «Школа» among them (#214).
     {
       name: "home",
       path: "/",
-      steps: [{ waitFor: "text=Супермаркет" }, { waitFor: childCard("Соня") }],
+      steps: [{ waitFor: "text=Дела по дому" }, { waitFor: childCard("Соня") }],
+    },
+    // A List's «⋯» (#214): «Открепить от главной» on a pinned one, then «Настройки».
+    {
+      name: "list-menu",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Супермаркет/]" },
+        { waitFor: ITEM },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Открепить от главной"]' },
+      ],
+    },
+    // An unpinned List's «⋯»: «Закрепить на главной».
+    {
+      name: "list-menu-unpinned",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Ремонт/]" },
+        { waitFor: "text=Задач пока нет" },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
     },
 
     // «Списки», the second tab (#213): «Покупки» the first time, Shared lists without a header.
@@ -1236,7 +1265,7 @@ export default {
       name: "home-empty",
       path: "/",
       initScript: noLists,
-      steps: [{ waitFor: "text=Списков пока нет" }],
+      steps: [{ waitFor: "text=Закрепите список через «⋯», чтобы он был здесь" }],
     },
     // A fresh installation right after the first Member registers: the Default Shopping lists.
     {
@@ -1289,10 +1318,11 @@ export default {
     // Lists
     {
       name: "new-list-sheet",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить TODO-список"]' },
+        { click: 'role=button[name="Новый TODO-список"]' },
         {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Ремонт на даче",
@@ -1303,15 +1333,15 @@ export default {
     },
     {
       name: "new-list-sheet-wish",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "WISH" },
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить список"]' },
+        { click: 'role=button[name="Новый список желаний"]' },
         {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Подарки на Новый год",
         },
-        { click: "role=dialog >> text=Желания" },
         { wait: 400 },
       ],
     },
@@ -1337,10 +1367,10 @@ export default {
     },
     {
       name: "new-list-sheet-errors",
-      path: "/",
+      path: "/lists",
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить список"]' },
+        { click: 'role=button[name="Новый список покупок"]' },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { wait: 400 },
       ],
@@ -1642,7 +1672,8 @@ export default {
     },
     {
       name: "list-todo-empty",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
       steps: [
         { click: "role=link[name=/Ремонт/]" },
         { waitFor: "text=Задач пока нет" },
@@ -1922,7 +1953,8 @@ export default {
     },
     {
       name: "list-wish-empty",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "WISH" },
       steps: [
         { click: "role=link[name=/Книги/]" },
         { waitFor: "text=Желаний пока нет" },
@@ -1966,7 +1998,8 @@ export default {
       // A todo item on a Private list (#85), added here since the seed's «Ремонт» is empty: no
       // «Ответственный».
       name: "item-todo-private",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
       isolate: true,
       steps: [
         { click: "role=link[name=/Ремонт/]" },
@@ -2049,12 +2082,13 @@ export default {
       ],
     },
 
-    // «Настройки списка», opened by the gear on the List screen
+    // «Настройки списка», opened from «Настройки» in the List screen's «⋯»
     { name: "list-settings", path: "/", steps: listSettings("Супермаркет") },
     // Борис's Shared List: Анна may rename it, but sees no Visibility and no «Удалить список».
     {
       name: "list-settings-not-owner",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
       steps: listSettings("Гараж"),
     },
     // A Wish list is always Shared: no Visibility, even for its Owner.
@@ -2122,7 +2156,12 @@ export default {
       ],
     },
     // A Private list: no «Без уведомлений» (#111).
-    { name: "list-settings-private", path: "/", steps: listSettings("Ремонт") },
+    {
+      name: "list-settings-private",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      steps: listSettings("Ремонт"),
+    },
     {
       name: "list-delete-confirm",
       path: "/",
@@ -2830,7 +2869,8 @@ export default {
       steps: [
         { click: childCard("Маша") },
         { click: 'role=region[name="Списки"] >> role=link[name=/Школа/]' },
-        { click: 'role=link[name="Настройки списка"]' },
+        LIST_MENU,
+        { click: 'role=menuitem[name="Настройки"]' },
         { waitFor: 'role=textbox[name="Название"]' },
       ],
     },
