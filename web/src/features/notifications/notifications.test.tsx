@@ -2,8 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { isAfter } from '@/test/dom';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { network } from '@/test/network';
+import { profileSaves } from '@/test/profile';
 import { fakePushDevice, pushServer, subscriptionJson, VAPID_PUBLIC_KEY } from '@/test/pushDevice';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -26,19 +28,6 @@ function loggedInAs(member: typeof anna) {
 
 const UNAVAILABLE =
   'Чтобы получать уведомления на iPhone, добавьте приложение на экран «Домой»: «Поделиться» → «На экран „Домой“».';
-
-/** `PATCH /api/members/me` answering like the server; `received` lists the bodies. */
-function profileSaves() {
-  const received: unknown[] = [];
-  server.use(
-    http.patch('/api/members/me', async ({ request }) => {
-      const body = (await request.json()) as object;
-      received.push(body);
-      return HttpResponse.json({ ...anna, ...body });
-    }),
-  );
-  return received;
-}
 
 const DENIED = 'Уведомления запрещены. Разрешите их в Настройках iOS → Уведомления → Семья.';
 const ENABLE_HERE = 'Включить на этом устройстве';
@@ -102,7 +91,8 @@ describe('The «Уведомления» section', () => {
       within(notifications).queryByRole('heading', { name: 'Уведомления' }),
     ).not.toBeInTheDocument();
     const ideas = screen.getByRole('region', { name: 'Новые идеи' });
-    expect(notifications.compareDocumentPosition(ideas)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(isAfter(ideas, notifications)).toBe(true);
+    expect(notifications).not.toContainElement(ideas);
   });
 
   it('is off until the Member turns it on', async () => {

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAfter } from '@/test/dom';
 import {
   anna,
   boris,
@@ -10,7 +11,7 @@ import {
   sessionHandler,
   weight,
 } from '@/test/fixtures';
-import { backLink } from '@/test/navBar';
+import { backLink, navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -68,7 +69,7 @@ function bringToForeground() {
 async function startEditing(user: UserEvent) {
   const fields = await section();
   await within(fields).findByRole('list', { name: 'Поля профиля' });
-  await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Изменить' }));
+  await user.click(navBarButton('Изменить'));
 }
 
 beforeEach(() => {
@@ -92,7 +93,7 @@ describe('«Поля профиля» on «Взрослые и дети»', () =
     expect(within(group).getByRole('link')).toBe(link);
     expect(group).toHaveTextContent('Что записываем о каждом ребёнке: вес, рост, размер обуви.');
     const children = screen.getByRole('region', { name: 'Дети' });
-    expect(children.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(isAfter(link, children)).toBe(true);
     expect(screen.queryByRole('textbox', { name: 'Название поля «Вес»' })).not.toBeInTheDocument();
 
     await user.click(link);

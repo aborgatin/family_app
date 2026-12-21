@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, masha, sessionHandler } from '@/test/fixtures';
 import { doseRow, illnessRow, medicineRow, selectedText } from '@/test/medical';
+import { findNavBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -349,12 +350,10 @@ describe('Dose rows on the Illness screen', () => {
     syncServer.seed('illness_event', [doseRow(cold, ibuprofen, '5 мл', '2026-12-02', '20:00')]);
     const user = userEvent.setup();
     const first = renderApp('/settings/medicines');
-    await within(await screen.findByRole('banner')).findByRole('button', { name: 'Изменить' });
+    await findNavBarButton('Изменить');
     first.unmount();
     const settings = renderApp('/settings/medicines', { offline: true });
-    await user.click(
-      await within(await screen.findByRole('banner')).findByRole('button', { name: 'Изменить' }),
-    );
+    await user.click(await findNavBarButton('Изменить'));
     await user.click(screen.getByRole('button', { name: 'Удалить «Ибупрофен»' }));
     const confirm = screen.getByRole('dialog', { name: 'Удалить лекарство „Ибупрофен“?' });
     await user.click(within(confirm).getByRole('button', { name: 'Удалить' }));

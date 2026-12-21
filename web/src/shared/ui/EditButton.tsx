@@ -14,8 +14,8 @@ interface EditButtonProps extends EditMode {
 
 /**
  * «Изменить» / «Готово»: turns an edit-mode list's edit mode on and off. In its `GroupedSection`'s
- * header, or in the nav bar (`Page` `actions`) of a screen that is that one list («Лекарства»),
- * whose section then has `edit.inNavBar`.
+ * header, or in the nav bar (`Page` `actions`) of a screen that is that one list («Лекарства»,
+ * «Поля профиля»), whose section then has `edit.inNavBar`.
  */
 export function EditButton({ editing, onEditingChange, size }: EditButtonProps) {
   const { t } = useTranslation();

@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { network } from '@/test/network';
+import { profileSaves } from '@/test/profile';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
@@ -24,21 +24,6 @@ const annaUnnotified = { ...anna, developer: true };
 function loggedInAs(member: typeof anna) {
   server.use(sessionHandler({ bootstrapRequired: false, member }).handler);
   server.use(membersHandler([member, boris]), invitesHandler([]));
-}
-
-/** `PATCH /api/members/me` answering like the server, from `member`; `received` lists the bodies. */
-function profileSaves(member: typeof anna = annaNotified) {
-  const received: unknown[] = [];
-  let current = member;
-  server.use(
-    http.patch('/api/members/me', async ({ request }) => {
-      const body = (await request.json()) as object;
-      received.push(body);
-      current = { ...current, ...body };
-      return HttpResponse.json(current);
-    }),
-  );
-  return received;
 }
 
 async function section() {
@@ -136,7 +121,7 @@ describe('Settings «Уведомления» «Новые идеи»', () => {
 describe('The «Новые идеи» switch', () => {
   it('saves at once when turned on, then off', async () => {
     loggedInAs(annaNotified);
-    const received = profileSaves();
+    const received = profileSaves(annaNotified);
     const user = userEvent.setup();
     renderApp('/settings/notifications');
 
@@ -161,7 +146,7 @@ describe('The «Новые идеи» switch', () => {
 
   it('stays off offline and says it needs the internet instead of its hint', async () => {
     loggedInAs(annaNotified);
-    const received = profileSaves();
+    const received = profileSaves(annaNotified);
     const user = userEvent.setup();
     renderApp('/settings/notifications');
     const toggle = await newIdeasSwitch();

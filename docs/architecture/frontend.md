@@ -121,7 +121,8 @@ web/src/
                         AnnouncementListPage (`/whats-new`, ANNOUNCEMENT_LIST_PATH: the Announcement list),
                         AnnouncementListSection (its Settings row), announcementsApi
     child-fields/       ChildFieldsPage («Поля профиля»), NewChildFieldSheet, useChildFields(),
-                        ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId)
+                        ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId),
+                        childFieldsPaths (CHILD_FIELDS_SETTINGS_PATH)
     medical/            MedicalCardRow («Медкарта» on the Child page), MedicalCardPage,
                         IllnessPage, AddEventSection, EventSheet, TemperatureSheet, DoseSheet, TemperatureRow,
                         MedicinesPage (Settings «Лекарства»), NewMedicineSheet, NewConditionSheet, NewIllnessSheet
@@ -1882,7 +1883,9 @@ helper a second test file needs moves here.
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
 | `moduleTiles()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
-| `backLink()`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its «⋯» («Ещё») opened, or opened and `entry` picked |
+| `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
+| `isAfter(later, earlier)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document |
+| `profileSaves(member?)` (`@/test/profile`) | Settings saving the Member's profile: `PATCH /api/members/me` answering with `member` (`anna` by default) and each save's body, kept across saves; returns the bodies received |
 | `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |
 | `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |

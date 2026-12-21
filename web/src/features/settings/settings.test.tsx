@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assistantsServer } from '@/test/assistants';
+import { isAfter } from '@/test/dom';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { backLink } from '@/test/navBar';
 import { network } from '@/test/network';
@@ -18,11 +19,6 @@ import { server } from '@/test/server';
  */
 function rowLinks(): HTMLElement[] {
   return within(screen.getByRole('main')).getAllByRole('link');
-}
-
-/** Whether `later` comes after `earlier` on the screen. */
-function isAfter(later: HTMLElement, earlier: HTMLElement): boolean {
-  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
 /** Answers `GET /api/assistants` with `answer`, and tells when it has. */

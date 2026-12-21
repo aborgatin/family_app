@@ -19,7 +19,7 @@ import { useMembers, type MembersLoad } from './useMembers';
  * active Invites and «Новая ссылка») and «Пригласить взрослого» for the screen's «+» menu. All of
  * it is online-only by design (S4 exception).
  */
-export function useMembersSettings(): { section: ReactNode; inviteItem: NavMenuItem } {
+export function useMembersSettings(): { section: ReactNode; item: NavMenuItem } {
   const { t } = useTranslation();
   const { session } = useSession();
   const { load, retry } = useMembers();
@@ -43,7 +43,7 @@ export function useMembersSettings(): { section: ReactNode; inviteItem: NavMenuI
         inviteMessages={[...inviteRows.messages, ...inviting.messages]}
       />
     ),
-    inviteItem: { label: t('members.invites.menu'), onSelect: inviting.invite },
+    item: { label: t('members.invites.menu'), onSelect: inviting.invite },
   };
 }
 

@@ -14,6 +14,7 @@ import {
   sessionHandler,
   weight,
 } from '@/test/fixtures';
+import { navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -431,7 +432,7 @@ describe('Deleting in Settings', () => {
     const fields = await screen.findByRole('region', { name: 'Поля профиля' });
     await within(fields).findByRole('textbox', { name: 'Название поля «Размер обуви»' });
 
-    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Изменить' }));
+    await user.click(navBarButton('Изменить'));
     await user.click(within(fields).getByRole('button', { name: 'Удалить «Размер обуви»' }));
     await user.click(
       within(screen.getByRole('dialog', { name: 'Удалить поле „Размер обуви“?' })).getByRole(

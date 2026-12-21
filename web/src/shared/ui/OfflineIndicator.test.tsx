@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AppProviders } from '@/app/AppProviders';
 import { api } from '@/shared/api';
+import { navBarButton } from '@/test/navBar';
 import { server } from '@/test/server';
 import { AppShell, Button, Page } from '.';
 
@@ -105,9 +106,7 @@ describe('Offline indicator', () => {
 
     const indicators = await screen.findAllByRole('button', { name: OFFLINE });
     expect(indicators).toHaveLength(1);
-    expect(within(screen.getByRole('banner')).getByRole('button', { name: OFFLINE })).toBe(
-      indicators[0],
-    );
+    expect(navBarButton(OFFLINE)).toBe(indicators[0]);
   });
 
   it('says «Нет связи с сервером» when tapped', async () => {

@@ -17,7 +17,7 @@ import ru from '@/shared/i18n/locales/ru.json';
 import { goalListRow, goalRow } from '@/test/goals';
 import { pinnedSection } from '@/test/home';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
-import { backLink, pickFromMoreMenu } from '@/test/navBar';
+import { backLink, navBarButton, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -207,9 +207,7 @@ describe('«Списки»', () => {
     await listsScreen();
     await user.click(screen.getByRole('radio', { name: TODO }));
 
-    await user.click(
-      within(screen.getByRole('banner')).getByRole('button', { name: NEW_TODO_LIST }),
-    );
+    await user.click(navBarButton(NEW_TODO_LIST));
     const sheet = screen.getByRole('dialog', { name: NEW_TODO_LIST });
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
@@ -452,9 +450,7 @@ describe('A toast on the tab screens', () => {
     const user = userEvent.setup();
     await listsScreen();
 
-    await user.click(
-      within(screen.getByRole('banner')).getByRole('button', { name: 'Новый список покупок' }),
-    );
+    await user.click(navBarButton('Новый список покупок'));
     const sheet = screen.getByRole('dialog', { name: 'Новый список покупок' });
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));

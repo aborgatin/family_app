@@ -21,12 +21,6 @@ import { NewChildFieldSheet } from './NewChildFieldSheet';
 import { newChildFieldId, useChildFields } from './useChildFields';
 import { VALUE_TYPE_KEYS } from './valueTypes';
 
-/**
- * Settings «Поля профиля» (spec #222, ticket #227), under «Взрослые и дети» `/settings/family`,
- * whose feature (`settings`) imports this one: so the prefix is written out here.
- */
-export const CHILD_FIELDS_SETTINGS_PATH = '/settings/family/fields';
-
 interface ChildFieldsPageProps {
   /** Path of Settings «Взрослые и дети», where the screen goes back to. */
   familyPath: string;

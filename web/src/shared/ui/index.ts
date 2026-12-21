@@ -57,7 +57,7 @@ export {
   type SaveFailure,
 } from './autoSave';
 export { useFooterLines } from './footerLines';
-export { useCopy } from './copy';
+export { COPIED_MS, useCopy } from './copy';
 export { useEditableList } from './editableList';
 export { Swatch } from './Swatch';
 export { ColorChoice } from './ColorChoice';

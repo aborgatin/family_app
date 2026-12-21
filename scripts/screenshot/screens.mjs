@@ -2594,7 +2594,7 @@ export default {
       isolate: true,
       initScript: pushDevice({ permission: "granted", subscribed: true, switchOn: true }),
       steps: [
-        { click: 'role=switch[name="Новые идеи"]' },
+        { click: `${section("Новые идеи")} >> label` },
         { waitFor: 'role=switch[name="Новые идеи"][checked=true]' },
       ],
     },
@@ -2605,7 +2605,7 @@ export default {
       offline: "afterLoad",
       initScript: pushDevice({ permission: "granted", subscribed: true, switchOn: true }),
       steps: [
-        { click: 'role=switch[name="Новые идеи"]' },
+        { click: `${section("Новые идеи")} >> label` },
         { waitFor: `${section("Новые идеи")} >> text=Нужен интернет, чтобы включить` },
         { wait: 400 },
       ],

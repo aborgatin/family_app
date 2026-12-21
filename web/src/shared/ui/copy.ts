@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SectionMessage } from './GroupedSection';
 
 /** How long the footer says the copy worked. */
-const COPIED_MS = 3000;
+export const COPIED_MS = 3000;
 
 type Copy = 'idle' | 'copied' | 'failed';
 

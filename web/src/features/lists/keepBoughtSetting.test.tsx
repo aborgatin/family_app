@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { isAfter } from '@/test/dom';
 import { FakeEventSource } from '@/test/eventSource';
 import { anna, boris, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
@@ -40,9 +41,7 @@ describe('«Переносить купленное вниз» in «Настро
     const toggle = await moveSwitch();
     expect(toggle).toBeChecked();
     const categories = screen.getByRole('link', { name: 'Категории' });
-    expect(
-      categories.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(isAfter(toggle, categories)).toBe(true);
     expect(screen.getByText(FOOTER)).toBeInTheDocument();
   });
 

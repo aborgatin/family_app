@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, invitesHandler, masha, membersHandler, petya } from '@/test/fixtures';
-import { backLink } from '@/test/navBar';
+import { backLink, navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { network } from '@/test/network';
 import { server } from '@/test/server';
@@ -86,9 +86,7 @@ async function usedOnline() {
 
 async function addList(user: UserEvent, name: string) {
   const section = await listsSection();
-  await user.click(
-    within(screen.getByRole('banner')).getByRole('button', { name: 'Новый список покупок' }),
-  );
+  await user.click(navBarButton('Новый список покупок'));
   const sheet = screen.getByRole('dialog', { name: 'Новый список покупок' });
   await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), name);
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));

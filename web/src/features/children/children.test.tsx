@@ -10,7 +10,7 @@ import {
   petya,
   sessionHandler,
 } from '@/test/fixtures';
-import { backLink, pickFromNavMenu } from '@/test/navBar';
+import { backLink, navBarButton, pickFromNavMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -108,9 +108,7 @@ describe('«Дети» in Settings', () => {
       within(section).queryByRole('button', { name: 'Добавить ребёнка' }),
     ).not.toBeInTheDocument();
     expect(within(section).queryByRole('button', { name: 'Изменить' })).not.toBeInTheDocument();
-    expect(
-      within(screen.getByRole('banner')).getByRole('button', { name: 'Добавить' }),
-    ).toBeInTheDocument();
+    expect(navBarButton('Добавить')).toBeInTheDocument();
     expect(
       await within(screen.getByRole('region', { name: 'Взрослые' })).findByText('Анна (вы)'),
     ).toBeInTheDocument();

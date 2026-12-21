@@ -23,7 +23,7 @@ export function FamilyPage() {
         <NavMenu
           label={t('settings.family.add')}
           icon="add"
-          items={[addChild.item, members.inviteItem]}
+          items={[addChild.item, members.item]}
         />
       }
     >

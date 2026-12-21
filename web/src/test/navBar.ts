@@ -8,11 +8,19 @@ export function backLink(): HTMLElement {
   return link;
 }
 
+/** The button named `name` in the nav bar of the screen on show. */
+export function navBarButton(name: string): HTMLElement {
+  return within(screen.getByRole('banner')).getByRole('button', { name });
+}
+
+/** The button named `name` in the nav bar of the screen on show, once it is there. */
+export async function findNavBarButton(name: string): Promise<HTMLElement> {
+  return within(await screen.findByRole('banner')).findByRole('button', { name });
+}
+
 /** Opens the nav bar's menu named `menu` («Ещё» for «⋯», «Добавить» for «+»), leaving it open. */
 export async function openNavMenu(user: UserEvent, menu: string): Promise<void> {
-  await user.click(
-    await within(await screen.findByRole('banner')).findByRole('button', { name: menu }),
-  );
+  await user.click(await findNavBarButton(menu));
 }
 
 /** Opens the nav bar's menu named `menu` and picks `entry` from it. */

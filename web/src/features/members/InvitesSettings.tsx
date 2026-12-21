@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { asApiError, errorMessage, type ErrorMessage } from '@/shared/api';
 import { useLoad } from '@/shared/load';
-import { Button, EditableRow, ListRow, useFooterLines, type SectionMessage } from '@/shared/ui';
+import {
+  Button,
+  COPIED_MS,
+  EditableRow,
+  ListRow,
+  useFooterLines,
+  type SectionMessage,
+} from '@/shared/ui';
 import {
   createInvite,
   fetchInvites,
@@ -14,9 +21,6 @@ import {
 // Invites are online-only by design (S4 exception).
 
 const EXPIRY_FORMAT = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' });
-
-/** How long the footer says «Ссылка скопирована». */
-export const COPIED_MS = 3000;
 
 /** The active Invites, loaded once for «Взрослые»: its rows, and «Пригласить взрослого» adds to them. */
 export function useInvites() {

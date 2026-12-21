@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { isAfter } from '@/test/dom';
 import { FakeEventSource, liveUpdates } from '@/test/eventSource';
 import {
   anna,
@@ -15,7 +16,7 @@ import { goalsProfileRow, goalsSwitchServer } from '@/test/goals';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { moduleTile } from '@/test/home';
-import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
+import { findNavBarButton, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -47,9 +48,7 @@ const OFFER =
 /** The hub's own content: its first section, the wheel card «Колесо баланса». */
 async function hubShown() {
   expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
-  expect(
-    await within(screen.getByRole('banner')).findByRole('button', { name: 'Ещё' }),
-  ).toBeInTheDocument();
+  expect(await findNavBarButton('Ещё')).toBeInTheDocument();
   expect(screen.queryByText(OFFER)).not.toBeInTheDocument();
 }
 
@@ -59,7 +58,7 @@ describe('Home «Цели»', () => {
 
     const tile = await moduleTile('Цели');
     const medical = screen.getByRole('link', { name: 'Медкарта' });
-    expect(medical.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(isAfter(tile, medical)).toBe(true);
   });
 
   it('opens the hub directly while the switch is on', async () => {

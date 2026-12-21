@@ -263,7 +263,7 @@ opacity.
 «Изменить» / «Готово» (`ui.edit` / `ui.done`): `{editing, onEditingChange}` of an edit-mode list
 (`useEditableList().edit`), a text `Button`. `size="small"` in a `GroupedSection`'s header (the
 section draws it itself); the default size in a `Page`'s nav bar for a screen that is one list
-(Settings «Лекарства», #223), whose section then has `edit.inNavBar`.
+(Settings «Лекарства», #223, and «Поля профиля», #227), whose section then has `edit.inNavBar`.
 
 ### Link
 
@@ -387,7 +387,7 @@ besides right-click, and with the keyboard the only way. An untitled group can b
 list too: «Изменить» then sits alone at the right, where the header would be, and the `list` is
 named by `label` (the Unnamed category's Items). With `edit.inNavBar` the header has no button:
 the screen is that one list and its nav bar has the `EditButton` (`Page` `actions`), as Settings
-«Лекарства» (#223).
+«Лекарства» (#223) and «Поля профиля» (#227).
 `action` (`{label, onClick}`) puts one more small text `Button` at the right of the header,
 before «Изменить»: «Очистить» on a Shopping list's «Куплено», which asks with an `ActionSheet`
 first, and «Скрыть» on a Todo list's «Выполнено» while it has Items, which acts at once (it

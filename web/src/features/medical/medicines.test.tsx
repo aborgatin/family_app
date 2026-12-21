@@ -10,6 +10,7 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { medicineRow } from '@/test/medical';
+import { navBarButton } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -30,10 +31,6 @@ beforeEach(() => {
 afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
-
-function navBar() {
-  return screen.getByRole('banner');
-}
 
 async function section() {
   return screen.findByRole('region', { name: 'Лекарства' });
@@ -88,7 +85,7 @@ describe('«Лекарства» in Settings', () => {
     renderApp('/settings/medicines');
     await showing(['Ибупрофен']);
 
-    expect(within(navBar()).getByRole('button', { name: 'Изменить' })).toBeInTheDocument();
+    expect(navBarButton('Изменить')).toBeInTheDocument();
     expect(
       within(await section()).queryByRole('button', { name: 'Изменить' }),
     ).not.toBeInTheDocument();
@@ -111,13 +108,13 @@ describe('«Лекарства» in Settings', () => {
       within(medicines).queryByRole('button', { name: 'Удалить «Ибупрофен»' }),
     ).not.toBeInTheDocument();
 
-    await user.click(within(navBar()).getByRole('button', { name: 'Изменить' }));
+    await user.click(navBarButton('Изменить'));
     expect(
       within(medicines).getByRole('button', { name: 'Удалить «Ибупрофен»' }),
     ).toBeInTheDocument();
 
-    await user.click(within(navBar()).getByRole('button', { name: 'Готово' }));
-    expect(within(navBar()).getByRole('button', { name: 'Изменить' })).toBeInTheDocument();
+    await user.click(navBarButton('Готово'));
+    expect(navBarButton('Изменить')).toBeInTheDocument();
     expect(
       within(medicines).queryByRole('button', { name: 'Удалить «Ибупрофен»' }),
     ).not.toBeInTheDocument();
@@ -242,7 +239,7 @@ describe('Renaming and deleting a Medicine', () => {
     const medicines = await section();
     await showing(['Ибупрофен', 'Парацетамол']);
 
-    await user.click(within(navBar()).getByRole('button', { name: 'Изменить' }));
+    await user.click(navBarButton('Изменить'));
     await user.click(within(medicines).getByRole('button', { name: 'Удалить «Ибупрофен»' }));
     const confirm = screen.getByRole('dialog', { name: 'Удалить лекарство „Ибупрофен“?' });
     await user.click(within(confirm).getByRole('button', { name: 'Удалить' }));

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAfter } from '@/test/dom';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { backLink } from '@/test/navBar';
 import { network } from '@/test/network';
@@ -191,7 +192,7 @@ describe('«Что нового» in Settings', () => {
 
     const row = await screen.findByRole('link', { name: TITLE });
     const shared = screen.getByRole('region', { name: 'Общее для семьи' });
-    expect(shared.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(isAfter(row, shared)).toBe(true);
     expect(shared).not.toContainElement(row);
     expect(within(screen.getByRole('main')).getAllByRole('link').at(-1)).toBe(row);
 
