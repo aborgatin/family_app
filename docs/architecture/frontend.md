@@ -38,7 +38,7 @@ step with the headings).
   (ratings, summary, answers) and its archive
 - [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
-  declining, Settings «Идеи» and the Developer switch
+  declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
@@ -964,8 +964,10 @@ switch and this device, an untitled group (`label`, no `header`): its first row 
 with only `notificationsEnabled`, online only; `memberChanged` updates the session); its hint is
 «Списки, которые меняет другой взрослый, напоминания о сроках задач и новое в приложении.»
 (Announcements, spec #120, go to the same switch), replaced by the
-auto-save failure while there is one. Below it, by this device's state (`readPushState()` from
-`@/shared/push`, read when the screen opens):
+auto-save failure while there is one. The group after it is the New Ideas switch «Новые идеи»
+(`NewIdeasSection`, Ideas below), disabled with «Работает, когда включены уведомления.» while this
+switch is off. Below the switch, by this device's state (`readPushState()` from `@/shared/push`,
+read when the screen opens):
 
 - `unavailable` (no `Notification`, `PushManager` or `serviceWorker`: Safari on iPhone outside
   the installed app has none): the footer «Чтобы получать уведомления на iPhone, добавьте
@@ -1697,14 +1699,15 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Отправить», sending with `comment` and clearing, and for a Member other than the author the chip
   «Вопрос к автору», off again after sending; the footer «Пишут оба взрослых и Claude от имени
   подключившего. Вопрос к автору приходит ему уведомлением.».
-- **Settings** `NewIdeasSection` (#195; on «Уведомления» since #223, «Предложить идею» left
-  Settings for the «Идеи» tile): a `GroupedSection` with the header «Идеи» after the Notifications
-  switch. The `SwitchRow` «Разработчик» is the Developer switch, read and saved as
-  the Notifications switch is: the session's `member.developer`, `useAutoSaveChoice` with `PATCH
-  /api/members/me` `{developer}`, online only, `memberChanged` updating the session; its footer
-  «Разработчику приходят уведомления о новых идеях. Больше в приложении ничего не меняется.»,
-  replaced while a save fails; offline «Нужен интернет, чтобы включить» (turning it off:
-  «…выключить»).
+- **Settings** `NewIdeasSection` (#195 as «Разработчик»; on «Уведомления» since #223, renamed by
+  #225; «Предложить идею» left Settings for the «Идеи» tile): an untitled `GroupedSection` after
+  the Notifications switch holding the `SwitchRow` «Новые идеи», the New Ideas switch, read and
+  saved as the Notifications switch is: the session's `member.developer`, `useAutoSaveChoice` with
+  `PATCH /api/members/me` `{developer}`, online only, `memberChanged` updating the session. Its
+  footer «Приходит уведомление о каждой новой идее другого взрослого.», replaced while a save
+  fails; offline «Нужен интернет, чтобы включить» (turning it off: «…выключить»). While the
+  Member's `notificationsEnabled` is off it is `disabled`, keeping its position, with the footer
+  «Работает, когда включены уведомления.», and comes back at once when they turn on.
 - Tested by `ideas/ideas.test.tsx` (the Home row, the list and its order, the segments, their
   counts, badges and empty states, the sheet online and offline, editing and deleting by the author,
   read-only for the other Member and once not new, the status steps: asking, cancelling, pushing,
@@ -1713,8 +1716,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   online, offline and not while blank, the chip only for another Member, awaiting an answer and the
   author's reply clearing it, the other Member's comment arriving, the decline sheet sending one
   comment and no status, cancelling it, the list's counts in every plural form and «Ждёт ответа»,
-  the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the Developer switch on
-  Settings «Уведомления», not on Settings itself: on, off and offline), and
+  the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the New Ideas switch on
+  Settings «Уведомления», not on Settings itself: on, off, offline, unavailable while
+  Notifications are off), and
   `ideas/ideasAssistant.test.tsx` (#197: «через Claude» on the Idea and its comments, «Issue #123»
   and «Issue», none without a link; #193: «Скопировать ссылку» copying the app link, and its
   failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list

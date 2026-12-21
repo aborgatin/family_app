@@ -127,7 +127,7 @@ or update its route there, so the next change shoots it too. A route has:
   «Закреплённые»'s hint on Home), `onlyChildren(…names)`
   (pulls answer with only those Children; none: no Children), `noChildFields` (pulls answer
   without Child fields), `pushDevice({permission, subscribed, switchOn})` (a fake Push API in
-  each state, for Settings «Уведомления»), `answerFetch(part, body)` (a request that answers `200`
+  each state, for Settings «Уведомления»; `switchOn` also in Анна's saves, for «Новые идеи»), `answerFetch(part, body)` (a request that answers `200`
   with `body` as JSON: `answerFetch('/api/announcements', [])` for «Что нового» with none),
   `failClipboard` and `failFetch(part)` (a request that fails like a lost network: a section's
   error state).

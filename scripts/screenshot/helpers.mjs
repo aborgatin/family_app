@@ -180,8 +180,8 @@ export const failClipboard = `
 /**
  * Init script: this device and push, for Settings «Уведомления». `permission` is `none` (no Push
  * API: Safari on iPhone, not installed), `default`, `denied` or `granted`; `subscribed` gives the
- * device a subscription (with keys the server accepts); `switchOn` makes the session say Анна's
- * Notifications switch is on. Service workers are blocked in these runs, so `serviceWorker.ready`
+ * device a subscription (with keys the server accepts); `switchOn` makes the session, and every answer to
+ * `/api/members/me` (her saves), say Анна's Notifications switch is on. Service workers are blocked in these runs, so `serviceWorker.ready`
  * is faked too.
  */
 export const pushDevice = ({ permission, subscribed = false, switchOn = false }) => `
@@ -209,6 +209,9 @@ export const pushDevice = ({ permission, subscribed = false, switchOn = false })
     } }),
     register: () => new Promise(() => {}),
     getRegistration: () => Promise.resolve(undefined),
+    controller: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
   } });`
   }
   ${
@@ -217,9 +220,12 @@ export const pushDevice = ({ permission, subscribed = false, switchOn = false })
   const f = window.fetch;
   window.fetch = async (i, o) => {
     const r = await f(i, o);
-    if (!String(i && i.url ? i.url : i).includes('/api/auth/session')) return r;
+    const url = String(i && i.url ? i.url : i);
+    const isMe = url.includes('/api/members/me');
+    if (!url.includes('/api/auth/session') && !isMe) return r;
     const body = await r.json();
     if (body.member) body.member.notificationsEnabled = true;
+    if (isMe) body.notificationsEnabled = true;
     return new Response(JSON.stringify(body), { status: r.status, headers: r.headers });
   };`
       : ''

@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Idea Notifications (spec #189 "Notifications", ticket #196): a new Idea goes to each Member with
- * the Developer switch on, a comment to everyone taking part in the Discussion, a Question to the
+ * the New Ideas switch on, a comment to everyone taking part in the Discussion, a Question to the
  * author and a decline to the author as one push each, a status change to the author; at once,
  * never to the Member who acted. Members act through the sync push; pushes are observed on the fake
  * gateway. Anna, Boris and Vera have the Notifications switch on and a phone each; the Developer
@@ -105,7 +105,7 @@ class IdeaNotificationsTest {
   }
 
   @Test
-  void aNewIdeaReachesNoOneWithTheDeveloperSwitchOff() throws Exception {
+  void aNewIdeaReachesNoOneWithTheNewIdeasSwitchOff() throws Exception {
     pushApplied(boris, idea(UUID.randomUUID(), borisId, "Тёмная тема"));
 
     assertThat(sentBefore()).isEmpty();

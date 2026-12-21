@@ -115,7 +115,7 @@ public class Member implements SyncedRecord {
     return notificationsEnabled;
   }
 
-  /** The Developer switch: whether this Member hears of every new Idea (spec #189). */
+  /** The New Ideas switch «Новые идеи»: whether this Member hears of every new Idea (spec #189). */
   public boolean developer() {
     return developer;
   }

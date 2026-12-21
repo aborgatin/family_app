@@ -790,7 +790,7 @@ Notifications (spec #189).
   (`family.Members.byId`; gone, nothing is sent) and hands the sends to the class's own
   single-thread executor (`idea-push`), in the order the changes were made. Sent at once, never
   batched, Mute does not apply, never to the actor; `Pushes.sendTo` leaves out those whose switch is
-  off. Recipients: a new Idea, `family.Members.developers()` (the Developer switch on); a comment,
+  off. Recipients: a new Idea, `family.Members.developers()` (the New Ideas switch on); a comment,
   every participant, where the Idea's author gets `question` for a Question to the author and
   `decline` for a declining comment (one push, the reason as its text) instead of `comment`; a
   status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per recipient and
@@ -1128,11 +1128,11 @@ read only by the pull, no REST endpoints.
   with its Discussion oldest first (`CommentView`s with `via`) and `awaitingAnswer()`, computed as
   the web computes it (the latest Question to the author with no later comment by the author).
 - Tested by `ideas.IdeasSyncTest` (two Members, with a `TestClock`).
-- The Developer switch (#195) is `member.developer` in `family`, not here: the Member's own
-  profile field, off by default, changed by `PATCH /api/members/me` `{developer}` and returned in
-  the session's `member`, like `notificationsEnabled`; no endpoint changes another Member's.
-  Tested by `family.DeveloperSwitchTest`. `family.Members.developers()` lists the Members with it
-  on, for the new-Idea push.
+- The New Ideas switch «Новые идеи» (#195, renamed by #225) is `member.developer` in `family`, not
+  here: the Member's own profile field, off by default, changed by `PATCH /api/members/me`
+  `{developer}` and returned in the session's `member`, like `notificationsEnabled`; no endpoint
+  changes another Member's. Tested by `family.NewIdeasSwitchTest`. `family.Members.developers()`
+  lists the Members with it on, for the new-Idea push.
 - Events (#196, the module's public API): `IdeaProposed` (`IdeaService`, a create),
   `IdeaStatusChanged` (`IdeaService`, a move to another status) and `IdeaCommented`
   (`IdeaCommentService`, a new comment, with the Discussion's participants), published inside the
@@ -1197,7 +1197,7 @@ there):
 | `GET/POST /api/invites`, `DELETE /api/invites/{id}`            | list active / create (response has `url`) / revoke                                 |
 | `GET /api/invites/by-token/{token}` (public)                   | `{expiresAt}` or the Invite's state error                                          |
 | `POST /api/invites/by-token/{token}/accept` (public)           | `201 Member`, logs in                                                              |
-| `GET /api/members`, `PATCH /api/members/me`                    | list (by display name, then email) / change own `displayName`, `grammaticalGender`, `notificationsEnabled`, `developer` (the Developer switch, #195) |
+| `GET /api/members`, `PATCH /api/members/me`                    | list (by display name, then email) / change own `displayName`, `grammaticalGender`, `notificationsEnabled`, `developer` (the New Ideas switch, #195) |
 | `GET /api/push/vapid-public-key`                               | `{publicKey}`: the key the browser subscribes with                                 |
 | `POST /api/push/subscriptions`                                 | `204`; body `{endpoint, keys: {p256dh, auth}}`: this device, this Member and session |
 | `DELETE /api/push/subscriptions`                               | `204`; body `{endpoint}`: the caller's own; unknown is a no-op                     |
@@ -1470,7 +1470,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V36__pending_batch_via.sql`    | `pending_batch.via` (nullable text): the Assistant a pending Batch came through (#175) |
 | `V37__assistant_import.sql`     | `assistant_import_record` (`record_id` key, `member_id` → `member` cascading, `assistant`, `import_id`, `record_table`, `kind`, `created_at`; index on `(member_id, assistant, import_id)`): the records of each Assistant import, for the log's counts and its undo (#179, #180) |
 | `V38__assistant_upload.sql`     | `assistant_upload` (`token_hash` key: the SHA-256 of the upload URL's token; `member_id` → `member` cascading, `assistant`, `import_id`, `child_id`, `file_name`, `mime_type`, `declared_size`, `expires_at`, `used_at`, `document_id`; index on `expires_at`): an Assistant's one-time upload URLs (#180); `assistant_import_record.version` (bigint): a record's Version as its import left it, so `undo_import` keeps one changed since (#180) |
-| `V39__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
+| `V39__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the New Ideas switch, #195) |
 | `V40__idea_comment.sql`         | `idea_comment` (syncable; `idea_id` → `idea`, `author_id` → `member`; `text`, `asks_author`, `declines`, `created_at`): an Idea's Discussion, append-only (#192) |
 | `V41__idea_via_issue_url.sql`   | `idea.via`, `idea.issue_url`, `idea_comment.via` (nullable text): Ideas through an Assistant (#197) |
 | `V42__list_icon.sql`            | `list.icon`, `list.icon_color` (nullable codes of the List icon sets, checked in Java; `NULL`: the List kind's icon): List icons (#212) |

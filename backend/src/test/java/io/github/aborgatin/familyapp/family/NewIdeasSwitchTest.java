@@ -17,14 +17,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The Developer switch (spec #189, ticket #195): a field of the Member's own profile, off by
- * default, changed by the profile {@code PATCH} and returned with the session, as the Notifications
- * switch is.
+ * The New Ideas switch «Новые идеи» (spec #189, ticket #195; renamed by #225): a field of the
+ * Member's own profile, off by default, changed by the profile {@code PATCH} and returned with the
+ * session, as the Notifications switch is.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(PostgresTestcontainer.class)
-class DeveloperSwitchTest {
+class NewIdeasSwitchTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;

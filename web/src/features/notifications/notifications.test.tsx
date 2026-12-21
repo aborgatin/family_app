@@ -91,7 +91,7 @@ describe('The «Уведомления» section', () => {
     expect(toggle).toHaveAccessibleDescription(expect.stringContaining(ABOUT));
   });
 
-  it('shows no header, since the switch already says «Уведомления», and comes before «Идеи»', async () => {
+  it('shows no header, since the switch already says «Уведомления», and comes before «Новые идеи»', async () => {
     loggedInAs(anna);
 
     renderApp('/settings/notifications');
@@ -101,7 +101,7 @@ describe('The «Уведомления» section', () => {
     expect(
       within(notifications).queryByRole('heading', { name: 'Уведомления' }),
     ).not.toBeInTheDocument();
-    const ideas = screen.getByRole('region', { name: 'Идеи' });
+    const ideas = screen.getByRole('region', { name: 'Новые идеи' });
     expect(notifications.compareDocumentPosition(ideas)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 

@@ -6,7 +6,7 @@ import { SETTINGS_PATH } from './settingsPaths';
 
 /**
  * Settings «Уведомления» (`/settings/notifications`, spec #222), back to «Настройки»: the
- * Notifications switch and this device, then the Developer switch.
+ * Notifications switch and this device, then the New Ideas switch «Новые идеи».
  */
 export function NotificationsPage() {
   const { t } = useTranslation();

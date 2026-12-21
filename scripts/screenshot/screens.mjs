@@ -2567,20 +2567,22 @@ export default {
       initScript: failFetch("/api/assistants"),
       steps: [{ waitFor: "text=Повторить" }],
     },
-    // «Уведомления» (#222): the Notifications switch and this device, then «Идеи» with the
-    // Developer switch «Разработчик» (#195), off.
+    // «Уведомления» (#222): the Notifications switch and this device, then «Новые идеи» (#225),
+    // unavailable while Notifications are off, with «Работает, когда включены уведомления.».
     {
       name: "settings-notifications",
       path: "/settings/notifications",
-      steps: [{ waitFor: `${section("Идеи")} >> text=Разработчик` }],
+      steps: [{ waitFor: `${section("Новые идеи")} >> text=Работает, когда включены уведомления.` }],
     },
     {
+      // With Notifications on, «Новые идеи» turned on.
       name: "settings-ideas-on",
       path: "/settings/notifications",
       isolate: true,
+      initScript: pushDevice({ permission: "granted", subscribed: true, switchOn: true }),
       steps: [
-        { click: `${section("Идеи")} >> text=Разработчик` },
-        { waitFor: 'role=switch[name="Разработчик"][checked=true]' },
+        { click: 'role=switch[name="Новые идеи"]' },
+        { waitFor: 'role=switch[name="Новые идеи"][checked=true]' },
       ],
     },
     {
@@ -2588,9 +2590,10 @@ export default {
       name: "settings-ideas-offline",
       path: "/settings/notifications",
       offline: "afterLoad",
+      initScript: pushDevice({ permission: "granted", subscribed: true, switchOn: true }),
       steps: [
-        { click: `${section("Идеи")} >> text=Разработчик` },
-        { waitFor: `${section("Идеи")} >> text=Нужен интернет, чтобы включить` },
+        { click: 'role=switch[name="Новые идеи"]' },
+        { waitFor: `${section("Новые идеи")} >> text=Нужен интернет, чтобы включить` },
         { wait: 400 },
       ],
     },
