@@ -188,7 +188,7 @@ step "shell guard" "" guard_shell
 step "doc index guard" "" guard_doc_index
 step "doc width guard" "" guard_doc_width
 step "screenshot guard (real clicks)" "" guard_screens
-step "screenshot script self-test (dates, gallery)" "" "$root/scripts/screenshot-test.sh"
+step "screenshot script self-test (dates, gallery, layout)" "" "$root/scripts/screenshot-test.sh"
 step "dev.sh new-migration gate self-test" "" self_test scripts/dev-test.sh
 step "toolchain wrapper self-test" "" self_test scripts/with-toolchain-test.sh
 step "lib-source.sh self-test" "" self_test scripts/lib-source-test.sh

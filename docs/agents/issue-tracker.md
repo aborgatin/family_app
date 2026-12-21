@@ -30,6 +30,9 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
   open blocker already merged into the integration branch). `gh issue view <n> --json blockedBy`
   also lists closed blockers, so filter it: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] |
   length'`.
+- **Next spec number** (`Spec #N` in a spec's title): `gh issue list --state all --search 'in:title
+  "Spec #"' --limit 1000 --json title --jq '[.[].title | capture("^Spec #(?<n>[0-9]+)").n |
+  tonumber] | max + 1'`.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue

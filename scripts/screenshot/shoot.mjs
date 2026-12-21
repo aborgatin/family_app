@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { checkDate, localDate, localDateTime, runsByDate, setShotDate, shotClockIsDated, shotNow, ZONE } from './dates.mjs';
 import { writeGallery } from './gallery.mjs';
+import { collectLayout, layoutProblems } from './layout.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -919,6 +920,7 @@ async function shootRoute(browser, baseUrl, route, state, variant, pg) {
       }
     }
     await settle(page);
+    errors.push(...layoutProblems(await page.evaluate(collectLayout)));
   } catch (e) {
     errors.push(e.message.split('\n')[0]);
   }
