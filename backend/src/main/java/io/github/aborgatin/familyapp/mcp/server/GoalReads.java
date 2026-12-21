@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
+import io.github.aborgatin.familyapp.goals.GoalsSwitch;
 import io.github.aborgatin.familyapp.goals.ProgressKind;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import java.time.YearMonth;
@@ -16,27 +17,31 @@ import org.springframework.stereotype.Component;
 /**
  * The Goals read tools (spec #167 "Tools" Read): {@code get_goals_overview} and {@code
  * get_month_review}, through {@code goals.GoalsOverview}, which answers {@code goals.disabled}
- * while the Member's Goals switch is off. Goal statuses, Progress kinds and Habit periods are
- * lower-case codes ({@code active}, {@code from_habit}, {@code week}); percentages are rounded to
- * one decimal; {@code pace} is {@code ahead} or {@code behind} the Year marker.
+ * while the Member's Goals switch is off, before the arguments are checked. Goal statuses, Progress
+ * kinds and Habit periods are lower-case codes ({@code active}, {@code from_habit}, {@code week});
+ * percentages are rounded to one decimal; {@code pace} is {@code ahead} or {@code behind} the Year
+ * marker.
  */
 @Component
 class GoalReads {
 
   private final Members members;
   private final GoalsOverview goals;
+  private final GoalsSwitch goalsSwitch;
   private final AppUrls urls;
 
-  GoalReads(Members members, GoalsOverview goals, AppUrls urls) {
+  GoalReads(Members members, GoalsOverview goals, GoalsSwitch goalsSwitch, AppUrls urls) {
     this.members = members;
     this.goals = goals;
+    this.goalsSwitch = goalsSwitch;
     this.urls = urls;
   }
 
   /** {@code get_goals_overview(year?=current)}. */
   Map<String, Object> overview(ToolArguments arguments) {
+    UUID memberId = memberWithGoals();
     GoalsOverview.Overview overview =
-        goals.overview(members.current().id(), arguments.number("year", 2000, 2100).orElse(null));
+        goals.overview(memberId, arguments.number("year", 2000, 2100).orElse(null));
     Map<UUID, GoalsOverview.Area> areas = byId(overview.lifeAreas());
     Map<UUID, String> habitNames = new HashMap<>();
     overview.habits().forEach(habit -> habitNames.put(habit.id(), habit.name()));
@@ -70,7 +75,15 @@ class GoalReads {
 
   /** {@code get_month_review(month?)}. */
   Map<String, Object> monthReview(ToolArguments arguments) {
-    return review(members.current().id(), arguments.month("month").orElse(null));
+    UUID memberId = memberWithGoals();
+    return review(memberId, arguments.month("month").orElse(null));
+  }
+
+  /** The calling Member; {@code goals.disabled} while their Goals switch is off. */
+  private UUID memberWithGoals() {
+    UUID memberId = members.current().id();
+    goalsSwitch.requireOn(memberId);
+    return memberId;
   }
 
   /**
