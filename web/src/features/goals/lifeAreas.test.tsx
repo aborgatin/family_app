@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { goalsProfileRow, goalsSwitchServer, lifeAreaRow, STARTER_AREAS } from '@/test/goals';
+import { pickFromMoreMenu } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -69,8 +70,7 @@ describe('Opening «Сферы»', () => {
     const app = renderApp('/goals');
 
     await screen.findByRole('heading', { level: 1, name: 'Цели и сферы' });
-    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Ещё' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Сферы' }));
+    await pickFromMoreMenu(user, 'Сферы');
 
     expect(app.location()).toBe('/goals/areas');
     expect(await screen.findByRole('heading', { level: 1, name: AREAS })).toBeInTheDocument();

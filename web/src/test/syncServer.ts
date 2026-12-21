@@ -178,30 +178,24 @@ class FakeSyncServer {
     }
   }
 
-  /** Changes or deletes a row as if the other Member had done it (the next pull returns it). */
-  change(table: string, id: string, fields: Record<string, unknown> | 'deleted') {
+  /**
+   * Changes or deletes a row as if the other Member had done it (the next pull returns it).
+   * `'hidden'` sends it as a tombstone and nothing goes with it, as a List does when the other
+   * Member makes it Private (A1): the rows pointing at it (a Pin) stay on the server; a later
+   * `change` brings it back, as making it Shared again does.
+   */
+  change(table: string, id: string, fields: Record<string, unknown> | 'deleted' | 'hidden') {
     const current = this.stored.get(key(table, id));
     if (current === undefined) {
       throw new Error(`syncServer.change: no ${table} ${id} on the server; seed it first`);
     }
     if (fields === 'deleted') {
       this.delete(table, id);
+    } else if (fields === 'hidden') {
+      this.put(table, id, current.fields, true);
     } else {
       this.write(table, id, { ...current.fields, ...fields }, false);
     }
-  }
-
-  /**
-   * The row leaves this Member's pull as a tombstone, and nothing goes with it, as a List does when
-   * the other Member makes it Private (A1): the rows pointing at it (a Pin) stay on the server.
-   * `change` brings it back, as making it Shared again does.
-   */
-  hide(table: string, id: string) {
-    const current = this.stored.get(key(table, id));
-    if (current === undefined) {
-      throw new Error(`syncServer.hide: no ${table} ${id} on the server; seed it first`);
-    }
-    this.put(table, id, current.fields, true);
   }
 
   /** The last Version handed out: what a live-update `changed` event carries. */

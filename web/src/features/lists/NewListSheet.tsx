@@ -39,7 +39,7 @@ interface NewListSheetProps {
   /** Opened on a Child page: the Child the new List is about (a Child list). */
   childId?: string;
   /**
-   * Opened from a kind's «Добавить …» row on Home: the new List's kind, so there is no Вид to
+   * Opened by «+» on «Списки» for its selected kind: the new List's kind, so there is no Вид to
    * choose, and the sheet is titled for it («Новый список покупок»).
    */
   kind?: ListKind;

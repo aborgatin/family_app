@@ -13,7 +13,7 @@ import {
 } from '@/test/fixtures';
 import { goalListRow, goalRow, goalsProfileRow } from '@/test/goals';
 import { listIconOf } from '@/test/listIcon';
-import { pickFromMoreMenu } from '@/test/navBar';
+import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -41,11 +41,6 @@ async function pinnedRows() {
   return within(await pinnedSection())
     .queryAllByRole('link')
     .map((row) => `${listIconOf(row)} · ${row.textContent}`);
-}
-
-/** The List screen's «⋯». */
-function moreButton() {
-  return within(screen.getByRole('banner')).getByRole('button', { name: 'Ещё' });
 }
 
 beforeEach(() => {
@@ -123,7 +118,7 @@ describe('«Закреплённые» on Home', () => {
       expect(await pinnedRows()).toEqual(['cart/green · Супермаркет0', 'listChecks/blue · Гараж0']);
     });
 
-    syncServer.hide('list', borisList.id);
+    syncServer.change('list', borisList.id, 'hidden');
     reconnect();
     await waitFor(async () => {
       expect(await pinnedRows()).toEqual(['cart/green · Супермаркет0']);
@@ -188,8 +183,8 @@ describe('Back from a List opened from «Закреплённые»', () => {
     );
     await screen.findByRole('heading', { level: 1, name: opened.name });
 
-    const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Семья' });
-    await user.click(back);
+    expect(backLink()).toHaveAccessibleName('Семья');
+    await user.click(backLink());
     expect(app.location()).toBe('/');
   });
 });
@@ -209,13 +204,14 @@ describe('«⋯» on the List screen', () => {
     const [created] = syncServer.operations('pin');
     expect(created).toMatchObject({ table: 'pin', op: 'upsert', fields: { listId: chores.id } });
     expect(created?.id).toMatch(UUID);
-    await user.click(moreButton());
+    await openMoreMenu(user);
     expect(
       await screen.findByRole('menuitem', { name: 'Открепить от главной' }),
     ).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Списки' }));
+    expect(backLink()).toHaveAccessibleName('Списки');
+    await user.click(backLink());
     await user.click(await screen.findByRole('link', { name: 'Главная' }));
     expect(app.location()).toBe('/');
     await waitFor(async () => {
@@ -238,7 +234,7 @@ describe('«⋯» on the List screen', () => {
         { table: 'pin', id: pinRow(2, chores.id).id, op: 'delete' },
       ]);
     });
-    await user.click(moreButton());
+    await openMoreMenu(user);
     expect(
       await screen.findByRole('menuitem', { name: 'Закрепить на главной' }),
     ).toBeInTheDocument();
@@ -253,7 +249,7 @@ describe('«⋯» on the List screen', () => {
     syncServer.goOffline();
     await pickFromMoreMenu(user, 'Закрепить на главной');
 
-    await user.click(moreButton());
+    await openMoreMenu(user);
     expect(
       await screen.findByRole('menuitem', { name: 'Открепить от главной' }),
     ).toBeInTheDocument();

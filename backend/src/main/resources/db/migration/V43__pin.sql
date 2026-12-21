@@ -22,7 +22,8 @@ CREATE TRIGGER pin_bump_version
   FOR EACH ROW EXECUTE FUNCTION bump_version();
 
 -- Starting Pins: every Member has every Shared shopping list with no Child pinned, as Home showed
--- them before this release. Ids are made here, on the server.
+-- them before this release. Ids are made here, on the server. PinService.onMemberJoined repeats
+-- this rule for a Member who joins by Invite later.
 INSERT INTO pin (id, list_id, member_id)
 SELECT gen_random_uuid(), list.id, member.id
 FROM member

@@ -1858,9 +1858,9 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   version 18 store from before Pins. The fake server doesn't filter by
   Visibility or check the Child list rules (backend concerns), but deleting a Child there deletes
   its Child lists and their Items, deleting a List its Mutes and Pins, and making a List Private
-  there removes the Assignee from all its Items, as on the real server; `hide(table, id)` sends a
-  row as a tombstone without touching the rows pointing at it, as a List the other Member makes
-  Private, and `change` brings it back.
+  there removes the Assignee from all its Items, as on the real server; `change(table, id,
+  'hidden')` sends a row as a tombstone without touching the rows pointing at it, as a List the
+  other Member makes Private, and a later `change` brings it back.
 - Fixtures in `@/test/fixtures`: Members `anna`, `boris`; Children `masha`, `petya` (sync rows, for
   `syncServer.seed('child', …)`); Child fields `weight`, `height` (sync rows, for
   `syncServer.seed('child_field', …)`); handlers `membersHandler`, `invitesHandler`,

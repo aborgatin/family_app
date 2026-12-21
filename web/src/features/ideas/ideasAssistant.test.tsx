@@ -10,6 +10,7 @@ import {
   membersHandler,
   sessionHandler,
 } from '@/test/fixtures';
+import { pickFromMoreMenu } from '@/test/navBar';
 import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -140,10 +141,7 @@ describe('An Idea through an Assistant', () => {
 
 describe('«Скопировать ссылку»', () => {
   async function copyLink(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(
-      within(await screen.findByRole('banner')).getByRole('button', { name: 'Ещё' }),
-    );
-    await user.click(await screen.findByRole('menuitem', { name: 'Скопировать ссылку' }));
+    await pickFromMoreMenu(user, 'Скопировать ссылку');
   }
 
   it("copies the Idea's app link and says so under its status", async () => {

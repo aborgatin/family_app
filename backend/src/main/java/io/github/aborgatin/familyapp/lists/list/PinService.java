@@ -90,13 +90,13 @@ class PinService implements SyncableTable {
    * (called by {@code ShoppingListDefaults}).
    */
   void pinForFirstMember(UUID memberId, List<UUID> listIds) {
-    listIds.forEach(
-        listId -> pins.saveAndFlush(new PinEntity(UUID.randomUUID(), listId, memberId)));
+    listIds.forEach(listId -> startingPin(listId, memberId));
   }
 
   /**
    * A Member who joins by Invite starts with every Shared shopping list with no Child pinned, as
-   * the migration pinned them for the Members already there, in the registration transaction.
+   * the migration pinned them for the Members already there ({@code V43__pin.sql}, whose rule this
+   * repeats: a migration can't call it), in the registration transaction.
    */
   @EventListener
   void onMemberJoined(MemberJoined event) {
@@ -104,9 +104,12 @@ class PinService implements SyncableTable {
         .filter(list -> list.kind() == ListKind.SHOPPING)
         .filter(list -> list.visibility() == Visibility.SHARED)
         .filter(list -> list.childId() == null)
-        .forEach(
-            list ->
-                pins.saveAndFlush(new PinEntity(UUID.randomUUID(), list.id(), event.memberId())));
+        .forEach(list -> startingPin(list.id(), event.memberId()));
+  }
+
+  /** A starting Pin, made by the server, so its id is made here (S3). */
+  private void startingPin(UUID listId, UUID memberId) {
+    pins.saveAndFlush(new PinEntity(UUID.randomUUID(), listId, memberId));
   }
 
   /** Only the Member's own Pins: another Member's are left out, not even sent as tombstones. */
