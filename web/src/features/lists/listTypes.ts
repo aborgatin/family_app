@@ -52,6 +52,13 @@ export interface List {
    * before it existed) unless a Member turns it on; only a Shopping list may have it on.
    */
   keepBoughtInPlace?: boolean;
+  /**
+   * The List icon's picture (ticket #212), a code of `LIST_ICON_PICTURES`; none (`null`, or absent
+   * on a row pulled before it existed) shows the List kind's picture.
+   */
+  icon?: string | null;
+  /** The List icon's colour, a code of `ICON_COLORS`; none shows the List kind's colour. */
+  iconColor?: string | null;
 }
 
 /** What a Member writes: everything when creating, the changed fields afterwards. */
@@ -63,6 +70,9 @@ export interface ListDetails {
   childId?: string;
   /** Keep bought in place: only a Shopping list's, set in «Настройки списка». */
   keepBoughtInPlace?: boolean;
+  /** The List icon, chosen in the new List sheet or «Настройки списка» («Иконка»). */
+  icon?: string;
+  iconColor?: string;
 }
 
 /** How often a todo item recurs (GLOSSARY: Repeat). */

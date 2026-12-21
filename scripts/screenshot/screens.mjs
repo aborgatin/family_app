@@ -1266,6 +1266,24 @@ export default {
         { wait: 400 },
       ],
     },
+    // «Новый список» with an icon picked in «Иконка» (#212): the button next to «Название».
+    {
+      name: "new-list-sheet-icon",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: 'role=button[name="Добавить список дел"]' },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Поездка на море",
+        },
+        { click: 'role=dialog >> role=button[name="Иконка"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Самолёт"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Бирюзовый"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=button[name="Готово"]' },
+        { wait: 400 },
+      ],
+    },
     {
       name: "new-list-sheet-errors",
       path: "/",
@@ -1990,6 +2008,22 @@ export default {
     },
     // A Wish list is always Shared: no Visibility, even for its Owner.
     { name: "list-settings-wish", path: "/", steps: listSettings("Подарки") },
+    // The sheet «Иконка» from «Настройки списка» (#212), after picking purple and the star: each
+    // pick saved at once.
+    {
+      name: "list-icon-choice",
+      path: "/",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...listSettings("Супермаркет"),
+        { click: 'role=button[name="Иконка"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Фиолетовый"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Звезда"]' },
+        { waitFor: 'role=radio[name="Звезда"][checked]' },
+        { wait: 400 },
+      ],
+    },
     // «Без уведомлений» turned on by a tap on its row (#111).
     {
       name: "list-settings-muted",

@@ -24,8 +24,8 @@ step with the headings).
   DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl,
   SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle,
   SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps,
-  CommentRow, Composer, IconSquare, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid
-  and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+  CommentRow, Composer, IconSquare, IconChoice, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet,
+  CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -427,7 +427,8 @@ wide. Built on Radix Dialog: focus starts in the first field and goes back to th
 cancels; a click outside does nothing (it would lose what was typed). The screen owns the field
 state, validates on «Готово» and shows messages in the group footer like any form; it closes the
 sheet once saved. Mount it only while open (with a `key` per item being created), so it starts
-empty each time.
+empty each time. A sheet may open another from one of its rows (IconChoice from «Новый список»):
+its submit stops there, so the inner «Готово» never confirms the outer sheet.
 
 ### Swatch
 
@@ -452,7 +453,8 @@ type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/
 label stays the field's name. `inputMode` `decimal` asks touch keyboards for digits and a decimal
 separator (a Goal's numbers); the text stays as typed, a decimal comma included. `labelHidden`:
 under a group header that already names the field («Коротко» on «Новая идея»), the label names it
-for assistive technology only and the field takes the whole row.
+for assistive technology only and the field takes the whole row. `trailing`: a control at the right
+of the field, in the same row (the List icon button of «Новый список»).
 
 ### TextAreaRow
 
@@ -809,6 +811,19 @@ name, drawn 18px in `on-icon`) and `color` (one of `ICON_COLORS`: red, orange, g
 indigo, purple, pink, grey, the `icon-*` tokens). Sized as a `ListRow` `leading`: 32px with 8px
 corners, 28px with 6px with a fine pointer. A List row's leading shows its List icon
 (`listIcon(list)`). Decorative (`aria-hidden`): the row's title names the List.
+
+### IconChoice
+
+The sheet «Иконка» that picks an icon square's picture and colour (a List icon, ticket #212): a
+`Sheet` titled «Иконка», one `GroupedSection` with the `ColorChoice` «Цвет» of the nine icon colours
+(named «Красный» … «Серый», drawn in their `icon-*` token), then the «Значок» grid: the `pictures`
+(`{value, label}`, an `Icon` name each) as `IconSquare`s in the chosen colour, six to a row, the
+current one ringed in `accent` (offset 2px). Picking saves at once (auto-save; `onChange` gets the
+picture and colour, the one picked and the other kept), so «Готово», «Отмена» and Esc only close
+it. Both are radios in a `radiogroup` named by its label: Tab reaches it, the arrows move the focus,
+Space, Enter or a click picks. Touch: 44px targets; fine pointer: 36px. Opened from «Настройки
+списка» («Иконка», each pick a List upsert) and from «Новый список» (kept with the sheet until its
+«Готово»).
 
 ### ChildAvatar
 

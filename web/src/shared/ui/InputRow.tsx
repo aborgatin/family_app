@@ -1,4 +1,4 @@
-import { useId, type KeyboardEvent } from 'react';
+import { useId, type KeyboardEvent, type ReactNode } from 'react';
 import { FIELD_FOCUS } from './fieldFocus';
 import { ROW_CLASSES, useSectionRow } from './GroupedSection';
 import { Spinner } from './Spinner';
@@ -30,6 +30,8 @@ interface InputRowProps {
   placeholder?: string;
   /** `decimal`: a number, maybe with a decimal comma; touch keyboards show digits and a comma. */
   inputMode?: 'decimal';
+  /** A control at the right of the field, in the row (the new List sheet's icon button). */
+  trailing?: ReactNode;
 }
 
 /**
@@ -49,6 +51,7 @@ export function InputRow({
   autoComplete,
   placeholder,
   inputMode,
+  trailing,
 }: InputRowProps) {
   const id = useId();
   const { describedBy, invalid } = useSectionRow(name);
@@ -63,6 +66,26 @@ export function InputRow({
     }
   }
 
+  const field = (
+    <input
+      id={id}
+      name={name}
+      type={type}
+      autoComplete={autoComplete}
+      placeholder={placeholder}
+      inputMode={inputMode}
+      value={value}
+      onChange={(event) => {
+        onChange(event.target.value);
+      }}
+      onBlur={onCommit}
+      onKeyDown={onKeyDown}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+      className={labelHidden ? `${FIELD} col-span-full` : FIELD}
+    />
+  );
+
   return (
     <div className={ROW_CLASSES}>
       <label
@@ -73,23 +96,16 @@ export function InputRow({
       >
         {label}
       </label>
-      <input
-        id={id}
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        inputMode={inputMode}
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-        onBlur={onCommit}
-        onKeyDown={onKeyDown}
-        aria-invalid={invalid}
-        aria-describedby={describedBy}
-        className={labelHidden ? `${FIELD} col-span-full` : FIELD}
-      />
+      {trailing === undefined ? (
+        field
+      ) : (
+        <span
+          className={`flex min-w-0 items-center gap-2 self-stretch ${labelHidden ? 'col-span-full' : ''}`}
+        >
+          {field}
+          {trailing}
+        </span>
+      )}
       {busy && (
         <span className="absolute top-1/2 right-4 -translate-y-1/2">
           <Spinner />

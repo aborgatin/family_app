@@ -400,7 +400,8 @@ code that touches IndexedDB or the sync API:
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
     `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
     `item.assignee_on_private_list`, `item.assignee_not_found`, `list.hide_done_not_todo`,
-    `list.keep_bought_not_shopping`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
+    `list.keep_bought_not_shopping`, `list.icon_invalid`, `list.icon_color_invalid`,
+    `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
     `illness.condition_takes_notes_only`, `idea.not_author`, `idea.not_new`, `idea.title_blank`,
     `idea.too_long`, `idea.decline_needs_reason`, `idea.question_from_author` map to
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
@@ -468,7 +469,9 @@ The synced hooks:
   the Items (`ItemsSection`, below); the gear in its nav bar (a `Link` with `icon="settings"`, named
   «Настройки списка», as on Home) opens `ListSettingsPage` (`/lists/:id/settings`,
   `listSettingsPath(id)`), a `Page` «Настройки списка» back to the List (the back button shows its
-  name): a `GroupedSection` with the auto-saved «Название» and Visibility «Личный» / «Общий» only
+  name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's
+  `IconSquare` as its value, opening `IconChoice` with `useListIconPictures()`; each pick is
+  `save(id, {icon, iconColor})` at once, offline too, by either Member) and Visibility «Личный» / «Общий» only
   when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
   `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared
   with «Новый список»), then on a Shared list (Child lists included; none on a Private one)
@@ -496,8 +499,15 @@ The synced hooks:
   disappears while either screen is open (deleted, or made Private by its Owner: the pull's
   tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with the back link to
   Home (`ListMissing`). **List icons** (#211): `listIcon(list)` (`lists/listIcon.ts`) gives the
-  picture and colour a List row shows; for now always its List kind's (Покупки `cart` on `green`,
-  Дела `listChecks` on `blue`, Желания `gift` on `pink`). Kind texts (segment, Home's «Добавить …»
+  picture and colour a List row shows: the List's own `icon` and `iconColor` (#212), each its List
+  kind's (`kindIcon(kind)`: Покупки `cart` on `green`, Дела `listChecks` on `blue`, Желания `gift`
+  on `pink`) while it is `null`, absent, or a code this build doesn't know. The pictures are
+  `LIST_ICON_PICTURES` (`lists/listIcons.ts`: 30 codes, each its `Icon` name, the same as the
+  backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`.
+  `NewListSheet` has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing
+  the icon the List will have, the kind's (grey `listChecks` while no kind is chosen) until the
+  Member picks one in `IconChoice`; only a picked one goes into the create, as `icon` and
+  `iconColor`. Kind texts (segment, Home's «Добавить …»
   row and «Новый …» sheet title, the Child page's subtitle, empty state, Items header, «Новый
   товар», «Товар «…»», the Done label and the Done toggle's name) are in `KIND_TEXTS`. **Home** has
   a `GroupedSection` per kind in `LIST_KINDS` order, headed by the kind's segment text («Покупки»,
