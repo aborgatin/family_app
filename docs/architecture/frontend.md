@@ -529,7 +529,8 @@ The synced hooks:
   kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO `listChecks` on `blue`, Желания `gift`
   on `pink`) while it is `null`, absent, or a code this build doesn't know. The pictures are
   `LIST_ICON_PICTURES` (`lists/listIcons.ts`: 30 codes, each its `Icon` name, the same as the
-  backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`.
+  backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`;
+  `listIconSets.test.ts` reads `ListIcons.java` and fails when either set differs.
   `NewListSheet` has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing
   the icon the List will have, the kind's (grey `listChecks` while no kind is chosen) until the
   Member picks one in `IconChoice`; only a picked one goes into the create, as `icon` and

@@ -112,7 +112,7 @@ async function listsScreen() {
 
 describe('«Списки»', () => {
   const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
-  const pharmacy = listRow(2, 'Аптека', 'SHOPPING');
+  const pharmacy = listRow(2, 'Аптека', 'SHOPPING', { icon: 'pill', iconColor: 'pink' });
   const secret = listRow(3, 'Сюрприз', 'SHOPPING', { visibility: 'PRIVATE' });
   const books = listRow(4, 'Бытовое', 'SHOPPING', { visibility: 'PRIVATE' });
   const chores = listRow(5, 'Дом', 'TODO');
@@ -141,7 +141,7 @@ describe('«Списки»', () => {
     ]);
   });
 
-  it('shows «Покупки» first: Shared lists by name, then «Только мои», each with its icon and open Items', async () => {
+  it('shows «Покупки» first: Shared lists by name, then «Только мои», each with its List icon (#212) and open Items', async () => {
     await listsScreen();
 
     expect(screen.getByRole('radio', { name: 'Покупки' })).toBeChecked();
@@ -152,7 +152,7 @@ describe('«Списки»', () => {
     ).toEqual(['Покупки', TODO, 'Желания']);
     await waitFor(() => {
       expect(shown()).toEqual([
-        'cart/green · Аптека0',
+        'pill/pink · Аптека0',
         'cart/green · Супермаркет2',
         '[Только мои] cart/green · Бытовое0',
         '[Только мои] cart/green · Сюрприз1',

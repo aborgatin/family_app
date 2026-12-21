@@ -1315,13 +1315,15 @@ export default {
         { wait: 400 },
       ],
     },
-    // «Новый список» with an icon picked in «Иконка» (#212): the button next to «Название».
+    // «Новый список» from «Списки» «+» with an icon picked in «Иконка» (#212): the button next to
+    // «Название».
     {
       name: "new-list-sheet-icon",
-      path: "/",
+      path: "/lists",
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить список покупок"]' },
+        { waitFor: "text=Гипермаркет" },
+        { click: 'role=button[name="Новый список покупок"]' },
         {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Дача",
