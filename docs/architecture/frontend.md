@@ -82,8 +82,10 @@ web/src/
                         OAuthContinue (login on to an Assistant's saved authorization)
     assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client),
                         AssistantsSection (Settings «Ассистенты»), AssistantActionsPage (the log, ACTIONS_PATH)
-    home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
-    lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
+    home/               HomePage: Page «Семья» with «Дети» (cards), then «Закреплённые», gear → Settings; HOME_PATH
+    lists/              ListsSection («Списки» on the Child page), PinnedSection («Закреплённые» on
+                        Home) and usePins.ts (Pins: usePinnedListIds, usePin, the «⋯» entry
+                        usePinMenuItem / useGoalPinMenuItem), NewListSheet, ListPage,
                         ListsPage (the tab «Списки», LISTS_PATH) and listsKindChoice (its kind on
                         the device), ListLinkRow (a row opening a List), ListSettingsPage,
                         useListBack.ts: useListBack (the List screen's back, and where deleting it
@@ -229,13 +231,13 @@ with the segments «Покупки» / «TODO» / «Желания» (the kind t
 in a group with no header, then the Member's Private ones under «Только мои» (absent when there are
 none), each by name; «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in
 the nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a
-Home List row puts `OPENED_FROM_HOME` in the history state, and the List screen then goes back to
-«Семья»; without it (opened from «Списки», a push message, a typed URL) it goes back to «Списки».
-Every link between a List's screens (its settings and «Категории», an Item, «Выполненные ранее»,
-and their back buttons) passes the origin on (`useListOrigin`), so the List still goes back to
-«Семья» after an inner screen. A Child list keeps going back to its Child page, a Goal list's screen
-is its Goal page, and List settings goes back to its List. Deleting a List goes where its back goes
-(`useListBack`).
+row of Home's «Закреплённые» puts `OPENED_FROM_HOME` in the history state, and the List screen then
+goes back to «Семья», a Child list's too (#214); without it (opened from «Списки», a push message, a
+typed URL) it goes back to «Списки». Every link between a List's screens (its settings and
+«Категории», an Item, «Выполненные ранее», and their back buttons) passes the origin on
+(`useListOrigin`), so the List still goes back to «Семья» after an inner screen. A Child list not
+opened from Home keeps going back to its Child page, a Goal list's screen is its Goal page, and List
+settings goes back to its List. Deleting a List goes where its back goes (`useListBack`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -363,11 +365,12 @@ code that touches IndexedDB or the sync API:
   `check_in`, indexed by `habitId`, a dependent table of its Habit, #160; version 16 adds
   `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
   Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
-  #192). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked
-  `deleted: true` (sync.md, Client). A row holds the fields the pull sent and `version`, the Version
-  it was pulled with (none on a row created here until the pull brings it back). Also there:
-  `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose data it holds, and
-  the owner copy the app starts from offline). Internal to the folder, except
+  #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
+  its List, #214). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the
+  server, marked `deleted: true` (sync.md, Client). A row holds the fields the pull sent and
+  `version`, the Version it was pulled with (none on a row created here until the pull brings it
+  back). Also there: `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose
+  data it holds, and the owner copy the app starts from offline). Internal to the folder, except
   `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold
   start" above). `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table
   added later is wiped without changes there.
@@ -442,7 +445,10 @@ entries as they are, never drop `outbox`); the pull fills it, and the feature's 
 writes it with `useSyncedRows` (or `useRows` and `upsertRow` / `deleteRow`). Rows that belong to a
 row of another table (an Item to its List, a Child field value to its Child and to its Child field,
 a Mute to its List) get an index on the parent's id and a line in `DEPENDENT_TABLES`, so they go
-with it. The backend side is in [`backend.md`](backend.md#adding-a-syncable-table).
+with it. A Pin is indexed by its List but is not in `DEPENDENT_TABLES`: a List the other Member
+makes Private leaves as a tombstone while the Member's Pin of it stays, to show again once it is
+Shared again (the server deletes a deleted List's Pins itself). The backend side is in
+[`backend.md`](backend.md#adding-a-syncable-table).
 
 ## Data access
 
@@ -489,16 +495,17 @@ The synced hooks:
   creates (all of `name`, `kind`, `visibility`) or sends only the given fields that differ from the
   current local row (List settings pass only the changed one). `ownerId` and `createdAt` are set by
   the server and absent locally until the pull after the create. `newListId()` makes the id once
-  when «Новый список» opens. Used by `ListsSection` (Home), `ListPage` and `ListSettingsPage`. The
-  List screen (`ListPage`, `/lists/:id`, back to «Семья») has the List's name as its title and only
-  the Items (`ItemsSection`, below); the gear in its nav bar (a `Link` with `icon="settings"`, named
-  «Настройки списка», as on Home) opens `ListSettingsPage` (`/lists/:id/settings`,
-  `listSettingsPath(id)`), a `Page` «Настройки списка» back to the List (the back button shows its
+  when «Новый список» opens. Used by `ListsSection` (the Child page), `PinnedSection` (Home),
+  `ListsPage`, `ListPage` and `ListSettingsPage`. The List screen (`ListPage`, `/lists/:id`) has the
+  List's name as its title and only the Items (`ItemsSection`, below); its nav bar has a «⋯»
+  `NavMenu` («Ещё», #214) with «Закрепить на главной», or on a pinned List «Открепить от главной»
+  (`usePinMenuItem(listId)`, applied at once, offline too), then «Настройки», which opens
+  `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`, passing on the List's origin as
+  the entry's `state`), a `Page` «Настройки списка» back to the List (the back button shows its
   name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's
   `IconSquare` as its value, opening `IconChoice` with `useListIconPictures()`; each pick is
   `save(id, {icon, iconColor})` at once, offline too, by either Member) and Visibility «Личный» /
-  «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for a Wish
-  list:
+  «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
   `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared
   with «Новый список»), then on a Shared list (Child lists included; none on a Private one)
   `MuteSection` (#111): a `GroupedSection` with the `SwitchRow` «Без уведомлений» and the footer «Не
@@ -530,39 +537,46 @@ The synced hooks:
   on `pink`) while it is `null`, absent, or a code this build doesn't know. The pictures are
   `LIST_ICON_PICTURES` (`lists/listIconSets.ts`: 30 codes, each its `Icon` name, the same as the
   backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`;
-  `listIconSets.test.ts` reads `ListIcons.java` and fails when either set differs.
-  `NewListSheet` has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing
-  the icon the List will have, the kind's (grey `listChecks` while no kind is chosen) until the
-  Member picks one in `IconChoice`; only a picked one goes into the create, as `icon` and
-  `iconColor`. Kind texts (segment, Home's «Добавить …»
-  row and «Новый …» sheet title, the Child page's subtitle, empty state, Items header, «Новый
-  товар», «Товар «…»», the Done label and the Done toggle's name) are in `KIND_TEXTS`. **Home** has
-  a `GroupedSection` per kind in `LIST_KINDS` order, headed by the kind's segment text («Покупки»,
-  «TODO», «Желания»): that kind's Lists, Shared first, then Private, each by name; each row has the
-  List's icon as `leading` (an `IconSquare` of `listIcon(list)`, #211), «Личный» as subtitle on a
-  Private list (none on a Shared one), and its value is the List's count of open Items
-  (`useOpenItemCounts()`, 0 included). Each section ends with «Добавить список покупок» / «Добавить
-  TODO-список» / «Добавить список желаний», which opens `NewListSheet` with that `kind`: titled
-  «Новый список покупок» / «Новый TODO-список» / «Новый список желаний», with no «Вид». A kind with
-  no Lists still shows its section, with only that row; Home has no «Списков пока нет». **Child
+  `listIconSets.test.ts` reads `ListIcons.java` and fails when either set differs. `NewListSheet`
+  has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing the icon the List
+  will have, the kind's (grey `listChecks` while no kind is chosen) until the Member picks one in
+  `IconChoice`; only a picked one goes into the create, as `icon` and `iconColor`. Kind texts
+  (segment, «Новый …» sheet title and its «+» on «Списки», the Child page's subtitle, empty state,
+  Items header, «Новый товар», «Товар «…»», the Done label and the Done toggle's name) are in
+  `KIND_TEXTS`. **Home** shows «Закреплённые» (`PinnedSection`, #214), see Pins below. **Child
   lists** (#90): a List row may carry `childId` (`null` or absent for an ordinary List).
-  `ListsSection` takes an optional `childId`: without it, it is Home's kind sections and leaves out
-  every List with a Child; with it, it is «Списки» on that Child's page (the routes pass it to
+  `ListsSection` takes the `childId`: it is «Списки» on that Child's page (the routes pass it to
   `ChildPage` as `lists`): only that Child's lists by name, each row with the List's icon, the kind
   as subtitle and its open Items count (always Shared), «Списков пока нет» with none, and «Добавить
   список» opening `NewListSheet` with `childId`: «Вид» is TODO / Желания only (`CHILD_LIST_KINDS`),
   there is no Visibility, and the create carries `visibility: 'SHARED'` and `childId` (offline too).
   A Child list opens the same `ListPage` and `ListSettingsPage`. Goal lists (#158, a List with
-  `goalId`) are left out of Home and the Child page: they show only on their Goal page
-  (`GoalListSection`, see Goals), and `ListPage` for one goes to the Goal page (`Navigate replace`).
-  `ListPage`, `ItemPage` and `DoneEarlierPage` take `useGoalHome` from the app (`goals.useGoalHome`:
-  the Goal page, titled with the Goal's name; lists never imports goals), the back link of a Goal
-  list's screens. `useListBack(list, homePath)` is the List screen's back link, and where the
-  settings go after «Удалить список»: the Child page, titled with the Child's name (`useChild(id)`
-  and `childPath` from `features/children`), for a Child list; otherwise Home or «Списки», where it
-  was opened from (see Routing, Tabs). The settings' own back link stays the List. Settings show no
-  Visibility for a Child list (always Shared; the server enforces it). A missing List still goes
-  back to Home (the row that knew its Child is gone).
+  `goalId`) are left out of «Списки» and the Child page (Home shows one only when pinned): they show
+  on their Goal page (`GoalListSection`, see Goals), and `ListPage` for one goes to the Goal page
+  (`Navigate replace`). `ListPage`, `ItemPage` and `DoneEarlierPage` take `useGoalHome` from the app
+  (`goals.useGoalHome`: the Goal page, titled with the Goal's name; lists never imports goals), the
+  back link of a Goal list's screens. `useListBack(list, homePath)` is the List screen's back link,
+  and where the settings go after «Удалить список»: «Семья» for a List opened from Home, a Child
+  list included; otherwise the Child page, titled with the Child's name (`useChild(id)` and
+  `childPath` from `features/children`), for a Child list, and «Списки» for any other (see Routing,
+  Tabs). The settings' own back link stays the List. Settings show no Visibility for a Child list
+  (always Shared; the server enforces it). A missing List still goes back to Home (the row that knew
+  its Child is gone).
+- Pins (`usePins.ts`, spec #13, #214): `usePinnedListIds()` → the ids of the Lists the Member pinned
+  (`useRows('pin')`; the pull brings only the Member's own), `undefined` until read;
+  `usePin(listId)` → `{pinned, setPinned}`: on creates a Pin (`listId`, a new
+  `crypto.randomUUID()`), off deletes every Pin of the List (two devices pinning offline make two),
+  through the Outbox, so it works offline; `usePinMenuItem(listId)` is the «⋯» entry «Закрепить на
+  главной» / «Открепить от главной» of the List screen, and `useGoalPinMenuItem(goalId)` the same
+  for a Goal's Goal list, in the Goal page's «⋯» (which stands for the List screen; there is no
+  «Настройки», a Goal list has none). **Home «Закреплённые»** (`PinnedSection`, given the Goals
+  switch and `useGoalHome` by `HomePage`): the pinned Lists the device has, ordered by kind in
+  `LIST_KINDS` order, then by name (`useLists()`'s order), each a `ListLinkRow` (List icon, name,
+  count of open Items) carrying `OPENED_FROM_HOME`; a Goal list's row is named after its Goal and
+  opens its Goal page, and is left out while the Goals switch is off; a Pin of a List the device
+  doesn't have (made Private by the other Member) is left out, and shows again when the List comes
+  back. With none, the hint «Закрепите список через «⋯», чтобы он был здесь» under the header. Every
+  List of a kind is on «Списки» (`ListsPage`); Home has no «Добавить …» rows.
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
   undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the
@@ -1008,8 +1022,9 @@ history entry). An unknown id shows «Такого ребёнка нет: воз
 
 Home (`HomePage`) is `Sections` of `ChildrenCards`, `MedicalCardRow` («Медкарта», see [Medical
 cards](#medical-cards)), `GoalsRow` («Цели и сферы» while the Goals switch is on, see
-[Goals](#goals)) and `ListsSection`. `ChildrenCards` (`features/children`, tickets #89, #124) reads
-`useChildren()` and shows «Дети» as a `CardGrid` above the Lists: a `Card` per Child in the Children
+[Goals](#goals)), `IdeasRow` and `PinnedSection` («Закреплённые», see [Data access](#data-access)).
+`ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
+`CardGrid` above the pinned Lists: a `Card` per Child in the Children
 order (oldest first), led by their `ChildAvatarOf` (the `ChildAvatar` from the stored codes:
 `childColor(code)?.hex`, grey for an unknown colour; `childAvatar(code)`, the initial for none or an
 unknown one), the name and under it the age as in Settings (`useAge()`; the name only without a
@@ -1410,29 +1425,31 @@ the cards the Member may see (their own and the Children's); the client still fi
   (`goal.target_equals_start`, `goal.year_out_of_range`, `goal.progress_kind_immutable`,
   `goal.habit_required`, `saveRejection.ts`).
 - **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы»; to
-  Home while the switch is off): titled with the name; «Название», «Зачем», «Сфера» and «Статус» («В
-  работе» / «На паузе» / «Достигнута» / «Отменена»), each auto-saved; «Прогресс»: for a Number «34
-  из 80 км» with its percentage, the bar, «Текущее значение» (auto-saved, decimal comma; not a
-  number is refused in the footer) and, at 100 % or more while not ACHIEVED, «Отметить достигнутой»;
-  for From habit «34 из 100 отметок · Бег» and for By tasks «3 из 8 задач», each with its percentage
-  (0 % with no steps), the bar and «Отметить достигнутой» the same way; for a Goal without progress
-  the bar alone, for the year marker; then the steps «Задачи» (`GoalListSection` from
-  `features/lists`: the Goal list's `ItemsSection`, its add field «+ Добавить»; each step opens on
-  the item screen with its Due date and no «Повтор», back to the Goal page); then «Удалить» after
-  «Удалить «Бег»?», with «Вместе с ней удалятся 5 задач.» as the message when it has steps
-  (`goals.goal.deleteSteps`, plural), which goes back to the hub; the server deletes the Goal list
-  with it, and the local one goes with the Goal's tombstone (`DEPENDENT_TABLES`). Before it, the
-  accent row «Перенести в 2027» (#159; `goals.goal.carryOver`) while `canCarryOver(year, today)`:
-  `year + 1` takes new Goals (`takesNewGoals`): last year's Goal always, this year's only from 1
-  November; never into a past year (the server refuses both, `goal.year_out_of_range`). The first
-  tap disables it (busy) until the new page opens, so tapping twice quickly copies the Goal once. It
-  writes, in one Outbox batch (`useCarryOver()(goal)`, resolving with the new id), a new ACTIVE Goal
-  for `year + 1` with the same name, «Зачем», Life area, Progress kind, target and unit (a Number's
-  `start` and `current` = the original's `current`; a From habit counting the same Habit), then
-  `useGoalListCopy()(fromGoalId, toGoalId)` from `features/lists`: the new Goal list
-  (`goalListWrite`) and copies of the original's open steps in the order added, text and Description
-  only (no Due date, Assignee or Repeat); then opens the new Goal's page. The original is left as it
-  is. A past year's Goal stays editable. An unknown Goal: «Такой цели нет».
+  Home while the switch is off): titled with the name; while the Goal has a Goal list, a «⋯» in the
+  nav bar with «Закрепить на главной» / «Открепить от главной» (`useGoalPinMenuItem`, #214);
+  «Название», «Зачем», «Сфера» and «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»),
+  each auto-saved; «Прогресс»: for a Number «34 из 80 км» with its percentage, the bar, «Текущее
+  значение» (auto-saved, decimal comma; not a number is refused in the footer) and, at 100 % or more
+  while not ACHIEVED, «Отметить достигнутой»; for From habit «34 из 100 отметок · Бег» and for By
+  tasks «3 из 8 задач», each with its percentage (0 % with no steps), the bar and «Отметить
+  достигнутой» the same way; for a Goal without progress the bar alone, for the year marker; then
+  the steps «Задачи» (`GoalListSection` from `features/lists`: the Goal list's `ItemsSection`, its
+  add field «+ Добавить»; each step opens on the item screen with its Due date and no «Повтор», back
+  to the Goal page); then «Удалить» after «Удалить «Бег»?», with «Вместе с ней удалятся 5 задач.» as
+  the message when it has steps (`goals.goal.deleteSteps`, plural), which goes back to the hub; the
+  server deletes the Goal list with it, and the local one goes with the Goal's tombstone
+  (`DEPENDENT_TABLES`). Before it, the accent row «Перенести в 2027» (#159; `goals.goal.carryOver`)
+  while `canCarryOver(year, today)`: `year + 1` takes new Goals (`takesNewGoals`): last year's Goal
+  always, this year's only from 1 November; never into a past year (the server refuses both,
+  `goal.year_out_of_range`). The first tap disables it (busy) until the new page opens, so tapping
+  twice quickly copies the Goal once. It writes, in one Outbox batch (`useCarryOver()(goal)`,
+  resolving with the new id), a new ACTIVE Goal for `year + 1` with the same name, «Зачем», Life
+  area, Progress kind, target and unit (a Number's `start` and `current` = the original's `current`;
+  a From habit counting the same Habit), then `useGoalListCopy()(fromGoalId, toGoalId)` from
+  `features/lists`: the new Goal list (`goalListWrite`) and copies of the original's open steps in
+  the order added, text and Description only (no Due date, Assignee or Repeat); then opens the new
+  Goal's page. The original is left as it is. A past year's Goal stays editable. An unknown Goal:
+  «Такой цели нет».
 - **Habits** `useHabits()` → `{load, create, stop, resume, remove}` over `habit` (#160), by
   `createdAt` (the server's; this device's until its copy arrives), then id. `create(id, newHabit)`
   writes `name` (trimmed), `lifeAreaId` when given, `period`, `timesPerPeriod`, `stopped: false`,
@@ -1794,17 +1811,17 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   installed in `server.ts`, emptied after each test). It behaves like the real one (Versions,
   per-field Last write wins, delete wins, tombstones; a deleted row takes the rows that belong to
   it, in `CASCADES`, as the server does: a Child its Child lists, Child field values, Illnesses and
-  Documents, a Child field its Child field values, a List its Items, Categories, Item history and
-  Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area leaves
-  its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a deleted Habit first turns the
-  FROM_HABIT Goals counting it into Number Goals (`countManually`, #161); a Child field value is
-  stamped with `recordedAt`, never changes once recorded, and is `ignored` for a deleted or unknown
-  Child or Child field; a List made Private loses its Items' Assignees; a repeating Item turned Done
-  (created Done or changed), pushed or by `change`, loses its Repeat to a new open Item, its next
-  occurrence, counted as the server does from the device's date, #87; a Medicine's name is unique
-  ignoring case, `medicine.duplicate` on rename while a new one with a taken name is kept deleted
-  and `ignored`, and a deleted one stays a row with `deleted: true`, never a tombstone, #130):
-  `seed(table, rows)`, `change(table, id, fields | 'deleted')` (the other Member's change),
+  Documents, a Child field its Child field values, a List its Items, Categories, Item history, Pins
+  and Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area
+  leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a deleted Habit first
+  turns the FROM_HABIT Goals counting it into Number Goals (`countManually`, #161); a Child field
+  value is stamped with `recordedAt`, never changes once recorded, and is `ignored` for a deleted or
+  unknown Child or Child field; a List made Private loses its Items' Assignees; a repeating Item
+  turned Done (created Done or changed), pushed or by `change`, loses its Repeat to a new open Item,
+  its next occurrence, counted as the server does from the device's date, #87; a Medicine's name is
+  unique ignoring case, `medicine.duplicate` on rename while a new one with a taken name is kept
+  deleted and `ignored`, and a deleted one stays a row with `deleted: true`, never a tombstone,
+  #130): `seed(table, rows)`, `change(table, id, fields | 'deleted')` (the other Member's change),
   `row(table, id)` (the server's copy), `operations(table)` / `pushes` (with `csrf`) / `pulls`,
   `goOffline()` / `goOnline()` (MSW network error), `rejectWhen(op => …)`, `holdPulls()` (returns
   `release`). Tests trigger a reconnect with `window.dispatchEvent(new Event('online'))` and the
@@ -1837,10 +1854,13 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   field needs no store version). A store-upgrade test builds the older store with
   `upgradeStoreFrom(version, async (older) => { … })` (`@/test/olderStore`: the first `version`
   entries of `STORE_SCHEMA`, seeded, then the current store opened over it); `lists/mute.test.tsx`
-  (#111) the same for a version 7 store from before Mutes. The fake server doesn't filter by
+  (#111) the same for a version 7 store from before Mutes, and `lists/pins.test.tsx` (#214) for a
+  version 18 store from before Pins. The fake server doesn't filter by
   Visibility or check the Child list rules (backend concerns), but deleting a Child there deletes
-  its Child lists and their Items, deleting a List its Mutes, and making a List Private there
-  removes the Assignee from all its Items, as on the real server.
+  its Child lists and their Items, deleting a List its Mutes and Pins, and making a List Private
+  there removes the Assignee from all its Items, as on the real server; `hide(table, id)` sends a
+  row as a tombstone without touching the rows pointing at it, as a List the other Member makes
+  Private, and `change` brings it back.
 - Fixtures in `@/test/fixtures`: Members `anna`, `boris`; Children `masha`, `petya` (sync rows, for
   `syncServer.seed('child', …)`); Child fields `weight`, `height` (sync rows, for
   `syncServer.seed('child_field', …)`); handlers `membersHandler`, `invitesHandler`,
