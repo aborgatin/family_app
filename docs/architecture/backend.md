@@ -711,7 +711,7 @@ Notifications (spec #189).
   on its database for the restart.
   The Announcement list's read API (spec #219, ticket #220), `AnnouncementsController`
   (`GET /api/announcements`, `@ConditionalOnWebApplication`): the catalog entries with an
-  `announcement_sent` row (`SentAnnouncements.all()`), in catalog order, each
+  `announcement_sent` row (`SentAnnouncements.arrivals()`), in catalog order, each
   `{id, title, body, url?, arrivedAt}`: `url` left out (`@JsonInclude(NON_NULL)`) when the entry
   names none, `arrivedAt` the row's `sent_at`. A recorded entry since removed from the catalog is
   left out, and so is a catalog entry not yet recorded. Tested by
@@ -1201,7 +1201,7 @@ there):
 | `GET /api/push/vapid-public-key`                               | `{publicKey}`: the key the browser subscribes with                                 |
 | `POST /api/push/subscriptions`                                 | `204`; body `{endpoint, keys: {p256dh, auth}}`: this device, this Member and session |
 | `DELETE /api/push/subscriptions`                               | `204`; body `{endpoint}`: the caller's own; unknown is a no-op                     |
-| `GET /api/announcements`                                       | the Announcement list: handled catalog entries still in the catalog, catalog order, `[{id, title, body, url?, arrivedAt}]` |
+| `GET /api/announcements`                                       | the Announcement list: arrived catalog entries still in the catalog, catalog order, `[{id, title, body, url?, arrivedAt}]` |
 | `POST /api/members/me/password`                                | `204`; other sessions stay                                                         |
 | `POST /api/sync/push`                                          | `{operations}` → `{results, version}`; see [`sync.md`](sync.md)                    |
 | `GET /api/sync/pull?since=N`                                   | `{changes, version}`; see [`sync.md`](sync.md)                                     |
@@ -1450,7 +1450,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V16__push_subscription.sql`    | `member.notifications_enabled` default `FALSE` (existing Members set off); `push_subscription` (→ `member`, → `spring_session` cascading) |
 | `V17__pending_batch.sql`        | `pending_batch` (key actor → `member`, List → `list`; first and last change), `pending_batch_item` (→ `pending_batch` cascading, → `item`, Assignee → `member`; `position` identity for the order), `scheduler_step` (one row, `last_run_at` `NULL` until the first step) |
 | `V18__mute.sql`                 | `mute` (syncable; → `list`, Member → `member`; indexed by List): a Member's Mute of a Shared list |
-| `V19__announcement_sent.sql`    | `announcement_sent` (`id` text primary key, `sent_at`): each catalog Announcement the scheduler step has handled |
+| `V19__announcement_sent.sql`    | `announcement_sent` (`id` text primary key, `sent_at`): each catalog Announcement that has arrived (recorded by the scheduler step; `sent_at` is when it arrived) |
 | `V20__child_avatar.sql`         | `child.avatar` (nullable code of the Avatar set, checked in Java): a Child's Аватар (#124) |
 | `V21__illness.sql`              | `illness` (syncable; person: `member_id` → `member` or `child_id` → `child`, exactly one; `kind`, `name`, `description`, `ended`, `position`, `created_at`; indexed by Child) and `illness_event` (syncable; → `illness`; `kind`, `date`, `time`, `medicine_id`, `amount`, `temperature NUMERIC(3,1)`, `title`, `description`; indexed by Illness): Medical cards (#129) |
 | `V22__medicine.sql`             | `medicine` (syncable; `name`, unique ignoring case among rows not deleted: partial unique index on `lower(name)`), and the `illness_event.medicine_id` → `medicine` foreign key V21 left out: Medicines (#130) |

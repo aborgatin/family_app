@@ -137,7 +137,7 @@ export function useInviteMember(onCreated: (invite: Invite) => void) {
         <ListRow
           title={t('members.invites.newLink')}
           subtitle={uncopied.url}
-          wrapSubtitle
+          wrapSubtitle="anywhere"
           value={
             <Button
               onClick={() => {

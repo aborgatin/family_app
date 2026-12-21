@@ -27,7 +27,10 @@ public class Announcements {
   /** Home, {@code /}: the screen an Announcement without a {@code url} opens. */
   private static final String HOME_URL = "/";
 
-  /** «Что нового», {@code /whats-new}: the Announcement list, which the Update summary opens. */
+  /**
+   * «Что нового», {@code /whats-new}: the Announcement list, which the Update summary opens. The
+   * web's {@code announcementRoutes.test.ts} reads it here and checks it is that route.
+   */
   private static final String ANNOUNCEMENT_LIST_URL = "/whats-new";
 
   /**
@@ -65,7 +68,7 @@ public class Announcements {
   }
 
   /**
-   * Records every catalog entry not handled yet as handled at {@code now}, in the caller's
+   * Records every catalog entry that has not arrived yet as arrived at {@code now}, in the caller's
    * transaction, and returns their pushes: one per Member, of the entry when there is exactly one,
    * of the {@link #UPDATE_SUMMARY} when there are two or more, none when there are none. The step
    * drops them on a fresh database's first run, so a new installation never gets the Announcements

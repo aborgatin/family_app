@@ -115,8 +115,8 @@ web/src/
                         ChildrenCards («Дети» on Home), ChildAvatarOf, ChildPage (the Child page, CHILD_PATH)
     notifications/      NotificationsSection (Settings «Уведомления»: the switch, saved with
                         `updateProfile` from `features/members`; this device), usePushDevice,
-                        WhatsNewPage (`/whats-new`, WHATS_NEW_PATH: the Announcement list),
-                        WhatsNewSection (its Settings row), announcementsApi
+                        AnnouncementListPage (`/whats-new`, ANNOUNCEMENT_LIST_PATH: the Announcement list),
+                        AnnouncementListSection (its Settings row), announcementsApi
     child-fields/       ChildFieldsSettings («Поля профиля»), NewChildFieldSheet, useChildFields(),
                         ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId)
     medical/            MedicalCardRow («Медкарта» on the Child page), MedicalCardPage,
@@ -229,7 +229,7 @@ frame around every screen.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
-| `/whats-new`             | `WhatsNewPage` «Что нового» (the Announcement list; back to «Семья») | logged in |
+| `/whats-new`             | `AnnouncementListPage` «Что нового» (the Announcement list; back to «Семья») | logged in |
 
 **Tabs** (#213): Home (`HOME_PATH`) and «Списки» (`LISTS_PATH`, a valid Announcement `url`) each
 give their `Page` the app's `tabBar` (`app/AppTabBar`: the `TabBar` «Главная», «Списки»), so inner
@@ -816,18 +816,18 @@ answers that arrive after unmounting, and `update(change)` edits the loaded valu
 Auth, Invites and Member account changes stay online-only REST permanently (S4 exception; logout
 also works offline through a pending logout, see the auth guard).
 
-«Что нового» (`notifications/WhatsNewPage.tsx`; spec #219, ticket #220), the Announcement list, is
-online only too: `useLoad(fetchAnnouncements)` asks `GET /api/announcements` when the screen opens;
-nothing is synced or kept on the device. While loading, a `LoadingRow`; `network.unavailable`:
-the `EmptyState` «Нужен интернет, чтобы показать, что нового»; any other failure: the usual red
-footer line with «Повторить»; none: «Пока ничего нового». The Announcements are grouped by the
-device's local day of `arrivedAt` (`dayOf`), newest day first, each day a `GroupedSection` headed
-`longDay(day, now)` («21 декабря», «21 декабря 2025» in another year), the API's (catalog) order
-within a day. A row is a `ListRow` with the title and the whole body (`wrapTitle`,
-`wrapSubtitle="words"`); with a `url` it is a link with a chevron opening that path, without one
-it is not tappable (a push without a url opens Home, but a link to Home here would mean nothing).
-Back goes to «Семья»: the screen is mostly reached from the Update summary push. Tested by
-`notifications/whatsNew.test.tsx`.
+«Что нового» (`notifications/AnnouncementListPage.tsx`; spec #219, ticket #220), the Announcement
+list, is online only too: `useLoad(fetchAnnouncements)` asks `GET /api/announcements` when the
+screen opens; nothing is synced or kept on the device. While loading, a `LoadingRow`;
+`network.unavailable`: the `EmptyState` «Нужен интернет, чтобы показать, что нового»; any other
+failure: the usual red footer line with «Повторить»; none: «Пока ничего нового». The Announcements
+are grouped by the device's local day of `arrivedAt` (`dayOf`), newest day first, each day a
+`GroupedSection` headed `longDay(day, now)` («21 декабря», «21 декабря 2025» in another year), the
+API's (catalog) order within a day. A row is a `ListRow` with the title and the whole body
+(`wrapTitle`, `wrapSubtitle="words"`); with a `url` it is a link with a chevron opening that path,
+without one it is not tappable (a push without a url opens Home, but a link to Home here would mean
+nothing). Back goes to «Семья»: the screen is mostly reached from the Update summary push. Tested by
+`notifications/announcementList.test.tsx`.
 
 `crypto.randomUUID()` needs a secure context: HTTPS, or `localhost` in development.
 
@@ -913,9 +913,9 @@ field and updates the session and the Members list; then the «Изменить 
 [Medical cards](#medical-cards)), «Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection`
 from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи»
 (`IdeasSection`, see [Ideas](#ideas)), «Оформление», a section with the one row «Что нового»
-(`WhatsNewSection` from `features/notifications`, opening `/whats-new`, see "Data access"), and the
-red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`; after logging out the guard
-shows `/login`). Logout sends the Outbox first; when that fails (other than `401`) a second
+(`AnnouncementListSection` from `features/notifications`, opening `/whats-new`, see "Data access"),
+and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`; after logging out the
+guard shows `/login`). Logout sends the Outbox first; when that fails (other than `401`) a second
 `ActionSheet` warns «Нет соединения с сервером. Несохранённые изменения будут потеряны» with a red
 «Выйти» (log out, wipe) and «Отменить» (keep everything). A `401` there means the session already
 ended: the guard shows `/login` and the store stays for the same Member. When

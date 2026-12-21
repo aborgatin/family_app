@@ -1,4 +1,4 @@
 export { NotificationsSection } from './NotificationsSection';
-export { WhatsNewPage } from './WhatsNewPage';
-export { WhatsNewSection } from './WhatsNewSection';
-export { WHATS_NEW_PATH } from './whatsNewPaths';
+export { AnnouncementListPage } from './AnnouncementListPage';
+export { AnnouncementListSection } from './AnnouncementListSection';
+export { ANNOUNCEMENT_LIST_PATH } from './announcementListPaths';

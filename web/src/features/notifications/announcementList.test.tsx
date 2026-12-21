@@ -9,7 +9,7 @@ import { renderApp } from '@/test/renderApp';
 import { sectionName } from '@/test/sections';
 import { server } from '@/test/server';
 import type { ListedAnnouncement } from './announcementsApi';
-import { WHATS_NEW_PATH } from './whatsNewPaths';
+import { ANNOUNCEMENT_LIST_PATH } from './announcementListPaths';
 
 // «Что нового», the Announcement list (spec #219 "Web client", ticket #220): every Announcement the
 // installation has, by the day it arrived, newest day first; a tap on one with a `url` opens it.
@@ -95,7 +95,7 @@ async function groups(
 describe('«Что нового»', () => {
   it('groups the Announcements by the local day they arrived, newest day first, the API’s order within a day', async () => {
     announced(avatars, goals, ideas, lists);
-    renderApp(WHATS_NEW_PATH);
+    renderApp(ANNOUNCEMENT_LIST_PATH);
 
     expect(await screen.findByRole('heading', { name: TITLE, level: 1 })).toBeInTheDocument();
     expect(await groups(avatars, goals, ideas, lists)).toEqual([
@@ -107,7 +107,7 @@ describe('«Что нового»', () => {
 
   it('shows each Announcement’s title and its whole text', async () => {
     announced(lists);
-    renderApp(WHATS_NEW_PATH);
+    renderApp(ANNOUNCEMENT_LIST_PATH);
 
     expect(await screen.findByText('Списки разложены по видам')).toBeInTheDocument();
     expect(
@@ -119,7 +119,7 @@ describe('«Что нового»', () => {
 
   it('opens the screen an Announcement names', async () => {
     announced(ideas);
-    const { location } = renderApp(WHATS_NEW_PATH);
+    const { location } = renderApp(ANNOUNCEMENT_LIST_PATH);
 
     await userEvent.click(await screen.findByRole('link', { name: /Идеи/ }));
 
@@ -130,7 +130,7 @@ describe('«Что нового»', () => {
 
   it('shows an Announcement that names no screen, not as a link', async () => {
     announced(lists, ideas);
-    renderApp(WHATS_NEW_PATH);
+    renderApp(ANNOUNCEMENT_LIST_PATH);
 
     expect(await screen.findByText('Списки разложены по видам')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Списки разложены/ })).not.toBeInTheDocument();
@@ -139,7 +139,7 @@ describe('«Что нового»', () => {
 
   it('says so when there is nothing yet', async () => {
     announced();
-    renderApp(WHATS_NEW_PATH);
+    renderApp(ANNOUNCEMENT_LIST_PATH);
 
     expect(await screen.findByText(EMPTY)).toBeInTheDocument();
   });
@@ -150,7 +150,7 @@ describe('«Что нового»', () => {
     const { router } = renderApp('/');
     await screen.findByRole('heading', { name: 'Семья', level: 1 });
     network.goOffline();
-    await router.navigate(WHATS_NEW_PATH);
+    await router.navigate(ANNOUNCEMENT_LIST_PATH);
 
     expect(await screen.findByText(OFFLINE)).toBeInTheDocument();
     expect(screen.queryByText('Идеи')).not.toBeInTheDocument();
@@ -159,10 +159,10 @@ describe('«Что нового»', () => {
   it('shows the usual load error when the server fails', async () => {
     server.use(
       http.get('/api/announcements', () =>
-        HttpResponse.json({ code: 'internal', message: 'boom', params: {} }, { status: 500 }),
+        HttpResponse.json({ code: 'internal.error', params: {} }, { status: 500 }),
       ),
     );
-    renderApp(WHATS_NEW_PATH);
+    renderApp(ANNOUNCEMENT_LIST_PATH);
 
     expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument();
     announced(ideas);
@@ -172,7 +172,7 @@ describe('«Что нового»', () => {
 
   it('goes back to Home', async () => {
     announced(ideas);
-    const { location } = renderApp(WHATS_NEW_PATH);
+    const { location } = renderApp(ANNOUNCEMENT_LIST_PATH);
 
     await screen.findByRole('heading', { name: TITLE, level: 1 });
     expect(backLink()).toHaveAccessibleName('Семья');
@@ -199,6 +199,6 @@ describe('«Что нового» in Settings', () => {
     await userEvent.click(row);
 
     expect(await screen.findByRole('heading', { name: TITLE, level: 1 })).toBeInTheDocument();
-    expect(location()).toBe(WHATS_NEW_PATH);
+    expect(location()).toBe(ANNOUNCEMENT_LIST_PATH);
   });
 });

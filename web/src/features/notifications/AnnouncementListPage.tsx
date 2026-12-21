@@ -13,7 +13,7 @@ import {
 } from '@/shared/ui';
 import { fetchAnnouncements, type ListedAnnouncement } from './announcementsApi';
 
-interface WhatsNewPageProps {
+interface AnnouncementListPageProps {
   /** Path of Home, where the screen goes back to: it is mostly reached from a push. */
   homePath: string;
 }
@@ -32,7 +32,7 @@ interface Day {
  * the API's (catalog) order. A row shows the title and the whole text; one that names a screen
  * opens it. Online only.
  */
-export function WhatsNewPage({ homePath }: WhatsNewPageProps) {
+export function AnnouncementListPage({ homePath }: AnnouncementListPageProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { load, retry } = useLoad(fetchAnnouncements);
@@ -41,9 +41,11 @@ export function WhatsNewPage({ homePath }: WhatsNewPageProps) {
   const offline = load.status === 'failed' && load.error.code === NETWORK_UNAVAILABLE;
   const empty = load.status === 'ready' && load.value.length === 0;
   return (
-    <Page title={t('whatsNew.title')} back={back}>
+    <Page title={t('announcementList.title')} back={back}>
       {offline || empty ? (
-        <EmptyState>{t(offline ? 'whatsNew.offline' : 'whatsNew.empty')}</EmptyState>
+        <EmptyState>
+          {t(offline ? 'announcementList.offline' : 'announcementList.empty')}
+        </EmptyState>
       ) : load.status === 'ready' ? (
         <Sections>
           {byDay(load.value, new Date()).map(({ day, header, announcements }) => (

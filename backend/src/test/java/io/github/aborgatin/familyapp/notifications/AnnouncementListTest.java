@@ -23,9 +23,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * The Announcement list's read API (spec #219 "Read API", ticket #220): {@code GET
- * /api/announcements} answers the catalog entries the scheduler step has handled, in catalog order,
- * with the time each arrived. The catalog is {@link AnnouncementsTest.Catalog}; entries are handled
- * by running the step as the schedule would.
+ * /api/announcements} answers the catalog entries that have arrived, in catalog order, with the
+ * time each arrived. The catalog is {@link AnnouncementsTest.Catalog}; entries arrive by running
+ * the scheduler step as the schedule would.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,6 +44,7 @@ class AnnouncementListTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired TestClock clock;
   @Autowired SchedulerStep step;
+  @Autowired FakePushGateway gateway;
 
   Browser anna;
 
@@ -51,11 +52,12 @@ class AnnouncementListTest {
   void annaIsRegistered() throws Exception {
     FreshInstallation.reset(jdbc);
     AnnouncementsTest.Catalog.ENTRIES.clear();
+    gateway.reset();
     anna = SyncRequests.bootstrapAnna(mvc);
   }
 
   @Test
-  void handledEntriesComeInCatalogOrderWithTheTimeTheyArrived() throws Exception {
+  void arrivedEntriesComeInCatalogOrderWithTheTimeTheyArrived() throws Exception {
     Announcement avatars = announce("Аватары", "Выберите аватар.", "/settings");
     Announcement lists = announce("Списки", "Разложены по видам.", null);
     stepAt(FIRST_RELEASE);
@@ -81,7 +83,7 @@ class AnnouncementListTest {
   }
 
   @Test
-  void entriesNoLongerInTheCatalogAndEntriesNotYetHandledAreLeftOut() throws Exception {
+  void entriesNoLongerInTheCatalogAndEntriesNotYetArrivedAreLeftOut() throws Exception {
     Announcement removed = announce("Убрано", "Из каталога.", "/");
     Announcement kept = announce("Осталось", "В каталоге.", "/");
     stepAt(FIRST_RELEASE);

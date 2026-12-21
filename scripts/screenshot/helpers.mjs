@@ -18,6 +18,13 @@ export const failFetch = (part) =>
   `const f = window.fetch; window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('${part}') ? Promise.reject(new TypeError('Failed to fetch')) : f(i, o);`;
 
 /**
+ * Init script: every fetch whose URL contains `part` answers `200` with `body` as JSON (a state the
+ * seed lacks, e.g. `answerFetch('/api/announcements', [])`: no Announcements yet).
+ */
+export const answerFetch = (part, body) =>
+  `const f = window.fetch; window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('${part}') ? Promise.resolve(new Response(${JSON.stringify(JSON.stringify(body))}, { status: 200, headers: { 'Content-Type': 'application/json' } })) : f(i, o);`;
+
+/**
  * A step connecting Анна's Assistants straight in the database (no screen makes a connection: it
  * takes an Assistant's OAuth flow), then reloading. `connections` are `{client, called, medical?}`:
  * the seed's registered client by name (`claudeai`, `ChatGPT`, `Claude Code (family)`, `Codex`), its
@@ -90,16 +97,16 @@ export const logAssistantActions =
 
 /**
  * A step marking the catalog's Announcements as arrived straight in the database (only the
- * scheduler step records one), then reloading. `arrivals` are `{id, ago}`: a catalog entry's id and
- * the days before the run's now it arrived. Entries not named keep whatever the step recorded. For
- * an `isolate` route.
+ * scheduler step records one), then reloading. `arrivals` are `{id, daysAgo}`: a catalog entry's id
+ * and how many days before the run's now it arrived. Entries not named keep whatever the step
+ * recorded. For an `isolate` route.
  */
 export const announcementsArrived =
   (...arrivals) =>
   async (page, { sql }) => {
     const now = today().getTime();
-    const statements = arrivals.map(({ id, ago }) => {
-      const at = `'${new Date(now - ago * 24 * 60 * 60_000).toISOString()}'`;
+    const statements = arrivals.map(({ id, daysAgo }) => {
+      const at = `'${new Date(now - daysAgo * 24 * 60 * 60_000).toISOString()}'`;
       return `
         INSERT INTO announcement_sent (id, sent_at) VALUES ('${id.replaceAll("'", "''")}', ${at})
         ON CONFLICT (id) DO UPDATE SET sent_at = EXCLUDED.sent_at;`;
@@ -107,14 +114,6 @@ export const announcementsArrived =
     await sql(statements.join('\n'));
     await page.reload();
   };
-
-/** Init script: «Что нового» answers no Announcements, as on an installation with none yet. */
-export const noAnnouncements = `
-  const f = window.fetch;
-  window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('/api/announcements')
-    ? Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }))
-    : f(i, o);
-`;
 
 /** Init script: every sync pull answers without Lists, as if the Family had none yet. */
 export const noLists = `

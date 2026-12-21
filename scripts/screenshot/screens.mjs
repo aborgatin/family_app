@@ -2,13 +2,13 @@
 // change adds or alters a screen, add or update its route here, so the next change shoots it too.
 import {
   announcementsArrived,
+  answerFetch,
   connectAssistants,
   editIn,
   failClipboard,
   failFetch,
   hang,
   logAssistantActions,
-  noAnnouncements,
   noChildFields,
   noLists,
   onlyChildren,
@@ -2304,14 +2304,14 @@ export default {
       isolate: true,
       steps: [
         announcementsArrived(
-          { id: "child-avatars", ago: 400 },
-          { id: "home-lists-by-kind", ago: 400 },
-          { id: "medical-cards", ago: 380 },
-          { id: "keep-bought-in-place", ago: 40 },
-          { id: "goals", ago: 40 },
-          { id: "assistants", ago: 12 },
-          { id: "ideas", ago: 0 },
-          { id: "home-tabs-list-icons", ago: 0 },
+          { id: "child-avatars", daysAgo: 400 },
+          { id: "home-lists-by-kind", daysAgo: 400 },
+          { id: "medical-cards", daysAgo: 380 },
+          { id: "keep-bought-in-place", daysAgo: 40 },
+          { id: "goals", daysAgo: 40 },
+          { id: "assistants", daysAgo: 12 },
+          { id: "ideas", daysAgo: 0 },
+          { id: "home-tabs-list-icons", daysAgo: 0 },
         ),
         { waitFor: 'role=link[name=/Медкарта/]' },
       ],
@@ -2319,7 +2319,7 @@ export default {
     {
       name: "whats-new-empty",
       path: "/whats-new",
-      initScript: noAnnouncements,
+      initScript: answerFetch("/api/announcements", []),
       steps: [{ waitFor: "text=Пока ничего нового" }],
     },
     {

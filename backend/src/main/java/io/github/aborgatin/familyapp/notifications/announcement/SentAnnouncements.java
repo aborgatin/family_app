@@ -10,8 +10,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The catalog entries the scheduler step has handled ({@code announcement_sent}, V19): sent, or
- * recorded unsent on a fresh database's first step. A row is never deleted.
+ * The catalog entries that have arrived, each with the time it arrived ({@code announcement_sent},
+ * V19, its {@code sent_at}): recorded by the scheduler step, which sends it then, or keeps it
+ * unsent on a fresh database's first step. A row is never deleted.
  */
 @Repository
 class SentAnnouncements {
@@ -23,27 +24,27 @@ class SentAnnouncements {
   }
 
   /**
-   * Records the entry {@code id} as handled at {@code at}, in the caller's transaction; {@code
-   * false} when it already was.
+   * Records the entry {@code id} as arrived at {@code arrivedAt}, in the caller's transaction;
+   * {@code false} when it already had.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  boolean recordIfNew(String id, Instant at) {
+  boolean recordIfNew(String id, Instant arrivedAt) {
     return jdbc.update(
             "INSERT INTO announcement_sent (id, sent_at) VALUES (?, ?) ON CONFLICT DO NOTHING",
             id,
-            Timestamp.from(at))
+            Timestamp.from(arrivedAt))
         == 1;
   }
 
-  /** Every handled entry's id with the time it was handled. */
+  /** Every arrived entry's id with the time it arrived. */
   @Transactional(readOnly = true)
-  Map<String, Instant> all() {
-    Map<String, Instant> handled = new HashMap<>();
+  Map<String, Instant> arrivals() {
+    Map<String, Instant> arrivedAt = new HashMap<>();
     jdbc.query(
         "SELECT id, sent_at FROM announcement_sent",
         row -> {
-          handled.put(row.getString("id"), row.getTimestamp("sent_at").toInstant());
+          arrivedAt.put(row.getString("id"), row.getTimestamp("sent_at").toInstant());
         });
-    return handled;
+    return arrivedAt;
   }
 }

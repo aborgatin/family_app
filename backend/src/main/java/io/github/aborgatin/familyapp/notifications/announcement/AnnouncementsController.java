@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The Announcement list «Что нового» (spec #219 "Read API", ticket #220): the catalog entries the
- * scheduler step has handled and that are still in the catalog, in catalog order, each with the
- * time it arrived. Online-only, like Invites; needs a session.
+ * scheduler step has recorded as arrived and that are still in the catalog, in catalog order, each
+ * with the time it arrived. Online-only, like Invites; needs a session.
  */
 @RestController
 @ConditionalOnWebApplication
@@ -30,10 +30,10 @@ class AnnouncementsController {
 
   @GetMapping("/api/announcements")
   List<ListedAnnouncement> list() {
-    Map<String, Instant> handled = sent.all();
+    Map<String, Instant> arrivedAt = sent.arrivals();
     return catalog.entries().stream()
-        .filter(entry -> handled.containsKey(entry.id()))
-        .map(entry -> ListedAnnouncement.of(entry, handled.get(entry.id())))
+        .filter(entry -> arrivedAt.containsKey(entry.id()))
+        .map(entry -> ListedAnnouncement.of(entry, arrivedAt.get(entry.id())))
         .toList();
   }
 

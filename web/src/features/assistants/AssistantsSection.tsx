@@ -82,7 +82,7 @@ export function AssistantsSection() {
           <ListRow
             title={t('assistants.settings.address')}
             subtitle={load.value.address}
-            wrapSubtitle
+            wrapSubtitle="anywhere"
             value={
               <Button
                 onClick={() => {

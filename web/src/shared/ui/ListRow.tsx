@@ -61,10 +61,10 @@ export interface RowContentProps {
   spokenText?: string;
   /**
    * Shows the whole subtitle instead of cutting it with «…»: for text the user may need to read or
-   * select in full. `true` wraps anywhere (a link to copy by hand); `'words'` wraps between words,
-   * breaking a word only when it is longer than the line (an Announcement's text).
+   * select in full. `'anywhere'` wraps at any character (a link to copy by hand); `'words'` wraps
+   * between words, breaking a word only when it is longer than the line (an Announcement's text).
    */
-  wrapSubtitle?: boolean | 'words';
+  wrapSubtitle?: 'anywhere' | 'words';
   /**
    * Shows the whole title, wrapped between words, instead of cutting it with «…»: for a line made
    * of several parts that all count (an Illness event, «22:00 · Ибупрофен 20 мг/мл — 5 мл · 38,5 °C»).
@@ -221,7 +221,7 @@ export function RowInside({
   title,
   subtitle,
   spokenText,
-  wrapSubtitle = false,
+  wrapSubtitle,
   wrapTitle = false,
   leading,
   value,
@@ -276,7 +276,13 @@ export function RowInside({
 }
 
 /** The subtitle's wrapping classes for `wrapSubtitle`. */
-function subtitleWrap(wrap: boolean | 'words'): string {
-  if (wrap === 'words') return 'wrap-break-word select-text';
-  return wrap ? 'break-all select-text' : 'truncate';
+function subtitleWrap(wrap: RowContentProps['wrapSubtitle']): string {
+  switch (wrap) {
+    case 'words':
+      return 'wrap-break-word select-text';
+    case 'anywhere':
+      return 'break-all select-text';
+    case undefined:
+      return 'truncate';
+  }
 }
