@@ -754,7 +754,7 @@
     "events_other": "{{count}} события",
     "since": "с {{date}}",
     "temperature": "Температура",
-    "temperatureValue": "{{value}} °C",
+    "temperatureValue": "{{value}}\u00a0°C",
     "date": "Дата",
     "time": "Время",
     "description": "Описание",

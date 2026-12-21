@@ -796,6 +796,22 @@ export default {
         { waitFor: "text=1 из 4 задач" },
       ],
     },
+    // A Goal with a Goal list (#214): its «⋯» holds only «Закрепить на главной».
+    {
+      name: "goal-menu",
+      group: "Goals: a Goal",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
+        ...openGoal("Ремонт"),
+        ...addSteps(["Смета"]),
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
+    },
     // Deleting a Goal with steps: «Вместе с ней удалятся 4 задачи.» (#158).
     {
       name: "goal-delete-steps",
