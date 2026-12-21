@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, itemRow, listRow, sessionHandler } from '@/test/fixtures';
+import { listIconOf } from '@/test/listIcon';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -14,12 +15,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
-
-/** The picture and colour of a row's icon square, «cart/green». */
-function iconOf(row: HTMLElement) {
-  const square = row.querySelector<HTMLElement>('[data-icon]');
-  return square === null ? 'none' : `${square.dataset.icon ?? ''}/${square.dataset.color ?? ''}`;
-}
 
 /** Home's sections, one per List kind, top to bottom. */
 const SECTIONS = ['Покупки', 'Дела', 'Желания'];
@@ -38,7 +33,7 @@ async function listRows() {
   return SECTIONS.flatMap((header) =>
     within(screen.getByRole('region', { name: header }))
       .queryAllByRole('link')
-      .map((row) => `${header} · ${iconOf(row)} · ${row.textContent}`),
+      .map((row) => `${header} · ${listIconOf(row)} · ${row.textContent}`),
   );
 }
 

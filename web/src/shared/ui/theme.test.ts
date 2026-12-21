@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHILD_COLORS } from '@/shared/palette';
+import { ICON_COLORS } from './IconSquare';
 
 // Read from disk: Vitest serves CSS imports (`?raw` too) as empty strings.
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'theme.css'), 'utf8');
@@ -30,12 +31,6 @@ const TEXT_PAIRS: [text: string, background: string][] = [
   ['label', 'attention-tint'],
   ['secondary-label', 'attention-tint'],
 ];
-
-/**
- * The colours of an icon square (`IconSquare`): a white picture (`on-icon`) on each. The picture is
- * a graphic, not text, so it needs 3:1 (WCAG 1.4.11), in both themes.
- */
-const ICON_COLORS = ['red', 'orange', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'grey'];
 
 /** `--color-<name>: #rrggbb;` declarations inside the block that starts at `opener`. */
 function tokens(opener: string): Map<string, string> {
@@ -99,6 +94,8 @@ describe.each(Object.entries(THEMES))('%s theme', (_, colors) => {
     expect(contrast(fg ?? '', bg ?? '')).toBeGreaterThanOrEqual(4.5);
   });
 
+  // An icon square (`IconSquare`) carries a white picture (`on-icon`): a graphic, not text, so it
+  // needs 3:1 (WCAG 1.4.11).
   it.each(ICON_COLORS)('the white picture on icon-%s meets 3:1', (color) => {
     const fg = colors.get('on-icon');
     const bg = colors.get(`icon-${color}`);

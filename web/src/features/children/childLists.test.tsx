@@ -10,6 +10,7 @@ import {
   petya,
   sessionHandler,
 } from '@/test/fixtures';
+import { listIconOf } from '@/test/listIcon';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -66,12 +67,7 @@ async function listRows() {
 async function listIcons() {
   return within(await listsSection())
     .queryAllByRole('link')
-    .map((row) => {
-      const square = row.querySelector<HTMLElement>('[data-icon]');
-      return square === null
-        ? 'none'
-        : `${square.dataset.icon ?? ''}/${square.dataset.color ?? ''}`;
-    });
+    .map(listIconOf);
 }
 
 /** The Child page of Маша is open, after the first sync. */
