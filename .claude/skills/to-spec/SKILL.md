@@ -16,9 +16,9 @@ The issue tracker and triage label vocabulary should have been provided to you. 
 
 Check with the user that these seams match their expectations.
 
-3. List every **unconfirmed decision**: anything the spec will settle that the conversation did not (the Announcement, a tie-break, a default value or order, a time window such as how far ahead or back a date may be, which of several matches wins, a placeholder or a plural form, an error code). Show the list to the user with your choice for each, and wait for their answer. Done when every behaviour in the spec traces to the conversation or to this answered list.
+3. List every **unconfirmed decision**: anything the spec will settle that the conversation did not (the Announcement, a tie-break, a default value or order, a time window such as how far ahead or back a date may be, which of several matches wins, a placeholder or a plural form, an error code). First ask each **change to what a Member already sees** (renaming an existing label or title, moving or removing an existing screen, control or row) as its own question, with the current wording and the new one side by side; a yes to a list never settles one. Then show the rest of the list with your choice for each, and wait for their answer. Done when every behaviour in the spec traces to the conversation or to this answered list.
 
-4. Write the spec using the template below, then publish it to the project issue tracker. Apply the label `docs/agents/triage-labels.md` gives a new spec.
+4. Write the spec using the template below, then publish it to the project issue tracker, titled with the next spec number (`docs/agents/issue-tracker.md`, Next spec number). Apply the label `docs/agents/triage-labels.md` gives a new spec.
 
 5. If the conversation started from a **brief issue** (an issue titled `Brief: …`, or one the user gave to the grill), name it in the spec's first line ("Grilled from the brief #N") and close it: comment `→ Spec #M (#<spec issue number>)` on the brief, then close it as completed (`docs/agents/issue-tracker.md`, Close). Do this only after the spec is published. A pasted brief with no issue needs nothing.
 

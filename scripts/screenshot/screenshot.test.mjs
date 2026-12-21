@@ -1,9 +1,11 @@
 // Self-test of the screenshot script's parts that need no browser or services: the run's dates
-// (dates.mjs) and the gallery page (gallery.mjs). Run by scripts/screenshot-test.sh.
+// (dates.mjs), the gallery page (gallery.mjs) and the layout check (layout.mjs). Run by
+// scripts/screenshot-test.sh.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkDate, localDateTime, runsByDate, setShotDate, shotClockIsDated, shotNow, zonedInstant } from './dates.mjs';
 import { galleryHtml, groupOf } from './gallery.mjs';
+import { layoutProblems } from './layout.mjs';
 
 test('checkDate takes real calendar days only', () => {
   assert.equal(checkDate('2027-11-05', '--date'), '2027-11-05');
@@ -73,4 +75,23 @@ test('the gallery page: every shot by relative path, groups in order, tabs for t
   assert.ok(html.includes('⚠ step {&quot;click&quot;:&quot;x&quot;}: timeout'), 'step errors show');
   assert.ok(html.includes('shot as on 2027-06-18'));
   assert.deepEqual([...html.matchAll(/role="tab" data-variant="([\w-]+)"/g)].map((m) => m[1]), ['mobile-light', 'desktop-dark']);
+});
+
+test('layoutProblems: a page wider than the screen', () => {
+  assert.deepEqual(layoutProblems({ viewportWidth: 390, scrollWidth: 390, fixed: [] }), []);
+  assert.deepEqual(layoutProblems({ viewportWidth: 390, scrollWidth: 412, fixed: [] }), [
+    'layout: the page is 412px wide on a 390px screen',
+  ]);
+});
+
+test('layoutProblems: fixed elements covering each other', () => {
+  const tabBar = { name: 'nav', x: 0, y: 780, w: 390, h: 64 };
+  const toast = { name: 'div[role=status]', x: 16, y: 740, w: 358, h: 52 };
+  const banner = { name: 'div.offline', x: 0, y: 0, w: 390, h: 40 };
+  assert.deepEqual(layoutProblems({ viewportWidth: 390, scrollWidth: 390, fixed: [tabBar, banner] }), []);
+  assert.deepEqual(layoutProblems({ viewportWidth: 390, scrollWidth: 390, fixed: [tabBar, toast, banner] }), [
+    'layout: nav and div[role=status] cover each other (358×12px)',
+  ]);
+  const touching = { ...toast, y: 728 };
+  assert.deepEqual(layoutProblems({ viewportWidth: 390, scrollWidth: 390, fixed: [tabBar, touching] }), []);
 });

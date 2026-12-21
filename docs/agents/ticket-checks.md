@@ -15,7 +15,11 @@ How to run things, so the worktree guard lets every call through:
 - **Test-first** with `/tdd`, through the public seam only (T1): every behaviour change has a test
   seen failing first (T2). A test that passed on its first run is mutation-checked: break the code
   it covers, see it fail, restore.
-- **`scripts/check.sh` is green** on the branch after merging the integration branch tip.
+- **Every new or changed web test file passes `scripts/repeat-test.sh <file>`** (10 runs): a race
+  shows up here, not at the merger.
+- **`scripts/check.sh` is green** on the branch after merging the integration branch tip. Run it in
+  the foreground with the Bash tool's longest timeout (600000 ms): a background run stops the
+  agent and wakes the orchestrator for nothing.
 - **Every new server error code has a client message** (I3; the guard in `check.sh` enforces it).
 - **Docs in the same PR**: the parts of `docs/architecture/*.md` and `docs/design.md` that
   describe what the ticket built.
