@@ -261,9 +261,7 @@ describe('«Скрыть» on a Todo list', () => {
     await user.click(await hideButton());
 
     expect(
-      await screen.findByText(
-        'Не удалось сохранить: скрыть выполненные можно только в TODO-списке',
-      ),
+      await screen.findByText('Не удалось сохранить: скрыть выполненные можно только в списке дел'),
     ).toBeInTheDocument();
     await waitFor(async () => {
       expect(await rowTexts('Выполнено')).toEqual(['Вчера']);

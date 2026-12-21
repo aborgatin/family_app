@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GroupedSection, Icon, ListRow, LoadingRow } from '@/shared/ui';
+import { GroupedSection, IconSquare, ListRow, LoadingRow } from '@/shared/ui';
+import { listIcon } from './listIcon';
 import { listPath } from './listPaths';
 import { KIND_TEXTS, LIST_KINDS, type List, type ListKind } from './listTypes';
 import { NewListSheet } from './NewListSheet';
@@ -23,11 +24,12 @@ interface Adding {
  * The Lists on Home, or with `childId` on that Child's page. All data access goes through
  * `useLists()`.
  *
- * Home: a section per List kind, in the order Покупки, TODO, Желания, each holding the Lists of
+ * Every row shows the List's icon (`listIcon()`), its name and its count of open Items.
+ *
+ * Home: a section per List kind, in the order Покупки, Дела, Желания, each holding the Lists of
  * that kind (Shared first, then Private, each by name) and ending with its «Добавить …» row, which
- * opens «Новый …» for that kind. A row shows the List's name, its count of open Items, and
- * a leading icon for its Visibility (people: Shared, lock: Private). A kind with no Lists still
- * shows its section with only the row. Child lists and Goal lists are left out.
+ * opens «Новый …» for that kind. A Private list says «Личный» under its name. A kind with no Lists
+ * still shows its section with only the row. Child lists and Goal lists are left out.
  *
  * Child page: one «Списки» section with a row per Child list by name, the kind as subtitle;
  * «Добавить список» opens «Новый список» for a Child list.
@@ -42,14 +44,14 @@ export function ListsSection({ childId }: ListsSectionProps) {
       ? load.value.filter((list) => (list.childId ?? undefined) === childId && !isGoalList(list))
       : [];
 
-  function row(list: List, leading?: ReactNode, subtitle?: string) {
+  function row(list: List, subtitle?: string) {
     return (
       <ListRow
         key={list.id}
         to={listPath(list.id)}
         title={list.name}
         subtitle={subtitle}
-        leading={leading}
+        leading={<IconSquare {...listIcon(list)} />}
         value={openCounts === undefined ? undefined : (openCounts.get(list.id) ?? 0)}
       />
     );
@@ -99,7 +101,7 @@ export function ListsSection({ childId }: ListsSectionProps) {
 interface SectionProps {
   lists: List[];
   loading: boolean;
-  row: (list: List, leading?: ReactNode, subtitle?: string) => ReactNode;
+  row: (list: List, subtitle?: string) => ReactNode;
   onAdd: () => void;
 }
 
@@ -122,19 +124,7 @@ function KindSection({ kind, lists, loading, row, onAdd }: SectionProps & { kind
       }
     >
       {ordered.map((list) =>
-        row(
-          list,
-          <Icon
-            name={list.visibility === 'PRIVATE' ? 'private' : 'shared'}
-            size={20}
-            secondary
-            label={t(
-              list.visibility === 'PRIVATE'
-                ? 'lists.visibility.private'
-                : 'lists.visibility.shared',
-            )}
-          />,
-        ),
+        row(list, list.visibility === 'PRIVATE' ? t('lists.visibility.private') : undefined),
       )}
     </GroupedSection>
   );
@@ -149,7 +139,7 @@ function ChildListsSection({ lists, loading, row, onAdd }: SectionProps) {
       messages={[!loading && lists.length === 0 && { text: t('lists.empty') }]}
       after={loading ? <LoadingRow /> : <ListRow accent title={t('lists.add')} onClick={onAdd} />}
     >
-      {lists.map((list) => row(list, undefined, t(KIND_TEXTS[list.kind].name)))}
+      {lists.map((list) => row(list, t(KIND_TEXTS[list.kind].name)))}
     </GroupedSection>
   );
 }

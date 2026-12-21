@@ -68,7 +68,7 @@ describe('«Дети» on Home', () => {
     expect(headers.map((header) => header.textContent)).toEqual([
       'Дети',
       'Покупки',
-      'TODO',
+      'Дела',
       'Желания',
     ]);
   });

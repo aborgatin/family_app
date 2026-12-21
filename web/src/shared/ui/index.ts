@@ -22,6 +22,7 @@ export { Sections } from './Sections';
 export { ListRow } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
+export { IconSquare, ICON_COLORS, type IconColor } from './IconSquare';
 export { Badge } from './Badge';
 export { StatusSteps, type StatusStep } from './StatusSteps';
 export { CommentRow } from './CommentRow';

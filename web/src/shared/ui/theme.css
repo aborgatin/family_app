@@ -52,6 +52,19 @@
   /* The shadow that keeps the white check readable on a light colour circle (ColorChoice). */
   --color-check-shadow: rgb(0 0 0 / 0.5);
 
+  /* Icon squares (IconSquare): decoration only, never a sign of something to act on (that is
+     accent). The picture on them is on-icon; theme.test.ts checks it at 3:1 on each. */
+  --color-icon-red: #e0302a;
+  --color-icon-orange: #d96400;
+  --color-icon-green: #248a3d;
+  --color-icon-teal: #00808f;
+  --color-icon-blue: #1a6fd9;
+  --color-icon-indigo: #5452cc;
+  --color-icon-purple: #9a44c9;
+  --color-icon-pink: #d6245a;
+  --color-icon-grey: #737378;
+  --color-on-icon: #ffffff;
+
   --font-*: initial;
   --font-sans:
     -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
@@ -166,6 +179,16 @@
     --color-overlay: rgb(0 0 0 / 0.55);
     --color-swatch-edge: rgb(255 255 255 / 0.18);
     --color-check-shadow: rgb(0 0 0 / 0.5);
+    --color-icon-red: #e5352e;
+    --color-icon-orange: #de6a00;
+    --color-icon-green: #2e9447;
+    --color-icon-teal: #00899a;
+    --color-icon-blue: #2577e6;
+    --color-icon-indigo: #5e5ce6;
+    --color-icon-purple: #a64fd6;
+    --color-icon-pink: #e02d63;
+    --color-icon-grey: #7c7c82;
+    --color-on-icon: #ffffff;
     --child-tint-amount: 34%;
   }
 

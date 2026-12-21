@@ -16,7 +16,19 @@ describe('Home', () => {
     await screen.findByRole('button', { name: 'Добавить список покупок' });
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((header) => header.textContent),
-    ).toEqual(['Покупки', 'TODO', 'Желания']);
+    ).toEqual(['Покупки', 'Дела', 'Желания']);
+  });
+
+  it('calls the todo List kind «Дела»: its section, «Добавить …» and «Новый …»', async () => {
+    server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+    const user = userEvent.setup();
+
+    renderApp('/');
+
+    const todo = await screen.findByRole('region', { name: 'Дела' });
+    await user.click(await within(todo).findByRole('button', { name: 'Добавить список дел' }));
+    expect(screen.getByRole('dialog', { name: 'Новый список дел' })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('TODO');
   });
 
   it('opens Settings with the gear button in the nav bar', async () => {

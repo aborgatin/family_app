@@ -1,5 +1,8 @@
 import {
   ArrowUp,
+  Gift,
+  ListChecks,
+  ShoppingCart,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -10,15 +13,12 @@ import {
   GlobeOff,
   House,
   LoaderCircle,
-  Lock,
   Menu,
   Minus,
   Paperclip,
   Plus,
   Settings,
   TextAlignStart,
-  // eslint-disable-next-line no-restricted-syntax -- lucide's own icon name
-  Users as People,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -29,22 +29,23 @@ import {
 const ICONS = {
   add: Plus,
   back: ChevronLeft,
+  cart: ShoppingCart,
   check: Check,
+  listChecks: ListChecks,
   chevron: ChevronRight,
   clear: CircleX,
   description: TextAlignStart,
   expand: ChevronDown,
   file: FileText,
+  gift: Gift,
   home: House,
   minus: Minus,
   more: Ellipsis,
-  private: Lock,
   offline: GlobeOff,
   paperclip: Paperclip,
   reorder: Menu,
   send: ArrowUp,
   settings: Settings,
-  shared: People,
   spinner: LoaderCircle,
 } satisfies Record<string, LucideIcon>;
 
@@ -59,7 +60,7 @@ interface IconProps {
    * decoration (`aria-hidden`) and whatever contains it carries the name.
    */
   label?: string;
-  /** In the secondary text colour instead of the current one (a List's Visibility on Home). */
+  /** In the secondary text colour instead of the current one. */
   secondary?: boolean;
 }
 

@@ -24,8 +24,8 @@ step with the headings).
   DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl,
   SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle,
   SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps,
-  CommentRow, Composer, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card,
-  RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+  CommentRow, Composer, IconSquare, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid
+  and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -59,6 +59,8 @@ a new token here, with its light and dark values.
 | `overlay`          | black at 35%     | black at 55%     | the dimmed page behind an action sheet     |
 | `swatch-edge`      | black at 12%     | white at 18%     | hairline around a colour dot (`Swatch`)    |
 | `check-shadow`     | black at 50%     | black at 50%     | keeps the white check on a colour readable |
+| `icon-red` … `icon-grey` | see below  | see below        | the square under a white picture (`IconSquare`) |
+| `on-icon`          | `#FFFFFF`        | `#FFFFFF`        | the picture on an `icon-*` square          |
 | `child`            | the Child color  | the Child color  | a Child avatar's drawing (`ChildAvatar`)   |
 | `child-tint`       | Child color 22% on `cell` | Child color 34% on `cell` | the circle under it |
 | `child-face`       | Child color 38% on white | same           | the drawing's face                         |
@@ -73,6 +75,22 @@ button is `#0071E3` (white on `#0A84FF` is 3.7:1), and the swipe «Удалит�
 (white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with
 the Child colours; besides controls it only marks progress (a Goal's bar, the steps reached in
 `StatusSteps`).
+
+The nine icon colours colour a picture only (a List icon, `IconSquare`): decoration, so the accent
+rule above stands. They are the iOS system colours darkened until the white picture (`on-icon`)
+reaches 3:1 on each, WCAG's minimum for a graphic, checked in both themes by `theme.test.ts`:
+
+| Colour   | Light     | Dark      |
+| -------- | --------- | --------- |
+| `red`    | `#E0302A` | `#E5352E` |
+| `orange` | `#D96400` | `#DE6A00` |
+| `green`  | `#248A3D` | `#2E9447` |
+| `teal`   | `#00808F` | `#00899A` |
+| `blue`   | `#1A6FD9` | `#2577E6` |
+| `indigo` | `#5452CC` | `#5E5CE6` |
+| `purple` | `#9A44C9` | `#A64FD6` |
+| `pink`   | `#D6245A` | `#E02D63` |
+| `grey`   | `#737378` | `#7C7C82` |
 
 The app icon (`web/public/icon.svg`) is the house in `accent`; maskable and Apple icons are padded
 on white. Manifest `theme_color` / `background_color` are the light `background`.
@@ -230,12 +248,12 @@ navigating.
 ### Icon
 
 `<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `add` (+,
-«Предложить идею» in the Ideas' nav bar), `back`, `check` (the chosen colour), `chevron`, `clear` (a
+«Предложить идею» in the Ideas' nav bar), `back`, `cart`, `listChecks` and `gift` (List icons, on an
+`IconSquare`), `check` (the chosen colour), `chevron`, `clear` (a
 circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus`
 (edit mode's ⊖), `more` (⋯, a `NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with
 lines: a PDF in `FileViewer`), `offline` (crossed globe), `paperclip` (an Illness event's Document,
-📎 in the spec), `private` (a lock: a Private List), `reorder` (≡, a drag handle), `settings`,
-`shared` (two people: a Shared List), `spinner`; a new icon is added to the map in `Icon.tsx`.
+📎 in the spec), `reorder` (≡, a drag handle), `settings`, `spinner`; a new icon is added to the map in `Icon.tsx`.
 Decorative (`aria-hidden`) unless given a `label`. Takes the current text colour, or
 `secondary-label` with `secondary`; default size 22px.
 
@@ -509,7 +527,7 @@ subtitle with the label.
 ### ListRow
 
 A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (second, smaller line),
-`leading` (an `Initials`, a `ChildAvatar`, a colour dot; centred in an `Initials`-wide slot, and the
+`leading` (an `Initials`, a `ChildAvatar`, an `IconSquare`, a colour dot; centred in an `Initials`-wide slot, and the
 hairline above the row then starts at the text, as on iOS), `value` (right-aligned, secondary
 colour), `busy` (spinner). What it does decides what it is:
 
@@ -783,6 +801,14 @@ Optional `toggle` (`{label, pressed, onPressedChange}`): a chip above the field,
 Cmd/Ctrl+Enter sends. The screen clears the text after sending. Same on every device; focus shows
 the accent outline (on the field with a fine pointer only, as every field; on the chip and the send
 button always, as every button).
+
+### IconSquare
+
+A white picture on a coloured rounded square, iOS Settings style (ticket #211): `icon` (an `Icon`
+name, drawn 18px in `on-icon`) and `color` (one of `ICON_COLORS`: red, orange, green, teal, blue,
+indigo, purple, pink, grey, the `icon-*` tokens). Sized as a `ListRow` `leading`: 32px with 8px
+corners, 28px with 6px with a fine pointer. A List row's leading shows its List icon
+(`listIcon(list)`). Decorative (`aria-hidden`): the row's title names the List.
 
 ### ChildAvatar
 

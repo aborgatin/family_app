@@ -15,8 +15,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
+/** The picture and colour of a row's icon square, «cart/green». */
+function iconOf(row: HTMLElement) {
+  const square = row.querySelector<HTMLElement>('[data-icon]');
+  return square === null ? 'none' : `${square.dataset.icon ?? ''}/${square.dataset.color ?? ''}`;
+}
+
 /** Home's sections, one per List kind, top to bottom. */
-const SECTIONS = ['Покупки', 'TODO', 'Желания'];
+const SECTIONS = ['Покупки', 'Дела', 'Желания'];
 
 /** One kind's section on Home, «Покупки» unless said. */
 async function homeSection(header = 'Покупки') {
@@ -24,18 +30,15 @@ async function homeSection(header = 'Покупки') {
 }
 
 /**
- * Each List row on Home, top to bottom, as «section · Visibility icon · text» (the text is the
- * name, then the count of open Items).
+ * Each List row on Home, top to bottom, as «section · icon · text»: the icon square's picture and
+ * colour, the text the name, «Личный» under a Private list's name, then the count of open Items.
  */
 async function listRows() {
   await screen.findByRole('button', { name: 'Добавить список покупок' });
   return SECTIONS.flatMap((header) =>
     within(screen.getByRole('region', { name: header }))
       .queryAllByRole('link')
-      .map(
-        (row) =>
-          `${header} · ${row.querySelector('[role="img"]')?.getAttribute('aria-label') ?? ''} · ${row.textContent}`,
-      ),
+      .map((row) => `${header} · ${iconOf(row)} · ${row.textContent}`),
   );
 }
 
@@ -45,7 +48,7 @@ beforeEach(() => {
 });
 
 describe('«Списки» on Home', () => {
-  it('groups the Lists by kind, Shared before Private, each by name, ties by id', async () => {
+  it('groups the Lists by kind, Shared before Private, each by name, ties by id, each with its kind’s icon', async () => {
     syncServer.seed('list', [
       listRow(4, 'Ёлка', 'TODO'),
       listRow(2, 'Аптека', 'SHOPPING'),
@@ -60,13 +63,13 @@ describe('«Списки» on Home', () => {
 
     await waitFor(async () => {
       expect(await listRows()).toEqual([
-        'Покупки · Общий · Аптека0',
-        'Покупки · Общий · Дела0',
-        'TODO · Общий · Ёлка0',
-        'TODO · Личный · Аврал0',
-        'TODO · Личный · Дела0',
-        'Желания · Общий · Елена0',
-        'Желания · Общий · Подарки0',
+        'Покупки · cart/green · Аптека0',
+        'Покупки · cart/green · Дела0',
+        'Дела · listChecks/blue · Ёлка0',
+        'Дела · listChecks/blue · АвралЛичный0',
+        'Дела · listChecks/blue · ДелаЛичный0',
+        'Желания · gift/pink · Елена0',
+        'Желания · gift/pink · Подарки0',
       ]);
     });
   });
@@ -85,8 +88,8 @@ describe('«Списки» on Home', () => {
 
     await waitFor(async () => {
       expect(await listRows()).toEqual([
-        'Покупки · Общий · Аптека1',
-        'Покупки · Общий · Супермаркет2',
+        'Покупки · cart/green · Аптека1',
+        'Покупки · cart/green · Супермаркет2',
       ]);
     });
 
@@ -97,8 +100,8 @@ describe('«Списки» on Home', () => {
 
     await waitFor(async () => {
       expect(await listRows()).toEqual([
-        'Покупки · Общий · Аптека2',
-        'Покупки · Общий · Супермаркет1',
+        'Покупки · cart/green · Аптека2',
+        'Покупки · cart/green · Супермаркет1',
       ]);
     });
   });
@@ -108,7 +111,7 @@ describe('«Списки» on Home', () => {
 
     for (const [header, add] of [
       ['Покупки', 'Добавить список покупок'],
-      ['TODO', 'Добавить TODO-список'],
+      ['Дела', 'Добавить список дел'],
       ['Желания', 'Добавить список желаний'],
     ]) {
       const section = await homeSection(header);
@@ -154,7 +157,7 @@ describe('The «Новый …» sheet', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Покупки · Общий · Аптека0']);
+      expect(await listRows()).toEqual(['Покупки · cart/green · Аптека0']);
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => {
@@ -173,13 +176,13 @@ describe('The «Новый …» sheet', () => {
     renderApp('/');
     await listRows();
     syncServer.goOffline();
-    const sheet = await openSheet(user, ['TODO', 'Добавить TODO-список', 'Новый TODO-список']);
+    const sheet = await openSheet(user, ['Дела', 'Добавить список дел', 'Новый список дел']);
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('radio', { name: 'Личный' }));
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['TODO · Личный · Ремонт0']);
+      expect(await listRows()).toEqual(['Дела · listChecks/blue · РемонтЛичный0']);
     });
     expect(syncServer.pushes).toEqual([]);
 
@@ -381,15 +384,15 @@ describe('The «Настройки списка» screen', () => {
     await listRows();
     syncServer.goOffline();
     await user.click(
-      await within(await homeSection('TODO')).findByRole('button', {
-        name: 'Добавить TODO-список',
+      await within(await homeSection('Дела')).findByRole('button', {
+        name: 'Добавить список дел',
       }),
     );
-    const sheet = screen.getByRole('dialog', { name: 'Новый TODO-список' });
+    const sheet = screen.getByRole('dialog', { name: 'Новый список дел' });
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
     await user.click(
-      await within(await homeSection('TODO')).findByRole('link', { name: /Ремонт/ }),
+      await within(await homeSection('Дела')).findByRole('link', { name: /Ремонт/ }),
     );
     await user.click(await screen.findByRole('link', { name: 'Настройки списка' }));
 
@@ -410,7 +413,7 @@ describe('The «Настройки списка» screen', () => {
       await screen.findByText('Не удалось сохранить: это может сделать только владелец списка'),
     ).toBeInTheDocument();
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Покупки · Общий · Супермаркет0']);
+      expect(await listRows()).toEqual(['Покупки · cart/green · Супермаркет0']);
     });
   });
 
@@ -430,7 +433,7 @@ describe('The «Настройки списка» screen', () => {
       expect(app.location()).toBe('/');
     });
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Покупки · Общий · Аптека0']);
+      expect(await listRows()).toEqual(['Покупки · cart/green · Аптека0']);
     });
     await waitFor(() => {
       expect(syncServer.operations('list')).toEqual([
@@ -474,7 +477,7 @@ describe('The «Настройки списка» screen', () => {
     await user.click(screen.getByRole('link', { name: 'Семья' }));
     expect(app.location()).toBe('/');
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Покупки · Общий · Аптека0']);
+      expect(await listRows()).toEqual(['Покупки · cart/green · Аптека0']);
     });
   });
 

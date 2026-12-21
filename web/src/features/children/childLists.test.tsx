@@ -62,10 +62,22 @@ async function listRows() {
     .map((row) => row.textContent);
 }
 
+/** The picture and colour of each List row's icon square in «Списки», «gift/pink». */
+async function listIcons() {
+  return within(await listsSection())
+    .queryAllByRole('link')
+    .map((row) => {
+      const square = row.querySelector<HTMLElement>('[data-icon]');
+      return square === null
+        ? 'none'
+        : `${square.dataset.icon ?? ''}/${square.dataset.color ?? ''}`;
+    });
+}
+
 /** The Child page of Маша is open, after the first sync. */
-/** The text of each row of Home's «TODO» section, top to bottom. */
+/** The text of each row of Home's «Дела» section, top to bottom. */
 async function homeTodoRows() {
-  return within(await screen.findByRole('region', { name: 'TODO' }))
+  return within(await screen.findByRole('region', { name: 'Дела' }))
     .queryAllByRole('link')
     .map((row) => row.textContent);
 }
@@ -112,7 +124,17 @@ describe('«Списки» on the Child page', () => {
     await mashasPage();
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['ЖеланияЖелания0', 'ШколаTODO-список2']);
+      expect(await listRows()).toEqual(['ЖеланияЖелания0', 'ШколаДела2']);
+    });
+  });
+
+  it('shows each Child list with its kind’s icon', async () => {
+    syncServer.seed('list', [school, wishes]);
+
+    await mashasPage();
+
+    await waitFor(async () => {
+      expect(await listIcons()).toEqual(['gift/pink', 'listChecks/blue']);
     });
   });
 });
@@ -130,7 +152,7 @@ describe('The Lists on Home', () => {
 });
 
 describe('«Новый список» on the Child page', () => {
-  it('asks Название and Вид (TODO / Желания only), no Visibility, and creates a Shared Child list', async () => {
+  it('asks Название and Вид (Дела / Желания only), no Visibility, and creates a Shared Child list', async () => {
     const user = userEvent.setup();
 
     await mashasPage();
@@ -142,12 +164,12 @@ describe('«Новый список» on the Child page', () => {
     ).toEqual(['TODO', 'WISH']);
     expect(within(sheet).queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), ' Школа ');
-    await user.click(within(sheet).getByRole('radio', { name: 'TODO' }));
+    await user.click(within(sheet).getByRole('radio', { name: 'Дела' }));
     expect(within(sheet).queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['ШколаTODO-список0']);
+      expect(await listRows()).toEqual(['ШколаДела0']);
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => {

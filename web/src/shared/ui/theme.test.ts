@@ -31,6 +31,12 @@ const TEXT_PAIRS: [text: string, background: string][] = [
   ['secondary-label', 'attention-tint'],
 ];
 
+/**
+ * The colours of an icon square (`IconSquare`): a white picture (`on-icon`) on each. The picture is
+ * a graphic, not text, so it needs 3:1 (WCAG 1.4.11), in both themes.
+ */
+const ICON_COLORS = ['red', 'orange', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'grey'];
+
 /** `--color-<name>: #rrggbb;` declarations inside the block that starts at `opener`. */
 function tokens(opener: string): Map<string, string> {
   const start = css.indexOf(opener);
@@ -91,6 +97,14 @@ describe.each(Object.entries(THEMES))('%s theme', (_, colors) => {
     expect(fg, `--color-${text} as #rrggbb`).toBeDefined();
     expect(bg, `--color-${background} as #rrggbb`).toBeDefined();
     expect(contrast(fg ?? '', bg ?? '')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(ICON_COLORS)('the white picture on icon-%s meets 3:1', (color) => {
+    const fg = colors.get('on-icon');
+    const bg = colors.get(`icon-${color}`);
+    expect(fg, '--color-on-icon as #rrggbb').toBe('#ffffff');
+    expect(bg, `--color-icon-${color} as #rrggbb`).toBeDefined();
+    expect(contrast(fg ?? '', bg ?? '')).toBeGreaterThanOrEqual(3);
   });
 
   // A ChildAvatar without a Child avatar shows the initial in `label` on the `child-tint` of the Child
