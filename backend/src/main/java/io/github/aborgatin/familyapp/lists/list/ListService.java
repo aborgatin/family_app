@@ -17,9 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -130,9 +130,9 @@ class ListService implements SyncableTable {
     if (details.kind() == ListKind.WISH && details.visibility() == Visibility.PRIVATE) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "list.wish_shared_only");
     }
-    Optional<String> icon = iconCode(operation, "icon", ListIcons.PICTURES, "list.icon_invalid");
+    Optional<String> icon = iconCode(operation, "icon", ListIcons::isPicture, "list.icon_invalid");
     Optional<String> iconColor =
-        iconCode(operation, "iconColor", ListIcons.COLORS, "list.icon_color_invalid");
+        iconCode(operation, "iconColor", ListIcons::isColor, "list.icon_color_invalid");
     UUID hideDonePress = hideDone(operation, details);
     Boolean keepBoughtInPlace = keepBoughtInPlace(operation, details);
     UUID childId = childId(operation, existing);
@@ -194,14 +194,14 @@ class ListService implements SyncableTable {
 
   /**
    * A List icon field as the upsert sets it (ticket #212): empty when it carries none or {@code
-   * null} (the List kind's), else a code from {@code codes} ({@code invalidCode} with the field in
-   * params otherwise). Whether the upsert carries the field is {@link Operation#has}: one without
-   * it keeps the stored value, so an older client never wipes a chosen icon.
+   * null} (the List kind's), else a code {@code known} accepts ({@code invalidCode} with the field
+   * in params otherwise). Whether the upsert carries the field is {@link Operation#has}: one
+   * without it keeps the stored value, so an older client never wipes a chosen icon.
    */
   private static Optional<String> iconCode(
-      Operation operation, String field, Set<String> codes, String invalidCode) {
+      Operation operation, String field, Predicate<String> known, String invalidCode) {
     String code = operation.text(field);
-    if (code != null && !codes.contains(code)) {
+    if (code != null && !known.test(code)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, invalidCode, Map.of("field", field));
     }
     return Optional.ofNullable(code);

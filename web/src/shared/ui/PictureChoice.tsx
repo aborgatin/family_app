@@ -40,11 +40,10 @@ const SHAPES = {
 };
 
 /**
- * A row of a GroupedSection that picks one picture of a few (the Child avatars; IconChoice's
- * pictures with `shape="square"`), like
- * ColorChoice: the label on top, the pictures under it, the chosen one ringed in `accent`. The
- * pictures are radios picked by a tap, Space or Enter (each pick saves); Tab reaches the group, the
- * arrow keys (Home, End) only move the focus.
+ * A row of a GroupedSection that picks one picture of a few, like ColorChoice: the Child avatars,
+ * or IconChoice's pictures with `shape="square"`. The label is on top, the pictures under it, the
+ * chosen one ringed in `accent`. The pictures are radios picked by a tap, Space or Enter (each pick
+ * saves); Tab reaches the group, the arrow keys (Home, End) only move the focus.
  */
 export function PictureChoice<T extends string>({
   label,

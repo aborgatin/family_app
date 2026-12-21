@@ -4,10 +4,10 @@ import { Button, EmptyState, GroupedSection, Page, Sections, SegmentedControl } 
 import { ListLinkRow } from './ListLinkRow';
 import { readListsKind, storeListsKind } from './listsKindChoice';
 import { KIND_TEXTS, LIST_KINDS, type List, type ListKind } from './listTypes';
-import { isGoalList } from './useGoalLists';
+import { byVisibility, isFamilyList } from './listGroups';
 import { useOpenItemCounts } from './useItems';
-import { NewListSheet } from './NewListSheet';
-import { newListId, useLists } from './useLists';
+import { useNewListSheet } from './NewListSheet';
+import { useLists } from './useLists';
 
 interface ListsPageProps {
   /** The app's tab bar. */
@@ -28,19 +28,14 @@ export function ListsPage({ tabBar }: ListsPageProps) {
   const { load, save } = useLists();
   const openCounts = useOpenItemCounts();
   const [kind, setKind] = useState<ListKind>(readListsKind);
-  /** The new List sheet being shown: its List id, made once when it opens (S3), and its kind. */
-  const [adding, setAdding] = useState<{ id: string; kind: ListKind }>();
+  const newList = useNewListSheet(save);
 
   // `useLists()` gives them by name.
   const lists =
     load.status === 'ready'
-      ? load.value.filter(
-          (list) =>
-            list.kind === kind && (list.childId ?? undefined) === undefined && !isGoalList(list),
-        )
+      ? load.value.filter((list) => list.kind === kind && isFamilyList(list))
       : [];
-  const shared = lists.filter((list) => list.visibility === 'SHARED');
-  const mine = lists.filter((list) => list.visibility === 'PRIVATE');
+  const { shared, mine } = byVisibility(lists);
 
   function row(list: List) {
     return <ListLinkRow key={list.id} list={list} openCounts={openCounts} />;
@@ -55,22 +50,12 @@ export function ListsPage({ tabBar }: ListsPageProps) {
           icon="add"
           label={t(KIND_TEXTS[kind].newTitle)}
           onClick={() => {
-            setAdding({ id: newListId(), kind });
+            newList.open(kind);
           }}
         />
       }
     >
-      {adding !== undefined && (
-        <NewListSheet
-          key={adding.id}
-          id={adding.id}
-          save={save}
-          kind={adding.kind}
-          onClose={() => {
-            setAdding(undefined);
-          }}
-        />
-      )}
+      {newList.sheet}
       <Sections>
         <GroupedSection>
           <SegmentedControl

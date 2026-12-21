@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
@@ -10,7 +10,7 @@ function loggedOut() {
   server.use(sessionHandler({ bootstrapRequired: false, member: null }).handler);
 }
 
-async function logIn(user: ReturnType<typeof userEvent.setup>, password = 'secret123') {
+async function logIn(user: UserEvent, password = 'secret123') {
   await user.type(await screen.findByLabelText('Электронная почта'), 'anna@example.com');
   await user.type(screen.getByLabelText('Пароль'), password);
   await user.click(screen.getByRole('button', { name: 'Войти' }));
@@ -201,7 +201,7 @@ describe('Logout', () => {
   });
 
   /** Taps the red «Выйти» row in Settings and confirms in the action sheet. */
-  async function logOut(user: ReturnType<typeof userEvent.setup>) {
+  async function logOut(user: UserEvent) {
     await user.click(await screen.findByRole('button', { name: 'Выйти' }));
     const sheet = await screen.findByRole('dialog', {
       name: 'Выйти из аккаунта на этом устройстве?',

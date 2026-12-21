@@ -6,8 +6,6 @@ import { OfflineIndicator, useRegisterNavBar } from './OfflineIndicator';
 export interface PageBack {
   to: string;
   title: string;
-  /** Goes into the history entry the back button opens (where that screen was opened from). */
-  state?: unknown;
 }
 
 interface PageProps {
@@ -48,7 +46,7 @@ export function Page({ title, subtitle, back, actions, tabBar, children }: PageP
         <div className="mx-auto grid min-h-11 max-w-160 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-2 px-safe-2">
           <div className="flex min-w-0 justify-start">
             {back !== undefined && (
-              <Link to={back.to} state={back.state} icon="back">
+              <Link to={back.to} icon="back">
                 {back.title}
               </Link>
             )}

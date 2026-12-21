@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCaches } from '@/test/cacheStorage';
@@ -59,7 +59,7 @@ async function documentRows() {
     .map((row) => row.textContent);
 }
 
-async function openNewDocumentSheet(user: ReturnType<typeof userEvent.setup>) {
+async function openNewDocumentSheet(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: '+ Документ' }));
   return screen.findByRole('dialog', { name: 'Документ' });
 }

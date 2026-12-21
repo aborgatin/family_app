@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -45,8 +45,6 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
 
-type User = ReturnType<typeof userEvent.setup>;
-
 function pdf(name = 'Анализ крови.pdf') {
   return new File([PDF_BYTES], name, { type: 'application/pdf' });
 }
@@ -58,12 +56,12 @@ async function openIllness(illness: { id: string; name: string }) {
   return app;
 }
 
-async function openSheet(user: User, row: string, title: string) {
+async function openSheet(user: UserEvent, row: string, title: string) {
   await user.click(await screen.findByRole('button', { name: row }));
   return screen.findByRole('dialog', { name: title });
 }
 
-async function done(user: User, sheet: HTMLElement) {
+async function done(user: UserEvent, sheet: HTMLElement) {
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 }
 

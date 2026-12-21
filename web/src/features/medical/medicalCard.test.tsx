@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -54,7 +54,7 @@ async function illnessRows() {
  * Opens the Temperature sheet from the card, once it shows: a Child's card says «Медкарта» while
  * the Child is still being read, before the button is there.
  */
-async function openTemperatureSheet(user: ReturnType<typeof userEvent.setup>) {
+async function openTemperatureSheet(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: 'Записать температуру' }));
   return screen.findByRole('dialog', { name: 'Температура' });
 }

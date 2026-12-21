@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   anna,
@@ -26,8 +26,6 @@ import { syncServer } from '@/test/syncServer';
 /** The todo List kind's segment and its new List sheet, as the kind texts name them. */
 const TODO = ru.lists.kind.todo;
 const NEW_TODO_LIST = ru.lists.newKind.todo;
-
-type User = ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
@@ -305,7 +303,7 @@ describe('Back from a List opened from Home, after an inner screen', () => {
   });
 
   /** Taps back until the List screen named `name` is shown. */
-  async function backTo(user: User, name: string) {
+  async function backTo(user: UserEvent, name: string) {
     while (screen.queryByRole('heading', { level: 1, name }) === null) {
       await user.click(backLink());
       await waitFor(() => {
@@ -314,7 +312,7 @@ describe('Back from a List opened from Home, after an inner screen', () => {
     }
   }
 
-  it.each<[string, string, (user: User) => Promise<void>]>([
+  it.each<[string, string, (user: UserEvent) => Promise<void>]>([
     [
       'its settings and their «Категории»',
       'Супермаркет',
@@ -371,7 +369,7 @@ describe('Deleting a List', () => {
     syncServer.seed('pin', [pinRow(1, groceries.id)]);
   });
 
-  async function deleteFromSettings(user: User) {
+  async function deleteFromSettings(user: UserEvent) {
     await pickFromMoreMenu(user, 'Настройки');
     await user.click(await screen.findByRole('button', { name: 'Удалить список' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));

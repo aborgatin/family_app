@@ -21,7 +21,6 @@ import { listSettingsPath } from './listPaths';
 import type { Category, List } from './listTypes';
 import { categoryOrder, newCategoryId, UNNAMED_CATEGORY_KEY, useCategories } from './useCategories';
 import { useItems } from './useItems';
-import { useListOrigin } from './useListBack';
 import { useLists } from './useLists';
 
 interface CategoriesPageProps {
@@ -42,7 +41,6 @@ export function CategoriesPage({ homePath }: CategoriesPageProps) {
   const { t } = useTranslation();
   const { load } = useLists();
   const list = useRouteList(load);
-  const origin = useListOrigin();
 
   if (list?.kind !== 'SHOPPING') {
     return <ListMissing load={load} homePath={homePath} />;
@@ -50,7 +48,7 @@ export function CategoriesPage({ homePath }: CategoriesPageProps) {
   return (
     <Page
       title={t('lists.categories')}
-      back={{ to: listSettingsPath(list.id), title: t('lists.settings'), state: origin }}
+      back={{ to: listSettingsPath(list.id), title: t('lists.settings') }}
     >
       <Sections>
         <CategoriesSection key={list.id} list={list} />

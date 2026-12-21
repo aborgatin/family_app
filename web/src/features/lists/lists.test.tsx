@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import ru from '@/shared/i18n/locales/ru.json';
 import { anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
@@ -17,8 +17,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
-
-type User = ReturnType<typeof userEvent.setup>;
 
 /**
  * Each List row of «Списки» under the chosen kind, top to bottom, as «icon · text»: the icon
@@ -39,12 +37,12 @@ async function pinnedRows() {
 }
 
 /** Picks «Настройки» from the List screen's «⋯». */
-async function openSettingsFromMenu(user: User) {
+async function openSettingsFromMenu(user: UserEvent) {
   await pickFromMoreMenu(user, 'Настройки');
 }
 
 /** Opens «Супермаркет» from «Закреплённые» on Home, then its «Настройки списка». */
-async function openSettingsFromHome(user: User) {
+async function openSettingsFromHome(user: UserEvent) {
   await user.click(
     await within(await screen.findByRole('region', { name: 'Закреплённые' })).findByRole('link', {
       name: /Супермаркет/,
@@ -55,7 +53,7 @@ async function openSettingsFromHome(user: User) {
 }
 
 /** Chooses the kind on «Списки» and opens its «Новый …» sheet from the nav bar's «+». */
-async function openSheet(user: User, kind = ru.lists.kind.shopping, title = NEW.shopping) {
+async function openSheet(user: UserEvent, kind = ru.lists.kind.shopping, title = NEW.shopping) {
   await user.click(await screen.findByRole('radio', { name: kind }));
   await user.click(within(screen.getByRole('banner')).getByRole('button', { name: title }));
   return screen.getByRole('dialog', { name: title });

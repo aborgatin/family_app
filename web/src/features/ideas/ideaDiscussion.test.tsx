@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -103,7 +103,7 @@ async function comments() {
     });
 }
 
-async function write(user: ReturnType<typeof userEvent.setup>, text: string) {
+async function write(user: UserEvent, text: string) {
   await user.type(await screen.findByRole('textbox', { name: 'Комментарий' }), text);
   await user.click(screen.getByRole('button', { name: 'Отправить' }));
 }

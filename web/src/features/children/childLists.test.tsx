@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   anna,
@@ -77,7 +77,7 @@ async function mashasPage() {
   return app;
 }
 
-async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+async function openSheet(user: UserEvent) {
   const section = await listsSection();
   await user.click(await within(section).findByRole('button', { name: 'Добавить список' }));
   return screen.getByRole('dialog', { name: 'Новый список' });

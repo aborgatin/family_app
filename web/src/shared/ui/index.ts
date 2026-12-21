@@ -23,7 +23,8 @@ export { Sections } from './Sections';
 export { ListRow } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
-export { IconChoice } from './IconChoice';
+export { IconChoice, type IconPick } from './IconChoice';
+export { LinkStateScope, useScopedNavigate } from './linkState';
 export {
   IconSquare,
   IconSquareButton,

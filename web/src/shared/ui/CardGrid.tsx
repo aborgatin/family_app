@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { RouterLink } from './linkState';
 import { CONTROL_FOCUS } from './fieldFocus';
 
 interface CardGridProps {

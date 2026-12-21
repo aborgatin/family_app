@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, sessionHandler } from '@/test/fixtures';
 import {
@@ -28,8 +28,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-type User = ReturnType<typeof userEvent.setup>;
 
 const me = { memberId: anna.id };
 
@@ -364,7 +362,7 @@ describe('A Condition', () => {
 });
 
 describe('«Добавить к» and «Перенести в…» with Conditions and Ended ones', () => {
-  async function openTemperatureSheet(user: User) {
+  async function openTemperatureSheet(user: UserEvent) {
     await user.click(await screen.findByRole('button', { name: 'Записать температуру' }));
     return screen.findByRole('dialog', { name: 'Температура' });
   }

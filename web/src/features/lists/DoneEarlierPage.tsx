@@ -6,7 +6,6 @@ import { listPath } from './listPaths';
 import type { List } from './listTypes';
 import type { GoalHome } from './useGoalLists';
 import { useItems } from './useItems';
-import { useListOrigin } from './useListBack';
 import { useLists } from './useLists';
 
 interface DoneEarlierPageProps {
@@ -28,7 +27,6 @@ export function DoneEarlierPage({ homePath, useGoalHome }: DoneEarlierPageProps)
   const { load } = useLists();
   const list = useRouteList(load);
   const goalHome = useGoalHome(list?.goalId ?? undefined);
-  const origin = useListOrigin();
 
   if (list?.kind !== 'TODO') {
     return <ListMissing load={load} homePath={homePath} />;
@@ -36,7 +34,7 @@ export function DoneEarlierPage({ homePath, useGoalHome }: DoneEarlierPageProps)
   return (
     <Page
       title={t('lists.doneEarlier')}
-      back={goalHome ?? { to: listPath(list.id), title: list.name, state: origin }}
+      back={goalHome ?? { to: listPath(list.id), title: list.name }}
     >
       <Sections>
         <EarlierDoneItems key={list.id} list={list} />

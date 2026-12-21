@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { knownCode } from '@/shared/codes';
 import { ICON_COLORS, type IconColor, type IconName } from '@/shared/ui';
 
 /**
@@ -43,12 +44,12 @@ export type ListIconPicture = (typeof LIST_ICON_PICTURES)[number];
 
 /** The picture for a code, `undefined` for none or one this build doesn't know. */
 export function listIconPicture(code: string | null | undefined): ListIconPicture | undefined {
-  return LIST_ICON_PICTURES.find((picture) => picture === code);
+  return knownCode(LIST_ICON_PICTURES, code);
 }
 
 /** The icon colour for a code (`ICON_COLORS`), `undefined` for none or an unknown one. */
 export function listIconColor(code: string | null | undefined): IconColor | undefined {
-  return ICON_COLORS.find((color) => color === code);
+  return knownCode(ICON_COLORS, code);
 }
 
 /** The pictures with their names, in picker order, for IconChoice. */

@@ -230,9 +230,9 @@ screens have none.
 Every logged-in screen is one `Page`: `title`, optional `back` (`{to, title}` of the previous
 screen) and `actions` (the nav bar's trailing slot), then the content. Optional `subtitle`: a
 line in `subhead` `secondary-label` under the large title, scrolling away with it (an Idea's
-«Анна · вчера»). `back.state` goes into the history entry the back button opens. Optional
-`tabBar`: a `TabBar` at the bottom, given only by the tab screens (Home and «Списки»); the content
-then leaves room under it for the bar.
+«Анна · вчера»). The back button carries the `LinkStateScope`'s history state, as every link
+(see Link). Optional `tabBar`: a `TabBar` at the bottom, given only by the tab screens (Home and
+«Списки»); the content then leaves room under it for the bar.
 
 - The nav bar is sticky. At the top it is transparent; once content scrolls under it, it turns
   translucent (`bar` + backdrop blur) with a hairline. The large title (`h1`) scrolls away with the
@@ -260,6 +260,12 @@ Goes to another screen (`to`; optional `state` goes into the history entry it op
 the `Button` of the same `variant` and `size` (`small` in a section footer: «Подключить
 ассистента»), and takes the same content (text, icon + text, or icon + `label`). Use `Button` when
 it does anything besides navigating.
+
+Every in-app link of the kit (`Link`, a `Page`'s back button, `ListRow`, `EditableRow`, `FileRow`,
+`CardGrid`, `NavMenu`; `useScopedNavigate()` for a navigation in code) puts the history state of the
+`LinkStateScope` around it into the entry it opens, unless it is given a `state` of its own: a
+group of screens that passes on where it was opened from (a List's screens, from Home) wraps them
+once in a scope, so no link among them can forget it.
 
 ### Icon
 
@@ -550,7 +556,8 @@ A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (se
 (right-aligned, secondary colour), `busy` (spinner). What it does decides what it is:
 
 - `to`: opens another screen, chevron on the right (a link); `state` goes into the history entry
-  (a List row on Home says it was opened from Home, so the List goes back there);
+  (a List row on Home says it was opened from Home, so the List goes back there), else the
+  `LinkStateScope`'s (see Link);
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
   accent text for a row that adds something («Пригласить взрослого…», «Добавить ребёнка»);
 - `href`: opens a page outside the app in a new tab, accent text, no chevron (an Idea's «Issue
@@ -570,8 +577,8 @@ wrapping (an Idea's «Обсуждаем»).
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the
 row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine
 pointer), showing an `Icon` (`icon`, in `secondary-label`); `state` goes into the history entry it
-opens. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document while a tap on the
-rest of the row opens the event's sheet.
+opens, as for `to`. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document
+while a tap on the rest of the row opens the event's sheet.
 
 ### LoadingRow
 
@@ -636,8 +643,8 @@ date («15 нояб., 15:00 ↻ · Даша»), «Даша» alone without one, 
 control of its own: a Done Item's text opens the Item screen while its `DoneToggle` still
 unticks it. No chevron; the title keeps its look (`muted` included), dims while pressed, and its
 target is the row's whole height beside the leading control. Not in edit mode, where the row
-shows plain `title`, and not with `input`. `linkState` goes into the history entry `textTo` and
-`details` open (a List's inner screens pass on where the List was opened from).
+shows plain `title`, and not with `input`. `textTo` and `details` carry the `LinkStateScope`'s
+history state (see Link).
 
 `highlighted` points the row out (an open Item added again by name): while set the row is scrolled
 into view (nearest edge, smooth) and covered by a 15% `accent` tint above its swipe layer
@@ -755,7 +762,7 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 
 «⋯» in a `Page`'s nav bar (`actions`): an icon button (`more`, named by its translated `label`,
 «Ещё», `ui.more`) that looks like an icon `Button` and opens a menu of the screen's less used
-places, each `{label, to}` (and an optional `state` for the history entry), opening that screen, or
+places, each `{label, to}` (with the `LinkStateScope`'s history state), opening that screen, or
 its actions, each `{label, onSelect}` (a copy says it worked in a section footer, `useCopy()`). The
 menu opens under the button, aligned to its right edge, in `cell` with a hairline border, rows in
 `body`, the highlighted one `accent` with white text. With no entries the button is there but
@@ -841,7 +848,8 @@ The sheet «Иконка» that picks an icon square's picture and colour (a Lis
 (named «Красный» … «Серый», drawn in their `icon-*` token), then the «Значок» `PictureChoice`
 (`shape="square"`): the `pictures` (`{value, label}`, an `Icon` name each) as `IconSquare`s in the
 chosen colour, six to a row, the current one ringed in `accent` (offset 2px). Picking saves at once
-(auto-save; `onChange` gets the picture and colour, the one picked and the other kept), so «Готово»,
+(auto-save; `onChange` gets only what was picked, `{icon}` or `{color}`, so a List saves only
+that field and the other can stay its kind's), so «Готово»,
 «Отмена» and Esc only close it. Both are radios in a `radiogroup` named by its label: Tab reaches
 it, the arrows move the focus, Space, Enter or a click picks. Touch: 44px targets; fine pointer:
 36px. Opened from «Настройки списка» («Иконка», each pick a List upsert) and from «Новый список»

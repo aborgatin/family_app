@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -598,7 +598,7 @@ describe('The Child screen', () => {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe('The «Новый ребёнок» sheet', () => {
-  async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+  async function openSheet(user: UserEvent) {
     const section = await childrenSection();
     await user.click(await within(section).findByRole('button', { name: 'Добавить ребёнка' }));
     return screen.getByRole('dialog', { name: 'Новый ребёнок' });

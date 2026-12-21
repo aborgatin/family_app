@@ -5,7 +5,7 @@ import { ItemsSection } from './ItemsSection';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listSettingsPath } from './listPaths';
 import type { GoalHome } from './useGoalLists';
-import { useListBack, useListOrigin } from './useListBack';
+import { useListBack } from './useListBack';
 import { useLists } from './useLists';
 import { usePinMenuItem } from './usePins';
 
@@ -30,7 +30,6 @@ export function ListPage({ homePath, useGoalHome }: ListPageProps) {
   const { load } = useLists();
   const list = useRouteList(load);
   const back = useListBack(list, homePath);
-  const origin = useListOrigin();
   const goalHome = useGoalHome(list?.goalId ?? undefined);
   const pinItem = usePinMenuItem(list?.id);
 
@@ -49,7 +48,7 @@ export function ListPage({ homePath, useGoalHome }: ListPageProps) {
           label={t('ui.more')}
           items={[
             ...(pinItem === undefined ? [] : [pinItem]),
-            { label: t('settings.title'), to: listSettingsPath(list.id), state: origin },
+            { label: t('settings.title'), to: listSettingsPath(list.id) },
           ]}
         />
       }

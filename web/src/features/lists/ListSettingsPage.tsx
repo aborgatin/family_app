@@ -30,7 +30,7 @@ import {
   VISIBILITY_CHOICES,
 } from './listTypes';
 import type { GoalHome } from './useGoalLists';
-import { useListBack, useListOrigin } from './useListBack';
+import { useListBack } from './useListBack';
 import { useLists } from './useLists';
 import { useMute } from './useMute';
 
@@ -59,7 +59,6 @@ export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProp
   const { load, save, remove } = useLists();
   const list = useRouteList(load);
   const goalHome = useGoalHome(list?.goalId ?? undefined);
-  const origin = useListOrigin();
 
   if (list === undefined) {
     return <ListMissing load={load} homePath={homePath} />;
@@ -70,10 +69,7 @@ export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProp
   // Until the pull after creating it, a List has no Owner yet: only its creator has it.
   const owned = list.ownerId === undefined || list.ownerId === session.member?.id;
   return (
-    <Page
-      title={t('lists.settings')}
-      back={{ to: listPath(list.id), title: list.name, state: origin }}
-    >
+    <Page title={t('lists.settings')} back={{ to: listPath(list.id), title: list.name }}>
       <Sections>
         <ListDetailsSection key={list.id} list={list} owned={owned} save={save} />
         {list.visibility === 'SHARED' && <MuteSection key={`mute-${list.id}`} list={list} />}
@@ -144,7 +140,8 @@ function ListDetailsSection({ list, owned, save }: ListDetailsSectionProps) {
 
 /**
  * «Иконка»: the List icon as it shows now, opening IconChoice, whose every pick is a List upsert
- * at once (offline too, through the Outbox), whoever owns the List.
+ * at once (offline too, through the Outbox), whoever owns the List, of only the field picked: a
+ * picture or colour never chosen stays `null`, the kind's.
  */
 function IconRow({ list, save }: Pick<ListDetailsSectionProps, 'list' | 'save'>) {
   const { t } = useTranslation();
@@ -165,8 +162,11 @@ function IconRow({ list, save }: Pick<ListDetailsSectionProps, 'list' | 'save'>)
         onOpenChange={setChoosing}
         pictures={pictures}
         value={icon}
-        onChange={(chosen) => {
-          void save(list.id, { icon: chosen.icon, iconColor: chosen.color });
+        onChange={(pick) => {
+          void save(
+            list.id,
+            pick.icon === undefined ? { iconColor: pick.color } : { icon: pick.icon },
+          );
         }}
       />
     </>
@@ -215,7 +215,6 @@ function CategoriesSection({
 }) {
   const { t } = useTranslation();
   const { id } = list;
-  const origin = useListOrigin();
   // The switch «Переносить купленное вниз» is on when the List does not keep bought in place:
   // `saved` and `save` both negate `keepBoughtInPlace`.
   const keepBoughtSwitch = useAutoSaveChoice<boolean>({
@@ -236,7 +235,7 @@ function CategoriesSection({
         { text: t('lists.keepBoughtInPlace.about') },
       ]}
     >
-      <ListRow title={t('lists.categories')} to={listCategoriesPath(id)} state={origin} />
+      <ListRow title={t('lists.categories')} to={listCategoriesPath(id)} />
       <SwitchRow label={t('lists.keepBoughtInPlace.switch')} {...keepBoughtSwitch.control} />
     </GroupedSection>
   );
