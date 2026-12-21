@@ -113,9 +113,9 @@ _Avoid_: Catalog, product database, dictionary, suggestions
 Moving all Done items of a Todo list's «Выполнено» to «Выполненные ранее» at once, for both Members, so «Выполнено» stays short. Nothing is deleted; an item ticked Done again later is back in «Выполнено». Only a Todo list has it, as only a Shopping list has Clear.
 _Avoid_: Archive, clear (for todo items), collapse, dismiss
 
-**Todo list** — «Список дел» (as a List kind: «Дела»):
+**Todo list** — «TODO-список» (as a List kind: «TODO»):
 A List of kind todo. Its Items are still «Задача».
-_Avoid_: Task list, checklist, tasks, «TODO», «TODO-список»
+_Avoid_: Task list, checklist, tasks, «Список дел»
 
 **Assignee** — «Ответственный»:
 The Member responsible for a todo item on a Shared list; never a Child. Optional; making the list Private removes it from every item.

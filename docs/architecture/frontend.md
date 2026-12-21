@@ -497,23 +497,23 @@ The synced hooks:
   tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with the back link to
   Home (`ListMissing`). **List icons** (#211): `listIcon(list)` (`lists/listIcon.ts`) gives the
   picture and colour a List row shows; for now always its List kind's (Покупки `cart` on `green`,
-  Дела `listChecks` on `blue`, Желания `gift` on `pink`). Kind texts (segment, Home's «Добавить …»
+  TODO `listChecks` on `blue`, Желания `gift` on `pink`). Kind texts (segment, Home's «Добавить …»
   row and «Новый …» sheet title, the Child page's subtitle, empty state, Items header, «Новый
   товар», «Товар «…»», the Done label and the Done toggle's name) are in `KIND_TEXTS`. **Home** has
   a `GroupedSection` per kind in `LIST_KINDS` order, headed by the kind's segment text («Покупки»,
-  «Дела», «Желания»): that kind's Lists, Shared first, then Private, each by name; each row has the
+  «TODO», «Желания»): that kind's Lists, Shared first, then Private, each by name; each row has the
   List's icon as `leading` (an `IconSquare` of `listIcon(list)`, #211), «Личный» as subtitle on a
   Private list (none on a Shared one), and its value is the List's count of open Items
   (`useOpenItemCounts()`, 0 included). Each section ends with «Добавить список покупок» / «Добавить
-  список дел» / «Добавить список желаний», which opens `NewListSheet` with that `kind`: titled
-  «Новый список покупок» / «Новый список дел» / «Новый список желаний», with no «Вид». A kind with
+  TODO-список» / «Добавить список желаний», which opens `NewListSheet` with that `kind`: titled
+  «Новый список покупок» / «Новый TODO-список» / «Новый список желаний», with no «Вид». A kind with
   no Lists still shows its section, with only that row; Home has no «Списков пока нет». **Child
   lists** (#90): a List row may carry `childId` (`null` or absent for an ordinary List).
   `ListsSection` takes an optional `childId`: without it, it is Home's kind sections and leaves out
   every List with a Child; with it, it is «Списки» on that Child's page (the routes pass it to
   `ChildPage` as `lists`): only that Child's lists by name, each row with the List's icon, the kind
   as subtitle and its open Items count (always Shared), «Списков пока нет» with none, and «Добавить
-  список» opening `NewListSheet` with `childId`: «Вид» is Дела / Желания only (`CHILD_LIST_KINDS`),
+  список» opening `NewListSheet` with `childId`: «Вид» is TODO / Желания only (`CHILD_LIST_KINDS`),
   there is no Visibility, and the create carries `visibility: 'SHARED'` and `childId` (offline too).
   A Child list opens the same `ListPage` and `ListSettingsPage`. Goal lists (#158, a List with
   `goalId`) are left out of Home and the Child page: they show only on their Goal page
