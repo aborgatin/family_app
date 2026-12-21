@@ -442,12 +442,8 @@ describe('A toast on the tab screens', () => {
    * nothing out, so whether its bottom padding keeps clear of the tab bar (`pb-tab-bar-*`) is the
    * one thing a test can see of its position.
    */
-  async function aboveTabBar(message?: RegExp) {
-    const alert =
-      message === undefined
-        ? await screen.findByRole('alert')
-        : (await screen.findByText(message)).closest('[role="alert"]');
-    const frame = alert?.parentElement ?? null;
+  async function aboveTabBar() {
+    const frame = (await screen.findByRole('alert')).parentElement;
     if (frame === null) throw new Error('no toast frame');
     return /\bpb-tab-bar-/.test(frame.className);
   }
@@ -485,6 +481,7 @@ describe('A toast on the tab screens', () => {
 
     await user.click(within(section).getByRole('button', { name: 'Ссылки, скоро' }));
 
-    expect(await aboveTabBar(/^Скоро/)).toBe(true);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Скоро/);
+    expect(await aboveTabBar()).toBe(true);
   });
 });
