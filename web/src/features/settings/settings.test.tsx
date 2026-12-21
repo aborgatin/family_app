@@ -53,9 +53,7 @@ describe('Settings', () => {
     const app = renderApp('/settings');
     await user.click(await screen.findByRole('link', { name: 'Семья' }));
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
   });
 });

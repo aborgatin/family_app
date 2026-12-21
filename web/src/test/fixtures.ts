@@ -30,6 +30,11 @@ export function listRow(
   };
 }
 
+/** The `n`th Pin row of a test as the pull sends it (only the Member's own ever arrive): `listId` pinned. */
+export function pinRow(n: number, listId: string) {
+  return { id: fixtureId('919e0000', n), listId };
+}
+
 /** The `n`th Category row of a test as the pull sends it, in the List `listId` at `position`. */
 export function categoryRow(n: number, listId: string, name: string, position: number) {
   return { id: fixtureId('ca7e0000', n), listId, name, position };

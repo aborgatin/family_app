@@ -36,6 +36,7 @@ export const SYNCED_TABLES = [
   'monthly_review',
   'idea',
   'idea_comment',
+  'pin',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -157,6 +158,10 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { idea: 'id' },
   // An Idea's Discussion (#192): its comments, dependent on their Idea.
   { idea_comment: 'id, ideaId' },
+  // The Member's own Pins (spec #13, #214), indexed by their List but not a dependent table of it:
+  // a List the other Member makes Private leaves as a tombstone while its Pin stays, to show again
+  // once it is Shared again (the server deletes the Pins of a deleted List itself).
+  { pin: 'id, listId' },
 ];
 
 interface Meta {

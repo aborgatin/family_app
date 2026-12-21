@@ -10,6 +10,8 @@ export type NavMenuItem =
       label: string;
       /** The in-app path it opens. */
       to: string;
+      /** Goes into the history entry it opens (as a `Link`'s `state`). */
+      state?: unknown;
     }
   | {
       /** Already translated. */
@@ -52,7 +54,7 @@ export function NavMenu({ label, items }: NavMenuProps) {
             <DropdownMenu.Item
               key={item.label}
               onSelect={() => {
-                if ('to' in item) void navigate(item.to);
+                if ('to' in item) void navigate(item.to, { state: item.state });
                 else item.onSelect();
               }}
               className={

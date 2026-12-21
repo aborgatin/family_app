@@ -6,17 +6,16 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
 describe('Home', () => {
-  it('shows the large title «Семья» and the Lists', async () => {
+  it('shows the large title «Семья» and the pinned Lists', async () => {
     server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
 
     renderApp('/');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Семья' })).toBeInTheDocument();
-    // A section per List kind, in this order.
-    await screen.findByRole('button', { name: 'Добавить список покупок' });
+    await screen.findByRole('region', { name: 'Закреплённые' });
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((header) => header.textContent),
-    ).toEqual(['Покупки', 'TODO', 'Желания']);
+    ).toEqual(['Закреплённые']);
   });
 
   it('opens Settings with the gear button in the nav bar', async () => {

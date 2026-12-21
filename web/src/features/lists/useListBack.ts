@@ -6,20 +6,6 @@ import { LISTS_PATH } from './listPaths';
 import type { List } from './listTypes';
 
 /**
- * Where a List lives: the Child page for a Child list (titled with the Child's name), Home for
- * every other List (and while the List isn't there).
- */
-function useListHome(list: List | undefined, homePath: string): PageBack {
-  const { t } = useTranslation();
-  const childId = list?.childId ?? undefined;
-  const { child } = useChild(childId);
-  if (childId === undefined) {
-    return { to: homePath, title: t('app.name') };
-  }
-  return { to: childPath(childId), title: child?.name ?? t('children.title') };
-}
-
-/**
  * The history state of a link to a List screen opened from Home (`ListRow`'s `state`): its
  * screen then goes back to Home.
  */
@@ -37,16 +23,21 @@ export function useListOrigin(): typeof OPENED_FROM_HOME | undefined {
 }
 
 /**
- * Where the List screen goes back to, and where the app goes once the List is deleted: a Child
- * list's Child page; Home for a List opened from Home (`useListOrigin`); «Списки» for one opened
- * there or directly (a push message, a typed URL).
+ * Where the List screen goes back to, and where the app goes once the List is deleted: Home
+ * («Семья») for a List opened from Home (`useListOrigin`; «Закреплённые»), a Child list included;
+ * otherwise a Child list's Child page (titled with the Child's name); «Списки» for any other List
+ * opened there or directly (a push message, a typed URL).
  */
 export function useListBack(list: List | undefined, homePath: string): PageBack {
   const { t } = useTranslation();
   const origin = useListOrigin();
-  const home = useListHome(list, homePath);
-  if ((list?.childId ?? undefined) !== undefined || origin !== undefined) {
-    return home;
+  const childId = list?.childId ?? undefined;
+  const { child } = useChild(childId);
+  if (origin !== undefined) {
+    return { to: homePath, title: t('app.name') };
+  }
+  if (childId !== undefined) {
+    return { to: childPath(childId), title: child?.name ?? t('children.title') };
   }
   return { to: LISTS_PATH, title: t('lists.title') };
 }

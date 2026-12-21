@@ -71,13 +71,6 @@ async function listIcons() {
 }
 
 /** The Child page of Маша is open, after the first sync. */
-/** The text of each row of Home's «TODO» section, top to bottom. */
-async function homeTodoRows() {
-  return within(await screen.findByRole('region', { name: 'TODO' }))
-    .queryAllByRole('link')
-    .map((row) => row.textContent);
-}
-
 async function mashasPage() {
   const app = renderApp(`/children/${masha.id}`);
   await screen.findByRole('heading', { level: 1, name: 'Маша' });
@@ -131,18 +124,6 @@ describe('«Списки» on the Child page', () => {
 
     await waitFor(async () => {
       expect(await listIcons()).toEqual(['gift/pink', 'listChecks/blue']);
-    });
-  });
-});
-
-describe('The Lists on Home', () => {
-  it('leaves out the Lists of a Child', async () => {
-    syncServer.seed('list', [school, wishes, chores]);
-
-    renderApp('/');
-
-    await waitFor(async () => {
-      expect(await homeTodoRows()).toEqual(['Дела по дому0']);
     });
   });
 });
@@ -353,11 +334,11 @@ describe('The store upgrade that adds Child lists', () => {
       });
     });
 
-    renderApp('/');
+    renderApp(`/lists/${id}`);
 
-    await waitFor(async () => {
-      expect(await homeTodoRows()).toEqual(['Дела по дому0']);
-    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Дела по дому' }),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(syncServer.row('list', id)).toEqual({ id, name, kind, visibility });
     });

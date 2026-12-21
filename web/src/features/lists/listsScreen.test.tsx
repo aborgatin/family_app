@@ -10,12 +10,13 @@ import {
   listRow,
   masha,
   membersHandler,
+  pinRow,
   sessionHandler,
 } from '@/test/fixtures';
 import ru from '@/shared/i18n/locales/ru.json';
 import { goalListRow, goalRow } from '@/test/goals';
 import { listIconOf } from '@/test/listIcon';
-import { backLink } from '@/test/navBar';
+import { backLink, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -232,6 +233,7 @@ describe('Back from a List', () => {
   beforeEach(() => {
     syncServer.seed('child', [masha]);
     syncServer.seed('list', [groceries, mashas]);
+    syncServer.seed('pin', [pinRow(1, groceries.id)]);
   });
 
   it('goes to «Списки» from a List opened there', async () => {
@@ -248,8 +250,8 @@ describe('Back from a List', () => {
   it('goes to Home from a List opened there', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
-    const shopping = await screen.findByRole('region', { name: 'Покупки' });
-    await user.click(await within(shopping).findByRole('link', { name: /Супермаркет/ }));
+    const pinned = await screen.findByRole('region', { name: 'Закреплённые' });
+    await user.click(await within(pinned).findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
     expect(backLink()).toHaveAccessibleName('Семья');
@@ -295,6 +297,7 @@ describe('Back from a List opened from Home, after an inner screen', () => {
 
   beforeEach(() => {
     syncServer.seed('list', [groceries, chores]);
+    syncServer.seed('pin', [pinRow(1, groceries.id), pinRow(2, chores.id)]);
     syncServer.seed('item', [
       itemRow(1, groceries.id, 'Молоко'),
       itemRow(2, chores.id, 'Полить цветы', { done: true }),
@@ -311,22 +314,18 @@ describe('Back from a List opened from Home, after an inner screen', () => {
     }
   }
 
-  it.each<[string, string, string, (user: User) => Promise<void>]>([
+  it.each<[string, string, (user: User) => Promise<void>]>([
     [
       'its settings and their «Категории»',
-      'Покупки',
       'Супермаркет',
       async (user) => {
-        await user.click(
-          within(screen.getByRole('banner')).getByRole('link', { name: 'Настройки списка' }),
-        );
+        await pickFromMoreMenu(user, 'Настройки');
         await user.click(await screen.findByRole('link', { name: 'Категории' }));
         await screen.findByRole('heading', { level: 1, name: 'Категории' });
       },
     ],
     [
       'an Item',
-      'Покупки',
       'Супермаркет',
       async (user) => {
         await user.click(await screen.findByRole('textbox', { name: 'Товар «Молоко»' }));
@@ -338,7 +337,6 @@ describe('Back from a List opened from Home, after an inner screen', () => {
     ],
     [
       '«Выполненные ранее» and an Item there',
-      TODO,
       'Дом',
       async (user) => {
         await user.click(await screen.findByRole('link', { name: 'Выполненные ранее' }));
@@ -349,10 +347,10 @@ describe('Back from a List opened from Home, after an inner screen', () => {
         });
       },
     ],
-  ])('still goes to Home after %s', async (_, kind, name, visit) => {
+  ])('still goes to Home after %s', async (_, name, visit) => {
     const user = userEvent.setup();
     const app = renderApp('/');
-    const section = await screen.findByRole('region', { name: kind });
+    const section = await screen.findByRole('region', { name: 'Закреплённые' });
     await user.click(await within(section).findByRole('link', { name: new RegExp(name) }));
     await screen.findByRole('heading', { level: 1, name });
 
@@ -370,12 +368,11 @@ describe('Deleting a List', () => {
 
   beforeEach(() => {
     syncServer.seed('list', [groceries]);
+    syncServer.seed('pin', [pinRow(1, groceries.id)]);
   });
 
   async function deleteFromSettings(user: User) {
-    await user.click(
-      within(screen.getByRole('banner')).getByRole('link', { name: 'Настройки списка' }),
-    );
+    await pickFromMoreMenu(user, 'Настройки');
     await user.click(await screen.findByRole('button', { name: 'Удалить список' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
   }
@@ -383,8 +380,8 @@ describe('Deleting a List', () => {
   it('goes to Home for a List opened from Home', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
-    const shopping = await screen.findByRole('region', { name: 'Покупки' });
-    await user.click(await within(shopping).findByRole('link', { name: /Супермаркет/ }));
+    const pinned = await screen.findByRole('region', { name: 'Закреплённые' });
+    await user.click(await within(pinned).findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
     await deleteFromSettings(user);

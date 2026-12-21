@@ -58,19 +58,14 @@ describe('«Дети» on Home', () => {
     expect(items.map((item) => item.textContent)).toEqual(['Маша7 лет', 'Соня1 год', 'Петя']);
   });
 
-  it('is above the Lists', async () => {
+  it('is above the pinned Lists', async () => {
     syncServer.seed('child', [masha]);
 
     renderApp('/');
     await cards(1);
 
     const headers = screen.getAllByRole('heading', { level: 2 });
-    expect(headers.map((header) => header.textContent)).toEqual([
-      'Дети',
-      'Покупки',
-      'TODO',
-      'Желания',
-    ]);
+    expect(headers.map((header) => header.textContent)).toEqual(['Дети', 'Закреплённые']);
   });
 
   it('shows the Child’s Аватар in the Child color, or the initial without one', async () => {
@@ -88,9 +83,7 @@ describe('«Дети» on Home', () => {
   it('is not shown while there are no Children', async () => {
     renderApp('/');
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Дети' })).not.toBeInTheDocument();
     expect(screen.queryByText('Дети')).not.toBeInTheDocument();
   });

@@ -7,6 +7,7 @@ import {
   boris,
   invitesHandler,
   listRow,
+  pinRow,
   membersHandler,
   sessionHandler,
 } from '@/test/fixtures';
@@ -130,10 +131,11 @@ describe('Settings «Цели и сферы»', () => {
 describe('Home «Цели и сферы»', () => {
   it('is not there while the switch was never turned on', async () => {
     syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
+    syncServer.seed('pin', [pinRow(1, listRow(1, 'Дом', 'TODO').id)]);
 
     renderApp('/');
 
-    // The first pull has come: its List is on Home.
+    // The first pull has come: its pinned List is on Home.
     await screen.findByRole('link', { name: /Дом/ });
     expect(screen.queryByRole('link', { name: TITLE })).not.toBeInTheDocument();
   });
@@ -141,6 +143,7 @@ describe('Home «Цели и сферы»', () => {
   it('is not there while the switch is off', async () => {
     syncServer.seed('goals_profile', [goalsProfileRow(false)]);
     syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
+    syncServer.seed('pin', [pinRow(1, listRow(1, 'Дом', 'TODO').id)]);
 
     renderApp('/');
 

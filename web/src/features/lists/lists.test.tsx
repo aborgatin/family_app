@@ -1,82 +1,74 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, boris, itemRow, listRow, sessionHandler } from '@/test/fixtures';
+import ru from '@/shared/i18n/locales/ru.json';
+import { anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
 import { listIconOf } from '@/test/listIcon';
+import { pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
 
 // Lists live in the local store and reach the server through the Outbox (spec #3, tickets #55, #56):
-// Home lists them by kind, «Новый …» creates one (offline too), a List opens its own screen, and its
-// «Настройки списка» screen (#63) renames it, changes its Visibility and deletes it (both Owner
-// only, #64).
+// «Списки» lists them by kind, «Новый …» creates one (offline too), a List opens its own screen, and
+// its «Настройки списка» screen (#63), opened from its «⋯» (#214), renames it, changes its
+// Visibility and deletes it (both Owner only, #64).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
-/** Home's sections, one per List kind, top to bottom. */
-const SECTIONS = ['Покупки', 'TODO', 'Желания'];
-
-/** One kind's section on Home, «Покупки» unless said. */
-async function homeSection(header = 'Покупки') {
-  return screen.findByRole('region', { name: header });
-}
+type User = ReturnType<typeof userEvent.setup>;
 
 /**
- * Each List row on Home, top to bottom, as «section · icon · text»: the icon square's picture and
- * colour, the text the name, «Личный» under a Private list's name, then the count of open Items.
+ * Each List row of «Списки» under the chosen kind, top to bottom, as «icon · text»: the icon
+ * square's picture and colour, the text the name then the count of open Items.
  */
 async function listRows() {
-  await screen.findByRole('button', { name: 'Добавить список покупок' });
-  return SECTIONS.flatMap((header) =>
-    within(screen.getByRole('region', { name: header }))
-      .queryAllByRole('link')
-      .map((row) => `${header} · ${listIconOf(row)} · ${row.textContent}`),
-  );
+  await screen.findByRole('radiogroup', { name: 'Вид' });
+  return within(screen.getByRole('main'))
+    .queryAllByRole('link')
+    .map((row) => `${listIconOf(row)} · ${row.textContent}`);
 }
 
-/** Opens «Супермаркет» from Home, then its «Настройки списка». */
-async function openSettingsFromHome(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(
-    await within(await homeSection('Покупки')).findByRole('link', { name: /Супермаркет/ }),
-  );
-  await user.click(await screen.findByRole('link', { name: 'Настройки списка' }));
+/** Each row of «Закреплённые» on Home, top to bottom, as «icon · text». */
+async function pinnedRows() {
+  return within(await screen.findByRole('region', { name: 'Закреплённые' }))
+    .queryAllByRole('link')
+    .map((row) => `${listIconOf(row)} · ${row.textContent}`);
 }
+
+/** Picks «Настройки» from the List screen's «⋯». */
+async function openSettingsFromMenu(user: User) {
+  await pickFromMoreMenu(user, 'Настройки');
+}
+
+/** Opens «Супермаркет» from «Закреплённые» on Home, then its «Настройки списка». */
+async function openSettingsFromHome(user: User) {
+  await user.click(
+    await within(await screen.findByRole('region', { name: 'Закреплённые' })).findByRole('link', {
+      name: /Супермаркет/,
+    }),
+  );
+  await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+  await openSettingsFromMenu(user);
+}
+
+/** Chooses the kind on «Списки» and opens its «Новый …» sheet from the nav bar's «+». */
+async function openSheet(user: User, kind = ru.lists.kind.shopping, title = NEW.shopping) {
+  await user.click(await screen.findByRole('radio', { name: kind }));
+  await user.click(within(screen.getByRole('banner')).getByRole('button', { name: title }));
+  return screen.getByRole('dialog', { name: title });
+}
+
+const NEW = ru.lists.newKind;
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
 });
 
-describe('«Списки» on Home', () => {
-  it('groups the Lists by kind, Shared before Private, each by name, ties by id, each with its kind’s icon', async () => {
-    syncServer.seed('list', [
-      listRow(4, 'Ёлка', 'TODO'),
-      listRow(2, 'Аптека', 'SHOPPING'),
-      listRow(3, 'Подарки', 'WISH'),
-      listRow(6, 'Дела', 'TODO', { visibility: 'PRIVATE' }),
-      listRow(5, 'Дела', 'SHOPPING'),
-      listRow(7, 'Елена', 'WISH'),
-      listRow(8, 'Аврал', 'TODO', { visibility: 'PRIVATE' }),
-    ]);
-
-    renderApp('/');
-
-    await waitFor(async () => {
-      expect(await listRows()).toEqual([
-        'Покупки · cart/green · Аптека0',
-        'Покупки · cart/green · Дела0',
-        'TODO · listChecks/blue · Ёлка0',
-        'TODO · listChecks/blue · АвралЛичный0',
-        'TODO · listChecks/blue · ДелаЛичный0',
-        'Желания · gift/pink · Елена0',
-        'Желания · gift/pink · Подарки0',
-      ]);
-    });
-  });
-
+describe('«Списки»', () => {
   it('shows each List’s count of open Items, following the Items as they change', async () => {
     const pharmacy = listRow(2, 'Аптека', 'SHOPPING');
     syncServer.seed('list', [groceries, pharmacy]);
@@ -87,13 +79,10 @@ describe('«Списки» on Home', () => {
       itemRow(4, pharmacy.id, 'Аспирин'),
     ]);
 
-    renderApp('/');
+    renderApp('/lists');
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual([
-        'Покупки · cart/green · Аптека1',
-        'Покупки · cart/green · Супермаркет2',
-      ]);
+      expect(await listRows()).toEqual(['cart/green · Аптека1', 'cart/green · Супермаркет2']);
     });
 
     // Boris ticks Хлеб off and adds Йод to the pharmacy List.
@@ -102,55 +91,26 @@ describe('«Списки» on Home', () => {
     window.dispatchEvent(new Event('online'));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual([
-        'Покупки · cart/green · Аптека2',
-        'Покупки · cart/green · Супермаркет1',
-      ]);
+      expect(await listRows()).toEqual(['cart/green · Аптека2', 'cart/green · Супермаркет1']);
     });
   });
 
-  it('shows every kind’s section with no Lists yet, each offering to add one of its kind', async () => {
-    renderApp('/');
-
-    for (const [header, add] of [
-      ['Покупки', 'Добавить список покупок'],
-      ['TODO', 'Добавить TODO-список'],
-      ['Желания', 'Добавить список желаний'],
-    ]) {
-      const section = await homeSection(header);
-      expect(await within(section).findByRole('button', { name: add })).toBeInTheDocument();
-      expect(within(section).queryAllByRole('link')).toEqual([]);
-    }
-    expect(screen.queryByText('Списков пока нет')).not.toBeInTheDocument();
-    expect(screen.queryByText('Здесь пока пусто')).not.toBeInTheDocument();
-  });
-
   it('shows a List the other Member shared once the pull brings it', async () => {
-    renderApp('/');
+    renderApp('/lists');
     await listRows();
 
     syncServer.seed('list', [{ ...groceries, ownerId: boris.id }]);
     window.dispatchEvent(new Event('online'));
 
-    expect(await within(await homeSection()).findByText('Супермаркет')).toBeInTheDocument();
+    expect(await within(screen.getByRole('main')).findByText('Супермаркет')).toBeInTheDocument();
   });
 });
 
 describe('The «Новый …» sheet', () => {
-  /** Opens the sheet from a kind's «Добавить …» row on Home, «Покупки» unless said. */
-  async function openSheet(
-    user: ReturnType<typeof userEvent.setup>,
-    [header, add, title] = ['Покупки', 'Добавить список покупок', 'Новый список покупок'],
-  ) {
-    const section = await homeSection(header);
-    await user.click(await within(section).findByRole('button', { name: add }));
-    return screen.getByRole('dialog', { name: title });
-  }
-
-  it('creates a Shared List of its section’s kind by default, under an id made on the client', async () => {
+  it('creates a Shared List of the chosen kind by default, under an id made on the client', async () => {
     const user = userEvent.setup();
 
-    renderApp('/');
+    renderApp('/lists');
     const sheet = await openSheet(user);
     expect(within(sheet).queryByRole('radiogroup', { name: 'Вид' })).not.toBeInTheDocument();
     // The Visibility row shows no label, but screen readers still hear its name.
@@ -160,7 +120,7 @@ describe('The «Новый …» sheet', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Покупки · cart/green · Аптека0']);
+      expect(await listRows()).toEqual(['cart/green · Аптека0']);
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => {
@@ -176,16 +136,16 @@ describe('The «Новый …» sheet', () => {
   it('creates a List offline at once, and sends it under the same id when the server is back', async () => {
     const user = userEvent.setup();
 
-    renderApp('/');
+    renderApp('/lists');
     await listRows();
     syncServer.goOffline();
-    const sheet = await openSheet(user, ['TODO', 'Добавить TODO-список', 'Новый TODO-список']);
+    const sheet = await openSheet(user, ru.lists.kind.todo, NEW.todo);
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('radio', { name: 'Личный' }));
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['TODO · listChecks/blue · РемонтЛичный0']);
+      expect(await listRows()).toEqual(['listChecks/blue · Ремонт0']);
     });
     expect(syncServer.pushes).toEqual([]);
 
@@ -206,12 +166,8 @@ describe('The «Новый …» sheet', () => {
   it('asks no Visibility for a Wish list: it is always Shared', async () => {
     const user = userEvent.setup();
 
-    renderApp('/');
-    const sheet = await openSheet(user, [
-      'Желания',
-      'Добавить список желаний',
-      'Новый список желаний',
-    ]);
+    renderApp('/lists');
+    const sheet = await openSheet(user, ru.lists.kind.wish, NEW.wish);
     expect(within(sheet).queryByRole('radio', { name: 'Личный' })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole('radio', { name: 'Общий' })).not.toBeInTheDocument();
     await user.type(
@@ -229,32 +185,31 @@ describe('The «Новый …» sheet', () => {
   it('asks for a name without saving anything', async () => {
     const user = userEvent.setup();
 
-    renderApp('/');
+    renderApp('/lists');
     const sheet = await openSheet(user);
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     expect(within(sheet).getByRole('textbox', { name: 'Название' })).toHaveAccessibleDescription(
       'Заполните это поле',
     );
-    expect(screen.getByRole('dialog', { name: 'Новый список покупок' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: NEW.shopping })).toBeInTheDocument();
     expect(syncServer.operations('list')).toEqual([]);
   });
 
-  it('takes a rejected new List off Home and says why it wasn’t saved', async () => {
+  it('takes a rejected new List off «Списки» and says why it wasn’t saved', async () => {
     syncServer.rejectWhen(() => ({ code: 'list.wish_shared_only' }));
     const user = userEvent.setup();
 
-    renderApp('/');
+    renderApp('/lists');
     const sheet = await openSheet(user);
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Аптека');
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
-    const section = await homeSection();
     expect(
       await screen.findByText('Не удалось сохранить: список желаний всегда общий'),
     ).toBeInTheDocument();
     await waitFor(() => {
-      expect(within(section).queryByText('Аптека')).not.toBeInTheDocument();
+      expect(within(screen.getByRole('main')).queryByText('Аптека')).not.toBeInTheDocument();
     });
   });
 });
@@ -264,9 +219,10 @@ describe('The List screen', () => {
     ['SHOPPING', 'Товаров пока нет'],
     ['TODO', 'Задач пока нет'],
     ['WISH', 'Желаний пока нет'],
-  ] as const)('opens from Home: a %s List, still empty, says «%s»', async (kind, empty) => {
+  ] as const)('opens from Home: a pinned %s List, still empty, says «%s»', async (kind, empty) => {
     const opened = listRow(9, 'Мой список', kind);
     syncServer.seed('list', [opened]);
+    syncServer.seed('pin', [pinRow(1, opened.id)]);
     const user = userEvent.setup();
 
     const app = renderApp('/');
@@ -293,7 +249,7 @@ describe('The List screen', () => {
 describe('The «Настройки списка» screen', () => {
   const settingsPath = `/lists/${groceries.id}/settings`;
 
-  it('opens from the settings icon on the List screen, which shows only the Items, and goes back to the List', async () => {
+  it('opens from «Настройки» in the List screen’s «⋯», which shows only the Items, and goes back to the List', async () => {
     syncServer.seed('list', [groceries]);
     const user = userEvent.setup();
 
@@ -304,7 +260,7 @@ describe('The «Настройки списка» screen', () => {
     expect(screen.queryByRole('textbox', { name: 'Название' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Удалить список' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'Настройки списка' }));
+    await openSettingsFromMenu(user);
 
     expect(app.location()).toBe(settingsPath);
     expect(
@@ -383,21 +339,15 @@ describe('The «Настройки списка» screen', () => {
   it('counts a List created here as the Member’s own before the pull brings its Owner', async () => {
     const user = userEvent.setup();
 
-    renderApp('/');
+    renderApp('/lists');
     await listRows();
     syncServer.goOffline();
-    await user.click(
-      await within(await homeSection('TODO')).findByRole('button', {
-        name: 'Добавить TODO-список',
-      }),
-    );
-    const sheet = screen.getByRole('dialog', { name: 'Новый TODO-список' });
+    const sheet = await openSheet(user, ru.lists.kind.todo, NEW.todo);
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
-    await user.click(
-      await within(await homeSection('TODO')).findByRole('link', { name: /Ремонт/ }),
-    );
-    await user.click(await screen.findByRole('link', { name: 'Настройки списка' }));
+    await user.click(await within(screen.getByRole('main')).findByRole('link', { name: /Ремонт/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Ремонт' });
+    await openSettingsFromMenu(user);
 
     expect(await screen.findByRole('button', { name: 'Удалить список' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Видимость' })).toBeInTheDocument();
@@ -405,6 +355,7 @@ describe('The «Настройки списка» screen', () => {
 
   it('says only the Owner may do it when the server rejects deleting the List', async () => {
     syncServer.seed('list', [groceries]);
+    syncServer.seed('pin', [pinRow(1, groceries.id)]);
     syncServer.rejectWhen((op) => op.op === 'delete' && { code: 'list.owner_only' });
     const user = userEvent.setup();
 
@@ -417,12 +368,14 @@ describe('The «Настройки списка» screen', () => {
       await screen.findByText('Не удалось сохранить: это может сделать только владелец списка'),
     ).toBeInTheDocument();
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Покупки · cart/green · Супермаркет0']);
+      expect(await pinnedRows()).toEqual(['cart/green · Супермаркет0']);
     });
   });
 
   it('deletes the List after the action sheet and goes back to Home, where it was opened', async () => {
-    syncServer.seed('list', [groceries, listRow(2, 'Аптека', 'SHOPPING')]);
+    const pharmacy = listRow(2, 'Аптека', 'SHOPPING');
+    syncServer.seed('list', [groceries, pharmacy]);
+    syncServer.seed('pin', [pinRow(1, groceries.id), pinRow(2, pharmacy.id)]);
     const user = userEvent.setup();
 
     const app = renderApp('/');
@@ -438,7 +391,7 @@ describe('The «Настройки списка» screen', () => {
       expect(app.location()).toBe('/');
     });
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Покупки · cart/green · Аптека0']);
+      expect(await pinnedRows()).toEqual(['cart/green · Аптека0']);
     });
     await waitFor(() => {
       expect(syncServer.operations('list')).toEqual([
@@ -448,10 +401,9 @@ describe('The «Настройки списка» screen', () => {
   });
 
   it('doesn’t bring back a List deleted on the server with a change made during a full pull', async () => {
-    syncServer.seed('list', [
-      { ...groceries, ownerId: boris.id },
-      listRow(2, 'Аптека', 'SHOPPING'),
-    ]);
+    const pharmacy = listRow(2, 'Аптека', 'SHOPPING');
+    syncServer.seed('list', [{ ...groceries, ownerId: boris.id }, pharmacy]);
+    syncServer.seed('pin', [pinRow(1, pharmacy.id)]);
     const user = userEvent.setup();
 
     const app = renderApp(`/lists/${groceries.id}`);
@@ -467,7 +419,7 @@ describe('The «Настройки списка» screen', () => {
       expect(syncServer.pulls.slice(pullsBefore)).toContain(0);
     });
     // Renamed while that pull is under way: the rename is still in the Outbox when it lands.
-    await user.click(screen.getByRole('link', { name: 'Настройки списка' }));
+    await openSettingsFromMenu(user);
     const name = await screen.findByRole('textbox', { name: 'Название' });
     await user.clear(name);
     await user.type(name, 'Ашан{Enter}');
@@ -482,7 +434,7 @@ describe('The «Настройки списка» screen', () => {
     await user.click(screen.getByRole('link', { name: 'Семья' }));
     expect(app.location()).toBe('/');
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Покупки · cart/green · Аптека0']);
+      expect(await pinnedRows()).toEqual(['cart/green · Аптека0']);
     });
   });
 

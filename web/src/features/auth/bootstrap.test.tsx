@@ -87,9 +87,7 @@ describe('First Member registration', () => {
     await fillForm(user);
     await user.type(screen.getByLabelText('Имя'), '{Enter}');
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
   });
 
   it('requires the «Пол» choice before sending', async () => {
@@ -126,9 +124,7 @@ describe('First Member registration', () => {
     await fillForm(user);
     await submit(user);
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(received).toEqual({
       body: {
         email: 'Anna@Example.com',
@@ -242,9 +238,7 @@ describe('Route guard', () => {
 
     renderApp('/setup');
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Регистрация первого взрослого' })).toBeNull();
   });
 
@@ -270,7 +264,7 @@ describe('Route guard', () => {
     await user.click(screen.getByRole('button', { name: 'Повторить' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Добавить список покупок' })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     });
   });
 });

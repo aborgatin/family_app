@@ -7,6 +7,7 @@ import {
   invitesHandler,
   itemRow,
   listRow,
+  pinRow,
   membersHandler,
   sessionHandler,
 } from '@/test/fixtures';
@@ -182,9 +183,11 @@ describe('«Задачи» on the Goal page', () => {
 });
 
 describe('Goal lists elsewhere', () => {
-  it('are not on Home, which still shows the other Lists', async () => {
+  it('are not on Home unless pinned, which still shows the pinned Lists', async () => {
     syncServer.seed('goal', [marathon]);
-    syncServer.seed('list', [steps, listRow(2, 'Дела', 'TODO', { visibility: 'PRIVATE' })]);
+    const chores = listRow(2, 'Дела', 'TODO', { visibility: 'PRIVATE' });
+    syncServer.seed('list', [steps, chores]);
+    syncServer.seed('pin', [pinRow(1, chores.id)]);
 
     renderApp('/');
 
@@ -252,6 +255,7 @@ describe('The Home row «Цели и сферы»', () => {
     syncServer.seed('goal', [marathon, paused]);
     const chores = listRow(2, 'Дела', 'TODO');
     syncServer.seed('list', [steps, pausedSteps, chores]);
+    syncServer.seed('pin', [pinRow(1, chores.id)]);
     syncServer.seed('item', [
       itemRow(1, steps.id, 'Без срока', { creatorId: anna.id }),
       itemRow(2, pausedSteps.id, 'Купить обои', { creatorId: anna.id, dueDate: '2026-06-02' }),
@@ -260,7 +264,7 @@ describe('The Home row «Цели и сферы»', () => {
 
     renderApp('/');
 
-    // The first pull has come: its List is on Home.
+    // The first pull has come: its pinned List is on Home.
     await screen.findByRole('link', { name: /Дела/ });
     expect((await homeRow()).textContent).toBe('Цели и сферы');
   });
@@ -423,10 +427,12 @@ describe('Deleting a Goal', () => {
     // Deleted on another device before this one ever synced: a first sync drops tombstones, so
     // only the server deleting the Goal list and its Items with the Goal keeps them off here.
     syncServer.change('goal', marathon.id, 'deleted');
-    syncServer.seed('list', [listRow(2, 'Дела', 'TODO', { visibility: 'PRIVATE' })]);
+    const chores = listRow(2, 'Дела', 'TODO', { visibility: 'PRIVATE' });
+    syncServer.seed('list', [chores]);
+    syncServer.seed('pin', [pinRow(1, chores.id)]);
 
     const app = renderApp('/');
-    // The first sync is in once Home shows the List it brought.
+    // The first sync is in once Home shows the pinned List it brought.
     expect(await screen.findByRole('link', { name: /Дела/ })).toBeInTheDocument();
     await app.router.navigate(`/lists/${steps.id}/items/${race.id}`);
 

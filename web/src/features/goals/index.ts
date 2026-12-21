@@ -15,3 +15,4 @@ export { LifeAreasPage } from './LifeAreasPage';
 export { MonthlyReviewPage } from './MonthlyReviewPage';
 export { ReviewsArchivePage } from './ReviewsArchivePage';
 export { useGoalHome } from './useGoalHome';
+export { useGoalsSwitch } from './useGoalsSwitch';
