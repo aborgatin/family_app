@@ -25,6 +25,9 @@ scripts/screenshot.sh --out <dir> --date 2027-11-05  # as if today were 5 Novemb
 Output is `<route>--<variant>.png`, and the same shot at half its width and height in
 `previews/<route>--<variant>.png`. `results.json` has each shot's final URL, its `preview`, step
 errors and console errors (and the `date` of a dated shot); the exit code is 1 if any step failed.
+After the steps each shot is checked for two layout faults (`layout.mjs`), reported as step
+errors: a page wider than the screen, and fixed elements (tab bar, toast, offline banner) covering
+each other. While a dialog is open the second check is off: a sheet covers on purpose.
 An agent views the preview with the Read tool (a quarter of the pixels, so far fewer tokens; a
 phone shot is at the screen's own 390 px) and opens the full PNG only for a detail. Several runs
 from different checkouts can run at once: every service gets a free port and its own container.
