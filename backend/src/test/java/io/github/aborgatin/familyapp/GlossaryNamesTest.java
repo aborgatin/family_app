@@ -44,7 +44,7 @@ class GlossaryNamesTest {
       Map.of(
           "io.github.aborgatin.familyapp.family.PasswordResetCompleted",
           "the event of a Password reset that went through, not an Item's state",
-          "io.github.aborgatin.familyapp.goals.Goal$ProgressKind.BY_TASKS",
+          "io.github.aborgatin.familyapp.goals.ProgressKind.BY_TASKS",
           "a stored and synced value (goal.progress_kind, V28__goal.sql): renaming it is a migration",
           "io.github.aborgatin.familyapp.medical.IllnessEvent$Kind.NOTE",
           "the stored kind of a Note event (GLOSSARY), as the web's NoteEvent",

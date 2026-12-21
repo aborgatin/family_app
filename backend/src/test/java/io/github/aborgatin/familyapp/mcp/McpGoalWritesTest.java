@@ -359,11 +359,13 @@ class McpGoalWritesTest {
   }
 
   @Test
-  void noToolCreatesOrChangesGoalsHabitsOrLifeAreas() throws Exception {
+  void noToolChangesLifeAreasOrDeletesGoalsOrHabits() throws Exception {
+    // #203 reversed spec #167's Q4 for Goals and Habits; Life areas stay app-only.
     assertThat(clients.assistantOf(anna).listTools().tools())
         .extracting(tool -> tool.name())
         .contains("check_in", "rate_month", "set_goal_value", "save_review_answers")
-        .noneMatch(name -> name.matches(".*(create|update|delete)_(goal|habit|life_area).*"));
+        .noneMatch(name -> name.matches(".*(create|update|delete)_life_area.*"))
+        .noneMatch(name -> name.matches(".*delete_(goal|habit).*"));
   }
 
   @Test

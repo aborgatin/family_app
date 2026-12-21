@@ -97,7 +97,7 @@ class GoalRuleCasesTest {
                         period.path("to").isNull() ? null : period.path("to").asText())));
     Streak.Rule rule =
         new Streak.Rule(
-            Habit.Period.valueOf(habit.path("period").asText()),
+            HabitPeriod.valueOf(habit.path("period").asText()),
             habit.path("timesPerPeriod").asInt(),
             RuleCases.day(habit.path("createdOn")),
             stopped);
@@ -115,7 +115,7 @@ class GoalRuleCasesTest {
   void thisPeriod(String name, JsonNode c) {
     assertThat(
             Streak.thisPeriod(
-                Habit.Period.valueOf(c.path("period").asText()),
+                HabitPeriod.valueOf(c.path("period").asText()),
                 RuleCases.days(c.path("checkIns")),
                 RuleCases.day(c.path("today"))))
         .isEqualTo(c.path("count").asInt());

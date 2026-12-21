@@ -83,7 +83,7 @@ class GoalService implements SyncableTable {
     FieldErrors errors = new FieldErrors();
     Goal.Details current = existing.map(Goal::details).orElse(null);
     CarriedOrKept<Goal.Details> carried = new CarriedOrKept<>(operation, current);
-    Goal.ProgressKind kind = progressKind(operation, existing.orElse(null), errors);
+    ProgressKind kind = progressKind(operation, existing.orElse(null), errors);
     Integer year =
         carried.field(
             "year",
@@ -106,18 +106,18 @@ class GoalService implements SyncableTable {
             "lifeAreaId",
             () -> errors.uuid("lifeAreaId", operation.text("lifeAreaId")),
             Goal.Details::lifeAreaId);
-    Goal.Status status =
+    GoalStatus status =
         carried.field(
             "status",
-            () -> errors.requiredChoice("status", operation.text("status"), Goal.Status.values()),
+            () -> errors.requiredChoice("status", operation.text("status"), GoalStatus.values()),
             Goal.Details::status);
     LocalDate achievedOn = achievedOn(operation, errors);
     Goal.Numbers numbers =
-        kind == Goal.ProgressKind.NUMBER
+        kind == ProgressKind.NUMBER
             ? numbers(operation, current == null ? null : current.numbers(), errors)
             : null;
     HabitTarget habitTarget =
-        kind == Goal.ProgressKind.FROM_HABIT
+        kind == ProgressKind.FROM_HABIT
             ? habitTarget(operation, current == null ? null : current.fromHabit(), errors)
             : null;
     errors.throwIfAny();
@@ -168,11 +168,11 @@ class GoalService implements SyncableTable {
    * carried being {@code goal.progress_kind_immutable}.
    */
   @Nullable
-  private static Goal.ProgressKind progressKind(
+  private static ProgressKind progressKind(
       Operation operation, @Nullable Goal goal, FieldErrors errors) {
     if (goal == null) {
       return errors.requiredChoice(
-          "progressKind", operation.text("progressKind"), Goal.ProgressKind.values());
+          "progressKind", operation.text("progressKind"), ProgressKind.values());
     }
     if (operation.has("progressKind")
         && !goal.progressKind().name().equals(operation.text("progressKind"))) {

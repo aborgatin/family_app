@@ -25,20 +25,6 @@ import org.springframework.lang.Nullable;
 @Table(name = "habit")
 class Habit implements OwnedRow {
 
-  /** The period a Habit's N times are counted in. */
-  enum Period {
-    DAY(1),
-    WEEK(7),
-    MONTH(28);
-
-    /** The most times per period: once a day, seven times a week, 28 times a month. */
-    final int mostTimes;
-
-    Period(int mostTimes) {
-      this.mostTimes = mostTimes;
-    }
-  }
-
   /**
    * Days a Habit was stopped, {@code from} to {@code to} ({@code YYYY-MM-DD}, as written), {@code
    * to} {@code null} while it lasts.
@@ -65,7 +51,7 @@ class Habit implements OwnedRow {
   record Details(
       String name,
       @Nullable UUID lifeAreaId,
-      Period period,
+      HabitPeriod period,
       int timesPerPeriod,
       boolean stopped,
       List<StoppedPeriod> stoppedPeriods) {}
@@ -82,7 +68,7 @@ class Habit implements OwnedRow {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private Period period;
+  private HabitPeriod period;
 
   @Column(nullable = false)
   private int timesPerPeriod;

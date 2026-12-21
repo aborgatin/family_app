@@ -78,10 +78,11 @@ spring.ai.mcp.server:
     items, call search_items or get_list; add_items skips open duplicates anyway. Lists are
     «Покупки» (shopping, Categories in store order), «TODO» (todo, with Due date and Assignee) and
     «Желания» (wish). Use only existing Categories; an unknown one puts the item into «Без
-    категории» and is reported. Goals tools work only while «Цели и сферы» is on. Rate months, set
-    Goal values and log medical records only with values the Member said. Before writing more than
-    a few medical records, run with dryRun, show the Member the whole plan and write only after
-    they confirm; give records of one task one importId. Documents upload with start_upload and
+    категории» and is reported. Goals tools work only while «Цели и сферы» is on. Create Goals
+    and Habits only when the Member asked for them; Life areas can't be created or changed here,
+    use their ids from get_goals_overview. Rate months, set Goal values and log medical records
+    only with values the Member said. Before writing more than a few medical records, run with
+    dryRun, show the Member the whole plan and write only after they confirm; give records of one task one importId. Documents upload with start_upload and
     then an HTTP PUT of the file, so they need a shell with network access to this app's domain:
     use Claude Code or Codex CLI on the computer with the files; cloud sandboxes may be blocked;
     in a plain chat, documents cannot be uploaded. Give the url of what you created.

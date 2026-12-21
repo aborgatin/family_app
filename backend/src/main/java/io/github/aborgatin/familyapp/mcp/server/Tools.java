@@ -65,6 +65,8 @@ class Tools {
           "string",
           "description",
           "Whose Medical card: \"me\" (the Member's own) or a child's id (see get_family).");
+  private static final Map<String, Object> NULLABLE_UUID =
+      Map.of("type", List.of("string", "null"), "format", "uuid");
   private static final Map<String, Object> NULLABLE_TEXT =
       Map.of("type", List.of("string", "null"));
 
@@ -428,7 +430,140 @@ class Tools {
                         "focus",
                         NULLABLE_TEXT),
                     List.of("month"))),
-            goals::saveReviewAnswers));
+            goals::saveReviewAnswers),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "create_goal",
+                "Create goal",
+                "Creates one of the Member's Goals for a year (this year, or next year from"
+                    + " November 1), ACTIVE, with its Goal list (its steps: add them with add_items"
+                    + " into the answer's goal.listId). Only when the Member asked for it."
+                    + " progressKind: number (needs start and target, unit optional: «вешу 90,"
+                    + " хочу 80 кг»), from_habit (needs habitId, a Habit of the Member's, and"
+                    + " target, the Check-ins in the year), by_tasks (counts the steps done) or"
+                    + " none; it never changes later. lifeAreaId from get_goals_overview (none:"
+                    + " «Без сферы»); Life areas can't be created here. A Goal of that year with"
+                    + " the same name (ignoring case) is returned with existing: true and nothing"
+                    + " is created. An argument the progress kind doesn't take (unit on a"
+                    + " from_habit Goal, start on a by_tasks one, …) is validation.failed. Errors:"
+                    + " goal.year_out_of_range, goal.target_equals_start, goal.habit_required."
+                    + " goals.disabled while «Цели и сферы» is off for the Member.",
+                schema(
+                    Map.of(
+                        "year",
+                        Map.of("type", "integer"),
+                        "name",
+                        Map.of("type", "string"),
+                        "why",
+                        Map.of("type", "string", "description", "Why it matters («Зачем»)."),
+                        "lifeAreaId",
+                        UUID_TEXT,
+                        "progressKind",
+                        Map.of(
+                            "type",
+                            "string",
+                            "enum",
+                            List.of("number", "from_habit", "by_tasks", "none")),
+                        "start",
+                        Map.of("type", "number"),
+                        "target",
+                        Map.of("type", "number"),
+                        "unit",
+                        Map.of("type", "string"),
+                        "habitId",
+                        UUID_TEXT),
+                    List.of("year", "name", "progressKind"))),
+            goals::createGoal),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "update_goal",
+                "Update goal",
+                "Changes one of the Member's Goals (ids in get_goals_overview): only the"
+                    + " arguments given change; null clears why, unit or lifeAreaId (the Goal"
+                    + " moves to «Без сферы»). status active, paused, achieved (the app records"
+                    + " today as the day it was achieved) or dropped. start, target and unit only"
+                    + " on a number Goal, else goal.not_number; target ≠ start"
+                    + " (goal.target_equals_start). For the current value use set_goal_value."
+                    + " The progress kind and the year never change here (moving a Goal to"
+                    + " another year is «Перенести» in the app). Answers the Goal. goals.disabled"
+                    + " while «Цели и сферы» is off for the Member.",
+                schema(
+                    Map.of(
+                        "goalId",
+                        UUID_TEXT,
+                        "name",
+                        Map.of("type", "string"),
+                        "why",
+                        NULLABLE_TEXT,
+                        "lifeAreaId",
+                        NULLABLE_UUID,
+                        "status",
+                        Map.of(
+                            "type",
+                            "string",
+                            "enum",
+                            List.of("active", "paused", "achieved", "dropped")),
+                        "start",
+                        Map.of("type", "number"),
+                        "target",
+                        Map.of("type", "number"),
+                        "unit",
+                        NULLABLE_TEXT),
+                    List.of("goalId"))),
+            goals::updateGoal),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "create_habit",
+                "Create habit",
+                "Creates one of the Member's Habits, from today: something they mean to do"
+                    + " timesPerPeriod times per period (day: 1; week: 1–7; month: 1–28, else"
+                    + " habit.target_out_of_range). Only when the Member asked for it. lifeAreaId"
+                    + " from get_goals_overview (none: «Без сферы»). A Habit with the same name"
+                    + " (ignoring case) is returned with existing: true and nothing is created."
+                    + " Answers the Habit; its id is the habitId of create_goal (from_habit) and"
+                    + " check_in. goals.disabled while «Цели и сферы» is off for the Member.",
+                schema(
+                    Map.of(
+                        "name",
+                        Map.of("type", "string"),
+                        "period",
+                        Map.of("type", "string", "enum", List.of("day", "week", "month")),
+                        "timesPerPeriod",
+                        Map.of("type", "integer", "minimum", 1, "maximum", 28),
+                        "lifeAreaId",
+                        UUID_TEXT),
+                    List.of("name", "period", "timesPerPeriod"))),
+            goals::createHabit),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "update_habit",
+                "Update habit",
+                "Changes one of the Member's Habits (ids in get_goals_overview): only the"
+                    + " arguments given change; lifeAreaId null moves it to «Без сферы». stopped:"
+                    + " true stops it from today (its Streak skips the stopped days),"
+                    + " false resumes it today; stopping a stopped Habit changes nothing. The"
+                    + " period and times per period change only in the app. Answers the Habit."
+                    + " goals.disabled while «Цели и сферы» is off for the Member.",
+                schema(
+                    Map.of(
+                        "habitId",
+                        UUID_TEXT,
+                        "name",
+                        Map.of("type", "string"),
+                        "lifeAreaId",
+                        NULLABLE_UUID,
+                        "stopped",
+                        Map.of("type", "boolean")),
+                    List.of("habitId"))),
+            goals::updateHabit));
   }
 
   /**

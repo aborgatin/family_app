@@ -41,7 +41,7 @@ class GoalsOfGoalLists implements GoalListGoals {
   public boolean checkpointsRemind(UUID goalId) {
     return goals
         .findById(goalId)
-        .filter(goal -> !goal.deleted() && goal.details().status() == Goal.Status.ACTIVE)
+        .filter(goal -> !goal.deleted() && goal.details().status() == GoalStatus.ACTIVE)
         .flatMap(goal -> profiles.findByMemberIdAndDeletedFalse(goal.owner().memberId()))
         .filter(GoalsProfile::enabled)
         .isPresent();

@@ -17,9 +17,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -77,7 +75,7 @@ class ListWrites {
     UUID memberId = writes.lockedMember();
     Optional<SeenList> existing =
         reads.listsOf(memberId).stream()
-            .filter(list -> list.kind() == kind && sameName(list.name(), name))
+            .filter(list -> list.kind() == kind && Names.same(list.name(), name))
             .findFirst();
     if (existing.isPresent()) {
       return answer(existing.get(), true);
@@ -122,11 +120,11 @@ class ListWrites {
     SeenList list = visible(memberId, listId);
     ListContents contents = lists.contents(listId, memberId, false);
     Set<String> open = new HashSet<>();
-    contents.items().forEach(item -> open.add(key(item.name())));
+    contents.items().forEach(item -> open.add(Names.key(item.name())));
     Map<String, UUID> categories = new HashMap<>();
     contents.categories().stream()
         .filter(category -> category.id() != null && category.name() != null)
-        .forEach(category -> categories.putIfAbsent(key(category.name()), category.id()));
+        .forEach(category -> categories.putIfAbsent(Names.key(category.name()), category.id()));
 
     List<Write> toWrite = new ArrayList<>();
     List<Map<String, Object>> added = new ArrayList<>();
@@ -135,7 +133,7 @@ class ListWrites {
     List<String> unknownCategories = new ArrayList<>();
     for (ToolArguments item : items) {
       String name = item.requiredText("name");
-      if (!open.add(key(name))) {
+      if (!open.add(Names.key(name))) {
         skipped.add(name);
         continue;
       }
@@ -145,7 +143,8 @@ class ListWrites {
       fields.put("text", name);
       String category = item.optionalText("category");
       if (category != null) {
-        UUID categoryId = list.kind() == ListKind.SHOPPING ? categories.get(key(category)) : null;
+        UUID categoryId =
+            list.kind() == ListKind.SHOPPING ? categories.get(Names.key(category)) : null;
         if (categoryId == null) {
           unknownCategories.add(category);
         } else {
@@ -254,14 +253,5 @@ class ListWrites {
     answer.put("list", reads.list(list));
     answer.put("existing", existing);
     return answer;
-  }
-
-  private static boolean sameName(String a, String b) {
-    return Objects.equals(key(a), key(b));
-  }
-
-  /** A name as duplicates are found: trimmed, ignoring case. */
-  private static String key(String name) {
-    return name.trim().toLowerCase(Locale.ROOT);
   }
 }

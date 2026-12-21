@@ -93,10 +93,10 @@ class HabitService implements SyncableTable {
             "lifeAreaId",
             () -> errors.uuid("lifeAreaId", operation.text("lifeAreaId")),
             Habit.Details::lifeAreaId);
-    Habit.Period period =
+    HabitPeriod period =
         carried.field(
             "period",
-            () -> errors.requiredChoice("period", operation.text("period"), Habit.Period.values()),
+            () -> errors.requiredChoice("period", operation.text("period"), HabitPeriod.values()),
             Habit.Details::period);
     Double times =
         carried.field(

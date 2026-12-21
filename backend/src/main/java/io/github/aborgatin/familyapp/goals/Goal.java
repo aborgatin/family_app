@@ -23,26 +23,6 @@ import org.springframework.lang.Nullable;
 @Table(name = "goal")
 class Goal implements OwnedRow {
 
-  /** The Goal status (GLOSSARY). */
-  enum Status {
-    ACTIVE,
-    PAUSED,
-    ACHIEVED,
-    DROPPED
-  }
-
-  /**
-   * How its progress is counted (GLOSSARY "Progress kind"). FROM_HABIT and BY_TASKS are counted by
-   * the client, from the Habit's Check-ins (ticket #161) and from the Goal's Goal list (ticket
-   * #158).
-   */
-  enum ProgressKind {
-    NUMBER,
-    FROM_HABIT,
-    BY_TASKS,
-    NONE
-  }
-
   /**
    * What the Member writes of a Goal: all but its Progress kind, which the Member never changes.
    * {@code numbers} only for a NUMBER Goal, {@code fromHabit} only for a FROM_HABIT one.
@@ -52,7 +32,7 @@ class Goal implements OwnedRow {
       String name,
       @Nullable String why,
       @Nullable UUID lifeAreaId,
-      Status status,
+      GoalStatus status,
       @Nullable Numbers numbers,
       @Nullable FromHabit fromHabit) {}
 
@@ -79,7 +59,7 @@ class Goal implements OwnedRow {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private Status status;
+  private GoalStatus status;
 
   @Nullable private LocalDate achievedOn;
 
@@ -126,9 +106,9 @@ class Goal implements OwnedRow {
    * leaving it clears it; staying ACHIEVED keeps the day.
    */
   void change(Details details, LocalDate today) {
-    if (details.status() != Status.ACHIEVED) {
+    if (details.status() != GoalStatus.ACHIEVED) {
       achievedOn = null;
-    } else if (status != Status.ACHIEVED) {
+    } else if (status != GoalStatus.ACHIEVED) {
       achievedOn = today;
     }
     year = details.year();

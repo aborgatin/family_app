@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.goals.GoalsOverview;
+import io.github.aborgatin.familyapp.goals.ProgressKind;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import java.time.YearMonth;
 import java.util.HashMap;
@@ -59,7 +60,10 @@ class GoalReads {
     return answer;
   }
 
-  /** The Member's Habit as {@code get_goals_overview} gives it, for {@code check_in}'s answer. */
+  /**
+   * The Member's Habit as {@code get_goals_overview} gives it, for the answers of the Habit write
+   * tools.
+   */
   Map<String, Object> habit(GoalsOverview.HabitSummary habit, UUID memberId) {
     return habit(habit, byId(goals.lifeAreas(memberId)));
   }
@@ -70,11 +74,14 @@ class GoalReads {
   }
 
   /**
-   * The Member's Number Goal as {@code get_goals_overview} gives it, for {@code set_goal_value}'s
-   * answer.
+   * The Member's Goal as {@code get_goals_overview} gives it, for the answers of the Goals write
+   * tools.
    */
-  Map<String, Object> numberGoal(GoalsOverview.GoalSummary goal, UUID memberId) {
-    return goal(goal, byId(goals.lifeAreas(memberId)), Map.of());
+  Map<String, Object> goal(GoalsOverview.GoalSummary goal, UUID memberId) {
+    UUID habitId = goal.progress() == null ? null : goal.progress().habitId();
+    Map<UUID, String> habitNames =
+        habitId == null ? Map.of() : Map.of(habitId, goals.habit(memberId, habitId).name());
+    return goal(goal, byId(goals.lifeAreas(memberId)), habitNames);
   }
 
   /** The Member's Monthly review of the month as {@code get_month_review} gives it. */
@@ -137,8 +144,8 @@ class GoalReads {
     json.put("name", goal.name());
     json.put("why", goal.why());
     json.put("lifeArea", areaOf(goal.lifeAreaId(), areas));
-    json.put("status", goal.status());
-    json.put("progressKind", goal.progressKind());
+    json.put("status", goal.status().code());
+    json.put("progressKind", goal.progressKind().code());
     json.put("progress", progress(goal.progressKind(), goal.progress(), habitNames));
     json.put("listId", goal.listId() == null ? null : goal.listId().toString());
     json.put("openSteps", goal.openSteps().stream().map(this::step).toList());
@@ -148,14 +155,14 @@ class GoalReads {
 
   @Nullable
   private static Map<String, Object> progress(
-      String progressKind,
+      ProgressKind progressKind,
       @Nullable GoalsOverview.GoalProgress progress,
       Map<UUID, String> habitNames) {
     if (progress == null) {
       return null;
     }
     Map<String, Object> json = new LinkedHashMap<>();
-    boolean number = GoalsOverview.NUMBER_PROGRESS.equals(progressKind);
+    boolean number = progressKind == ProgressKind.NUMBER;
     if (number) {
       json.put("start", progress.start());
     }
@@ -193,7 +200,7 @@ class GoalReads {
     json.put("id", habit.id().toString());
     json.put("name", habit.name());
     json.put("lifeArea", areaOf(habit.lifeAreaId(), areas));
-    json.put("period", habit.period());
+    json.put("period", habit.period().code());
     json.put("timesPerPeriod", habit.timesPerPeriod());
     json.put("thisPeriod", habit.thisPeriod());
     json.put("streak", habit.streak());

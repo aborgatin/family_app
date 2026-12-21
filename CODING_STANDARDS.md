@@ -90,8 +90,9 @@ name of its own (the Unnamed category as «Без категории», spec #16
 log stores the Russian sentence each write tool makes («Добавил 12 товаров в «Mercadona»», spec #167
 "Assistant actions log", `mcp.server.Summaries`), which Settings shows as it is, the name of an
 Illness an Assistant's dose or Temperature starts («Болезнь 19 декабря 2026», as the web app names
-it; `Summaries.newIllnessName`), and its tool descriptions and `instructions` are English prose
-for the model (`backend-mcp.md`).
+it; `Summaries.newIllnessName`), the name «Задачи» of the Goal list `create_goal` creates (as the
+web's `goalListWrite` names it; `GoalWrites.GOAL_LIST_NAME`), and its tool descriptions and
+`instructions` are English prose for the model (`backend-mcp.md`).
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
 placeholders, `aria-label`, `title`, toasts, empty states) goes through the i18n function with a key
@@ -153,7 +154,9 @@ logic (`familyId` filters, per-family caches, multi-tenant config) is unneeded c
 
 **S7 — Family-specific data is data, not code** (ADR-0005). List names, categories, child fields and
 other per-family values come from the database (seeded on first start), never from constants or
-enums. List kinds, visibility values and repeat rules are code.
+enums. List kinds, visibility values and repeat rules are code. One exception: the name «Задачи» of
+the Goal list an Assistant's `create_goal` creates is a constant (`GoalWrites.GOAL_LIST_NAME`), as
+the web's `goalListWrite` names it and the app never shows it (I1).
 
 ## Security
 

@@ -18,9 +18,6 @@ public interface GoalsOverview {
   /** The {@code goals.disabled} code: the Member's Goals switch is off. */
   String DISABLED = "goals.disabled";
 
-  /** The {@code progressKind} code of a Goal whose progress is a number («Число»). */
-  String NUMBER_PROGRESS = "number";
-
   /**
    * The Member's Life areas, Goals of {@code year} (this year for {@code null}) with their
    * progress, and Habits.
@@ -73,18 +70,17 @@ public interface GoalsOverview {
   record Area(UUID id, String name, @Nullable String anchor) {}
 
   /**
-   * A Goal: {@code status} and {@code progressKind} are lower-case codes ({@code active}, {@code
-   * from_habit}, …); {@code progress} {@code null} for a Goal of Progress kind None; {@code listId}
-   * its Goal list ({@code null} without one) and {@code openSteps} the list's open items in the
-   * List screen's order.
+   * A Goal: {@code progress} {@code null} for a Goal of Progress kind None; {@code listId} its Goal
+   * list ({@code null} without one) and {@code openSteps} the list's open items in the List
+   * screen's order.
    */
   record GoalSummary(
       UUID id,
       String name,
       @Nullable String why,
       @Nullable UUID lifeAreaId,
-      String status,
-      String progressKind,
+      GoalStatus status,
+      ProgressKind progressKind,
       @Nullable GoalProgress progress,
       @Nullable UUID listId,
       List<SeenItem> openSteps) {}
@@ -105,18 +101,23 @@ public interface GoalsOverview {
       boolean ahead) {}
 
   /**
-   * A Habit: {@code period} {@code day}, {@code week} or {@code month}, its N times per period, the
-   * Check-ins in the current period and its Streak.
+   * A Habit: its period and N times per period, the Check-ins in the current period and its Streak;
+   * {@code stoppedPeriods} the days it was stopped, oldest first, the last one open while it is
+   * stopped.
    */
   record HabitSummary(
       UUID id,
       String name,
       @Nullable UUID lifeAreaId,
-      String period,
+      HabitPeriod period,
       int timesPerPeriod,
       boolean stopped,
+      List<Stop> stoppedPeriods,
       int thisPeriod,
       int streak) {}
+
+  /** A stopped period of a Habit, as written: {@code to} {@code null} while it lasts. */
+  record Stop(String from, @Nullable String to) {}
 
   /**
    * A Monthly review: the Area ratings of the month in Life area order, what changed in it (the
