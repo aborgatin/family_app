@@ -40,6 +40,7 @@ class ListService implements SyncableTable {
   private final ItemHistoryRepository history;
   private final Children children;
   private final GoalListGoals goals;
+  private final PinService pins;
   private final ApplicationEventPublisher events;
 
   ListService(
@@ -49,6 +50,7 @@ class ListService implements SyncableTable {
       ItemHistoryRepository history,
       Children children,
       GoalListGoals goals,
+      PinService pins,
       ApplicationEventPublisher events,
       Clock clock) {
     this.clock = clock;
@@ -59,6 +61,7 @@ class ListService implements SyncableTable {
     this.history = history;
     this.children = children;
     this.goals = goals;
+    this.pins = pins;
   }
 
   @Override
@@ -353,8 +356,8 @@ class ListService implements SyncableTable {
   }
 
   /**
-   * Soft-deletes the List, its Items, its Categories and its Item history (S2); a Shared one is
-   * {@link ListUnshared} too.
+   * Soft-deletes the List, its Items, its Categories, its Item history and its Pins, everyone's
+   * (S2); a Shared one is {@link ListUnshared} too.
    */
   private void deleteWithContent(ListEntity list) {
     list.markDeleted();
@@ -362,6 +365,7 @@ class ListService implements SyncableTable {
     items.markDeletedInList(list.id());
     categories.markDeletedInList(list.id());
     history.markDeletedInList(list.id());
+    pins.listDeleted(list.id());
     if (list.visibility() == Visibility.SHARED) {
       unshared(list);
     }
