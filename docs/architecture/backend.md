@@ -655,10 +655,10 @@ Notifications (spec #189).
   Announcements. All come back as `PushMessage`s (recipient, payload, urgency, TTL: each message
   carries its own, `PushMessage.notification` `NORMAL` 24 h, `reminder` `HIGH` 24 h,
   `announcement` `NORMAL` 7 days); after the commit each goes out through `Pushes.send` with its
-  TTL and urgency, Notifications first, then Reminders, then Announcements in catalog order. A
-  push that throws (a database call on the way out) is logged and costs only itself; the rest of
-  the step is still sent. A crash between the commit and the sending loses those pushes rather
-  than sending them twice.
+  TTL and urgency, Notifications first, then Reminders, then the Announcement (or the Update
+  summary). A push that throws (a database call on the way out) is logged and costs only itself;
+  the rest of the step is still sent. A crash between the commit and the sending loses those pushes
+  rather than sending them twice.
   `notifications.schedule.SchedulerConfig` runs it at second 0 of every minute (`@Scheduled(cron
   = "0 * * * * *")`), in the web app only (`@ConditionalOnWebApplication`, so no operator
   command runs it) and unless `notifications.scheduler.enabled` is `false` (the tests' setting).
@@ -693,10 +693,13 @@ Notifications (spec #189).
   `src/main/resources/announcements.json` once at startup (deployment.md "Adding an Announcement
   to a release"); tests put a `@Primary` one of their own. `Announcements.takeNew(now)` runs
   in the step's transaction: for each entry `SentAnnouncements.recordIfNew` inserts an
-  `announcement_sent` row (V19, `id` primary key, `ON CONFLICT DO NOTHING`), and an entry whose row
-  is new becomes one `PushMessage.announcement` per Member (`family.Members.all()`; Children are not
-  Members). `Pushes.sendTo` leaves out those whose switch is off, and they never get that one, even
-  after turning it on. Mute does not apply. On the first step ever (`StepRuns` has no previous run,
+  `announcement_sent` row (V19, `id` primary key, `ON CONFLICT DO NOTHING`). When exactly one row
+  is new, that entry becomes one `PushMessage.announcement` per Member (`family.Members.all()`;
+  Children are not Members); when two or more are, each Member gets one Update summary instead
+  (spec #219, ticket #221): the `announcement` payload `Announcements.UPDATE_SUMMARY`, whose url is
+  `/whats-new` (its text: deployment.md "Adding an Announcement to a release").
+  `Pushes.sendTo` leaves out those whose switch is off, and they never get that one, even after
+  turning it on. Mute does not apply. On the first step ever (`StepRuns` has no previous run,
   the Reminders' marker) `SchedulerStep` drops the pushes `takeNew` returns, so every entry is
   recorded and nothing is sent, and a new installation gets none
   of the old ones; the release that introduced Announcements shipped an empty catalog for the same
@@ -706,6 +709,13 @@ Notifications (spec #189).
   written, `url` (`Announcements.HOME_URL`, `/`, when the entry has none), the one payload with
   texts (frontend.md "PWA"). Tested by `notifications.AnnouncementsTest`, which starts a second app
   on its database for the restart.
+  The Announcement list's read API (spec #219, ticket #220), `AnnouncementsController`
+  (`GET /api/announcements`, `@ConditionalOnWebApplication`): the catalog entries with an
+  `announcement_sent` row (`SentAnnouncements.arrivals()`), in catalog order, each
+  `{id, title, body, url?, arrivedAt}`: `url` left out (`@JsonInclude(NON_NULL)`) when the entry
+  names none, `arrivedAt` the row's `sent_at`. A recorded entry since removed from the catalog is
+  left out, and so is a catalog entry not yet recorded. Tested by
+  `notifications.AnnouncementListTest`.
 
 - **Reminders** (`notifications.reminder.Reminders`): a step sends a Reminder for each open todo
   item whose due moment is after the previous step and at or before now (`lists.Lists.dueBetween`:
@@ -1191,6 +1201,7 @@ there):
 | `GET /api/push/vapid-public-key`                               | `{publicKey}`: the key the browser subscribes with                                 |
 | `POST /api/push/subscriptions`                                 | `204`; body `{endpoint, keys: {p256dh, auth}}`: this device, this Member and session |
 | `DELETE /api/push/subscriptions`                               | `204`; body `{endpoint}`: the caller's own; unknown is a no-op                     |
+| `GET /api/announcements`                                       | the Announcement list: arrived catalog entries still in the catalog, catalog order, `[{id, title, body, url?, arrivedAt}]` |
 | `POST /api/members/me/password`                                | `204`; other sessions stay                                                         |
 | `POST /api/sync/push`                                          | `{operations}` → `{results, version}`; see [`sync.md`](sync.md)                    |
 | `GET /api/sync/pull?since=N`                                   | `{changes, version}`; see [`sync.md`](sync.md)                                     |
@@ -1439,7 +1450,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V16__push_subscription.sql`    | `member.notifications_enabled` default `FALSE` (existing Members set off); `push_subscription` (→ `member`, → `spring_session` cascading) |
 | `V17__pending_batch.sql`        | `pending_batch` (key actor → `member`, List → `list`; first and last change), `pending_batch_item` (→ `pending_batch` cascading, → `item`, Assignee → `member`; `position` identity for the order), `scheduler_step` (one row, `last_run_at` `NULL` until the first step) |
 | `V18__mute.sql`                 | `mute` (syncable; → `list`, Member → `member`; indexed by List): a Member's Mute of a Shared list |
-| `V19__announcement_sent.sql`    | `announcement_sent` (`id` text primary key, `sent_at`): each catalog Announcement the scheduler step has handled |
+| `V19__announcement_sent.sql`    | `announcement_sent` (`id` text primary key, `sent_at`): each catalog Announcement that has arrived (recorded by the scheduler step; `sent_at` is when it arrived) |
 | `V20__child_avatar.sql`         | `child.avatar` (nullable code of the Avatar set, checked in Java): a Child's Аватар (#124) |
 | `V21__illness.sql`              | `illness` (syncable; person: `member_id` → `member` or `child_id` → `child`, exactly one; `kind`, `name`, `description`, `ended`, `position`, `created_at`; indexed by Child) and `illness_event` (syncable; → `illness`; `kind`, `date`, `time`, `medicine_id`, `amount`, `temperature NUMERIC(3,1)`, `title`, `description`; indexed by Illness): Medical cards (#129) |
 | `V22__medicine.sql`             | `medicine` (syncable; `name`, unique ignoring case among rows not deleted: partial unique index on `lower(name)`), and the `illness_event.medicine_id` → `medicine` foreign key V21 left out: Medicines (#130) |

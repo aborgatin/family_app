@@ -83,9 +83,11 @@ components, hooks, API calls and local-store access, and exposes what others may
 and enum-like values travel as stable machine codes plus parameters, e.g.
 `{"code": "list.not_found", "params": {"listId": "…"}}`. Any Russian (or any natural-language) string
 in backend code outside log messages and seed data is a finding. Push notification text is rendered
-from a code + params via the same message files, with one deliberate exception: an Announcement
+from a code + params via the same message files, with two deliberate exceptions: an Announcement
 (spec #120) carries its hand-written `title` and `body` from the operator's catalog
-(`announcements.json`), shown as written (frontend.md "PWA"). The MCP server speaks to an Assistant, not
+(`announcements.json`), shown as written (frontend.md "PWA"), and the Update summary a release with
+two or more Announcements sends instead carries the server's own Russian `title` and `body`
+(«Приложение обновилось»; spec #219, `Announcements.UPDATE_SUMMARY`). The MCP server speaks to an Assistant, not
 to the web app: its tool errors add a short Russian `message` to the code and params (spec #167
 "Tools", `mcp.server.ToolErrors`), its results use the app's Russian names where the data has no
 name of its own (the Unnamed category as «Без категории», spec #167 "Tools"), the Assistant actions

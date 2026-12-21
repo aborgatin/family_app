@@ -340,8 +340,16 @@ A push message telling a Member that a todo item's Due date has arrived: at its 
 _Avoid_: Notification, alert, due notification
 
 **Announcement** — «Что нового»:
-A push message telling every Member about a new feature of the app («Новое: медицинские карты»), written by the operator as part of a release and sent once, soon after that release is installed. A Member who joins later never gets earlier ones, and nobody gets the ones that existed when the Family's installation was set up.
+A push message telling every Member about a new feature of the app («Новое: медицинские карты»), written by the operator as part of a release and sent once, soon after that release is installed; a release with two or more sends one Update summary instead. A Member who joins later never gets earlier ones, and nobody gets the ones that existed when the Family's installation was set up, but every Member finds them all in the Announcement list.
 _Avoid_: Release note, changelog, update, news
+
+**Update summary** — —:
+The one push message sent instead of a release's Announcements when there are two or more of them («Приложение обновилось»); a tap opens the Announcement list.
+_Avoid_: Digest, release push, summary notification, Batch (a Batch is of Notifications)
+
+**Announcement list** — «Что нового»:
+The screen, reached from Settings, showing every Announcement the installation has, grouped by the day it arrived, newest first; a tap on one opens the screen it is about.
+_Avoid_: Changelog, release notes, news feed, history
 
 **Batch** — —:
 Several changes by one Member to one List combined into a single Notification ("Даша добавила 7 товаров в Супермаркет"), sent once that Member has paused; Items no longer there by then are left out.
