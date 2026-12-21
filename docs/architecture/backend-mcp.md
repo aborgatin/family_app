@@ -182,9 +182,11 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
   and the `yearMarker` to one decimal, `pace` `ahead` (at or past the Year marker) or `behind`, a
   Life area as `{id, name}` (`null` for «Без сферы»), every Goal, step and review with its `url`
   (`/goals/<id>`, `/goals/reviews/<YYYY-MM>`); a rating has `value`, `previous` and `change`. While
-  the Member's Goals switch is off both answer `goals.disabled`, whose message is in `ToolErrors`.
-  Arguments are read by `ToolArguments`: a missing or wrong one is `validation.failed` with the
-  argument's name as the field.
+  the Member's Goals switch is off both answer `goals.disabled`, whose message is in `ToolErrors`,
+  before their arguments are checked, as every Goals tool does: `McpGoalsSwitchFirstTest` calls
+  each tool whose description says «goals.disabled while «Цели и сферы» is off» with no and with
+  wrong arguments. Arguments are read by `ToolArguments`: a missing or wrong one is
+  `validation.failed` with the argument's name as the field.
 - The Medical read tools (#178), scope `medical`, read-only (`MedicalReads`, on
   `medical.MedicalCards`): `person` is `"me"` or a Child's id (`ToolArguments.person`; another
   Member's id is `medical.not_found`, the app's own). `get_medical_history(person)`: `illnesses`

@@ -67,7 +67,9 @@ the module that owns the concept, not into a shared `util`/`common` dumping grou
 **M2 — Modules talk through public API or events.** Another module's repository, entity or internal
 service is off limits even when the Modulith test would not catch it (e.g. reaching it by a shared
 table in SQL). Cross-module side effects such as "item added → notify" go through Spring application
-events published by the owning module.
+events published by the owning module. A type another module needs (an enum, a record) is made
+public in the owning module's root package and used from there; a copy of its values in another
+module breaks M2.
 
 **M3 — One frontend feature folder per feature.** `web/src/features/<feature>/` holds that feature's
 components, hooks, API calls and local-store access, and exposes what others may use via its
