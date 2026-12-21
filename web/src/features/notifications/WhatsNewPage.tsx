@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { errorMessage } from '@/shared/api';
+import { errorMessage, NETWORK_UNAVAILABLE } from '@/shared/api';
 import { dayOf, longDay } from '@/shared/dates';
 import { useLoad } from '@/shared/load';
 import {
@@ -38,23 +38,13 @@ export function WhatsNewPage({ homePath }: WhatsNewPageProps) {
   const { load, retry } = useLoad(fetchAnnouncements);
   const back = { to: homePath, title: t('app.name') };
 
-  if (load.status === 'failed' && load.error.code === 'network.unavailable') {
-    return (
-      <Page title={t('whatsNew.title')} back={back}>
-        <EmptyState>{t('whatsNew.offline')}</EmptyState>
-      </Page>
-    );
-  }
-  if (load.status === 'ready' && load.value.length === 0) {
-    return (
-      <Page title={t('whatsNew.title')} back={back}>
-        <EmptyState>{t('whatsNew.empty')}</EmptyState>
-      </Page>
-    );
-  }
+  const offline = load.status === 'failed' && load.error.code === NETWORK_UNAVAILABLE;
+  const empty = load.status === 'ready' && load.value.length === 0;
   return (
     <Page title={t('whatsNew.title')} back={back}>
-      {load.status === 'ready' ? (
+      {offline || empty ? (
+        <EmptyState>{t(offline ? 'whatsNew.offline' : 'whatsNew.empty')}</EmptyState>
+      ) : load.status === 'ready' ? (
         <Sections>
           {byDay(load.value, new Date()).map(({ day, header, announcements }) => (
             <GroupedSection key={day} header={header}>
