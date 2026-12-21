@@ -45,9 +45,10 @@ export function TileGrid({ header, children }: TileGridProps) {
 
 /**
  * Fixed 76px columns (the 52px square and a one-line «Медкарта» under it), as many to a row as fit,
- * from the left, 12px apart both ways: four to a row at a 390px phone, all six on a desktop.
+ * from the left, 12px apart on a row and 6px between rows: four to a row at a 390px phone, all six
+ * on a desktop.
  */
-const GRID = 'grid grid-cols-[repeat(auto-fill,76px)] gap-3 rounded-xl bg-cell p-2';
+const GRID = 'grid grid-cols-[repeat(auto-fill,76px)] gap-x-3 gap-y-1.5 rounded-xl bg-cell p-2';
 
 interface TileBase {
   /** Already translated short name under the square («Медкарта»). */
@@ -77,12 +78,9 @@ const TARGET =
   'text-label no-underline ' +
   `select-none transition-opacity duration-150 ${CONTROL_FOCUS}`;
 
-/** The «скоро» line under the label: every tile keeps it, empty on a live one, so rows are even. */
-const CAPTION_LINE = '-mt-1.5 min-h-lh text-caption';
-
 /**
  * One tile of a `TileGrid`: a 52px `IconSquare` with its label under it, a link to the module's
- * screen; or, for an upcoming module (`soon`), a button at reduced opacity captioned «скоро» that
+ * screen; or, for an upcoming module (`soon`), a button at reduced opacity, named «…, скоро», that
  * shows what it will be in a `Toast`.
  */
 export function Tile(props: TileProps) {
@@ -105,7 +103,6 @@ export function Tile(props: TileProps) {
         >
           {square}
           {name}
-          <span className={`${CAPTION_LINE} text-secondary-label`}>{soon}</span>
         </button>
       </li>
     );
@@ -121,7 +118,6 @@ export function Tile(props: TileProps) {
       >
         {square}
         {name}
-        <span aria-hidden="true" className={CAPTION_LINE} />
         {badge !== undefined && (
           <span className="absolute top-0 left-1/2 ml-4 -translate-y-1/3">
             <CountBadge count={badge.count} label={badge.label} />

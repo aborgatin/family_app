@@ -25,7 +25,7 @@ describe('Home', () => {
     }
   });
 
-  it('has a tile per module in «Разделы», the live ones opening their screens, then the upcoming ones «скоро»', async () => {
+  it('has a tile per module in «Разделы», the live ones opening their screens, then the upcoming ones, named «скоро» but not captioned', async () => {
     server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
     const user = userEvent.setup();
 
@@ -36,10 +36,13 @@ describe('Home', () => {
       'Медкарта',
       'Цели',
       'Идеи',
-      'Ссылкискоро',
-      'Рецептыскоро',
-      'Поездкискоро',
+      'Ссылки',
+      'Рецепты',
+      'Поездки',
     ]);
+    expect(
+      items.slice(3).map((item) => within(item).getByRole('button').getAttribute('aria-label')),
+    ).toEqual(['Ссылки, скоро', 'Рецепты, скоро', 'Поездки, скоро']);
     await user.click(await moduleTile('Медкарта'));
     expect(app.location()).toBe('/medical');
     await app.router.navigate('/');

@@ -1045,8 +1045,8 @@ module's id, label key, icon, colour and either its `path` (live) or its `soon` 
 [Medical cards](#medical-cards)), «Цели» orange (`/goals`, always shown: with the Goals switch off
 the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
 `useAwaitingIdeasCount()`, see [Ideas](#ideas)). Upcoming: «Ссылки» indigo, «Рецепты» green,
-«Поездки» teal, each greyed with «скоро», a tap showing «Скоро: …» (`home.soon.*`) in the grid's
-`Toast`.
+«Поездки» teal, each greyed and named «…, скоро» (no visible caption), a tap showing «Рецепты
+появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`.
 `ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
 `CardGrid` above the pinned Lists: a `Card` per Child in the Children
 order (oldest first), led by their `ChildAvatarOf` (the `ChildAvatar` from the stored codes:

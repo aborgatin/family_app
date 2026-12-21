@@ -312,7 +312,7 @@ _Avoid_: Developer role, admin, maintainer
 ## Home
 
 **Module** — «Раздел» (Home's tiles: «Разделы»):
-A part of the app with its own screens, reached from a tile on Home: Medical cards, Goals and Ideas today; Links, recipes and trips shown greyed with «скоро» until they ship.
+A part of the app with its own screens, reached from a tile on Home: Medical cards, Goals and Ideas today; Links, recipes and trips shown greyed (named «скоро» for screen readers) until they ship.
 _Avoid_: Feature, section (in code), app
 
 ## Settings

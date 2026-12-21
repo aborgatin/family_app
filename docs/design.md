@@ -929,10 +929,10 @@ A grouped cell of tiles, iOS home-screen style: one per module in «Раздел
 `TileGrid` takes a `header` (as a `GroupedSection`'s; it names the section, a region, and its
 `list`) and `Tile`s as children, on one `cell` with rounded corners. **Each tile is a fixed 76px
 column** (the 52px square, and «Медкарта», the longest label, in one line under it), and as many go
-in a row as fit, from the left (an auto-fill grid of fixed columns), **12px apart both ways**:
-between neighbouring tiles on a row, and between the bottom of one row's «скоро» line and the next
-row's squares; the list's 8px padding all round. Four to a row at a 390px phone, all six in one row
-on a desktop. Every tile keeps the «скоро» line, empty on a live one, so every row is as tall.
+in a row as fit, from the left (an auto-fill grid of fixed columns), **12px apart on a row and 6px
+between rows** (from one row's labels to the next row's squares); the list's 8px padding all round.
+Four to a row at a 390px phone, all six in one row on a desktop. A tile is only its square and its
+label: no caption line under it, live or upcoming.
 
 A `Tile` is a `large` `IconSquare` (`icon`, `color`) with its `label` under it (`caption`, one
 line, cut with an ellipsis), centred in its column:
@@ -941,8 +941,8 @@ line, cut with an ellipsis), centred in its column:
   pointer. Optional `badge` (`{count, label}`): a `CountBadge` at the square's top right corner,
   given only above 0; the link is then named «Идеи, ждут вашего ответа: 2» (the label, a comma, the
   badge's `label`).
-- **Upcoming** (`soon`, the already translated toast text): a button at 45% opacity, with
-  «скоро» (`caption`, `secondary-label`) under the label, named «Ссылки, скоро». A tap shows
+- **Upcoming** (`soon`, the already translated toast text): a button at 45% opacity, nothing
+  under the label, but named «Ссылки, скоро» so a screen reader says it. A tap shows
   `soon` in the grid's own `Toast` (`info`), one at a time, the latest tap's; ⓧ closes it, and it
   goes with the screen.
 - Keyboard: Tab reaches each tile in order (accent outline, offset 2px), Enter opens or shows it.
