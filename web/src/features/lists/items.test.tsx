@@ -177,9 +177,9 @@ describe('Adding an Item', () => {
     await screen.findByRole('textbox', { name: 'Новый товар' });
     syncServer.goOffline();
     await user.type(screen.getByRole('textbox', { name: 'Новый товар' }), 'Молоко{Enter}');
-    await user.click(screen.getByRole('link', { name: 'Семья' }));
-    await screen.findByRole('region', { name: 'Покупки' });
-    expect(app.location()).toBe('/');
+    await user.click(screen.getByRole('link', { name: 'Списки' }));
+    await screen.findByRole('heading', { level: 1, name: 'Списки' });
+    expect(app.location()).toBe('/lists');
 
     reconnect();
 

@@ -31,4 +31,8 @@ describe('the Announcement catalog', () => {
 
     expect(unknown).toEqual([]);
   });
+
+  it('may open «Списки» (spec #208: the release’s «Что нового»)', () => {
+    expect(isScreen('/lists')).toBe(true);
+  });
 });

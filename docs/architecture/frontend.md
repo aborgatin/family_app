@@ -73,7 +73,8 @@ URLs (header of that script). Vite proxies `/api` to `BACKEND_URL` (default
 ```
 web/src/
   main.tsx              createBrowserRouter(routes) inside <AppProviders>; imports shared/ui/theme.css
-  app/                  routes.tsx, AppProviders.tsx (I18nextProvider), SaveRejectedToast
+  app/                  routes.tsx, AppProviders.tsx (I18nextProvider), SaveRejectedToast,
+                        AppTabBar (the tab bar «Главная» / «Списки», given to those two screens)
   features/
     auth/               session, guard, setup (bootstrap), login, LogoutSection + useLogout, Invite acceptance,
                         password reset; LinkScreen (link-check states); GrammaticalGender (type)
@@ -83,7 +84,10 @@ web/src/
                         AssistantsSection (Settings «Ассистенты»), AssistantActionsPage (the log, ACTIONS_PATH)
     home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
     lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
-                        ListSettingsPage, useListHome (back to Home, or to the Child page),
+                        ListsPage (the tab «Списки», LISTS_PATH) and listsKindChoice (its kind on
+                        the device), ListSettingsPage, useListHome (where a List lives: Home, or
+                        the Child page) and useListBack (the List screen's back: Home, «Списки» or
+                        the Child page),
                         GoalListSection and useGoalLists (Goal lists: goalListWrite,
                         useGoalSteps, the GoalHome type the app fills from goals),
                         CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
@@ -141,7 +145,7 @@ web/src/
                         daysFromToday(day, now), shortDay(date, now) («15 нояб.»), longDay(date,
                         year) («2 декабря 2026»), localMoment(day, time), dayOf(date), timeOf(date)
     ui/                 the only place that draws (U1; docs/design.md): theme.css (tokens),
-                        AppShell, Page (nav bar), CenteredPage, StatusScreen, Button, Link, Icon
+                        AppShell, Page (nav bar), TabBar, CenteredPage, StatusScreen, Button, Link, Icon
                         (lucide), EmptyState, OfflineIndicator, Form, Sections, GroupedSection,
                         InputRow, TextAreaRow (+ LinkedText, not exported), DateRow, FileRow,
                         FileViewer,
@@ -178,7 +182,7 @@ web/src/
 
 `web/src/app/routes.tsx`: every route is a child of the layout route `AuthGuard`
 (`features/auth/AuthGuard.tsx`), which sits inside the layout route `AppShell` (`@/shared/ui`), the
-frame around every screen and the place a sidebar goes later.
+frame around every screen.
 
 | Path                     | Screen              | Reachable                      |
 | ------------------------ | ------------------- | ------------------------------ |
@@ -187,7 +191,8 @@ frame around every screen and the place a sidebar goes later.
 | `/invite/:token`         | `InvitePage`        | always (public)                |
 | `/reset-password/:token` | `ResetPasswordPage` | always (public)                |
 | `/oauth/consent`         | `ConsentPage` (an Assistant's consent screen) | logged in |
-| `/`                      | `HomePage`          | logged in                      |
+| `/`                      | `HomePage` (tab «Главная») | logged in               |
+| `/lists`                 | `ListsPage` (tab «Списки») | logged in               |
 | `/lists/:id`             | `ListPage`          | logged in                      |
 | `/lists/:id/settings`    | `ListSettingsPage`  | logged in                      |
 | `/lists/:id/categories`  | `CategoriesPage`    | logged in                      |
@@ -212,6 +217,19 @@ frame around every screen and the place a sidebar goes later.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
+
+**Tabs** (#213): Home (`HOME_PATH`) and «Списки» (`LISTS_PATH`, a valid Announcement `url`) each
+give their `Page` the app's `tabBar` (`app/AppTabBar`: the `TabBar` «Главная», «Списки»), so inner
+screens have none; `AppShell` draws no tab bar. «Списки» shows the Lists of one List kind, chosen
+with the segments «Покупки» / «TODO» / «Желания» (the kind texts) and kept on the device in `localStorage`
+(`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): Shared lists in a group
+with no header, then the Member's Private ones under «Только мои» (absent when there are none),
+each by name; «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in the nav
+bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a Home List
+row puts `OPENED_FROM_HOME` in the history state, and the List screen then goes back to «Семья»;
+without it (opened from «Списки», a push message, a typed URL, back from its settings) it goes back
+to «Списки». A Child list keeps going back to its Child page, a Goal list's screen is its Goal page,
+and List settings goes back to its List. Deleting a List still goes to Home (`useListHome`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;

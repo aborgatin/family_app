@@ -5,11 +5,11 @@ import { ItemsSection } from './ItemsSection';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listSettingsPath } from './listPaths';
 import type { GoalHome } from './useGoalLists';
-import { useListHome } from './useListHome';
+import { useListBack } from './useListHome';
 import { useLists } from './useLists';
 
 interface ListPageProps {
-  /** Path of Home, where the screen goes back to (unless it is a Child list's). */
+  /** Path of Home, where the screen goes back to when opened from there. */
   homePath: string;
   /** A Goal list's Goal page, which stands for its List screen. */
   useGoalHome: GoalHome;
@@ -17,8 +17,9 @@ interface ListPageProps {
 
 /**
  * The List screen (`/lists/:id`): the List's name as the large title and its Items
- * (`ItemsSection`); the gear opens «Настройки списка». It goes back to Home, a Child list's to
- * the Child page (`useListHome`). A List that disappears while open says so. A Goal list has no
+ * (`ItemsSection`); the gear opens «Настройки списка». It goes back to where it was opened from,
+ * Home or «Списки» («Списки» when opened directly), a Child list's to the Child page
+ * (`useListBack`). A List that disappears while open says so. A Goal list has no
  * List screen: its Goal page shows its Items, so the screen goes there (where an Item's screen
  * goes back to as well). Data only through `useLists()`.
  */
@@ -26,7 +27,7 @@ export function ListPage({ homePath, useGoalHome }: ListPageProps) {
   const { t } = useTranslation();
   const { load } = useLists();
   const list = useRouteList(load);
-  const back = useListHome(list, homePath);
+  const back = useListBack(list, homePath);
   const goalHome = useGoalHome(list?.goalId ?? undefined);
 
   if (list === undefined) {

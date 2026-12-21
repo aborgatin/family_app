@@ -567,6 +567,55 @@ export default {
       path: "/",
       steps: [{ waitFor: "text=Супермаркет" }, { waitFor: childCard("Соня") }],
     },
+
+    // «Списки», the second tab (#213): «Покупки» the first time, Shared lists without a header.
+    {
+      name: "lists-shopping",
+      group: "Lists tab",
+      path: "/lists",
+      steps: [{ waitFor: "text=Гипермаркет" }],
+    },
+    // The todo kind (the second segment): the Shared ones, then «Ремонт» under «Только мои»;
+    // chosen with a tap.
+    {
+      name: "lists-todo",
+      group: "Lists tab",
+      path: "/lists",
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        { click: "role=radio >> nth=1" },
+        { waitFor: "text=Только мои" },
+      ],
+    },
+    // «Желания», remembered on the device from the last visit.
+    {
+      name: "lists-wish",
+      group: "Lists tab",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "WISH" },
+      steps: [{ waitFor: "text=Книги" }],
+    },
+    // A kind with no Lists: «Списков пока нет».
+    {
+      name: "lists-empty",
+      group: "Lists tab",
+      path: "/lists",
+      initScript: noLists,
+      steps: [{ waitFor: "text=Списков пока нет" }],
+    },
+    // «+»: the new List sheet for the chosen kind.
+    {
+      name: "lists-new",
+      group: "Lists tab",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        { click: 'role=button[name="Новый список покупок"]' },
+        { waitFor: "role=dialog" },
+        { wait: 300 },
+      ],
+    },
     // The Goals switch on: «Цели и сферы» after «Медкарта» (#154).
     {
       name: "home-goals",

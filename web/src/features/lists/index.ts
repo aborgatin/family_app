@@ -1,5 +1,6 @@
 export { ListsSection } from './ListsSection';
 export { ListPage } from './ListPage';
+export { ListsPage } from './ListsPage';
 export { CategoriesPage } from './CategoriesPage';
 export { DoneEarlierPage } from './DoneEarlierPage';
 export { ItemPage } from './ItemPage';
@@ -9,6 +10,7 @@ export {
   LIST_ITEM_PATH,
   LIST_PATH,
   LIST_SETTINGS_PATH,
+  LISTS_PATH,
 } from './listPaths';
 export { ListSettingsPage } from './ListSettingsPage';
 export { GoalListSection } from './GoalListSection';

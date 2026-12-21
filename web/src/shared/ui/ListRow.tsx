@@ -5,17 +5,48 @@ import { Icon, type IconName } from './Icon';
 import { Spinner } from './Spinner';
 
 type RowAction =
-  /** Opens another screen: the row gets a chevron. */
-  | { to: string; href?: never; onClick?: never; destructive?: never; accent?: never }
+  /**
+   * Opens another screen: the row gets a chevron. `state` goes into the history entry it opens
+   * (where the screen was opened from).
+   */
+  | {
+      to: string;
+      state?: unknown;
+      href?: never;
+      onClick?: never;
+      destructive?: never;
+      accent?: never;
+    }
   /** Opens a page outside the app in a new tab: an accent-coloured row (an Idea's issue link). */
-  | { href: string; to?: never; onClick?: never; destructive?: never; accent?: never }
+  | {
+      href: string;
+      to?: never;
+      state?: never;
+      onClick?: never;
+      destructive?: never;
+      accent?: never;
+    }
   /**
    * Does something; `destructive` makes it a red row (e.g. «Выйти», «Удалить …»), `accent` an
    * accent-coloured one that adds something (e.g. «Пригласить взрослого…»).
    */
-  | { onClick: () => void; destructive?: boolean; accent?: boolean; to?: never; href?: never }
+  | {
+      onClick: () => void;
+      destructive?: boolean;
+      accent?: boolean;
+      to?: never;
+      state?: never;
+      href?: never;
+    }
   /** Only shows something: not tappable. */
-  | { to?: never; href?: never; onClick?: never; destructive?: never; accent?: never };
+  | {
+      to?: never;
+      state?: never;
+      href?: never;
+      onClick?: never;
+      destructive?: never;
+      accent?: never;
+    };
 
 /** What a row shows, the same in a `ListRow` and an `EditableRow`. */
 export interface RowContentProps {
@@ -104,7 +135,7 @@ export function ListRow({
 
   if (action.to !== undefined) {
     return (
-      <RouterLink to={action.to} className={`${ROW} ${TAPPABLE}`}>
+      <RouterLink to={action.to} state={action.state} className={`${ROW} ${TAPPABLE}`}>
         {inside}
       </RouterLink>
     );

@@ -19,13 +19,14 @@ step with the headings).
   keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with
   undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link,
-  Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice,
-  DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl,
-  SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle,
-  SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps,
-  CommentRow, Composer, IconSquare, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid
-  and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, TabBar, Page, Button,
+  Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection,
+  ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow,
+  SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows,
+  DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge,
+  StatusSteps, CommentRow, Composer, IconSquare, ChildAvatar, PictureChoice, ConfirmRow,
+  ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections,
+  Toast, Spinner
 
 ## Tokens
 
@@ -208,15 +209,28 @@ Three more hooks keep screens from writing the same state twice:
 
 ### AppShell
 
-The layout route around every screen (`app/routes.tsx`). One content pane today; M2's two-pane
-layout adds a sidebar next to it here, so screens don't change. Screens never use it directly.
+The layout route around every screen (`app/routes.tsx`): one content pane, as wide as the window,
+on every device (spec #208 keeps the single pane: no sidebar; the two tab screens get a bottom
+`TabBar` instead). Screens never use it directly.
+
+### TabBar
+
+The iOS tab bar (#213), fixed at the bottom of the window over `bar` (with the backdrop blur) and a
+top hairline (`separator`). `tabs`: `{to, label, icon}` in order; each tab is a link with an `Icon`
+(24px) over its label in `caption`, `accent` for the current one (`aria-current="page"`: its path is
+the location's, exactly) and `secondary-label` for the others. A `nav` named by `label` («Вкладки»).
+It pads by `safe-area-inset-bottom`. Wide windows get the same bar along the bottom, its tabs spread
+across the 640px column. Keyboard: Tab reaches each tab after the content, Enter opens it. Given to
+a `Page` as `tabBar`, by Home and «Списки» only (`app/AppTabBar`: «Главная», «Списки»), so inner
+screens have none.
 
 ### Page
 
 Every logged-in screen is one `Page`: `title`, optional `back` (`{to, title}` of the previous
 screen) and `actions` (the nav bar's trailing slot), then the content. Optional `subtitle`: a
 line in `subhead` `secondary-label` under the large title, scrolling away with it (an Idea's
-«Анна · вчера»).
+«Анна · вчера»). Optional `tabBar`: a `TabBar` at the bottom, given only by the tab screens
+(Home and «Списки»); the content then leaves room under it for the bar.
 
 - The nav bar is sticky. At the top it is transparent; once content scrolls under it, it turns
   translucent (`bar` + backdrop blur) with a hairline. The large title (`h1`) scrolls away with the
@@ -531,7 +545,8 @@ A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (se
 `Initials`-wide slot, and the hairline above the row then starts at the text, as on iOS), `value`
 (right-aligned, secondary colour), `busy` (spinner). What it does decides what it is:
 
-- `to`: opens another screen, chevron on the right (a link);
+- `to`: opens another screen, chevron on the right (a link); `state` goes into the history entry
+  (a List row on Home says it was opened from Home, so the List goes back there);
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
   accent text for a row that adds something («Пригласить взрослого…», «Добавить ребёнка»);
 - `href`: opens a page outside the app in a new tab, accent text, no chevron (an Idea's «Issue

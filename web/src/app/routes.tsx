@@ -28,7 +28,9 @@ import {
   LIST_SETTINGS_PATH,
   ListPage,
   ListSettingsPage,
+  ListsPage,
   ListsSection,
+  LISTS_PATH,
 } from '@/features/lists';
 import {
   CHILD_CARD_PATH,
@@ -67,11 +69,12 @@ import {
   ReviewsArchivePage,
 } from '@/features/goals';
 import { AppShell } from '@/shared/ui';
+import { AppTabBar } from './AppTabBar';
 import { SaveRejectedToast } from './SaveRejectedToast';
 
 export const routes: RouteObject[] = [
   {
-    // The frame around every screen (and, from M2, the sidebar), and the one place that says a
+    // The frame around every screen, and the one place that says a
     // change was rejected.
     element: (
       <>
@@ -85,7 +88,8 @@ export const routes: RouteObject[] = [
         // /login (and back afterwards) when this device is logged out.
         element: <AuthGuard />,
         children: [
-          { path: HOME_PATH, element: <HomePage /> },
+          { path: HOME_PATH, element: <HomePage tabBar={<AppTabBar />} /> },
+          { path: LISTS_PATH, element: <ListsPage tabBar={<AppTabBar />} /> },
           {
             path: CHILD_PATH,
             element: (

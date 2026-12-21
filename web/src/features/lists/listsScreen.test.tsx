@@ -1,0 +1,293 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  anna,
+  boris,
+  invitesHandler,
+  itemRow,
+  listRow,
+  masha,
+  membersHandler,
+  sessionHandler,
+} from '@/test/fixtures';
+import ru from '@/shared/i18n/locales/ru.json';
+import { goalListRow, goalRow } from '@/test/goals';
+import { listIconOf } from '@/test/listIcon';
+import { renderApp } from '@/test/renderApp';
+import { server } from '@/test/server';
+import { syncServer } from '@/test/syncServer';
+
+// The tab bar «Главная» / «Списки» and the «Списки» screen (spec #13 / #208, ticket #213).
+
+/** The todo List kind's segment and its new List sheet, as the kind texts name them. */
+const TODO = ru.lists.kind.todo;
+const NEW_TODO_LIST = ru.lists.newKind.todo;
+
+beforeEach(() => {
+  document.cookie = 'XSRF-TOKEN=token-from-server';
+  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+});
+
+/** The tab bar, or null where it isn't shown. */
+function tabBar() {
+  return screen.queryByRole('navigation', { name: 'Вкладки' });
+}
+
+/** The tab bar, which must be shown. */
+function shownTabBar() {
+  const bar = tabBar();
+  if (bar === null) throw new Error('no tab bar');
+  return bar;
+}
+
+/** Each tab as «label» with «*» after the current one. */
+function tabs() {
+  const bar = tabBar();
+  if (bar === null) return null;
+  return within(bar)
+    .getAllByRole('link')
+    .map((tab) => `${tab.textContent}${tab.getAttribute('aria-current') === 'page' ? '*' : ''}`);
+}
+
+describe('The tab bar', () => {
+  it('shows on Home with «Главная» current, and «Списки» opens the «Списки» screen', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    await screen.findByRole('heading', { level: 1, name: 'Семья' });
+
+    expect(tabs()).toEqual(['Главная*', 'Списки']);
+
+    await user.click(within(shownTabBar()).getByRole('link', { name: 'Списки' }));
+    expect(app.location()).toBe('/lists');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Списки' })).toBeInTheDocument();
+    expect(tabs()).toEqual(['Главная', 'Списки*']);
+
+    await user.click(within(shownTabBar()).getByRole('link', { name: 'Главная' }));
+    expect(app.location()).toBe('/');
+  });
+
+  it.each([
+    ['a List', `/lists/${listRow(1, 'Супермаркет', 'SHOPPING').id}`, 'Супермаркет'],
+    ['a Child page', `/children/${masha.id}`, 'Маша'],
+    ['Settings', '/settings', 'Настройки'],
+  ])('doesn’t show on %s', async (_, path, title) => {
+    syncServer.seed('list', [listRow(1, 'Супермаркет', 'SHOPPING')]);
+    syncServer.seed('child', [masha]);
+    server.use(membersHandler([anna, boris]), invitesHandler([]));
+
+    renderApp(path);
+    await screen.findByRole('heading', { level: 1, name: title });
+
+    expect(tabBar()).toBeNull();
+  });
+});
+
+/**
+ * What «Списки» shows under its segments, top to bottom: each group as «[header]» (none for the
+ * Shared group), each List row as «icon · name · count», or the empty text.
+ */
+function shown() {
+  const main = screen.getByRole('main');
+  const empty = within(main).queryByText('Списков пока нет');
+  if (empty !== null) return ['Списков пока нет'];
+  return within(main)
+    .queryAllByRole('link')
+    .map((row) => {
+      const group = row.closest('section');
+      const header = group?.querySelector('h2')?.textContent;
+      const name = row.textContent;
+      return `${header === undefined ? '' : `[${header}] `}${listIconOf(row)} · ${name}`;
+    });
+}
+
+async function listsScreen() {
+  const app = renderApp('/lists');
+  await screen.findByRole('radiogroup', { name: 'Вид' });
+  return app;
+}
+
+describe('«Списки»', () => {
+  const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
+  const pharmacy = listRow(2, 'Аптека', 'SHOPPING');
+  const secret = listRow(3, 'Сюрприз', 'SHOPPING', { visibility: 'PRIVATE' });
+  const books = listRow(4, 'Бытовое', 'SHOPPING', { visibility: 'PRIVATE' });
+  const chores = listRow(5, 'Дом', 'TODO');
+  const mashas = listRow(6, 'Школа', 'TODO', { childId: masha.id });
+  const gifts = listRow(7, 'Подарки', 'WISH');
+  const marathon = goalRow(1, 'Марафон', 2026);
+
+  beforeEach(() => {
+    syncServer.seed('child', [masha]);
+    syncServer.seed('goal', [marathon]);
+    syncServer.seed('list', [
+      groceries,
+      pharmacy,
+      secret,
+      books,
+      chores,
+      mashas,
+      gifts,
+      goalListRow(1, marathon),
+    ]);
+    syncServer.seed('item', [
+      itemRow(1, groceries.id, 'Молоко'),
+      itemRow(2, groceries.id, 'Хлеб'),
+      itemRow(3, groceries.id, 'Сыр', { done: true }),
+      itemRow(4, secret.id, 'Торт'),
+    ]);
+  });
+
+  it('shows «Покупки» first: Shared lists by name, then «Только мои», each with its icon and open Items', async () => {
+    await listsScreen();
+
+    expect(screen.getByRole('radio', { name: 'Покупки' })).toBeChecked();
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Вид' }))
+        .getAllByRole('radio')
+        .map((segment) => segment.closest('label')?.textContent),
+    ).toEqual(['Покупки', TODO, 'Желания']);
+    await waitFor(() => {
+      expect(shown()).toEqual([
+        'cart/green · Аптека0',
+        'cart/green · Супермаркет2',
+        '[Только мои] cart/green · Бытовое0',
+        '[Только мои] cart/green · Сюрприз1',
+      ]);
+    });
+  });
+
+  it('shows the chosen kind’s Lists, without Child lists, Goal lists or «Только мои» when it has none', async () => {
+    const user = userEvent.setup();
+    await listsScreen();
+    await waitFor(() => {
+      expect(shown()).toHaveLength(4);
+    });
+
+    await user.click(screen.getByRole('radio', { name: TODO }));
+    expect(shown()).toEqual(['listChecks/blue · Дом0']);
+
+    await user.click(screen.getByRole('radio', { name: 'Желания' }));
+    expect(shown()).toEqual(['gift/pink · Подарки0']);
+  });
+
+  it('says «Списков пока нет» for a kind with no Lists', async () => {
+    syncServer.change('list', gifts.id, 'deleted');
+    const user = userEvent.setup();
+    await listsScreen();
+
+    await user.click(screen.getByRole('radio', { name: 'Желания' }));
+    await waitFor(() => {
+      expect(shown()).toEqual(['Списков пока нет']);
+    });
+  });
+
+  it('keeps the chosen kind on this device: it is still chosen after a reload', async () => {
+    const user = userEvent.setup();
+    const first = await listsScreen();
+    await user.click(screen.getByRole('radio', { name: 'Желания' }));
+    first.unmount();
+
+    await listsScreen();
+    expect(screen.getByRole('radio', { name: 'Желания' })).toBeChecked();
+    await waitFor(() => {
+      expect(shown()).toEqual(['gift/pink · Подарки0']);
+    });
+  });
+
+  it('«+» opens the new List sheet for the chosen kind, and the new List shows under it', async () => {
+    const user = userEvent.setup();
+    await listsScreen();
+    await user.click(screen.getByRole('radio', { name: TODO }));
+
+    await user.click(
+      within(screen.getByRole('banner')).getByRole('button', { name: NEW_TODO_LIST }),
+    );
+    const sheet = screen.getByRole('dialog', { name: NEW_TODO_LIST });
+    await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(shown()).toEqual(['listChecks/blue · Дом0', 'listChecks/blue · Ремонт0']);
+    });
+    await waitFor(() => {
+      expect(syncServer.operations('list')).toHaveLength(1);
+    });
+    expect(syncServer.operations('list')[0]?.fields).toMatchObject({
+      name: 'Ремонт',
+      kind: 'TODO',
+      visibility: 'SHARED',
+    });
+  });
+});
+
+describe('Back from a List', () => {
+  const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
+  const mashas = listRow(6, 'Школа', 'TODO', { childId: masha.id });
+
+  beforeEach(() => {
+    syncServer.seed('child', [masha]);
+    syncServer.seed('list', [groceries, mashas]);
+  });
+
+  /** The back link in the nav bar. */
+  function back() {
+    const [link] = within(screen.getByRole('banner')).getAllByRole('link');
+    if (link === undefined) throw new Error('no back link');
+    return link;
+  }
+
+  it('goes to «Списки» from a List opened there', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/lists');
+    await user.click(await screen.findByRole('link', { name: /Супермаркет/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+
+    expect(back()).toHaveAccessibleName('Списки');
+    await user.click(back());
+    expect(app.location()).toBe('/lists');
+  });
+
+  it('goes to Home from a List opened there', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    const shopping = await screen.findByRole('region', { name: 'Покупки' });
+    await user.click(await within(shopping).findByRole('link', { name: /Супермаркет/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+
+    expect(back()).toHaveAccessibleName('Семья');
+    await user.click(back());
+    expect(app.location()).toBe('/');
+  });
+
+  it('goes to «Списки» from a List opened directly (a push message, a typed URL)', async () => {
+    const user = userEvent.setup();
+    const app = renderApp(`/lists/${groceries.id}`);
+    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+
+    expect(back()).toHaveAccessibleName('Списки');
+    await user.click(back());
+    expect(app.location()).toBe('/lists');
+  });
+
+  it('goes to «Списки» from a List reached back from its settings', async () => {
+    const user = userEvent.setup();
+    renderApp(`/lists/${groceries.id}/settings`);
+    await screen.findByRole('heading', { level: 1, name: 'Настройки списка' });
+
+    expect(back()).toHaveAccessibleName('Супермаркет');
+    await user.click(back());
+    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+    expect(back()).toHaveAccessibleName('Списки');
+  });
+
+  it('keeps going to the Child page from a Child list opened directly', async () => {
+    renderApp(`/lists/${mashas.id}`);
+    await screen.findByRole('heading', { level: 1, name: 'Школа' });
+
+    await waitFor(() => {
+      expect(back()).toHaveAccessibleName('Маша');
+    });
+    expect(back()).toHaveAttribute('href', `/children/${masha.id}`);
+  });
+});

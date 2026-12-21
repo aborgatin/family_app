@@ -1,5 +1,6 @@
 export { AppShell } from './AppShell';
 export { Page, type PageBack } from './Page';
+export { TabBar, type Tab } from './TabBar';
 export { Button } from './Button';
 export { Link } from './Link';
 export { Icon, type IconName } from './Icon';

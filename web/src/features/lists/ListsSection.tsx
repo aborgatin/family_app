@@ -7,6 +7,7 @@ import { KIND_TEXTS, LIST_KINDS, type List, type ListKind } from './listTypes';
 import { NewListSheet } from './NewListSheet';
 import { isGoalList } from './useGoalLists';
 import { useOpenItemCounts } from './useItems';
+import { OPENED_FROM_HOME } from './useListHome';
 import { newListId, useLists } from './useLists';
 
 interface ListsSectionProps {
@@ -49,6 +50,7 @@ export function ListsSection({ childId }: ListsSectionProps) {
       <ListRow
         key={list.id}
         to={listPath(list.id)}
+        state={childId === undefined ? OPENED_FROM_HOME : undefined}
         title={list.name}
         subtitle={subtitle}
         leading={<IconSquare {...listIcon(list)} />}

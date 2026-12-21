@@ -4,8 +4,8 @@ import { NavBarRegistry, OfflineCorner } from './OfflineIndicator';
 
 /**
  * The frame every screen renders in (a layout route in `app/routes.tsx`). Today it holds one
- * content pane as wide as the window, and each `Page` centres its own column in it. M2's two-pane
- * layout adds a sidebar next to the content pane here, without touching any screen.
+ * content pane as wide as the window, and each `Page` centres its own column in it. The tab bar
+ * is not here: the two tab screens give their `Page` a `TabBar`.
  *
  * It also owns the offline indicator's fallback spot: screens without a nav bar (auth, start-up
  * error) get it in the same top-right corner; a `Page` shows it in its own nav bar.
