@@ -1741,12 +1741,12 @@ a Vite native-config-loader warning).
     `dueTime` (`HH:mm` or `null`), `url` (the Item's screen, `/lists/:id/items/:itemId`).
   - `type: 'announcement'` (spec #120, «Что нового»): `title`, `body`, `url` (always sent; `/`
     when the catalog entry names no screen). The Update summary (spec #219) is this type too, with
-    server-written text and `url` `/whats-new`, so it needed no worker change. The worker shows `title` and `body` exactly as they
-    come, with nothing added (iOS already shows «Семья» above it), and a tap follows the same
-    `notificationclick` path. This consciously breaks spec #104's "codes, not texts": an
-    Announcement is hand-written text with nothing to compose, and finished text keeps it readable
-    by any worker that knows the type, whatever the text says. A missing or wrong-typed field
-    gives «Семья», as for the other types.
+    server-written text and `url` `/whats-new`, so it needed no worker change. The worker shows
+    `title` and `body` exactly as they come, with nothing added (iOS already shows «Семья» above
+    it), and a tap follows the same `notificationclick` path. This consciously breaks spec #104's
+    "codes, not texts": an Announcement is hand-written text with nothing to compose, and finished
+    text keeps it readable by any worker that knows the type, whatever the text says. A missing or
+    wrong-typed field gives «Семья», as for the other types.
   - `type: 'dose'` (spec #128, ticket #136; title «Медкарта», `medical.title`): `actorName`,
     `actorGrammaticalGender` (as in a `notification`), `childName`, `url` (the Illness,
     `/children/:id/medical/illnesses/:illnessId`), and `via` for a dose an Assistant logged (#179;

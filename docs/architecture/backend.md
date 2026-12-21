@@ -698,8 +698,9 @@ Notifications (spec #189).
   is new, that entry becomes one `PushMessage.announcement` per Member (`family.Members.all()`;
   Children are not Members); when two or more are, each Member gets one Update summary instead
   (spec #219, ticket #221): the `announcement` payload `Announcements.UPDATE_SUMMARY`, «Приложение
-  обновилось» / «Сразу несколько новинок. Нажмите, чтобы посмотреть все.», url `/whats-new`. `Pushes.sendTo` leaves out those whose switch is off, and they never get that one, even
-  after turning it on. Mute does not apply. On the first step ever (`StepRuns` has no previous run,
+  обновилось» / «Сразу несколько новинок. Нажмите, чтобы посмотреть все.», url `/whats-new`.
+  `Pushes.sendTo` leaves out those whose switch is off, and they never get that one, even after
+  turning it on. Mute does not apply. On the first step ever (`StepRuns` has no previous run,
   the Reminders' marker) `SchedulerStep` drops the pushes `takeNew` returns, so every entry is
   recorded and nothing is sent, and a new installation gets none
   of the old ones; the release that introduced Announcements shipped an empty catalog for the same
