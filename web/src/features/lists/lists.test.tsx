@@ -5,7 +5,7 @@ import ru from '@/shared/i18n/locales/ru.json';
 import { anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { pickFromMoreMenu } from '@/test/navBar';
-import { pinnedRows } from '@/test/home';
+import { pinnedRows, pinnedSection } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -39,7 +39,7 @@ async function openSettingsFromMenu(user: UserEvent) {
 /** Opens «Супермаркет» from «Закреплённые» on Home, then its «Настройки списка». */
 async function openSettingsFromHome(user: UserEvent) {
   await user.click(
-    await within(await screen.findByRole('region', { name: 'Закреплённые' })).findByRole('link', {
+    await within(await pinnedSection()).findByRole('link', {
       name: /Супермаркет/,
     }),
   );

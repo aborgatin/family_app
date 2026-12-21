@@ -15,6 +15,7 @@ import {
 } from '@/test/fixtures';
 import ru from '@/shared/i18n/locales/ru.json';
 import { goalListRow, goalRow } from '@/test/goals';
+import { pinnedSection } from '@/test/home';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { backLink, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
@@ -87,8 +88,8 @@ describe('The tab bar', () => {
 });
 
 /**
- * What «Списки» shows under its segments, top to bottom: each List row as «icon+badge · text» (name, the
- * Visibility VoiceOver reads, open count), with «[header]» before a row in a group with a header, or the empty text.
+ * What «Списки» shows under its segments, top to bottom: each List row as «icon+badge · text» (the
+ * name, the Visibility VoiceOver reads, the open count), or the empty text.
  */
 function shown() {
   const main = screen.getByRole('main');
@@ -96,10 +97,7 @@ function shown() {
   if (empty !== null) return ['Списков пока нет'];
   return within(main)
     .queryAllByRole('link')
-    .map((row) => {
-      const header = row.closest('section')?.querySelector('h2')?.textContent;
-      return `${header === undefined ? '' : `[${header}] `}${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`;
-    });
+    .map((row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`);
 }
 
 async function listsScreen() {
@@ -257,7 +255,7 @@ describe('Back from a List', () => {
   it('goes to Home from a List opened there', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
-    const pinned = await screen.findByRole('region', { name: 'Закреплённые' });
+    const pinned = await pinnedSection();
     await user.click(await within(pinned).findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
@@ -357,7 +355,7 @@ describe('Back from a List opened from Home, after an inner screen', () => {
   ])('still goes to Home after %s', async (_, name, visit) => {
     const user = userEvent.setup();
     const app = renderApp('/');
-    const section = await screen.findByRole('region', { name: 'Закреплённые' });
+    const section = await pinnedSection();
     await user.click(await within(section).findByRole('link', { name: new RegExp(name) }));
     await screen.findByRole('heading', { level: 1, name });
 
@@ -372,7 +370,7 @@ describe('Back from a List opened from Home, after an inner screen', () => {
   it('passes on where the List was opened from only among its screens, not to the screen it leaves for', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
-    const section = await screen.findByRole('region', { name: 'Закреплённые' });
+    const section = await pinnedSection();
     await user.click(await within(section).findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
     await pickFromMoreMenu(user, 'Настройки');
@@ -404,7 +402,7 @@ describe('Deleting a List', () => {
   it('goes to Home for a List opened from Home', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
-    const pinned = await screen.findByRole('region', { name: 'Закреплённые' });
+    const pinned = await pinnedSection();
     await user.click(await within(pinned).findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
@@ -438,9 +436,9 @@ describe('A toast on the tab screens', () => {
   const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
   /**
-   * The toast's floating frame, which sets how far above the window's bottom it sits: jsdom lays
-   * nothing out, so whether its bottom padding keeps clear of the tab bar (`pb-tab-bar-*`) is the
-   * one thing a test can see of its position.
+   * Whether the toast's floating frame, which sets how far above the window's bottom it sits, keeps
+   * clear of the tab bar: jsdom lays nothing out, so its bottom padding (`pb-tab-bar-*`) is the one
+   * thing a test can see of its position.
    */
   async function aboveTabBar() {
     const frame = (await screen.findByRole('alert')).parentElement;

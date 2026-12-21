@@ -24,6 +24,15 @@ export function useListOrigin(): typeof OPENED_FROM_HOME | undefined {
 }
 
 /**
+ * Home («Семья») as the back of a screen opened from Home (`useListOrigin`; «Закреплённые»): a
+ * List screen, or the Goal page a pinned Goal list opens; `undefined` when opened another way.
+ */
+export function useOpenedFromHomeBack(homePath: string): PageBack | undefined {
+  const { t } = useTranslation();
+  return useListOrigin() === undefined ? undefined : { to: homePath, title: t('app.name') };
+}
+
+/**
  * Where the List screen goes back to, and where the app goes once the List is deleted: Home
  * («Семья») for a List opened from Home (`useListOrigin`; «Закреплённые»), a Child list included;
  * otherwise a Child list's Child page (titled with the Child's name); «Списки» for any other List
@@ -31,12 +40,10 @@ export function useListOrigin(): typeof OPENED_FROM_HOME | undefined {
  */
 export function useListBack(list: List | undefined, homePath: string): PageBack {
   const { t } = useTranslation();
-  const origin = useListOrigin();
+  const homeBack = useOpenedFromHomeBack(homePath);
   const childId = list === undefined ? undefined : childIdOf(list);
   const { child } = useChild(childId);
-  if (origin !== undefined) {
-    return { to: homePath, title: t('app.name') };
-  }
+  if (homeBack !== undefined) return homeBack;
   if (childId !== undefined) {
     return { to: childPath(childId), title: child?.name ?? t('children.title') };
   }

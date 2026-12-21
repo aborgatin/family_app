@@ -14,7 +14,7 @@ import {
 import { goalListRow, goalRow, goalsProfileRow } from '@/test/goals';
 import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
-import { pinnedRows } from '@/test/home';
+import { pinnedRows, pinnedSection } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -30,11 +30,6 @@ const pharmacy = listRow(2, 'Аптека', 'SHOPPING', { icon: 'pill', iconColo
 const chores = listRow(3, 'Дом', 'TODO');
 const gifts = listRow(4, 'Подарки', 'WISH');
 const own = listRow(5, 'Моё', 'TODO', { visibility: 'PRIVATE' });
-
-/** «Закреплённые» on Home. */
-function pinnedSection() {
-  return screen.findByRole('region', { name: 'Закреплённые' });
-}
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';

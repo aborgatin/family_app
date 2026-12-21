@@ -44,9 +44,9 @@ export function TabBar({ label, tabs }: TabBarProps) {
               to={tab.to}
               end
               className={({ isActive }) =>
-                'flex min-h-(--tab-bar-height) min-w-16 cursor-pointer flex-col items-center justify-center ' +
-                'gap-0.5 rounded-md px-3 pt-1.5 pb-1 text-caption font-medium no-underline ' +
-                'select-none focus-visible:outline-2 focus-visible:-outline-offset-2 ' +
+                'flex min-h-(--tab-bar-height) min-w-16 cursor-pointer flex-col items-center ' +
+                'justify-center gap-0.5 rounded-md px-3 pt-1.5 pb-1 text-caption font-medium ' +
+                'no-underline select-none focus-visible:outline-2 focus-visible:-outline-offset-2 ' +
                 'focus-visible:outline-accent ' +
                 (isActive ? 'text-accent' : 'text-secondary-label hover:text-label')
               }

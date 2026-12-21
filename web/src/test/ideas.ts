@@ -18,11 +18,16 @@ export function ideaRow(title: string, fields: Record<string, unknown> = {}) {
     status: 'new',
     createdAt: '2026-12-19T09:00:00Z',
     lastActivityAt: '2026-12-19T09:00:00Z',
+    via: null as string | null,
+    issueUrl: null as string | null,
     ...fields,
   };
 }
 
-/** A comment as the pull sends it: written on 20 December at 10:12 Moscow time unless `fields` say otherwise. */
+/**
+ * A comment as the pull sends it: written on 20 December at 10:12 Moscow time unless `fields` say
+ * otherwise.
+ */
 export function commentRow(
   ideaId: string,
   authorId: string,

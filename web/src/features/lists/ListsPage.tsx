@@ -18,9 +18,10 @@ interface ListsPageProps {
  * «Списки» (`/lists`), the second tab: the Lists of one List kind, chosen with the segments
  * «Покупки» / «TODO» / «Желания» (kept on the device, `listsKindChoice`; «Покупки» the first
  * time). One group by name, Shared and Private lists together, every row with its List icon
- * carrying its Visibility badge (a lock or two people) and its count of open Items. Child lists and Goal lists live on their
- * Child page and Goal page and are left out. «+» in the nav bar opens the new List sheet
- * for the chosen kind, named by its «Новый список …» title. Data only through `useLists()`.
+ * carrying its Visibility badge (a lock or two people) and its count of open Items. Child lists
+ * and Goal lists live on their Child page and Goal page and are left out. «+» in the nav bar opens
+ * the new List sheet for the chosen kind, named by its «Новый список …» title. Data only through
+ * `useLists()`.
  */
 export function ListsPage({ tabBar }: ListsPageProps) {
   const { t } = useTranslation();

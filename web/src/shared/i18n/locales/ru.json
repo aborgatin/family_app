@@ -217,7 +217,7 @@
     "confirmClearBought_other": "Очистить {{count}} товара?",
     "notFound": "Такого списка нет: возможно, его удалили.",
     "settings": "Настройки списка",
-    "settingsEntry": "Настройки",
+    "settingsLink": "Настройки",
     "delete": "Удалить список",
     "confirmDelete": "Удалить „{{name}}“ со всем содержимым?",
     "unnamedCategory": "Без категории",

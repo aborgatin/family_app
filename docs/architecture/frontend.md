@@ -245,9 +245,9 @@ Item, «Выполненные ранее») sit under one layout route, `ListSc
 them passes it on, so the List still goes back to «Семья» after an inner screen, and a new link
 can't forget it; a link leaving them (to Home, «Списки», a Child or Goal page) takes nothing along.
 A Child list not opened from Home keeps going back to its Child page, a Goal list's screen is its
-Goal page (which goes back to «Семья» when opened from «Закреплённые», reading the same
-`useListOrigin`, and to the Goals hub otherwise), and List settings goes back to its List. Deleting
-a List goes where its back goes (`useListBack`).
+Goal page (which goes back to «Семья» when opened from «Закреплённые», through the same
+`useOpenedFromHomeBack` as `useListBack`, and to the Goals hub otherwise), and List settings goes
+back to its List. Deleting a List goes where its back goes (`useListBack`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -1448,7 +1448,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   (`goal.target_equals_start`, `goal.year_out_of_range`, `goal.progress_kind_immutable`,
   `goal.habit_required`, `saveRejection.ts`).
 - **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы», or
-  «Семья» when opened from a pinned Goal list in «Закреплённые» (`useListOrigin`, #208);
+  «Семья» when opened from a pinned Goal list in «Закреплённые» (`useOpenedFromHomeBack`, #208);
   to Home while the switch is off): titled with the name; while the Goal has a Goal list, a «⋯» in
   the nav bar with «Закрепить на главной» / «Открепить от главной» (`useGoalPinMenuItem`, #214);
   «Название», «Зачем», «Сфера» and «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»),
@@ -1817,7 +1817,7 @@ helper a second test file needs moves here.
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
-| `moduleTiles()`, `moduleTile(name)`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; each row of «Закреплённые» as «icon+badge · text» |
+| `moduleTiles()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its «⋯» («Ещё») opened, or opened and `entry` picked |
 | `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |

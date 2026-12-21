@@ -1,7 +1,9 @@
+import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { IconSquare, ListRow } from '@/shared/ui';
+import { IconSquare, ListRow, type IconBadge } from '@/shared/ui';
 import { listIcon } from './listIcon';
 import { listPath } from './listPaths';
+import type { Visibility } from './listTypes';
 import type { List } from './listTypes';
 
 interface ListLinkRowProps {
@@ -22,6 +24,12 @@ interface ListLinkRowProps {
   showVisibility?: boolean;
 }
 
+/** Each Visibility's badge on the List icon, and what VoiceOver reads for it. */
+const VISIBILITY_BADGES: Record<Visibility, { badge: IconBadge; spoken: ParseKeys }> = {
+  PRIVATE: { badge: 'private', spoken: 'lists.visibility.private' },
+  SHARED: { badge: 'shared', spoken: 'lists.visibility.shared' },
+};
+
 /** A row opening a List's screen: its List icon, its name and its count of open Items. */
 export function ListLinkRow({
   list,
@@ -33,15 +41,15 @@ export function ListLinkRow({
   showVisibility = false,
 }: ListLinkRowProps) {
   const { t } = useTranslation();
-  const badge = list.visibility === 'PRIVATE' ? 'private' : 'shared';
+  const visibility = showVisibility ? VISIBILITY_BADGES[list.visibility] : undefined;
   return (
     <ListRow
       to={to ?? listPath(list.id)}
       state={state}
       title={title ?? list.name}
       subtitle={subtitle}
-      spokenText={showVisibility ? t(`lists.visibility.${badge}`) : undefined}
-      leading={<IconSquare {...listIcon(list)} badge={showVisibility ? badge : undefined} />}
+      spokenText={visibility === undefined ? undefined : t(visibility.spoken)}
+      leading={<IconSquare {...listIcon(list)} badge={visibility?.badge} />}
       value={openCounts === undefined ? undefined : (openCounts.get(list.id) ?? 0)}
     />
   );
