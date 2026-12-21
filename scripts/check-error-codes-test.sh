@@ -116,6 +116,29 @@ const FIELD_ERROR_KEYS = {
 EOF
 expect fail "a client code the server never sends" "$tree"
 
+tree="$(new_tree mcp-registry)"
+mkdir -p "$tree/backend/src/main/java/app/mcp/server" "$tree/backend/src/main/java/app/mcp/oauth"
+cat >"$tree/backend/src/main/java/app/mcp/server/ToolErrors.java" <<'EOF2'
+public final class ToolErrors {
+  public static final String OWNER_ONLY = "list.owner_only";
+}
+EOF2
+cat >"$tree/backend/src/main/java/app/mcp/oauth/Consent.java" <<'EOF2'
+@ConditionalOnProperty(name = "mcp.prune.enabled")
+class Consent {
+  ApiException a() { return new ApiException(HttpStatus.FORBIDDEN, ToolErrors.OWNER_ONLY); }
+  String generic() { return "errors.generic"; }
+}
+EOF2
+expect pass "mcp codes from the registry; property names and MCP_NOT_CODES are no codes" "$tree"
+
+cat >"$tree/backend/src/main/java/app/mcp/oauth/Consent.java" <<'EOF2'
+class Consent {
+  ApiException a() { return new ApiException(HttpStatus.FORBIDDEN, "list.owner_only"); }
+}
+EOF2
+expect fail "a bare code string in the mcp module, outside ToolErrors" "$tree"
+
 if ((failures > 0)); then
   echo "check-error-codes-test: $failures case(s) failed" >&2
   exit 1

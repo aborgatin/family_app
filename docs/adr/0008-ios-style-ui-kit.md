@@ -34,8 +34,8 @@ iOS style.
     where the device can hover, 44px tap targets on touch;
   - full keyboard support: visible focus, Enter saves, Esc cancels or closes.
 - **Tokens:** accent `#0062CC` (light) / `#0A84FF` (dark), grouped background `#F2F2F7` with white
-  cells, iOS red for destructive actions; the system font stack (SF on Apple devices) on the iOS type
-  scale in `rem`. No web fonts, no Dynamic Type for now.
+  cells, iOS red for destructive actions; the system font stack (SF on Apple devices) on the iOS
+  type scale in `rem`. No web fonts, no Dynamic Type for now.
 - **Theme:** light and dark from day one. Default follows the system; Settings «Оформление» offers
   «Авто / Светлая / Тёмная», stored per device (`localStorage`), applied before first paint.
 - **Interactions:** editing something that exists auto-saves (on leaving a field, on tapping a
@@ -47,7 +47,8 @@ iOS style.
 ## Consequences
 - Every M1 screen is restyled once (spec M1.5); later milestones build from the kit.
 - Our own kit means we maintain ~10 components, including swipe and edit mode. In exchange they
-  follow our accessibility, i18n (I2) and test-by-role (T1) rules, and adapt to the Mac in one place.
+  follow our accessibility, i18n (I2) and test-by-role (T1) rules, and adapt to the Mac in one
+  place.
 - The strict U1 rule makes small layout tweaks go through `shared/ui` props or components.
 - True macOS details (toolbar, sidebar) and Dynamic Type are not covered; both can be added inside
   `shared/ui` later without touching feature screens.

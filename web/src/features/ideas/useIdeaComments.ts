@@ -14,6 +14,8 @@ export interface IdeaComment {
   declines: boolean;
   /** Set by the server; until the pull brings it, the moment this device wrote it. */
   createdAt: string;
+  /** The Assistant it was written through («Claude»); none from a device (#197). */
+  via?: string | null;
 }
 
 /** Oldest first, ties broken by id. */

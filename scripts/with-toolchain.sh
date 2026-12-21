@@ -7,7 +7,9 @@
 #   scripts/with-toolchain.sh npx vitest run src/features/lists        # from web/
 #   ../scripts/with-toolchain.sh npm run typecheck
 #
-# Fails before running the command, naming the missing tool, when either is not installed.
+# Fails before running the command, naming the missing tool, when either is not installed. Run from
+# inside web/, it first installs web/node_modules with `npm ci` when they are missing or older than
+# package-lock.json (as check.sh does), so a fresh worktree's first vitest run works.
 # Self-test: scripts/with-toolchain-test.sh
 set -euo pipefail
 
@@ -16,7 +18,8 @@ set -euo pipefail
   exit 2
 }
 
-source "$(cd "$(dirname "$0")" && pwd)/lib/toolchain.sh"
+scripts="$(cd "$(dirname "$0")" && pwd)"
+source "$scripts/lib/toolchain.sh"
 use_node22 || {
   echo "with-toolchain.sh: Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)." >&2
   exit 1
@@ -31,5 +34,12 @@ use_jdk21 || {
   exit 1
 }
 [[ -n "${JAVA_HOME:-}" ]] && PATH="$JAVA_HOME/bin:$PATH"
+
+web="$(cd "$scripts/../web" 2>/dev/null && pwd -P || true)"
+if [[ -n "$web" && "$(pwd -P)/" == "$web/"* ]] &&
+  [[ ! -f "$web/node_modules/.package-lock.json" || "$web/package-lock.json" -nt "$web/node_modules/.package-lock.json" ]]; then
+  echo "with-toolchain.sh: web/node_modules missing or older than package-lock.json: npm ci" >&2
+  (cd "$web" && npm ci >&2)
+fi
 
 exec "$@"

@@ -219,7 +219,7 @@ class ListWrites {
             .filter(seen -> seen.id().equals(itemId))
             .findFirst()
             .orElseThrow();
-    return Map.of("item", reads.item(updated, reads.memberNames()));
+    return Map.of("item", reads.item(updated));
   }
 
   /**

@@ -144,7 +144,12 @@ class McpServerTest {
             "create_goal",
             "update_goal",
             "create_habit",
-            "update_habit");
+            "update_habit",
+            "list_ideas",
+            "get_idea",
+            "add_idea",
+            "comment_idea",
+            "set_idea_status");
   }
 
   @Test

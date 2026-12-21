@@ -13,7 +13,7 @@ scripts/screenshot.sh --out <dir> --date 2027-11-05  # as if today were 5 Novemb
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--out <dir>` | required | where the PNGs, `results.json` and `_logs/` go |
+| `--out <dir>` | required | where the PNGs, `previews/`, `results.json` and `_logs/` go |
 | `--only a,b` | all | route names to shoot |
 | `--config <file>` | `screens.mjs` | a `.mjs` (`export default {routes}`) or `.json` screens file |
 | `--worktree <path>` | this checkout | the checkout to build and run |
@@ -22,9 +22,11 @@ scripts/screenshot.sh --out <dir> --date 2027-11-05  # as if today were 5 Novemb
 | `--date YYYY-MM-DD` | today | shoot as if today were that day (below) |
 | `--gallery` | off | write `<out>/index.html`, a page with every shot (below) |
 
-Output is `<route>--<variant>.png`. `results.json` has each shot's final URL, step errors and
-console errors (and the `date` of a dated shot); the exit code is 1 if any step failed. View a PNG
-with the Read tool. Several runs
+Output is `<route>--<variant>.png`, and the same shot at half its width and height in
+`previews/<route>--<variant>.png`. `results.json` has each shot's final URL, its `preview`, step
+errors and console errors (and the `date` of a dated shot); the exit code is 1 if any step failed.
+An agent views the preview with the Read tool (a quarter of the pixels, so far fewer tokens; a
+phone shot is at the screen's own 390 px) and opens the full PNG only for a detail. Several runs
 from different checkouts can run at once: every service gets a free port and its own container.
 
 ## `--date`: another day

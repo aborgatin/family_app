@@ -10,42 +10,57 @@ component rules: [`design.md`](../design.md). Backend contract: [`backend.md`](b
 Read this index, then only the sections for your area (`scripts/check-doc-index.sh` keeps it in
 step with the headings).
 
-- [Stack](#stack): libraries and versions, npm scripts, running a script or test with the toolchain, local development
-- [Folders and import rules](#folders-and-import-rules): the `src/` tree, feature folders, layer direction and the lint that enforces it (M3)
-- [Routing and the auth guard](#routing-and-the-auth-guard): every route and screen, `AuthGuard`, session states, logout and pending logout, an Assistant's login and consent screen
-- [API client and errors](#api-client-and-errors): `@/shared/api`, CSRF, `ApiError`, mapping error codes to messages (I3)
-- [Local store and sync](#local-store-and-sync): the Dexie store and its versions, the Outbox, the sync engine, pulls and SSE
-- [Data access](#data-access): one hook per synced feature, what each hook reads and writes, online-only screens
+- [Stack](#stack): libraries and versions, npm scripts, running a script or test with the toolchain,
+  local development
+- [Folders and import rules](#folders-and-import-rules): the `src/` tree, feature folders, layer
+  direction and the lint that enforces it (M3)
+- [Routing and the auth guard](#routing-and-the-auth-guard): every route and screen, `AuthGuard`,
+  session states, logout and pending logout, an Assistant's login and consent screen
+- [API client and errors](#api-client-and-errors): `@/shared/api`, CSRF, `ApiError`, mapping error
+  codes to messages (I3)
+- [Local store and sync](#local-store-and-sync): the Dexie store and its versions, the Outbox, the
+  sync engine, pulls and SSE
+- [Data access](#data-access): one hook per synced feature, what each hook reads and writes,
+  online-only screens
 - [i18n](#i18n): the `ru` resource file, key naming, plurals and gendered verbs (I2)
-- [Look and theme](#look-and-theme): Tailwind tokens, light and dark theme, where the UI kit is specified
-- [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and this device's push subscription, «Цели и сферы», «Идеи», theme, Child fields, Medicines
-- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child page, Child lists and fields
-- [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache), «Лекарства» in Settings
-- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
-- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas` and its segments, the sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and declining, Settings «Идеи» and the Developer switch
-- [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract, updates
+- [Look and theme](#look-and-theme): Tailwind tokens, light and dark theme, where the UI kit is
+  specified
+- [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and
+  this device's push subscription, «Цели и сферы», «Идеи», theme, Child fields, Medicines
+- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child
+  page, Child lists and fields
+- [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness
+  screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache),
+  «Лекарства» in Settings
+- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and
+  its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
+- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas` and its segments, the sheet «Новая идея»,
+  an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and declining, Settings
+  «Идеи» and the Developer switch
+- [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
+  updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
-- [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests, clock and time zone, flaky tests
+- [Testing](#testing): shared test helpers, `renderApp`, the fake sync server, store-upgrade tests,
+  clock and time zone, flaky tests
 - [Screenshots](#screenshots): `scripts/screenshot.sh` and the routes in `screens.mjs`
 
 ## Stack
 
 React 19, TypeScript 6 (`strict`, `noUncheckedIndexedAccess`), Vite 8, `vite-plugin-pwa` 2
 (Workbox), React Router 8 (import from `react-router`), i18next 27 + react-i18next, Tailwind CSS 4
-(`@tailwindcss/vite`), Radix primitives (`@radix-ui/react-popover`, `-dialog`, `-context-menu`, only inside
-`shared/ui`),
-`lucide-react` (only inside `shared/ui/Icon.tsx`), Vitest 5 + Testing
-Library + MSW 3 + `fake-indexeddb`, Dexie 4 (local store), ESLint 10 flat config, Prettier 3.
-Prettier formats code only: the root `.prettierrc.json` makes it skip every `*.md`, wherever it
-runs from, since it strips the indent of a `code` span that wraps and re-pads tables.
-Node 22 or newer.
+(`@tailwindcss/vite`), Radix primitives (`@radix-ui/react-popover`, `-dialog`, `-context-menu`, only
+inside `shared/ui`), `lucide-react` (only inside `shared/ui/Icon.tsx`), Vitest 5 + Testing Library +
+MSW 3 + `fake-indexeddb`, Dexie 4 (local store), ESLint 10 flat config, Prettier 3. Prettier formats
+code only: the root `.prettierrc.json` makes it skip every `*.md`, wherever it runs from, since it
+strips the indent of a `code` span that wraps and re-pads tables. Node 22 or newer.
 
 Scripts (`web/package.json`): `dev`, `build` (does not typecheck), `typecheck` (`tsc --noEmit`),
-`lint` (`--max-warnings 0`), `format` / `format:check`, `test` (`vitest run`), `test:next-year` (the clock a year ahead,
-see Testing). CI job `web` runs `npm ci`, `format:check`, `lint`, `typecheck`, `test`,
-`test:next-year`, `build`. `scripts/check.sh` runs all but `test:next-year`, cheapest first:
-`format` (writing in place), `lint`, `typecheck` before the backend build, `test` and `build` after; and finds Node 22 by itself, including Homebrew's keg-only
-`node@22` in `/opt/homebrew/opt/node@22/bin`. Run one script or test file the same way with
+`lint` (`--max-warnings 0`), `format` / `format:check`, `test` (`vitest run`), `test:next-year` (the
+clock a year ahead, see Testing). CI job `web` runs `npm ci`, `format:check`, `lint`, `typecheck`,
+`test`, `test:next-year`, `build`. `scripts/check.sh` runs all but `test:next-year`, cheapest first:
+`format` (writing in place), `lint`, `typecheck` before the backend build, `test` and `build` after;
+and finds Node 22 by itself, including Homebrew's keg-only `node@22` in
+`/opt/homebrew/opt/node@22/bin`. Run one script or test file the same way with
 `scripts/with-toolchain.sh`, from `web/`: `../scripts/with-toolchain.sh npm run typecheck`,
 `../scripts/with-toolchain.sh npx vitest run src/features/lists`.
 
@@ -82,7 +97,8 @@ web/src/
                         useItemHistory(list), itemKeys (normalizedName, sortableTime, compare:
                         shared by useItems and useItemHistory), dueDates (how a Due date reads
                         and when it is overdue)
-    settings/           SettingsPage (one grouped page), AppearanceSection (theme), SETTINGS_PATH
+    settings/           SettingsPage (one grouped page), AppearanceSection (theme), SETTINGS_PATH,
+                        SETTINGS_ASSISTANTS_PATH (`#assistants`, `assistants.ASSISTANTS_SECTION`)
     members/            MembersSettings: «Взрослые», InvitesSettings, ProfileSection; PasswordPage;
                         useFamilyMembers() (the Members on the local store, by id)
     children/           ChildrenSettings («Дети»), ChildSettingsPage, NewChildSheet, ChildRows, age, useChildren(), useChild(id),
@@ -133,7 +149,7 @@ web/src/
                         LoadingRow, EditableRow, AddRow, SuggestionRows, SortableList (dnd-kit), SwipeToDelete,
                         RowContextMenu, Initials, ChildAvatar, PictureChoice, ActionSheet, ConfirmRow, Sheet (Radix), Spinner, Toast,
                         CardGrid + Card, RadarWheel, GoalProgressBar, TitledSections,
-                        auto-save hooks (autoSave.ts), useFooterLines(), useEditableList()
+                        auto-save hooks (autoSave.ts), useFooterLines(), useCopy(), useEditableList()
   serviceWorker/        the service worker, its own bundle (see PWA): sw.ts (entry), pushPayload
                         (the payload contract), pushMessages (payload → text), notificationClick
                         (tap → window and URL)
@@ -151,9 +167,9 @@ web/src/
 - Screens are built only from `shared/ui` (CODING_STANDARDS U1, ADR-0008). The UI libraries
   (`@dnd-kit/*`, `lucide-react`, `@radix-ui/*`) are imported only in `shared/ui`; the same blocks
   forbid them in `features/**`. A separate block, `u1/features-only-shared-ui`
-  (`no-restricted-syntax`, `src/features/**/*.{ts,tsx}`, tests exempt), forbids raw `button`, `input`,
-  `select`, `textarea`, `form`, `a` elements and `className` / `style` props there. A look the kit
-  lacks is added to `shared/ui` first, with its section in `design.md`.
+  (`no-restricted-syntax`, `src/features/**/*.{ts,tsx}`, tests exempt), forbids raw `button`,
+  `input`, `select`, `textarea`, `form`, `a` elements and `className` / `style` props there. A look
+  the kit lacks is added to `shared/ui` first, with its section in `design.md`.
 - A feature keeps its components, hooks and API calls together; `*Api.ts` files hold the REST
   calls. Synced data goes through the feature's hook only ("Data access"); online-only screens
   (auth, Invites, Member account changes, S4) may call their own feature's `*Api.ts` directly.
@@ -211,20 +227,20 @@ meanwhile a `StatusScreen` shows «Загрузка…», or the failure with «
    is on this origin; nothing saved, or another origin, → `/`.
 
 **Consent screen** (`features/assistants/ConsentPage`, spec #167 "UI and Copy"). The OAuth server
-redirects here with `client_id`, `scope` and `state`. The screen asks
-`GET /api/assistants/clients/{clientId}` for the client's Assistant, whether it is loopback and
-the other Members' names, then shows «Подключить <Assistant>?», «Вы вошли как <name> · запрос от
-claude.ai» (chatgpt.com; for loopback «…запрос от программы на этом компьютере (Claude Code)» or
-«(Codex)»), the body, and «Разрешить» / «Отмена». When the request's `scope` has `medical` (#178),
-a `GroupedSection` «Медкарты» follows the body with the `SwitchRow` «Чтение», off by default, and
-the footer «Ваша медкарта и медкарты детей, с документами. Медкарту другого взрослого <Assistant>
-не увидит.» (always: no Member is named, as a name in Latin script can't be declined). When it
-also has `medical_write` (#179), the group has a second `SwitchRow` «Запись», off by default and
-`disabled` while «Чтение» is off (turning «Чтение» off turns «Запись» off too), with the footer
-«Приёмы, температура, заметки, болезни, наблюдения и документы. Импорт можно отменить в течение 7
-дней, остальное <Assistant> не удаляет.». Both buttons post the form to `/oauth2/authorize` as a whole page (`postPage`):
-«Разрешить» with the requested scopes, `medical` only with «Чтение» on, `medical_write` only with
-both on, «Отмена» with none, which the OAuth server answers to the
+redirects here with `client_id`, `scope` and `state`. The screen asks `GET
+/api/assistants/clients/{clientId}` for the client's Assistant, whether it is loopback and the other
+Members' names, then shows «Подключить <Assistant>?», «Вы вошли как <name> · запрос от claude.ai»
+(chatgpt.com; for loopback «…запрос от программы на этом компьютере (Claude Code)» or «(Codex)»),
+the body, and «Разрешить» / «Отмена». When the request's `scope` has `medical` (#178), a
+`GroupedSection` «Медкарты» follows the body with the `SwitchRow` «Чтение», off by default, and the
+footer «Ваша медкарта и медкарты детей, с документами. Медкарту другого взрослого <Assistant> не
+увидит.» (always: no Member is named, as a name in Latin script can't be declined). When it also has
+`medical_write` (#179), the group has a second `SwitchRow` «Запись», off by default and `disabled`
+while «Чтение» is off (turning «Чтение» off turns «Запись» off too), with the footer «Приёмы,
+температура, заметки, болезни, наблюдения и документы. Импорт можно отменить в течение 7 дней,
+остальное <Assistant> не удаляет.». Both buttons post the form to `/oauth2/authorize` as a whole
+page (`postPage`): «Разрешить» with the requested scopes, `medical` only with «Чтение» on,
+`medical_write` only with both on, «Отмена» with none, which the OAuth server answers to the
 Assistant as `access_denied`. Missing parameters or an unknown client: «Запрос на подключение не
 найден…», no buttons; no connection: the failure with «Повторить». It is a logged-in route, so a
 logged-out Member logs in and comes back to it.
@@ -305,48 +321,46 @@ returns `index.html` for any non-API path ([`backend.md`](backend.md#webapp)).
 `@/shared/sync` (`web/src/shared/sync/`; semantics in [`sync.md`](sync.md#client)) is the only
 code that touches IndexedDB or the sync API:
 
-- `localStore.ts`: the Dexie database `family-app`: a table per entry of `SYNCED_TABLES`
-  (`member`, `child`, `child_field`, `child_field_value`, `list`, `item`, `category`, `item_history`, `mute`, `illness`,
-  `illness_event`, `medicine`, `document`, `goals_profile`, `life_area`, `area_rating`, `goal`; `child_field`
-  and `list` came with store version 2, `item`, indexed by `listId`, with version 3, `category`,
-  indexed by `listId`, with version 4, `item_history`, indexed by `listId`, with version 5;
-  version 6 indexes `list` by `childId`, for Child lists; `child_field_value`, indexed by
-  `childId` and `childFieldId`, came with version 7; `mute`, indexed by `listId`, with version 8;
-  the Medical card tables with version 9: `illness`, indexed by `childId`, `illness_event`,
-  indexed by `illnessId`, `medicine`, and `document`, indexed by `childId` and `illnessEventId`;
-  `goals_profile`, the Member's Goals switch, with version 10; `life_area`, the Member's Life
-  areas, with version 11; `area_rating`, indexed by `lifeAreaId` (a dependent table of its Life
-  area), with version 12; `goal`, the Member's Goals, with version 13: not a dependent table of
-  its Life area, whose deletion only clears the Goal's `lifeAreaId` on the server; version 14
-  indexes `list` by `goalId`, for Goal lists (#158), a dependent table of the Goal; version 15
+- `localStore.ts`: the Dexie database `family-app`: a table per entry of `SYNCED_TABLES` (`member`,
+  `child`, `child_field`, `child_field_value`, `list`, `item`, `category`, `item_history`, `mute`,
+  `illness`, `illness_event`, `medicine`, `document`, `goals_profile`, `life_area`, `area_rating`,
+  `goal`; `child_field` and `list` came with store version 2, `item`, indexed by `listId`, with
+  version 3, `category`, indexed by `listId`, with version 4, `item_history`, indexed by `listId`,
+  with version 5; version 6 indexes `list` by `childId`, for Child lists; `child_field_value`,
+  indexed by `childId` and `childFieldId`, came with version 7; `mute`, indexed by `listId`, with
+  version 8; the Medical card tables with version 9: `illness`, indexed by `childId`,
+  `illness_event`, indexed by `illnessId`, `medicine`, and `document`, indexed by `childId` and
+  `illnessEventId`; `goals_profile`, the Member's Goals switch, with version 10; `life_area`, the
+  Member's Life areas, with version 11; `area_rating`, indexed by `lifeAreaId` (a dependent table of
+  its Life area), with version 12; `goal`, the Member's Goals, with version 13: not a dependent
+  table of its Life area, whose deletion only clears the Goal's `lifeAreaId` on the server; version
+  14 indexes `list` by `goalId`, for Goal lists (#158), a dependent table of the Goal; version 15
   adds `habit`, the Member's Habits, not a dependent table of their Life area (as Goals), and
   `check_in`, indexed by `habitId`, a dependent table of its Habit, #160; version 16 adds
   `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
-  Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its
-  Idea, #192). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here
-  or on the server, marked `deleted: true` (sync.md, Client). A row holds the
-  fields the pull sent and `version`, the Version it was pulled with (none on a row created here
-  until the pull brings it back). Also there:
-  `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose data it holds,
-  and the owner copy the app starts from offline). Internal to the folder, except
-  `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline
-  cold start" above).
-  `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table added later
-  is wiped without changes there.
+  Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
+  #192). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked
+  `deleted: true` (sync.md, Client). A row holds the fields the pull sent and `version`, the Version
+  it was pulled with (none on a row created here until the pull brings it back). Also there:
+  `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose data it holds, and
+  the owner copy the app starts from offline). Internal to the folder, except
+  `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold
+  start" above). `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table
+  added later is wiped without changes there.
 - `nameBasedId.ts`: `nameBasedId(namespace, name)`, the UUID v5 of `name` in a namespace UUID
   (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
   device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
   `goals/cases/nameBasedId.json` in `goalsRows.test.ts`, which the server's `GoalRowIds` runs too).
-- `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`. `AuthGuard`
-  first calls `claimLocalStore(memberId)` (keeps the store when it is that Member's or nobody's,
-  wipes it when it is another Member's), shows «Загрузка…» until it is done, then starts the
-  engine while the Member is logged in and the server has confirmed the session (keyed on the
-  Member id; not while started offline from the device) and stops it otherwise. When a push or
-  pull gets a `401` the engine stops and `onSessionEnded` listeners are told: `AuthGuard` then
-  sets the session's Member to none, so `/login` shows with `state.from` = where the Member was,
-  store and Outbox kept; logging in as the same Member goes back there and resumes. A stopped
-  engine sends nothing more: a run in progress checks before each push and pull request that its
-  start is still the current one (#153).
+- `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`.
+  `AuthGuard` first calls `claimLocalStore(memberId)` (keeps the store when it is that Member's or
+  nobody's, wipes it when it is another Member's), shows «Загрузка…» until it is done, then starts
+  the engine while the Member is logged in and the server has confirmed the session (keyed on the
+  Member id; not while started offline from the device) and stops it otherwise. When a push or pull
+  gets a `401` the engine stops and `onSessionEnded` listeners are told: `AuthGuard` then sets the
+  session's Member to none, so `/login` shows with `state.from` = where the Member was, store and
+  Outbox kept; logging in as the same Member goes back there and resumes. A stopped engine sends
+  nothing more: a run in progress checks before each push and pull request that its start is still
+  the current one (#153).
 - Logout (`useLogout()` in `features/auth`, used by `LogoutSection`): `flushOutbox()` sends the
   whole Outbox now (pausing the engine meanwhile; it resumes afterwards, except after a `401`) and
   rejects with the `ApiError` when it can't. Any failure, an unreachable server or a `401` (the
@@ -370,48 +384,51 @@ code that touches IndexedDB or the sync API:
     table on the local store; `load` is a `LocalLoad` (`loading` until the first read, then
     `ready` with the rows sorted by `inOrder`; it never fails); `save` is `upsertRow`, `remove`
     `deleteRow`. `useChildren`, `useChildFields` and `useLists` are built on it;
-  - `upsertRow(table, id, fields, local?)`: create (all required fields) or set the given fields,
-    of which only those that differ from the local row are written and sent (read in the same
-    transaction; nothing differs, nothing written), so a screen passes just the changed field and
-    a change the other Member made meanwhile stays; `local` fields go only into the local row and the Outbox entry, never to the server,
-    until the server's copy replaces them (an Item's `doneHereAt`); `upsertRows(writes)`: several
-    upserts (each a `RowWrite`, with its own `local` fields) in one transaction, so their Outbox
-    operations go together and in order (a new Illness, then its first event; a new Goal, then its
-    Goal list); `writeRows(writes)`: the same with deletes among them (a `RowDelete`, `{table, id,
-    delete: true}`: a Habit's delete, then the unit of each Goal it turns into a Number one);
-    `deleteRow(table, id)`. Both write the row and the Outbox in one transaction and resolve at
-    once, online or not;
+  - `upsertRow(table, id, fields, local?)`: create (all required fields) or set the given fields, of
+    which only those that differ from the local row are written and sent (read in the same
+    transaction; nothing differs, nothing written), so a screen passes just the changed field and a
+    change the other Member made meanwhile stays; `local` fields go only into the local row and the
+    Outbox entry, never to the server, until the server's copy replaces them (an Item's
+    `doneHereAt`); `upsertRows(writes)`: several upserts (each a `RowWrite`, with its own `local`
+    fields) in one transaction, so their Outbox operations go together and in order (a new Illness,
+    then its first event; a new Goal, then its Goal list); `writeRows(writes)`: the same with
+    deletes among them (a `RowDelete`, `{table, id, delete: true}`: a Habit's delete, then the unit
+    of each Goal it turns into a Number one); `deleteRow(table, id)`. Both write the row and the
+    Outbox in one transaction and resolve at once, online or not;
   - `useSaveRejection()` → `{message, dismiss}`: the message about the last operation the server
     rejected (`saveRejection.ts`, I3: `list.not_found`, `list.owner_only`, `list.kind_immutable`,
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
     `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
-    `item.assignee_on_private_list`,
-    `item.assignee_not_found`, `list.hide_done_not_todo`, `list.keep_bought_not_shopping`,
-    `mute.private_list`, `medical.not_found`,
-    `medicine.duplicate`, `illness.condition_takes_notes_only`, `idea.not_author`,
-    `idea.not_new`, `idea.title_blank`, `idea.too_long`, `idea.decline_needs_reason`, `idea.question_from_author` map to
+    `item.assignee_on_private_list`, `item.assignee_not_found`, `list.hide_done_not_todo`,
+    `list.keep_bought_not_shopping`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
+    `illness.condition_takes_notes_only`, `idea.not_author`, `idea.not_new`, `idea.title_blank`,
+    `idea.too_long`, `idea.decline_needs_reason`, `idea.question_from_author` map to
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
     cleared by the Member's next change, `dismiss()` or a logout. Its one user is
     `app/SaveRejectedToast`, placed next to `AppShell` in `routes.tsx`, which shows it in a `Toast`
-    once, wherever the Member is (not in a screen's footer: the screen that made the change may
-    be gone).
+    once, wherever the Member is (not in a screen's footer: the screen that made the change may be
+    gone).
 
 **Adding a syncable table** on the client: add the name to `SYNCED_TABLES` and declare it in a new
 entry at the end of `STORE_SCHEMA` in `localStore.ts` (one entry per Dexie version; keep the older
-entries as they are, never drop `outbox`); the pull fills it, and the feature's hook reads and writes it with `useSyncedRows` (or
-`useRows` and `upsertRow` / `deleteRow`). Rows that belong to a row of another table (an Item to
-its List, a Child field value to its Child and to its Child field, a Mute to its List) get an index on the parent's id and a line in `DEPENDENT_TABLES`, so they go with it. The backend side is in [`backend.md`](backend.md#adding-a-syncable-table).
+entries as they are, never drop `outbox`); the pull fills it, and the feature's hook reads and
+writes it with `useSyncedRows` (or `useRows` and `upsertRow` / `deleteRow`). Rows that belong to a
+row of another table (an Item to its List, a Child field value to its Child and to its Child field,
+a Mute to its List) get an index on the parent's id and a line in `DEPENDENT_TABLES`, so they go
+with it. The backend side is in [`backend.md`](backend.md#adding-a-syncable-table).
 
 ## Data access
 
-`useMedicalCard(person)` and `useDocuments(person)` (`features/medical`) are described under [Medical cards](#medical-cards).
+`useMedicalCard(person)` and `useDocuments(person)` (`features/medical`) are described under
+[Medical cards](#medical-cards).
 
-Each synced data feature has one hook that is its only data access (Documents, read for
-several screens, split it by use: `useDocuments`, `useDocumentCount` and `useEventDocuments`). Components never call `api`,
-Dexie or `@/shared/sync`'s writers directly; ESLint enforces it (`data-access/components-use-hooks`
-in `web/eslint.config.js`: no sync writers, `@/shared/sync/*` internals or Dexie in a `.tsx`).
-Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hooks:
+Each synced data feature has one hook that is its only data access (Documents, read for several
+screens, split it by use: `useDocuments`, `useDocumentCount` and `useEventDocuments`). Components
+never call `api`, Dexie or `@/shared/sync`'s writers directly; ESLint enforces it
+(`data-access/components-use-hooks` in `web/eslint.config.js`: no sync writers, `@/shared/sync/*`
+internals or Dexie in a `.tsx`). Online-only screens (S4) call their feature's `*Api.ts` directly.
+The synced hooks:
 
 - `useChildren()` → `{load, save(id, fields), remove(id)}` (`useSyncedRows('child', …)`): `load`
   is `loading` until the first local read, then `ready` with the Children in order (birthday, then
@@ -421,14 +438,14 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   the «Новый ребёнок» sheet passes every field, the Child screen only the field that changed, and
   only fields that differ from the local row are sent, so a change the other Member made meanwhile
   stays. `newChildId()` uses `crypto.randomUUID()`; the sheet gets its id once when it opens.
-- `useChildFields()` → `{load, add(id, name, valueType), rename(field, name),
-  move(field, to), remove(field)}` on the local store and the Outbox (`useSyncedRows`), like
-  `useChildren()`: every write resolves at once, offline too, and sends only what it changes
-  (`rename` the name, `move` the position, `add` all three fields). `newChildFieldId()` makes the
-  id once when the «Новое поле» sheet opens. `move` takes the field's index after the move;
-  `positionAfterMove(positions, from, to)` (`@/shared/ui`, shared with Categories and Conditions) gives it the midpoint between its new neighbours, or one past
-  either end, so a reorder is a single-record change. A new field goes one past the last.
-  Ordering is `position`, then id.
+- `useChildFields()` → `{load, add(id, name, valueType), rename(field, name), move(field, to),
+  remove(field)}` on the local store and the Outbox (`useSyncedRows`), like `useChildren()`: every
+  write resolves at once, offline too, and sends only what it changes (`rename` the name, `move` the
+  position, `add` all three fields). `newChildFieldId()` makes the id once when the «Новое поле»
+  sheet opens. `move` takes the field's index after the move; `positionAfterMove(positions, from,
+  to)` (`@/shared/ui`, shared with Categories and Conditions) gives it the midpoint between its new
+  neighbours, or one past either end, so a reorder is a single-record change. A new field goes one
+  past the last. Ordering is `position`, then id.
 - `useChildFieldValues(childId)` → `{values, save(field, value)}` (#91; `child-fields`): the
   Child's values on the local store (`useRows('child_field_value')`). `values` is a `Map` from
   Child field id to the value of the **latest** entry of the timeline (ADR-0007), `undefined`
@@ -443,69 +460,67 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
 - `useLists()` → `{load, save(id, fields), remove(id)}` (`useSyncedRows('list', …)`), like
   `useChildren()`: `load` is `ready` with every List the pull brought (never the other Member's
   Private ones: the server filters them), by name with `Intl.Collator('ru')`, then id. `save`
-  creates (all of `name`, `kind`, `visibility`) or sends only the given fields that differ from
-  the current local row (List settings pass only the changed one). `ownerId` and `createdAt` are set by the server and absent locally until the
-  pull after the create. `newListId()` makes the id once when «Новый список» opens. Used by
-  `ListsSection` (Home), `ListPage` and `ListSettingsPage`. The List screen (`ListPage`,
-  `/lists/:id`, back to «Семья») has the List's name as its title and only the Items
-  (`ItemsSection`, below); the gear in its nav bar (a `Link` with `icon="settings"`, named
+  creates (all of `name`, `kind`, `visibility`) or sends only the given fields that differ from the
+  current local row (List settings pass only the changed one). `ownerId` and `createdAt` are set by
+  the server and absent locally until the pull after the create. `newListId()` makes the id once
+  when «Новый список» opens. Used by `ListsSection` (Home), `ListPage` and `ListSettingsPage`. The
+  List screen (`ListPage`, `/lists/:id`, back to «Семья») has the List's name as its title and only
+  the Items (`ItemsSection`, below); the gear in its nav bar (a `Link` with `icon="settings"`, named
   «Настройки списка», as on Home) opens `ListSettingsPage` (`/lists/:id/settings`,
   `listSettingsPath(id)`), a `Page` «Настройки списка» back to the List (the back button shows its
-  name): a `GroupedSection` with the auto-saved «Название» and Visibility
-  «Личный» / «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for
-  a Wish list: `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in
-  `listTypes.ts` and shared with «Новый список»), then on a Shared list (Child lists included;
-  none on a Private one) `MuteSection` (#111): a `GroupedSection` with the `SwitchRow`
-  «Без уведомлений» and the footer «Не присылать уведомления о новых товарах / задачах /
-  желаниях в этом списке. Напоминания и назначенные вам задачи придут.» (the noun by kind,
-  `KIND_TEXTS[kind].muteAbout`). It reads and writes through `useMute(listId)` (`useRows('mute')`,
-  `upsertRow` / `deleteRow`), so it switches at once, offline too: on creates a Mute (`listId`,
-  a new `crypto.randomUUID()`), off deletes every Mute of the List (two devices Muting offline
-  make two). The pull brings only the Member's own Mutes. Then on a Shopping list `CategoriesSection`:
-  a `GroupedSection` with a «Категории» row and under it the `SwitchRow` «Переносить купленное
-  вниз» (#147), the negation of the List's `keepBoughtInPlace` (on when it is `false` or absent),
-  auto-saved with `useAutoSaveChoice()` through `useLists().save(id, {keepBoughtInPlace})`, so a
-  flip is one List upsert, offline too; the footer reads «Выключите, чтобы купленное оставалось в
-  своей категории — например, в списке подарков.» Todo and Wish lists have neither. The
-  «Категории» row opens `CategoriesPage` (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page`
-  «Категории» back to the settings, one `GroupedSection` with `edit` whose `SortableList` has the
-  Categories and the Unnamed category («Без категории», `muted`, no `confirm`: it can only be
-  moved) in `categoryOrder()`, each Category renamed in place (auto-saved, «Категория „…“») and
-  deleted after «Удалить „…“?» with «N товар останется / товара останутся / товаров останутся в
-  списке без категории» (open and Done Items; no message when empty), and an `AddRow` «Новая
-  категория» that adds at the end. Any Member who sees the List may do it all, offline too. Then,
-  again only for the Owner (or while
-  `ownerId` is unset), «Удалить список» in its own `GroupedSection` (`DeleteListSection`, a `ConfirmRow`, «Удалить „{{name}}“ со всем
-  содержимым?», then back to Home). A List that is unknown, or disappears while either screen is
-  open (deleted, or made Private by its Owner: the pull's tombstone removes it), shows «Такого
-  списка нет: возможно, его удалили.» with the back link to Home (`ListMissing`). Kind texts (segment,
-  Home's «Добавить …» row and «Новый …» sheet title, the Child page's subtitle, empty state, Items
-  header, «Новый товар», «Товар «…»», the Done label and the Done toggle's name) are in
-  `KIND_TEXTS`. **Home** has a `GroupedSection` per kind in `LIST_KINDS` order, headed by the
-  kind's segment text («Покупки», «TODO», «Желания»): that kind's Lists, Shared first, then
-  Private, each by name; each row has a leading `Icon` for its Visibility (`shared`, people;
-  `private`, a lock; `secondary`, labelled «Общий» / «Личный») and no subtitle, and its value is
-  the List's count of open Items (`useOpenItemCounts()`, 0 included). Each section ends with
-  «Добавить список покупок» / «Добавить TODO-список» / «Добавить список желаний», which opens
-  `NewListSheet` with that `kind`: titled «Новый список покупок» / «Новый TODO-список» /
+  name): a `GroupedSection` with the auto-saved «Название» and Visibility «Личный» / «Общий» only
+  when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
+  `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared
+  with «Новый список»), then on a Shared list (Child lists included; none on a Private one)
+  `MuteSection` (#111): a `GroupedSection` with the `SwitchRow` «Без уведомлений» and the footer «Не
+  присылать уведомления о новых товарах / задачах / желаниях в этом списке. Напоминания и
+  назначенные вам задачи придут.» (the noun by kind, `KIND_TEXTS[kind].muteAbout`). It reads and
+  writes through `useMute(listId)` (`useRows('mute')`, `upsertRow` / `deleteRow`), so it switches at
+  once, offline too: on creates a Mute (`listId`, a new `crypto.randomUUID()`), off deletes every
+  Mute of the List (two devices Muting offline make two). The pull brings only the Member's own
+  Mutes. Then on a Shopping list `CategoriesSection`: a `GroupedSection` with a «Категории» row and
+  under it the `SwitchRow` «Переносить купленное вниз» (#147), the negation of the List's
+  `keepBoughtInPlace` (on when it is `false` or absent), auto-saved with `useAutoSaveChoice()`
+  through `useLists().save(id, {keepBoughtInPlace})`, so a flip is one List upsert, offline too; the
+  footer reads «Выключите, чтобы купленное оставалось в своей категории — например, в списке
+  подарков.» Todo and Wish lists have neither. The «Категории» row opens `CategoriesPage`
+  (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page` «Категории» back to the
+  settings, one `GroupedSection` with `edit` whose `SortableList` has the Categories and the Unnamed
+  category («Без категории», `muted`, no `confirm`: it can only be moved) in `categoryOrder()`, each
+  Category renamed in place (auto-saved, «Категория „…“») and deleted after «Удалить „…“?» with «N
+  товар останется / товара останутся / товаров останутся в списке без категории» (open and Done
+  Items; no message when empty), and an `AddRow` «Новая категория» that adds at the end. Any Member
+  who sees the List may do it all, offline too. Then, again only for the Owner (or while `ownerId`
+  is unset), «Удалить список» in its own `GroupedSection` (`DeleteListSection`, a `ConfirmRow`,
+  «Удалить „{{name}}“ со всем содержимым?», then back to Home). A List that is unknown, or
+  disappears while either screen is open (deleted, or made Private by its Owner: the pull's
+  tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with the back link to
+  Home (`ListMissing`). Kind texts (segment, Home's «Добавить …» row and «Новый …» sheet title, the
+  Child page's subtitle, empty state, Items header, «Новый товар», «Товар «…»», the Done label and
+  the Done toggle's name) are in `KIND_TEXTS`. **Home** has a `GroupedSection` per kind in
+  `LIST_KINDS` order, headed by the kind's segment text («Покупки», «TODO», «Желания»): that kind's
+  Lists, Shared first, then Private, each by name; each row has a leading `Icon` for its Visibility
+  (`shared`, people; `private`, a lock; `secondary`, labelled «Общий» / «Личный») and no subtitle,
+  and its value is the List's count of open Items (`useOpenItemCounts()`, 0 included). Each section
+  ends with «Добавить список покупок» / «Добавить TODO-список» / «Добавить список желаний», which
+  opens `NewListSheet` with that `kind`: titled «Новый список покупок» / «Новый TODO-список» /
   «Новый список желаний», with no «Вид». A kind with no Lists still shows its section, with only
-  that row; Home has no «Списков пока нет».
-  **Child lists** (#90): a List row may carry `childId` (`null` or absent for an
-  ordinary List). `ListsSection` takes an optional `childId`: without it, it is Home's kind
-  sections and leaves out every List with a Child; with it, it is «Списки» on that Child's page (the routes
-  pass it to `ChildPage` as `lists`): only that Child's lists by name, each row with the kind as
-  subtitle and its open Items count, no Visibility icon (always Shared), «Списков пока нет» with none, and «Добавить список» opening `NewListSheet`
-  with `childId`: «Вид» is TODO / Желания only (`CHILD_LIST_KINDS`), there is no Visibility, and
-  the create carries `visibility: 'SHARED'` and `childId` (offline too). A Child list opens the
-  same `ListPage` and `ListSettingsPage`. Goal lists (#158, a List with `goalId`) are left out of
-  Home and the Child page: they show only on their Goal page (`GoalListSection`, see Goals), and
-  `ListPage` for one goes to the Goal page (`Navigate replace`). `ListPage`, `ItemPage` and
-  `DoneEarlierPage` take `useGoalHome` from the app (`goals.useGoalHome`: the Goal page, titled with
-  the Goal's name; lists never imports goals), the back link of a Goal list's screens.
-  `useListHome(list, homePath)` says where a List lives:
-  the Child page, titled with the Child's name (`useChild(id)` and `childPath` from
-  `features/children`), for a Child list, Home otherwise. It is the List screen's back link, and
-  where the settings go after «Удалить список»; the settings' own back link stays the List.
+  that row; Home has no «Списков пока нет». **Child lists** (#90): a List row may carry `childId`
+  (`null` or absent for an ordinary List). `ListsSection` takes an optional `childId`: without it,
+  it is Home's kind sections and leaves out every List with a Child; with it, it is «Списки» on that
+  Child's page (the routes pass it to `ChildPage` as `lists`): only that Child's lists by name, each
+  row with the kind as subtitle and its open Items count, no Visibility icon (always Shared),
+  «Списков пока нет» with none, and «Добавить список» opening `NewListSheet` with `childId`: «Вид»
+  is TODO / Желания only (`CHILD_LIST_KINDS`), there is no Visibility, and the create carries
+  `visibility: 'SHARED'` and `childId` (offline too). A Child list opens the same `ListPage` and
+  `ListSettingsPage`. Goal lists (#158, a List with `goalId`) are left out of Home and the Child
+  page: they show only on their Goal page (`GoalListSection`, see Goals), and `ListPage` for one
+  goes to the Goal page (`Navigate replace`). `ListPage`, `ItemPage` and `DoneEarlierPage` take
+  `useGoalHome` from the app (`goals.useGoalHome`: the Goal page, titled with the Goal's name; lists
+  never imports goals), the back link of a Goal list's screens. `useListHome(list, homePath)` says
+  where a List lives: the Child page, titled with the Child's name (`useChild(id)` and `childPath`
+  from `features/children`), for a Child list, Home otherwise. It is the List screen's back link,
+  and where the settings go after «Удалить список»; the settings' own back link stays the List.
   Settings show no Visibility for a Child list (always Shared; the server enforces it). A missing
   List still goes back to Home (the row that knew its Child is gone).
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
@@ -530,190 +545,185 @@ Online-only screens (S4) call their feature's `*Api.ts` directly. The synced hoo
   (the start of the name, or after a space) that starts with the typed text, both trimmed and
   lower-cased, newest `lastUsedAt` first (fraction padded as for `createdAt`), ties by name. Only a
   Shopping list's screen uses it.
-- `useItems(list)` → `{itemsInCategories, doneItems, earlierDoneItems, add(text, categoryId?), rename(item, text),
-  describe(item, description), move(item, categoryId), setDueDate(item, day | null),
-  setDueTime(item, time | null), setRepeat(item, repeat | null), setAssignee(item, memberId | null), setDone(item, done), remove(item)}` on the local store, like `useLists()`: `itemsInCategories` / `doneItems` are
-  `undefined` until the first local read. `itemsInCategories` are the Items shown in their Category
-  (or the open section of a Todo or Wish list): the List's open Items in the order added:
-  by the server's `createdAt`, ties by id; an Item not pulled back yet has no `createdAt` and goes
-  after them, ordered by its id, which `newItemId()` makes time-ordered (UUID v7); an Item ticked
-  back on returns to its place by the same rule. **On a Todo list** (#84) the open Items with a
-  Due date come first, soonest on top: by `dueDate`, on one day those with a `dueTime` (by time)
-  before those without, then in the order added; the ones without a Due date follow in the order
-  added (`dueKey`: the two fields sort as text). Shopping and Wish lists keep the order added.
-  `setDueDate` sends only `dueDate` (`YYYY-MM-DD`), or `dueDate: null` with `dueTime: null` and
-  `repeat: null` to remove the Due date, its time and its Repeat; `setDueTime` only `dueTime`
-  (`HH:MM` or `null`); `setRepeat` (#86) only `repeat` (`DAILY` … `YEARLY`, or `null`);
-  `setAssignee` (#85) only `assigneeId` (a Member's id, or `null` for nobody). `doneItems` are the Done ones, most recently done
-  first: by the server's `doneAt` (fraction padded as for `createdAt`), ties by id; one ticked off
-  on this device and not pulled back yet has no `doneAt` and goes on top, the last ticked first,
-  by its device-only `doneHereAt` (a monotonic ms time written with `upsertRow`'s `local`, never
-  sent; `setDone` also clears the old `doneById` / `doneAt` locally the same way, so an Item ticked
-  back on and off again goes on top). Device and server times are never compared: pending ticks
-  are ordered among themselves, server-stamped ones by `doneAt`. The Outbox pushes ticks in order,
-  so the server's copy keeps the Item where it was. **The Done window** (#88): on a Todo list
-  `doneItems` are only those whose `doneAt` is today or in the six calendar days before, by the
-  device clock and time zone (from local midnight six days ago; one ticked off here and not pulled
-  back yet has no `doneAt` and counts as done now), and `earlierDoneItems` the older ones, in the
-  same order; the day is read on every render, so the split follows midnight at the next render.
-  On Shopping and Wish lists `doneItems` are all of them and `earlierDoneItems` is empty.
-  **A repeating Item marked Done** (#87, ADR-0009): `setDone` sends only `done`, as for any Item;
-  the device never makes the next occurrence. The Item goes to «Выполнено» at once (it
-  holds its Repeat until the pull, but a Done row shows no ↻), and the server's next occurrence, a new open Item, arrives with the next
-  pull or live update and takes its place in the order by its Due date
-  (`features/lists/nextOccurrence.test.tsx`). `add` creates (`listId`, `text`, and
-  `categoryId` when added in a Category, `description` when one was typed in the add row's
-  «Описание» line, #79; all in one upsert). On a Shopping list `add` first
-  looks among the List's Items for one with the same name, both trimmed and lower-cased (#75; an
-  open one first, so there are never two open ones): an open one is left as it is and `add`
-  resolves with it, writing nothing; with none open, the most recently created Done one (as
-  `itemsInCategories` orders them) is set open in the add field's Category
-  in one upsert (`done: false`, `categoryId`, `null` for none, and the typed `description` only
-  when one was typed; the Outbox sends only what changed), clearing `doneById` / `doneAt` locally like `setDone`, and the server touches its Item
+- `useItems(list)` → `{itemsInCategories, doneItems, earlierDoneItems, add(text, categoryId?),
+  rename(item, text), describe(item, description), move(item, categoryId), setDueDate(item, day |
+  null), setDueTime(item, time | null), setRepeat(item, repeat | null), setAssignee(item, memberId |
+  null), setDone(item, done), remove(item)}` on the local store, like `useLists()`:
+  `itemsInCategories` / `doneItems` are `undefined` until the first local read. `itemsInCategories`
+  are the Items shown in their Category (or the open section of a Todo or Wish list): the List's
+  open Items in the order added: by the server's `createdAt`, ties by id; an Item not pulled back
+  yet has no `createdAt` and goes after them, ordered by its id, which `newItemId()` makes
+  time-ordered (UUID v7); an Item ticked back on returns to its place by the same rule. **On a Todo
+  list** (#84) the open Items with a Due date come first, soonest on top: by `dueDate`, on one day
+  those with a `dueTime` (by time) before those without, then in the order added; the ones without a
+  Due date follow in the order added (`dueKey`: the two fields sort as text). Shopping and Wish
+  lists keep the order added. `setDueDate` sends only `dueDate` (`YYYY-MM-DD`), or `dueDate: null`
+  with `dueTime: null` and `repeat: null` to remove the Due date, its time and its Repeat;
+  `setDueTime` only `dueTime` (`HH:MM` or `null`); `setRepeat` (#86) only `repeat` (`DAILY` …
+  `YEARLY`, or `null`); `setAssignee` (#85) only `assigneeId` (a Member's id, or `null` for nobody).
+  `doneItems` are the Done ones, most recently done first: by the server's `doneAt` (fraction padded
+  as for `createdAt`), ties by id; one ticked off on this device and not pulled back yet has no
+  `doneAt` and goes on top, the last ticked first, by its device-only `doneHereAt` (a monotonic ms
+  time written with `upsertRow`'s `local`, never sent; `setDone` also clears the old `doneById` /
+  `doneAt` locally the same way, so an Item ticked back on and off again goes on top). Device and
+  server times are never compared: pending ticks are ordered among themselves, server-stamped ones
+  by `doneAt`. The Outbox pushes ticks in order, so the server's copy keeps the Item where it was.
+  **The Done window** (#88): on a Todo list `doneItems` are only those whose `doneAt` is today or in
+  the six calendar days before, by the device clock and time zone (from local midnight six days ago;
+  one ticked off here and not pulled back yet has no `doneAt` and counts as done now), and
+  `earlierDoneItems` the older ones, in the same order; the day is read on every render, so the
+  split follows midnight at the next render. On Shopping and Wish lists `doneItems` are all of them
+  and `earlierDoneItems` is empty. **A repeating Item marked Done** (#87, ADR-0009): `setDone` sends
+  only `done`, as for any Item; the device never makes the next occurrence. The Item goes to
+  «Выполнено» at once (it holds its Repeat until the pull, but a Done row shows no ↻), and the
+  server's next occurrence, a new open Item, arrives with the next pull or live update and takes its
+  place in the order by its Due date (`features/lists/nextOccurrence.test.tsx`). `add` creates
+  (`listId`, `text`, and `categoryId` when added in a Category, `description` when one was typed in
+  the add row's «Описание» line, #79; all in one upsert). On a Shopping list `add` first looks among
+  the List's Items for one with the same name, both trimmed and lower-cased (#75; an open one first,
+  so there are never two open ones): an open one is left as it is and `add` resolves with it,
+  writing nothing; with none open, the most recently created Done one (as `itemsInCategories` orders
+  them) is set open in the add field's Category in one upsert (`done: false`, `categoryId`, `null`
+  for none, and the typed `description` only when one was typed; the Outbox sends only what
+  changed), clearing `doneById` / `doneAt` locally like `setDone`, and the server touches its Item
   history. Todo and Wish lists may have two Items with one name. `rename` sends only `text`,
-  `describe` only `description` (blank as `null`), `move` only `categoryId` (`null` for the
-  Unnamed category), `setDone` only `done`, `remove` deletes; all
-  resolve at once,
-  offline too. `ItemsSection` on the List screen: a `GroupedSection` headed «Товары» / «Задачи» /
-  «Желания» with edit mode («Изменить») while it has open Items; each Item an `EditableRow` with a
-  `DoneToggle` (named «Куплено «Молоко»» / «Выполнено «…»» / «Исполнено «…»») as `leading`, its
-  text renamed in place (`useAutoSaveText`, required, named «Товар «Молоко»»), its Description
-  as the row's `secondary` line (`useAutoSaveText`, named «Описание «Молоко»», placeholder
-  «Описание»), on a Todo list its Due date as the row's `caption` (below), deleted from edit
-  mode, a swipe or right-click after «Удалить „Молоко“?»; then an `AddRow` «Новый товар» / «Новая
-  задача» / «Новое желание» (Enter adds and keeps the focus) with `descriptionLabel` «Описание» on
-  every List kind (#79): its icon or ↓ opens the one-line Description under the name, and Enter
-  passes both to the same `add`. Footer: «Товаров пока нет» (by
-  kind) with no open Items (a rejected new Item leaves the List; «Не удалось сохранить» shows
-  app-wide, see `useSaveRejection`). Under it, while there are Done Items, a second `GroupedSection` headed «Куплено» /
-  «Выполнено» / «Исполнено» with edit mode: each an `EditableRow`, `muted`, with its ticked
-  `DoneToggle` (untick puts it back among the open ones), deleted the same ways. A Shopping
-  list's is headed by «Очистить» too (the `GroupedSection` `action`; Todo and Wish lists get
-  none): an `ActionSheet` «Очистить 3 товара?» (`lists.confirmClearBought`, plural by `count`) /
-  «Очистить» (destructive) / «Отменить», then `remove()` for every Done Item shown, so one Item
-  delete each and no list-level operation (spec #67, ticket #71). An Item the other Member ticked
-  off that no pull has brought yet isn't shown, so it stays.
-  **A todo item's row line** (#84, `itemCaption` → `EditableRow` `caption`): under the name and
-  the Description, the Due date in a small grey line, on open and Done rows, also while the row is
-  edited: the day as «Сегодня» / «Завтра» / «Вчера», else «15 нояб.», with the year when it isn't
-  this one («5 янв. 2027 г.»), and the time after a comma («15 нояб., 15:00»; `dueDates.ts`:
+  `describe` only `description` (blank as `null`), `move` only `categoryId` (`null` for the Unnamed
+  category), `setDone` only `done`, `remove` deletes; all resolve at once, offline too.
+  `ItemsSection` on the List screen: a `GroupedSection` headed «Товары» / «Задачи» / «Желания» with
+  edit mode («Изменить») while it has open Items; each Item an `EditableRow` with a `DoneToggle`
+  (named «Куплено «Молоко»» / «Выполнено «…»» / «Исполнено «…»») as `leading`, its text renamed in
+  place (`useAutoSaveText`, required, named «Товар «Молоко»»), its Description as the row's
+  `secondary` line (`useAutoSaveText`, named «Описание «Молоко»», placeholder «Описание»), on a Todo
+  list its Due date as the row's `caption` (below), deleted from edit mode, a swipe or right-click
+  after «Удалить „Молоко“?»; then an `AddRow` «Новый товар» / «Новая задача» / «Новое желание»
+  (Enter adds and keeps the focus) with `descriptionLabel` «Описание» on every List kind (#79): its
+  icon or ↓ opens the one-line Description under the name, and Enter passes both to the same `add`.
+  Footer: «Товаров пока нет» (by kind) with no open Items (a rejected new Item leaves the List; «Не
+  удалось сохранить» shows app-wide, see `useSaveRejection`). Under it, while there are Done Items,
+  a second `GroupedSection` headed «Куплено» / «Выполнено» / «Исполнено» with edit mode: each an
+  `EditableRow`, `muted`, with its ticked `DoneToggle` (untick puts it back among the open ones),
+  deleted the same ways. A Shopping list's is headed by «Очистить» too (the `GroupedSection`
+  `action`; Todo and Wish lists get none): an `ActionSheet` «Очистить 3 товара?»
+  (`lists.confirmClearBought`, plural by `count`) / «Очистить» (destructive) / «Отменить», then
+  `remove()` for every Done Item shown, so one Item delete each and no list-level operation (spec
+  #67, ticket #71). An Item the other Member ticked off that no pull has brought yet isn't shown, so
+  it stays. **A todo item's row line** (#84, `itemCaption` → `EditableRow` `caption`): under the
+  name and the Description, the Due date in a small grey line, on open and Done rows, also while the
+  row is edited: the day as «Сегодня» / «Завтра» / «Вчера», else «15 нояб.», with the year when it
+  isn't this one («5 янв. 2027 г.»), and the time after a comma («15 нояб., 15:00»; `dueDates.ts`:
   `dueDateText`, i18n `lists.due.*`; the day is `dayText` from `@/shared/dates`, i18n `dates.*`,
-  shared with Settings «Ассистенты»). On an open Item an overdue Due date is red
-  (`tone: 'destructive'`; `isOverdue`: without a time from the next day's midnight, with a time
-  once the clock is past it); a Done Item's is never red. Everything is by the device's clock and
-  time zone, read when the row renders, so a row turns red at its next render after the moment
-  passes (as the Done window follows midnight). After the Due date comes the Assignee's name
-  (#85): «15 нояб. · Даша» (`lists.assignee.afterDueDate`, a part of its own, never red), or the
-  name alone when there is no Due date; the name is the Member's `displayName` from
-  `useFamilyMembers()`, read once per section and passed to the rows (`assigneeOf(list, item,
-  members)` in `assignees.ts`, which the Item screen uses too). It shows on a Shared list only: on a List just made Private the Items may still hold an `assigneeId` until the server's
-  copies arrive, and the row leaves it out at once. Between the two, an open Item with a Repeat (#86)
-  has the mark ↻ (a Done one, ticked here and not pulled back yet, may still hold its Repeat until
-  the server hands it on, #87; the row leaves the mark out) (`lists.repeat.mark`, a part of its own, never red), shown only with a Due date:
-  «15 нояб., 15:00 ↻ · Даша». Shopping and wish rows have no such line.
-  **A Todo list's «Выполнено»** (#88) holds only `doneItems` (the last 7 days) and, while there
-  are `earlierDoneItems`, ends with a chevron row «Выполненные ранее» (a `ListRow` as the
-  section's `after`, so not part of the edit-mode list); with only older Done Items the section is
-  that row alone, without «Изменить». The row opens `DoneEarlierPage`
-  (`/lists/:id/done-earlier`, `listDoneEarlierPath(id)`): a `Page` «Выполненные ранее» back to
-  the List (the back button shows its name) with one section of the same Done rows (`DoneItems`,
-  shared with the List screen): most recent first, unticking puts the Item back among the List's
-  open ones, deleting asks first (edit mode, swipe or right-click), no «Очистить». When the last
-  one goes the section stays with the footer «Выполненных ранее задач нет». A List that is not a
-  Todo list, is unknown or disappears shows `ListMissing`, as «Категории» does for a List that is
-  not a Shopping list. Nothing is ever removed by the window: a Done todo item leaves both places
-  only when a Member deletes it.
-  **«Скрыть»** (#93) heads a Todo list's «Выполнено» while it has Items (the `GroupedSection`
-  `action`, where a Shopping list has «Очистить»; never on «Выполненные ранее», a Wish or a
-  Shopping list) and acts at once, with no question: `useItems().hideDone()` sends the List
-  upsert `{hideDone: <a new UUID>}` through `upsertRow` (a new id each press, so every press is
-  sent and the server applies each once) with the device-only
-  `doneHiddenHereAt` (a `tickTime()`, the clock that also orders `doneHereAt`) as a `local`
-  field. `doneItems` leave out the hidden ones and `earlierDoneItems` take them, most recent
-  first with the older ones (`hidden()` in `useItems.ts`): with the server's `doneHiddenAt`, an
-  Item whose `doneAt` is not after it; while a press made here is pending, every Item with a
-  server `doneAt` (the server's moment will be later) and every one ticked here before the press
+  shared with Settings «Ассистенты»). On an open Item an overdue Due date is red (`tone:
+  'destructive'`; `isOverdue`: without a time from the next day's midnight, with a time once the
+  clock is past it); a Done Item's is never red. Everything is by the device's clock and time zone,
+  read when the row renders, so a row turns red at its next render after the moment passes (as the
+  Done window follows midnight). After the Due date comes the Assignee's name (#85): «15 нояб. ·
+  Даша» (`lists.assignee.afterDueDate`, a part of its own, never red), or the name alone when there
+  is no Due date; the name is the Member's `displayName` from `useFamilyMembers()`, read once per
+  section and passed to the rows (`assigneeOf(list, item, members)` in `assignees.ts`, which the
+  Item screen uses too). It shows on a Shared list only: on a List just made Private the Items may
+  still hold an `assigneeId` until the server's copies arrive, and the row leaves it out at once.
+  Between the two, an open Item with a Repeat (#86) has the mark ↻ (a Done one, ticked here and not
+  pulled back yet, may still hold its Repeat until the server hands it on, #87; the row leaves the
+  mark out) (`lists.repeat.mark`, a part of its own, never red), shown only with a Due date: «15
+  нояб., 15:00 ↻ · Даша». Shopping and wish rows have no such line. **A Todo list's «Выполнено»**
+  (#88) holds only `doneItems` (the last 7 days) and, while there are `earlierDoneItems`, ends with
+  a chevron row «Выполненные ранее» (a `ListRow` as the section's `after`, so not part of the
+  edit-mode list); with only older Done Items the section is that row alone, without «Изменить». The
+  row opens `DoneEarlierPage` (`/lists/:id/done-earlier`, `listDoneEarlierPath(id)`): a `Page`
+  «Выполненные ранее» back to the List (the back button shows its name) with one section of the same
+  Done rows (`DoneItems`, shared with the List screen): most recent first, unticking puts the Item
+  back among the List's open ones, deleting asks first (edit mode, swipe or right-click), no
+  «Очистить». When the last one goes the section stays with the footer «Выполненных ранее задач
+  нет». A List that is not a Todo list, is unknown or disappears shows `ListMissing`, as «Категории»
+  does for a List that is not a Shopping list. Nothing is ever removed by the window: a Done todo
+  item leaves both places only when a Member deletes it. **«Скрыть»** (#93) heads a Todo list's
+  «Выполнено» while it has Items (the `GroupedSection` `action`, where a Shopping list has
+  «Очистить»; never on «Выполненные ранее», a Wish or a Shopping list) and acts at once, with no
+  question: `useItems().hideDone()` sends the List upsert `{hideDone: <a new UUID>}` through
+  `upsertRow` (a new id each press, so every press is sent and the server applies each once) with
+  the device-only `doneHiddenHereAt` (a `tickTime()`, the clock that also orders `doneHereAt`) as a
+  `local` field. `doneItems` leave out the hidden ones and `earlierDoneItems` take them, most recent
+  first with the older ones (`hidden()` in `useItems.ts`): with the server's `doneHiddenAt`, an Item
+  whose `doneAt` is not after it; while a press made here is pending, every Item with a server
+  `doneAt` (the server's moment will be later) and every one ticked here before the press
   (`doneHereAt` ≤ `doneHiddenHereAt`). An Item ticked here after the press, or after a moment the
-  server already stamped, stays in «Выполнено». So it works offline at once and across a
-  restart, and the split is the same once the server's copies arrive. Unticked in «Выполненные
-  ранее», an Item is open again; ticked again, its new Done time is after the moment.
-  **A Shopping list** (`ShoppingItems`, #70) shows the same «Товары» section while it has no
-  named Categories. With some, the open Items are in one section per `itemsByCategory()` entry:
-  a Category's headed by its name (edit mode while it has Items), the Unnamed category's untitled
-  (`GroupedSection` `label` «Без категории», with edit mode while it has Items all the same, its
-  «Изменить» alone above the cell); every section shows even with no
-  open Items, ends with its own «Новый товар» that adds into it, and has no «Товаров пока нет».
-  Under them, on every Shopping list, a «Новая категория» row (`ListRow`, accent) in an untitled
-  group: tapping it shows a new section at the end whose title is being typed (`headerField`,
-  «Название категории»); Enter (or leaving it) with a name adds the Category and focuses its
-  «Новый товар» (`AddRow` `focus`), an empty one or Esc adds nothing. The Done section stays one
-  flat group; an Item ticked back on returns to its Category. Todo and Wish lists show no
-  Categories. With named Categories, an open Item being edited has the Category chip (#73,
-  `EditableRow` `chip`, a `MenuChip`) under its Description: its Category's name or «Без
+  server already stamped, stays in «Выполнено». So it works offline at once and across a restart,
+  and the split is the same once the server's copies arrive. Unticked in «Выполненные ранее», an
+  Item is open again; ticked again, its new Done time is after the moment. **A Shopping list**
+  (`ShoppingItems`, #70) shows the same «Товары» section while it has no named Categories. With
+  some, the open Items are in one section per `itemsByCategory()` entry: a Category's headed by its
+  name (edit mode while it has Items), the Unnamed category's untitled (`GroupedSection` `label`
+  «Без категории», with edit mode while it has Items all the same, its «Изменить» alone above the
+  cell); every section shows even with no open Items, ends with its own «Новый товар» that adds into
+  it, and has no «Товаров пока нет». Under them, on every Shopping list, a «Новая категория» row
+  (`ListRow`, accent) in an untitled group: tapping it shows a new section at the end whose title is
+  being typed (`headerField`, «Название категории»); Enter (or leaving it) with a name adds the
+  Category and focuses its «Новый товар» (`AddRow` `focus`), an empty one or Esc adds nothing. The
+  Done section stays one flat group; an Item ticked back on returns to its Category. Todo and Wish
+  lists show no Categories. With named Categories, an open Item being edited has the Category chip
+  (#73, `EditableRow` `chip`, a `MenuChip`) under its Description: its Category's name or «Без
   категории», named «Категория: Еда» (`lists.itemCategory`); the menu is `itemsByCategory()`'s
   entries, «Без категории» (grey) in the Unnamed category's place, the current one ticked, and
   picking another calls `move()`, so the Item goes to that section at once, offline too. Every
-  «Новый товар» of a Shopping list has `AddRow` `suggest` from
-  `useItemHistory().namesStarting`: while it is focused and has text, the suggestions show under it
-  (`SuggestionRows`; its × calls `remove()` through `AddRow` `onRemoveSuggestion`, keeping the
-  typed text and the focus), and tapping one calls the same `onAdd` as Enter, so the Item goes into that
-  field's Category (none for the «Товары» or the untitled section), offline too. Todo and Wish
-  lists get no suggestions. When `add` (Enter or a suggestion) resolves with an open Item of that
-  name, `ItemsSection` highlights its row for 1.5 s (`EditableRow` `highlighted`: scrolled into
-  view and tinted); the add field is emptied and keeps the focus as after any add.
-  **A Shopping list that keeps bought in place** (#148, `keepBoughtInPlace` true, set in
-  «Настройки списка», #147): `useItems()` puts its Done Items into `itemsInCategories` with the open ones, in
-  the same order added (created at, ties by id), and leaves `doneItems` and `earlierDoneItems`
-  empty, so there is no «Куплено» section and no «Очистить». Each section (a Category, the
-  untitled «Без категории», or «Товары» with no named Categories) shows them where they are: a
-  Done Item in place edits like an open one (#150), the same `ItemRow` with its `DoneToggle`
-  ticked and `muted` (dimmed, no strike-through): its name in place and «Описание» auto-saved,
-  the Category chip that moves it to another Category, where it shows in the order added, still
-  Done, and «Подробнее» for the Item screen. Its saves go through the Outbox and its failures to
-  the section's footer, as an open row's; it is deleted on its own the same ways. «Куплено» keeps
-  `DoneItemRow` (its text a link to the Item screen, no Description line or Category chip).
-  Ticking or unticking an Item changes only `done`, so it stays in place, offline too; a Category
-  whose Items are all Done still shows them. Re-adding a Done Item's name reopens it as
-  on any Shopping list: it keeps its created at, so in its own Category's field it reopens in
-  place, and another field moves it there. The choice is read from the List in the local store, so
-  the other Member's change, once pulled, switches the layout both ways; turned back off, every
-  Done Item is in «Куплено» again, with «Очистить».
-  **The Item screen** (`ItemPage`, `/lists/:id/items/:itemId`, `listItemPath(listId, itemId)`,
+  «Новый товар» of a Shopping list has `AddRow` `suggest` from `useItemHistory().namesStarting`:
+  while it is focused and has text, the suggestions show under it (`SuggestionRows`; its × calls
+  `remove()` through `AddRow` `onRemoveSuggestion`, keeping the typed text and the focus), and
+  tapping one calls the same `onAdd` as Enter, so the Item goes into that field's Category (none for
+  the «Товары» or the untitled section), offline too. Todo and Wish lists get no suggestions. When
+  `add` (Enter or a suggestion) resolves with an open Item of that name, `ItemsSection` highlights
+  its row for 1.5 s (`EditableRow` `highlighted`: scrolled into view and tinted); the add field is
+  emptied and keeps the focus as after any add. **A Shopping list that keeps bought in place**
+  (#148, `keepBoughtInPlace` true, set in «Настройки списка», #147): `useItems()` puts its Done
+  Items into `itemsInCategories` with the open ones, in the same order added (created at, ties by
+  id), and leaves `doneItems` and `earlierDoneItems` empty, so there is no «Куплено» section and no
+  «Очистить». Each section (a Category, the untitled «Без категории», or «Товары» with no named
+  Categories) shows them where they are: a Done Item in place edits like an open one (#150), the
+  same `ItemRow` with its `DoneToggle` ticked and `muted` (dimmed, no strike-through): its name in
+  place and «Описание» auto-saved, the Category chip that moves it to another Category, where it
+  shows in the order added, still Done, and «Подробнее» for the Item screen. Its saves go through
+  the Outbox and its failures to the section's footer, as an open row's; it is deleted on its own
+  the same ways. «Куплено» keeps `DoneItemRow` (its text a link to the Item screen, no Description
+  line or Category chip). Ticking or unticking an Item changes only `done`, so it stays in place,
+  offline too; a Category whose Items are all Done still shows them. Re-adding a Done Item's name
+  reopens it as on any Shopping list: it keeps its created at, so in its own Category's field it
+  reopens in place, and another field moves it there. The choice is read from the List in the local
+  store, so the other Member's change, once pulled, switches the layout both ways; turned back off,
+  every Done Item is in «Куплено» again, with «Очистить». **The Item screen** (`ItemPage`,
+  `/lists/:id/items/:itemId`, `listItemPath(listId, itemId)`,
   #83) is for an Item of every kind, back to its List (the back button shows the List's name; a
-  Goal list's Item, back to its Goal page, named by the Goal, and with no «Повтор», #158),
-  titled «Товар» / «Задача» / «Желание» (`KIND_TEXTS[kind].item`). It reads the List through
-  `useLists()` and the Item through the same `useItems(list)` (open, Done and, on a Todo list, Done earlier), so it works
-  offline and from a deep link. One `GroupedSection` with «Название» (`InputRow`, `rename`,
+  Goal list's Item, back to its Goal page, named by the Goal, and with no «Повтор», #158), titled
+  «Товар» / «Задача» / «Желание» (`KIND_TEXTS[kind].item`). It reads the List through `useLists()`
+  and the Item through the same `useItems(list)` (open, Done and, on a Todo list, Done earlier), so
+  it works offline and from a deep link. One `GroupedSection` with «Название» (`InputRow`, `rename`,
   required) and the large «Описание» (`TextAreaRow`, `describe`), both `useAutoSaveText` like the
-  row's; one with the Done toggle (a `ListRow` titled by the kind's Done word with the
-  `DoneToggle` as `leading`; `setDone`), whose footer says who added the Item and, when Done, who
-  marked it Done: «Добавила Анна, 12 нояб.», «Купила / Выполнила / Исполнила Анна, 14 нояб.»
-  (`lists.addedBy`, `KIND_TEXTS[kind].doneBy`, by the Member's Grammatical gender, see i18n; the
-  day by the device's clock, with the year when it isn't this one); on a Todo list only, a section
-  with the todo fields (`TodoFields`, #84): «Срок» (`DateRow`, `setDueDate`) and «Время»
-  (`DateRow` `type="time"`, `setDueTime`; `disabled` while there is no «Срок»), each auto-saved
-  with `useAutoSaveText` (blur, Enter, or its ⊗), offline too; a date without a time is fine, and
-  clearing «Срок» clears «Время» with it. Then «Повтор» (#86): a `SelectRow` with «Нет»,
-  «Каждый день», «Каждую неделю», «Каждый месяц», «Каждый год» (`lists.repeat.*`), saved when
-  chosen (`useAutoSaveChoice`, `setRepeat`), offline too, `disabled` while there is no «Срок»;
-  clearing «Срок» removes the Repeat without asking. On a Shared list (`assignable(list)` in `assignees.ts`, so
-  on every Child list) the section also has «Ответственный» (#85): a `SelectRow` with «Никто»
-  and then each Member of `useFamilyMembers()` by name, saved when chosen (`useAutoSaveChoice`,
-  `setAssignee`), offline too; a Private list has no such row. On a Done Item they are read-only
-  (`DoneTodoFields`: plain `ListRow`s with the day as on the row, the time, the Repeat, and on a
-  Shared list the Assignee's name; «Нет» / «Никто» for none) and editable again
-  once it is ticked back on. Then «Удалить» (`ConfirmRow`,
-  «Удалить „Молоко“?», `remove`, back to the List replacing the history entry). The Member comes
-  from `useFamilyMembers()`; a line shows only once the server's `creatorId` / `createdAt`
-  (`doneById` / `doneAt`) are on the device, so an Item added or ticked on this device gets it
-  with the next pull. Name and Description stay editable on a Done Item. An Item that is unknown,
-  belongs to another List, or disappears while the screen is open (deleted, also by the other
-  Member) shows «Такого товара нет: возможно, его удалили.» (by kind,
+  row's; one with the Done toggle (a `ListRow` titled by the kind's Done word with the `DoneToggle`
+  as `leading`; `setDone`), whose footer says who added the Item and, when Done, who marked it Done:
+  «Добавила Анна, 12 нояб.», «Купила / Выполнила / Исполнила Анна, 14 нояб.» (`lists.addedBy`,
+  `KIND_TEXTS[kind].doneBy`, by the Member's Grammatical gender, see i18n; the day by the device's
+  clock, with the year when it isn't this one); on a Todo list only, a section with the todo fields
+  (`TodoFields`, #84): «Срок» (`DateRow`, `setDueDate`) and «Время» (`DateRow` `type="time"`,
+  `setDueTime`; `disabled` while there is no «Срок»), each auto-saved with `useAutoSaveText` (blur,
+  Enter, or its ⊗), offline too; a date without a time is fine, and clearing «Срок» clears «Время»
+  with it. Then «Повтор» (#86): a `SelectRow` with «Нет», «Каждый день», «Каждую неделю», «Каждый
+  месяц», «Каждый год» (`lists.repeat.*`), saved when chosen (`useAutoSaveChoice`, `setRepeat`),
+  offline too, `disabled` while there is no «Срок»; clearing «Срок» removes the Repeat without
+  asking. On a Shared list (`assignable(list)` in `assignees.ts`, so on every Child list) the
+  section also has «Ответственный» (#85): a `SelectRow` with «Никто» and then each Member of
+  `useFamilyMembers()` by name, saved when chosen (`useAutoSaveChoice`, `setAssignee`), offline too;
+  a Private list has no such row. On a Done Item they are read-only (`DoneTodoFields`: plain
+  `ListRow`s with the day as on the row, the time, the Repeat, and on a Shared list the Assignee's
+  name; «Нет» / «Никто» for none) and editable again once it is ticked back on. Then «Удалить»
+  (`ConfirmRow`, «Удалить „Молоко“?», `remove`, back to the List replacing the history entry). The
+  Member comes from `useFamilyMembers()`; a line shows only once the server's `creatorId` /
+  `createdAt` (`doneById` / `doneAt`) are on the device, so an Item added or ticked on this device
+  gets it with the next pull. Name and Description stay editable on a Done Item. An Item that is
+  unknown, belongs to another List, or disappears while the screen is open (deleted, also by the
+  other Member) shows «Такого товара нет: возможно, его удалили.» (by kind,
   `KIND_TEXTS[kind].itemNotFound`) with the back link to the List; a missing List shows
-  `ListMissing` as on its other screens. The screen is opened from the List screen: an open
-  Item's row being edited ends with «Подробнее» (`EditableRow` `details`, which first saves what
-  was typed in the row), and a Done row's text is a link to it (`EditableRow` `textTo`; plain
-  text in edit mode). Out of editing, a row shows up to two lines of its Description.
+  `ListMissing` as on its other screens. The screen is opened from the List screen: an open Item's
+  row being edited ends with «Подробнее» (`EditableRow` `details`, which first saves what was typed
+  in the row), and a Done row's text is a link to it (`EditableRow` `textTo`; plain text in edit
+  mode). Out of editing, a row shows up to two lines of its Description.
 - `useFamilyMembers()` (`@/features/members`) → the Family's Members on the local store (the
   pulled `member` rows: `displayName`, `grammaticalGender`) as a `Map` by id, `undefined` until
   the first local read: for saying who did something, offline too. Read-only.
@@ -735,22 +745,22 @@ also works offline through a pending logout, see the auth guard).
 
 `crypto.randomUUID()` needs a secure context: HTTPS, or `localhost` in development.
 
-Invites (`members/InvitesSettings.tsx`, used by `MembersSettings`): `useInvites()` loads the
-active Invites once for both sections. `useInviteMember()` gives «Взрослые» its «Пригласить
-взрослого…» row: one tap sends `POST /api/invites` and, in the same tick (Safari keeps the user
-activation only that long), calls `navigator.clipboard.write([new ClipboardItem({'text/plain':
-blobPromise})])` with the link still pending. Copied → «Ссылка скопирована» (`status`) in the
-footer for `COPIED_MS` (3 s). Not copied (refused, or no `ClipboardItem`) → a «Новая ссылка» row
-with the full link and «Скопировать» (`clipboard.writeText` on a fresh tap); if that fails too the
-footer asks to copy by hand. `navigator.share` is not used. `InvitesSection` («Приглашения»; a
-«Активных приглашений нет» row when there are none) lists them as `EditableRow`s «Ссылка · до 14 ноября», revoked from
-edit mode, a swipe or right-click, always after the `ActionSheet`. Confirmations are never
+Invites (`members/InvitesSettings.tsx`, used by `MembersSettings`): `useInvites()` loads the active
+Invites once for both sections. `useInviteMember()` gives «Взрослые» its «Пригласить взрослого…»
+row: one tap sends `POST /api/invites` and, in the same tick (Safari keeps the user activation only
+that long), calls `navigator.clipboard.write([new ClipboardItem({'text/plain': blobPromise})])` with
+the link still pending. Copied → «Ссылка скопирована» (`status`) in the footer for `COPIED_MS` (3
+s). Not copied (refused, or no `ClipboardItem`) → a «Новая ссылка» row with the full link and
+«Скопировать» (`clipboard.writeText` on a fresh tap); if that fails too the footer asks to copy by
+hand. `navigator.share` is not used. `InvitesSection` («Приглашения»; a «Активных приглашений нет»
+row when there are none) lists them as `EditableRow`s «Ссылка · до 14 ноября», revoked from edit
+mode, a swipe or right-click, always after the `ActionSheet`. Confirmations are never
 `window.confirm`.
 
 Avatar set: `web/src/shared/palette/childAvatars.json` (`[{code}]`), the same way: `CHILD_AVATARS`
 and `childAvatar(code)` (the code, or `undefined` for none or a code this build doesn't know), names
-under `childAvatars.<code>`; the figures are drawn by `ChildAvatar` in `shared/ui`. A Child row pulled
-before ticket #124 has no `avatar`, which means none (no store upgrade).
+under `childAvatars.<code>`; the figures are drawn by `ChildAvatar` in `shared/ui`. A Child row
+pulled before ticket #124 has no `avatar`, which means none (no store upgrade).
 
 Child color palette: `web/src/shared/palette/childColors.json` (`[{code, hex}]`) is the single
 definition. `@/shared/palette` exports `CHILD_COLORS` and `childColor(code)`; the backend validates
@@ -808,26 +818,30 @@ Everything visual is specified in [`design.md`](../design.md). In short:
 
 ## Settings
 
-`/settings` is one `Page` of `GroupedSection`s (in `Sections`), back to «Семья»: «Взрослые» (a
-row per Member: initial, name, email, «(вы)» on the own one; not tappable; then «Пригласить
-взрослого…»), «Приглашения» (an edit-mode list, see Invites above), «Ваш профиль» (Имя as an auto-saved `InputRow`, «Пол» as an auto-saved
-`SegmentedControl`; each change `PATCH`es only its own field and updates the session and the
-Members list; then the «Изменить пароль» chevron row), «Дети» (below), «Поля профиля» (below),
-«Лекарства» (`MedicinesSettings` from `features/medical`, see [Medical cards](#medical-cards)),
-«Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection` from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи» (`IdeasSection`, see [Ideas](#ideas)), «Оформление», and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`;
-after logging out the guard shows `/login`). Logout sends the Outbox first; when that fails
-(other than `401`) a second `ActionSheet` warns «Нет соединения с сервером. Несохранённые
-изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить» (keep everything). A
-`401` there means the session already ended: the guard shows `/login` and the store stays for the
-same Member. When `POST /api/auth/logout` can't reach the server either, the device logs out on
-its own (wipe, `/login`) and tells the server later (pending logout, see the auth guard); any
-other failure of it keeps the device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as
-`homePath`, since `home` already imports `settings`. Auto-save and its failure footer are
-the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see
-`design.md`). Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a
-failed delete or load, `form({...})` for a form's field errors and its failure. The edit-mode
-lists («Приглашения», «Дети», «Поля профиля») keep their edit mode, the row being deleted and the
-failure in `useEditableList()`.
+`/settings` is one `Page` of `GroupedSection`s (in `Sections`), back to «Семья»: «Взрослые» (a row
+per Member: initial, name, email, «(вы)» on the own one; not tappable; then «Пригласить
+взрослого…»), «Приглашения» (an edit-mode list, see Invites above), «Ваш профиль» (Имя as an
+auto-saved `InputRow`, «Пол» as an auto-saved `SegmentedControl`; each change `PATCH`es only its own
+field and updates the session and the Members list; then the «Изменить пароль» chevron row), «Дети»
+(below), «Поля профиля» (below), «Лекарства» (`MedicinesSettings` from `features/medical`, see
+[Medical cards](#medical-cards)), «Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection`
+from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи»
+(`IdeasSection`, see [Ideas](#ideas)), «Оформление», and the red «Выйти» row (`LogoutSection` from
+`features/auth`, a `ConfirmRow`; after logging out the guard shows `/login`). Logout sends the
+Outbox first; when that fails (other than `401`) a second `ActionSheet` warns «Нет соединения с
+сервером. Несохранённые изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить»
+(keep everything). A `401` there means the session already ended: the guard shows `/login` and the
+store stays for the same Member. When `POST /api/auth/logout` can't reach the server either, the
+device logs out on its own (wipe, `/login`) and tells the server later (pending logout, see the auth
+guard); any other failure of it keeps the device logged in and the footer says so. `app/routes.tsx`
+passes `HOME_PATH` in as `homePath`, since `home` already imports `settings`. A hash names a section
+to scroll to: a `GroupedSection` with that `id` (`/settings#assistants`, «Ассистенты», from «Новая
+идея»'s «Подключить ассистента»), scrolled into view on arriving and on every new link to it.
+Auto-save and its failure footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice`
+and `autoSaveMessages` (see `design.md`). Other footer lines come from `useFooterLines()`:
+`failure(error, retry?)` for a failed delete or load, `form({...})` for a form's field errors and
+its failure; a copy's line from `useCopy()`. The edit-mode lists («Приглашения», «Дети», «Поля
+профиля») keep their edit mode, the row being deleted and the failure in `useEditableList()`.
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
 switch and this device, an untitled group (`label`, no `header`): its first row already says
@@ -871,24 +885,23 @@ Outside Settings, `@/shared/push` is used twice by `features/auth`:
   subscription; the next login re-sends it (and the server moves it to that Member).
 
 «Ассистенты» (`AssistantsSection`, `features/assistants`, spec #167, #172) is online only (S4
-exception, like the Goals switch): it loads `GET /api/assistants` (`fetchAssistants`) when
-Settings opens, `LoadingRow` meanwhile, and without the server only the failure footer with
-«Повторить». Loaded: the row «Адрес» with the address (`<issuer>/mcp`, from the server) as its
-subtitle and a «Скопировать» `Button` (`navigator.clipboard.writeText`; the footer then says «Адрес
-скопирован» for 3 s, or «Не удалось скопировать адрес»), then one `ListRow` per connected
-Assistant (`ASSISTANT_TEXTS` names it; every client of it is one row), its value the last call:
-«Сегодня в 18:20», «Вчера в 09:05», else «12 дек. в 09:05» (`dayAndTime` from `@/shared/dates`,
-the day by `dayText` as a Due date's). A connected Assistant
-that has not called yet shows no value, by design. The footer is «Добавьте в Claude или ChatGPT коннектор с этим адресом…»
+exception, like the Goals switch): it loads `GET /api/assistants` (`fetchAssistants`) when Settings
+opens, `LoadingRow` meanwhile, and without the server only the failure footer with «Повторить».
+Loaded: the row «Адрес» with the address (`<issuer>/mcp`, from the server) as its subtitle and a
+«Скопировать» `Button` (`useCopy()`; the footer then says «Адрес скопирован» for 3 s, or «Не
+удалось скопировать адрес»), then one `ListRow` per connected Assistant
+(`ASSISTANT_TEXTS` names it; every client of it is one row), its value the last call: «Сегодня в
+18:20», «Вчера в 09:05», else «12 дек. в 09:05» (`dayAndTime` from `@/shared/dates`, the day by
+`dayText` as a Due date's). A connected Assistant that has not called yet shows no value, by design.
+The footer is «Добавьте в Claude или ChatGPT коннектор с этим адресом…»
 (`assistants.settings.about`). Tapping an Assistant's row opens the `ActionSheet` «Отключить
 Claude?» / «Он сразу потеряет доступ. Подключить снова можно в самом Claude.» with the red
 «Отключить»: `DELETE /api/assistants/connections/{assistant}` (`disconnectAssistant`), the row
-spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. An
-Assistant whose connection may read Medical cards (`medical` `["read"]`, #178) has the subtitle
-«Медкарты: чтение»; one that may also write them (`["read", "write"]`, #179) «Медкарты: чтение и
-запись». When the Member's Assistant actions log has a
-row (`hasActions` of `GET /api/assistants`), the last row is «Действия ассистентов ›», opening
-`/settings/assistants/actions` (#174).
+spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. An Assistant
+whose connection may read Medical cards (`medical` `["read"]`, #178) has the subtitle «Медкарты:
+чтение»; one that may also write them (`["read", "write"]`, #179) «Медкарты: чтение и запись». When
+the Member's Assistant actions log has a row (`hasActions` of `GET /api/assistants`), the last row
+is «Действия ассистентов ›», opening `/settings/assistants/actions` (#174).
 
 «Действия ассистентов» (`AssistantActionsPage`, `ACTIONS_PATH`, #174), back to Settings, online
 only like the section: `GET /api/assistants/actions?page=N` (`fetchActions`), 50 rows a page,
@@ -901,28 +914,29 @@ without the server, the failure footer with «Повторить». Both the sec
 are `dayAndTime` (`@/shared/dates`) in their own message (`assistants.settings.lastCall`,
 `assistants.actions.at`).
 
-The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from
-`features/members`) is a `Page` «Изменить пароль», back to «Настройки»: «Текущий пароль» and
-«Новый пароль» as `InputRow`s in a `Form`, «Готово» in the nav bar's trailing slot, enabled once
-both are filled. Enter does the same as «Готово»; Esc (the `Form`'s `onCancel`) and the back
-button go to Settings without saving. On success it navigates to Settings with
-`state.passwordChanged`, replacing its own history entry (browser-back doesn't reopen it), and «Ваш профиль» shows «Пароль изменён» in its footer
-(`usePasswordJustChanged()`, which then clears the flag from the history entry so browser-back doesn't show it again); on failure the message goes in the footer under the fields (a wrong
-current password empties that field). `app/routes.tsx` passes `SETTINGS_PATH` in as
+The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from `features/members`)
+is a `Page` «Изменить пароль», back to «Настройки»: «Текущий пароль» and «Новый пароль» as
+`InputRow`s in a `Form`, «Готово» in the nav bar's trailing slot, enabled once both are filled.
+Enter does the same as «Готово»; Esc (the `Form`'s `onCancel`) and the back button go to Settings
+without saving. On success it navigates to Settings with `state.passwordChanged`, replacing its own
+history entry (browser-back doesn't reopen it), and «Ваш профиль» shows «Пароль изменён» in its
+footer (`usePasswordJustChanged()`, which then clears the flag from the history entry so
+browser-back doesn't show it again); on failure the message goes in the footer under the fields (a
+wrong current password empties that field). `app/routes.tsx` passes `SETTINGS_PATH` in as
 `settingsPath`, since `settings` already imports `members`.
 
 «Дети» (`ChildrenSettings`) is an edit-mode list of `EditableRow`s: the Child's `ChildAvatarOf`
-(`row` size), name, age on the right («7 лет», «5 месяцев» under a year, «меньше месяца» under one, nothing without a birthday
-or before it; `i18n` plurals `children.age.years_*` / `months_*`, computed from the device's
-date) and a chevron to `/settings/children/:id` (`childSettingsPath(id)`). Edit mode deletes only
-(Children have no order); a swipe and right-click delete too; each asks first, «Удалить „Маша“?»
-with the message «Списки, профиль и медкарта ребёнка тоже будут удалены.» (`children.deleteTakesAll`; the
-server deletes the Child lists and the Medical card with the Child, #90, #129). «Добавить ребёнка»
-(the section's `after` row) opens `NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows
-as the Child screen (`ChildRows`), name and colour required, saved only with «Готово» (at once, also offline);
-the Child appears in the list in order. With no Children the footer says «Детей пока нет». A
-rejected new Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every
-rejected change).
+(`row` size), name, age on the right («7 лет», «5 месяцев» under a year, «меньше месяца» under one,
+nothing without a birthday or before it; `i18n` plurals `children.age.years_*` / `months_*`,
+computed from the device's date) and a chevron to `/settings/children/:id`
+(`childSettingsPath(id)`). Edit mode deletes only (Children have no order); a swipe and right-click
+delete too; each asks first, «Удалить „Маша“?» with the message «Списки, профиль и медкарта ребёнка
+тоже будут удалены.» (`children.deleteTakesAll`; the server deletes the Child lists and the Medical
+card with the Child, #90, #129). «Добавить ребёнка» (the section's `after` row) opens
+`NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows as the Child screen (`ChildRows`),
+name and colour required, saved only with «Готово» (at once, also offline); the Child appears in the
+list in order. With no Children the footer says «Детей пока нет». A rejected new Child leaves the
+list (and «Не удалось сохранить» shows app-wide, as for every rejected change).
 
 «Поля профиля» (`ChildFieldsSettings`) is an edit-mode list of `EditableRow`s inside a
 `SortableList`: each row's name is a text field (`input`, `useAutoSaveText`, named «Название поля
@@ -937,109 +951,114 @@ once, also offline); the field goes to the end. Every change shows at once and g
 the Outbox. With no fields the footer says «Полей пока нет»; a rejected change shows «Не удалось
 сохранить» app-wide (a rejected new field leaves the list).
 
-The Child screen `/settings/children/:id` (`ChildSettingsPage`, `CHILD_SETTINGS_PATH`; `app/routes.tsx` passes
-`settingsPath` as for the password screen) is a `Page` titled with the Child's name, back to
-«Настройки». It loads through `useChild(id)` like the list (so a deep link works) and shows
-`ChildRows`: Имя (`InputRow`, `useAutoSaveText`; empty is refused without a request), Цвет
-(`ColorChoice`, `useAutoSaveChoice`), Аватар (`PictureChoice`, `useAutoSaveChoice`: «Без аватара»
-— `NO_AVATAR`, saved as `null` — then the Avatar set, each drawn in the chosen colour), День рождения (`DateRow`, `useAutoSaveText` with `''` for
-none). Each change saves only that field through `useChildren().save` (local store + Outbox), so
-it shows at once offline too; after a rejection («Не удалось сохранить» app-wide) the rows show
-the server's value again. Then a red «Удалить ребёнка» `ConfirmRow`: the `ActionSheet`
-«Удалить „Маша“?» with the same message «Списки, профиль и медкарта ребёнка тоже будут удалены.», then back to Settings (replacing the history entry). An unknown id shows «Такого ребёнка
-нет: возможно, его удалили.».
+The Child screen `/settings/children/:id` (`ChildSettingsPage`, `CHILD_SETTINGS_PATH`;
+`app/routes.tsx` passes `settingsPath` as for the password screen) is a `Page` titled with the
+Child's name, back to «Настройки». It loads through `useChild(id)` like the list (so a deep link
+works) and shows `ChildRows`: Имя (`InputRow`, `useAutoSaveText`; empty is refused without a
+request), Цвет (`ColorChoice`, `useAutoSaveChoice`), Аватар (`PictureChoice`, `useAutoSaveChoice`:
+«Без аватара» — `NO_AVATAR`, saved as `null` — then the Avatar set, each drawn in the chosen
+colour), День рождения (`DateRow`, `useAutoSaveText` with `''` for none). Each change saves only
+that field through `useChildren().save` (local store + Outbox), so it shows at once offline too;
+after a rejection («Не удалось сохранить» app-wide) the rows show the server's value again. Then a
+red «Удалить ребёнка» `ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message
+«Списки, профиль и медкарта ребёнка тоже будут удалены.», then back to Settings (replacing the
+history entry). An unknown id shows «Такого ребёнка нет: возможно, его удалили.».
 
 ## Home «Дети» and the Child page
 
-Home (`HomePage`) is `Sections` of `ChildrenCards`, `MedicalCardRow` («Медкарта», see [Medical cards](#medical-cards)), `GoalsRow` («Цели и сферы» while the Goals switch is on, see [Goals](#goals)) and `ListsSection`. `ChildrenCards`
-(`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a `CardGrid` above
-the Lists: a `Card` per Child in the Children order (oldest first), led by their `ChildAvatarOf` (the
-`ChildAvatar` from the stored codes: `childColor(code)?.hex`, grey for an unknown colour;
-`childAvatar(code)`, the initial for none or an unknown one), the name and under it the age as in Settings
-(`useAge()`; the name only without a birthday or before it), each a link to the Child page. While
-the Children load, and with none, it renders nothing, so Home has no «Дети» header at all.
+Home (`HomePage`) is `Sections` of `ChildrenCards`, `MedicalCardRow` («Медкарта», see [Medical
+cards](#medical-cards)), `GoalsRow` («Цели и сферы» while the Goals switch is on, see
+[Goals](#goals)) and `ListsSection`. `ChildrenCards` (`features/children`, tickets #89, #124) reads
+`useChildren()` and shows «Дети» as a `CardGrid` above the Lists: a `Card` per Child in the Children
+order (oldest first), led by their `ChildAvatarOf` (the `ChildAvatar` from the stored codes:
+`childColor(code)?.hex`, grey for an unknown colour; `childAvatar(code)`, the initial for none or an
+unknown one), the name and under it the age as in Settings (`useAge()`; the name only without a
+birthday or before it), each a link to the Child page. While the Children load, and with none, it
+renders nothing, so Home has no «Дети» header at all.
 
-The Child page `/children/:id` (`ChildPage`, `CHILD_PATH`; `app/routes.tsx` passes `homePath`) is
-a `Page` titled with the Child's name, back to «Семья». Its nav bar action is the text `Link`
-«Изменить» to the Child's screen in Settings (`childSettingsPath(id)`, which goes back to
-Settings as before). «Профиль» is a `GroupedSection` with one plain `ListRow` «День рождения»
-whose value is the date and the age, «12.04.2019 · 7 лет» (`children.birthdayWithAge`; the date
-alone before the birthday; «Не указан» with none), read-only. Under it, in the same section
-(`ChildProfileSection` from `features/child-fields`, which takes the birthday row as its
-children; #91), a row per Child field in the Settings order (`useChildFields()`), labelled with
-the field's name, holding this Child's latest value (`useChildFieldValues(child.id)`): an
-`InputRow` for `TEXT`, a `DateRow` (the browser's date picker, with its clear button) for `DATE`,
-each auto-saved with `useAutoSaveText` (text on blur or Enter, a date on blur, Enter or clear).
-Clearing a value saves an empty entry; leaving a row as it was saves nothing. A text over 1000
-characters is refused with «Слишком длинно» in the footer about its row (`useRowFailures`). The
-rows appear once both the fields and the values are read; with no Child fields the footer says
-«Полей профиля нет. Добавьте их в Настройках.». Values and Child fields changed on the other
-Member's device show live. Under the section, «Списки» has the Child lists (#90): the `lists` component the routes pass in
-(`ListsSection` from `features/lists`, given the Child's id; passed in because `lists` already
-imports `children` for a Child list's back link), described with `useLists()` above. It loads through `useChild(id)`, so a deep link
-works, it follows live updates (a rename, a new birthday), and it opens offline after a restart.
-An unknown id, or a Child deleted while the page is open, shows «Такого ребёнка нет: возможно,
-его удалили.» under the title «Дети», with the back link to Home. Tests:
-`children/childCards.test.tsx`, `children/childPage.test.tsx`, `children/childLists.test.tsx`
-(Child lists on the page and off Home, «Новый список» there, a Child list's screen and settings,
-the delete warning, the store upgrade to version 6),
-`child-fields/childFieldValues.test.tsx` (the profile's values, and the store upgrade to version 7).
+The Child page `/children/:id` (`ChildPage`, `CHILD_PATH`; `app/routes.tsx` passes `homePath`) is a
+`Page` titled with the Child's name, back to «Семья». Its nav bar action is the text `Link`
+«Изменить» to the Child's screen in Settings (`childSettingsPath(id)`, which goes back to Settings
+as before). «Профиль» is a `GroupedSection` with one plain `ListRow` «День рождения» whose value is
+the date and the age, «12.04.2019 · 7 лет» (`children.birthdayWithAge`; the date alone before the
+birthday; «Не указан» with none), read-only. Under it, in the same section (`ChildProfileSection`
+from `features/child-fields`, which takes the birthday row as its children; #91), a row per Child
+field in the Settings order (`useChildFields()`), labelled with the field's name, holding this
+Child's latest value (`useChildFieldValues(child.id)`): an `InputRow` for `TEXT`, a `DateRow` (the
+browser's date picker, with its clear button) for `DATE`, each auto-saved with `useAutoSaveText`
+(text on blur or Enter, a date on blur, Enter or clear). Clearing a value saves an empty entry;
+leaving a row as it was saves nothing. A text over 1000 characters is refused with «Слишком длинно»
+in the footer about its row (`useRowFailures`). The rows appear once both the fields and the values
+are read; with no Child fields the footer says «Полей профиля нет. Добавьте их в Настройках.».
+Values and Child fields changed on the other Member's device show live. Under the section, «Списки»
+has the Child lists (#90): the `lists` component the routes pass in (`ListsSection` from
+`features/lists`, given the Child's id; passed in because `lists` already imports `children` for a
+Child list's back link), described with `useLists()` above. It loads through `useChild(id)`, so a
+deep link works, it follows live updates (a rename, a new birthday), and it opens offline after a
+restart. An unknown id, or a Child deleted while the page is open, shows «Такого ребёнка нет:
+возможно, его удалили.» under the title «Дети», with the back link to Home. Tests:
+`children/childCards.test.tsx`, `children/childPage.test.tsx`, `children/childLists.test.tsx` (Child
+lists on the page and off Home, «Новый список» there, a Child list's screen and settings, the delete
+warning, the store upgrade to version 6), `child-fields/childFieldValues.test.tsx` (the profile's
+values, and the store upgrade to version 7).
 
 ## Medical cards
 
-Spec #128, tickets #129, #130, #131, #132, #133, #134. A Medical card is every Member's and every Child's; its rows name their
-person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards the Member may see
-(their own and the Children's); the client still filters by person (`isOn`).
+Spec #128, tickets #129, #130, #131, #132, #133, #134. A Medical card is every Member's and every
+Child's; its rows name their person (`Person`: `{memberId}` or `{childId}`). The pull brings only
+the cards the Member may see (their own and the Children's); the client still filters by person
+(`isOn`).
 
 - **Rows**: `MedicalCardRow` is a `GroupedSection` with one `ListRow` «Медкарта»: on Home, under
   «Дети», to `/medical`; on the Child page, under «Профиль», to `/children/:id/medical` (the
   routes pass it into `ChildPage` as `medical`, like `lists`, since `medical` imports `children`).
-- **Card** (`MedicalCardPage`, titled «Медкарта»): `useCardRoute(homePath)` picks the person
-  (the session's Member without `:id`, back «Семья»; the Child of `:id`, back to the Child page,
-  «Такого ребёнка нет» when missing). «Добавить приём лекарства» and «Записать температуру»
-  (accent `ListRow`s of `AddEventSection`, which the Illness screen shares) open the dose and
-  Temperature sheets. Then (#132) «Диагнозы/наблюдения»: the Conditions that aren't Ended, by
-  `position` (`conditionsInOrder`), an edit-mode list of `EditableRow`s in a `SortableList` as
-  Child fields (no delete: «Изменить» only shows the drag handles; a move writes only the
-  `position`), each the name and «последнее: 3 марта» (`medical.lastEvent`, the latest event's
-  date, the year only when not this year) or «Нет событий», opening its screen; an accent
-  «+ Добавить» (`after`) opens `NewConditionSheet` («Диагноз/наблюдение», «Название» required,
-  placeholder «Например: Зрение, Зубы»; the id made once when it opens, `newIllnessId()`), which adds it
-  last. «Болезни» lists the Illnesses that aren't Ended, each a row with the name and «с 2 декабря
-  · 4 события» (`medical.illnessSummary`, `medical.events_*` plurals; the year only when it isn't
-  this year; «Нет событий» for an empty one), opening the Illness screen; «Болезней пока нет»
-  with none. Its last row, always there, is an accent «+ Новая болезнь» (`medical.addIllness`):
-  `NewIllnessSheet` («Новая болезнь», «Название» required, placeholder «Например: ОРВИ, Отит»; the
-  id made once when it opens, `newIllnessId()`) adds an empty Illness (`addIllness`, offline too)
-  and opens its screen. Last, while any is Ended, «Завершённые»: both kinds by latest event, newest first
-  (`illnessesInOrder`), rows as above (`IllnessOrConditionRow` by kind), collapsed on every visit: the header's
-  «Показать» / «Скрыть» (`action` with `expanded`) shows or hides them.
-- **Illness screen** (`IllnessPage`, `…/illnesses/:illnessId`, back «Медкарта»), an Illness's or
-  a Condition's, Ended or not (it looks one up in `all`): titled with the
-  name; «Название» (`InputRow`, required) and «Описание» (`TextAreaRow`), auto-saved like an
-  Item's (#131); for an Illness only, «с 2 декабря 2026» (the first event's date, its own section), «Приём лекарства»,
-  «Температура» and «Заметка» (in «Записать»: the sheets, into this Illness, without «Добавить
-  к»; a Condition only «Заметка»: it holds Note events only), then the events in one
-  `GroupedSection` (no header; labelled «События» for assistive technology), newest first
-  (`eventsInOrder`), or «Нет событий» with none. Each row's title is what happened, the parts
-  joined by « · » (`medical.eventSeparator`; the title wraps, `wrapTitle`): «38,5 °C», a dose
-  «Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» (`medical.doseValue`; the Medicine's name from
-  `useMedicines().nameOf`, a deleted one's too), a Note its title («Сходили к доктору»); its
-  subtitle (one line, cut with «…») the date «2 декабря, 22:00» (`medical.eventWhen`, `longDay`
-  with the year only when not this year, no time when untimed), then « · » and the Description.
-  Each row is a button opening the event's sheet (`EditEventSheet`); a 📎 accessory opens the
-  Document it carries. Its kind is fixed (no switch); then «Завершить» or
-  «Возобновить» (an accent `ListRow`, `end`). An Ended one keeps every row and sheet. Last, «Удалить» (`ConfirmRow`) asks «Удалить «ОРВИ»?» with
-  «Вместе с ней удалятся 6 событий.» (`medical.deleteIllnessEvents_*`; no message without events),
-  goes back to the card and deletes the Illness (its events go with it). An Illness left without
-  events stays. An unknown or deleted Illness: «Такой болезни нет: возможно, её удалили.».
-- **Event sheets** (`EventSheet`, a `Sheet` titled by the kind, its groups in `Sections`): the kind's own rows first, in
-  their own group, then a group of
-  «Дата» and «Время» (`DateRow`s) defaulting to when the sheet opened, the time may be cleared;
-  «Описание» (`TextAreaRow`). From the card, «Добавить к» preselects `illnessToJoin` or «Новая
-  болезнь» (never a Condition or an Ended Illness: the card passes only its Illnesses that
-  aren't Ended); «Другая…» shows a second `SelectRow` «Болезнь» with the person's other
-  Illnesses that aren't Ended (a Medicine dose or Temperature never goes into a Condition). «Готово» checks the kind's rows (`check`), then saves through `useMedicalCard`.
+- **Card** (`MedicalCardPage`, titled «Медкарта»): `useCardRoute(homePath)` picks the person (the
+  session's Member without `:id`, back «Семья»; the Child of `:id`, back to the Child page, «Такого
+  ребёнка нет» when missing). «Добавить приём лекарства» and «Записать температуру» (accent
+  `ListRow`s of `AddEventSection`, which the Illness screen shares) open the dose and Temperature
+  sheets. Then (#132) «Диагнозы/наблюдения»: the Conditions that aren't Ended, by `position`
+  (`conditionsInOrder`), an edit-mode list of `EditableRow`s in a `SortableList` as Child fields (no
+  delete: «Изменить» only shows the drag handles; a move writes only the `position`), each the name
+  and «последнее: 3 марта» (`medical.lastEvent`, the latest event's date, the year only when not
+  this year) or «Нет событий», opening its screen; an accent «+ Добавить» (`after`) opens
+  `NewConditionSheet` («Диагноз/наблюдение», «Название» required, placeholder «Например: Зрение,
+  Зубы»; the id made once when it opens, `newIllnessId()`), which adds it last. «Болезни» lists the
+  Illnesses that aren't Ended, each a row with the name and «с 2 декабря · 4 события»
+  (`medical.illnessSummary`, `medical.events_*` plurals; the year only when it isn't this year; «Нет
+  событий» for an empty one), opening the Illness screen; «Болезней пока нет» with none. Its last
+  row, always there, is an accent «+ Новая болезнь» (`medical.addIllness`): `NewIllnessSheet`
+  («Новая болезнь», «Название» required, placeholder «Например: ОРВИ, Отит»; the id made once when
+  it opens, `newIllnessId()`) adds an empty Illness (`addIllness`, offline too) and opens its
+  screen. Last, while any is Ended, «Завершённые»: both kinds by latest event, newest first
+  (`illnessesInOrder`), rows as above (`IllnessOrConditionRow` by kind), collapsed on every visit:
+  the header's «Показать» / «Скрыть» (`action` with `expanded`) shows or hides them.
+- **Illness screen** (`IllnessPage`, `…/illnesses/:illnessId`, back «Медкарта»), an Illness's or a
+  Condition's, Ended or not (it looks one up in `all`): titled with the name; «Название»
+  (`InputRow`, required) and «Описание» (`TextAreaRow`), auto-saved like an Item's (#131); for an
+  Illness only, «с 2 декабря 2026» (the first event's date, its own section), «Приём лекарства»,
+  «Температура» and «Заметка» (in «Записать»: the sheets, into this Illness, without «Добавить к»; a
+  Condition only «Заметка»: it holds Note events only), then the events in one `GroupedSection` (no
+  header; labelled «События» for assistive technology), newest first (`eventsInOrder`), or «Нет
+  событий» with none. Each row's title is what happened, the parts joined by « · »
+  (`medical.eventSeparator`; the title wraps, `wrapTitle`): «38,5 °C», a dose «Ибупрофен 20 мг/мл —
+  5 мл · 38,5 °C» (`medical.doseValue`; the Medicine's name from `useMedicines().nameOf`, a deleted
+  one's too), a Note its title («Сходили к доктору»); its subtitle (one line, cut with «…») the date
+  «2 декабря, 22:00» (`medical.eventWhen`, `longDay` with the year only when not this year, no time
+  when untimed), then « · » and the Description. Each row is a button opening the event's sheet
+  (`EditEventSheet`); a 📎 accessory opens the Document it carries. Its kind is fixed (no switch);
+  then «Завершить» or «Возобновить» (an accent `ListRow`, `end`). An Ended one keeps every row and
+  sheet. Last, «Удалить» (`ConfirmRow`) asks «Удалить «ОРВИ»?» with «Вместе с ней удалятся 6
+  событий.» (`medical.deleteIllnessEvents_*`; no message without events), goes back to the card and
+  deletes the Illness (its events go with it). An Illness left without events stays. An unknown or
+  deleted Illness: «Такой болезни нет: возможно, её удалили.».
+- **Event sheets** (`EventSheet`, a `Sheet` titled by the kind, its groups in `Sections`): the
+  kind's own rows first, in their own group, then a group of «Дата» and «Время» (`DateRow`s)
+  defaulting to when the sheet opened, the time may be cleared; «Описание» (`TextAreaRow`). From the
+  card, «Добавить к» preselects `illnessToJoin` or «Новая болезнь» (never a Condition or an Ended
+  Illness: the card passes only its Illnesses that aren't Ended); «Другая…» shows a second
+  `SelectRow` «Болезнь» with the person's other Illnesses that aren't Ended (a Medicine dose or
+  Temperature never goes into a Condition). «Готово» checks the kind's rows (`check`), then saves
+  through `useMedicalCard`.
 - **Editing an event** (`EditEventSheet`, #131): the sheet of its kind with `editing` (an
   `EventEditing`: the event, the person's Illnesses, `remove`): every row filled with its values
   (a dose: its Medicine's name, a deleted one's too, kept while the name is left as it is; its
@@ -1079,108 +1098,110 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   before anything is written: «Такое лекарство уже есть» under the field (the sheet, or the
   renamed row's footer line). With none, the footer says «Лекарств пока нет».
 - **Rules** (`illnessRules.ts`, pure): `eventMoment` (date at time, 00:00 without one; `localMoment`
-  from `@/shared/dates`, which `isOverdue` uses too);
-  `illnessToJoin` (the not-Ended ILLNESS with the latest event, if that is at or after now − 48 h);
-  `illnessesInOrder` (latest event, newest first; an empty one by `createdAt`, or now before the
-  pull brings it); `eventsInOrder` (date newest first, timed ones latest first, then untimed);
-  `conditionsInOrder` (`position`, one without last, ties by id); `positionsOf`; `firstDay`, `lastDay`;
-  `formatTemperature(t, value)` («38,5 °C», `medical.temperatureValue`, the decimal
-  comma from `Intl.NumberFormat('ru')`); `lastAmount(events, medicineId)`: the amount of the
-  latest dose of it by its own date and time (00:00 without one), the higher `version` on a tie
-  (one not pulled back yet counts as the newest), so a dose backfilled for an earlier time doesn't
-  change it. The new Illness's name is «Болезнь » + the event's
-  date as «2 декабря 2026» (`medical.newIllnessName`, `longDay` from `@/shared/dates`).
+  from `@/shared/dates`, which `isOverdue` uses too); `illnessToJoin` (the not-Ended ILLNESS with
+  the latest event, if that is at or after now − 48 h); `illnessesInOrder` (latest event, newest
+  first; an empty one by `createdAt`, or now before the pull brings it); `eventsInOrder` (date
+  newest first, timed ones latest first, then untimed); `conditionsInOrder` (`position`, one without
+  last, ties by id); `positionsOf`; `firstDay`, `lastDay`; `formatTemperature(t, value)` («38,5 °C»,
+  `medical.temperatureValue`, the decimal comma from `Intl.NumberFormat('ru')`); `lastAmount(events,
+  medicineId)`: the amount of the latest dose of it by its own date and time (00:00 without one),
+  the higher `version` on a tie (one not pulled back yet counts as the newest), so a dose backfilled
+  for an earlier time doesn't change it. The new Illness's name is «Болезнь » + the event's date as
+  «2 декабря 2026» (`medical.newIllnessName`, `longDay` from `@/shared/dates`).
 - **Data**: `useMedicalCard(person)` → `{all, conditions, illnesses, ended, addIllness(id, name),
   addCondition(id, name), moveCondition(condition, to), end(illness), resume(illness),
-  eventsOf(illnessId), lastAmountOf(medicineId),
-  saveTemperature(place, details), saveDose(…), saveNoteEvent(…), rename(illness, name),
-  describe(illness, description), removeIllness(illness), removeEvent(event)}` on
-  `useRows('illness')` and `useRows('illness_event')`; `all` (every row on the card),
-  `conditions`, `illnesses` and `ended` (the sections) are `undefined` until both are read. `addIllness` writes an
-  empty ILLNESS (its kind, like every row's, never changes later). A
-  Condition added goes one past the largest `position` of the card's Conditions
-  (1 for the first); `moveCondition` writes only the `position` (`positionAfterMove` over `positionsOf`, where one without a `position` counts as one past
-  the one before it); `end` and `resume` write only `ended`; `lastAmountOf` looks at every event on the card (any Illness or Condition); `illnessOfEvent(eventId)` is the Illness or Condition on the card an event is in. The `save…`
-  add the event to `{illnessId}`, or, for `{newIllnessName}` (an `IllnessChoice`), create the Illness
-  (`memberId` or `childId`, `kind`, `name`) and the event in one Outbox batch (`upsertRows`); a
-  dose of `{newMedicineName}` (a `MedicineChoice`) puts the Medicine first in that batch. They
-  resolve at once, offline too, with the id of the event's Illness (a new one's too). `useMedicines()` → `{load (not deleted, by name), all, nameOf(id),
-  add, rename, remove}` on `useSyncedRows('medicine')`; `add` and `rename` reject with
-  `ApiError` `medicine.duplicate` for a name the list has (ignoring case), writing nothing.
-- **Documents** (#133): the card's row «Документы (n)» (its own `GroupedSection`, after
-  «Болезни») opens `DocumentsPage` (`…/medical/documents`, «Документы», back «Медкарта»): the
-  card's Documents newest first by date (one day's by title), each a row with the title and the
-  date («2 декабря», the year only when not this year), opening the file; «Документов пока нет»
-  with none; an accent «+ Документ» (`after`) opens `DocumentSheet` for a new one, its id made once
-  when it opens (`newDocumentId()`), so a retried upload repeats it. The sheet («Документ»):
-  «Файл» (`FileRow`, PDFs and photos), «Название» (required; choosing a file fills it with the
-  file's name without its extension, unless the Member typed their own), «Дата» (today), «Описание».
-  «Готово» checks the file (none: «Выберите файл»; over 20 MB: «Файл больше 20 МБ», before
-  uploading), then uploads; offline it says «Нужен интернет, чтобы прикрепить файл» and keeps the
-  sheet; the server's `document.too_large` and `document.unsupported_type` show as «Файл больше 20
-  МБ» and «Можно прикрепить PDF или фото» (`ERROR_KEYS`); `document.event_has_document` (an
-  Illness event that carries a Document this device didn't know of, e.g. one just attached on
-  another device) as «К этой записи уже прикреплён документ». Each row's date is followed by the
-  Illness or Condition the Document's event is in, when it is on one: «2 декабря · ОРВИ»
-  (`medical.documentOfIllness`, `useMedicalCard().illnessOfEvent`).
-  `DocumentPage` (`…/documents/:documentId`) shows the file in a `FileViewer`: a photo fitted
-  full screen; a PDF behind «Открыть PDF», which opens its object URL with `window.open(url,
-  '_blank')` in a window of its own. Why not embedded: Safari on an iPhone (and a Home Screen app)
-  renders a PDF in an `iframe`, `object` or `embed` as its first page only, while a window of its
-  own gets the full viewer (every page, zoom, share). The URL is a `blob:` of the decrypted
-  download or the cached copy, so it opens offline too, and the tap is a real gesture, so no popup
-  blocker stops it. Back «Документы», «Изменить» opening the same sheet with the file shown as
-  «PDF, 47 КБ» (`fileSummary`) and its fields saved through sync on «Готово», and «Удалить документ» (asks «Удалить «…»?», goes back to the Documents, deletes it). A file the
-  server lost: «Файл недоступен» (`document.file_missing`); an unknown Document: «Такого
-  документа нет: возможно, его удалили.».
+  eventsOf(illnessId), lastAmountOf(medicineId), saveTemperature(place, details), saveDose(…),
+  saveNoteEvent(…), rename(illness, name), describe(illness, description), removeIllness(illness),
+  removeEvent(event)}` on `useRows('illness')` and `useRows('illness_event')`; `all` (every row on
+  the card), `conditions`, `illnesses` and `ended` (the sections) are `undefined` until both are
+  read. `addIllness` writes an empty ILLNESS (its kind, like every row's, never changes later). A
+  Condition added goes one past the largest `position` of the card's Conditions (1 for the first);
+  `moveCondition` writes only the `position` (`positionAfterMove` over `positionsOf`, where one
+  without a `position` counts as one past the one before it); `end` and `resume` write only `ended`;
+  `lastAmountOf` looks at every event on the card (any Illness or Condition);
+  `illnessOfEvent(eventId)` is the Illness or Condition on the card an event is in. The `save…` add
+  the event to `{illnessId}`, or, for `{newIllnessName}` (an `IllnessChoice`), create the Illness
+  (`memberId` or `childId`, `kind`, `name`) and the event in one Outbox batch (`upsertRows`); a dose
+  of `{newMedicineName}` (a `MedicineChoice`) puts the Medicine first in that batch. They resolve at
+  once, offline too, with the id of the event's Illness (a new one's too). `useMedicines()` → `{load
+  (not deleted, by name), all, nameOf(id), add, rename, remove}` on `useSyncedRows('medicine')`;
+  `add` and `rename` reject with `ApiError` `medicine.duplicate` for a name the list has (ignoring
+  case), writing nothing.
+- **Documents** (#133): the card's row «Документы (n)» (its own `GroupedSection`, after «Болезни»)
+  opens `DocumentsPage` (`…/medical/documents`, «Документы», back «Медкарта»): the card's Documents
+  newest first by date (one day's by title), each a row with the title and the date («2 декабря»,
+  the year only when not this year), opening the file; «Документов пока нет» with none; an accent «+
+  Документ» (`after`) opens `DocumentSheet` for a new one, its id made once when it opens
+  (`newDocumentId()`), so a retried upload repeats it. The sheet («Документ»): «Файл» (`FileRow`,
+  PDFs and photos), «Название» (required; choosing a file fills it with the file's name without its
+  extension, unless the Member typed their own), «Дата» (today), «Описание». «Готово» checks the
+  file (none: «Выберите файл»; over 20 MB: «Файл больше 20 МБ», before uploading), then uploads;
+  offline it says «Нужен интернет, чтобы прикрепить файл» and keeps the sheet; the server's
+  `document.too_large` and `document.unsupported_type` show as «Файл больше 20 МБ» and «Можно
+  прикрепить PDF или фото» (`ERROR_KEYS`); `document.event_has_document` (an Illness event that
+  carries a Document this device didn't know of, e.g. one just attached on another device) as «К
+  этой записи уже прикреплён документ». Each row's date is followed by the Illness or Condition the
+  Document's event is in, when it is on one: «2 декабря · ОРВИ» (`medical.documentOfIllness`,
+  `useMedicalCard().illnessOfEvent`). `DocumentPage` (`…/documents/:documentId`) shows the file in a
+  `FileViewer`: a photo fitted full screen; a PDF behind «Открыть PDF», which opens its object URL
+  with `window.open(url, '_blank')` in a window of its own. Why not embedded: Safari on an iPhone
+  (and a Home Screen app) renders a PDF in an `iframe`, `object` or `embed` as its first page only,
+  while a window of its own gets the full viewer (every page, zoom, share). The URL is a `blob:` of
+  the decrypted download or the cached copy, so it opens offline too, and the tap is a real gesture,
+  so no popup blocker stops it. Back «Документы», «Изменить» opening the same sheet with the file
+  shown as «PDF, 47 КБ» (`fileSummary`) and its fields saved through sync on «Готово», and «Удалить
+  документ» (asks «Удалить «…»?», goes back to the Documents, deletes it). A file the server lost:
+  «Файл недоступен» (`document.file_missing`); an unknown Document: «Такого документа нет: возможно,
+  его удалили.».
 - **Documents data**: `useDocuments(person)` → `{documents, add(id, file, details), save(document,
-  details), remove(document)}` on `useRows('document')`. `add` uploads (`documentsApi.uploadDocument`,
-  `FormData` with `memberId` or `childId`) and then `requestSync()`: the row arrives with the pull,
-  never written locally first; it rejects offline. `save` is `upsertRow` (only changed fields
-  go), `remove` `deleteRow` and `forgetFile`. While it is mounted (the Documents and Document
-  screens) it also forgets kept files of Documents no longer in the store (deleted elsewhere, or
-  with their Child; `documentIdOf(url)` reads the id back from a kept URL). The card's row counts
-  with `useDocumentCount(person)`, which reads only. `fileKind(document)` (`medicalTypes`) is
-  `'pdf'` or `'photo'`, for the viewer and the sheet's summary. `useDocumentFile(document)`
-  opens the file: the copy in the `family-app-documents` cache (keyed by the file's URL,
-  `/api/documents/<id>/file`), else `api.file` and `keepFile`, then an object URL (revoked on
-  unmount); `{status: 'loading' | 'ready' | 'failed'}`. `titleOf(file)` is a file's name without
-  its extension, a new Document's default title.
+  details), remove(document)}` on `useRows('document')`. `add` uploads
+  (`documentsApi.uploadDocument`, `FormData` with `memberId` or `childId`) and then `requestSync()`:
+  the row arrives with the pull, never written locally first; it rejects offline. `save` is
+  `upsertRow` (only changed fields go), `remove` `deleteRow` and `forgetFile`. While it is mounted
+  (the Documents and Document screens) it also forgets kept files of Documents no longer in the
+  store (deleted elsewhere, or with their Child; `documentIdOf(url)` reads the id back from a kept
+  URL). The card's row counts with `useDocumentCount(person)`, which reads only.
+  `fileKind(document)` (`medicalTypes`) is `'pdf'` or `'photo'`, for the viewer and the sheet's
+  summary. `useDocumentFile(document)` opens the file: the copy in the `family-app-documents` cache
+  (keyed by the file's URL, `/api/documents/<id>/file`), else `api.file` and `keepFile`, then an
+  object URL (revoked on unmount); `{status: 'loading' | 'ready' | 'failed'}`. `titleOf(file)` is a
+  file's name without its extension, a new Document's default title.
 - **Documents on events** (#134): the dose, Temperature and Note sheets (`EventSheet`) end with
   «Документ» (`FileRow`; the chosen file's name, else the title of the Document the event carries,
   else «Выбрать»). Editing an event that carries a Document, while no new file is chosen, the row
   opens it (`EventEditing.openDocument`: the Document's screen under the Illness, back to the
-  Illness, as its row's 📎 does; the sheet goes with the Illness screen), and its 📎, «Заменить
-  файл», picks a file to replace it. «Готово» saves the event through the Outbox as before, then, with a file,
-  attaches it (`useEventDocuments(person).attach`): `flushOutbox()` first, so the event is on the
-  server, then the upload with `illnessEventId`, taking the event's date and the file's name
+  Illness, as its row's 📎 does; the sheet goes with the Illness screen), and its 📎, «Заменить файл»,
+  picks a file to replace it. «Готово» saves the event through the Outbox as before, then, with a
+  file, attaches it (`useEventDocuments(person).attach`): `flushOutbox()` first, so the event is on
+  the server, then the upload with `illnessEventId`, taking the event's date and the file's name
   (`titleOf`) as its title, which the Documents screen edits later like any Document's, and
   `replaces` the Document the event carried, which the server deletes in the same request. Offline
   (or any failure) the event stays saved and the sheet stays open with «Нужен интернет, чтобы
   прикрепить файл» (or the error); «Готово» again changes the same event (its id is made once when
   the sheet opens, and it stays in the Illness it was saved into, a new one included) and retries
-  the upload with the same Document id. An event's row on the Illness screen shows a paperclip (📎, `Icon` `paperclip`) at its right
-  end when it carries a Document (`ListRow`'s `accessory`, a link of its own beside the row's
-  button, named «Открыть «…»»), opening it at `…/illnesses/:illnessId/documents/:documentId`
-  (`DocumentPage`) with the Illness screen in the history state (`documentOpenedFrom`), so back
-  (and «Удалить документ») returns to the Illness; opened from the Illness's Documents (no state,
-  or a deep link) it goes back to them. The Illness screen's «Документы (n)» (after
-  «с …») opens `DocumentsPage` under the Illness (`…/illnesses/:illnessId/documents`, back to the
-  Illness): only its events' Documents, with no «+ Документ» (they are added from the events). Its
-  delete confirmation adds the Documents: «Вместе с ней удалятся 6 событий и 2 документа.»
-  (`medical.deleteIllnessEventsAndDocuments` with `medical.documentCount`), the plain events line
-  when there are none. Deleting an event or an Illness also deletes their events' Documents here
-  at once (`removeOfEvents`, through the Outbox, files forgotten), so they are gone offline too;
-  the server does the same in the same operation. «Перенести в…» needs nothing more: a Document
-  names its event, which moves. `useEventDocuments(person)` → `{of(eventId), ofEvents(events)
-  (newest first), attach(id, eventId, file, date), removeOfEvents(events)}`. `useDocumentCount`,
-  `useDocuments` and `useEventDocuments` read the card's rows one way (`useDocumentRows`, over
-  `useRows('document')`) and delete one way (`removeDocument`: `deleteRow`, then `forgetFile`);
-  `uploadFailureMessages(error, fields)` is what both `DocumentSheet` and `EventSheet` show for a
-  failed upload («Нужен интернет…» offline, else the server's message). Optional text is saved
-  through `optionalText` (`medicalTypes`: trimmed, blank as `null`).
-  `documentFileError(file)` is the check both sheets make before uploading (over 20 MB).
-  `IllnessMissing` is the unknown-Illness screen both the Illness screen and its Documents show.
+  the upload with the same Document id. An event's row on the Illness screen shows a paperclip (📎,
+  `Icon` `paperclip`) at its right end when it carries a Document (`ListRow`'s `accessory`, a link
+  of its own beside the row's button, named «Открыть «…»»), opening it at
+  `…/illnesses/:illnessId/documents/:documentId` (`DocumentPage`) with the Illness screen in the
+  history state (`documentOpenedFrom`), so back (and «Удалить документ») returns to the Illness;
+  opened from the Illness's Documents (no state, or a deep link) it goes back to them. The Illness
+  screen's «Документы (n)» (after «с …») opens `DocumentsPage` under the Illness
+  (`…/illnesses/:illnessId/documents`, back to the Illness): only its events' Documents, with no «+
+  Документ» (they are added from the events). Its delete confirmation adds the Documents: «Вместе с
+  ней удалятся 6 событий и 2 документа.» (`medical.deleteIllnessEventsAndDocuments` with
+  `medical.documentCount`), the plain events line when there are none. Deleting an event or an
+  Illness also deletes their events' Documents here at once (`removeOfEvents`, through the Outbox,
+  files forgotten), so they are gone offline too; the server does the same in the same operation.
+  «Перенести в…» needs nothing more: a Document names its event, which moves.
+  `useEventDocuments(person)` → `{of(eventId), ofEvents(events) (newest first), attach(id, eventId,
+  file, date), removeOfEvents(events)}`. `useDocumentCount`, `useDocuments` and `useEventDocuments`
+  read the card's rows one way (`useDocumentRows`, over `useRows('document')`) and delete one way
+  (`removeDocument`: `deleteRow`, then `forgetFile`); `uploadFailureMessages(error, fields)` is what
+  both `DocumentSheet` and `EventSheet` show for a failed upload («Нужен интернет…» offline, else
+  the server's message). Optional text is saved through `optionalText` (`medicalTypes`: trimmed,
+  blank as `null`). `documentFileError(file)` is the check both sheets make before uploading (over
+  20 MB). `IllnessMissing` is the unknown-Illness screen both the Illness screen and its Documents
+  show.
 - Store: `illness` depends on `child` (`childId`), `illness_event` on `illness` (`illnessId`),
   `document` on `child` (`childId`) and on `illness_event` (`illnessEventId`, #134), in
   `DEPENDENT_TABLES` and in the fake sync server's `CASCADES`.
@@ -1224,9 +1245,9 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   (`useNextCheckpoint(goalIds)` from `features/lists`, by day, then time, none first); with none,
   no subtitle.
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
-  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`) and «Все итоги» (`GOALS_REVIEWS_PATH`, #162);
-  its body is the wheel card `WheelSection`, then «Привычки сегодня» (`HabitsToday`, #160), then
-  «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
+  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`) and «Все итоги»
+  (`GOALS_REVIEWS_PATH`, #162); its body is the wheel card `WheelSection`, then «Привычки сегодня»
+  (`HabitsToday`, #160), then «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
   (`Navigate replace`), also when it goes off on another device while the hub is open.
 - **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
   month)`, `checkInId(habitId, day)` and `monthlyReviewId(memberId, month)` (sync.md "Client
@@ -1294,103 +1315,103 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   `ListRow` per month to its review, «Декабрь 2026», newest first: `archiveMonths(today,
   months)` (`reviewMonth.ts`), the current and the previous month and every month with an Area
   rating or a Monthly review.
-- **Goals** `useGoals()` → `{load, create, rename, setWhy, moveTo, setStatus, setCurrent,
-  remove}` over `goal` (#157), by `createdAt` then id. `create(id, newGoal)` writes `year`,
-  `name`, `why` and `lifeAreaId` when given, `status` ACTIVE, `progressKind`, and for a NUMBER
-  Goal `start`, `target`, `current` = `start` and `unit` when given, with a local `createdAt`
-  until the server's arrives, then its Goal list (`goalListWrite(goalId)` from `features/lists`:
-  `name` «Задачи», never shown, `kind` TODO, `visibility` PRIVATE, `goalId`), after the Goal in
-  one Outbox batch (`upsertRows`), so neither is written without the other and they go in one
-  push; the server can then only reject the Goal list along with its Goal (`list.goal_not_found`
-  after the Goal's own rejection), never on its own; `setStatus`, on becoming ACHIEVED, sends
-  `achievedOn`, today by the device's date (#162), so a Goal achieved offline near a month's end
-  counts in that month's summary whenever it is pushed; staying ACHIEVED keeps the day, leaving it
-  clears it locally until the server's copy arrives. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and
-  rejects one that is no number as a `value.invalid` field error. Each other write sends only its
-  field. Rules (`goalRules.ts`,
-  unit-tested; the Year marker and the progress rules over the case files `goals/cases/*.json`,
-  which the server's Java ports run too, backend.md "`goals`"): `hubYear(today, years)` (in December next year if it has Goals, else this year),
-  `newGoalYears(today)` (this year, and next year from 1 November by the device's date), `hubYears(today, years)`, `takesNewGoals(year, today)` (one of `newGoalYears`), `newGoalYear(shown, today)` and `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the current year: day of year / days in year by the device's date;
-  past 100, next 0), `numberProgress` ((current − start) / (target − start), clamped 0–100, so it
-  counts down too), `stepsProgress` (By tasks, #158: Done items / all items of the Goal list,
-  hidden ones counted, 0 for none), `checkInsIn(year, days)` and `habitProgress({counted,
-  target})` (From habit, #161: the Habit's Check-ins dated in the Goal's year / target, clamped
-  to 100) and `parseDecimal` (a decimal comma or point, spaces between digits; else
-  `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 → 80 кг» (target below start),
-  percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`), «34 из 100 отметок · Бег»
-  (`checkInsText`; without the Habit's name once it is gone here) and the progress bar's props;
-  `progressOf(goal, counts)` counts a FROM_HABIT or BY_TASKS Goal by its `GoalCounts`, which
-  `useGoalCounts()` gives each Goal, as the hub's rows and the Goal page do: its steps
-  (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its
+- **Goals** `useGoals()` → `{load, create, rename, setWhy, moveTo, setStatus, setCurrent, remove}`
+  over `goal` (#157), by `createdAt` then id. `create(id, newGoal)` writes `year`, `name`, `why` and
+  `lifeAreaId` when given, `status` ACTIVE, `progressKind`, and for a NUMBER Goal `start`, `target`,
+  `current` = `start` and `unit` when given, with a local `createdAt` until the server's arrives,
+  then its Goal list (`goalListWrite(goalId)` from `features/lists`: `name` «Задачи», never shown,
+  `kind` TODO, `visibility` PRIVATE, `goalId`), after the Goal in one Outbox batch (`upsertRows`),
+  so neither is written without the other and they go in one push; the server can then only reject
+  the Goal list along with its Goal (`list.goal_not_found` after the Goal's own rejection), never on
+  its own; `setStatus`, on becoming ACHIEVED, sends `achievedOn`, today by the device's date (#162),
+  so a Goal achieved offline near a month's end counts in that month's summary whenever it is
+  pushed; staying ACHIEVED keeps the day, leaving it clears it locally until the server's copy
+  arrives. `setCurrent(goal, text)` parses the typed text (`parseDecimal`) and rejects one that is
+  no number as a `value.invalid` field error. Each other write sends only its field. Rules
+  (`goalRules.ts`, unit-tested; the Year marker and the progress rules over the case files
+  `goals/cases/*.json`, which the server's Java ports run too, backend.md "`goals`"):
+  `hubYear(today, years)` (in December next year if it has Goals, else this year),
+  `newGoalYears(today)` (this year, and next year from 1 November by the device's date),
+  `hubYears(today, years)`, `takesNewGoals(year, today)` (one of `newGoalYears`),
+  `newGoalYear(shown, today)` and `canCarryOver(year, today)` (#159), `yearMarker(year, today)` (the
+  current year: day of year / days in year by the device's date; past 100, next 0), `numberProgress`
+  ((current − start) / (target − start), clamped 0–100, so it counts down too), `stepsProgress` (By
+  tasks, #158: Done items / all items of the Goal list, hidden ones counted, 0 for none),
+  `checkInsIn(year, days)` and `habitProgress({counted, target})` (From habit, #161: the Habit's
+  Check-ins dated in the Goal's year / target, clamped to 100) and `parseDecimal` (a decimal comma
+  or point, spaces between digits; else `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 →
+  80 кг» (target below start), percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`), «34
+  из 100 отметок · Бег» (`checkInsText`; without the Habit's name once it is gone here) and the
+  progress bar's props; `progressOf(goal, counts)` counts a FROM_HABIT or BY_TASKS Goal by its
+  `GoalCounts`, which `useGoalCounts()` gives each Goal, as the hub's rows and the Goal page do: its
+  steps (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its
   Habit's Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isFromHabitGoal(goal)`
   narrows a Goal to FROM_HABIT (`habitId`, `target`).
-- **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year
-  switcher «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals plus this
-  year, and next year from 1 November, oldest first), on `hubYear` until another is chosen (kept while the hub is open),
-  with a `GroupedSection` per Life area that has Goals that year, in
+- **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year switcher
+  «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals
+  plus this year, and next year from 1 November, oldest first), on `hubYear` until another is chosen
+  (kept while the hub is open), with a `GroupedSection` per Life area that has Goals that year, in
   the Life areas' order, then «Без сферы» (also a Goal whose Life area is gone here); within one,
   ACTIVE, PAUSED, ACHIEVED, DROPPED, each by creation. A Goal's row (to its page) shows its name,
   the `GoalProgressBar` under it, and its percentage, or its status for a Goal without progress.
-  Then «+ Новая цель», with «Целей пока нет» in the footer while the year has none; its sheet
-  starts on `newGoalYear`: the year shown, or the nearest year that takes new Goals
-  (`newGoalYears`).
+  Then «+ Новая цель», with «Целей пока нет» in the footer while the year has none; its sheet starts
+  on `newGoalYear`: the year shown, or the nearest year that takes new Goals (`newGoalYears`).
 - **«Новая цель»** `NewGoalSheet`: «Название» (required), «Зачем» (`TextAreaRow`), «Сфера»
-  (`SelectRow`, «Без сферы» first and default), «Год» (`SegmentedControl`, this year and next by
-  the device's date, the hub's year chosen; only from 1 November: before it, hidden, and the Goal
-  is this year's) and «Как считать» (a `SelectRow`, #161: four segments
-  don't fit a phone; «Число» / «По привычке» / «По задачам» / «Без прогресса»); «По привычке» (#161) shows «Привычка» (`SelectRow` of the
-  Member's Habits, stopped ones too, «Не выбрана» first and default; none chosen: «Выберите
-  привычку») and «Сколько отметок» (a whole number from 1, else «Недопустимое значение»), written
-  as `habitId` and `target`; «Число»
-  shows «Старт» and «Цель» (required, `inputMode` decimal, read by `parseDecimal`; not a number:
-  «Некорректное значение»; equal: «Цель должна отличаться от старта») and «Единица»
-  (placeholder «км»). Saved only with «Готово». The server's codes, should another device's
-  change hit them, show as rejections (`goal.target_equals_start`, `goal.year_out_of_range`,
-  `goal.progress_kind_immutable`, `goal.habit_required`, `saveRejection.ts`).
-- **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы»;
-  to Home while the switch is off): titled with the name; «Название», «Зачем», «Сфера» and
-  «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»), each auto-saved; «Прогресс»:
-  for a Number «34 из 80 км» with its percentage, the bar, «Текущее значение» (auto-saved,
-  decimal comma; not a number is refused in the footer) and, at 100 % or more while not
-  ACHIEVED, «Отметить достигнутой»; for From habit «34 из 100 отметок · Бег» and for By tasks
-  «3 из 8 задач», each with its percentage (0 % with no steps), the bar and «Отметить
-  достигнутой» the same way; for a Goal without progress the bar
-  alone, for the year marker; then the steps «Задачи» (`GoalListSection` from `features/lists`:
-  the Goal list's `ItemsSection`, its add field «+ Добавить»; each step opens on the item screen
-  with its Due date and no «Повтор», back to the Goal page); then «Удалить» after «Удалить
-  «Бег»?», with «Вместе с ней удалятся 5 задач.» as the message when it has steps
+  (`SelectRow`, «Без сферы» first and default), «Год» (`SegmentedControl`, this year and next by the
+  device's date, the hub's year chosen; only from 1 November: before it, hidden, and the Goal is
+  this year's) and «Как считать» (a `SelectRow`, #161: four segments don't fit a phone; «Число» /
+  «По привычке» / «По задачам» / «Без прогресса»); «По привычке» (#161) shows «Привычка»
+  (`SelectRow` of the Member's Habits, stopped ones too, «Не выбрана» first and default; none
+  chosen: «Выберите привычку») and «Сколько отметок» (a whole number from 1, else «Недопустимое
+  значение»), written as `habitId` and `target`; «Число» shows «Старт» and «Цель» (required,
+  `inputMode` decimal, read by `parseDecimal`; not a number: «Некорректное значение»; equal: «Цель
+  должна отличаться от старта») and «Единица» (placeholder «км»). Saved only with «Готово». The
+  server's codes, should another device's change hit them, show as rejections
+  (`goal.target_equals_start`, `goal.year_out_of_range`, `goal.progress_kind_immutable`,
+  `goal.habit_required`, `saveRejection.ts`).
+- **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы»; to
+  Home while the switch is off): titled with the name; «Название», «Зачем», «Сфера» and «Статус» («В
+  работе» / «На паузе» / «Достигнута» / «Отменена»), each auto-saved; «Прогресс»: for a Number «34
+  из 80 км» with its percentage, the bar, «Текущее значение» (auto-saved, decimal comma; not a
+  number is refused in the footer) and, at 100 % or more while not ACHIEVED, «Отметить достигнутой»;
+  for From habit «34 из 100 отметок · Бег» and for By tasks «3 из 8 задач», each with its percentage
+  (0 % with no steps), the bar and «Отметить достигнутой» the same way; for a Goal without progress
+  the bar alone, for the year marker; then the steps «Задачи» (`GoalListSection` from
+  `features/lists`: the Goal list's `ItemsSection`, its add field «+ Добавить»; each step opens on
+  the item screen with its Due date and no «Повтор», back to the Goal page); then «Удалить» after
+  «Удалить «Бег»?», with «Вместе с ней удалятся 5 задач.» as the message when it has steps
   (`goals.goal.deleteSteps`, plural), which goes back to the hub; the server deletes the Goal list
   with it, and the local one goes with the Goal's tombstone (`DEPENDENT_TABLES`). Before it, the
   accent row «Перенести в 2027» (#159; `goals.goal.carryOver`) while `canCarryOver(year, today)`:
-  `year + 1` takes new Goals (`takesNewGoals`): last year's Goal always, this year's only from
-  1 November; never into a past year (the server refuses both, `goal.year_out_of_range`). The first tap disables it (busy) until the
-  new page opens, so tapping twice quickly copies the Goal once. It writes, in one Outbox batch
-  (`useCarryOver()(goal)`, resolving with the new id), a new ACTIVE Goal for `year + 1` with the same
-  name, «Зачем», Life area, Progress kind, target and unit (a Number's `start` and `current` =
-  the original's `current`; a From habit counting the same Habit), then `useGoalListCopy()(fromGoalId, toGoalId)` from
-  `features/lists`: the new Goal list (`goalListWrite`) and copies of the original's open steps
-  in the order added, text and Description only (no Due date, Assignee or Repeat); then opens the
-  new Goal's page. The original is left as it is. A past year's Goal stays editable. An unknown
-  Goal: «Такой цели нет».
+  `year + 1` takes new Goals (`takesNewGoals`): last year's Goal always, this year's only from 1
+  November; never into a past year (the server refuses both, `goal.year_out_of_range`). The first
+  tap disables it (busy) until the new page opens, so tapping twice quickly copies the Goal once. It
+  writes, in one Outbox batch (`useCarryOver()(goal)`, resolving with the new id), a new ACTIVE Goal
+  for `year + 1` with the same name, «Зачем», Life area, Progress kind, target and unit (a Number's
+  `start` and `current` = the original's `current`; a From habit counting the same Habit), then
+  `useGoalListCopy()(fromGoalId, toGoalId)` from `features/lists`: the new Goal list
+  (`goalListWrite`) and copies of the original's open steps in the order added, text and Description
+  only (no Due date, Assignee or Repeat); then opens the new Goal's page. The original is left as it
+  is. A past year's Goal stays editable. An unknown Goal: «Такой цели нет».
 - **Habits** `useHabits()` → `{load, create, stop, resume, remove}` over `habit` (#160), by
-  `createdAt` (the server's; this device's until its copy arrives), then id. `create(id,
-  newHabit)` writes `name` (trimmed), `lifeAreaId` when given, `period`, `timesPerPeriod`,
-  `stopped: false`, `stoppedPeriods: []` and `createdOn` (today by the device, for the Streak). `stop` sets `stopped` and opens a stopped period today
-  (`{from: today, to: null}`); `resume` clears `stopped` and closes it today; the Streak skips the
-  periods they touch. `remove` deletes it; the server deletes its Check-ins, and the local ones
-  go with its tombstone (`DEPENDENT_TABLES`). A Habit whose Life area is gone is in none.
-- **Check-ins** `useCheckIns()` → `{load, daysByHabit, checkIn}` over `check_in`:
-  `checkIn(habit, day, checked)` upserts `{habitId, day}` with the id every device gives it
-  (`checkInId(habitId, day)`, the UUID v5 of the day in the Habit's id; sync.md "Client UUIDs"),
-  or deletes it; checking in again restores the same row. Rules (`habitRules.ts`, unit-tested; the Streak and
-  `checkInsThisPeriod` over `goals/cases/streak.json`, shared with the server):
-  `streak(habit, days, today)` (consecutive periods done N times, newest first; the current
-  period counts once done and is otherwise skipped; a period stopped on any day counts neither
-  way; from the period of the earliest Check-in or the creation, whichever is earlier; weeks from
-  Monday, calendar months), `checkInsThisPeriod`, `weekOf(day)` (Monday to Sunday), `MOST_TIMES`
-  (1, 7, 28). `habitTexts.ts`: «Серия: 5 дней» / «4 недели» / «2 месяца»
-  (`goals.habits.streakDays|Weeks|Months`, plurals), «1 из 2 на этой неделе» / «3 из 8 в этом
-  месяце», «3 раза в неделю», and the week grid's days.
+  `createdAt` (the server's; this device's until its copy arrives), then id. `create(id, newHabit)`
+  writes `name` (trimmed), `lifeAreaId` when given, `period`, `timesPerPeriod`, `stopped: false`,
+  `stoppedPeriods: []` and `createdOn` (today by the device, for the Streak). `stop` sets `stopped`
+  and opens a stopped period today (`{from: today, to: null}`); `resume` clears `stopped` and closes
+  it today; the Streak skips the periods they touch. `remove` deletes it; the server deletes its
+  Check-ins, and the local ones go with its tombstone (`DEPENDENT_TABLES`). A Habit whose Life area
+  is gone is in none.
+- **Check-ins** `useCheckIns()` → `{load, daysByHabit, checkIn}` over `check_in`: `checkIn(habit,
+  day, checked)` upserts `{habitId, day}` with the id every device gives it (`checkInId(habitId,
+  day)`, the UUID v5 of the day in the Habit's id; sync.md "Client UUIDs"), or deletes it; checking
+  in again restores the same row. Rules (`habitRules.ts`, unit-tested; the Streak and
+  `checkInsThisPeriod` over `goals/cases/streak.json`, shared with the server): `streak(habit, days,
+  today)` (consecutive periods done N times, newest first; the current period counts once done and
+  is otherwise skipped; a period stopped on any day counts neither way; from the period of the
+  earliest Check-in or the creation, whichever is earlier; weeks from Monday, calendar months),
+  `checkInsThisPeriod`, `weekOf(day)` (Monday to Sunday), `MOST_TIMES` (1, 7, 28). `habitTexts.ts`:
+  «Серия: 5 дней» / «4 недели» / «2 месяца» (`goals.habits.streakDays|Weeks|Months`, plurals), «1 из
+  2 на этой неделе» / «3 из 8 в этом месяце», «3 раза в неделю», and the week grid's days.
 - **«Привычки сегодня»** `HabitsToday` on the hub: a `GroupedSection` with a `ListRow` per active
   Habit, its `leading` a `DoneToggle` «Сегодня «Бег»» that checks it in today (a second tap
   unchecks it, without asking), its subtitle «1 из 2 на этой неделе» / «3 из 8 в этом месяце»
@@ -1437,31 +1458,31 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   server refuses (`list.goal_private_only`).
 - Tested in `features/goals/goalsSwitch.test.tsx` (with the store upgrade from version 9),
   `features/goals/lifeAreas.test.tsx` (with the store upgrade from version 10),
-  `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the
-  store upgrade from version 11; the device date fixed), `features/goals/reviewMonth.test.ts` and
-  `shared/ui/wheelGeometry.test.ts`, `features/goals/goals.test.tsx` (the hub's Goals, the
-  sheet, the Goal page, a deleted Life area's Goals, the store upgrade from version 12),
+  `features/goals/areaRatings.test.tsx` (the review, the wheel card, the delete message, the store
+  upgrade from version 11; the device date fixed), `features/goals/reviewMonth.test.ts` and
+  `shared/ui/wheelGeometry.test.ts`, `features/goals/goals.test.tsx` (the hub's Goals, the sheet,
+  the Goal page, a deleted Life area's Goals, the store upgrade from version 12),
   `features/goals/goalList.test.tsx` (the Goal list, By tasks, the delete message, the Home row's
-  checkpoint and «Оцените» in the first week, the store upgrade from version 13), `features/goals/goalYears.test.tsx` (the year
-  switcher, carry-over) and
-  `features/goals/goalRules.test.ts`, `features/goals/habits.test.tsx` (the Habits page, the
-  week grid, the sheet, stop, resume and delete, «Привычки сегодня», a deleted Life area's
-  Habits, the store upgrade from version 14; the device date fixed) and
-  `features/goals/habitRules.test.ts`, `features/goals/goalsFromHabit.test.tsx` (From habit on
-  the Goal page and the hub, «По привычке», carry-over, the Habit delete ActionSheet, the Goal
-  turned into a Number one; #161), `features/goals/monthlyReview.test.tsx` (the answers, «Слишком
-  длинно», read-only months, «Как прошёл месяц», the archive, the store upgrade from version 15;
+  checkpoint and «Оцените» in the first week, the store upgrade from version 13),
+  `features/goals/goalYears.test.tsx` (the year switcher, carry-over) and
+  `features/goals/goalRules.test.ts`, `features/goals/habits.test.tsx` (the Habits page, the week
+  grid, the sheet, stop, resume and delete, «Привычки сегодня», a deleted Life area's Habits, the
+  store upgrade from version 14; the device date fixed) and `features/goals/habitRules.test.ts`,
+  `features/goals/goalsFromHabit.test.tsx` (From habit on the Goal page and the hub, «По привычке»,
+  carry-over, the Habit delete ActionSheet, the Goal turned into a Number one; #161),
+  `features/goals/monthlyReview.test.tsx` (the answers, «Слишком длинно», read-only months, «Как
+  прошёл месяц», the archive, the store upgrade from version 15;
   #162), `features/goals/reviewSummary.test.ts` and `features/goals/goalsRows.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
-  areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it),
-  `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers, more?)`,
-  `goalListRow(n, goal)`, `habitGoalRow(n, name, year, habit, target, more?)`, `habitRow(n, name, more?)`, `checkInRow(habit, day)` (its id the UUID
-  v5 the app gives it),
-  `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app gives it),
-  `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time on).
+  areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the
+  UUID v5 the app gives it), `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers,
+  more?)`, `goalListRow(n, goal)`, `habitGoalRow(n, name, year, habit, target, more?)`, `habitRow(n,
+  name, more?)`, `checkInRow(habit, day)` (its id the UUID v5 the app gives it),
+  `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app gives it), `STARTER_AREAS` and
+  `goalsSwitchServer()` (which seeds the starter set the first time on).
 
 ## Ideas
 
-«Идеи» (spec #189, tickets #191, #192 and #194), `features/ideas`:
+«Идеи» (spec #189, tickets #191, #192, #194, #197 and #193), `features/ideas`:
 
 - **Data**: `useIdeas()` → `{load, add(id, authorId, title, details), retitle(idea, title),
   describe(idea, details), move(idea, status), remove(idea)}` on the local store and the Outbox
@@ -1470,23 +1491,27 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   blank and `status: 'new'`; until the pull brings the server's copy, `createdAt` and
   `lastActivityAt` are this device's now (`upsertRow`'s `local`), so the new Idea is on top with
   «сегодня». `retitle` and `describe` send only that field (blank details clear them).
-  `canChange(idea, memberId)`: its author, while `status` is `new`; the server holds the same
-  rule (backend.md "`ideas`"). `move` sends only `status` (an `IdeaStep`: any but `declined`),
-  any Member; `lastActivityAt` is this device's now until the pull brings the server's.
-  `segmentOf(idea)`: `new`, `active` (`discussing`, `in_progress`) or `closed` (`done`,
-  `declined`); `hasStatusBadge(idea)`: `discussing` or `declined`; `stepsOf(idea)`: the four
-  steps, `declined` in place of `done` once declined (one table of what each status means). `newIdeaId()` makes the id once when the sheet opens.
+  `canChange(idea, memberId)`: its author, while `status` is `new`; the server holds the same rule
+  (backend.md "`ideas`"). `move` sends only `status` (an `IdeaStep`: any but `declined`), any
+  Member; `lastActivityAt` is this device's now until the pull brings the server's.
+  `segmentOf(idea)`: `new`, `active` (`discussing`, `in_progress`) or `closed` (`done`, `declined`);
+  `hasStatusBadge(idea)`: `discussing` or `declined`; `stepsOf(idea)`: the four steps, `declined` in
+  place of `done` once declined (one table of what each status means). `newIdeaId()` makes the id
+  once when the sheet opens. An Idea pulled also has `via` (the Assistant it was suggested through,
+  «Claude»; `null` from a device) and `issueUrl` (its issue link, which only an Assistant sets,
+  #197); both are absent on an Idea this device made until the pull brings it.
 - **Discussion data** (#192): `useIdeaComments()` → `{load, comment(idea, authorId, text,
-  asksAuthor), decline(idea, authorId, reason)}` (`useSyncedRows('idea_comment', …)`), offline
-  too. `load` is every comment, oldest `createdAt` first, then id; `discussionsByIdea(comments)`
-  each Idea's, by its id. Both writers make a new id (`newIdeaCommentId()`) and send `ideaId`, `authorId`, the trimmed `text`,
-  `asksAuthor` and `declines`; `createdAt` is this device's now until the pull brings the
-  server's. `decline` sends only a comment with `declines: true`, never a status: the server sets
-  «Не будем» after it, and the Idea shows it once the push's pull brings it (offline: once back
-  online). `awaitedQuestion(idea, discussion)`: the latest Question to the author while the
-  author has written nothing after it (awaiting an answer, computed here, never stored);
-  `canAskAuthor(idea, memberId)`: anyone but the author. Comments are never changed or deleted;
-  deleting the Idea takes them (a dependent table).
+  asksAuthor), decline(idea, authorId, reason)}` (`useSyncedRows('idea_comment', …)`), offline too.
+  `load` is every comment, oldest `createdAt` first, then id; `discussionsByIdea(comments)` each
+  Idea's, by its id. Both writers make a new id (`newIdeaCommentId()`) and send `ideaId`,
+  `authorId`, the trimmed `text`, `asksAuthor` and `declines`; `createdAt` is this device's now
+  until the pull brings the server's. A comment pulled also has `via`, as an Idea (#197). `decline`
+  sends only a comment with `declines: true`, never a status: the server sets «Не будем» after it,
+  and the Idea shows it once the push's pull brings it (offline: once back online).
+  `awaitedQuestion(idea, discussion)`: the latest Question to the author while the author has
+  written nothing after it (awaiting an answer, computed here, never stored); `canAskAuthor(idea,
+  memberId)`: anyone but the author. Comments are never changed or deleted; deleting the Idea takes
+  them (a dependent table).
 - **Home** `IdeasRow`: a `GroupedSection` with the row «Идеи» (no count) after «Цели и сферы»,
   to `/ideas`.
 - **The list** `IdeasPage` (`/ideas`, back to «Семья»): «+» in the nav bar (`Button` `icon="add"`,
@@ -1509,45 +1534,62 @@ person (`Person`: `{memberId}` or `{childId}`). The pull brings only the cards t
   calls `onSent`. A `Sheet` with `doneLabel` «Отправить», `doneDisabled` until
   «Коротко» (`InputRow`) has more than spaces; «Подробнее» (`TextAreaRow`) with the footer «Пишите
   как есть, в двух словах. Детали уточним в обсуждении.». «Отправить» writes and closes at once,
-  offline too; «Отмена» drops what was typed.
-- **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title,
-  `Page`'s `subtitle` «Анна · вчера». While `canChange`: «Коротко» and «Подробнее», auto-saved
-  (`useAutoSaveText`, the title `required`), and the `ConfirmRow` «Удалить идею» asking «Удалить
-  идею „Подарки“ вместе с обсуждением?», which leaves for `/ideas` first, then deletes. Otherwise
-  the details, if any, as a `readOnly` `TextAreaRow`. «Статус», for every Member: `StatusSteps`
-  «Новая», «Обсуждаем», «В работе», «Готово» («Не будем» in its place for a declined Idea),
-  asking «Перевести в «В работе»?» / «Перевести», then `move`; the footer «Статус меняется тапом
-  по шагу. Если решили не делать — вместо «Готово» шаг «Не будем».». Moved back to «Новая», it is
-  its author's to fix and delete again. The sheet of «Готово» also offers the red «Не будем»
+  offline too; «Отмена» drops what was typed. Under that footer (#197), to a Member with an
+  Assistant connection, «Или голосом в Claude: «Добавь идею в семейное приложение: …» — она
+  появится здесь же.» (the first connection's Assistant: `assistants.useConnectedAssistant()`, on
+  `GET /api/assistants`, online only); to one without, a footer `SectionLink` «Подключить
+  ассистента» to `SETTINGS_ASSISTANTS_PATH` (`/settings#assistants`, Settings scrolled to
+  «Ассистенты»); offline (unknown), neither. Going anywhere, Settings itself too, closes
+  the sheet (`useNewIdeaSheet` keeps the location it was opened at).
+- **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title, `Page`'s
+  `subtitle` «Анна · вчера», «Анна через Claude · вчера» when an Assistant suggested it
+  (`ideaByline`, the list's rows too; #197). In the nav bar a `NavMenu` «Ещё» with «Скопировать
+  ссылку» (#193): `useCopy()` of the Idea's app link, this origin's `/ideas/<id>` (what
+  `/grill-with-docs idea <link>` takes, `docs/agents/agentic-workflow.md`); «Статус»'s footer then
+  says «Ссылка скопирована» for 3 s, or «Не удалось скопировать ссылку» in red. While
+  `canChange`: «Коротко» and «Подробнее», auto-saved (`useAutoSaveText`, the title `required`),
+  and the `ConfirmRow` «Удалить идею» asking «Удалить идею „Подарки“ вместе с обсуждением?», which
+  leaves for `/ideas` first, then deletes.
+  Otherwise the details, if any, as a `readOnly` `TextAreaRow`. «Статус», for every Member:
+  `StatusSteps` «Новая», «Обсуждаем», «В работе», «Готово» («Не будем» in its place for a declined
+  Idea), asking «Перевести в «В работе»?» / «Перевести», then `move`; the footer «Статус меняется
+  тапом по шагу. Если решили не делать — вместо «Готово» шаг «Не будем».». Moved back to «Новая», it
+  is its author's to fix and delete again. The sheet of «Готово» also offers the red «Не будем»
   (`StatusSteps`' `alternative`), which opens the `Sheet` «Почему не будем?» with the required
   `TextAreaRow` «Причина» («Готово» disabled while blank, «Отмена» drops it); «Готово» calls
-  `decline` and closes at once. A declined Idea moves on by any other step, as any status.
+  `decline` and closes at once. A declined Idea moves on by any other step, as any status. Under the
+  steps, once an Assistant has set the issue link, the `ListRow` `href` «Issue #123» (`issueLabel`:
+  the number after `/issues/` or `/pull/`, else «Issue»), opening it in a new tab (#197).
   «Обсуждение» (#192): a `GroupedSection` of `CommentRow`s, oldest first, each the writer's
-  `Initials`, `commentByline` «Анна · сегодня 10:12» («вчера 18:40», else «12 нояб. 09:05»), the
-  text; the question awaiting an answer tinted with the `Badge` «Ждёт ответа». Under the cell
-  (`below`) the `Composer` «Комментарий» / «Отправить», sending with `comment` and clearing, and
-  for a Member other than the author the chip «Вопрос к автору», off again after sending; the
-  footer «Пишут оба взрослых и Claude от имени подключившего. Вопрос к автору приходит ему
-  уведомлением.».
+  `Initials`, `commentByline` «Анна · сегодня 10:12» («Анна через Claude · …» for one an Assistant
+  wrote, #197) («вчера 18:40», else «12 нояб. 09:05»), the text; the question awaiting an answer
+  tinted with the `Badge` «Ждёт ответа». Under the cell (`below`) the `Composer` «Комментарий» /
+  «Отправить», sending with `comment` and clearing, and for a Member other than the author the chip
+  «Вопрос к автору», off again after sending; the footer «Пишут оба взрослых и Claude от имени
+  подключившего. Вопрос к автору приходит ему уведомлением.».
 - **Settings** `IdeasSection` (#195): a `GroupedSection` with the header «Идеи» after «Цели и
-  сферы». The `ListRow` «Предложить идею» (`accent`) opens `NewIdeaSheet` over Settings; once
-  sent, Settings stays and the footer starts with «Идея отправлена — она в разделе «Идеи»» (`announce`) until
-  the screen is left. The
-  `SwitchRow` «Разработчик» is the Developer switch, read and saved as the Notifications switch is:
-  the session's `member.developer`, `useAutoSaveChoice` with `PATCH /api/members/me` `{developer}`,
-  online only, `memberChanged` updating the session; its footer «Разработчику приходят уведомления
-  о новых идеях. Больше в приложении ничего не меняется.», replaced while a save fails; offline
-  «Нужен интернет, чтобы включить» (turning it off: «…выключить»).
+  сферы». The `ListRow` «Предложить идею» (`accent`) opens `NewIdeaSheet` over Settings; once sent,
+  Settings stays and the footer starts with «Идея отправлена — она в разделе «Идеи»» (`announce`)
+  until the screen is left. The `SwitchRow` «Разработчик» is the Developer switch, read and saved as
+  the Notifications switch is: the session's `member.developer`, `useAutoSaveChoice` with `PATCH
+  /api/members/me` `{developer}`, online only, `memberChanged` updating the session; its footer
+  «Разработчику приходят уведомления о новых идеях. Больше в приложении ничего не меняется.»,
+  replaced while a save fails; offline «Нужен интернет, чтобы включить» (turning it off:
+  «…выключить»).
 - Tested by `ideas/ideas.test.tsx` (the Home row, the list and its order, the segments, their
-  counts, badges and empty states, the sheet online and offline, editing and deleting by the
-  author, read-only for the other Member and once not new, the status steps: asking, cancelling,
-  pushing, moving back to «Новая», the other Member's move arriving; a rejection's message, the
-  store upgrade from version 16), `ideas/ideaDiscussion.test.tsx` (#192: the Discussion in order,
-  commenting online, offline and not while blank, the chip only for another Member, awaiting an
-  answer and the author's reply clearing it, the other Member's comment arriving, the decline
-  sheet sending one comment and no status, cancelling it, the list's counts in every plural form
-  and «Ждёт ответа», the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the Settings section: its
-  place, the sheet staying in Settings with the footer, the switch on, off and offline).
+  counts, badges and empty states, the sheet online and offline, editing and deleting by the author,
+  read-only for the other Member and once not new, the status steps: asking, cancelling, pushing,
+  moving back to «Новая», the other Member's move arriving; a rejection's message, the store upgrade
+  from version 16), `ideas/ideaDiscussion.test.tsx` (#192: the Discussion in order, commenting
+  online, offline and not while blank, the chip only for another Member, awaiting an answer and the
+  author's reply clearing it, the other Member's comment arriving, the decline sheet sending one
+  comment and no status, cancelling it, the list's counts in every plural form and «Ждёт ответа»,
+  the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the Settings section: its
+  place, the sheet staying in Settings with the footer, the switch on, off and offline), and
+  `ideas/ideasAssistant.test.tsx` (#197: «через Claude» on the Idea and its comments, «Issue #123»
+  and «Issue», none without a link; #193: «Скопировать ссылку» copying the app link, and its
+  failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list
+  and from Settings, neither offline).
 
 ## PWA
 
@@ -1561,19 +1603,19 @@ a Vite native-config-loader warning).
   No PNGs are committed. The house is the accent `#0062cc`; maskable and Apple icons are padded on
   white. `injectThemeColor: false`: `index.html` has its own `theme-color`, switched by the theme
   script.
-- **iOS meta tags** in `web/index.html`: `apple-mobile-web-app-capable`,
-  `mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style` (`default`: an opaque status bar above
-  the page; `black-translucent` let iOS 26+ blur the nav bar's buttons),
-  `apple-mobile-web-app-title`, `viewport-fit=cover`.
+- **iOS meta tags** in `web/index.html`: `apple-mobile-web-app-capable`, `mobile-web-app-capable`,
+  `apple-mobile-web-app-status-bar-style` (`default`: an opaque status bar above the page;
+  `black-translucent` let iOS 26+ blur the nav bar's buttons), `apple-mobile-web-app-title`,
+  `viewport-fit=cover`.
 - **Service worker** (`sw.js`, registered by the injected `registerSW.js`): our own worker,
   `web/src/serviceWorker/sw.ts`, built by `vite-plugin-pwa` with `strategies: 'injectManifest'`
   (which injects the precache list into `self.__WB_MANIFEST`; Workbox modules `workbox-core`,
   `-precaching`, `-routing` are bundled in). It precaches the built shell
   (`**/*.{js,css,html,svg,png,ico}` + manifest), has no runtime caching, and falls back to
-  `index.html` for navigations except the server's own paths (`serverPaths.ts`: `/api`,
-  `/actuator`, and for Assistants `/oauth2`, `/.well-known`, `/mcp`). So the shell opens offline, and the
-  API is always fetched from the network. `sw.ts` is glue only; its logic is in pure functions next
-  to it, unit-tested without a worker (`pushMessages.test.ts`, `notificationClick.test.ts`).
+  `index.html` for navigations except the server's own paths (`serverPaths.ts`: `/api`, `/actuator`,
+  and for Assistants `/oauth2`, `/.well-known`, `/mcp`). So the shell opens offline, and the API is
+  always fetched from the network. `sw.ts` is glue only; its logic is in pure functions next to it,
+  unit-tested without a worker (`pushMessages.test.ts`, `notificationClick.test.ts`).
   `serviceWorker/` imports only `@/shared` (lint).
 - **Push** (spec #104): a `push` event **always** shows a notification, since iOS revokes the
   subscription of a worker that shows none. `readPushMessage(data, now)` turns the push data into
@@ -1606,11 +1648,11 @@ a Vite native-config-loader warning).
     gives «Семья», as for the other types.
   - `type: 'dose'` (spec #128, ticket #136; title «Медкарта», `medical.title`): `actorName`,
     `actorGrammaticalGender` (as in a `notification`), `childName`, `url` (the Illness,
-    `/children/:id/medical/illnesses/:illnessId`), and `via` for a dose an Assistant logged
-    (#179; absent otherwise). The body is `push.dose`, «Даша записала приём
-    лекарства: Миша» («записал» for `MASCULINE`, «записал(а)» for `null`); with `via` «Даша через
-    Claude записала…» (`push.via`, as in a `notification`; an older worker ignores the field). There is no Medicine
-    name or amount in the payload, so a lock screen shows nothing medical.
+    `/children/:id/medical/illnesses/:illnessId`), and `via` for a dose an Assistant logged (#179;
+    absent otherwise). The body is `push.dose`, «Даша записала приём лекарства: Миша» («записал» for
+    `MASCULINE`, «записал(а)» for `null`); with `via` «Даша через Claude записала…» (`push.via`, as
+    in a `notification`; an older worker ignores the field). There is no Medicine name or amount in
+    the payload, so a lock screen shows nothing medical.
   - `type: 'monthReminder'` (spec #151, ticket #163; title «Итоги месяца», `goals.review.open`):
     `month` (`YYYY-MM`, the month just ended), `url` (its review, `/goals/reviews/YYYY-MM`). The
     body is `push.monthReminder`, «Пора оценить ноябрь», the month by `monthName` (a month's
@@ -1631,15 +1673,15 @@ a Vite native-config-loader warning).
     title. Verbs by the actor's Grammatical gender as i18n `context` («предложил(а)»,
     «отказался(-ась)» for `null`); with `via` «Борис через Claude написал…» (`push.via`). An event
     without its `text`, or a `status` event without a known `status`, gives «Семья».
-- **Push texts** come from the `push.*` keys of `ru.json` through the worker's own i18next
-  instance (the app's `@/shared/i18n` also loads react-i18next). Added Items are named in
-  quotes when `itemNames` holds them all (1–3); more are counted with the names sent
-  («7 товаров: Молоко, Хлеб, Сыр…»); additions with assignments are counted («3 задачи, 1 — вам»); assignments alone name the one
-  Item or count them. The count nouns are `push.count.<kind>_<plural>` in the accusative
-  (товар / задачу / желание); the verbs follow the actor's Grammatical gender as i18n `context`,
-  with «добавил(а)» / «назначил(а)» as the neutral form. A Reminder reads «Дом · сегодня в 18:00»
-  (or without the time), «вчера» once the device's day has moved on, and the short date
-  further back (`shortDay`, with the year when it is another one, as on Item rows).
+- **Push texts** come from the `push.*` keys of `ru.json` through the worker's own i18next instance
+  (the app's `@/shared/i18n` also loads react-i18next). Added Items are named in quotes when
+  `itemNames` holds them all (1–3); more are counted with the names sent («7 товаров: Молоко, Хлеб,
+  Сыр…»); additions with assignments are counted («3 задачи, 1 — вам»); assignments alone name the
+  one Item or count them. The count nouns are `push.count.<kind>_<plural>` in the accusative (товар
+  / задачу / желание); the verbs follow the actor's Grammatical gender as i18n `context`, with
+  «добавил(а)» / «назначил(а)» as the neutral form. A Reminder reads «Дом · сегодня в 18:00» (or
+  without the time), «вчера» once the device's day has moved on, and the short date further back
+  (`shortDay`, with the year when it is another one, as on Item rows).
 - **Tap** (`notificationclick`): `notificationClickTarget(data, windows, origin)` picks the
   focused open app window, else the first, and the payload's URL (anything that isn't a path in
   this app becomes `/`). `openScreen(clients, data, origin)` carries it out against the worker's
@@ -1649,13 +1691,13 @@ a Vite native-config-loader warning).
   focused.
 - **Updates**: `registerType: 'autoUpdate'`, and the worker calls `skipWaiting()` and
   `clientsClaim()` itself (the plugin doesn't add them to an `injectManifest` worker). A new worker
-  installs in the background and takes over. iOS keeps an installed app suspended instead of
-  closing it, so `startAppUpdates()` (`@/shared/pwa`, started in `main.tsx`, #126) brings the new
-  code in without a force-close: each return to the foreground calls `registration.update()`, and
-  when a new worker takes control of a page that already had one, the page reloads once, at once
-  if it came back (or loaded) less than 10 s ago and nothing was touched or typed since, else at
-  the next return to the foreground. It never reloads under the Member's hands; offline changes
-  are safe anyway in the Outbox. `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`,
+  installs in the background and takes over. iOS keeps an installed app suspended instead of closing
+  it, so `startAppUpdates()` (`@/shared/pwa`, started in `main.tsx`, #126) brings the new code in
+  without a force-close: each return to the foreground calls `registration.update()`, and when a new
+  worker takes control of a page that already had one, the page reloads once, at once if it came
+  back (or loaded) less than 10 s ago and nothing was touched or typed since, else at the next
+  return to the foreground. It never reloads under the Member's hands; offline changes are safe
+  anyway in the Outbox. `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`,
   `index.html` and the manifest with `no-cache` and `/assets/**` as immutable.
 - Installability was checked with headless Chrome (`Page.getInstallabilityErrors`); Lighthouse no
   longer has a PWA audit.
@@ -1711,22 +1753,23 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
 - The sync API is always answered by the fake sync server `syncServer` (`@/test/syncServer`,
   installed in `server.ts`, emptied after each test). It behaves like the real one (Versions,
   per-field Last write wins, delete wins, tombstones; a deleted row takes the rows that belong to
-  it, in `CASCADES`, as the server does: a Child its Child lists, Child field values,
-  Illnesses and Documents, a Child field its Child field values, a List its Items, Categories, Item history and
-  Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area
-  leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a deleted Habit first
-  turns the FROM_HABIT Goals counting it into Number Goals (`countManually`, #161); a Child field value is stamped with `recordedAt`, never
-  changes once recorded, and is `ignored` for a deleted or unknown Child or Child field; a List
-  made Private loses its Items' Assignees; a repeating Item turned Done (created Done or changed), pushed or by `change`,
-  loses its Repeat to a new open Item, its next occurrence, counted as the server does from the
-  device's date, #87; a Medicine's name is unique ignoring case, `medicine.duplicate` on rename
-  while a new one with a taken name is kept deleted and `ignored`, and a deleted one stays a row with `deleted: true`, never a tombstone, #130):
-  `seed(table, rows)`, `change(table, id,
-fields | 'deleted')` (the other Member's change), `row(table, id)` (the server's copy),
-  `operations(table)` / `pushes` (with `csrf`) / `pulls`, `goOffline()` / `goOnline()` (MSW network
-  error), `rejectWhen(op => …)`, `holdPulls()` (returns `release`). Tests trigger a reconnect with
-  `window.dispatchEvent(new Event('online'))` and the foreground with a `visibilitychange`
-  (after setting `document.visibilityState` to `visible`: jsdom says `prerender`).
+  it, in `CASCADES`, as the server does: a Child its Child lists, Child field values, Illnesses and
+  Documents, a Child field its Child field values, a List its Items, Categories, Item history and
+  Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area leaves
+  its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a deleted Habit first turns the
+  FROM_HABIT Goals counting it into Number Goals (`countManually`, #161); a Child field value is
+  stamped with `recordedAt`, never changes once recorded, and is `ignored` for a deleted or unknown
+  Child or Child field; a List made Private loses its Items' Assignees; a repeating Item turned Done
+  (created Done or changed), pushed or by `change`, loses its Repeat to a new open Item, its next
+  occurrence, counted as the server does from the device's date, #87; a Medicine's name is unique
+  ignoring case, `medicine.duplicate` on rename while a new one with a taken name is kept deleted
+  and `ignored`, and a deleted one stays a row with `deleted: true`, never a tombstone, #130):
+  `seed(table, rows)`, `change(table, id, fields | 'deleted')` (the other Member's change),
+  `row(table, id)` (the server's copy), `operations(table)` / `pushes` (with `csrf`) / `pulls`,
+  `goOffline()` / `goOnline()` (MSW network error), `rejectWhen(op => …)`, `holdPulls()` (returns
+  `release`). Tests trigger a reconnect with `window.dispatchEvent(new Event('online'))` and the
+  foreground with a `visibilitychange` (after setting `document.visibilityState` to `visible`: jsdom
+  says `prerender`).
 - `fake-indexeddb/auto` gives jsdom IndexedDB, so the real Dexie store runs; `setup.ts` stops the
   engine and empties the store after each test. Rendering the app twice in one test is an app
   restart: the second render reads what the first left in the store.
@@ -1742,20 +1785,22 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   `lists/categories.test.tsx`, `lists/categoriesScreen.test.tsx`, `lists/itemHistory.test.tsx`,
   `lists/reAdding.test.tsx`, `lists/doneEarlier.test.tsx`, `lists/itemScreen.test.tsx`: the Item
   screen, which also seeds `member` rows for its footer lines; `lists/dueDate.test.tsx`: a todo
-  item's Due date on the Item screen and the row, overdue, the order, with the device clock
-  fixed; `lists/assignee.test.tsx`: a todo item's Assignee on the Item screen and the row, and
-  what making the List Private does to it; `lists/repeat.test.tsx`: a todo item's Repeat on the
-  Item screen and the row, and that it goes with the Due date) build
-  their rows inline and seed them with
-  `syncServer.seed('list' | 'item' | 'category' | 'item_history', …)`; `items.test.tsx` and `categories.test.tsx`
-  also guard the store upgrades to versions 3 and 4 (an unsent operation in a version 2 store is still sent),
-  and `dueDate.test.tsx` that a version 5 store from before Due dates still sends its unsent
-  operation and its Items take a Due date, and `assignee.test.tsx` and `repeat.test.tsx` the same for a version 7 store from
-  before Assignees and Repeats (a new Item field needs no store version). A store-upgrade test
-  builds the older store with `upgradeStoreFrom(version, async (older) => { … })`
-  (`@/test/olderStore`: the first `version` entries of `STORE_SCHEMA`, seeded, then the current
-  store opened over it); `lists/mute.test.tsx` (#111) the same for a version 7 store from before
-  Mutes. The fake server doesn't filter by Visibility or check the Child list rules (backend concerns), but deleting a Child there deletes its Child lists and their Items, deleting a List its Mutes, and making a List Private there removes the Assignee from all its Items, as on the real server.
+  item's Due date on the Item screen and the row, overdue, the order, with the device clock fixed;
+  `lists/assignee.test.tsx`: a todo item's Assignee on the Item screen and the row, and what making
+  the List Private does to it; `lists/repeat.test.tsx`: a todo item's Repeat on the Item screen and
+  the row, and that it goes with the Due date) build their rows inline and seed them with
+  `syncServer.seed('list' | 'item' | 'category' | 'item_history', …)`; `items.test.tsx` and
+  `categories.test.tsx` also guard the store upgrades to versions 3 and 4 (an unsent operation in a
+  version 2 store is still sent), and `dueDate.test.tsx` that a version 5 store from before Due
+  dates still sends its unsent operation and its Items take a Due date, and `assignee.test.tsx` and
+  `repeat.test.tsx` the same for a version 7 store from before Assignees and Repeats (a new Item
+  field needs no store version). A store-upgrade test builds the older store with
+  `upgradeStoreFrom(version, async (older) => { … })` (`@/test/olderStore`: the first `version`
+  entries of `STORE_SCHEMA`, seeded, then the current store opened over it); `lists/mute.test.tsx`
+  (#111) the same for a version 7 store from before Mutes. The fake server doesn't filter by
+  Visibility or check the Child list rules (backend concerns), but deleting a Child there deletes
+  its Child lists and their Items, deleting a List its Mutes, and making a List Private there
+  removes the Assignee from all its Items, as on the real server.
 - Fixtures in `@/test/fixtures`: Members `anna`, `boris`; Children `masha`, `petya` (sync rows, for
   `syncServer.seed('child', …)`); Child fields `weight`, `height` (sync rows, for
   `syncServer.seed('child_field', …)`); handlers `membersHandler`, `invitesHandler`,

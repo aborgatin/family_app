@@ -1,3 +1,4 @@
+import java.time.LocalDateTime
 import net.ltgt.gradle.errorprone.errorprone
 
 plugins {
@@ -92,7 +93,82 @@ tasks.withType<JavaCompile>().configureEach {
   options.errorprone.disableWarningsInGeneratedCode = true
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+/**
+ * One test run per worktree (#200): scripts/check.sh holds `.check.lock` at the repo root for its
+ * whole run, and a `gradlew test` here takes it for the build. A second run fails at once, naming
+ * the one running, instead of both writing build/ and sharing a database container. A test run that
+ * check.sh started (FAMILY_APP_CHECK_TOKEN is its token) runs under check.sh's lock. A lock whose
+ * process is gone is stale and taken over.
+ */
+abstract class WorktreeLock : BuildService<WorktreeLock.Params>, AutoCloseable {
+  interface Params : BuildServiceParameters {
+    val dir: DirectoryProperty
+  }
+
+  private var held = false
+
+  @Synchronized
+  fun acquire() {
+    if (held) return
+    val dir = parameters.dir.get().asFile
+    val owner = dir.resolve("owner")
+    val token = System.getenv("FAMILY_APP_CHECK_TOKEN")
+    while (true) {
+      if (dir.mkdir()) {
+        owner.writeText(
+          "pid=${ProcessHandle.current().pid()}\nby=gradlew test (a Gradle daemon)\n" +
+            "started=${LocalDateTime.now().withNano(0)}\ntoken=\n"
+        )
+        held = true
+        return
+      }
+      val fields =
+        (if (owner.exists()) owner.readLines() else listOf())
+          .mapNotNull { it.split("=", limit = 2).takeIf { kv -> kv.size == 2 } }
+          .associate { (k, v) -> k to v }
+      if (token != null && token.isNotEmpty() && fields["token"] == token) return
+      val pid = fields["pid"]?.toLongOrNull()
+      if (pid != null && ProcessHandle.of(pid).map { it.isAlive }.orElse(false)) {
+        throw GradleException(
+          "${fields["by"]} (pid $pid, since ${fields["started"]}) is already running in this " +
+            "worktree (${dir}): wait for it to finish, or stop it (kill $pid). Two runs in one " +
+            "worktree overwrite each other's build/ and fail for no reason of their own."
+        )
+      }
+      if (pid == null && System.currentTimeMillis() - dir.lastModified() < 5_000) {
+        Thread.sleep(200) // the owner file is being written
+        continue
+      }
+      dir.deleteRecursively() // stale: its process is gone
+    }
+  }
+
+  override fun close() {
+    if (held) parameters.dir.get().asFile.deleteRecursively()
+  }
+}
+
+val worktreeLock =
+  gradle.sharedServices.registerIfAbsent("worktreeLock", WorktreeLock::class) {
+    parameters.dir.set(layout.projectDirectory.dir("../.check.lock"))
+  }
+
+tasks.withType<Test>().configureEach {
+  usesService(worktreeLock)
+  doFirst { worktreeLock.get().acquire() }
+  useJUnitPlatform()
+  // Without it the JVM warns that class sharing is off once Mockito's agent attaches.
+  jvmArgs("-Xshare:off")
+  // A failing test prints its name, assertion and stack trace here, so nobody has to read
+  // build/test-results/*.xml; passing tests stay quiet.
+  testLogging {
+    events("failed")
+    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    showExceptions = true
+    showCauses = true
+    showStackTraces = true
+  }
+}
 
 // The Child color palette and the Avatar set are defined once, in the web app's shared folder (spec
 // #5: "shared by API validation and the web picker"; ticket #124); the backend reads the same files

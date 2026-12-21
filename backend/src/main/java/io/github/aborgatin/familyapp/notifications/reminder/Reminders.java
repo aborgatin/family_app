@@ -8,6 +8,7 @@ import io.github.aborgatin.familyapp.notifications.PushMessage;
 import io.github.aborgatin.familyapp.notifications.UnratedMonths;
 import io.github.aborgatin.familyapp.notifications.push.NotificationsProperties;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -109,7 +110,7 @@ public class Reminders {
    * an earlier month's 1st is never in it.
    */
   private List<PushMessage> monthReminders(Instant after, Instant now) {
-    ZoneId zone = ZoneId.systemDefault();
+    ZoneId zone = InstallationTime.zone();
     YearMonth month = YearMonth.from(now.atZone(zone));
     Instant moment =
         month.atDay(1).atTime(properties.reminderMorningTime()).atZone(zone).toInstant();

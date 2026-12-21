@@ -476,14 +476,14 @@
     "removeSuggestion": "Удалить подсказку „{{name}}“",
     "addDescription": "Добавить описание",
     "openPdf": "Открыть PDF",
-    "pdfOpensApart": "PDF откроется в отдельном окне, со всеми страницами"
+    "pdfOpensApart": "PDF откроется в отдельном окне, со всеми страницами",
+    "more": "Ещё"
   },
   "goals": {
     "title": "Цели и сферы",
     "settingsAbout": "Колесо сфер, цели, привычки и итоги месяца. Видны только вам.",
     "needsInternet": "Нужен интернет, чтобы включить",
     "needsInternetToTurnOff": "Нужен интернет, чтобы выключить",
-    "more": "Ещё",
     "yearSwitcher": "Год",
     "home": {
       "checkpoint": "{{text}} · {{day}}",
@@ -847,6 +847,9 @@
       "done": "Готово",
       "declined": "Не будем"
     },
+    "copyLink": "Скопировать ссылку",
+    "linkCopied": "Ссылка скопирована",
+    "copyLinkFailed": "Не удалось скопировать ссылку",
     "statusFooter": "Статус меняется тапом по шагу. Если решили не делать — вместо «Готово» шаг «Не будем».",
     "confirmStatus": "Перевести в «{{status}}»?",
     "moveStatus": "Перевести",
@@ -868,6 +871,11 @@
     "commentTime": "{{day}} {{time}}",
     "decline": "Не будем",
     "declineTitle": "Почему не будем?",
-    "declineReason": "Причина"
+    "declineReason": "Причина",
+    "through": "{{name}} через {{assistant}}",
+    "issue": "Issue",
+    "issueNumber": "Issue #{{number}}",
+    "byVoice": "Или голосом в {{assistant}}: «Добавь идею в семейное приложение: …» — она появится здесь же.",
+    "connectAssistant": "Подключить ассистента"
   }
 }

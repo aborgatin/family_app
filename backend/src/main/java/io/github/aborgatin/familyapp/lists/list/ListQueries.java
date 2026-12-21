@@ -12,6 +12,7 @@ import io.github.aborgatin.familyapp.lists.Lists;
 import io.github.aborgatin.familyapp.lists.SeenItem;
 import io.github.aborgatin.familyapp.lists.SeenList;
 import io.github.aborgatin.familyapp.lists.Visibility;
+import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.text.Collator;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -109,7 +110,7 @@ class ListQueries implements Lists {
    */
   @Override
   public List<DueItem> dueBetween(Instant after, Instant until, LocalTime morningTime) {
-    ZoneId zone = ZoneId.systemDefault();
+    ZoneId zone = InstallationTime.zone();
     Map<UUID, Boolean> listReminds = new HashMap<>();
     return items
         .findOpenDueBetween(LocalDate.ofInstant(after, zone), LocalDate.ofInstant(until, zone))

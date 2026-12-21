@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for scripts/dev.sh's new-migration gate. Copies dev.sh into throwaway git repos in a
+# Self-test for scripts/dev.sh's new-migration gate (and --throwaway passing it). Copies dev.sh into throwaway git repos in a
 # temp directory and points Docker at a socket that doesn't exist, so it never touches this
 # checkout, Docker or any database: a run that passes the gate stops at "Docker is not running".
 # Run from anywhere:
@@ -56,6 +56,8 @@ expect new-migration-is-refused 'V2__b.sql' "$repo"
 expect refusal-names-the-flag '--allow-new-migrations' "$repo"
 expect refused-with-fresh-db-too '--allow-new-migrations' "$repo" --fresh-db
 expect the-flag-passes-the-gate 'Docker is not running' "$repo" --allow-new-migrations
+expect throwaway-passes-the-gate 'Docker is not running' "$repo" --throwaway
+expect throwaway-is-not-fresh-db 'usage:' "$repo" --throwaway --fresh-db
 
 repo="$(new_repo untracked)"
 echo "create table c (id int);" >"$repo/$dir/V2__c.sql"

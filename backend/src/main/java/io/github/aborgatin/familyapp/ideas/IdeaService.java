@@ -6,6 +6,8 @@ import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
@@ -29,6 +31,7 @@ class IdeaService implements SyncableTable {
 
   static final int TITLE_MAX = 120;
   static final int DETAILS_MAX = 4000;
+  static final int ISSUE_URL_MAX = 2000;
 
   private final IdeaRepository ideas;
   private final IdeaCommentService comments;
@@ -76,8 +79,9 @@ class IdeaService implements SyncableTable {
     }
     boolean hasTitle = operation.has("title");
     boolean hasDetails = operation.has("details");
+    boolean hasIssueUrl = operation.has("issueUrl");
     IdeaStatus status = pushedStatus(operation);
-    if (!hasTitle && !hasDetails && status == null) {
+    if (!hasTitle && !hasDetails && !hasIssueUrl && status == null) {
       return Outcome.APPLIED;
     }
     if (hasTitle || hasDetails) {
@@ -88,6 +92,9 @@ class IdeaService implements SyncableTable {
     }
     if (hasDetails) {
       idea.describe(validDetails(operation));
+    }
+    if (hasIssueUrl) {
+      idea.link(validIssueUrl(operation));
     }
     boolean moved = status != null && idea.move(status, clock.instant());
     ideas.saveAndFlush(idea);
@@ -135,6 +142,7 @@ class IdeaService implements SyncableTable {
                 operation.memberId(),
                 validTitle(operation),
                 validDetails(operation),
+                operation.via(),
                 clock.instant()));
     publisher.publishEvent(
         new IdeaProposed(idea.id(), idea.title(), operation.memberId(), operation.via()));
@@ -190,6 +198,24 @@ class IdeaService implements SyncableTable {
     return details == null ? null : TextLimit.within(details, DETAILS_MAX);
   }
 
+  /** An {@code https://} URL with a host, at most 2000 characters ({@code value.invalid}). */
+  private static String validIssueUrl(Operation operation) {
+    String url = operation.trimmedText("issueUrl");
+    if (url == null || url.length() > ISSUE_URL_MAX || !isHttps(url)) {
+      throw FieldErrors.of("issueUrl", FieldErrors.VALUE_INVALID);
+    }
+    return url;
+  }
+
+  private static boolean isHttps(String url) {
+    try {
+      URI uri = new URI(url);
+      return "https".equals(uri.getScheme()) && uri.getHost() != null;
+    } catch (URISyntaxException e) {
+      return false;
+    }
+  }
+
   private static ApiException notAuthor() {
     return new ApiException(HttpStatus.FORBIDDEN, "idea.not_author");
   }
@@ -210,6 +236,8 @@ class IdeaService implements SyncableTable {
           fields.put("status", idea.status().wire());
           fields.put("createdAt", idea.createdAt());
           fields.put("lastActivityAt", idea.lastActivityAt());
+          fields.put("via", idea.via());
+          fields.put("issueUrl", idea.issueUrl());
         });
   }
 }

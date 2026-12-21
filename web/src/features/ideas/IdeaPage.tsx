@@ -11,15 +11,19 @@ import {
   EmptyState,
   GroupedSection,
   InputRow,
+  ListRow,
+  NavMenu,
   Page,
   Sections,
+  type SectionMessage,
   Sheet,
   StatusSteps,
   TextAreaRow,
   useAutoSaveText,
+  useCopy,
 } from '@/shared/ui';
-import { commentByline, ideaByline } from './ideaTexts';
-import { IDEAS_PATH } from './ideasPaths';
+import { commentByline, ideaByline, issueLabel } from './ideaTexts';
+import { IDEAS_PATH, ideaPath } from './ideasPaths';
 import {
   awaitedQuestion,
   canAskAuthor,
@@ -50,6 +54,10 @@ export function IdeaPage() {
   const memberId = useSession().session.member?.id;
   const navigate = useNavigate();
   const back = { to: IDEAS_PATH, title: t('ideas.title') };
+  const { copy, message: copyMessage } = useCopy({
+    copied: t('ideas.linkCopied'),
+    failed: t('ideas.copyLinkFailed'),
+  });
 
   const { load } = ideas;
   const idea = load.status === 'ready' ? load.value.find(({ id }) => id === ideaId) : undefined;
@@ -65,7 +73,23 @@ export function IdeaPage() {
 
   const changeable = canChange(idea, memberId);
   return (
-    <Page title={idea.title} subtitle={ideaByline(t, idea, members, new Date())} back={back}>
+    <Page
+      title={idea.title}
+      subtitle={ideaByline(t, idea, members, new Date())}
+      back={back}
+      actions={
+        <NavMenu
+          label={t('ui.more')}
+          items={[
+            {
+              label: t('ideas.copyLink'),
+              // The app link, what `/grill-with-docs idea <link>` takes.
+              onSelect: () => void copy(new URL(ideaPath(idea.id), window.location.origin).href),
+            },
+          ]}
+        />
+      }
+    >
       <Sections>
         {changeable ? (
           <IdeaFields key={idea.id} idea={idea} ideas={ideas} />
@@ -82,7 +106,13 @@ export function IdeaPage() {
             </GroupedSection>
           )
         )}
-        <IdeaStatusSteps idea={idea} ideas={ideas} comments={comments} memberId={memberId} />
+        <IdeaStatusSteps
+          idea={idea}
+          ideas={ideas}
+          comments={comments}
+          memberId={memberId}
+          copyMessage={copyMessage}
+        />
         <Discussion idea={idea} comments={comments} memberId={memberId} />
         {changeable && (
           <GroupedSection>
@@ -133,18 +163,25 @@ interface IdeaStatusStepsProps {
   ideas: Ideas;
   comments: Comments;
   memberId: string | undefined;
+  /** How «Скопировать ссылку» went, shown above the footer. */
+  copyMessage: SectionMessage | undefined;
 }
 
 /**
  * «Статус»: the steps, a tap on another one asking first; «Готово» offers «Не будем» too, which
- * asks why and sends the reason as a comment that declines the Idea.
+ * asks why and sends the reason as a comment that declines the Idea. Under them «Issue #123», its
+ * issue link, once an Assistant has set one (#197). The footer also says how «Скопировать
+ * ссылку» went (#193).
  */
-function IdeaStatusSteps({ idea, ideas, comments, memberId }: IdeaStatusStepsProps) {
+function IdeaStatusSteps({ idea, ideas, comments, memberId, copyMessage }: IdeaStatusStepsProps) {
   const { t } = useTranslation();
   const { move } = ideas;
   const [declining, setDeclining] = useState(false);
   return (
-    <GroupedSection header={t('ideas.status.label')} messages={[{ text: t('ideas.statusFooter') }]}>
+    <GroupedSection
+      header={t('ideas.status.label')}
+      messages={[copyMessage ?? false, { text: t('ideas.statusFooter') }]}
+    >
       <StatusSteps
         label={t('ideas.status.label')}
         steps={stepsOf(idea).map((status) => ({
@@ -164,6 +201,9 @@ function IdeaStatusSteps({ idea, ideas, comments, memberId }: IdeaStatusStepsPro
           else void move(idea, status satisfies IdeaStep);
         }}
       />
+      {idea.issueUrl != null && (
+        <ListRow href={idea.issueUrl} title={issueLabel(t, idea.issueUrl)} />
+      )}
       {declining && memberId !== undefined && (
         <DeclineSheet
           onDecline={(reason) => comments.decline(idea, memberId, reason)}

@@ -4,6 +4,7 @@
 #   scripts/dev.sh              # dev PostgreSQL, backend (port 8080) and Vite (port 5173)
 #   scripts/dev.sh --fresh-db   # the same, after backing up the dev database and emptying it
 #   scripts/dev.sh --allow-new-migrations   # also when this branch adds Flyway migrations
+#   scripts/dev.sh --throwaway  # an empty database of its own, on free ports, removed on exit
 #
 # Starts the `postgres` service of deploy/docker-compose.dev.yml (data kept in its volume), then the
 # backend (`./gradlew bootRun` against it; Flyway migrates it to this branch's latest version) and
@@ -24,23 +25,33 @@
 # --allow-new-migrations it backs the dev database up first (as --fresh-db does, to a printed path),
 # then starts and applies them. Self-test of this gate: scripts/dev-test.sh
 #
-# COMPOSE_PROJECT_NAME and DEV_DB_PORT (default 5432) select another dev database, e.g. a throwaway
-# one: COMPOSE_PROJECT_NAME=family-app-try DEV_DB_PORT=55432 scripts/dev.sh --fresh-db
+# --throwaway runs beside the dev database and any other dev.sh: its own Compose project
+# (family-app-throwaway-<pid>) with an empty database on a free port, the backend and Vite on free
+# ports too (printed), Document files in a temp folder, and new migrations applied without asking
+# (nothing else uses that database). On exit the backend and Vite stop and the project, its volume
+# and the files are removed. Not with --fresh-db (it is always empty). Logs:
+# ~/.cache/family-app/dev-logs/<project>/.
+#
+# COMPOSE_PROJECT_NAME and DEV_DB_PORT (default 5432) select another dev database that is kept:
+# COMPOSE_PROJECT_NAME=family-app-try DEV_DB_PORT=55432 scripts/dev.sh --fresh-db
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [--fresh-db] [--allow-new-migrations]" >&2
+  echo "usage: $0 [--fresh-db | --throwaway] [--allow-new-migrations]" >&2
   exit 2
 }
 fresh=false
 allow_new=false
+throwaway=false
 for arg in "$@"; do
   case "$arg" in
     --fresh-db) fresh=true ;;
     --allow-new-migrations) allow_new=true ;;
+    --throwaway) throwaway=true ;;
     *) usage ;;
   esac
 done
+! { $fresh && $throwaway; } || usage
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 compose=(docker compose -f "$root/deploy/docker-compose.dev.yml")
@@ -48,6 +59,13 @@ db_port="${DEV_DB_PORT:-5432}"
 backend_port=8080
 web_port=5173
 logs="${XDG_CACHE_HOME:-$HOME/.cache}/family-app/dev-logs"
+documents="${XDG_CACHE_HOME:-$HOME/.cache}/family-app/dev-documents"
+if $throwaway; then
+  project="family-app-throwaway-$$"
+  compose+=(-p "$project")
+  db_port=0 # Docker picks a free one; read back once the database is up
+  logs="$logs/$project"
+fi
 
 die() {
   echo "dev.sh: $*" >&2
@@ -66,7 +84,7 @@ for f in "$root/$migrations"/*.sql; do
   [[ -e "$f" ]] || continue
   grep -qxF "$migrations/$(basename "$f")" <<<"$on_base" || new_migrations+=("$(basename "$f")")
 done
-if ((${#new_migrations[@]})) && ! $allow_new; then
+if ((${#new_migrations[@]})) && ! $allow_new && ! $throwaway; then
   die "this branch has Flyway migrations not on $base: ${new_migrations[*]}. The backend would apply them to the dev database, which then no longer fits main or other branches. Rerun with --allow-new-migrations to back the dev database up first (to a printed path) and apply them."
 fi
 
@@ -74,6 +92,13 @@ docker info >/dev/null 2>&1 || die "Docker is not running. Start Docker Desktop 
 source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
 use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
+if $throwaway; then
+  free_port() {
+    node -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })'
+  }
+  backend_port="$(free_port)"
+  web_port="$(free_port)"
+fi
 for port in "$backend_port" "$web_port"; do
   if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
     die "port $port is already in use (another dev.sh?): $(lsof -nP -iTCP:"$port" -sTCP:LISTEN | sed -n 2p)"
@@ -81,10 +106,39 @@ for port in "$backend_port" "$web_port"; do
 done
 
 # --- database -------------------------------------------------------------------------------------
-echo "dev.sh: starting the dev database (port $db_port)"
+# Each runs in its own process group (job control), so stopping it stops its children too
+# (Gradle's JVM, Vite's esbuild).
+set -m
+pids=()
+stop() {
+  trap - EXIT INT TERM
+  local pid
+  for pid in ${pids[@]+"${pids[@]}"}; do kill -TERM -- "-$pid" 2>/dev/null || true; done
+  wait 2>/dev/null || true
+  if $throwaway; then
+    "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+    rm -rf "$documents"
+    echo "dev.sh: stopped the backend and Vite, removed the throwaway database $project"
+  elif ((${#pids[@]})); then
+    echo "dev.sh: stopped the backend and Vite (the dev database keeps running)"
+  fi
+}
+trap stop EXIT
+trap 'exit 130' INT TERM
+
+if $throwaway; then
+  documents="$(mktemp -d)"
+  echo "dev.sh: starting a throwaway database (Compose project $project)"
+else
+  echo "dev.sh: starting the dev database (port $db_port)"
+fi
 DEV_DB_PORT="$db_port" "${compose[@]}" up -d --wait postgres >/dev/null
 container="$("${compose[@]}" ps -q postgres)"
 [[ -n "$container" ]] || die "the dev database container did not start"
+if $throwaway; then
+  db_port="$("${compose[@]}" port postgres 5432 | sed 's/.*://')"
+  echo "dev.sh: the throwaway database listens on port $db_port"
+fi
 
 psql_in_db() {
   docker exec -i "$container" sh -c 'exec psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' psql "$@"
@@ -100,7 +154,7 @@ backup_db() {
   echo "dev.sh: backed up the dev database to $backup"
 }
 
-if $fresh || ((${#new_migrations[@]})); then
+if $fresh || { ((${#new_migrations[@]})) && ! $throwaway; }; then
   backup_db
 fi
 if $fresh; then
@@ -121,19 +175,6 @@ if [[ ! -f "$root/web/node_modules/.package-lock.json" || "$root/web/package-loc
   (cd "$root/web" && npm ci --silent)
 fi
 
-# Each runs in its own process group (job control), so stopping it stops its children too
-# (Gradle's JVM, Vite's esbuild).
-set -m
-pids=()
-stop() {
-  trap - EXIT INT TERM
-  local pid
-  for pid in "${pids[@]}"; do kill -TERM -- "-$pid" 2>/dev/null || true; done
-  wait 2>/dev/null || true
-  echo "dev.sh: stopped the backend and Vite (the dev database keeps running)"
-}
-trap stop EXIT
-trap 'exit 130' INT TERM
 
 echo "dev.sh: starting the backend (log: $backend_log)"
 # The local-only keys the app requires (VAPID, Document encryption).
@@ -146,18 +187,18 @@ set +a
 # Assistants (spec #167): the profile `dev` lets MCP Inspector register, and the OAuth issuer is
 # Vite's address, which proxies /oauth2, /.well-known and /mcp to the backend.
 # Document files go to a folder next to the dev database's backups, shared by every checkout as
-# the dev database is (production stores them in R2).
-documents="${XDG_CACHE_HOME:-$HOME/.cache}/family-app/dev-documents"
+# the dev database is (production stores them in R2); a throwaway run's go to its temp folder.
 (cd "$root/backend" &&
   DATASOURCE_URL="jdbc:postgresql://localhost:$db_port/family" \
     DATASOURCE_USERNAME=family DATASOURCE_PASSWORD=family DOCUMENTS_FOLDER="$documents" \
     COOKIES_SECURE=false SPRING_PROFILES_ACTIVE=dev ASSISTANTS_ISSUER="http://localhost:$web_port" \
+    SERVER_PORT="$backend_port" \
     exec ./gradlew bootRun --console=plain) >"$backend_log" 2>&1 &
 pids+=($!)
 backend_pid=$!
 
 echo "dev.sh: starting Vite (log: $web_log)"
-(cd "$root/web" && exec npm run dev -- --host --port "$web_port" --strictPort) >"$web_log" 2>&1 &
+(cd "$root/web" && BACKEND_URL="http://localhost:$backend_port" exec npm run dev -- --host --port "$web_port" --strictPort) >"$web_log" 2>&1 &
 pids+=($!)
 web_pid=$!
 

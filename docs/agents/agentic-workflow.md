@@ -25,11 +25,11 @@ Everything the workflow needs is in the repo, except accounts and tools:
 
 ## 1. Grill: `/grill-with-docs` (user-only)
 
-Paste a brief, or give the issue it was filed as (a brief written in a claude.ai chat is filed as
-an issue titled `Brief: …`): what and why, what is already decided, what is still open. The agent reads
+Paste a brief, or give the issue it was filed as (a brief written in a claude.ai chat is filed as an
+issue titled `Brief: …`): what and why, what is already decided, what is still open. The agent reads
 `GLOSSARY.md`, `docs/PLAN.md`, `docs/adr/`, `CODING_STANDARDS.md` and the relevant
-`docs/architecture/` file, plus any mock-up linked in the brief, then asks questions in rounds,
-each with a recommended answer ("yes" accepts it).
+`docs/architecture/` file, plus any mock-up linked in the brief, then asks questions in rounds, each
+with a recommended answer ("yes" accepts it).
 
 - It looks up facts (code, docs, mock-ups) itself and only asks for decisions.
 - It challenges terms against `GLOSSARY.md` and updates the glossary as soon as a term is
@@ -40,6 +40,9 @@ each with a recommended answer ("yes" accepts it).
 - It ends with a summary of everything decided and waits for "yes" before writing anything.
 
 `/grill-me` is the same interview without the docs.
+
+`/grill-with-docs idea <link>` or `/grill-with-docs idea` starts from an Idea in the app instead
+of a brief: see [Work from an Idea](#work-from-an-idea).
 
 ## 2. Spec: `/to-spec` (user-only)
 
@@ -81,6 +84,8 @@ native blocking links, labelled `ready-for-agent`.
 - It proposes the breakdown first; the human approves it.
 - Each ticket fits one fresh agent context, so the spec's own ticket sketch is often too coarse.
 - Tickets that can run in parallel never add the same new piece (`to-tickets` step 3c).
+- A blocking edge means "merged into the integration branch", so a **gated ticket** left open for
+  its production QA blocks nothing.
 - A lint rule that would fail on code not yet migrated goes in the last ticket, blocked by all
   the migrations.
 - Each ticket points to the shared checks in [`ticket-checks.md`](ticket-checks.md) (tests,
@@ -95,13 +100,17 @@ Start it in a **new session**, on an up-to-date `main`. It runs the ticket graph
 
 - creates the integration branch, and a draft PR after the first merge that closes the spec and
   its tickets;
-- gives each ticket on the frontier (all blockers closed) a fresh implementer agent in its own
+- gives each ticket on the frontier (all blockers merged) a fresh implementer agent in its own
   worktree, built test-first with `/tdd`, run in the background so tickets run in parallel;
 - merges each finished ticket through a merger agent, which checks the diff against the ticket's
-  acceptance criteria and runs `scripts/check.sh`;
+  acceptance criteria and the spec's user stories in the files it touches, runs the Standards
+  review and `scripts/check.sh`;
 - starts newly unblocked tickets as soon as their blockers merge;
-- at the end, runs `/code-review` (standards from `CODING_STANDARDS.md` + spec match) and fixes
-  every finding in one fresh agent.
+- takes a **gated ticket** (a production check before the rest) to `main` in its own PR with a QA
+  checklist for the human, then merges `main` back into the integration branch; the ticket stays
+  open for the QA (#171, PR #181);
+- every 3–4 merges and at the end, runs `/code-review` (standards from `CODING_STANDARDS.md` +
+  spec match) on the whole branch and fixes every finding in one fresh agent.
 
 **Usage budget** (from the M1 retro): a run takes hours and the claude.ai 5-hour usage limit
 stops every running agent at once. The skill:
@@ -133,7 +142,8 @@ spec and its tickets.
 ## 9. Manual QA
 
 Work only a person can do (real phones, accounts, money, the server) is a `ready-for-human`
-ticket with a 🧑 in its title, e.g. #28 (acceptance on real phones). Findings become new issues;
+ticket with a 🧑 in its title, e.g. #28 (acceptance on real phones); the checks on the server
+are in [`deployment.md`](../architecture/deployment.md#production-qa). Findings become new issues;
 M1's manual QA produced spec #35.
 
 ## 10. Retro: `/retro` (user-only)
@@ -144,6 +154,43 @@ becomes a lint or CI check, not prose), coding standards, tool economy, informat
 accepted ones become one tooling issue, implemented like any ticket. Example: #32 (migration
 guard, `scripts/check.sh`, `scripts/db.sh`, the `CLAUDE.md` pointers); the usage budget in step 6
 also came from the M1 retro.
+
+## Work from an Idea
+
+Members suggest changes as Ideas in the app (`/ideas`); an Idea and its Discussion stay there
+(ADR-0013). The skills reach them through the app's MCP tools on an Assistant connection:
+`list_ideas(status?)`, `get_idea(id)` (with the whole Discussion and the Issue link),
+`comment_idea(id, text, ask_author?)`, `set_idea_status(id, status?, issue_url?, reason?)`.
+The Idea's link is its app link, `<app origin>/ideas/<id>` («⋯» → «Скопировать ссылку» on the
+Idea); the id is its last segment.
+
+Each step keeps the Idea current:
+
+| Step | Call | The Idea shows |
+|---|---|---|
+| `/grill-with-docs idea …` starts | `set_idea_status(id, status: "discussing")` | «Обсуждаем» |
+| `/grill-with-docs` ends, or pauses for the author | `comment_idea(id, text)`: the conclusions so far | a comment in the Discussion |
+| `/to-spec` publishes the spec | `set_idea_status(id, issue_url: <spec issue URL>)`, no status | «Issue #N», status unchanged |
+| `/implement` or `/implement-spec`: work on the spec's tickets starts | `set_idea_status(id, status: "in_progress")` | «В работе» |
+| the operator, after the release is deployed | «Готово» in the app, or `set_idea_status(id, status: "done")` | «Готово» |
+| declining it, at any step | `set_idea_status(id, status: "declined", reason: …)`, the reason in Russian for the family | «Не будем» |
+
+A call that sets what the Idea already has writes nothing, so a repeated step is safe.
+
+**Idea-born spec**: a spec whose first line is `Grilled from an Idea in the app.` (no id, title or
+link); its tickets are Idea-born too, through their parent spec. The skills after the grill tell
+Idea-born work by this marker alone; when a skill can't tell (no parent spec, a spec it can't
+read), it asks the user. The Idea's id lives only in the grill's conversation and in the Idea's
+own Issue link; a later session finds the Idea by that link: `list_ideas()`, then `get_idea` on
+each until its Issue link is the spec's issue.
+
+### Privacy rule
+
+When the work started from an Idea, everything written to the repository or GitHub (spec,
+tickets, comments, GLOSSARY, ADRs, code, tests, commits, PRs) is in your own words: the change
+the app needs, said as the developer would say it. No quotes from the Idea or its Discussion, no
+names, no family details, no link or id leading back to the Idea; the Idea-born spec's first line
+is its only trace. Every skill that writes there points here.
 
 ## Other skills
 

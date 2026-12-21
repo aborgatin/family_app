@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { asApiError, errorMessage, type ErrorMessage } from '@/shared/api';
 import { dayAndTime } from '@/shared/dates';
@@ -9,6 +9,7 @@ import {
   GroupedSection,
   ListRow,
   LoadingRow,
+  useCopy,
   useFooterLines,
   type SectionMessage,
 } from '@/shared/ui';
@@ -21,10 +22,8 @@ import {
   fetchAssistants,
 } from './assistantsApi';
 
-/** How long the footer says «Адрес скопирован». */
-const COPIED_MS = 3000;
-
-type Copy = 'idle' | 'copied' | 'failed';
+/** The section's `id`: Settings scrolled to it is `/settings#assistants`. */
+export const ASSISTANTS_SECTION = 'assistants';
 
 /**
  * Settings «Ассистенты» (spec #167, ticket #172), online only (S4 exception, like the Goals
@@ -40,27 +39,10 @@ export function AssistantsSection() {
   const [asking, setAsking] = useState<Assistant>();
   const [disconnecting, setDisconnecting] = useState<Assistant>();
   const [error, setError] = useState<ErrorMessage>();
-  const [copy, setCopy] = useState<Copy>('idle');
-
-  useEffect(() => {
-    if (copy !== 'copied') return;
-    const timer = setTimeout(() => {
-      setCopy('idle');
-    }, COPIED_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [copy]);
-
-  async function copyAddress(address: string) {
-    setCopy('idle');
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopy('copied');
-    } catch {
-      setCopy('failed');
-    }
-  }
+  const { copy, message: copyMessage } = useCopy({
+    copied: t('assistants.settings.copied'),
+    failed: t('assistants.settings.copyFailed'),
+  });
 
   async function disconnect(assistant: Assistant) {
     setDisconnecting(assistant);
@@ -83,14 +65,17 @@ export function AssistantsSection() {
   const messages: (SectionMessage | false)[] = [
     load.status === 'failed' && lines.failure(errorMessage(load.error), retry),
     lines.failure(error),
-    copy === 'failed' && { text: t('assistants.settings.copyFailed'), tone: 'error' },
-    copy === 'copied' && { text: t('assistants.settings.copied'), announce: true },
+    copyMessage ?? false,
     load.status === 'ready' && { text: t('assistants.settings.about') },
   ];
   const asked = asking === undefined ? undefined : t(ASSISTANT_TEXTS[asking].name);
 
   return (
-    <GroupedSection header={t('assistants.settings.title')} messages={messages}>
+    <GroupedSection
+      id={ASSISTANTS_SECTION}
+      header={t('assistants.settings.title')}
+      messages={messages}
+    >
       {load.status === 'loading' && <LoadingRow />}
       {load.status === 'ready' && (
         <>
@@ -101,7 +86,7 @@ export function AssistantsSection() {
             value={
               <Button
                 onClick={() => {
-                  void copyAddress(load.value.address);
+                  void copy(load.value.address);
                 }}
               >
                 {t('assistants.settings.copy')}

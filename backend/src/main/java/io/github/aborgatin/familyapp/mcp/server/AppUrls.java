@@ -59,6 +59,10 @@ class AppUrls {
     return documents(childId) + "/" + documentId;
   }
 
+  String idea(UUID ideaId) {
+    return origin + "/ideas/" + ideaId;
+  }
+
   String item(UUID listId, UUID itemId) {
     return list(listId) + "/items/" + itemId;
   }
