@@ -55,15 +55,11 @@ describe('Home', () => {
 
     const section = await screen.findByRole('region', { name: 'Разделы' });
     await user.click(within(section).getByRole('button', { name: 'Ссылки, скоро' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Скоро: ссылки, которые хочется сохранить, в одном месте',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Ссылки появятся скоро');
     await user.click(within(section).getByRole('button', { name: 'Рецепты, скоро' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Скоро: рецепты и кнопка „ингредиенты в покупки“',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Рецепты появятся скоро');
     await user.click(within(section).getByRole('button', { name: 'Поездки, скоро' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Скоро: поездки со списком вещей в дорогу');
+    expect(screen.getByRole('alert')).toHaveTextContent('Поездки появятся скоро');
     expect(app.location()).toBe('/');
 
     await user.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Закрыть' }));

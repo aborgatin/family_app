@@ -479,7 +479,7 @@ describe('A toast on the tab screens', () => {
 
     await user.click(within(section).getByRole('button', { name: 'Ссылки, скоро' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^Скоро/);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ссылки появятся скоро');
     expect(await aboveTabBar()).toBe(true);
   });
 });

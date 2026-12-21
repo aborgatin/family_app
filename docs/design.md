@@ -928,7 +928,12 @@ cards sit on the page `background`.
 A grouped cell of tiles, iOS home-screen style: one per module in «Разделы» on Home (ticket #215).
 `TileGrid` takes a `header` (as a `GroupedSection`'s; it names the section, a region, and its
 `list`) and `Tile`s as children, on one `cell` with rounded corners, **four to a row on every
-width** (each a quarter of the cell), 16px between rows.
+width** (each a quarter of the cell). **One gap spaces the squares both ways**: `--tile-gap`, a
+quarter of the list's width less the 52px square (33.5px at a 390px phone, `25cqw - 52px`, the list
+being its own container), lies between two neighbouring squares on a row and between the bottom of
+one row's «скоро» line and the next row's squares (each tile pads itself by half of it above and
+below); the list's 8px padding all round keeps the outer squares as far from the cell's edges
+across as down. Every tile keeps the «скоро» line, empty on a live one, so every row is as tall.
 
 A `Tile` is a `large` `IconSquare` (`icon`, `color`) with its `label` under it (`caption`, one
 line, cut with an ellipsis), centred in its quarter:

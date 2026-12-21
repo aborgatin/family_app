@@ -571,7 +571,7 @@ export default {
         { waitFor: 'role=link[name="Идеи, ждут вашего ответа: 2"]' },
       ],
     },
-    // A greyed tile's tap: «Скоро: …» in a toast above the tab bar (#215).
+    // A greyed tile's tap: «Рецепты появятся скоро» in a toast above the tab bar (#215).
     {
       name: "home-soon-toast",
       path: "/",
@@ -579,7 +579,7 @@ export default {
       steps: [
         { waitFor: "text=Дела по дому" },
         { click: 'role=button[name="Рецепты, скоро"]' },
-        { waitFor: "role=alert >> text=Скоро: рецепты" },
+        { waitFor: "role=alert >> text=Рецепты появятся скоро" },
       ],
     },
     // A List's «⋯» (#214): «Открепить от главной» on a pinned one, then «Настройки».

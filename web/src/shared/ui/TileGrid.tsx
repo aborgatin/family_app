@@ -27,7 +27,7 @@ export function TileGrid({ header, children }: TileGridProps) {
   return (
     <GridSection
       header={header}
-      className="grid grid-cols-4 gap-y-4 rounded-xl bg-cell px-2 py-4"
+      className={GRID}
       after={
         <Toast
           message={toast}
@@ -42,6 +42,15 @@ export function TileGrid({ header, children }: TileGridProps) {
     </GridSection>
   );
 }
+
+/**
+ * One value spaces the squares both ways: `--tile-gap`, the space between two neighbouring squares
+ * on a row, a quarter of the list (`25cqw`, the list being its own container) less the 52px square:
+ * 33.5px at a 390px phone. Each tile pads itself by half of it above and below, so the rows sit
+ * `--tile-gap` apart too, from the bottom of one row's «скоро» line to the next row's squares. The
+ * list's 8px padding all round then puts the outer squares as far from the cell's edges both ways.
+ */
+const GRID = '@container grid grid-cols-4 rounded-xl bg-cell p-2 [--tile-gap:calc(25cqw-52px)]';
 
 interface TileBase {
   /** Already translated short name under the square («Медкарта»). */
@@ -67,8 +76,12 @@ type TileProps = TileBase &
   );
 
 const TARGET =
-  'relative flex w-full flex-col items-center gap-1.5 rounded-xl py-1 text-label no-underline ' +
+  'relative flex w-full flex-col items-center gap-1.5 rounded-xl py-[calc(var(--tile-gap)/2)] ' +
+  'text-label no-underline ' +
   `select-none transition-opacity duration-150 ${CONTROL_FOCUS}`;
+
+/** The «скоро» line under the label: every tile keeps it, empty on a live one, so rows are even. */
+const CAPTION_LINE = '-mt-1.5 min-h-lh text-caption';
 
 /**
  * One tile of a `TileGrid`: a 52px `IconSquare` with its label under it, a link to the module's
@@ -95,7 +108,7 @@ export function Tile(props: TileProps) {
         >
           {square}
           {name}
-          <span className="-mt-1.5 text-caption text-secondary-label">{soon}</span>
+          <span className={`${CAPTION_LINE} text-secondary-label`}>{soon}</span>
         </button>
       </li>
     );
@@ -111,8 +124,9 @@ export function Tile(props: TileProps) {
       >
         {square}
         {name}
+        <span aria-hidden="true" className={CAPTION_LINE} />
         {badge !== undefined && (
-          <span className="absolute top-0 left-1/2 ml-4 -translate-y-1/3">
+          <span className="absolute top-[calc(var(--tile-gap)/2)] left-1/2 ml-4 -translate-y-1/3">
             <CountBadge count={badge.count} label={badge.label} />
           </span>
         )}
