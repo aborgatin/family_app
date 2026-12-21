@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
+import { sectionNames } from '@/test/sections';
 import { server } from '@/test/server';
 
 describe('Settings', () => {
@@ -26,12 +27,7 @@ describe('Settings', () => {
 
     await screen.findByRole('region', { name: 'Взрослые' });
     // Regions, not headings: «Уведомления» is untitled (its switch says it) but still named.
-    const names = screen
-      .getAllByRole('region')
-      .map(
-        (region) => region.getAttribute('aria-label') ?? region.querySelector('h2')?.textContent,
-      );
-    expect(names).toEqual([
+    expect(sectionNames()).toEqual([
       'Взрослые',
       'Приглашения',
       'Ваш профиль',

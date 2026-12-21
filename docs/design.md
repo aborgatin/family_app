@@ -574,13 +574,14 @@ A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (se
 Touch: at least 44px tall, grey while pressed. Fine pointer: 36px, hover tint. Keyboard: tappable
 rows take focus (accent outline inside the cell), Enter / Space activate them.
 
-`wrapSubtitle` shows the whole subtitle, wrapped, instead of cutting it with «…» (a link to copy by
-hand). `wrapTitle` does the same for the title, wrapping between words: an Illness event's title,
+`wrapSubtitle` shows the whole subtitle instead of cutting it with «…»: `"anywhere"` wraps it at any
+character (a link to copy by hand), `"words"` between words (an Announcement's text in «Что
+нового»). `wrapTitle` does the same for the title, wrapping between words: an Illness event's title,
 whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description
 in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link
 that wasn't copied). `badges`: `Badge`s in a line of their own under the subtitle, 4px apart,
-wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text VoiceOver reads after the
-title, «, Личный», but not shown: what a picture in the row says (a List's Visibility badge).
+wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text VoiceOver reads after the title,
+«, Личный», but not shown: what a picture in the row says (a List's Visibility badge).
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the
 row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine

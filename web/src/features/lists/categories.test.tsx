@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, categoryRow, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
+import { sectionNames } from '@/test/sections';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
@@ -31,17 +32,6 @@ async function addField(name: string) {
   return within(await screen.findByRole('region', { name })).findByRole('textbox', {
     name: 'Новый товар',
   });
-}
-
-/** The names of the screen's sections, top to bottom. */
-function sectionNames() {
-  return screen
-    .getAllByRole('region')
-    .map(
-      (region) =>
-        region.getAttribute('aria-label') ??
-        document.getElementById(region.getAttribute('aria-labelledby') ?? '')?.textContent,
-    );
 }
 
 beforeEach(() => {

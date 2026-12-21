@@ -114,7 +114,9 @@ web/src/
     children/           ChildrenSettings («Дети»), ChildSettingsPage, NewChildSheet, ChildRows, age, useChildren(), useChild(id),
                         ChildrenCards («Дети» on Home), ChildAvatarOf, ChildPage (the Child page, CHILD_PATH)
     notifications/      NotificationsSection (Settings «Уведомления»: the switch, saved with
-                        `updateProfile` from `features/members`; this device), usePushDevice
+                        `updateProfile` from `features/members`; this device), usePushDevice,
+                        AnnouncementListPage (`/whats-new`, ANNOUNCEMENT_LIST_PATH: the Announcement list),
+                        AnnouncementListSection (its Settings row), announcementsApi
     child-fields/       ChildFieldsSettings («Поля профиля»), NewChildFieldSheet, useChildFields(),
                         ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId)
     medical/            MedicalCardRow («Медкарта» on the Child page), MedicalCardPage,
@@ -227,6 +229,7 @@ frame around every screen.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
+| `/whats-new`             | `AnnouncementListPage` «Что нового» (the Announcement list; back to «Семья») | logged in |
 
 **Tabs** (#213): Home (`HOME_PATH`) and «Списки» (`LISTS_PATH`, a valid Announcement `url`) each
 give their `Page` the app's `tabBar` (`app/AppTabBar`: the `TabBar` «Главная», «Списки»), so inner
@@ -813,6 +816,19 @@ answers that arrive after unmounting, and `update(change)` edits the loaded valu
 Auth, Invites and Member account changes stay online-only REST permanently (S4 exception; logout
 also works offline through a pending logout, see the auth guard).
 
+«Что нового» (`notifications/AnnouncementListPage.tsx`; spec #219, ticket #220), the Announcement
+list, is online only too: `useLoad(fetchAnnouncements)` asks `GET /api/announcements` when the
+screen opens; nothing is synced or kept on the device. While loading, a `LoadingRow`;
+`network.unavailable`: the `EmptyState` «Нужен интернет, чтобы показать, что нового»; any other
+failure: the usual red footer line with «Повторить»; none: «Пока ничего нового». The Announcements
+are grouped by the device's local day of `arrivedAt` (`dayOf`), newest day first, each day a
+`GroupedSection` headed `longDay(day, now)` («21 декабря», «21 декабря 2025» in another year), the
+API's (catalog) order within a day. A row is a `ListRow` with the title and the whole body
+(`wrapTitle`, `wrapSubtitle="words"`); with a `url` it is a link with a chevron opening that path,
+without one it is not tappable (a push without a url opens Home, but a link to Home here would mean
+nothing). Back goes to «Семья»: the screen is mostly reached from the Update summary push. Tested by
+`notifications/announcementList.test.tsx`.
+
 `crypto.randomUUID()` needs a secure context: HTTPS, or `localhost` in development.
 
 Invites (`members/InvitesSettings.tsx`, used by `MembersSettings`): `useInvites()` loads the active
@@ -896,19 +912,21 @@ field and updates the session and the Members list; then the «Изменить 
 (below), «Поля профиля» (below), «Лекарства» (`MedicinesSettings` from `features/medical`, see
 [Medical cards](#medical-cards)), «Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection`
 from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи»
-(`IdeasSection`, see [Ideas](#ideas)), «Оформление», and the red «Выйти» row (`LogoutSection` from
-`features/auth`, a `ConfirmRow`; after logging out the guard shows `/login`). Logout sends the
-Outbox first; when that fails (other than `401`) a second `ActionSheet` warns «Нет соединения с
-сервером. Несохранённые изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить»
-(keep everything). A `401` there means the session already ended: the guard shows `/login` and the
-store stays for the same Member. When `POST /api/auth/logout` can't reach the server either, the
-device logs out on its own (wipe, `/login`) and tells the server later (pending logout, see the auth
-guard); any other failure of it keeps the device logged in and the footer says so. `app/routes.tsx`
-passes `HOME_PATH` in as `homePath`, since `home` already imports `settings`. A hash names a section
-to scroll to: a `GroupedSection` with that `id` (`/settings#assistants`, «Ассистенты», from «Новая
-идея»'s «Подключить ассистента»), scrolled into view on arriving and on every new link to it.
-Auto-save and its failure footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice`
-and `autoSaveMessages` (see `design.md`). Other footer lines come from `useFooterLines()`:
+(`IdeasSection`, see [Ideas](#ideas)), «Оформление», a section with the one row «Что нового»
+(`AnnouncementListSection` from `features/notifications`, opening `/whats-new`, see "Data access"),
+and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`; after logging out the
+guard shows `/login`). Logout sends the Outbox first; when that fails (other than `401`) a second
+`ActionSheet` warns «Нет соединения с сервером. Несохранённые изменения будут потеряны» with a red
+«Выйти» (log out, wipe) and «Отменить» (keep everything). A `401` there means the session already
+ended: the guard shows `/login` and the store stays for the same Member. When
+`POST /api/auth/logout` can't reach the server either, the device logs out on its own (wipe,
+`/login`) and tells the server later (pending logout, see the auth guard); any other failure of it
+keeps the device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as
+`homePath`, since `home` already imports `settings`. A hash names a section to scroll to: a
+`GroupedSection` with that `id` (`/settings#assistants`, «Ассистенты», from «Новая идея»'s
+«Подключить ассистента»), scrolled into view on arriving and on every new link to it. Auto-save and
+its failure footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and
+`autoSaveMessages` (see `design.md`). Other footer lines come from `useFooterLines()`:
 `failure(error, retry?)` for a failed delete or load, `form({...})` for a form's field errors and
 its failure; a copy's line from `useCopy()`. The edit-mode lists («Приглашения», «Дети», «Поля
 профиля») keep their edit mode, the row being deleted and the failure in `useEditableList()`.
@@ -1722,12 +1740,13 @@ a Vite native-config-loader warning).
   - `type: 'reminder'` (title: the Item name): `itemName`, `listName`, `dueDate` (`YYYY-MM-DD`),
     `dueTime` (`HH:mm` or `null`), `url` (the Item's screen, `/lists/:id/items/:itemId`).
   - `type: 'announcement'` (spec #120, «Что нового»): `title`, `body`, `url` (always sent; `/`
-    when the catalog entry names no screen). The worker shows `title` and `body` exactly as they
-    come, with nothing added (iOS already shows «Семья» above it), and a tap follows the same
-    `notificationclick` path. This consciously breaks spec #104's "codes, not texts": an
-    Announcement is hand-written text with nothing to compose, and finished text keeps it readable
-    by any worker that knows the type, whatever the text says. A missing or wrong-typed field
-    gives «Семья», as for the other types.
+    when the catalog entry names no screen). The Update summary (spec #219) is this type too, with
+    server-written text and `url` `/whats-new`, so it needed no worker change. The worker shows
+    `title` and `body` exactly as they come, with nothing added (iOS already shows «Семья» above
+    it), and a tap follows the same `notificationclick` path. This consciously breaks spec #104's
+    "codes, not texts": an Announcement is hand-written text with nothing to compose, and finished
+    text keeps it readable by any worker that knows the type, whatever the text says. A missing or
+    wrong-typed field gives «Семья», as for the other types.
   - `type: 'dose'` (spec #128, ticket #136; title «Медкарта», `medical.title`): `actorName`,
     `actorGrammaticalGender` (as in a `notification`), `childName`, `url` (the Illness,
     `/children/:id/medical/illnesses/:illnessId`), and `via` for a dose an Assistant logged (#179;
@@ -1820,6 +1839,7 @@ helper a second test file needs moves here.
 | `moduleTiles()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its «⋯» («Ещё») opened, or opened and `entry` picked |
+| `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |
 | `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
 | `assistantsServer(connections, actions?)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections and `hasActions` (`server.ts` answers every test with none), `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf`, and `GET /api/assistants/actions?page=N` paging `actions` by 50 |

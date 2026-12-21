@@ -90,14 +90,35 @@ class AnnouncementsTest {
     nextStep();
 
     assertThat(gateway.endpoints()).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
-    for (FakePushGateway.Push sent : gateway.pushes()) {
-      assertThat(sent.payloadJson())
-          .isEqualTo(
-              FakePushGateway.json(
-                  """
-                  {"type":"announcement","title":"Новое: медицинские карты",\
-                  "body":"Прививки и визиты к врачу","url":"/"}"""));
-    }
+    assertEveryPushIs(
+        """
+        {"type":"announcement","title":"Новое: медицинские карты",\
+        "body":"Прививки и визиты к врачу","url":"/"}""");
+  }
+
+  @Test
+  void twoNewEntriesOnOneStepSendEachMemberOneUpdateSummaryOpeningTheAnnouncementList() {
+    announce("Новое: медицинские карты", "Прививки и визиты к врачу", "/medical");
+    announce("Новое: идеи", "Идеи для семьи", null);
+
+    nextStep();
+
+    assertThat(gateway.endpoints()).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
+    assertEveryPushIs(
+        """
+        {"type":"announcement","title":"Приложение обновилось",\
+        "body":"Сразу несколько новинок. Нажмите, чтобы посмотреть все.","url":"/whats-new"}""");
+  }
+
+  @Test
+  void aMemberWithTheSwitchOffGetsNoUpdateSummary() throws Exception {
+    PushSubscriptionsTest.switchNotifications(anna, false);
+    announce("Первое", "Первое", "/");
+    announce("Второе", "Второе", "/");
+
+    nextStep();
+
+    assertThat(gateway.endpoints()).containsExactly(BORIS_PHONE);
   }
 
   @Test
@@ -213,7 +234,7 @@ class AnnouncementsTest {
   }
 
   @Test
-  void pushesGoOutNotificationsThenRemindersThenAnnouncementsInCatalogOrder() throws Exception {
+  void pushesGoOutNotificationsThenRemindersThenTheUpdateSummary() throws Exception {
     aNotificationAndAReminderDueOnTheNextStep();
     announce("Первое", "Первое", "/");
     announce("Второе", "Второе", "/");
@@ -227,10 +248,8 @@ class AnnouncementsTest {
             "notification",
             "reminder",
             "reminder",
-            "Первое",
-            "Первое",
-            "Второе",
-            "Второе");
+            "Приложение обновилось",
+            "Приложение обновилось");
   }
 
   @Test
@@ -253,6 +272,13 @@ class AnnouncementsTest {
   }
 
   // --- helpers ---
+
+  /** Asserts that every push the step sent carries exactly this payload. */
+  void assertEveryPushIs(String payloadJson) {
+    for (FakePushGateway.Push sent : gateway.pushes()) {
+      assertThat(sent.payloadJson()).isEqualTo(FakePushGateway.json(payloadJson));
+    }
+  }
 
   /** The payload's type, or an Announcement's title. */
   static String typeOrAnnouncementTitle(FakePushGateway.Push sent) {

@@ -38,6 +38,8 @@ class RussianCopyTest {
           "the MCP server's instructions, naming the app's screens (I1)",
           "resources/announcements.json",
           "an Announcement's hand-written title and body, shown as written (I1)",
+          "java/io/github/aborgatin/familyapp/notifications/announcement/Announcements.java",
+          "the Update summary's title and body, sent like an Announcement's own text (I1)",
           "resources/db/migration/",
           "seed data and comments of append-only migrations (S5)");
 
