@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
   boris,
-  fixtureId,
   invitesHandler,
   listRow,
   membersHandler,
@@ -12,7 +11,9 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { FakeEventSource } from '@/test/eventSource';
+import { commentRow, ideaRow } from '@/test/ideas';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { moduleTile } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -23,23 +24,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 
 const DECEMBER_20 = new Date(2026, 11, 20, 12, 0);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-let ideas = 0;
-
-/** An Idea as the pull sends it: Anna's, «Новая», made yesterday unless `fields` say otherwise. */
-function ideaRow(title: string, fields: Record<string, unknown> = {}) {
-  ideas += 1;
-  return {
-    id: fixtureId('idea', ideas),
-    authorId: anna.id,
-    title,
-    details: null as string | null,
-    status: 'new',
-    createdAt: '2026-12-19T09:00:00Z',
-    lastActivityAt: '2026-12-19T09:00:00Z',
-    ...fields,
-  };
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: DECEMBER_20 });
@@ -85,30 +69,7 @@ async function rows() {
     });
 }
 
-let comments = 0;
-
-/** A comment on the Idea `ideaId` as the pull sends it, written this morning. */
-function commentRow(ideaId: string, authorId: string, fields: Record<string, unknown> = {}) {
-  comments += 1;
-  return {
-    id: fixtureId('idea_comment', comments),
-    ideaId,
-    authorId,
-    text: 'Как именно?',
-    asksAuthor: false,
-    declines: false,
-    createdAt: '2026-12-20T07:12:00Z',
-    ...fields,
-  };
-}
-
 describe('The «Идеи» tile on Home', () => {
-  /** The tile's link, named «Идеи» and, with a count, what it counts. */
-  async function tile(name: string | RegExp = /^Идеи/) {
-    const section = await screen.findByRole('region', { name: 'Разделы' });
-    return within(section).findByRole('link', { name });
-  }
-
   it('opens the Ideas, with no count while none of this Member’s Ideas awaits their answer', async () => {
     const gifts = ideaRow('Подарки');
     const borisIdea = ideaRow('Тёмная тема', { authorId: boris.id });
@@ -116,9 +77,9 @@ describe('The «Идеи» tile on Home', () => {
     syncServer.seed('idea', [gifts, borisIdea, answered]);
     syncServer.seed('idea_comment', [
       // Anna asks Boris about his Idea: it awaits Boris, not her.
-      commentRow(borisIdea.id, anna.id, { asksAuthor: true }),
-      commentRow(answered.id, boris.id, { asksAuthor: true }),
-      commentRow(answered.id, anna.id, { createdAt: '2026-12-20T08:00:00Z' }),
+      commentRow(borisIdea.id, anna.id, 'Как именно?', { asksAuthor: true }),
+      commentRow(answered.id, boris.id, 'Как именно?', { asksAuthor: true }),
+      commentRow(answered.id, anna.id, 'Как именно?', { createdAt: '2026-12-20T08:00:00Z' }),
     ]);
     syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
     syncServer.seed('pin', [pinRow(1, listRow(1, 'Дом', 'TODO').id)]);
@@ -127,7 +88,7 @@ describe('The «Идеи» tile on Home', () => {
     // The first pull has come: its pinned List is on Home.
     await screen.findByRole('link', { name: /Дом/ });
 
-    const ideas = await tile();
+    const ideas = await moduleTile(/^Идеи/);
     expect(ideas).toHaveAccessibleName('Идеи');
     expect(ideas).toHaveTextContent(/^Идеи$/);
 
@@ -142,15 +103,15 @@ describe('The «Идеи» tile on Home', () => {
     const theme = ideaRow('Тёмная тема');
     syncServer.seed('idea', [gifts, photos, theme]);
     syncServer.seed('idea_comment', [
-      commentRow(gifts.id, boris.id, { asksAuthor: true }),
-      commentRow(photos.id, boris.id, { asksAuthor: true }),
+      commentRow(gifts.id, boris.id, 'Как именно?', { asksAuthor: true }),
+      commentRow(photos.id, boris.id, 'Как именно?', { asksAuthor: true }),
       // Boris's plain comment asks nothing.
-      commentRow(theme.id, boris.id),
+      commentRow(theme.id, boris.id, 'Как именно?'),
     ]);
 
     renderApp('/');
 
-    const ideas = await tile('Идеи, ждут вашего ответа: 2');
+    const ideas = await moduleTile('Идеи, ждут вашего ответа: 2');
     expect(ideas).toHaveTextContent(/^Идеи2ждут вашего ответа: 2$/);
   });
 });

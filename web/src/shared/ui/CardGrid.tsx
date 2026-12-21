@@ -1,6 +1,7 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { RouterLink } from './linkState';
 import { CONTROL_FOCUS } from './fieldFocus';
+import { GridSection } from './GridSection';
 
 interface CardGridProps {
   /** Already translated; shown in small capitals above the cards, and names them (a region). */
@@ -15,21 +16,13 @@ interface CardGridProps {
  * windows: the cards keep the phone's width and more fit in a row. Headed like a `GroupedSection`.
  */
 export function CardGrid({ header, children }: CardGridProps) {
-  const headerId = useId();
   return (
-    <section aria-labelledby={headerId}>
-      <h2 id={headerId} className="px-4 pb-1.5 text-footnote text-secondary-label uppercase">
-        {header}
-      </h2>
-      <ul
-        // Safari drops the list role of a list without markers.
-        role="list"
-        aria-labelledby={headerId}
-        className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,10.75rem)]"
-      >
-        {children}
-      </ul>
-    </section>
+    <GridSection
+      header={header}
+      className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,10.75rem)]"
+    >
+      {children}
+    </GridSection>
   );
 }
 

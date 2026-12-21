@@ -1,5 +1,6 @@
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, EmptyState, NavMenu, Page, Sections, useAutoSaveChoice } from '@/shared/ui';
+import { Button, EmptyState, NavMenu, Page, Sections, useAutoSaveAction } from '@/shared/ui';
 import { GOALS_AREAS_PATH, GOALS_REVIEWS_PATH } from './goalsPaths';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { GoalsOfYear } from './GoalsOfYear';
@@ -58,23 +59,17 @@ const TURN_ON = 'goalsTurnOn';
 function TurnOnOffer() {
   const { t } = useTranslation();
   const { turn } = useGoalsSwitch();
-  const { control, failure, busy } = useAutoSaveChoice({
+  const turnOn = useCallback(() => turn(true), [turn]);
+  const { run, failure, busy } = useAutoSaveAction({
     name: TURN_ON,
-    saved: false,
-    save: turn,
+    save: turnOn,
     offlineMessage: t('goals.needsInternet'),
   });
   return (
     <EmptyState
       icon="target"
       action={
-        <Button
-          variant="primary"
-          disabled={busy}
-          onClick={() => {
-            control.onChange(true);
-          }}
-        >
+        <Button variant="primary" disabled={busy} onClick={run}>
           {t('goals.offer.turnOn')}
         </Button>
       }

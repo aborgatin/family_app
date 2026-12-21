@@ -57,6 +57,11 @@ export function awaitedQuestion(
   return undefined;
 }
 
+/** Whether the Idea is awaiting its author's answer (`awaitedQuestion`). */
+export function isAwaitingAnswer(idea: Idea, discussion: readonly IdeaComment[]): boolean {
+  return awaitedQuestion(idea, discussion) !== undefined;
+}
+
 /** Whether `memberId` may ask the Idea's author a question: anyone but the author. */
 export function canAskAuthor(idea: Idea, memberId: string | undefined): boolean {
   return memberId !== undefined && idea.authorId !== memberId;

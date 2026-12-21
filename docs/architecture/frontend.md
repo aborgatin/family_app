@@ -1321,8 +1321,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   goes off on another device while the hub is open) it offers to turn Goals on instead, with no
   «⋯» (`TurnOnOffer`): an `EmptyState` with the `target` icon, «Оценивайте сферы жизни раз в месяц,
   ставьте цели на год и отмечайте привычки. Это видно только вам.» (`goals.offer.text`) and the
-  `primary` «Включить», which turns the switch on as Settings does (`useAutoSaveChoice` over
-  `turn`; offline, «Нужен интернет, чтобы включить» as the `EmptyState`'s `error`); the pulled row
+  `primary` «Включить», which turns the switch on as Settings does (`useAutoSaveAction` over
+  `turn(true)`; offline, «Нужен интернет, чтобы включить» as the `EmptyState`'s `error`); the pulled row
   then shows the hub. The
   other Goals screens still go to Home while the switch is off.
 - **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,

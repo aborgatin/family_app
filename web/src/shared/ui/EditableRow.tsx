@@ -214,7 +214,6 @@ export function EditableRow({
                       <span className="mt-1.5 ml-auto flex shrink-0">
                         <RouterLink
                           to={details.to}
-
                           // The fields keep the focus (Safari gives a clicked link none), so the row
                           // is still being edited, and the link still there, when the click arrives.
                           onMouseDown={(event) => {

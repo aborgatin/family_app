@@ -1,5 +1,5 @@
 interface CountBadgeProps {
-  /** How many; nothing is shown at 0. */
+  /** How many, above 0: its holder leaves it out at 0 (a `Tile` does). */
   count: number;
   /** Already translated, what the number counts, read instead of the bare number («ждут вашего ответа: 2»). */
   label: string;
@@ -11,7 +11,6 @@ interface CountBadgeProps {
  * ring keeps it apart from the square under it. Over 99 it reads «99+».
  */
 export function CountBadge({ count, label }: CountBadgeProps) {
-  if (count <= 0) return null;
   return (
     <span
       className={

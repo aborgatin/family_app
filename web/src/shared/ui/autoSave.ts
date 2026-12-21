@@ -234,6 +234,28 @@ export function useAutoSaveChoice<T>({
   };
 }
 
+interface AutoSaveActionOptions {
+  /** The control's `name`, which its failure message refers to. */
+  name: string;
+  /** Does it; rejects with an `ApiError`. */
+  save: () => Promise<unknown>;
+  /** Already translated: what the failure says when the server can't be reached (online only). */
+  offlineMessage?: string;
+}
+
+/**
+ * A one-tap action that saves at once (a button such as «Включить», not a choice it shows): `run`
+ * does it, `busy` after ~400 ms, and `failure` like the other hooks' («Повторить» sends it again).
+ */
+export function useAutoSaveAction({ name, save, offlineMessage }: AutoSaveActionOptions) {
+  const { busy, failure, clear, run } = useSaving(name, offlineMessage);
+  const act = useCallback(() => {
+    clear();
+    run({ send: save, saved: () => undefined });
+  }, [clear, run, save]);
+  return { run: act, busy, failure };
+}
+
 interface Attempt<R> {
   /** Sends the change; called again on «Повторить». */
   send: () => Promise<R>;

@@ -1,5 +1,5 @@
 import { useSession } from '@/features/auth';
-import { awaitedQuestion, discussionsByIdea, useIdeaComments } from './useIdeaComments';
+import { discussionsByIdea, isAwaitingAnswer, useIdeaComments } from './useIdeaComments';
 import { useIdeas } from './useIdeas';
 
 /**
@@ -13,8 +13,6 @@ export function useAwaitingIdeasCount(): number {
   if (memberId === undefined || ideas.status !== 'ready' || comments.status !== 'ready') return 0;
   const discussions = discussionsByIdea(comments.value);
   return ideas.value.filter(
-    (idea) =>
-      idea.authorId === memberId &&
-      awaitedQuestion(idea, discussions.get(idea.id) ?? []) !== undefined,
+    (idea) => idea.authorId === memberId && isAwaitingAnswer(idea, discussions.get(idea.id) ?? []),
   ).length;
 }

@@ -60,3 +60,6 @@ export const MODULES = [
     soon: 'home.soon.trips',
   },
 ] as const satisfies readonly Module[];
+
+/** A module's id. */
+export type ModuleId = (typeof MODULES)[number]['id'];

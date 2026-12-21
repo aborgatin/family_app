@@ -167,8 +167,9 @@ plus spacing `n`).
   the same reason share one line, whose «Повторить» retries them all. When each row saves in
   its own component (an edit-mode list), the section takes `useRowFailures()` → `{messages,
   report}`, passes `messages` on, and each row calls `useReportFailure(report, name, failure)`
-  for each of its auto-saved fields (cleared when the row goes). No screen writes its own saving
-  state.
+  for each of its auto-saved fields (cleared when the row goes). A one-tap action that saves at
+  once without showing a value (the Goals hub's «Включить») takes `useAutoSaveAction({name, save,
+  offlineMessage})` → `{run, busy, failure}`. No screen writes its own saving state.
 - **Explicit confirm** only for: auth forms (full-width primary button), creating something
   (a «Новый …» sheet with «Отмена» / «Готово», so a half-filled item is never saved), an Illness
   event's sheet, which edits the event with the same rows it was logged with, and the password
@@ -189,7 +190,8 @@ send button, the close of Toast and OfflineIndicator, `CardGrid`'s cards) the on
 `ROW_FRAME`). Feature code uses nothing
 else to draw: no raw `button` / `input` / `select` / `textarea` / `form` / `a`, no `className` or
 `style`, no UI library (CODING_STANDARDS U1, enforced by lint). The auto-save hooks
-`useAutoSaveText()`, `useAutoSaveChoice()`, `autoSaveMessages()`, `useRowFailures()` and
+`useAutoSaveText()`, `useAutoSaveChoice()`, `useAutoSaveAction()`, `autoSaveMessages()`,
+`useRowFailures()` and
 `useReportFailure()` are described under
 [Saving and deleting](#saving-and-deleting).
 
@@ -920,7 +922,7 @@ line, cut with an ellipsis), centred in its quarter:
 
 - **Live** (`to`): a link to the module's screen, dimmed while pressed, on hover with a fine
   pointer. Optional `badge` (`{count, label}`): a `CountBadge` at the square's top right corner,
-  hidden at 0; the link is then named «Идеи, ждут вашего ответа: 2» (the label, a comma, the
+  given only above 0; the link is then named «Идеи, ждут вашего ответа: 2» (the label, a comma, the
   badge's `label`).
 - **Upcoming** (`soon`, the already translated toast text): a button at 45% opacity, with
   «скоро» (`caption`, `secondary-label`) under the label, named «Ссылки, скоро». A tap shows
@@ -931,7 +933,7 @@ line, cut with an ellipsis), centred in its quarter:
 ### CountBadge
 
 A red circle with a white number, iOS app-badge style: how many things wait on the Member (the
-«Идеи» tile's Ideas awaiting their answer). `count` (nothing at 0; «99+» over 99) and `label`,
+«Идеи» tile's Ideas awaiting their answer). `count` (above 0: a `Tile` leaves the badge out at 0; «99+» over 99) and `label`,
 what it counts («ждут вашего ответа: 2»), read in place of the bare number. 20px tall, at least
 as wide, `caption` semibold with tabular digits, in `on-accent` on `destructive-fill` (a pair
 `theme.test.ts` checks at 4.5:1 in both themes), with a 2px `cell` ring that keeps it apart from

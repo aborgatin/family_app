@@ -13,6 +13,7 @@ import {
 import { goalsProfileRow, goalsSwitchServer } from '@/test/goals';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { moduleTile } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -130,12 +131,6 @@ describe('Settings «Цели и сферы»', () => {
 const OFFER =
   'Оценивайте сферы жизни раз в месяц, ставьте цели на год и отмечайте привычки. Это видно только вам.';
 
-/** The «Цели» tile in Home «Разделы». */
-async function goalsTile() {
-  const section = await screen.findByRole('region', { name: 'Разделы' });
-  return within(section).findByRole('link', { name: 'Цели' });
-}
-
 /** The hub's own content: its first section, the wheel card «Колесо баланса». */
 async function hubShown() {
   expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
@@ -149,7 +144,7 @@ describe('Home «Цели»', () => {
   it('is a tile after «Медкарта» while the switch was never turned on', async () => {
     renderApp('/');
 
-    const tile = await goalsTile();
+    const tile = await moduleTile('Цели');
     const medical = screen.getByRole('link', { name: 'Медкарта' });
     expect(medical.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -159,7 +154,7 @@ describe('Home «Цели»', () => {
     const user = userEvent.setup();
     const app = renderApp('/');
 
-    await user.click(await goalsTile());
+    await user.click(await moduleTile('Цели'));
 
     expect(app.location()).toBe('/goals');
     await hubShown();
@@ -173,7 +168,7 @@ describe('The hub /goals', () => {
     const user = userEvent.setup();
     const app = renderApp('/');
 
-    await user.click(await goalsTile());
+    await user.click(await moduleTile('Цели'));
 
     expect(app.location()).toBe('/goals');
     expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();

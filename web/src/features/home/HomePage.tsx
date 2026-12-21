@@ -6,7 +6,7 @@ import { useAwaitingIdeasCount } from '@/features/ideas';
 import { PinnedSection } from '@/features/lists';
 import { SETTINGS_PATH } from '@/features/settings';
 import { Link, Page, Sections, Tile, TileGrid } from '@/shared/ui';
-import { MODULES } from './modules';
+import { MODULES, type ModuleId } from './modules';
 
 /**
  * Home («Семья»): the Children as cards, «Разделы» (a tile per module, the upcoming ones greyed),
@@ -35,30 +35,26 @@ export function HomePage({ tabBar }: { tabBar: ReactNode }) {
 function ModuleTiles() {
   const { t } = useTranslation();
   const awaiting = useAwaitingIdeasCount();
+  /** The count on a module's tile, by its id. */
+  const badges: Partial<Record<ModuleId, { count: number; label: string }>> = {
+    ideas: { count: awaiting, label: t('ideas.awaitingCount', { count: awaiting }) },
+  };
   return (
     <TileGrid header={t('home.sections')}>
-      {MODULES.map((module) =>
-        'soon' in module ? (
+      {MODULES.map((module) => {
+        const badge = badges[module.id];
+        return (
           <Tile
             key={module.id}
             label={t(module.label)}
             icon={module.icon}
             color={module.color}
-            soon={t(module.soon)}
+            {...('soon' in module
+              ? { soon: t(module.soon) }
+              : { to: module.path, ...(badge !== undefined && badge.count > 0 && { badge }) })}
           />
-        ) : (
-          <Tile
-            key={module.id}
-            label={t(module.label)}
-            icon={module.icon}
-            color={module.color}
-            to={module.path}
-            {...(module.id === 'ideas' && {
-              badge: { count: awaiting, label: t('ideas.awaitingCount', { count: awaiting }) },
-            })}
-          />
-        ),
-      )}
+        );
+      })}
     </TileGrid>
   );
 }

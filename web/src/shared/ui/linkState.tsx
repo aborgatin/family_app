@@ -15,11 +15,7 @@ const ScopeState = createContext<Scope | undefined>(undefined);
  * where they were opened from (a List's screens, opened from Home), so a new link among them can't
  * forget it, and a link leaving them (back to Home) takes nothing along.
  */
-export function LinkStateScope({
-  state,
-  covers,
-  children,
-}: Scope & { children: ReactNode }) {
+export function LinkStateScope({ state, covers, children }: Scope & { children: ReactNode }) {
   return <ScopeState value={{ state, covers }}>{children}</ScopeState>;
 }
 

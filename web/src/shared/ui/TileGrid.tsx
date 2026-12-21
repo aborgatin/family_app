@@ -1,10 +1,11 @@
-import { createContext, useContext, useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router';
 import { CountBadge } from './CountBadge';
 import { CONTROL_FOCUS } from './fieldFocus';
+import { GridSection } from './GridSection';
 import type { IconName } from './Icon';
 import { IconSquare, type IconColor } from './IconSquare';
+import { RouterLink } from './linkState';
 import { Toast } from './Toast';
 
 /** Shows a message in the grid's `Toast`: what an upcoming Tile will be. */
@@ -22,29 +23,23 @@ interface TileGridProps {
  * `GroupedSection`. It holds the `Toast` an upcoming Tile shows: one at a time, the latest tap's.
  */
 export function TileGrid({ header, children }: TileGridProps) {
-  const headerId = useId();
   const [toast, setToast] = useState<string>();
   return (
-    <section aria-labelledby={headerId}>
-      <h2 id={headerId} className="px-4 pb-1.5 text-footnote text-secondary-label uppercase">
-        {header}
-      </h2>
-      <ul
-        // Safari drops the list role of a list without markers.
-        role="list"
-        aria-labelledby={headerId}
-        className="grid grid-cols-4 gap-y-4 rounded-xl bg-cell px-2 py-4"
-      >
-        <ShowToast value={setToast}>{children}</ShowToast>
-      </ul>
-      <Toast
-        message={toast}
-        tone="info"
-        onClose={() => {
-          setToast(undefined);
-        }}
-      />
-    </section>
+    <GridSection
+      header={header}
+      className="grid grid-cols-4 gap-y-4 rounded-xl bg-cell px-2 py-4"
+      after={
+        <Toast
+          message={toast}
+          tone="info"
+          onClose={() => {
+            setToast(undefined);
+          }}
+        />
+      }
+    >
+      <ShowToast value={setToast}>{children}</ShowToast>
+    </GridSection>
   );
 }
 
@@ -62,7 +57,7 @@ type TileProps = TileBase &
     | {
         /** An in-app path: the tile is a link. */
         to: string;
-        /** A count in the corner (`CountBadge`), hidden at 0. */
+        /** A count in the corner (`CountBadge`), above 0: leave it out at 0. */
         badge?: { count: number; label: string };
       }
     | {
@@ -105,7 +100,7 @@ export function Tile(props: TileProps) {
       </li>
     );
   }
-  const badge = props.badge !== undefined && props.badge.count > 0 ? props.badge : undefined;
+  const { badge } = props;
   return (
     <li className="min-w-0">
       <RouterLink

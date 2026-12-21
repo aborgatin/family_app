@@ -48,6 +48,7 @@ export { SwipeToDelete } from './SwipeToDelete';
 export {
   useAutoSaveText,
   useAutoSaveChoice,
+  useAutoSaveAction,
   autoSaveMessages,
   useRowFailures,
   useReportFailure,
