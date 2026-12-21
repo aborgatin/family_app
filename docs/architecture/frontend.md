@@ -221,15 +221,16 @@ frame around every screen.
 **Tabs** (#213): Home (`HOME_PATH`) and «Списки» (`LISTS_PATH`, a valid Announcement `url`) each
 give their `Page` the app's `tabBar` (`app/AppTabBar`: the `TabBar` «Главная», «Списки»), so inner
 screens have none; `AppShell` draws no tab bar. «Списки» shows the Lists of one List kind, chosen
-with the segments «Покупки» / «TODO» / «Желания» (the kind texts) and kept on the device in `localStorage`
-(`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): Shared lists in a group
-with no header, then the Member's Private ones under «Только мои» (absent when there are none),
-each by name; «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in the nav
-bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a Home List
-row puts `OPENED_FROM_HOME` in the history state, and the List screen then goes back to «Семья»;
-without it (opened from «Списки», a push message, a typed URL, back from its settings) it goes back
-to «Списки». A Child list keeps going back to its Child page, a Goal list's screen is its Goal page,
-and List settings goes back to its List. Deleting a List still goes to Home (`useListHome`).
+with the segments «Покупки» / «TODO» / «Желания» (the kind texts) and kept on the device in
+`localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): Shared lists
+in a group with no header, then the Member's Private ones under «Только мои» (absent when there are
+none), each by name; «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in
+the nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a
+Home List row puts `OPENED_FROM_HOME` in the history state, and the List screen then goes back to
+«Семья»; without it (opened from «Списки», a push message, a typed URL, back from its settings) it
+goes back to «Списки». A Child list keeps going back to its Child page, a Goal list's screen is its
+Goal page, and List settings goes back to its List. Deleting a List still goes to Home
+(`useListHome`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
