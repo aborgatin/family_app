@@ -1,12 +1,14 @@
 // Every screen and state of the web app, as shot for review (README.md has the format). When a
 // change adds or alters a screen, add or update its route here, so the next change shoots it too.
 import {
+  announcementsArrived,
   connectAssistants,
   editIn,
   failClipboard,
   failFetch,
   hang,
   logAssistantActions,
+  noAnnouncements,
   noChildFields,
   noLists,
   onlyChildren,
@@ -2287,6 +2289,45 @@ export default {
 
     // Settings
     { name: "settings", path: "/settings" },
+    // «Что нового» (#220): its own section, just above «Выйти».
+    {
+      name: "settings-whats-new",
+      path: "/settings",
+      fullPage: false,
+      steps: [{ scroll: 'role=button[name="Выйти"]' }],
+    },
+    // «Что нового» (#220), the Announcement list: the catalog by the day each arrived, newest day
+    // first, with the year for an earlier year; then none yet, and without the server.
+    {
+      name: "whats-new",
+      path: "/whats-new",
+      isolate: true,
+      steps: [
+        announcementsArrived(
+          { id: "child-avatars", ago: 400 },
+          { id: "home-lists-by-kind", ago: 400 },
+          { id: "medical-cards", ago: 380 },
+          { id: "keep-bought-in-place", ago: 40 },
+          { id: "goals", ago: 40 },
+          { id: "assistants", ago: 12 },
+          { id: "ideas", ago: 0 },
+          { id: "home-tabs-list-icons", ago: 0 },
+        ),
+        { waitFor: 'role=link[name=/Медкарта/]' },
+      ],
+    },
+    {
+      name: "whats-new-empty",
+      path: "/whats-new",
+      initScript: noAnnouncements,
+      steps: [{ waitFor: "text=Пока ничего нового" }],
+    },
+    {
+      name: "whats-new-offline",
+      path: "/whats-new",
+      initScript: failFetch("/api/announcements"),
+      steps: [{ waitFor: "text=Нужен интернет, чтобы показать, что нового" }],
+    },
     // «Цели и сферы» (#154): off, between «Ассистенты» and «Идеи».
     {
       name: "settings-goals",

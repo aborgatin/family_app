@@ -88,6 +88,34 @@ export const logAssistantActions =
     await page.reload();
   };
 
+/**
+ * A step marking the catalog's Announcements as arrived straight in the database (only the
+ * scheduler step records one), then reloading. `arrivals` are `{id, ago}`: a catalog entry's id and
+ * the days before the run's now it arrived. Entries not named keep whatever the step recorded. For
+ * an `isolate` route.
+ */
+export const announcementsArrived =
+  (...arrivals) =>
+  async (page, { sql }) => {
+    const now = today().getTime();
+    const statements = arrivals.map(({ id, ago }) => {
+      const at = `'${new Date(now - ago * 24 * 60 * 60_000).toISOString()}'`;
+      return `
+        INSERT INTO announcement_sent (id, sent_at) VALUES ('${id.replaceAll("'", "''")}', ${at})
+        ON CONFLICT (id) DO UPDATE SET sent_at = EXCLUDED.sent_at;`;
+    });
+    await sql(statements.join('\n'));
+    await page.reload();
+  };
+
+/** Init script: «Что нового» answers no Announcements, as on an installation with none yet. */
+export const noAnnouncements = `
+  const f = window.fetch;
+  window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('/api/announcements')
+    ? Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    : f(i, o);
+`;
+
 /** Init script: every sync pull answers without Lists, as if the Family had none yet. */
 export const noLists = `
   const f = window.fetch;

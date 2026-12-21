@@ -127,7 +127,7 @@ or update its route there, so the next change shoots it too. A route has:
   «Закреплённые»'s hint on Home), `onlyChildren(…names)`
   (pulls answer with only those Children; none: no Children), `noChildFields` (pulls answer
   without Child fields), `pushDevice({permission, subscribed, switchOn})` (a fake Push API in
-  each state, for Settings «Уведомления»), `failClipboard` and `failFetch(part)` (a request that
+  each state, for Settings «Уведомления»), `noAnnouncements` («Что нового» answers none), `failClipboard` and `failFetch(part)` (a request that
   fails like a lost network: a section's error state).
 - `fullPage`: default `true`; `false` shoots the viewport only (sheets, dialogs, scrolled states).
 - `steps`, run in order: `{click: sel}`, `{tap: sel}`, `{fill: sel, value}`, `{select: sel, value}` (a native `<select>`, by the option's label), `{press: 'Enter'}`,
@@ -139,7 +139,8 @@ or update its route there, so the next change shoots it too. A route has:
   `toSection(section, by)`, `rowActions(section)` (swipe on touch, right-click on mouse),
   `slowPut(prefix, ms)`, `connectAssistants(…{client, called})` (Анна's Assistant connections
   written in the database with each one's last call, minutes ago, for Settings «Ассистенты»; in an
-  `isolate` route) and `today()` (the run's now, `--date` or the route's `date`). Interactions are real Playwright clicks, taps and keys,
+  `isolate` route), `announcementsArrived(…{id, ago})` (catalog Announcements recorded as arrived
+  that many days ago, for «Что нового»; in an `isolate` route) and `today()` (the run's now, `--date` or the route's `date`). Interactions are real Playwright clicks, taps and keys,
   enforced by `scripts/check-screens.sh` (in `check.sh` and CI; its header lists what it rejects).
 
 Selectors are Playwright's, by role and Russian name like the tests:

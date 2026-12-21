@@ -9,7 +9,7 @@ import { GoalsSection } from '@/features/goals';
 import { IdeasSection } from '@/features/ideas';
 import { MedicinesSettings } from '@/features/medical';
 import { MembersSettings } from '@/features/members';
-import { NotificationsSection } from '@/features/notifications';
+import { NotificationsSection, WhatsNewSection } from '@/features/notifications';
 import { Page, Sections } from '@/shared/ui';
 import { AppearanceSection } from './AppearanceSection';
 
@@ -71,6 +71,7 @@ export function SettingsPage({ homePath }: SettingsPageProps) {
         <GoalsSection />
         <IdeasSection />
         <AppearanceSection />
+        <WhatsNewSection />
         <LogoutSection />
       </Sections>
     </Page>

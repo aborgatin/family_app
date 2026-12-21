@@ -574,8 +574,9 @@ A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (se
 Touch: at least 44px tall, grey while pressed. Fine pointer: 36px, hover tint. Keyboard: tappable
 rows take focus (accent outline inside the cell), Enter / Space activate them.
 
-`wrapSubtitle` shows the whole subtitle, wrapped, instead of cutting it with «…» (a link to copy by
-hand). `wrapTitle` does the same for the title, wrapping between words: an Illness event's title,
+`wrapSubtitle` shows the whole subtitle, wrapped anywhere, instead of cutting it with «…» (a link
+to copy by hand); `wrapSubtitle="words"` wraps it between words instead (an Announcement's text in
+«Что нового»). `wrapTitle` does the same for the title, wrapping between words: an Illness event's title,
 whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description
 in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link
 that wasn't copied). `badges`: `Badge`s in a line of their own under the subtitle, 4px apart,

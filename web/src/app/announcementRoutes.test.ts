@@ -35,4 +35,8 @@ describe('the Announcement catalog', () => {
   it('may open «Списки» (spec #208: the release’s «Что нового»)', () => {
     expect(isScreen('/lists')).toBe(true);
   });
+
+  it('may open «Что нового» (spec #219: the Update summary’s url)', () => {
+    expect(isScreen('/whats-new')).toBe(true);
+  });
 });

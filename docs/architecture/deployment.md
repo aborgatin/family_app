@@ -324,6 +324,13 @@ switch on, telling them what is new. The catalog is
   V19), so a restart, a second step, or a rollback followed by a redeploy does not send it again.
   Editing or deleting an entry that was already sent changes nothing; giving it a new `id` sends it
   again as a new Announcement.
+- **The catalog is a history of releases**: every Member sees all of it in «Что нового»
+  (`/whats-new`, the Announcement list: each handled entry still in the catalog, by the day it
+  arrived). So old entries are not rewritten or deleted; what changed since is told by a new
+  Announcement. An entry removed from the catalog disappears from the list.
+- **A broken link**: when `announcementRoutes.test.ts` reports that an entry's `url` no longer
+  names a screen (the screen moved or went away), point the `url` at the current screen, or remove
+  the `url` so the entry shows without a link. Leave its `id`, `title` and `body` as they are.
 - **A new installation** sends none of the catalog: its first scheduler step ever records every
   entry as handled. Only entries added after that are sent.
 - **Empty catalog first**: the release that introduced Announcements shipped an **empty** catalog,

@@ -53,6 +53,7 @@ import {
   MY_ILLNESS_PATH,
 } from '@/features/medical';
 import { PASSWORD_PATH, PasswordPage } from '@/features/members';
+import { WHATS_NEW_PATH, WhatsNewPage } from '@/features/notifications';
 import { SettingsPage, SETTINGS_PATH } from '@/features/settings';
 import {
   GOAL_PATH,
@@ -115,6 +116,7 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
+          { path: WHATS_NEW_PATH, element: <WhatsNewPage homePath={HOME_PATH} /> },
           {
             // A List's screens: their links pass on where the List was opened from.
             element: <ListScreens />,
