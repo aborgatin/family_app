@@ -7,6 +7,22 @@
     "home": "Главная",
     "lists": "Списки"
   },
+  "home": {
+    "sections": "Разделы",
+    "modules": {
+      "medical": "Медкарта",
+      "goals": "Цели",
+      "ideas": "Идеи",
+      "links": "Ссылки",
+      "recipes": "Рецепты",
+      "trips": "Поездки"
+    },
+    "soon": {
+      "links": "Скоро: ссылки, которые хочется сохранить, в одном месте",
+      "recipes": "Скоро: рецепты и кнопка „ингредиенты в покупки“",
+      "trips": "Скоро: поездки со списком вещей в дорогу"
+    }
+  },
   "sync": {
     "saveRejected": "Не удалось сохранить",
     "rejected": {
@@ -537,7 +553,8 @@
       "purple": "Фиолетовый",
       "pink": "Розовый",
       "grey": "Серый"
-    }
+    },
+    "soon": "скоро"
   },
   "goals": {
     "title": "Цели и сферы",
@@ -749,7 +766,7 @@
     "events_other": "{{count}} события",
     "since": "с {{date}}",
     "temperature": "Температура",
-    "temperatureValue": "{{value}}\u00a0°C",
+    "temperatureValue": "{{value}} °C",
     "date": "Дата",
     "time": "Время",
     "description": "Описание",
@@ -936,6 +953,7 @@
     "issue": "Issue",
     "issueNumber": "Issue #{{number}}",
     "byVoice": "Или голосом в {{assistant}}: «Добавь идею в семейное приложение: …» — она появится здесь же.",
-    "connectAssistant": "Подключить ассистента"
+    "connectAssistant": "Подключить ассистента",
+    "awaitingCount": "ждут вашего ответа: {{count}}"
   }
 }

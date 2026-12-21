@@ -66,6 +66,8 @@ export { positionAfterMove } from './positionAfterMove';
 export { SortableList, type SortableRow } from './SortableList';
 export { Toast } from './Toast';
 export { Card, CardGrid } from './CardGrid';
+export { Tile, TileGrid } from './TileGrid';
+export { CountBadge } from './CountBadge';
 export { PictureChoice } from './PictureChoice';
 export { ChildAvatar } from './ChildAvatar';
 export { RadarWheel } from './RadarWheel';

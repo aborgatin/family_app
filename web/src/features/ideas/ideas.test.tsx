@@ -6,7 +6,9 @@ import {
   boris,
   fixtureId,
   invitesHandler,
+  listRow,
   membersHandler,
+  pinRow,
   sessionHandler,
 } from '@/test/fixtures';
 import { FakeEventSource } from '@/test/eventSource';
@@ -16,7 +18,7 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
 
-// Ideas «Идеи» (spec #189, tickets #191 and #194): the row on Home, the list `/ideas` split by
+// Ideas «Идеи» (spec #189, tickets #191 and #194; the tile on Home, spec #208): the list `/ideas` split by
 // status, the sheet «Новая идея» and the Idea's own screen `/ideas/:id`, where any Member moves
 // its status step by step and its author fixes or deletes it while it is «Новая».
 
@@ -84,20 +86,73 @@ async function rows() {
     });
 }
 
-describe('Home', () => {
-  it('has a row «Идеи» after «Цели и сферы», with no count, opening the Ideas', async () => {
-    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
-    syncServer.seed('idea', [ideaRow('Подарки')]);
+let comments = 0;
+
+/** A comment on the Idea `ideaId` as the pull sends it, written this morning. */
+function commentRow(ideaId: string, authorId: string, fields: Record<string, unknown> = {}) {
+  comments += 1;
+  return {
+    id: fixtureId('idea_comment', comments),
+    ideaId,
+    authorId,
+    text: 'Как именно?',
+    asksAuthor: false,
+    declines: false,
+    createdAt: '2026-12-20T07:12:00Z',
+    ...fields,
+  };
+}
+
+describe('The «Идеи» tile on Home', () => {
+  /** The tile's link, named «Идеи» and, with a count, what it counts. */
+  async function tile(name: string | RegExp = /^Идеи/) {
+    const section = await screen.findByRole('region', { name: 'Разделы' });
+    return within(section).findByRole('link', { name });
+  }
+
+  it('opens the Ideas, with no count while none of this Member’s Ideas awaits their answer', async () => {
+    const gifts = ideaRow('Подарки');
+    const borisIdea = ideaRow('Тёмная тема', { authorId: boris.id });
+    const answered = ideaRow('Фото');
+    syncServer.seed('idea', [gifts, borisIdea, answered]);
+    syncServer.seed('idea_comment', [
+      // Anna asks Boris about his Idea: it awaits Boris, not her.
+      commentRow(borisIdea.id, anna.id, { asksAuthor: true }),
+      commentRow(answered.id, boris.id, { asksAuthor: true }),
+      commentRow(answered.id, anna.id, { createdAt: '2026-12-20T08:00:00Z' }),
+    ]);
+    syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
+    syncServer.seed('pin', [pinRow(1, listRow(1, 'Дом', 'TODO').id)]);
     const user = userEvent.setup();
     const app = renderApp('/');
+    // The first pull has come: its pinned List is on Home.
+    await screen.findByRole('link', { name: /Дом/ });
 
-    const row = await screen.findByRole('link', { name: 'Идеи' });
-    const goals = await screen.findByRole('link', { name: /^Цели и сферы/ });
-    expect(goals.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const ideas = await tile();
+    expect(ideas).toHaveAccessibleName('Идеи');
+    expect(ideas).toHaveTextContent(/^Идеи$/);
 
-    await user.click(row);
+    await user.click(ideas);
     expect(app.location()).toBe('/ideas');
     expect(await screen.findByRole('heading', { level: 1, name: 'Идеи' })).toBeInTheDocument();
+  });
+
+  it('counts this Member’s Ideas awaiting their answer', async () => {
+    const gifts = ideaRow('Подарки');
+    const photos = ideaRow('Фото');
+    const theme = ideaRow('Тёмная тема');
+    syncServer.seed('idea', [gifts, photos, theme]);
+    syncServer.seed('idea_comment', [
+      commentRow(gifts.id, boris.id, { asksAuthor: true }),
+      commentRow(photos.id, boris.id, { asksAuthor: true }),
+      // Boris's plain comment asks nothing.
+      commentRow(theme.id, boris.id),
+    ]);
+
+    renderApp('/');
+
+    const ideas = await tile('Идеи, ждут вашего ответа: 2');
+    expect(ideas).toHaveTextContent(/^Идеи2ждут вашего ответа: 2$/);
   });
 });
 

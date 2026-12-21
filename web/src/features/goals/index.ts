@@ -1,5 +1,4 @@
 export { GoalsHubPage } from './GoalsHubPage';
-export { GoalsRow } from './GoalsRow';
 export { GoalsSection } from './GoalsSection';
 export { GoalPage } from './GoalPage';
 export {

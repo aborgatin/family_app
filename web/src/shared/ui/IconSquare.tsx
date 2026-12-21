@@ -36,19 +36,28 @@ export interface IconValue<T extends IconName = IconName> {
   color: IconColor;
 }
 
+interface IconSquareProps extends IconValue {
+  /** The 52px square of a `Tile` instead of a row's. */
+  large?: boolean;
+}
+
 /**
  * A white picture on a coloured rounded square, iOS Settings style: a List's icon as a `ListRow`
- * `leading` (32px, 28px with a fine pointer). Decorative: the row's title names what it stands for.
+ * `leading` (32px, 28px with a fine pointer), or with `large` a `Tile`'s 52px square. Decorative:
+ * the row's title or the tile's label names what it stands for.
  */
-export function IconSquare({ icon, color }: IconValue) {
+export function IconSquare({ icon, color, large = false }: IconSquareProps) {
+  const size = large
+    ? 'size-13 rounded-xl'
+    : 'size-8 rounded-lg pointer-fine:size-7 pointer-fine:rounded-md';
   return (
     <span
       aria-hidden="true"
       data-icon={icon}
       data-color={color}
-      className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-on-icon pointer-fine:size-7 pointer-fine:rounded-md ${BACKGROUNDS[color]}`}
+      className={`flex shrink-0 items-center justify-center text-on-icon ${size} ${BACKGROUNDS[color]}`}
     >
-      <Icon name={icon} size={18} />
+      <Icon name={icon} size={large ? 28 : 18} />
     </span>
   );
 }
