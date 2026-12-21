@@ -4,8 +4,10 @@
 # fails when
 #   - a versioned migration that exists on the base was changed, deleted or renamed, or
 #   - a new versioned migration's version is not higher than the highest version on the base.
-# Repeatable migrations (R__*.sql) are not checked. Runs in CI (job `migrations`) and locally,
-# from any directory inside the repo:
+# Repeatable migrations (R__*.sql) are not checked. It also warns, without failing, when a new
+# migration's version is new on another fetched branch (origin/*) too: whichever merges second must
+# renumber, and a dev database that ran the other file needs `scripts/dev.sh --fresh-db`. Runs in
+# CI (job `migrations`) and locally, from any directory inside the repo:
 #
 #   scripts/check-migrations.sh            # against origin/main (run `git fetch` first)
 #   scripts/check-migrations.sh <commit>   # against any commit, branch or tag
@@ -73,6 +75,38 @@ if [[ -d "$dir" ]]; then
       error "$f is new, but its version $v is not higher than $highest ($highest_file on $base). Pick a higher version."
     fi
   done
+fi
+
+# Prints "<version> <file>" for each versioned migration new on $1 since it left $base.
+new_versions_on() {
+  local f v
+  while IFS= read -r f; do
+    v="$(version_of "$f")"
+    [[ -n "$v" ]] && echo "$v $f"
+  done < <(git diff --name-only --diff-filter=A "$base...$1" -- "$dir/")
+}
+
+ours=""
+if [[ -d "$dir" ]]; then
+  for f in "$dir"/V*.sql; do
+    [[ -e "$f" ]] || continue
+    grep -qxF "$f" <<<"$base_files" && continue
+    v="$(version_of "$f")"
+    [[ -n "$v" ]] && ours+="$v $f"$'\n'
+  done
+fi
+if [[ -n "$ours" ]]; then
+  while IFS= read -r ref; do
+    git merge-base --is-ancestor "$ref" HEAD && continue # already in this branch
+    git merge-base --is-ancestor "$ref" "$base" && continue
+    while read -r v f; do
+      while read -r ov of; do
+        [[ "$ov" == "$v" && "$of" != "$f" ]] || continue
+        echo "check-migrations: warning: version $v of $f is also new on ${ref#refs/remotes/}" \
+          "($(basename "$of")). Whichever merges second renumbers." >&2
+      done < <(new_versions_on "$ref")
+    done <<<"$ours"
+  done < <(git for-each-ref --format='%(refname)' refs/remotes/origin/ | grep -v '/HEAD$' || true)
 fi
 
 if ((errors)); then

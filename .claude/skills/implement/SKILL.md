@@ -12,7 +12,7 @@ For an **Idea-born spec** (`docs/agents/agentic-workflow.md` "Work from an Idea"
 
 Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end.
+Run typechecking regularly, single test files regularly, and the full test suite once at the end, after merging `origin/main` (`git fetch` first): CI skips a PR that conflicts with main.
 
 Once done, call the Skill tool with "code-review" to review the work.
 

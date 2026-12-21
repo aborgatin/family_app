@@ -16,8 +16,9 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
   repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in
   **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
 - **Blocking**: GitHub's **native issue dependencies**, the canonical, UI-visible representation.
-  Add an edge with `gh issue create --blocked-by <n>,<n> ...` or `gh issue edit <child>
-  --add-blocked-by <blocker>` (`gh` 2.94+). Older `gh`: `gh api --method POST
+  Add an edge with `gh issue create --blocked-by=<n>,<n> ...` or `gh issue edit <child>
+  --add-blocked-by=<blocker>` (`gh` 2.94+): the `=` form stays one word when a shell variable or
+  helper builds the flag. Older `gh`: `gh api --method POST
   repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where
   `<blocker-db-id>` is the blocker's numeric **database id** (`gh api
   repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). Where dependencies
@@ -34,6 +35,9 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue
   close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and
   still exits 0.
+- **CI on a PR**: `gh pr checks <n>`. CI runs only on a mergeable PR, so "no checks reported" a
+  minute after opening means `gh pr view <n> --json mergeable`; `CONFLICTING` → merge `origin/main`,
+  `scripts/check.sh`, push.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 

@@ -91,6 +91,8 @@ jobs:
         run: scripts/check-shell.sh
       - name: Agent hook refuses pkill and killall (self-test)
         run: .claude/hooks/no-pattern-kill-test.sh
+      - name: Agent hook says when the branch is behind main (self-test)
+        run: .claude/hooks/behind-main-test.sh
       - name: Doc index guard self-test
         run: scripts/check-doc-index-test.sh
       - name: Doc indexes match their headings
