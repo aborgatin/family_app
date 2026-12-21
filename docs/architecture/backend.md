@@ -417,7 +417,8 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   name. `ShoppingListDefaults` gives Аптека `pill` / `pink`.
 - `changesSince`: `name`, `kind`, `visibility`, `unnamedCategoryPosition`, `ownerId`, `childId`
   (`null` for an ordinary List), `createdAt`, `doneHiddenAt` (`null` until hidden),
-  `keepBoughtInPlace`, `icon` and `iconColor` (`null`: the kind's); a tombstone for a deleted List and for another Member's Private List
+  `keepBoughtInPlace`, `icon` and `iconColor` (`null`: the kind's); a tombstone for a deleted List
+  and for another Member's Private List
   (`ListEntity.visibleTo(memberId)`).
 
 **Public API** (spec #104 "Events from lists", #109), for `notifications`:

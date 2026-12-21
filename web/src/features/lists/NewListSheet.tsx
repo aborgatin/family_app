@@ -4,7 +4,7 @@ import { fieldMessageKey, type FieldMessages } from '@/shared/api';
 import {
   GroupedSection,
   IconChoice,
-  IconSquare,
+  IconSquareButton,
   InputRow,
   SegmentedControl,
   Sheet,
@@ -111,16 +111,13 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
           value={name}
           onChange={setName}
           trailing={
-            <button
-              type="button"
-              aria-label={t('lists.icon.row')}
+            <IconSquareButton
+              {...icon}
+              label={t('lists.icon.row')}
               onClick={() => {
                 setChoosingIcon(true);
               }}
-              className="flex shrink-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cell pointer-fine:rounded-md"
-            >
-              <IconSquare {...icon} />
-            </button>
+            />
           }
         />
         {givenKind === undefined && (

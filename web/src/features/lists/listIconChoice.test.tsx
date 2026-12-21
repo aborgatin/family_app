@@ -108,7 +108,10 @@ describe('«Иконка» in «Настройки списка»', () => {
 describe('A refused List icon', () => {
   it.each([
     ['list.icon_invalid', 'Не удалось сохранить: такой иконки нет, обновите приложение'],
-    ['list.icon_color_invalid', 'Не удалось сохранить: такого цвета иконки нет, обновите приложение'],
+    [
+      'list.icon_color_invalid',
+      'Не удалось сохранить: такого цвета иконки нет, обновите приложение',
+    ],
   ])('says why for %s, and shows the server’s icon again', async (code, message) => {
     const school = childList(1, 'Школа', 'TODO');
     syncServer.seed('list', [school]);

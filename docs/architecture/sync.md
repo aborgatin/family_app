@@ -533,7 +533,8 @@ auth.required` without one) tells open apps when to pull:
   for the codes the Member can cause (`list.not_found`, `list.owner_only`, `list.kind_immutable`,
   `list.wish_shared_only`, the four `list.child_*` codes, `list.hide_done_not_todo`,
   `list.keep_bought_not_shopping`, `list.icon_invalid`, `list.icon_color_invalid`,
-  `child_field.value_type_immutable`, `sync.read_only`, `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
+  `child_field.value_type_immutable`, `sync.read_only`, `item.list_not_todo`,
+  `item.due_time_without_due_date`, `item.repeat_without_due_date`,
   `item.assignee_on_private_list`, `item.assignee_not_found`, `mute.private_list`,
   `medical.not_found`, `medicine.duplicate`, `illness.condition_takes_notes_only`; anything else
   plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,

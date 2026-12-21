@@ -23,7 +23,7 @@ export { ListRow } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
 export { IconChoice, type IconValue } from './IconChoice';
-export { IconSquare, ICON_COLORS, type IconColor } from './IconSquare';
+export { IconSquare, IconSquareButton, ICON_COLORS, type IconColor } from './IconSquare';
 export { Badge } from './Badge';
 export { StatusSteps, type StatusStep } from './StatusSteps';
 export { CommentRow } from './CommentRow';

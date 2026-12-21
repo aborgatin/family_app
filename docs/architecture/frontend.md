@@ -471,8 +471,9 @@ The synced hooks:
   `listSettingsPath(id)`), a `Page` «Настройки списка» back to the List (the back button shows its
   name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's
   `IconSquare` as its value, opening `IconChoice` with `useListIconPictures()`; each pick is
-  `save(id, {icon, iconColor})` at once, offline too, by either Member) and Visibility «Личный» / «Общий» only
-  when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
+  `save(id, {icon, iconColor})` at once, offline too, by either Member) and Visibility «Личный» /
+  «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for a Wish
+  list:
   `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared
   with «Новый список»), then on a Shared list (Child lists included; none on a Private one)
   `MuteSection` (#111): a `GroupedSection` with the `SwitchRow` «Без уведомлений» and the footer «Не

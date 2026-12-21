@@ -454,7 +454,7 @@ label stays the field's name. `inputMode` `decimal` asks touch keyboards for dig
 separator (a Goal's numbers); the text stays as typed, a decimal comma included. `labelHidden`:
 under a group header that already names the field («Коротко» on «Новая идея»), the label names it
 for assistive technology only and the field takes the whole row. `trailing`: a control at the right
-of the field, in the same row (the List icon button of «Новый список»).
+of the field, in the same row (an `IconSquareButton` in «Новый список»).
 
 ### TextAreaRow
 
@@ -811,6 +811,8 @@ name, drawn 18px in `on-icon`) and `color` (one of `ICON_COLORS`: red, orange, g
 indigo, purple, pink, grey, the `icon-*` tokens). Sized as a `ListRow` `leading`: 32px with 8px
 corners, 28px with 6px with a fine pointer. A List row's leading shows its List icon
 (`listIcon(list)`). Decorative (`aria-hidden`): the row's title names the List.
+`IconSquareButton` (`label`, `onClick`): the square as a button that opens `IconChoice`, at the
+right of «Название» in «Новый список»; a 44px target on touch, the accent ring on keyboard focus.
 
 ### IconChoice
 
