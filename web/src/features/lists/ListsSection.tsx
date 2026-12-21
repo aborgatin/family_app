@@ -27,7 +27,7 @@ interface Adding {
  *
  * Every row shows the List's icon (`listIcon()`), its name and its count of open Items.
  *
- * Home: a section per List kind, in the order Покупки, Дела, Желания, each holding the Lists of
+ * Home: a section per List kind, in the order Покупки, TODO, Желания, each holding the Lists of
  * that kind (Shared first, then Private, each by name) and ending with its «Добавить …» row, which
  * opens «Новый …» for that kind. A Private list says «Личный» under its name. A kind with no Lists
  * still shows its section with only the row. Child lists and Goal lists are left out.

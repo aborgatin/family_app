@@ -17,7 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
 /** Home's sections, one per List kind, top to bottom. */
-const SECTIONS = ['Покупки', 'Дела', 'Желания'];
+const SECTIONS = ['Покупки', 'TODO', 'Желания'];
 
 /** One kind's section on Home, «Покупки» unless said. */
 async function homeSection(header = 'Покупки') {
@@ -60,9 +60,9 @@ describe('«Списки» on Home', () => {
       expect(await listRows()).toEqual([
         'Покупки · cart/green · Аптека0',
         'Покупки · cart/green · Дела0',
-        'Дела · listChecks/blue · Ёлка0',
-        'Дела · listChecks/blue · АвралЛичный0',
-        'Дела · listChecks/blue · ДелаЛичный0',
+        'TODO · listChecks/blue · Ёлка0',
+        'TODO · listChecks/blue · АвралЛичный0',
+        'TODO · listChecks/blue · ДелаЛичный0',
         'Желания · gift/pink · Елена0',
         'Желания · gift/pink · Подарки0',
       ]);
@@ -106,7 +106,7 @@ describe('«Списки» on Home', () => {
 
     for (const [header, add] of [
       ['Покупки', 'Добавить список покупок'],
-      ['Дела', 'Добавить список дел'],
+      ['TODO', 'Добавить TODO-список'],
       ['Желания', 'Добавить список желаний'],
     ]) {
       const section = await homeSection(header);
@@ -171,13 +171,13 @@ describe('The «Новый …» sheet', () => {
     renderApp('/');
     await listRows();
     syncServer.goOffline();
-    const sheet = await openSheet(user, ['Дела', 'Добавить список дел', 'Новый список дел']);
+    const sheet = await openSheet(user, ['TODO', 'Добавить TODO-список', 'Новый TODO-список']);
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('radio', { name: 'Личный' }));
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['Дела · listChecks/blue · РемонтЛичный0']);
+      expect(await listRows()).toEqual(['TODO · listChecks/blue · РемонтЛичный0']);
     });
     expect(syncServer.pushes).toEqual([]);
 
@@ -379,15 +379,15 @@ describe('The «Настройки списка» screen', () => {
     await listRows();
     syncServer.goOffline();
     await user.click(
-      await within(await homeSection('Дела')).findByRole('button', {
-        name: 'Добавить список дел',
+      await within(await homeSection('TODO')).findByRole('button', {
+        name: 'Добавить TODO-список',
       }),
     );
-    const sheet = screen.getByRole('dialog', { name: 'Новый список дел' });
+    const sheet = screen.getByRole('dialog', { name: 'Новый TODO-список' });
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
     await user.click(
-      await within(await homeSection('Дела')).findByRole('link', { name: /Ремонт/ }),
+      await within(await homeSection('TODO')).findByRole('link', { name: /Ремонт/ }),
     );
     await user.click(await screen.findByRole('link', { name: 'Настройки списка' }));
 

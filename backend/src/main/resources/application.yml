@@ -76,7 +76,7 @@ spring.ai.mcp.server:
     written, not moments in a time zone. Defaults such as «today» use the app's day, which whoami
     returns; if the Member means another day, pass it explicitly, and ask if unsure. Before adding
     items, call search_items or get_list; add_items skips open duplicates anyway. Lists are
-    «Покупки» (shopping, Categories in store order), «Дела» (todo, with Due date and Assignee) and
+    «Покупки» (shopping, Categories in store order), «TODO» (todo, with Due date and Assignee) and
     «Желания» (wish). Use only existing Categories; an unknown one puts the item into «Без
     категории» and is reported. Goals tools work only while «Цели и сферы» is on. Create Goals
     and Habits only when the Member asked for them; Life areas can't be created or changed here,

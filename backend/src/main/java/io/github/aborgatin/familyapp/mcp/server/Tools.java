@@ -233,7 +233,7 @@ class Tools {
                 "create_list",
                 "Create list",
                 "Creates a list of the Member: kind shopping («Покупки», items by category), todo"
-                    + " («Дела», with due dates and assignees) or wish («Желания»). Private by"
+                    + " («TODO», with due dates and assignees) or wish («Желания»). Private by"
                     + " default, but shared for a wish list or a child's list (childId), which"
                     + " the app keeps shared. If the Member already sees a list of that kind and"
                     + " name (ignoring case), that list is returned with existing: true and"
