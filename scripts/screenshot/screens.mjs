@@ -1243,7 +1243,7 @@ export default {
       path: "/",
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить список дел"]' },
+        { click: 'role=button[name="Добавить TODO-список"]' },
         {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Ремонт на даче",
@@ -2747,7 +2747,7 @@ export default {
       ],
     },
     {
-      // «Новый список» opened on a Child page: Вид is Дела / Желания only, no Visibility.
+      // «Новый список» opened on a Child page: Вид is TODO / Желания only, no Visibility.
       name: "child-new-list-sheet",
       path: "/",
       fullPage: false,
@@ -2758,7 +2758,7 @@ export default {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Кружки",
         },
-        { click: 'role=dialog >> text="Дела"' },
+        { click: 'role=dialog >> text=TODO' },
         { wait: 400 },
       ],
     },

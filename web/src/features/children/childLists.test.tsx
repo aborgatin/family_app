@@ -71,9 +71,9 @@ async function listIcons() {
 }
 
 /** The Child page of Маша is open, after the first sync. */
-/** The text of each row of Home's «Дела» section, top to bottom. */
+/** The text of each row of Home's «TODO» section, top to bottom. */
 async function homeTodoRows() {
-  return within(await screen.findByRole('region', { name: 'Дела' }))
+  return within(await screen.findByRole('region', { name: 'TODO' }))
     .queryAllByRole('link')
     .map((row) => row.textContent);
 }
@@ -120,7 +120,7 @@ describe('«Списки» on the Child page', () => {
     await mashasPage();
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['ЖеланияЖелания0', 'ШколаДела2']);
+      expect(await listRows()).toEqual(['ЖеланияЖелания0', 'ШколаTODO-список2']);
     });
   });
 
@@ -148,7 +148,7 @@ describe('The Lists on Home', () => {
 });
 
 describe('«Новый список» on the Child page', () => {
-  it('asks Название and Вид (Дела / Желания only), no Visibility, and creates a Shared Child list', async () => {
+  it('asks Название and Вид (TODO / Желания only), no Visibility, and creates a Shared Child list', async () => {
     const user = userEvent.setup();
 
     await mashasPage();
@@ -160,12 +160,12 @@ describe('«Новый список» on the Child page', () => {
     ).toEqual(['TODO', 'WISH']);
     expect(within(sheet).queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), ' Школа ');
-    await user.click(within(sheet).getByRole('radio', { name: 'Дела' }));
+    await user.click(within(sheet).getByRole('radio', { name: 'TODO' }));
     expect(within(sheet).queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
     await waitFor(async () => {
-      expect(await listRows()).toEqual(['ШколаДела0']);
+      expect(await listRows()).toEqual(['ШколаTODO-список0']);
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => {
