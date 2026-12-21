@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.context.ApplicationEventPublisher;
@@ -95,6 +96,11 @@ class ListService implements SyncableTable {
    * ({@code validation.failed} otherwise) kept as it is when absent. Only a Shopping list may have
    * it {@code true} ({@code list.keep_bought_not_shopping}). Any Member who sees the List may
    * change it.
+   *
+   * <p>List icon (ticket #212): an upsert may carry {@code icon} and {@code iconColor}, each a code
+   * from {@link ListIcons} or {@code null} (the List kind's icon), kept as they are when absent; an
+   * unknown code is {@code list.icon_invalid} / {@code list.icon_color_invalid} with the field in
+   * params. Any Member who sees the List may change them, as its name.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -121,6 +127,9 @@ class ListService implements SyncableTable {
     if (details.kind() == ListKind.WISH && details.visibility() == Visibility.PRIVATE) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "list.wish_shared_only");
     }
+    Optional<String> icon = iconCode(operation, "icon", ListIcons.PICTURES, "list.icon_invalid");
+    Optional<String> iconColor =
+        iconCode(operation, "iconColor", ListIcons.COLORS, "list.icon_color_invalid");
     UUID hideDonePress = hideDone(operation, details);
     Boolean keepBoughtInPlace = keepBoughtInPlace(operation, details);
     UUID childId = childId(operation, existing);
@@ -152,6 +161,12 @@ class ListService implements SyncableTable {
                         goalId,
                         clock.instant(),
                         details));
+    if (operation.has("icon")) {
+      list.icon(icon.orElse(null));
+    }
+    if (operation.has("iconColor")) {
+      list.iconColor(iconColor.orElse(null));
+    }
     if (keepBoughtInPlace != null) {
       list.keepBoughtInPlace(keepBoughtInPlace);
     }
@@ -172,6 +187,21 @@ class ListService implements SyncableTable {
       history.bumpVersionsInList(list.id());
     }
     return Outcome.APPLIED;
+  }
+
+  /**
+   * A List icon field as the upsert sets it (ticket #212): empty when it carries none or {@code
+   * null} (the List kind's), else a code from {@code codes} ({@code invalidCode} with the field in
+   * params otherwise). Whether the upsert carries the field is {@link Operation#has}: one without
+   * it keeps the stored value, so an older client never wipes a chosen icon.
+   */
+  private static Optional<String> iconCode(
+      Operation operation, String field, Set<String> codes, String invalidCode) {
+    String code = operation.text(field);
+    if (code != null && !codes.contains(code)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, invalidCode, Map.of("field", field));
+    }
+    return Optional.ofNullable(code);
   }
 
   /**
@@ -386,6 +416,8 @@ class ListService implements SyncableTable {
           fields.put("createdAt", list.createdAt().toString());
           fields.put("doneHiddenAt", Objects.toString(list.doneHiddenAt(), null));
           fields.put("keepBoughtInPlace", list.keepBoughtInPlace());
+          fields.put("icon", list.icon());
+          fields.put("iconColor", list.iconColor());
         });
   }
 }

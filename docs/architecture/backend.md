@@ -408,9 +408,16 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   `validation.failed`, `value.invalid`), kept as it is when absent; `true` only on a Shopping list
   (409 `list.keep_bought_not_shopping`, `params.listId`, the pattern of
   `category.list_not_shopping`). Any Member who sees the List may change it; no event is published.
+- List icon (#212; `list.icon` and `list.icon_color`, nullable, `V42`): an upsert may carry `icon`
+  and `iconColor`, each a code from `ListIcons` (the pictures and the nine icon colours, the same
+  codes as the web app's `listIcons.ts`) or `null` (back to the List kind's icon); each is kept as
+  it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
+  `list.icon_invalid` / `list.icon_color_invalid` with `params.field` (`icon` / `iconColor`); a
+  value that is not text is `validation.failed`. Any Member who sees the List may change it, as its
+  name. `ShoppingListDefaults` gives Аптека `pill` / `pink`.
 - `changesSince`: `name`, `kind`, `visibility`, `unnamedCategoryPosition`, `ownerId`, `childId`
   (`null` for an ordinary List), `createdAt`, `doneHiddenAt` (`null` until hidden),
-  `keepBoughtInPlace`; a tombstone for a deleted List and for another Member's Private List
+  `keepBoughtInPlace`, `icon` and `iconColor` (`null`: the kind's); a tombstone for a deleted List and for another Member's Private List
   (`ListEntity.visibleTo(memberId)`).
 
 **Public API** (spec #104 "Events from lists", #109), for `notifications`:
@@ -1239,6 +1246,7 @@ also for an Item or Category of such a List, or in an unknown one), `list.kind_i
 Goal lists (#158) `list.goal_todo_only`, `list.goal_private_only`, `list.goal_immutable` and
 `list.goal_not_found` (`params.goalId`: a Goal that never existed, or another Member's),
 `list.keep_bought_not_shopping` (`params.listId`: `keepBoughtInPlace: true` on a Todo or Wish list),
+`list.icon_invalid` and `list.icon_color_invalid` (`params.field`: a List icon code not in the set),
 for Categories `category.list_not_shopping` (`params.listId`), and for Items
 `item.category_not_found` (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field
 (a Due date, a Repeat or an Assignee) on an Item of a Shopping or Wish list; its client message
@@ -1434,6 +1442,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V38__assistant_upload.sql`     | `assistant_upload` (`token_hash` key: the SHA-256 of the upload URL's token; `member_id` → `member` cascading, `assistant`, `import_id`, `child_id`, `file_name`, `mime_type`, `declared_size`, `expires_at`, `used_at`, `document_id`; index on `expires_at`): an Assistant's one-time upload URLs (#180); `assistant_import_record.version` (bigint): a record's Version as its import left it, so `undo_import` keeps one changed since (#180) |
 | `V39__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
 | `V40__idea_comment.sql`         | `idea_comment` (syncable; `idea_id` → `idea`, `author_id` → `member`; `text`, `asks_author`, `declines`, `created_at`): an Idea's Discussion, append-only (#192) |
+| `V41__idea_via_issue_url.sql`   | `idea.via`, `idea.issue_url`, `idea_comment.via` (nullable text): Ideas through an Assistant (#197) |
+| `V42__list_icon.sql`            | `list.icon`, `list.icon_color` (nullable codes of the List icon sets, checked in Java; `NULL`: the List kind's icon): List icons (#212) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

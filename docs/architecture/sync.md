@@ -200,6 +200,13 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `false` is `validation.failed` (`value.invalid`); `true` on a Todo or Wish list is 409
   `list.keep_bought_not_shopping` (`params.listId`; the app never offers it). Any Member who sees
   the List may change it, as «Название». It is a List change: no Notification.
+- **List icon** (`list`, ticket #212): the pull sends `icon` and `iconColor` for every List, codes
+  from the fixed sets (about 30 pictures, the nine icon colours; code on both sides), `null` for the
+  List kind's icon (every List made before it). A List upsert may carry either, a code or `null`;
+  an upsert without one leaves it as it is, so an older client never wipes a chosen icon. An unknown
+  code is `list.icon_invalid` / `list.icon_color_invalid` (`params.field`). Who may change it
+  follows who may rename the List: the Owner of a Private list, either Member of a Shared one. A
+  new installation's Аптека starts with a pink pill.
 - **Items** (`item`, tickets #57, #58, #69, #70, #84, #85, #86): an upsert carries `listId` (create
   only; a later upsert naming another List is `validation.failed`, `listId` `value.invalid`), `text`
   (1–1000 code points after trim), `description` (the Description: optional, ≤ 10000 code points,
@@ -482,7 +489,8 @@ auth.required` without one) tells open apps when to pull:
   server's `doneAt` arrives (no client timestamp is ever sent), and when «Скрыть» was pressed
   here (a List's `doneHiddenHereAt`, until its `doneHiddenAt` arrives; #93). Each press carries a
   new `hideDone` id, so `upsertRow` sends every press. A new
-  List field (`doneHiddenAt`, #93; `keepBoughtInPlace`, #147) needs no store version either.
+  List field (`doneHiddenAt`, #93; `keepBoughtInPlace`, #147; `icon`, `iconColor`, #212) needs no
+  store version either.
 - **Sync engine** (`engine.ts`): pushes the Outbox in order (batches of 100), drops what the server
   answered, then pulls. It runs at start, when the app returns to the foreground
   (`visibilitychange`), when the server becomes reachable again (any API answer, or the browser's
@@ -524,8 +532,8 @@ auth.required` without one) tells open apps when to pull:
   wherever the Member is by then (`useSaveRejection`, a `Toast` placed by the app), with the reason
   for the codes the Member can cause (`list.not_found`, `list.owner_only`, `list.kind_immutable`,
   `list.wish_shared_only`, the four `list.child_*` codes, `list.hide_done_not_todo`,
-  `list.keep_bought_not_shopping`, `child_field.value_type_immutable`, `sync.read_only`,
-  `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
+  `list.keep_bought_not_shopping`, `list.icon_invalid`, `list.icon_color_invalid`,
+  `child_field.value_type_immutable`, `sync.read_only`, `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
   `item.assignee_on_private_list`, `item.assignee_not_found`, `mute.private_list`,
   `medical.not_found`, `medicine.duplicate`, `illness.condition_takes_notes_only`; anything else
   plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
