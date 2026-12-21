@@ -1,6 +1,15 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, EmptyState, NavMenu, Page, Sections, useAutoSaveAction } from '@/shared/ui';
+import {
+  ActionSheet,
+  Button,
+  EmptyState,
+  NavMenu,
+  Page,
+  Sections,
+  Toast,
+  useAutoSaveAction,
+} from '@/shared/ui';
 import { GOALS_AREAS_PATH, GOALS_REVIEWS_PATH } from './goalsPaths';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { GoalsOfYear } from './GoalsOfYear';
@@ -21,6 +30,7 @@ interface GoalsHubPageProps {
 export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
   const { t } = useTranslation();
   const { enabled } = useGoalsSwitch();
+  const turnOff = useTurnOff();
   return (
     <Page
       title={t('goals.title')}
@@ -32,6 +42,7 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
             items={[
               { label: t('goals.areas.title'), to: GOALS_AREAS_PATH },
               { label: t('goals.review.all'), to: GOALS_REVIEWS_PATH },
+              { label: t('goals.turnOff.menu'), onSelect: turnOff.ask },
             ]}
           />
         ) : undefined
@@ -48,12 +59,54 @@ export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
       ) : (
         <TurnOnOffer />
       )}
+      <ActionSheet
+        open={turnOff.asking}
+        onOpenChange={turnOff.setAsking}
+        title={t('goals.turnOff.question')}
+        message={t('goals.turnOff.message')}
+        actions={[{ label: t('goals.turnOff.action'), destructive: true, onSelect: turnOff.run }]}
+      />
+      <Toast message={turnOff.failure} onClose={turnOff.dismiss} />
     </Page>
   );
 }
 
-/** The `name` of the save, for its failure. */
+/** The `name`s of the saves turning Goals on and off, for their failures. */
 const TURN_ON = 'goalsTurnOn';
+const TURN_OFF = 'goalsTurnOff';
+
+/**
+ * «Выключить цели»: `ask` opens the sheet, whose «Выключить» `run`s the switch off (online only);
+ * the hub then shows its offer by itself. A failure shows as a `Toast` («Нужен интернет, чтобы
+ * выключить цели» without the server) until `dismiss`ed or tried again.
+ */
+function useTurnOff() {
+  const { t } = useTranslation();
+  const { turn } = useGoalsSwitch();
+  const [asking, setAsking] = useState(false);
+  const [shown, setShown] = useState(false);
+  const turnOff = useCallback(() => turn(false), [turn]);
+  const { run, failure } = useAutoSaveAction({
+    name: TURN_OFF,
+    save: turnOff,
+    offlineMessage: t('goals.turnOff.needsInternet'),
+  });
+  return {
+    asking,
+    setAsking,
+    ask: useCallback(() => {
+      setAsking(true);
+    }, []),
+    run: useCallback(() => {
+      setShown(true);
+      run();
+    }, [run]),
+    failure: shown ? failure?.message : undefined,
+    dismiss: useCallback(() => {
+      setShown(false);
+    }, []),
+  };
+}
 
 /** «Оценивайте сферы жизни…» and «Включить»: turns the switch on (online only), then the hub shows. */
 function TurnOnOffer() {

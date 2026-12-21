@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FakeEventSource, liveUpdates } from '@/test/eventSource';
@@ -14,6 +15,7 @@ import { goalsProfileRow, goalsSwitchServer } from '@/test/goals';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { moduleTile } from '@/test/home';
+import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -184,7 +186,9 @@ describe('The hub /goals', () => {
     await hubShown();
     expect(app.location()).toBe('/goals');
     await app.router.navigate('/settings');
-    expect(await goalsSwitch()).toBeChecked();
+    await waitFor(async () => {
+      expect(await goalsSwitch()).toBeChecked();
+    });
   });
 
   it('offers to turn Goals on when the switch was never turned on, once the first sync has come', async () => {
@@ -241,6 +245,110 @@ describe('The hub /goals', () => {
 
     expect(await screen.findByText(OFFER)).toBeInTheDocument();
     expect(app.location()).toBe('/goals');
+  });
+});
+
+describe("Turning Goals off from the hub's «⋯» (spec #222, ticket #224)", () => {
+  const TURN_OFF = 'Выключить цели';
+  const QUESTION = 'Выключить цели и сферы?';
+  const MESSAGE = 'Цели, привычки и итоги скроются, но не удалятся. Включить снова можно здесь же.';
+
+  it('has «Сферы», «Все итоги» and «Выключить цели», in that order', async () => {
+    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
+    const user = userEvent.setup();
+    renderApp('/goals');
+    await hubShown();
+
+    await openMoreMenu(user);
+
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Сферы',
+      'Все итоги',
+      TURN_OFF,
+    ]);
+  });
+
+  it('asks first, then turns Goals off and stays on the hub, which offers to turn them on', async () => {
+    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
+    const { received } = goalsSwitchServer();
+    const user = userEvent.setup();
+    const app = renderApp('/goals');
+    await hubShown();
+
+    await pickFromMoreMenu(user, TURN_OFF);
+    const sheet = await screen.findByRole('dialog', { name: QUESTION });
+    expect(sheet).toHaveTextContent(MESSAGE);
+    await user.click(within(sheet).getByRole('button', { name: 'Выключить' }));
+
+    expect(await screen.findByText(OFFER)).toBeInTheDocument();
+    expect(received).toEqual([{ enabled: false }]);
+    expect(app.location()).toBe('/goals');
+
+    await user.click(screen.getByRole('button', { name: 'Включить' }));
+    await hubShown();
+  });
+
+  it('changes nothing on «Отменить»', async () => {
+    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
+    const { received } = goalsSwitchServer();
+    const user = userEvent.setup();
+    renderApp('/goals');
+    await hubShown();
+
+    await pickFromMoreMenu(user, TURN_OFF);
+    await user.click(
+      within(await screen.findByRole('dialog', { name: QUESTION })).getByRole('button', {
+        name: 'Отменить',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(received).toEqual([]);
+    await hubShown();
+  });
+
+  it('with the server unreachable, keeps Goals on and says turning them off needs the internet', async () => {
+    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
+    server.use(http.put('/api/goals/switch', () => HttpResponse.error()));
+    const user = userEvent.setup();
+    renderApp('/goals');
+    await hubShown();
+
+    await pickFromMoreMenu(user, TURN_OFF);
+    await user.click(
+      within(await screen.findByRole('dialog', { name: QUESTION })).getByRole('button', {
+        name: 'Выключить',
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Нужен интернет, чтобы выключить цели',
+    );
+    await hubShown();
+  });
+
+  it('with no connection, keeps Goals on and says turning them off needs the internet', async () => {
+    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
+    const { received } = goalsSwitchServer();
+    const user = userEvent.setup();
+    renderApp('/goals');
+    await hubShown();
+
+    network.goOffline();
+    await pickFromMoreMenu(user, TURN_OFF);
+    await user.click(
+      within(await screen.findByRole('dialog', { name: QUESTION })).getByRole('button', {
+        name: 'Выключить',
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Нужен интернет, чтобы выключить цели',
+    );
+    expect(received).toEqual([]);
+    await hubShown();
   });
 });
 

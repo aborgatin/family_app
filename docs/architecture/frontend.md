@@ -219,7 +219,7 @@ frame around every screen.
 | `/children/:id/medical/illnesses/:illnessId` | `IllnessPage` | logged in       |
 | `/medical/documents`, `/children/:id/medical/documents` | `DocumentsPage` | logged in |
 | `/medical/documents/:documentId`, `/children/:id/medical/documents/:documentId` | `DocumentPage` (the file full screen) | logged in |
-| `/goals`                 | `GoalsHubPage` (goes to Home while the Goals switch is off) | logged in |
+| `/goals`                 | `GoalsHubPage` (offers to turn Goals on while the switch is off) | logged in |
 | `/goals/areas`           | `LifeAreasPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/habits`          | `HabitsPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/reviews`         | `ReviewsArchivePage` «Итоги» (to Home while the switch is off) | logged in |
@@ -1318,10 +1318,16 @@ the cards the Member may see (their own and the Children's); the client still fi
   row «Цели и сферы» with its «Оцените ноябрь» or nearest-checkpoint subtitle, #159 and #163, went
   with the module rows).
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
-  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`) and «Все итоги»
-  (`GOALS_REVIEWS_PATH`, #162); its body is the wheel card `WheelSection`, then «Привычки сегодня»
-  (`HabitsToday`, #160), then «Цели <год>» (`GoalsOfYear`). While the switch is off (also when it
-  goes off on another device while the hub is open) it offers to turn Goals on instead, with no
+  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`), «Все итоги»
+  (`GOALS_REVIEWS_PATH`, #162) and the action «Выключить цели» (#224): the `ActionSheet`
+  «Выключить цели и сферы?» / «Цели, привычки и итоги скроются, но не удалятся. Включить снова
+  можно здесь же.» with the red «Выключить», which turns the switch off (`useAutoSaveAction` over
+  `turn(false)`, online only); the hub stays on `/goals` and the pulled row makes it show the offer
+  below. Without the server Goals stay on and the hub's `Toast` says «Нужен интернет, чтобы
+  выключить цели» (`goals.turnOff.needsInternet`) until closed or tried again. Its body is the
+  wheel card `WheelSection`, then «Привычки сегодня» (`HabitsToday`, #160), then «Цели <год>»
+  (`GoalsOfYear`). While the switch is off (also when it goes off on another device while the hub
+  is open) it offers to turn Goals on instead, with no
   «⋯» (`TurnOnOffer`): an `EmptyState` with the `target` icon, «Оценивайте сферы жизни раз в месяц,
   ставьте цели на год и отмечайте привычки. Это видно только вам.» (`goals.offer.text`) and the
   `primary` «Включить», which turns the switch on as Settings does (`useAutoSaveAction` over

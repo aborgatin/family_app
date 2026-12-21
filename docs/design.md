@@ -770,17 +770,18 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 
 «⋯» in a `Page`'s nav bar (`actions`): an icon button (`more`, named by its translated `label`,
 «Ещё», `ui.more`) that looks like an icon `Button` and opens a menu of the screen's less used
-places, each `{label, to}` (with the `LinkStateScope`'s history state), opening that screen, or
-its actions, each `{label, onSelect}` (a copy says it worked in a section footer, `useCopy()`). The
-menu opens under the button, aligned to its right edge, in `cell` with a hairline border, rows in
-`body`, the highlighted one `accent` with white text. With no entries the button is there but
-disabled. The Goals hub has «Сферы» and «Все итоги»; an Idea has «Скопировать ссылку» (#193); the
-List screen has «Закрепить на главной» (or «Открепить от главной») and «Настройки», and a Goal page
-with a Goal list the first of them (#214). Tap, click, Enter or Space opens it; arrows move, Enter
-opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine pointer:
-compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries leaves it
-out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry that may be
-missing goes in as `...(item === undefined ? [] : [item])` (the List screen's pin entry).
+places, each `{label, to}` (with the `LinkStateScope`'s history state), opening that screen, or its
+actions, each `{label, onSelect}` (a copy says it worked in a section footer, `useCopy()`). The menu
+opens under the button, aligned to its right edge, in `cell` with a hairline border, rows in `body`,
+the highlighted one `accent` with white text. With no entries the button is there but disabled. The
+Goals hub has «Сферы», «Все итоги» and the action «Выключить цели» (#224); an Idea has «Скопировать
+ссылку» (#193); the List screen has «Закрепить на главной» (or «Открепить от главной») and
+«Настройки», and a Goal page with a Goal list the first of them (#214). Tap, click, Enter or Space
+opens it; arrows move, Enter opens, Esc closes and the focus goes back to the button. Touch: 44px
+button and rows; fine pointer: compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯»
+may have no entries leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal
+page); an entry that may be missing goes in as `...(item === undefined ? [] : [item])` (the List
+screen's pin entry).
 
 ### RowContextMenu
 
@@ -900,7 +901,8 @@ Same on every device.
 
 ### ActionSheet
 
-Asks before something that can't be undone: `title` (the question), optional `message`,
+Asks before something that can't be undone, or that hides a whole part of the app at once
+(«Выключить цели и сферы?» on the Goals hub, #224): `title` (the question), optional `message`,
 `actions` (usually one `destructive`; a milder way out may follow it, as «Остановить» when
 deleting an active Habit, #161), and «Отменить» added last. Narrow windows (< 640px): an
 iOS action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a centred
@@ -1009,11 +1011,12 @@ above the bottom of the window in the 640px column (16px margins on a phone, abo
 indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
 the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
 Announced as an `alert`; it disables nothing. On the tab screens it floats above the `TabBar`
-instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Two uses:
+instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Three uses:
 «Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
 (`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
-and, `info`, what an upcoming `Tile` will be, placed by its `TileGrid`. A screen places none of
-its own.
+`info`, what an upcoming `Tile` will be, placed by its `TileGrid`; and the Goals hub's failure to
+turn Goals off («Нужен интернет, чтобы выключить цели», #224), placed by the hub, since the
+`ActionSheet` that asked has closed and the hub has no footer. No other screen places one.
 
 ### Spinner
 

@@ -115,6 +115,14 @@ const goalsHub = [
       'role=region[name="Колесо сфер"] >> role=button[name="Итоги месяца"]',
   },
 ];
+/** Steps on the hub: «⋯» → «Выключить цели», up to its sheet (#224). */
+const turnOffSheet = [
+  LIST_MENU,
+  { click: 'role=menuitem[name="Выключить цели"]' },
+  { waitFor: 'role=dialog[name="Выключить цели и сферы?"]' },
+];
+/** Steps on the hub: the sheet's «Выключить» (#224). */
+const turnOff = [...turnOffSheet, { click: 'role=dialog >> role=button[name="Выключить"]' }];
 /**
  * Opens the Monthly review of the month `back` months before the current one by its address
  * (quicker than through the archive «Итоги»).
@@ -680,6 +688,54 @@ export default {
       path: "/settings",
       isolate: true,
       steps: [...goalsHub, { waitFor: "text=Оценок пока нет" }],
+    },
+    // The hub's «⋯» with «Выключить цели» (#224), then its sheet, then the hub after turning off.
+    {
+      name: "goals-hub-menu",
+      group: "Goals: hub",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Выключить цели"]' },
+      ],
+    },
+    {
+      name: "goals-turn-off-sheet",
+      group: "Goals: hub",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        ...turnOffSheet,
+      ],
+    },
+    {
+      name: "goals-turned-off",
+      group: "Goals: hub",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        ...turnOff,
+        { waitFor: 'role=button[name="Включить"]' },
+      ],
+    },
+    // Turning off without the server: Goals stay on, the hub's Toast says why (#224).
+    {
+      name: "goals-turn-off-offline",
+      group: "Goals: hub",
+      path: "/settings",
+      isolate: true,
+      steps: [
+        ...goalsHub,
+        async (page) => {
+          await page.evaluate(failFetch("/api/goals/switch"));
+        },
+        ...turnOff,
+        { waitFor: "text=Нужен интернет, чтобы выключить цели" },
+      ],
     },
     // One month rated, one Life area left out: a gap in the solid polygon, the month named.
     {
