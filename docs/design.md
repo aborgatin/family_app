@@ -249,13 +249,13 @@ navigating.
 
 `<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `add` (+,
 «Предложить идею» in the Ideas' nav bar), `back`, `cart`, `listChecks` and `gift` (List icons, on an
-`IconSquare`), `check` (the chosen colour), `chevron`, `clear` (a
-circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus`
-(edit mode's ⊖), `more` (⋯, a `NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with
-lines: a PDF in `FileViewer`), `offline` (crossed globe), `paperclip` (an Illness event's Document,
-📎 in the spec), `reorder` (≡, a drag handle), `settings`, `spinner`; a new icon is added to the map in `Icon.tsx`.
-Decorative (`aria-hidden`) unless given a `label`. Takes the current text colour, or
-`secondary-label` with `secondary`; default size 22px.
+`IconSquare`), `check` (the chosen colour), `chevron`, `clear` (a circled ×), `description`
+(left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a
+`NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`),
+`offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
+drag handle), `settings`, `spinner`; a new icon is added to the map in `Icon.tsx`. Decorative
+(`aria-hidden`) unless given a `label`. Takes the current text colour, or `secondary-label` with
+`secondary`; default size 22px.
 
 ### EmptyState
 
@@ -527,9 +527,9 @@ subtitle with the label.
 ### ListRow
 
 A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (second, smaller line),
-`leading` (an `Initials`, a `ChildAvatar`, an `IconSquare`, a colour dot; centred in an `Initials`-wide slot, and the
-hairline above the row then starts at the text, as on iOS), `value` (right-aligned, secondary
-colour), `busy` (spinner). What it does decides what it is:
+`leading` (an `Initials`, a `ChildAvatar`, an `IconSquare`, a colour dot; centred in an
+`Initials`-wide slot, and the hairline above the row then starts at the text, as on iOS), `value`
+(right-aligned, secondary colour), `busy` (spinner). What it does decides what it is:
 
 - `to`: opens another screen, chevron on the right (a link);
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`

@@ -497,34 +497,35 @@ The synced hooks:
   tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with the back link to
   Home (`ListMissing`). **List icons** (#211): `listIcon(list)` (`lists/listIcon.ts`) gives the
   picture and colour a List row shows; for now always its List kind's (Покупки `cart` on `green`,
-  Дела `listChecks` on `blue`, Желания `gift` on `pink`). Kind texts (segment, Home's «Добавить …» row and «Новый …» sheet title, the
-  Child page's subtitle, empty state, Items header, «Новый товар», «Товар «…»», the Done label and
-  the Done toggle's name) are in `KIND_TEXTS`. **Home** has a `GroupedSection` per kind in
-  `LIST_KINDS` order, headed by the kind's segment text («Покупки», «Дела», «Желания»): that kind's
-  Lists, Shared first, then Private, each by name; each row has the List's icon as `leading` (an
-  `IconSquare` of `listIcon(list)`, #211), «Личный» as subtitle on a Private list (none on a Shared
-  one), and its value is the List's count of open Items (`useOpenItemCounts()`, 0 included). Each
-  section ends with «Добавить список покупок» / «Добавить список дел» / «Добавить список желаний»,
-  which opens `NewListSheet` with that `kind`: titled «Новый список покупок» / «Новый список дел» /
-  «Новый список желаний», with no «Вид». A kind with no Lists still shows its section, with only
-  that row; Home has no «Списков пока нет». **Child lists** (#90): a List row may carry `childId`
-  (`null` or absent for an ordinary List). `ListsSection` takes an optional `childId`: without it,
-  it is Home's kind sections and leaves out every List with a Child; with it, it is «Списки» on that
-  Child's page (the routes pass it to `ChildPage` as `lists`): only that Child's lists by name, each
-  row with the List's icon, the kind as subtitle and its open Items count (always Shared),
-  «Списков пока нет» with none, and «Добавить список» opening `NewListSheet` with `childId`: «Вид»
-  is Дела / Желания only (`CHILD_LIST_KINDS`), there is no Visibility, and the create carries
-  `visibility: 'SHARED'` and `childId` (offline too). A Child list opens the same `ListPage` and
-  `ListSettingsPage`. Goal lists (#158, a List with `goalId`) are left out of Home and the Child
-  page: they show only on their Goal page (`GoalListSection`, see Goals), and `ListPage` for one
-  goes to the Goal page (`Navigate replace`). `ListPage`, `ItemPage` and `DoneEarlierPage` take
-  `useGoalHome` from the app (`goals.useGoalHome`: the Goal page, titled with the Goal's name; lists
-  never imports goals), the back link of a Goal list's screens. `useListHome(list, homePath)` says
-  where a List lives: the Child page, titled with the Child's name (`useChild(id)` and `childPath`
-  from `features/children`), for a Child list, Home otherwise. It is the List screen's back link,
-  and where the settings go after «Удалить список»; the settings' own back link stays the List.
-  Settings show no Visibility for a Child list (always Shared; the server enforces it). A missing
-  List still goes back to Home (the row that knew its Child is gone).
+  Дела `listChecks` on `blue`, Желания `gift` on `pink`). Kind texts (segment, Home's «Добавить …»
+  row and «Новый …» sheet title, the Child page's subtitle, empty state, Items header, «Новый
+  товар», «Товар «…»», the Done label and the Done toggle's name) are in `KIND_TEXTS`. **Home** has
+  a `GroupedSection` per kind in `LIST_KINDS` order, headed by the kind's segment text («Покупки»,
+  «Дела», «Желания»): that kind's Lists, Shared first, then Private, each by name; each row has the
+  List's icon as `leading` (an `IconSquare` of `listIcon(list)`, #211), «Личный» as subtitle on a
+  Private list (none on a Shared one), and its value is the List's count of open Items
+  (`useOpenItemCounts()`, 0 included). Each section ends with «Добавить список покупок» / «Добавить
+  список дел» / «Добавить список желаний», which opens `NewListSheet` with that `kind`: titled
+  «Новый список покупок» / «Новый список дел» / «Новый список желаний», with no «Вид». A kind with
+  no Lists still shows its section, with only that row; Home has no «Списков пока нет». **Child
+  lists** (#90): a List row may carry `childId` (`null` or absent for an ordinary List).
+  `ListsSection` takes an optional `childId`: without it, it is Home's kind sections and leaves out
+  every List with a Child; with it, it is «Списки» on that Child's page (the routes pass it to
+  `ChildPage` as `lists`): only that Child's lists by name, each row with the List's icon, the kind
+  as subtitle and its open Items count (always Shared), «Списков пока нет» with none, and «Добавить
+  список» opening `NewListSheet` with `childId`: «Вид» is Дела / Желания only (`CHILD_LIST_KINDS`),
+  there is no Visibility, and the create carries `visibility: 'SHARED'` and `childId` (offline too).
+  A Child list opens the same `ListPage` and `ListSettingsPage`. Goal lists (#158, a List with
+  `goalId`) are left out of Home and the Child page: they show only on their Goal page
+  (`GoalListSection`, see Goals), and `ListPage` for one goes to the Goal page (`Navigate replace`).
+  `ListPage`, `ItemPage` and `DoneEarlierPage` take `useGoalHome` from the app (`goals.useGoalHome`:
+  the Goal page, titled with the Goal's name; lists never imports goals), the back link of a Goal
+  list's screens. `useListHome(list, homePath)` says where a List lives: the Child page, titled with
+  the Child's name (`useChild(id)` and `childPath` from `features/children`), for a Child list, Home
+  otherwise. It is the List screen's back link, and where the settings go after «Удалить список»;
+  the settings' own back link stays the List. Settings show no Visibility for a Child list (always
+  Shared; the server enforces it). A missing List still goes back to Home (the row that knew its
+  Child is gone).
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
   undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the
