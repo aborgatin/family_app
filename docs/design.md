@@ -25,8 +25,8 @@ step with the headings).
   SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows,
   DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge,
   StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar, PictureChoice, ConfirmRow,
-  ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections,
-  Toast, Spinner
+  ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge, RadarWheel, GoalProgressBar,
+  HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -276,9 +276,9 @@ drag handle), `settings`, `spinner`; a new icon is added to the map in `Icon.tsx
 ### EmptyState
 
 A centred quiet message where a screen or list has nothing yet: optional large `icon`, the text,
-an optional `action` under it (e.g. «Повторить»), and an optional `error`, the action's failure, in
-`destructive` `footnote` under it, announced (an `alert`). `compact` drops its vertical padding inside a
-`CenteredPage`. Same on every device.
+an optional `action` under it (e.g. «Повторить»), and an optional `error`, the action's failure,
+in `destructive` `footnote` under it, announced (an `alert`). `compact` drops its vertical padding
+inside a `CenteredPage`. Same on every device.
 
 ### StatusScreen
 

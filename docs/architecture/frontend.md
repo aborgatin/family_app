@@ -27,16 +27,17 @@ step with the headings).
   specified
 - [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and
   this device's push subscription, «Цели и сферы», «Идеи», theme, Child fields, Medicines
-- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards and «Разделы» on Home, the Child
-  page, Child lists and fields
-- [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness
-  screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache),
-  «Лекарства» in Settings
-- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home tile, the hub `/goals` (its offer to turn Goals on while off) and
-  its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
-- [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the sheet «Новая идея»,
-  an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and declining, Settings
-  «Идеи» and the Developer switch
+- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards and «Разделы» on
+  Home, the Child page, Child lists and fields
+- [Medical cards](#medical-cards): «Медкарта» on Home (a tile) and the Child page, the card, the
+  Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file
+  cache), «Лекарства» in Settings
+- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home tile, the hub `/goals`
+  (its offer to turn Goals on while off) and its wheel, «Сферы», the Monthly review (ratings,
+  summary, answers) and its archive
+- [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
+  sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
+  declining, Settings «Идеи» and the Developer switch
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
