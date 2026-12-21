@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { localDay, longDay } from '@/shared/dates';
 import {
+  openedFrom,
   autoSaveMessages,
   ConfirmRow,
   EmptyState,
@@ -19,13 +20,7 @@ import { useCardRoute } from './cardRoute';
 import { eventsInOrder, firstDay, formatTemperature, takesEvent } from './illnessRules';
 import { EditEventSheet } from './EditEventSheet';
 import { CardMissing } from './MedicalCardPage';
-import {
-  cardPath,
-  documentOpenedFrom,
-  documentPath,
-  documentsPath,
-  illnessBack,
-} from './medicalPaths';
+import { cardPath, documentPath, documentsPath, illnessBack } from './medicalPaths';
 import { AddEventSection } from './AddEventSection';
 import type { Illness, IllnessEvent, MedicalDocument, Person } from './medicalTypes';
 import { useEventDocuments } from './useDocuments';
@@ -148,7 +143,7 @@ function IllnessScreen({ person }: { person: Person }) {
           documents={eventDocuments}
           openDocument={(id) => ({
             to: documentPath(person, id, illness.id),
-            state: documentOpenedFrom(illnessBack(person, illness)),
+            state: openedFrom(illnessBack(person, illness)),
           })}
           onClose={() => {
             setOpenedId(undefined);
@@ -256,7 +251,7 @@ function EventRow({
           to: documentPath(document.id),
           label: t('medical.openDocument', { title: document.title }),
           icon: 'paperclip',
-          state: documentOpenedFrom(back),
+          state: openedFrom(back),
         },
       })}
     />

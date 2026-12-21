@@ -10,7 +10,7 @@ import {
   useFooterLines,
   type NavMenuItem,
 } from '@/shared/ui';
-import { childSettingsPath } from './ChildSettingsPage';
+import { childSettingsPath } from './childPaths';
 import { useAge } from './age';
 import { NewChildSheet } from './NewChildSheet';
 import { newChildId, useChildren } from './useChildren';

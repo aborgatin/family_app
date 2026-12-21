@@ -29,6 +29,13 @@ const addMenu = (item) => [
 ];
 /** The first active Invite's row in «Взрослые», «Ссылка · до …». */
 const INVITE_ROW = `${section("Взрослые")} >> role=button[name=/^Ссылка · до/] >> nth=0`;
+/** The row «Поля профиля ›» on /settings/family (#227). */
+const FIELDS_ROW = `${section("Поля профиля")} >> role=link[name="Поля профиля"]`;
+/** Steps from /settings/family to «Поля профиля». */
+const toFields = [
+  { click: FIELDS_ROW },
+  { waitFor: 'role=heading[level=1][name="Поля профиля"]' },
+];
 /** An Assistant action the log and Settings «Ассистенты» screenshots share (#174). */
 const ACTION_ADDED = {
   assistant: "CLAUDE",
@@ -2603,9 +2610,13 @@ export default {
         { wait: 400 },
       ],
     },
-    // «Взрослые и дети» (#222, #226): «Дети», «Поля профиля», «Взрослые» with the seed's active
-    // Invite as a row «Ссылка · до …»; «+» «Добавить» in the nav bar.
-    { name: "settings-family", path: "/settings/family", steps: [{ waitFor: INVITE_ROW }] },
+    // «Взрослые и дети» (#222, #226, #227): «Дети», the row «Поля профиля ›» with its footer,
+    // «Взрослые» with the seed's active Invite as a row «Ссылка · до …»; «+» «Добавить» in the nav bar.
+    {
+      name: "settings-family",
+      path: "/settings/family",
+      steps: [{ waitFor: INVITE_ROW }, { waitFor: FIELDS_ROW }],
+    },
     {
       // The «+» menu open: «Добавить ребёнка», «Пригласить взрослого».
       name: "settings-family-menu",
@@ -2649,11 +2660,33 @@ export default {
       fullPage: false,
       steps: [editIn("Дети"), toSection("Дети", 120)],
     },
+    // «Поля профиля» (#227), its own screen under «Взрослые и дети»: an untitled group, «Изменить»
+    // in the nav bar while there are Child fields, «Добавить поле».
+    {
+      name: "settings-fields",
+      path: "/settings/family",
+      steps: [
+        ...toFields,
+        { waitFor: `${section("Поля профиля")} >> role=button[name="Добавить поле"]` },
+        // The value type of «Последний визит к врачу»: the seed's fields are in.
+        { waitFor: `${section("Поля профиля")} >> text=Дата` },
+      ],
+    },
     {
       name: "settings-fields-edit",
       path: "/settings/family",
-      fullPage: false,
-      steps: [editIn("Поля профиля"), toSection("Поля профиля", 120)],
+      steps: [
+        ...toFields,
+        { click: 'role=banner >> role=button[name="Изменить"]' },
+        { waitFor: 'role=banner >> role=button[name="Готово"]' },
+      ],
+    },
+    {
+      // No Child fields: «Полей пока нет», no «Изменить» in the nav bar.
+      name: "settings-fields-empty",
+      path: "/settings/family",
+      initScript: noChildFields,
+      steps: [...toFields, { waitFor: "text=Полей пока нет" }],
     },
     // «Лекарства» (#222): an untitled group, «Изменить» in the nav bar while there are Medicines.
     {
@@ -3550,11 +3583,24 @@ export default {
 
     // Child screen and sheets
     {
+      // From «Взрослые и дети»: back «Взрослые и дети».
       name: "child",
       path: "/settings/family",
       steps: [
         { click: "role=link[name=/Маша/]" },
         { waitFor: 'role=radiogroup[name="Аватар"]' },
+        { waitFor: 'role=banner >> role=link[name="Взрослые и дети"]' },
+      ],
+    },
+    {
+      // «Изменить» on the Child page opens the same screen, which goes back there (#227).
+      name: "child-from-child-page",
+      path: "/",
+      steps: [
+        { click: childCard("Маша") },
+        { click: 'role=banner >> role=link[name="Изменить"]' },
+        { waitFor: 'role=radiogroup[name="Аватар"]' },
+        { waitFor: 'role=banner >> role=link[name="Маша"]' },
       ],
     },
     {
@@ -3888,6 +3934,7 @@ export default {
       path: "/settings/family",
       fullPage: false,
       steps: [
+        ...toFields,
         { click: 'role=button[name="Добавить поле"]' },
         {
           fill: 'role=dialog >> role=textbox[name="Название"]',

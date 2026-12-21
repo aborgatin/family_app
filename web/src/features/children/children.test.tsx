@@ -308,6 +308,61 @@ describe('The Child screen', () => {
     expect(await within(await childrenList()).findByText('Маша')).toBeInTheDocument();
   });
 
+  it('goes back to the Child page when opened from its «Изменить», titled with the name', async () => {
+    syncServer.seed('child', [masha]);
+    const user = userEvent.setup();
+
+    const { location } = renderApp(`/children/${masha.id}`);
+    await user.click(
+      await within(await screen.findByRole('banner')).findByRole('link', { name: 'Изменить' }),
+    );
+    await screen.findByLabelText('День рождения');
+    expect(location()).toBe(`/settings/children/${masha.id}`);
+
+    expect(backLink()).toHaveAccessibleName('Маша');
+    await user.click(backLink());
+    expect(location()).toBe(`/children/${masha.id}`);
+  });
+
+  it('goes back to «Взрослые и дети» when opened by its address', async () => {
+    syncServer.seed('child', [masha]);
+
+    renderApp(`/settings/children/${masha.id}`);
+    await screen.findByLabelText('День рождения');
+
+    expect(backLink()).toHaveAccessibleName('Взрослые и дети');
+    expect(backLink()).toHaveAttribute('href', '/settings/family');
+  });
+
+  it('replaces itself with «Взрослые и дети» when the Child opened from its page is deleted', async () => {
+    syncServer.seed('child', [masha, petya]);
+    const user = userEvent.setup();
+
+    const { location, router } = renderApp(`/children/${masha.id}`);
+    await user.click(
+      await within(await screen.findByRole('banner')).findByRole('link', { name: 'Изменить' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Удалить ребёнка' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Удалить „Маша“?' })).getByRole('button', {
+        name: 'Удалить',
+      }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Взрослые и дети' }),
+    ).toBeInTheDocument();
+    expect(location()).toBe('/settings/family');
+    expect(backLink()).toHaveAccessibleName('Настройки');
+
+    // The deleted Child's settings are gone from the history: back returns to the Child page's
+    // entry, not to them.
+    await router.navigate(-1);
+    await waitFor(() => {
+      expect(location()).toBe(`/children/${masha.id}`);
+    });
+  });
+
   it('saves the name on blur, sending only the name', async () => {
     syncServer.seed('child', [masha]);
     const user = userEvent.setup();

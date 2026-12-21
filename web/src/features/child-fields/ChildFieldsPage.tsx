@@ -2,9 +2,11 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   EditableRow,
+  EditButton,
   GroupedSection,
   ListRow,
   LoadingRow,
+  Page,
   SortableList,
   useAutoSaveText,
   useEditableList,
@@ -20,13 +22,25 @@ import { newChildFieldId, useChildFields } from './useChildFields';
 import { VALUE_TYPE_KEYS } from './valueTypes';
 
 /**
- * «Поля профиля» in Settings: a row per Child field with its name (renamed in place, auto-saved)
+ * Settings «Поля профиля» (spec #222, ticket #227), under «Взрослые и дети» `/settings/family`,
+ * whose feature (`settings`) imports this one: so the prefix is written out here.
+ */
+export const CHILD_FIELDS_SETTINGS_PATH = '/settings/family/fields';
+
+interface ChildFieldsPageProps {
+  /** Path of Settings «Взрослые и дети», where the screen goes back to. */
+  familyPath: string;
+}
+
+/**
+ * Settings «Поля профиля» (`CHILD_FIELDS_SETTINGS_PATH`, back to «Взрослые и дети»): a row per
+ * Child field with its name (renamed in place, auto-saved)
  * and its value type on the right, which can't change after creation (ADR-0007). Edit mode
- * deletes (⊖) and reorders (drag handle); a swipe or right-click deletes too, always after the
+ * («Изменить» in the nav bar) deletes (⊖) and reorders (drag handle); a swipe or right-click deletes too, always after the
  * action sheet. «Добавить поле» opens the «Новое поле» sheet. All data access goes through
  * `useChildFields()` (the local store + Outbox).
  */
-export function ChildFieldsSettings() {
+export function ChildFieldsPage({ familyPath }: ChildFieldsPageProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { load, add, rename, move, remove } = useChildFields();
@@ -39,7 +53,11 @@ export function ChildFieldsSettings() {
   const fields = load.status === 'ready' ? load.value : [];
 
   return (
-    <>
+    <Page
+      title={t('settings.childFields')}
+      back={{ to: familyPath, title: t('settings.family.title') }}
+      {...(fields.length > 0 && { actions: <EditButton {...list.edit} /> })}
+    >
       {addingId !== undefined && (
         <NewChildFieldSheet
           key={addingId}
@@ -51,8 +69,8 @@ export function ChildFieldsSettings() {
         />
       )}
       <GroupedSection
-        header={t('settings.childFields')}
-        {...(fields.length > 0 && { edit: list.edit })}
+        label={t('settings.childFields')}
+        {...(fields.length > 0 && { edit: { ...list.edit, inNavBar: true } })}
         messages={[
           ...failures.messages,
           lines.failure(list.error),
@@ -94,7 +112,7 @@ export function ChildFieldsSettings() {
           </SortableList>
         )}
       </GroupedSection>
-    </>
+    </Page>
   );
 }
 

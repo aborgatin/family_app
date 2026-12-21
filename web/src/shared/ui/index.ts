@@ -24,7 +24,7 @@ export { ListRow } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
 export { IconChoice, type IconPick } from './IconChoice';
-export { LinkStateScope, useScopedNavigate } from './linkState';
+export { LinkStateScope, openedFrom, openedFromBack, useScopedNavigate } from './linkState';
 export {
   IconSquare,
   IconSquareButton,

@@ -120,7 +120,7 @@ web/src/
                         `updateProfile` from `features/members`; this device), usePushDevice,
                         AnnouncementListPage (`/whats-new`, ANNOUNCEMENT_LIST_PATH: the Announcement list),
                         AnnouncementListSection (its Settings row), announcementsApi
-    child-fields/       ChildFieldsSettings («Поля профиля»), NewChildFieldSheet, useChildFields(),
+    child-fields/       ChildFieldsPage («Поля профиля»), NewChildFieldSheet, useChildFields(),
                         ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId)
     medical/            MedicalCardRow («Медкарта» on the Child page), MedicalCardPage,
                         IllnessPage, AddEventSection, EventSheet, TemperatureSheet, DoseSheet, TemperatureRow,
@@ -220,6 +220,7 @@ frame around every screen.
 | `/settings/assistants`   | `AssistantsPage`    | logged in                      |
 | `/settings/assistants/actions` | `AssistantActionsPage` (the Assistant actions log) | logged in |
 | `/settings/family`       | `FamilyPage` («Взрослые и дети») | logged in         |
+| `/settings/family/fields` | `ChildFieldsPage` («Поля профиля») | logged in        |
 | `/settings/children/:id` | `ChildSettingsPage` | logged in                      |
 | `/settings/medicines`    | `MedicinesPage`     | logged in                      |
 | `/children/:id`          | `ChildPage`         | logged in                      |
@@ -933,33 +934,35 @@ with none) and «Тема» (`ThemeRow`, a `SelectRow`); «Общее для с�
 | «Уведомления» | `/settings/notifications` | `NotificationsPage` (`settings`): `NotificationsSection` (`notifications`), `NewIdeasSection` (`ideas`) | «Настройки» |
 | «Ассистенты» | `/settings/assistants` | `AssistantsPage` (`assistants`) | «Настройки» |
 | «Действия ассистентов» | `/settings/assistants/actions` | `AssistantActionsPage` (`assistants`) | «Ассистенты» |
-| «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, `ChildFieldsSettings`, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
-| a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | «Взрослые и дети» |
+| «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, the «Поля профиля» row, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
+| «Поля профиля» | `/settings/family/fields` | `ChildFieldsPage` (`child-fields`) | «Взрослые и дети» |
+| a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | the Child page from its «Изменить», else «Взрослые и дети» |
 | «Лекарства» | `/settings/medicines` | `MedicinesPage` (`medical`), «Изменить» in the nav bar | «Настройки» |
 
-`app/routes.tsx` passes the paths a feature can't import (`homePath`, `settingsPath`,
-`profilePath`, `familyPath`), since `settings` imports the features whose sections it shows.
-«Профиль»: «Имя» (an auto-saved `InputRow`) and «Пол» (an auto-saved `SegmentedControl`), each
-change `PATCH`ing only its own field and updating the session; then «Изменить пароль ›»; then the
-red «Выйти» row (`LogoutSection`, a `ConfirmRow`, its footer «Вы вошли как anna@example.com»;
-after logging out the guard shows `/login`). Logout sends the Outbox first; when that fails (other
-than `401`) a second `ActionSheet` warns «Нет соединения с сервером. Несохранённые изменения будут
-потеряны» with a red «Выйти» (log out, wipe) and «Отменить» (keep everything). A `401` there means
-the session already ended: the guard shows `/login` and the store stays for the same Member. When
-`POST /api/auth/logout` can't reach the server either, the device logs out on its own (wipe,
-`/login`) and tells the server later (pending logout, see the auth guard); any other failure of it
-keeps the device logged in and the footer says so. «Взрослые и дети»: «Дети» (below), «Поля
-профиля» (below) and «Взрослые» (a row per Member: initial, name, email, «(вы)» on the own one; not
-tappable; then the active Invites and «Новая ссылка», see Invites above). Its nav bar has «+»
+`app/routes.tsx` passes the paths a feature can't import (`homePath`, `settingsPath`, `profilePath`,
+`familyPath`), since `settings` imports the features whose sections it shows. «Профиль»: «Имя» (an
+auto-saved `InputRow`) and «Пол» (an auto-saved `SegmentedControl`), each change `PATCH`ing only its
+own field and updating the session; then «Изменить пароль ›»; then the red «Выйти» row
+(`LogoutSection`, a `ConfirmRow`, its footer «Вы вошли как anna@example.com»; after logging out the
+guard shows `/login`). Logout sends the Outbox first; when that fails (other than `401`) a second
+`ActionSheet` warns «Нет соединения с сервером. Несохранённые изменения будут потеряны» with a red
+«Выйти» (log out, wipe) and «Отменить» (keep everything). A `401` there means the session already
+ended: the guard shows `/login` and the store stays for the same Member. When `POST
+/api/auth/logout` can't reach the server either, the device logs out on its own (wipe, `/login`) and
+tells the server later (pending logout, see the auth guard); any other failure of it keeps the
+device logged in and the footer says so. «Взрослые и дети»: «Дети» (below), a group with the row
+«Поля профиля ›» and the footer «Что записываем о каждом ребёнке: вес, рост, размер обуви.» (its own
+screen, below, #227) and «Взрослые» (a row per Member: initial, name, email, «(вы)» on the own one;
+not tappable; then the active Invites and «Новая ссылка», see Invites above). Its nav bar has «+»
 (`NavMenu` with `icon="add"`, named «Добавить», #226): «Добавить ребёнка» (`useAddChild()`,
-`children`) and «Пригласить взрослого» (`useMembersSettings()`, `members`).
-«Лекарства» is `MedicinesPage` (see [Medical cards](#medical-cards)), its list untitled and its
-«Изменить» in the nav bar (`EditButton`, the section's `edit.inNavBar`). Auto-save and its failure
-footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see
-`design.md`). Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a
-failed delete or load, `form({...})` for a form's field errors and its failure; a copy's line from
-`useCopy()`. The edit-mode lists («Дети», «Поля профиля», «Лекарства») keep their
-edit mode, the row being deleted and the failure in `useEditableList()`.
+`children`) and «Пригласить взрослого» (`useMembersSettings()`, `members`). «Лекарства» is
+`MedicinesPage` (see [Medical cards](#medical-cards)), its list untitled and its «Изменить» in the
+nav bar (`EditButton`, the section's `edit.inNavBar`). Auto-save and its failure footer are the
+`shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see `design.md`).
+Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a failed delete or
+load, `form({...})` for a form's field errors and its failure; a copy's line from `useCopy()`. The
+edit-mode lists («Дети», «Поля профиля», «Лекарства») keep their edit mode, the row being deleted
+and the failure in `useEditableList()`.
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
 switch and this device, an untitled group (`label`, no `header`): its first row already says
@@ -1060,31 +1063,35 @@ opens `NewChildSheet`: a `Sheet` «Новый ребёнок» with the same row
 appears in the list in order. With no Children the footer says «Детей пока нет». A rejected new
 Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every rejected change).
 
-«Поля профиля» (`ChildFieldsSettings`) is an edit-mode list of `EditableRow`s inside a
-`SortableList`: each row's name is a text field (`input`, `useAutoSaveText`, named «Название поля
-«Вес»»; empty is refused without a request) that renames the field in place on blur or Enter,
-with the value type («Текст» / «Дата») on the right; it can't be changed (ADR-0007). Each row
-reports its save failure up to the section's footer (`useRowFailures`). Edit mode shows ⊖ and a
-drag handle: dragging (mouse, touch or keyboard) calls `move(field, to)`, which writes only that
-field's position. A swipe and right-click delete too; every delete asks («Удалить поле „Вес“?»).
-«Добавить поле» opens `NewChildFieldSheet`: a `Sheet` «Новое поле» with «Название» (`InputRow`)
-and «Тип» (`SegmentedControl` «Текст» / «Дата», «Текст» chosen), saved only with «Готово» (at
-once, also offline); the field goes to the end. Every change shows at once and goes out through
-the Outbox. With no fields the footer says «Полей пока нет»; a rejected change shows «Не удалось
-сохранить» app-wide (a rejected new field leaves the list).
+«Поля профиля» (`ChildFieldsPage`, `/settings/family/fields`, `CHILD_FIELDS_SETTINGS_PATH`, back to
+«Взрослые и дети», #227) is an untitled edit-mode list, its «Изменить» in the nav bar (`EditButton`,
+the section's `edit.inNavBar`), of `EditableRow`s inside a `SortableList`: each row's name is a text
+field (`input`, `useAutoSaveText`, named «Название поля «Вес»»; empty is refused without a request)
+that renames the field in place on blur or Enter, with the value type («Текст» / «Дата») on the
+right; it can't be changed (ADR-0007). Each row reports its save failure up to the section's footer
+(`useRowFailures`). Edit mode shows ⊖ and a drag handle: dragging (mouse, touch or keyboard) calls
+`move(field, to)`, which writes only that field's position. A swipe and right-click delete too;
+every delete asks («Удалить поле „Вес“?»). «Добавить поле» opens `NewChildFieldSheet`: a `Sheet`
+«Новое поле» with «Название» (`InputRow`) and «Тип» (`SegmentedControl` «Текст» / «Дата», «Текст»
+chosen), saved only with «Готово» (at once, also offline); the field goes to the end. Every change
+shows at once and goes out through the Outbox. With no fields the footer says «Полей пока нет»; a
+rejected change shows «Не удалось сохранить» app-wide (a rejected new field leaves the list).
 
 The Child screen `/settings/children/:id` (`ChildSettingsPage`, `CHILD_SETTINGS_PATH`;
 `app/routes.tsx` passes `SETTINGS_FAMILY_PATH` as `familyPath`) is a `Page` titled with the Child's
-name, back to «Взрослые и дети». It loads through `useChild(id)` like the list (so a deep link
-works) and shows `ChildRows`: Имя (`InputRow`, `useAutoSaveText`; empty is refused without a
-request), Цвет (`ColorChoice`, `useAutoSaveChoice`), Аватар (`PictureChoice`, `useAutoSaveChoice`:
-«Без аватара» — `NO_AVATAR`, saved as `null` — then the Avatar set, each drawn in the chosen
-colour), День рождения (`DateRow`, `useAutoSaveText` with `''` for none). Each change saves only
-that field through `useChildren().save` (local store + Outbox), so it shows at once offline too;
-after a rejection («Не удалось сохранить» app-wide) the rows show the server's value again. Then a
-red «Удалить ребёнка» `ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message
-«Списки, профиль и медкарта ребёнка тоже будут удалены.», then back to «Взрослые и дети» (replacing
-the history entry). An unknown id shows «Такого ребёнка нет: возможно, его удалили.».
+name. Back goes where it was opened from (#227): «Изменить» on the Child page links with the history
+state `openedFrom(…)` (`shared/ui`, as a Document from a paperclip), and back then reads the Child's
+name and returns to the Child page; from «Взрослые и дети», or by its address, back is «Взрослые и
+дети». It loads through `useChild(id)` like the list (so a deep link works) and shows `ChildRows`:
+Имя (`InputRow`, `useAutoSaveText`; empty is refused without a request), Цвет (`ColorChoice`,
+`useAutoSaveChoice`), Аватар (`PictureChoice`, `useAutoSaveChoice`: «Без аватара» — `NO_AVATAR`,
+saved as `null` — then the Avatar set, each drawn in the chosen colour), День рождения (`DateRow`,
+`useAutoSaveText` with `''` for none). Each change saves only that field through
+`useChildren().save` (local store + Outbox), so it shows at once offline too; after a rejection («Не
+удалось сохранить» app-wide) the rows show the server's value again. Then a red «Удалить ребёнка»
+`ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message «Списки, профиль и медкарта
+ребёнка тоже будут удалены.», then back to «Взрослые и дети» (replacing the history entry). An
+unknown id shows «Такого ребёнка нет: возможно, его удалили.».
 
 ## Home «Дети» and the Child page
 
@@ -1120,18 +1127,18 @@ browser's date picker, with its clear button) for `DATE`, each auto-saved with `
 (text on blur or Enter, a date on blur, Enter or clear). Clearing a value saves an empty entry;
 leaving a row as it was saves nothing. A text over 1000 characters is refused with «Слишком длинно»
 in the footer about its row (`useRowFailures`). The rows appear once both the fields and the values
-are read; with no Child fields the footer says «Полей профиля нет. Добавьте их в Настройках.».
-Values and Child fields changed on the other Member's device show live. Under the section, «Списки»
-has the Child lists (#90): the `lists` component the routes pass in (`ListsSection` from
-`features/lists`, given the Child's id; passed in because `lists` already imports `children` for a
-Child list's back link), described with `useLists()` above. It loads through `useChild(id)`, so a
-deep link works, it follows live updates (a rename, a new birthday), and it opens offline after a
-restart. An unknown id, or a Child deleted while the page is open, shows «Такого ребёнка нет:
-возможно, его удалили.» under the title «Дети», with the back link to Home. Tests:
-`children/childCards.test.tsx`, `children/childPage.test.tsx`, `children/childLists.test.tsx` (Child
-lists on the page and off Home, «Новый список» there, a Child list's screen and settings, the delete
-warning, the store upgrade to version 6), `child-fields/childFieldValues.test.tsx` (the profile's
-values, and the store upgrade to version 7).
+are read; with no Child fields the footer says «Полей профиля нет. Добавьте их в Настройках, в
+разделе «Взрослые и дети».». Values and Child fields changed on the other Member's device show live.
+Under the section, «Списки» has the Child lists (#90): the `lists` component the routes pass in
+(`ListsSection` from `features/lists`, given the Child's id; passed in because `lists` already
+imports `children` for a Child list's back link), described with `useLists()` above. It loads
+through `useChild(id)`, so a deep link works, it follows live updates (a rename, a new birthday),
+and it opens offline after a restart. An unknown id, or a Child deleted while the page is open,
+shows «Такого ребёнка нет: возможно, его удалили.» under the title «Дети», with the back link to
+Home. Tests: `children/childCards.test.tsx`, `children/childPage.test.tsx`,
+`children/childLists.test.tsx` (Child lists on the page and off Home, «Новый список» there, a Child
+list's screen and settings, the delete warning, the store upgrade to version 6),
+`child-fields/childFieldValues.test.tsx` (the profile's values, and the store upgrade to version 7).
 
 ## Medical cards
 
@@ -1316,9 +1323,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   `Icon` `paperclip`) at its right end when it carries a Document (`ListRow`'s `accessory`, a link
   of its own beside the row's button, named «Открыть «…»»), opening it at
   `…/illnesses/:illnessId/documents/:documentId` (`DocumentPage`) with the Illness screen in the
-  history state (`documentOpenedFrom`), so back (and «Удалить документ») returns to the Illness;
-  opened from the Illness's Documents (no state, or a deep link) it goes back to them. The Illness
-  screen's «Документы (n)» (after «с …») opens `DocumentsPage` under the Illness
+  history state (`openedFrom`, `shared/ui`), so back (and «Удалить документ») returns to the
+  Illness; opened from the Illness's Documents (no state, or a deep link) it goes back to them. The
+  Illness screen's «Документы (n)» (after «с …») opens `DocumentsPage` under the Illness
   (`…/illnesses/:illnessId/documents`, back to the Illness): only its events' Documents, with no «+
   Документ» (they are added from the events). Its delete confirmation adds the Documents: «Вместе с
   ней удалятся 6 событий и 2 документа.» (`medical.deleteIllnessEventsAndDocuments` with

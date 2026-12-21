@@ -1,5 +1,6 @@
 import { type ComponentProps, createContext, type ReactNode, useCallback, useContext } from 'react';
 import { Link, type NavigateOptions, type To, useNavigate } from 'react-router';
+import type { PageBack } from './Page';
 
 interface Scope {
   state: unknown;
@@ -43,4 +44,27 @@ export function useScopedNavigate(): (
     (to, options = {}) => navigate(to, { ...options, state: stateFor(scope, to, options.state) }),
     [navigate, scope],
   );
+}
+
+/**
+ * The history state of a link to a screen that goes back to `back`, the screen it was opened from,
+ * when that isn't its usual back: a Document opened from an event's paperclip, a Child's settings
+ * from the Child page. The opened screen reads it with `openedFromBack`.
+ */
+export function openedFrom(back: PageBack): { openedFrom: PageBack } {
+  return { openedFrom: back };
+}
+
+/** The screen this one was opened from, if its history state names one (`openedFrom`). */
+export function openedFromBack(state: unknown): PageBack | undefined {
+  if (typeof state !== 'object' || state === null || !('openedFrom' in state)) return undefined;
+  const back: unknown = state.openedFrom;
+  return typeof back === 'object' &&
+    back !== null &&
+    'to' in back &&
+    typeof back.to === 'string' &&
+    'title' in back &&
+    typeof back.title === 'string'
+    ? { to: back.to, title: back.title }
+    : undefined;
 }

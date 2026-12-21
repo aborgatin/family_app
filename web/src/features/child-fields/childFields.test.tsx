@@ -10,6 +10,7 @@ import {
   sessionHandler,
   weight,
 } from '@/test/fixtures';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -67,7 +68,7 @@ function bringToForeground() {
 async function startEditing(user: UserEvent) {
   const fields = await section();
   await within(fields).findByRole('list', { name: 'Поля профиля' });
-  await user.click(within(fields).getByRole('button', { name: 'Изменить' }));
+  await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Изменить' }));
 }
 
 beforeEach(() => {
@@ -80,6 +81,41 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
 
+describe('«Поля профиля» on «Взрослые и дети»', () => {
+  it('is a row of its own after «Дети», with its footer, opening its screen', async () => {
+    syncServer.seed('child_field', [weight]);
+    const user = userEvent.setup();
+    const app = renderApp('/settings/family');
+
+    const link = await screen.findByRole('link', { name: 'Поля профиля' });
+    const group = screen.getByRole('region', { name: 'Поля профиля' });
+    expect(within(group).getByRole('link')).toBe(link);
+    expect(group).toHaveTextContent('Что записываем о каждом ребёнке: вес, рост, размер обуви.');
+    const children = screen.getByRole('region', { name: 'Дети' });
+    expect(children.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Название поля «Вес»' })).not.toBeInTheDocument();
+
+    await user.click(link);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Поля профиля' }),
+    ).toBeInTheDocument();
+    expect(app.location()).toBe('/settings/family/fields');
+    expect(await nameField('Вес')).toBeInTheDocument();
+  });
+
+  it('goes back to «Взрослые и дети»', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/settings/family/fields');
+
+    await screen.findByRole('heading', { level: 1, name: 'Поля профиля' });
+    expect(backLink()).toHaveAccessibleName('Взрослые и дети');
+    await user.click(backLink());
+
+    expect(app.location()).toBe('/settings/family');
+  });
+});
+
 describe('Child fields list', () => {
   it('shows the Child fields in order, each with its value type on the right', async () => {
     syncServer.seed('child_field', [
@@ -88,7 +124,7 @@ describe('Child fields list', () => {
       weight,
     ]);
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
 
     await showing(['Вес', 'Рост', 'Последний визит к врачу']);
     const items = await rows();
@@ -104,36 +140,36 @@ describe('Child fields list', () => {
       { ...weight, position: 2 },
     ]);
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
 
     // «Рост» (…02) before «Размер обуви» (…03): same position, lower id first.
     await showing(['Рост', 'Размер обуви', 'Вес']);
   });
 
   it('says so when there are no Child fields, still offering to add one', async () => {
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
 
     const fields = await section();
     expect(await within(fields).findByText('Полей пока нет')).toBeInTheDocument();
     expect(within(fields).getByRole('button', { name: 'Добавить поле' })).toBeInTheDocument();
-    expect(within(fields).queryByRole('button', { name: 'Изменить' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Изменить' })).not.toBeInTheDocument();
   });
 
   it('keeps the Child fields on the device: after a restart they show without the server', async () => {
     syncServer.seed('child_field', [weight, height]);
-    const first = renderApp('/settings/family');
+    const first = renderApp('/settings/family/fields');
     expect(await nameField('Рост')).toBeInTheDocument();
     first.unmount();
 
     syncServer.goOffline();
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
 
     expect(await nameField('Рост')).toHaveValue('Рост');
   });
 
   it('shows the other Member’s changes once the app pulls', async () => {
     syncServer.seed('child_field', [weight, height]);
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Рост');
 
     syncServer.seed('child_field', [shoeSize]);
@@ -150,7 +186,7 @@ describe('Renaming a Child field', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     const name = await nameField('Рост');
     await user.clear(name);
     await user.type(name, 'Рост, см');
@@ -169,7 +205,7 @@ describe('Renaming a Child field', () => {
     syncServer.seed('child_field', [weight]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     const name = await nameField('Вес');
     await user.type(name, '!!!{Escape}');
     expect(name).toHaveValue('Вес');
@@ -186,7 +222,7 @@ describe('Renaming a Child field', () => {
     syncServer.seed('child_field', [weight]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     const name = await nameField('Вес');
     await user.clear(name);
     await user.tab();
@@ -200,7 +236,7 @@ describe('Renaming a Child field', () => {
     syncServer.seed('child_field', [weight]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     const name = await nameField('Вес');
     syncServer.goOffline();
     await user.type(name, ', кг');
@@ -222,7 +258,7 @@ describe('Renaming a Child field', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     const name = await nameField('Вес');
     syncServer.change('child_field', weight.id, 'deleted');
     await user.type(name, ', кг{Enter}');
@@ -237,7 +273,7 @@ describe('Renaming a Child field', () => {
     syncServer.rejectWhen((op) => op.fields?.name === 'Вес, кг');
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await user.type(await nameField('Вес'), ', кг{Enter}');
 
     await section();
@@ -251,7 +287,7 @@ describe('Renaming a Child field', () => {
   it('never offers to change the value type of an existing field', async () => {
     syncServer.seed('child_field', [weight]);
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
 
     await nameField('Вес');
     const row = (await rows())[0];
@@ -271,7 +307,7 @@ describe('The «Новое поле» sheet', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Рост');
     const sheet = await openSheet(user);
     await user.type(
@@ -302,7 +338,7 @@ describe('The «Новое поле» sheet', () => {
   it('offers «Текст» unless the Member picks «Дата», and Enter is «Готово»', async () => {
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await within(await section()).findByText('Полей пока нет');
     const sheet = await openSheet(user);
     expect(within(sheet).getByRole('radio', { name: 'Текст' })).toBeChecked();
@@ -325,7 +361,7 @@ describe('The «Новое поле» sheet', () => {
     syncServer.seed('child_field', [weight]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Вес');
     const sheet = await openSheet(user);
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
@@ -340,7 +376,7 @@ describe('The «Новое поле» sheet', () => {
     syncServer.seed('child_field', [weight]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Вес');
     syncServer.goOffline();
     const sheet = await openSheet(user);
@@ -373,7 +409,7 @@ describe('The «Новое поле» sheet', () => {
     syncServer.rejectWhen((op) => op.fields?.name === 'Я'.repeat(10));
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     const fields = await section();
     await within(fields).findByText('Полей пока нет');
     const sheet = await openSheet(user);
@@ -388,7 +424,7 @@ describe('The «Новое поле» sheet', () => {
     syncServer.seed('child_field', [weight]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Вес');
     const sheet = await openSheet(user);
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Рост');
@@ -424,7 +460,7 @@ describe('Reordering Child fields', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Рост');
     const list = await fieldList();
     expect(within(list).queryByRole('button', { name: 'Переместить «Вес»' })).toBeNull();
@@ -438,7 +474,7 @@ describe('Reordering Child fields', () => {
     syncServer.seed('child_field', [weight, height, shoeSize]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Размер обуви');
     await startEditing(user);
     screen.getByRole('button', { name: 'Переместить «Размер обуви»' }).focus();
@@ -458,7 +494,7 @@ describe('Reordering Child fields', () => {
     syncServer.seed('child_field', [weight, height, shoeSize]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Размер обуви');
     await startEditing(user);
     screen.getByRole('button', { name: 'Переместить «Рост»' }).focus();
@@ -479,7 +515,7 @@ describe('Reordering Child fields', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Рост');
     await startEditing(user);
     screen.getByRole('button', { name: 'Переместить «Рост»' }).focus();
@@ -493,7 +529,7 @@ describe('Reordering Child fields', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Рост');
     syncServer.goOffline();
     await startEditing(user);
@@ -517,7 +553,7 @@ describe('Deleting a Child field', () => {
     syncServer.seed('child_field', [weight]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Вес');
     await startEditing(user);
     const fields = await section();
@@ -539,7 +575,7 @@ describe('Deleting a Child field', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Рост');
     const row = (await rows())[1];
     await user.pointer({
@@ -560,7 +596,7 @@ describe('Deleting a Child field', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Рост');
     await startEditing(user);
     await user.click(screen.getByRole('button', { name: 'Удалить «Вес»' }));
@@ -576,7 +612,7 @@ describe('Deleting a Child field', () => {
     syncServer.seed('child_field', [weight, height]);
     const user = userEvent.setup();
 
-    renderApp('/settings/family');
+    renderApp('/settings/family/fields');
     await nameField('Рост');
     syncServer.goOffline();
     await startEditing(user);

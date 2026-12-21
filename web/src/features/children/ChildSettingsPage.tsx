@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { asApiError, errorMessage, type ErrorMessage } from '@/shared/api';
 import {
+  openedFromBack,
   autoSaveMessages,
   ConfirmRow,
   EmptyState,
@@ -17,29 +18,28 @@ import { avatarOrNull, ChildRows, NO_AVATAR } from './ChildRows';
 import type { Child, ChildDetails } from './childTypes';
 import { useChild } from './useChildren';
 
-/** Route of a Child's settings screen, opened from «Дети» in Settings. */
-export const CHILD_SETTINGS_PATH = '/settings/children/:id';
-
-/** Path of the settings screen of the Child with this id. */
-export function childSettingsPath(id: string): string {
-  return CHILD_SETTINGS_PATH.replace(':id', encodeURIComponent(id));
-}
-
 interface ChildSettingsPageProps {
-  /** Path of Settings «Взрослые и дети», where the screen goes back to. */
+  /**
+   * Path of Settings «Взрослые и дети», where the screen goes back to unless opened from the Child
+   * page, and where it goes once the Child is deleted.
+   */
   familyPath: string;
 }
 
 /**
  * A Child's settings screen (`/settings/children/:id`; not the Child page, `ChildPage`): Имя, Цвет and День рождения, each saved by itself
- * (auto-save), and «Удалить ребёнка», which asks first and then goes back to «Взрослые и дети». Data only
- * through `useChild(id)`.
+ * (auto-save), and «Удалить ребёнка», which asks first and then replaces the screen with «Взрослые
+ * и дети». Back goes where it was opened from: the Child page (titled with the name) from its
+ * «Изменить», otherwise «Взрослые и дети». Data only through `useChild(id)`.
  */
 export function ChildSettingsPage({ familyPath }: ChildSettingsPageProps) {
   const { t } = useTranslation();
   const { id } = useParams();
   const { load, child, save, remove } = useChild(id);
-  const back = { to: familyPath, title: t('settings.family.title') };
+  const back = openedFromBack(useLocation().state) ?? {
+    to: familyPath,
+    title: t('settings.family.title'),
+  };
 
   if (child !== undefined) {
     return (

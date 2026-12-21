@@ -16,6 +16,7 @@ import {
   ResetPasswordPage,
   SetupPage,
 } from '@/features/auth';
+import { CHILD_FIELDS_SETTINGS_PATH, ChildFieldsPage } from '@/features/child-fields';
 import { CHILD_PATH, CHILD_SETTINGS_PATH, ChildPage, ChildSettingsPage } from '@/features/children';
 import { HOME_PATH, HomePage } from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
@@ -171,6 +172,10 @@ export const routes: RouteObject[] = [
           {
             path: CHILD_SETTINGS_PATH,
             element: <ChildSettingsPage familyPath={SETTINGS_FAMILY_PATH} />,
+          },
+          {
+            path: CHILD_FIELDS_SETTINGS_PATH,
+            element: <ChildFieldsPage familyPath={SETTINGS_FAMILY_PATH} />,
           },
           {
             path: MEDICINES_SETTINGS_PATH,
