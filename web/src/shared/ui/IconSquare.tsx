@@ -51,3 +51,26 @@ export function IconSquare({ icon, color }: IconSquareProps) {
     </span>
   );
 }
+
+interface IconSquareButtonProps extends IconSquareProps {
+  /** Already translated; names the button («Иконка»). */
+  label: string;
+  onClick: () => void;
+}
+
+/**
+ * An IconSquare as a button that opens its choice (IconChoice): the new List sheet's «Иконка» next
+ * to «Название». 44px target on touch; the accent ring on keyboard focus.
+ */
+export function IconSquareButton({ label, onClick, ...square }: IconSquareButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="flex shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cell pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-fine:rounded-md"
+    >
+      <IconSquare {...square} />
+    </button>
+  );
+}

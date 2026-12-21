@@ -6,6 +6,7 @@ import io.github.aborgatin.familyapp.lists.Visibility;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.context.event.EventListener;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,7 +16,8 @@ import org.springframework.stereotype.Component;
  * registration, not a migration, because a List needs an Owner; so they are written once per
  * installation, inside the bootstrap transaction (which already holds the Family lock), and never
  * on Invite registration. Ids are made here, on the server. Afterwards they are ordinary Lists and
- * Categories.
+ * Categories. Аптека starts with a pink pill as its List icon (spec #13, ticket #212); Супермаркет
+ * keeps the Shopping kind's icon. An installation already running keeps its Lists as they are.
  */
 @Component
 class ShoppingListDefaults {
@@ -35,10 +37,20 @@ class ShoppingListDefaults {
     UUID supermarket = create(event.memberId(), "Супермаркет", 0);
     category(supermarket, "Еда", 1);
     category(supermarket, "Бытовая химия", 2);
-    create(event.memberId(), "Аптека", 0);
+    create(event.memberId(), "Аптека", 0, "pill", "pink");
   }
 
   private UUID create(UUID ownerId, String name, double unnamedCategoryPosition) {
+    return create(ownerId, name, unnamedCategoryPosition, null, null);
+  }
+
+  /** A Default list; with no {@code icon} and {@code iconColor} it shows its kind's icon. */
+  private UUID create(
+      UUID ownerId,
+      String name,
+      double unnamedCategoryPosition,
+      @Nullable String icon,
+      @Nullable String iconColor) {
     ListEntity list =
         new ListEntity(
             UUID.randomUUID(),
@@ -47,6 +59,8 @@ class ShoppingListDefaults {
             null,
             clock.instant(),
             new ListDetails(name, ListKind.SHOPPING, Visibility.SHARED, unnamedCategoryPosition));
+    list.icon(icon);
+    list.iconColor(iconColor);
     return lists.saveAndFlush(list).id();
   }
 

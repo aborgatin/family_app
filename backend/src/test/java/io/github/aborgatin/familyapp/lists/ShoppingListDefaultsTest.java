@@ -68,6 +68,16 @@ class ShoppingListDefaultsTest {
   }
 
   @Test
+  void pharmacyStartsWithAPinkPillAndSupermarketWithTheShoppingKindsIcon() throws Exception {
+    Browser anna = SyncRequests.bootstrapAnna(mvc);
+
+    assertThat(changes(firstPull(anna), "list"))
+        .extracting(l -> field(l, "name"), l -> field(l, "icon"), l -> field(l, "iconColor"))
+        .containsExactlyInAnyOrder(
+            tuple("Супермаркет", null, null), tuple("Аптека", "pill", "pink"));
+  }
+
+  @Test
   void aMemberJoiningThroughAnInviteGetsNoListsOfTheirOwnAndSeesTheFirstMembersDefaults()
       throws Exception {
     Browser anna = SyncRequests.bootstrapAnna(mvc);

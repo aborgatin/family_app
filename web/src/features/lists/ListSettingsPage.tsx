@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import { useSession } from '@/features/auth';
@@ -6,6 +6,8 @@ import {
   autoSaveMessages,
   ConfirmRow,
   GroupedSection,
+  IconChoice,
+  IconSquare,
   InputRow,
   ListRow,
   Page,
@@ -15,6 +17,8 @@ import {
   useAutoSaveChoice,
   useAutoSaveText,
 } from '@/shared/ui';
+import { listIcon } from './listIcon';
+import { useListIconPictures } from './listIcons';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listCategoriesPath, listPath } from './listPaths';
 import {
@@ -39,6 +43,7 @@ interface ListSettingsPageProps {
 
 /**
  * «Настройки списка» (`/lists/:id/settings`), back to the List: «Название» for either Member,
+ * «Иконка» for either Member (the List icon, chosen in IconChoice, each pick saved at once),
  * Visibility («Личный» / «Общий») only for the Owner and never for a Wish list or a Child list
  * (the server enforces all three), «Без уведомлений» on a Shared list (Child lists included; Mute,
  * the Member's own, through `useMute`), a Shopping list's «Категории» with «Переносить купленное
@@ -125,6 +130,7 @@ function ListDetailsSection({ list, owned, save }: ListDetailsSectionProps) {
   return (
     <GroupedSection messages={autoSaveMessages([name.failure, visibility.failure])}>
       <InputRow label={t('lists.name')} autoComplete="off" {...name.input} />
+      <IconRow list={list} save={save} />
       {owned && hasVisibility(list.kind) && list.childId == null && (
         <SegmentedControl
           label={t('lists.visibility.label')}
@@ -133,6 +139,37 @@ function ListDetailsSection({ list, owned, save }: ListDetailsSectionProps) {
         />
       )}
     </GroupedSection>
+  );
+}
+
+/**
+ * «Иконка»: the List icon as it shows now, opening IconChoice, whose every pick is a List upsert
+ * at once (offline too, through the Outbox), whoever owns the List.
+ */
+function IconRow({ list, save }: Pick<ListDetailsSectionProps, 'list' | 'save'>) {
+  const { t } = useTranslation();
+  const pictures = useListIconPictures();
+  const [choosing, setChoosing] = useState(false);
+  const icon = listIcon(list);
+  return (
+    <>
+      <ListRow
+        title={t('lists.icon.row')}
+        value={<IconSquare {...icon} />}
+        onClick={() => {
+          setChoosing(true);
+        }}
+      />
+      <IconChoice
+        open={choosing}
+        onOpenChange={setChoosing}
+        pictures={pictures}
+        value={icon}
+        onChange={(chosen) => {
+          void save(list.id, { icon: chosen.icon, iconColor: chosen.color });
+        }}
+      />
+    </>
   );
 }
 

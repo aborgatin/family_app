@@ -42,6 +42,9 @@ export function Sheet({
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    // A sheet opened from another one's row (IconChoice from «Новый список») is portalled out of
+    // its form in the page, but React still bubbles the submit to it.
+    event.stopPropagation();
     if (!busy && !doneDisabled) onDone();
   }
 
