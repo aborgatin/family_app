@@ -69,6 +69,14 @@ _Avoid_: Author (but an Idea's author is its own term, see Idea), added by, owne
 A List of kind wish; always Shared. Whose wishes it holds is said by its name («Желания Даши»), unless it is a Child list.
 _Avoid_: Wishlist, gift list, registry
 
+**List icon** — «Иконка»:
+The picture and colour a List is shown with, picked from a fixed set; the same for every Member, changed by whoever may rename the List. A new List starts with its List kind's icon.
+_Avoid_: Emoji, avatar, list colour, logo
+
+**Pin** — «Закрепить на главной» (the pinned Lists: «Закреплённые»):
+A Member's own choice to show a List they see on Home; each Member pins their own Lists, and a Pin of a List that becomes Private for them is hidden until it is Shared again.
+_Avoid_: Favourite, star, bookmark, shortcut
+
 ## Shopping
 
 **Shopping list** — «Список покупок»:
