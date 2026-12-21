@@ -706,6 +706,13 @@ Notifications (spec #189).
   written, `url` (`Announcements.HOME_URL`, `/`, when the entry has none), the one payload with
   texts (frontend.md "PWA"). Tested by `notifications.AnnouncementsTest`, which starts a second app
   on its database for the restart.
+  The Announcement list's read API (spec #219, ticket #220), `AnnouncementsController`
+  (`GET /api/announcements`, `@ConditionalOnWebApplication`): the catalog entries with an
+  `announcement_sent` row (`SentAnnouncements.all()`), in catalog order, each
+  `{id, title, body, url?, arrivedAt}`: `url` left out (`@JsonInclude(NON_NULL)`) when the entry
+  names none, `arrivedAt` the row's `sent_at`. A recorded entry since removed from the catalog is
+  left out, and so is a catalog entry not yet recorded. Tested by
+  `notifications.AnnouncementListTest`.
 
 - **Reminders** (`notifications.reminder.Reminders`): a step sends a Reminder for each open todo
   item whose due moment is after the previous step and at or before now (`lists.Lists.dueBetween`:
@@ -1191,6 +1198,7 @@ there):
 | `GET /api/push/vapid-public-key`                               | `{publicKey}`: the key the browser subscribes with                                 |
 | `POST /api/push/subscriptions`                                 | `204`; body `{endpoint, keys: {p256dh, auth}}`: this device, this Member and session |
 | `DELETE /api/push/subscriptions`                               | `204`; body `{endpoint}`: the caller's own; unknown is a no-op                     |
+| `GET /api/announcements`                                       | the Announcement list: handled catalog entries still in the catalog, catalog order, `[{id, title, body, url?, arrivedAt}]` |
 | `POST /api/members/me/password`                                | `204`; other sessions stay                                                         |
 | `POST /api/sync/push`                                          | `{operations}` → `{results, version}`; see [`sync.md`](sync.md)                    |
 | `GET /api/sync/pull?since=N`                                   | `{changes, version}`; see [`sync.md`](sync.md)                                     |

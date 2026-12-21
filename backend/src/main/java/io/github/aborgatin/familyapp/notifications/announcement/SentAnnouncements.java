@@ -2,6 +2,8 @@ package io.github.aborgatin.familyapp.notifications.announcement;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -31,5 +33,17 @@ class SentAnnouncements {
             id,
             Timestamp.from(at))
         == 1;
+  }
+
+  /** Every handled entry's id with the time it was handled. */
+  @Transactional(readOnly = true)
+  Map<String, Instant> all() {
+    Map<String, Instant> handled = new HashMap<>();
+    jdbc.query(
+        "SELECT id, sent_at FROM announcement_sent",
+        row -> {
+          handled.put(row.getString("id"), row.getTimestamp("sent_at").toInstant());
+        });
+    return handled;
   }
 }
