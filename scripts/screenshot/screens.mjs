@@ -89,34 +89,19 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
-/**
- * Sets the phone's clock to `day` of this month at 10:00 and reloads (the server's clock stays):
- * for the Home row's «Оцените» (days 1–7, #163), which a route shoots on a day of its own. (A
- * route's `date` moves both clocks.)
- */
-const phoneDay = (day) => async (page) => {
-  const now = today();
-  await page.clock.setFixedTime(
-    new Date(now.getFullYear(), now.getMonth(), day, 10, 0),
-  );
-  await page.reload();
-};
-/**
- * Home's row «Цели и сферы»: by the start of its name, since in a month's first week its subtitle
- * «Оцените <месяц>» joins the name (#163).
- */
-const GOALS_ROW = "role=link[name=/^Цели и сферы/]";
-/** Steps on /settings that turn «Цели и сферы» on, then go back to Home, where its row shows. */
+/** Home's tile «Цели» in «Разделы» (#215). */
+const GOALS_TILE = 'role=region[name="Разделы"] >> role=link[name="Цели"]';
+/** Steps on /settings that turn «Цели и сферы» on, then go back to Home and its «Цели» tile. */
 const goalsOn = [
   { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
   { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
   { click: 'role=link[name="Семья"]' },
-  { waitFor: GOALS_ROW },
+  { waitFor: GOALS_TILE },
 ];
 /** Steps from /settings that turn «Цели и сферы» on and open «Сферы» from «⋯» on the hub (#155). */
 const goalsAreas = [
   ...goalsOn,
-  { click: GOALS_ROW },
+  { click: GOALS_TILE },
   { click: 'role=button[name="Ещё"]' },
   { click: 'role=menuitem[name="Сферы"]' },
   { waitFor: 'role=list[name="Сферы"]' },
@@ -124,7 +109,7 @@ const goalsAreas = [
 /** Steps from /settings that turn «Цели и сферы» on and open the hub with its wheel card (#156). */
 const goalsHub = [
   ...goalsOn,
-  { click: GOALS_ROW },
+  { click: GOALS_TILE },
   {
     waitFor:
       'role=region[name="Колесо сфер"] >> role=button[name="Итоги месяца"]',
@@ -564,12 +549,38 @@ export default {
     },
 
     // Home
-    // «Дети» with the seed's three Children (the odd last tile at the left), above «Закреплённые»:
-    // Анна's pinned Lists by kind, then name, Маша's «Школа» among them (#214).
+    // «Дети» with the seed's three Children (the odd last tile at the left), «Разделы» with the
+    // Goals switch off (#215: «Цели» shown all the same; «Ссылки», «Рецепты», «Поездки» greyed), then
+    // «Закреплённые»: Анна's pinned Lists by kind, then name, Маша's «Школа» among them (#214).
     {
       name: "home",
       path: "/",
       steps: [{ waitFor: "text=Дела по дому" }, { waitFor: childCard("Соня") }],
+    },
+    // «Идеи» counts Анна's Ideas awaiting her answer: two of Борис's questions (#215).
+    {
+      name: "home-ideas-count",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...twoIdeas,
+        ideaComment("Подарки ко дням рождения детей", "boris@example.com", "За сколько напоминать?", { asksAuthor: true }),
+        ideaComment("Напоминать, когда заканчивается лекарство", "boris@example.com", "Каких лекарств?", { asksAuthor: true }),
+        { click: 'role=link[name="Семья"]' },
+        { waitFor: 'role=link[name="Идеи, ждут вашего ответа: 2"]' },
+      ],
+    },
+    // A greyed tile's tap: «Скоро: …» in a toast above the tab bar (#215).
+    {
+      name: "home-soon-toast",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Дела по дому" },
+        { click: 'role=button[name="Рецепты, скоро"]' },
+        { waitFor: "role=alert >> text=Скоро: рецепты" },
+      ],
     },
     // A List's «⋯» (#214): «Открепить от главной» on a pinned one, then «Настройки».
     {
@@ -645,13 +656,20 @@ export default {
         { wait: 300 },
       ],
     },
-    // The Goals switch on: «Цели и сферы» after «Медкарта» (#154).
+    // The Goals switch on: Home as with it off, the «Цели» tile opening the hub (#215).
     {
       name: "home-goals",
-      group: "Goals: Home row",
+      group: "Goals: Home tile",
       path: "/settings",
       isolate: true,
       steps: [...goalsOn, { waitFor: "text=Супермаркет" }],
+    },
+    // The Goals switch off: the hub offers to turn it on, «Включить» (#215).
+    {
+      name: "goals-turn-on-offer",
+      group: "Goals: hub",
+      path: "/",
+      steps: [{ click: GOALS_TILE }, { waitFor: 'role=button[name="Включить"]' }],
     },
     // The hub «Цели и сферы» with nothing rated yet: the wheel's spokes, «Оценок пока нет» (#156),
     // and no Goals yet: «Целей пока нет», «+ Новая цель» (#157).
@@ -839,39 +857,6 @@ export default {
         ...setCurrent("21,1"),
         { click: 'role=button[name="Отметить достигнутой"]' },
         { wait: 600 },
-      ],
-    },
-    // Home's «Цели и сферы» with the nearest checkpoint as its subtitle (#159): «Записаться на
-    // забег · <день>», the earliest open step with a Due date of an active Goal.
-    {
-      name: "home-goals-checkpoint",
-      group: "Goals: Home row",
-      path: "/settings",
-      isolate: true,
-      steps: [
-        // Past the 7th, so «Оцените» doesn't take the subtitle (#163).
-        phoneDay(15),
-        ...goalsHubWithGoals,
-        ...openGoal("Полумарафон"),
-        ...addSteps(["Купить кроссовки", "Записаться на забег"]),
-        ...dueStep("Купить кроссовки", 20),
-        ...dueStep("Записаться на забег", 5),
-        { click: 'role=banner >> role=link[name="Цели и сферы"]' },
-        { click: 'role=banner >> role=link[name="Семья"]' },
-        { waitFor: 'role=link[name=/Записаться на забег ·/]' },
-      ],
-    },
-    // Home's «Цели и сферы» in the first week of a month with last month unrated (#163): «Оцените
-    // <месяц>». The phone's clock is set to the 3rd of this month, the server's left as it is.
-    {
-      name: "home-goals-rate",
-      group: "Goals: Home row",
-      path: "/settings",
-      isolate: true,
-      steps: [
-        ...goalsOn,
-        phoneDay(3),
-        { waitFor: "role=link[name=/Оцените/]" },
       ],
     },
     // The hub's year switcher «Год» (#159) offering last year, whose Goals these are, on this

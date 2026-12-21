@@ -156,7 +156,7 @@ describe('n1: "author" is the Ideas’ own term (GLOSSARY "Idea", N1’s excepti
     expect(
       await messages(
         `export const X = () => <button />;\n`,
-        'src/features/ideas/IdeasRow.tsx',
+        'src/features/ideas/IdeasPage.tsx',
         RULE,
       ),
     ).toHaveLength(1);

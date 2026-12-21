@@ -64,7 +64,7 @@ function addTo(sheet: HTMLElement) {
 }
 
 describe('Opening a Medical card', () => {
-  it('opens the Member’s own card from the «Медкарта» row on Home', async () => {
+  it('opens the Member’s own card from the «Медкарта» tile on Home', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
 

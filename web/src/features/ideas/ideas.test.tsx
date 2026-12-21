@@ -12,7 +12,6 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { FakeEventSource } from '@/test/eventSource';
-import { goalsProfileRow } from '@/test/goals';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';

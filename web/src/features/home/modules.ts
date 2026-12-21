@@ -23,10 +23,40 @@ export type Module = {
 
 /** The modules in their tile order: the live ones, then the upcoming ones. */
 export const MODULES = [
-  { id: 'medical', label: 'home.modules.medical', icon: 'heartPulse', color: 'red', path: MY_CARD_PATH },
+  {
+    id: 'medical',
+    label: 'home.modules.medical',
+    icon: 'heartPulse',
+    color: 'red',
+    path: MY_CARD_PATH,
+  },
   { id: 'goals', label: 'home.modules.goals', icon: 'target', color: 'orange', path: GOALS_PATH },
-  { id: 'ideas', label: 'home.modules.ideas', icon: 'lightbulb', color: 'purple', path: IDEAS_PATH },
-  { id: 'links', label: 'home.modules.links', icon: 'link', color: 'indigo', soon: 'home.soon.links' },
-  { id: 'recipes', label: 'home.modules.recipes', icon: 'chefHat', color: 'green', soon: 'home.soon.recipes' },
-  { id: 'trips', label: 'home.modules.trips', icon: 'luggage', color: 'teal', soon: 'home.soon.trips' },
+  {
+    id: 'ideas',
+    label: 'home.modules.ideas',
+    icon: 'lightbulb',
+    color: 'purple',
+    path: IDEAS_PATH,
+  },
+  {
+    id: 'links',
+    label: 'home.modules.links',
+    icon: 'link',
+    color: 'indigo',
+    soon: 'home.soon.links',
+  },
+  {
+    id: 'recipes',
+    label: 'home.modules.recipes',
+    icon: 'chefHat',
+    color: 'green',
+    soon: 'home.soon.recipes',
+  },
+  {
+    id: 'trips',
+    label: 'home.modules.trips',
+    icon: 'luggage',
+    color: 'teal',
+    soon: 'home.soon.trips',
+  },
 ] as const satisfies readonly Module[];

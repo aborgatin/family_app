@@ -58,14 +58,18 @@ describe('«Дети» on Home', () => {
     expect(items.map((item) => item.textContent)).toEqual(['Маша7 лет', 'Соня1 год', 'Петя']);
   });
 
-  it('is above the pinned Lists', async () => {
+  it('is above «Разделы» and the pinned Lists', async () => {
     syncServer.seed('child', [masha]);
 
     renderApp('/');
     await cards(1);
 
     const headers = screen.getAllByRole('heading', { level: 2 });
-    expect(headers.map((header) => header.textContent)).toEqual(['Дети', 'Закреплённые']);
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Дети',
+      'Разделы',
+      'Закреплённые',
+    ]);
   });
 
   it('shows the Child’s Аватар in the Child color, or the initial without one', async () => {

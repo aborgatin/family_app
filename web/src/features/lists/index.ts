@@ -21,8 +21,6 @@ export {
   useGoalListCopy,
   useGoalSteps,
   useGoalStepsDoneAt,
-  useNextCheckpoint,
-  type GoalCheckpoint,
   type GoalHome,
   type GoalSteps,
 } from './useGoalLists';

@@ -1,21 +1,18 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import {
-  anna,
-  invitesHandler,
-  masha,
-  membersHandler,
-  sessionHandler,
-} from '@/test/fixtures';
+import { anna, invitesHandler, masha, membersHandler, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
 
-/** «Разделы»: its tiles, in order. */
+type Six = [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+
+/** «Разделы»: its six tiles, in order. */
 async function tiles() {
   const section = await screen.findByRole('region', { name: 'Разделы' });
-  return within(within(section).getByRole('list', { name: 'Разделы' })).getAllByRole('listitem');
+  const list = within(section).getByRole('list', { name: 'Разделы' });
+  return within(list).getAllByRole('listitem') as Six;
 }
 
 describe('Home', () => {
@@ -51,10 +48,10 @@ describe('Home', () => {
       'Рецептыскоро',
       'Поездкискоро',
     ]);
-    await user.click(within(items[0]!).getByRole('link', { name: 'Медкарта' }));
+    await user.click(within(items[0]).getByRole('link', { name: 'Медкарта' }));
     expect(app.location()).toBe('/medical');
     await app.router.navigate('/');
-    await user.click(within((await tiles())[2]!).getByRole('link', { name: 'Идеи' }));
+    await user.click(within((await tiles())[2]).getByRole('link', { name: 'Идеи' }));
     expect(app.location()).toBe('/ideas');
   });
 
@@ -65,15 +62,15 @@ describe('Home', () => {
     const app = renderApp('/');
 
     const items = await tiles();
-    await user.click(within(items[3]!).getByRole('button', { name: 'Ссылки, скоро' }));
+    await user.click(within(items[3]).getByRole('button', { name: 'Ссылки, скоро' }));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Скоро: ссылки, которые хочется сохранить, в одном месте',
     );
-    await user.click(within(items[4]!).getByRole('button', { name: 'Рецепты, скоро' }));
+    await user.click(within(items[4]).getByRole('button', { name: 'Рецепты, скоро' }));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Скоро: рецепты и кнопка „ингредиенты в покупки“',
     );
-    await user.click(within(items[5]!).getByRole('button', { name: 'Поездки, скоро' }));
+    await user.click(within(items[5]).getByRole('button', { name: 'Поездки, скоро' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Скоро: поездки со списком вещей в дорогу');
     expect(app.location()).toBe('/');
 

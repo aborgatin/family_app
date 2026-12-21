@@ -27,14 +27,14 @@ step with the headings).
   specified
 - [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and
   this device's push subscription, «Цели и сферы», «Идеи», theme, Child fields, Medicines
-- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child
+- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards and «Разделы» on Home, the Child
   page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness
   screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache),
   «Лекарства» in Settings
-- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and
+- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home tile, the hub `/goals` (its offer to turn Goals on while off) and
   its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
-- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas` and its segments, the sheet «Новая идея»,
+- [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the sheet «Новая идея»,
   an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and declining, Settings
   «Идеи» and the Developer switch
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
@@ -114,23 +114,24 @@ web/src/
                         `updateProfile` from `features/members`; this device), usePushDevice
     child-fields/       ChildFieldsSettings («Поля профиля»), NewChildFieldSheet, useChildFields(),
                         ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId)
-    medical/            MedicalCardRow («Медкарта» on Home and the Child page), MedicalCardPage,
+    medical/            MedicalCardRow («Медкарта» on the Child page), MedicalCardPage,
                         IllnessPage, AddEventSection, EventSheet, TemperatureSheet, DoseSheet, TemperatureRow,
                         MedicinesSettings, NewMedicineSheet, NewConditionSheet, NewIllnessSheet
                         (each a NewNameSheet: one «Название», trimmed), cardRoute (whose card the route
                         names), medicalPaths, medicalTypes, illnessRules (the pure rules),
                         useMedicalCard(person), useMedicines(), DocumentsPage, DocumentPage,
                         DocumentSheet, documentsApi, useDocuments(person), useDocumentFile
-    goals/              GoalsSection (Settings «Цели и сферы»), GoalsRow (Home), GoalsHubPage
-                        (`/goals`) with WheelSection, LifeAreasPage, MonthlyReviewPage, GoalPage,
+    goals/              GoalsSection (Settings «Цели и сферы»), GoalsHubPage
+                        (`/goals`, or its offer to turn Goals on while the switch is off) with WheelSection, LifeAreasPage, MonthlyReviewPage, GoalPage,
                         useGoalHome (a Goal list's back link, given to lists by app), goalsApi
                         (the switch, REST), useGoalsSwitch(), useLifeAreas(), useAreaRatings(),
                         reviewMonth (the months' pure rules), goalsPaths, HabitsPage
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
                         habitTexts, useGoalCounts() (what each Goal's progress is counted from)
-    ideas/              IdeasRow (Home), IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
-                        (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), ideaTexts («Анна · вчера»), ideasPaths
+    ideas/              IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
+                        (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), useAwaitingIdeasCount() (the
+                        «Идеи» tile's count), ideaTexts («Анна · вчера»), ideasPaths
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
@@ -1020,9 +1021,17 @@ history entry). An unknown id shows «Такого ребёнка нет: воз
 
 ## Home «Дети» and the Child page
 
-Home (`HomePage`) is `Sections` of `ChildrenCards`, `MedicalCardRow` («Медкарта», see [Medical
-cards](#medical-cards)), `GoalsRow` («Цели и сферы» while the Goals switch is on, see
-[Goals](#goals)), `IdeasRow` and `PinnedSection` («Закреплённые», see [Data access](#data-access)).
+Home (`HomePage`) is `Sections` of `ChildrenCards`, «Разделы» and `PinnedSection` («Закреплённые»,
+see [Data access](#data-access)).
+
+«Разделы» (spec #208, ticket #215) is a `TileGrid` of `MODULES` (`features/home/modules.ts`): each
+module's id, label key, icon, colour and either its `path` (live) or its `soon` toast key
+(upcoming); shipping a module gives it a `path`. Live, in order: «Медкарта» red (`/medical`, see
+[Medical cards](#medical-cards)), «Цели» orange (`/goals`, always shown: with the Goals switch off
+the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
+`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Upcoming: «Ссылки» indigo, «Рецепты» green,
+«Поездки» teal, each greyed with «скоро», a tap showing «Скоро: …» (`home.soon.*`) in the grid's
+`Toast`.
 `ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
 `CardGrid` above the pinned Lists: a `Card` per Child in the Children
 order (oldest first), led by their `ChildAvatarOf` (the `ChildAvatar` from the stored codes:
@@ -1064,9 +1073,10 @@ Child's; its rows name their person (`Person`: `{memberId}` or `{childId}`). The
 the cards the Member may see (their own and the Children's); the client still filters by person
 (`isOn`).
 
-- **Rows**: `MedicalCardRow` is a `GroupedSection` with one `ListRow` «Медкарта»: on Home, under
-  «Дети», to `/medical`; on the Child page, under «Профиль», to `/children/:id/medical` (the
-  routes pass it into `ChildPage` as `medical`, like `lists`, since `medical` imports `children`).
+- **Entries**: Home's «Медкарта» tile («Разделы») opens `/medical`, the Member's own card.
+  `MedicalCardRow` is a `GroupedSection` with one `ListRow` «Медкарта» on the Child page, under
+  «Профиль», to `/children/:id/medical` (the routes pass it into `ChildPage` as `medical`, like
+  `lists`, since `medical` imports `children`).
 - **Card** (`MedicalCardPage`, titled «Медкарта»): `useCardRoute(homePath)` picks the person (the
   session's Member without `:id`, back «Семья»; the Child of `:id`, back to the Child page, «Такого
   ребёнка нет» when missing). «Добавить приём лекарства» and «Записать температуру» (accent
@@ -1289,21 +1299,20 @@ the cards the Member may see (their own and the Children's); the client still fi
   интернет, чтобы включить» (`goals.needsInternet`), or «…чтобы выключить»
   (`goals.needsInternetToTurnOff`) when turning it off, with «Повторить». Turning it off asks
   nothing.
-- **Home** `GoalsRow`: a `GroupedSection` with one `ListRow` «Цели и сферы» to `/goals`, after
-  «Медкарта», only while the switch is on. In days 1–7, while last month has no Area rating, its
-  subtitle is «Оцените ноябрь» (#163; `goals.home.rate`, `monthToRate` in `reviewMonth.ts`, which
-  `defaultReviewMonth` also uses), whatever the Notifications switch; it wins over the checkpoint,
-  and until the ratings are read there is no subtitle, so the checkpoint never flashes first.
-  Otherwise its subtitle is the nearest checkpoint (#159),
-  «Записаться на забег · 3 янв.» (`goals.home.checkpoint`, the day by `shortDay`): the earliest
-  open item with a Due date in the Goal lists of ACTIVE Goals, overdue included
-  (`useNextCheckpoint(goalIds)` from `features/lists`, by day, then time, none first); with none,
-  no subtitle.
+- **Home**: the «Цели» tile in «Разделы» opens `/goals`, whatever the switch (ticket #215; the
+  row «Цели и сферы» with its «Оцените ноябрь» or nearest-checkpoint subtitle, #159 and #163, went
+  with the module rows).
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
   `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`) and «Все итоги»
   (`GOALS_REVIEWS_PATH`, #162); its body is the wheel card `WheelSection`, then «Привычки сегодня»
-  (`HabitsToday`, #160), then «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
-  (`Navigate replace`), also when it goes off on another device while the hub is open.
+  (`HabitsToday`, #160), then «Цели <год>» (`GoalsOfYear`). While the switch is off (also when it
+  goes off on another device while the hub is open) it offers to turn Goals on instead, with no
+  «⋯» (`TurnOnOffer`): an `EmptyState` with the `target` icon, «Оценивайте сферы жизни раз в месяц,
+  ставьте цели на год и отмечайте привычки. Это видно только вам.» (`goals.offer.text`) and the
+  `primary` «Включить», which turns the switch on as Settings does (`useAutoSaveChoice` over
+  `turn`; offline, «Нужен интернет, чтобы включить» as the `EmptyState`'s `error`); the pulled row
+  then shows the hub. The
+  other Goals screens still go to Home while the switch is off.
 - **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
   month)`, `checkInId(habitId, day)` and `monthlyReviewId(memberId, month)` (sync.md "Client
   UUIDs"); `inIdOrder` (Area ratings, Check-ins, Monthly reviews) and `inCreationOrder` (Goals,
@@ -1569,8 +1578,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   written nothing after it (awaiting an answer, computed here, never stored); `canAskAuthor(idea,
   memberId)`: anyone but the author. Comments are never changed or deleted; deleting the Idea takes
   them (a dependent table).
-- **Home** `IdeasRow`: a `GroupedSection` with the row «Идеи» (no count) after «Цели и сферы»,
-  to `/ideas`.
+- **Home**: the «Идеи» tile in «Разделы» opens `/ideas`; its `CountBadge` is
+  `useAwaitingIdeasCount()`, this Member's own Ideas with an `awaitedQuestion`, hidden at 0
+  (ticket #215).
 - **The list** `IdeasPage` (`/ideas`, back to «Семья»): «+» in the nav bar (`Button` `icon="add"`,
   named «Предложить идею»); the Ideas as `ListRow`s (the author's `Initials`, the title wrapped,
   «Анна · вчера» as the subtitle: `ideaByline`, «сегодня», «вчера», «3 дня назад» within a week,

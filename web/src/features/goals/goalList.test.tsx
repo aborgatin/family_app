@@ -11,7 +11,7 @@ import {
   membersHandler,
   sessionHandler,
 } from '@/test/fixtures';
-import { areaRatingRow, goalListRow, goalRow, goalsProfileRow, lifeAreaRow } from '@/test/goals';
+import { goalListRow, goalRow, goalsProfileRow, lifeAreaRow } from '@/test/goals';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -216,114 +216,6 @@ describe('Goal lists elsewhere', () => {
       expect(app.location()).toBe(`/goals/${marathon.id}`);
     });
     expect(screen.queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
-  });
-});
-
-describe('The Home row «Цели и сферы»', () => {
-  const paused = goalRow(4, 'Ремонт', 2026, { status: 'PAUSED' });
-  const pausedSteps = goalListRow(4, paused);
-
-  /** The Home row «Цели и сферы». */
-  async function homeRow() {
-    return screen.findByRole('link', { name: /^Цели и сферы/ });
-  }
-
-  it('shows the earliest open step with a Due date of an active Goal, overdue included', async () => {
-    syncServer.seed('goal', [marathon, paused]);
-    syncServer.seed('list', [steps, pausedSteps]);
-    syncServer.seed('item', [
-      itemRow(1, steps.id, 'Купить кроссовки', { creatorId: anna.id, dueDate: '2026-06-20' }),
-      itemRow(2, steps.id, 'Записаться на забег', { creatorId: anna.id, dueDate: '2026-06-05' }),
-      itemRow(3, steps.id, 'Без срока', { creatorId: anna.id }),
-      itemRow(4, steps.id, 'Уже сделано', {
-        creatorId: anna.id,
-        dueDate: '2026-06-01',
-        done: true,
-        doneById: anna.id,
-      }),
-      itemRow(5, pausedSteps.id, 'Купить обои', { creatorId: anna.id, dueDate: '2026-06-02' }),
-    ]);
-
-    renderApp('/');
-
-    expect(
-      await within(await homeRow()).findByText('Записаться на забег · 5 июн.'),
-    ).toBeInTheDocument();
-  });
-
-  it('has no subtitle without such a step', async () => {
-    syncServer.seed('goal', [marathon, paused]);
-    const chores = listRow(2, 'Дела', 'TODO');
-    syncServer.seed('list', [steps, pausedSteps, chores]);
-    syncServer.seed('pin', [pinRow(1, chores.id)]);
-    syncServer.seed('item', [
-      itemRow(1, steps.id, 'Без срока', { creatorId: anna.id }),
-      itemRow(2, pausedSteps.id, 'Купить обои', { creatorId: anna.id, dueDate: '2026-06-02' }),
-      itemRow(3, chores.id, 'Позвонить маме', { dueDate: '2026-06-02' }),
-    ]);
-
-    renderApp('/');
-
-    // The first pull has come: its pinned List is on Home.
-    await screen.findByRole('link', { name: /Дела/ });
-    expect((await homeRow()).textContent).toBe('Цели и сферы');
-  });
-});
-
-describe('The Home row in the first week of a month (ticket #163)', () => {
-  const DECEMBER_3 = new Date(2026, 11, 3, 10, 0);
-
-  beforeEach(() => {
-    vi.setSystemTime(DECEMBER_3);
-    syncServer.seed('goal', [marathon]);
-    syncServer.seed('list', [steps]);
-    syncServer.seed('item', [
-      itemRow(1, steps.id, 'Купить кроссовки', { creatorId: anna.id, dueDate: '2026-12-05' }),
-    ]);
-  });
-
-  async function homeRow() {
-    return screen.findByRole('link', { name: /^Цели и сферы/ });
-  }
-
-  it('asks to rate last month while it has no rating, over the nearest step, even with the Notifications switch off', async () => {
-    renderApp('/');
-
-    expect(await within(await homeRow()).findByText('Оцените ноябрь')).toBeInTheDocument();
-    expect(within(await homeRow()).queryByText(/Купить кроссовки/)).not.toBeInTheDocument();
-  });
-
-  it('shows the nearest step once last month has a rating', async () => {
-    syncServer.seed('area_rating', [areaRatingRow(health, '2026-11', 7)]);
-
-    renderApp('/');
-
-    expect(
-      await within(await homeRow()).findByText('Купить кроссовки · 5 дек.'),
-    ).toBeInTheDocument();
-    expect(within(await homeRow()).queryByText('Оцените ноябрь')).not.toBeInTheDocument();
-  });
-
-  it('asks no more after the 7th', async () => {
-    vi.setSystemTime(new Date(2026, 11, 8, 10, 0));
-    syncServer.seed('item', [
-      itemRow(1, steps.id, 'Купить кроссовки', { creatorId: anna.id, dueDate: '2026-12-10' }),
-    ]);
-
-    renderApp('/');
-
-    expect(
-      await within(await homeRow()).findByText('Купить кроссовки · 10 дек.'),
-    ).toBeInTheDocument();
-  });
-
-  it('asks on the 7th, and about December in the first week of January', async () => {
-    vi.setSystemTime(new Date(2027, 0, 7, 10, 0));
-    syncServer.seed('area_rating', [areaRatingRow(health, '2026-11', 7)]);
-
-    renderApp('/');
-
-    expect(await within(await homeRow()).findByText('Оцените декабрь')).toBeInTheDocument();
   });
 });
 

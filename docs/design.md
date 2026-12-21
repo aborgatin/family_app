@@ -25,7 +25,7 @@ step with the headings).
   SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows,
   DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge,
   StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar, PictureChoice, ConfirmRow,
-  ActionSheet, CardGrid and Card, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections,
+  ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections,
   Toast, Spinner
 
 ## Tokens
@@ -276,7 +276,8 @@ drag handle), `settings`, `spinner`; a new icon is added to the map in `Icon.tsx
 ### EmptyState
 
 A centred quiet message where a screen or list has nothing yet: optional large `icon`, the text,
-an optional `action` under it (e.g. «Повторить»). `compact` drops its vertical padding inside a
+an optional `action` under it (e.g. «Повторить»), and an optional `error`, the action's failure, in
+`destructive` `footnote` under it, announced (an `alert`). `compact` drops its vertical padding inside a
 `CenteredPage`. Same on every device.
 
 ### StatusScreen
@@ -830,7 +831,8 @@ A white picture on a coloured rounded square, iOS Settings style (ticket #211): 
 name, drawn 18px in `on-icon`) and `color` (one of `ICON_COLORS`: red, orange, green, teal, blue,
 indigo, purple, pink, grey, the `icon-*` tokens). Sized as a `ListRow` `leading`: 32px with 8px
 corners, 28px with 6px with a fine pointer. A List row's leading shows its List icon
-(`listIcon(list)`). Decorative (`aria-hidden`): the row's title names the List.
+(`listIcon(list)`). Decorative (`aria-hidden`): the row's title names the List. With `large` it
+is a `Tile`'s square: 52px with 12px corners, the picture 28px, on every pointer.
 `IconSquareButton` (`label`, `onClick`): the square as a button that opens `IconChoice`, at the
 right of «Название» in «Новый список»; a 44px target on touch, the accent ring on keyboard focus.
 
@@ -897,6 +899,35 @@ cards sit on the page `background`.
 - Touch: the whole card is the target, dimmed while pressed. Fine pointer: dimmed on hover.
 - Keyboard: Tab reaches each card in order (accent outline, offset 2px), Enter opens it.
 
+### TileGrid and Tile
+
+A grouped cell of tiles, iOS home-screen style: one per module in «Разделы» on Home (ticket #215).
+`TileGrid` takes a `header` (as a `GroupedSection`'s; it names the section, a region, and its
+`list`) and `Tile`s as children, on one `cell` with rounded corners, **four to a row on every
+width** (each a quarter of the cell), 16px between rows.
+
+A `Tile` is a `large` `IconSquare` (`icon`, `color`) with its `label` under it (`caption`, one
+line, cut with an ellipsis), centred in its quarter:
+
+- **Live** (`to`): a link to the module's screen, dimmed while pressed, on hover with a fine
+  pointer. Optional `badge` (`{count, label}`): a `CountBadge` at the square's top right corner,
+  hidden at 0; the link is then named «Идеи, ждут вашего ответа: 2» (the label, a comma, the
+  badge's `label`).
+- **Upcoming** (`soon`, the already translated toast text): a button at 45% opacity, with
+  «скоро» (`caption`, `secondary-label`) under the label, named «Ссылки, скоро». A tap shows
+  `soon` in the grid's own `Toast` (`info`), one at a time, the latest tap's; ⓧ closes it, and it
+  goes with the screen.
+- Keyboard: Tab reaches each tile in order (accent outline, offset 2px), Enter opens or shows it.
+
+### CountBadge
+
+A red circle with a white number, iOS app-badge style: how many things wait on the Member (the
+«Идеи» tile's Ideas awaiting their answer). `count` (nothing at 0; «99+» over 99) and `label`,
+what it counts («ждут вашего ответа: 2»), read in place of the bare number. 20px tall, at least
+as wide, `caption` semibold with tabular digits, in `on-accent` on `destructive-fill` (a pair
+`theme.test.ts` checks at 4.5:1 in both themes), with a 2px `cell` ring that keeps it apart from
+what it overlaps.
+
 ### RadarWheel
 
 The wheel of Life areas (spec #151, #156): a row of a `GroupedSection` the whole cell wide, an SVG
@@ -947,12 +978,14 @@ first group; the groups spaced as `Sections` spaces them. A region named by the 
 
 A short message about something that happened away from the screen the Member is on, floating
 above the bottom of the window in the 640px column (16px margins on a phone, above the home
-indicator): `cell` with a hairline border and shadow, the text in `destructive`, and an ⓧ
-(`clear` icon, named «Закрыть») that closes it. Announced as an `alert`; it disables nothing.
-Placed once by the app (`app/SaveRejectedToast`, inside `AppShell`), never by a screen. On the tab
-screens it floats above the `TabBar` instead of over it (`AppShell` counts the mounted tab bars, as
-it does nav bars). Its only use: «Не удалось сохранить» (with the reason) after the server rejected
-a change, shown once, until closed or the Member's next change.
+indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
+the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
+Announced as an `alert`; it disables nothing. On the tab screens it floats above the `TabBar`
+instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Two uses:
+«Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
+(`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
+and, `info`, what an upcoming `Tile` will be, placed by its `TileGrid`. A screen places none of
+its own.
 
 ### Spinner
 
