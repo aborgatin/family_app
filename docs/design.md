@@ -933,11 +933,11 @@ line, cut with an ellipsis), centred in its quarter:
 ### CountBadge
 
 A red circle with a white number, iOS app-badge style: how many things wait on the Member (the
-«Идеи» tile's Ideas awaiting their answer). `count` (above 0: a `Tile` leaves the badge out at 0; «99+» over 99) and `label`,
-what it counts («ждут вашего ответа: 2»), read in place of the bare number. 20px tall, at least
-as wide, `caption` semibold with tabular digits, in `on-accent` on `destructive-fill` (a pair
-`theme.test.ts` checks at 4.5:1 in both themes), with a 2px `cell` ring that keeps it apart from
-what it overlaps.
+«Идеи» tile's Ideas awaiting their answer). `count` (above 0: a `Tile` leaves the badge out at
+0; «99+» over 99) and `label`, what it counts («ждут вашего ответа: 2»), read in place of the
+bare number. 20px tall, at least as wide, `caption` semibold with tabular digits, in `on-accent`
+on `destructive-fill` (a pair `theme.test.ts` checks at 4.5:1 in both themes), with a 2px `cell`
+ring that keeps it apart from what it overlaps.
 
 ### RadarWheel
 

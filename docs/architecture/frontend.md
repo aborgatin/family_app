@@ -242,9 +242,9 @@ typed URL) it goes back to «Списки». A List's screens (the List, its set
 Item, «Выполненные ранее») sit under one layout route, `ListScreens`, a `LinkStateScope` (design.md
 "Link") of the origin (`useListOrigin`) that `covers` `/lists/…`: every link and back button among
 them passes it on, so the List still goes back to «Семья» after an inner screen, and a new link
-can't forget it; a link leaving them (to Home, «Списки», a Child or Goal page) takes nothing along. A Child
-list not opened from Home keeps going back to its Child page, a Goal list's screen is its Goal
-page, and List
+can't forget it; a link leaving them (to Home, «Списки», a Child or Goal page) takes nothing
+along. A Child list not opened from Home keeps going back to its Child page, a Goal list's screen
+is its Goal page, and List
 settings goes back to its List. Deleting a List goes where its back goes (`useListBack`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
@@ -1322,9 +1322,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   «⋯» (`TurnOnOffer`): an `EmptyState` with the `target` icon, «Оценивайте сферы жизни раз в месяц,
   ставьте цели на год и отмечайте привычки. Это видно только вам.» (`goals.offer.text`) and the
   `primary` «Включить», which turns the switch on as Settings does (`useAutoSaveAction` over
-  `turn(true)`; offline, «Нужен интернет, чтобы включить» as the `EmptyState`'s `error`); the pulled row
-  then shows the hub. The
-  other Goals screens still go to Home while the switch is off.
+  `turn(true)`; offline, «Нужен интернет, чтобы включить» as the `EmptyState`'s `error`); the
+  pulled row then shows the hub. The other Goals screens still go to Home while the switch is off.
 - **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
   month)`, `checkInId(habitId, day)` and `monthlyReviewId(memberId, month)` (sync.md "Client
   UUIDs"); `inIdOrder` (Area ratings, Check-ins, Monthly reviews) and `inCreationOrder` (Goals,
