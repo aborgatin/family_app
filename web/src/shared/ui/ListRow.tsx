@@ -1,21 +1,52 @@
 import type { ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { RouterLink } from './linkState';
 import { ROW_FRAME } from './GroupedSection';
 import { Icon, type IconName } from './Icon';
 import { Spinner } from './Spinner';
 
 type RowAction =
-  /** Opens another screen: the row gets a chevron. */
-  | { to: string; href?: never; onClick?: never; destructive?: never; accent?: never }
+  /**
+   * Opens another screen: the row gets a chevron. `state` goes into the history entry it opens
+   * (where the screen was opened from).
+   */
+  | {
+      to: string;
+      state?: unknown;
+      href?: never;
+      onClick?: never;
+      destructive?: never;
+      accent?: never;
+    }
   /** Opens a page outside the app in a new tab: an accent-coloured row (an Idea's issue link). */
-  | { href: string; to?: never; onClick?: never; destructive?: never; accent?: never }
+  | {
+      href: string;
+      to?: never;
+      state?: never;
+      onClick?: never;
+      destructive?: never;
+      accent?: never;
+    }
   /**
    * Does something; `destructive` makes it a red row (e.g. «Выйти», «Удалить …»), `accent` an
    * accent-coloured one that adds something (e.g. «Пригласить взрослого…»).
    */
-  | { onClick: () => void; destructive?: boolean; accent?: boolean; to?: never; href?: never }
+  | {
+      onClick: () => void;
+      destructive?: boolean;
+      accent?: boolean;
+      to?: never;
+      state?: never;
+      href?: never;
+    }
   /** Only shows something: not tappable. */
-  | { to?: never; href?: never; onClick?: never; destructive?: never; accent?: never };
+  | {
+      to?: never;
+      state?: never;
+      href?: never;
+      onClick?: never;
+      destructive?: never;
+      accent?: never;
+    };
 
 /** What a row shows, the same in a `ListRow` and an `EditableRow`. */
 export interface RowContentProps {
@@ -23,6 +54,11 @@ export interface RowContentProps {
   title: ReactNode;
   /** A second, smaller line under the title (e.g. an email). */
   subtitle?: ReactNode;
+  /**
+   * Already translated; read by VoiceOver after the title but not shown: what a picture in the
+   * row says (a List's Visibility badge, «Личный»).
+   */
+  spokenText?: string;
   /**
    * Shows the whole subtitle, wrapped anywhere, instead of cutting it with «…»: for text the user
    * may need to read or select in full (a link to copy by hand).
@@ -67,6 +103,7 @@ type ListRowProps = RowAction &
 export function ListRow({
   title,
   subtitle,
+  spokenText,
   wrapSubtitle,
   wrapTitle,
   leading,
@@ -82,6 +119,7 @@ export function ListRow({
     <RowInside
       title={title}
       subtitle={subtitle}
+      spokenText={spokenText}
       wrapSubtitle={wrapSubtitle}
       wrapTitle={wrapTitle}
       leading={leading}
@@ -104,7 +142,7 @@ export function ListRow({
 
   if (action.to !== undefined) {
     return (
-      <RouterLink to={action.to} className={`${ROW} ${TAPPABLE}`}>
+      <RouterLink to={action.to} state={action.state} className={`${ROW} ${TAPPABLE}`}>
         {inside}
       </RouterLink>
     );
@@ -181,6 +219,7 @@ const TONES = { label: '', destructive: 'text-destructive', accent: 'text-accent
 export function RowInside({
   title,
   subtitle,
+  spokenText,
   wrapSubtitle = false,
   wrapTitle = false,
   leading,
@@ -212,6 +251,7 @@ export function RowInside({
       >
         <span className={field ? 'block' : wrapTitle ? 'block wrap-break-word' : 'block truncate'}>
           {title}
+          {spokenText !== undefined && <span className="sr-only">, {spokenText}</span>}
         </span>
         {below}
         {subtitle !== undefined && (

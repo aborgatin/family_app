@@ -1,7 +1,17 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
-import { GroupedSection, InputRow, SegmentedControl, Sheet, useFooterLines } from '@/shared/ui';
+import {
+  GroupedSection,
+  IconChoice,
+  IconSquareButton,
+  InputRow,
+  SegmentedControl,
+  Sheet,
+  useFooterLines,
+} from '@/shared/ui';
+import { kindIcon, type ListIcon } from './listIcon';
+import { useListIconPictures } from './listIconSets';
 import {
   CHILD_LIST_KINDS,
   hasVisibility,
@@ -12,9 +22,41 @@ import {
   type Visibility,
   VISIBILITY_CHOICES,
 } from './listTypes';
+import { newListId } from './useLists';
 
 type Field = 'name' | 'kind';
+
 const FIELDS: readonly Field[] = ['name', 'kind'];
+
+/**
+ * «Новый список» opened from a screen («Списки», a Child page): `open` opens it with a new List's
+ * id, made once per opening (S3), for `kind` (or a kind to choose); `sheet` is the open sheet, to
+ * render, or nothing. With `childId` it creates that Child's Child list.
+ */
+export function useNewListSheet(
+  save: NewListSheetProps['save'],
+  childId?: string,
+): { open: (kind?: ListKind) => void; sheet: ReactNode } {
+  const [adding, setAdding] = useState<{ id: string; kind?: ListKind }>();
+  const sheet = adding !== undefined && (
+    <NewListSheet
+      key={adding.id}
+      id={adding.id}
+      save={save}
+      childId={childId}
+      kind={adding.kind}
+      onClose={() => {
+        setAdding(undefined);
+      }}
+    />
+  );
+  return {
+    open: (kind) => {
+      setAdding({ id: newListId(), kind });
+    },
+    sheet,
+  };
+}
 
 interface NewListSheetProps {
   /** The new List's id, made once when the sheet opened (S3). */
@@ -26,7 +68,7 @@ interface NewListSheetProps {
   /** Opened on a Child page: the Child the new List is about (a Child list). */
   childId?: string;
   /**
-   * Opened from a kind's «Добавить …» row on Home: the new List's kind, so there is no Вид to
+   * Opened by «+» on «Списки» for its selected kind: the new List's kind, so there is no Вид to
    * choose, and the sheet is titled for it («Новый список покупок»).
    */
   kind?: ListKind;
@@ -37,7 +79,9 @@ interface NewListSheetProps {
  * «Общий» unless changed), saved only with «Готово». Visibility is hidden while «Желания» is
  * chosen: a Wish list is always Shared. With `childId` it creates a Child list: Вид is TODO /
  * Желания only and there is no Visibility, since a Child list is always Shared. With `kind` the
- * kind is given and Вид is left out.
+ * kind is given and Вид is left out. The button next to Название shows the List icon, the kind's
+ * (grey while no kind is chosen) until the Member picks a picture or colour in IconChoice; only
+ * what was picked is sent, so a List keeps showing its kind's picture or colour for the other.
  */
 export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: NewListSheetProps) {
   const { t } = useTranslation();
@@ -46,6 +90,15 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
   const [kind, setKind] = useState<ListKind | undefined>(givenKind);
   const [visibility, setVisibility] = useState<Visibility>('SHARED');
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<Field>>({});
+  const pictures = useListIconPictures();
+  /** The picture and colour the Member picked, each `undefined` until picked. */
+  const [picked, setPicked] = useState<Partial<ListIcon>>({});
+  const [choosingIcon, setChoosingIcon] = useState(false);
+  const kindsIcon = kindIcon(kind);
+  const icon: ListIcon = {
+    icon: picked.icon ?? kindsIcon.icon,
+    color: picked.color ?? kindsIcon.color,
+  };
 
   async function done() {
     const missing: FieldMessages<Field> = {};
@@ -59,6 +112,8 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
       kind,
       visibility: choosesVisibility(kind) ? visibility : 'SHARED',
       ...(childId !== undefined && { childId }),
+      ...(picked.icon !== undefined && { icon: picked.icon }),
+      ...(picked.color !== undefined && { iconColor: picked.color }),
     });
     onClose();
   }
@@ -90,6 +145,15 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
           autoComplete="off"
           value={name}
           onChange={setName}
+          trailing={
+            <IconSquareButton
+              {...icon}
+              label={t('lists.icon.row')}
+              onClick={() => {
+                setChoosingIcon(true);
+              }}
+            />
+          }
         />
         {givenKind === undefined && (
           <SegmentedControl
@@ -111,6 +175,15 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
           />
         )}
       </GroupedSection>
+      <IconChoice
+        open={choosingIcon}
+        onOpenChange={setChoosingIcon}
+        pictures={pictures}
+        value={icon}
+        onChange={(pick) => {
+          setPicked((before) => ({ ...before, ...pick }));
+        }}
+      />
     </Sheet>
   );
 }

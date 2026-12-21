@@ -15,7 +15,7 @@ import {
 import { ideaRowByline } from './ideaTexts';
 import { ideaPath } from './ideasPaths';
 import { useNewIdeaSheet } from './NewIdeaSheet';
-import { awaitedQuestion, discussionsByIdea, useIdeaComments } from './useIdeaComments';
+import { discussionsByIdea, isAwaitingAnswer, useIdeaComments } from './useIdeaComments';
 import { hasStatusBadge, segmentOf, useIdeas, type Idea, type IdeaSegment } from './useIdeas';
 
 const EMPTY_SEGMENT = {
@@ -103,7 +103,7 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
               {shown.map((idea) => {
                 const author = members?.get(idea.authorId);
                 const discussion = discussions.get(idea.id) ?? [];
-                const awaiting = awaitedQuestion(idea, discussion) !== undefined;
+                const awaiting = isAwaitingAnswer(idea, discussion);
                 return (
                   <ListRow
                     key={idea.id}

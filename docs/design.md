@@ -19,13 +19,14 @@ step with the headings).
   keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with
   undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button, Link,
-  Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection, ColorChoice,
-  DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow, SegmentedControl,
-  SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows, DoneToggle,
-  SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge, StatusSteps,
-  CommentRow, Composer, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card,
-  RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+- [Components](#components): one `###` per `shared/ui` component: AppShell, TabBar, Page, Button,
+  Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection,
+  ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow,
+  SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows,
+  DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge,
+  StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar, PictureChoice, ConfirmRow,
+  ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge, RadarWheel, GoalProgressBar,
+  HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -59,6 +60,8 @@ a new token here, with its light and dark values.
 | `overlay`          | black at 35%     | black at 55%     | the dimmed page behind an action sheet     |
 | `swatch-edge`      | black at 12%     | white at 18%     | hairline around a colour dot (`Swatch`)    |
 | `check-shadow`     | black at 50%     | black at 50%     | keeps the white check on a colour readable |
+| `icon-red` … `icon-grey` | see below  | see below        | the square under a white picture (`IconSquare`) |
+| `on-icon`          | `#FFFFFF`        | `#FFFFFF`        | the picture on an `icon-*` square          |
 | `child`            | the Child color  | the Child color  | a Child avatar's drawing (`ChildAvatar`)   |
 | `child-tint`       | Child color 22% on `cell` | Child color 34% on `cell` | the circle under it |
 | `child-face`       | Child color 38% on white | same           | the drawing's face                         |
@@ -73,6 +76,22 @@ button is `#0071E3` (white on `#0A84FF` is 3.7:1), and the swipe «Удалит�
 (white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with
 the Child colours; besides controls it only marks progress (a Goal's bar, the steps reached in
 `StatusSteps`).
+
+The nine icon colours colour a picture only (a List icon, `IconSquare`): decoration, so the accent
+rule above stands. They are the iOS system colours darkened until the white picture (`on-icon`)
+reaches 3:1 on each, WCAG's minimum for a graphic, checked in both themes by `theme.test.ts`:
+
+| Colour   | Light     | Dark      |
+| -------- | --------- | --------- |
+| `red`    | `#E0302A` | `#E5352E` |
+| `orange` | `#D96400` | `#DE6A00` |
+| `green`  | `#248A3D` | `#2E9447` |
+| `teal`   | `#00808F` | `#00899A` |
+| `blue`   | `#1A6FD9` | `#2577E6` |
+| `indigo` | `#5452CC` | `#5E5CE6` |
+| `purple` | `#9A44C9` | `#A64FD6` |
+| `pink`   | `#D6245A` | `#E02D63` |
+| `grey`   | `#737378` | `#7C7C82` |
 
 The app icon (`web/public/icon.svg`) is the house in `accent`; maskable and Apple icons are padded
 on white. Manifest `theme_color` / `background_color` are the light `background`.
@@ -107,7 +126,8 @@ iOS 26+ blurs the top of a Home Screen app's page over the nav bar's buttons, an
 style nor a solid bar stopped it on iOS 27.2.1. The page bottom pads by `safe-area-inset-bottom`,
 the sides by `safe-area-inset-left/right`. Components pad with the utilities in `theme.css`:
 `px-safe-<n>` (the side inset, but at least spacing `n`), `pt-safe-<n>` / `pb-safe-<n>` (the inset
-plus spacing `n`).
+plus spacing `n`), `pb-tab-bar-<n>` (the inset, the `TabBar`'s row `--tab-bar-height`, plus spacing
+`n`: what a `Page` and a `Toast` keep clear of on the tab screens).
 
 ## Rules every component follows
 
@@ -148,8 +168,9 @@ plus spacing `n`).
   the same reason share one line, whose «Повторить» retries them all. When each row saves in
   its own component (an edit-mode list), the section takes `useRowFailures()` → `{messages,
   report}`, passes `messages` on, and each row calls `useReportFailure(report, name, failure)`
-  for each of its auto-saved fields (cleared when the row goes). No screen writes its own saving
-  state.
+  for each of its auto-saved fields (cleared when the row goes). A one-tap action that saves at
+  once without showing a value (the Goals hub's «Включить») takes `useAutoSaveAction({name, save,
+  offlineMessage})` → `{run, busy, failure}`. No screen writes its own saving state.
 - **Explicit confirm** only for: auth forms (full-width primary button), creating something
   (a «Новый …» sheet with «Отмена» / «Готово», so a half-filled item is never saved), an Illness
   event's sheet, which edits the event with the same rows it was logged with, and the password
@@ -170,7 +191,8 @@ send button, the close of Toast and OfflineIndicator, `CardGrid`'s cards) the on
 `ROW_FRAME`). Feature code uses nothing
 else to draw: no raw `button` / `input` / `select` / `textarea` / `form` / `a`, no `className` or
 `style`, no UI library (CODING_STANDARDS U1, enforced by lint). The auto-save hooks
-`useAutoSaveText()`, `useAutoSaveChoice()`, `autoSaveMessages()`, `useRowFailures()` and
+`useAutoSaveText()`, `useAutoSaveChoice()`, `useAutoSaveAction()`, `autoSaveMessages()`,
+`useRowFailures()` and
 `useReportFailure()` are described under
 [Saving and deleting](#saving-and-deleting).
 
@@ -190,15 +212,31 @@ Three more hooks keep screens from writing the same state twice:
 
 ### AppShell
 
-The layout route around every screen (`app/routes.tsx`). One content pane today; M2's two-pane
-layout adds a sidebar next to it here, so screens don't change. Screens never use it directly.
+The layout route around every screen (`app/routes.tsx`): one content pane, as wide as the window,
+on every device (spec #208 keeps the single pane: no sidebar; the two tab screens get a bottom
+`TabBar` instead). Screens never use it directly. Its `children` float over every screen (the
+app's `Toast`); they and the screens (a `TileGrid`'s `Toast`) know whether a `TabBar` is shown.
+
+### TabBar
+
+The iOS tab bar (#213), fixed at the bottom of the window over `bar` (with the backdrop blur) and a
+top hairline (`separator`). `tabs`: `{to, label, icon}` in order; each tab is a link with an `Icon`
+(24px) over its label in `caption`, `accent` for the current one (`aria-current="page"`: its path is
+the location's, exactly) and `secondary-label` for the others. A `nav` named by `label` («Вкладки»).
+Its row is `--tab-bar-height` (3rem, `theme.css`) tall, padded by `safe-area-inset-bottom`; a
+`Page` (`pb-tab-bar-12`) and a `Toast` (`pb-tab-bar-5`) read the same height. Wide windows get the
+same bar along the bottom, its tabs spread across the 640px column. Keyboard: Tab reaches each tab
+after the content, Enter opens it. Given to a `Page` as `tabBar`, by Home and «Списки» only
+(`app/AppTabBar`: «Главная», «Списки»), so inner screens have none.
 
 ### Page
 
 Every logged-in screen is one `Page`: `title`, optional `back` (`{to, title}` of the previous
 screen) and `actions` (the nav bar's trailing slot), then the content. Optional `subtitle`: a
 line in `subhead` `secondary-label` under the large title, scrolling away with it (an Idea's
-«Анна · вчера»).
+«Анна · вчера»). The back button carries the `LinkStateScope`'s history state, as every link
+(see Link). Optional `tabBar`: a `TabBar` at the bottom, given only by the tab screens (Home and
+«Списки»); the content then leaves room under it for the bar.
 
 - The nav bar is sticky. At the top it is transparent; once content scrolls under it, it turns
   translucent (`bar` + backdrop blur) with a hairline. The large title (`h1`) scrolls away with the
@@ -222,28 +260,37 @@ opacity.
 
 ### Link
 
-Goes to another screen (`to`). Looks like the `Button` of the same `variant` and `size` (`small` in
-a section footer: «Подключить ассистента»), and takes the same
-content (text, icon + text, or icon + `label`). Use `Button` when it does anything besides
-navigating.
+Goes to another screen (`to`; optional `state` goes into the history entry it opens). Looks like
+the `Button` of the same `variant` and `size` (`small` in a section footer: «Подключить
+ассистента»), and takes the same content (text, icon + text, or icon + `label`). Use `Button` when
+it does anything besides navigating.
+
+Every in-app link of the kit (`Link`, a `Page`'s back button, `ListRow`, `EditableRow`, `FileRow`,
+`CardGrid`, `NavMenu`; `useScopedNavigate()` for a navigation in code) puts the history state of the
+`LinkStateScope` around it into the entry it opens, unless it is given a `state` of its own, when
+it goes to a path the scope `covers`: a group of screens that passes on where it was opened from (a
+List's screens, from Home) wraps them once in a scope, so no link among them can forget it, and a
+link leaving them (back to Home) takes nothing along.
 
 ### Icon
 
 `<Icon name="settings" />`. Wraps `lucide-react`; features never import lucide. Names: `add` (+,
-«Предложить идею» in the Ideas' nav bar), `back`, `check` (the chosen colour), `chevron`, `clear` (a
-circled ×), `description` (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus`
-(edit mode's ⊖), `more` (⋯, a `NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with
-lines: a PDF in `FileViewer`), `offline` (crossed globe), `paperclip` (an Illness event's Document,
-📎 in the spec), `private` (a lock: a Private List), `reorder` (≡, a drag handle), `settings`,
-`shared` (two people: a Shared List), `spinner`; a new icon is added to the map in `Icon.tsx`.
-Decorative (`aria-hidden`) unless given a `label`. Takes the current text colour, or
-`secondary-label` with `secondary`; default size 22px.
+«Предложить идею» in the Ideas' nav bar), `back`, `cart`, `listChecks` and `gift` (List icons, on an
+`IconSquare`), `private` (a lock) and `shared` (two people) (a List's Visibility badge on an
+`IconSquare`), `check` (the chosen colour), `chevron`, `clear` (a circled ×), `description`
+(left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a
+`NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`),
+`offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
+drag handle), `settings`, `spinner`; a new icon is added to the map in `Icon.tsx`. Decorative
+(`aria-hidden`) unless given a `label`. Takes the current text colour, or `secondary-label` with
+`secondary`; default size 22px.
 
 ### EmptyState
 
 A centred quiet message where a screen or list has nothing yet: optional large `icon`, the text,
-an optional `action` under it (e.g. «Повторить»). `compact` drops its vertical padding inside a
-`CenteredPage`. Same on every device.
+an optional `action` under it (e.g. «Повторить»), and an optional `error`, the action's failure,
+in `destructive` `footnote` under it, announced (an `alert`). `compact` drops its vertical padding
+inside a `CenteredPage`. Same on every device.
 
 ### StatusScreen
 
@@ -409,7 +456,8 @@ wide. Built on Radix Dialog: focus starts in the first field and goes back to th
 cancels; a click outside does nothing (it would lose what was typed). The screen owns the field
 state, validates on «Готово» and shows messages in the group footer like any form; it closes the
 sheet once saved. Mount it only while open (with a `key` per item being created), so it starts
-empty each time.
+empty each time. A sheet may open another from one of its rows (IconChoice from «Новый список»):
+its submit stops there, so the inner «Готово» never confirms the outer sheet.
 
 ### Swatch
 
@@ -434,7 +482,8 @@ type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/
 label stays the field's name. `inputMode` `decimal` asks touch keyboards for digits and a decimal
 separator (a Goal's numbers); the text stays as typed, a decimal comma included. `labelHidden`:
 under a group header that already names the field («Коротко» on «Новая идея»), the label names it
-for assistive technology only and the field takes the whole row.
+for assistive technology only and the field takes the whole row. `trailing`: a control at the right
+of the field, in the same row (an `IconSquareButton` in «Новый список»).
 
 ### TextAreaRow
 
@@ -509,11 +558,13 @@ subtitle with the label.
 ### ListRow
 
 A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (second, smaller line),
-`leading` (an `Initials`, a `ChildAvatar`, a colour dot; centred in an `Initials`-wide slot, and the
-hairline above the row then starts at the text, as on iOS), `value` (right-aligned, secondary
-colour), `busy` (spinner). What it does decides what it is:
+`leading` (an `Initials`, a `ChildAvatar`, an `IconSquare`, a colour dot; centred in an
+`Initials`-wide slot, and the hairline above the row then starts at the text, as on iOS), `value`
+(right-aligned, secondary colour), `busy` (spinner). What it does decides what it is:
 
-- `to`: opens another screen, chevron on the right (a link);
+- `to`: opens another screen, chevron on the right (a link); `state` goes into the history entry
+  (a List row on Home says it was opened from Home, so the List goes back there), else the
+  `LinkStateScope`'s (see Link);
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
   accent text for a row that adds something («Пригласить взрослого…», «Добавить ребёнка»);
 - `href`: opens a page outside the app in a new tab, accent text, no chevron (an Idea's «Issue
@@ -528,13 +579,14 @@ hand). `wrapTitle` does the same for the title, wrapping between words: an Illne
 whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description
 in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link
 that wasn't copied). `badges`: `Badge`s in a line of their own under the subtitle, 4px apart,
-wrapping (an Idea's «Обсуждаем»).
+wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text VoiceOver reads after the
+title, «, Личный», but not shown: what a picture in the row says (a List's Visibility badge).
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the
 row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine
 pointer), showing an `Icon` (`icon`, in `secondary-label`); `state` goes into the history entry it
-opens. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document while a tap on the
-rest of the row opens the event's sheet.
+opens, as for `to`. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document
+while a tap on the rest of the row opens the event's sheet.
 
 ### LoadingRow
 
@@ -599,7 +651,8 @@ date («15 нояб., 15:00 ↻ · Даша»), «Даша» alone without one, 
 control of its own: a Done Item's text opens the Item screen while its `DoneToggle` still
 unticks it. No chevron; the title keeps its look (`muted` included), dims while pressed, and its
 target is the row's whole height beside the leading control. Not in edit mode, where the row
-shows plain `title`, and not with `input`.
+shows plain `title`, and not with `input`. `textTo` and `details` carry the `LinkStateScope`'s
+history state (see Link).
 
 `highlighted` points the row out (an open Item added again by name): while set the row is scrolled
 into view (nearest edge, smooth) and covered by a 15% `accent` tint above its swipe layer
@@ -717,13 +770,17 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 
 «⋯» in a `Page`'s nav bar (`actions`): an icon button (`more`, named by its translated `label`,
 «Ещё», `ui.more`) that looks like an icon `Button` and opens a menu of the screen's less used
-places, each `{label, to}`, opening that screen, or its actions, each `{label, onSelect}` (a copy
-says it worked in a section footer, `useCopy()`). The menu opens under the button, aligned to its
-right edge, in `cell` with a hairline border, rows in `body`, the highlighted one `accent` with
-white text. With no entries the button is there but disabled. The Goals hub has «Сферы» and «Все
-итоги»; an Idea has «Скопировать ссылку» (#193). Tap, click, Enter or Space opens it; arrows move,
-Enter opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine
-pointer: compact. Built on Radix DropdownMenu (non-modal).
+places, each `{label, to}` (with the `LinkStateScope`'s history state), opening that screen, or
+its actions, each `{label, onSelect}` (a copy says it worked in a section footer, `useCopy()`). The
+menu opens under the button, aligned to its right edge, in `cell` with a hairline border, rows in
+`body`, the highlighted one `accent` with white text. With no entries the button is there but
+disabled. The Goals hub has «Сферы» and «Все итоги»; an Idea has «Скопировать ссылку» (#193); the
+List screen has «Закрепить на главной» (or «Открепить от главной») and «Настройки», and a Goal page
+with a Goal list the first of them (#214). Tap, click, Enter or Space opens it; arrows move, Enter
+opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine pointer:
+compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries leaves it
+out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry that may be
+missing goes in as `...(item === undefined ? [] : [item])` (the List screen's pin entry).
 
 ### RowContextMenu
 
@@ -784,6 +841,38 @@ Cmd/Ctrl+Enter sends. The screen clears the text after sending. Same on every de
 the accent outline (on the field with a fine pointer only, as every field; on the chip and the send
 button always, as every button).
 
+### IconSquare
+
+A white picture on a coloured rounded square, iOS Settings style (ticket #211): `icon` (an `Icon`
+name, drawn 18px in `on-icon`) and `color` (one of `ICON_COLORS`: red, orange, green, teal, blue,
+indigo, purple, pink, grey, the `icon-*` tokens). Sized as a `ListRow` `leading`: 32px with 8px
+corners, 28px with 6px with a fine pointer. A List row's leading shows its List icon
+(`listIcon(list)`). Decorative (`aria-hidden`): the row's title names the List. With `large` it
+is a `Tile`'s square: 52px with 12px corners, the picture 28px, on every pointer. `badge`
+(`private` | `shared`): a List's Visibility as a 19px circle at the square's bottom-right corner,
+overhanging it by 6px, with a 13px picture (`Icon` `private`, a lock; `shared`, two people) and a
+2px ring in `cell` that cuts it from the square. Private stands out: a `label` circle, the picture
+in `cell`; Shared, the usual case, is quieter: a `tertiary-label` circle, the picture in `label`
+(both pairs in `theme.test.ts`). Shown in «Закреплённые» and «Списки» (`ListLinkRow`
+`showVisibility`), not on a Child page, where every List is Shared; still decorative: the row's
+`spokenText` says «Личный» or «Общий».
+`IconSquareButton` (`label`, `onClick`): the square as a button that opens `IconChoice`, at the
+right of «Название» in «Новый список»; a 44px target on touch, the accent ring on keyboard focus.
+
+### IconChoice
+
+The sheet «Иконка» that picks an icon square's picture and colour (a List icon, ticket #212): a
+`Sheet` titled «Иконка», one `GroupedSection` with the `ColorChoice` «Цвет» of the nine icon colours
+(named «Красный» … «Серый», drawn in their `icon-*` token), then the «Значок» `PictureChoice`
+(`shape="square"`): the `pictures` (`{value, label}`, an `Icon` name each) as `IconSquare`s in the
+chosen colour, six to a row, the current one ringed in `accent` (offset 2px). Picking saves at once
+(auto-save; `onChange` gets only what was picked, `{icon}` or `{color}`, so a List saves only
+that field and the other can stay its kind's), so «Готово»,
+«Отмена» and Esc only close it. Both are radios in a `radiogroup` named by its label: Tab reaches
+it, the arrows move the focus, Space, Enter or a click picks. Touch: 44px targets; fine pointer:
+36px. Opened from «Настройки списка» («Иконка», each pick a List upsert) and from «Новый список»
+(kept with the sheet until its «Готово»).
+
 ### ChildAvatar
 
 A Child's round picture (ticket #124): `name`, `color` (a Child color's `hex`; `undefined` draws in
@@ -799,7 +888,8 @@ One round picture of a few (the Child avatars), as a row of a `GroupedSection`, 
 `label` on top, the pictures (`options` `{value, label, picture}`) wrapping under it, the chosen one
 ringed in `accent` (offset 2px). Radios in a `radiogroup` named by the label: Tab reaches it, the
 arrows move the focus, Space, Enter or a click picks (and saves, with `useAutoSaveChoice()`'s
-`control`). Touch: 44px circles, 12px apart; fine pointer: 36px.
+`control`). Touch: 44px circles, 12px apart; fine pointer: 36px. `shape="square"` lays the
+pictures out six to a row and rings each as a rounded square: IconChoice's «Значок».
 
 ### ConfirmRow
 
@@ -832,6 +922,39 @@ cards sit on the page `background`.
 - Wide windows: the cards keep that width (172px) and as many as fit go in a row, from the left.
 - Touch: the whole card is the target, dimmed while pressed. Fine pointer: dimmed on hover.
 - Keyboard: Tab reaches each card in order (accent outline, offset 2px), Enter opens it.
+
+### TileGrid and Tile
+
+A grouped cell of tiles, iOS home-screen style: one per module in «Разделы» on Home (ticket #215).
+`TileGrid` takes a `header` (as a `GroupedSection`'s; it names the section, a region, and its
+`list`) and `Tile`s as children, on one `cell` with rounded corners. **Each tile is a fixed 76px
+column** (the 52px square, and «Медкарта», the longest label, in one line under it), and as many go
+in a row as fit, from the left (an auto-fill grid of fixed columns), **12px apart on a row and 12px
+between rows** (from one row's labels to the next row's squares); the list's 8px padding all round.
+Four to a row at a 390px phone, all six in one row on a desktop. A tile is only its square and its
+label: no caption line under it, live or upcoming.
+
+A `Tile` is a `large` `IconSquare` (`icon`, `color`) with its `label` under it (`caption`, one
+line, cut with an ellipsis), centred in its column:
+
+- **Live** (`to`): a link to the module's screen, dimmed while pressed, on hover with a fine
+  pointer. Optional `badge` (`{count, label}`): a `CountBadge` at the square's top right corner,
+  given only above 0; the link is then named «Идеи, ждут вашего ответа: 2» (the label, a comma, the
+  badge's `label`).
+- **Upcoming** (`soon`, the already translated toast text): a button at 45% opacity, nothing
+  under the label, but named «Ссылки, скоро» so a screen reader says it. A tap shows
+  `soon` in the grid's own `Toast` (`info`), one at a time, the latest tap's; ⓧ closes it, and it
+  goes with the screen.
+- Keyboard: Tab reaches each tile in order (accent outline, offset 2px), Enter opens or shows it.
+
+### CountBadge
+
+A red circle with a white number, iOS app-badge style: how many things wait on the Member (the
+«Идеи» tile's Ideas awaiting their answer). `count` (above 0: a `Tile` leaves the badge out at
+0; «99+» over 99) and `label`, what it counts («ждут вашего ответа: 2»), read in place of the
+bare number. 20px tall, at least as wide, `caption` semibold with tabular digits, in `on-accent`
+on `destructive-fill` (a pair `theme.test.ts` checks at 4.5:1 in both themes), with a 2px `cell`
+ring that keeps it apart from what it overlaps.
 
 ### RadarWheel
 
@@ -883,11 +1006,14 @@ first group; the groups spaced as `Sections` spaces them. A region named by the 
 
 A short message about something that happened away from the screen the Member is on, floating
 above the bottom of the window in the 640px column (16px margins on a phone, above the home
-indicator): `cell` with a hairline border and shadow, the text in `destructive`, and an ⓧ
-(`clear` icon, named «Закрыть») that closes it. Announced as an `alert`; it disables nothing.
-Placed once by the app (`app/SaveRejectedToast`), never by a screen. Its only use: «Не удалось
-сохранить» (with the reason) after the server rejected a change, shown once, until closed or the
-Member's next change.
+indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
+the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
+Announced as an `alert`; it disables nothing. On the tab screens it floats above the `TabBar`
+instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Two uses:
+«Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
+(`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
+and, `info`, what an upcoming `Tile` will be, placed by its `TileGrid`. A screen places none of
+its own.
 
 ### Spinner
 

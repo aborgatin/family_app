@@ -328,7 +328,8 @@ export default defineConfig([
   },
   {
     name: 'n1/ideas-say-author-in-tests',
-    files: [`${IDEAS}.test.{ts,tsx}`],
+    // `src/test/ideas.ts`: the Ideas' row fakes.
+    files: [`${IDEAS}.test.{ts,tsx}`, 'src/test/ideas.ts'],
     rules: { 'no-restricted-syntax': ['error', ...GLOSSARY_NAMES_IN_IDEAS_TESTS] },
   },
 

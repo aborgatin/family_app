@@ -1,22 +1,72 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { anna, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
+import { anna, invitesHandler, masha, membersHandler, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { syncServer } from '@/test/syncServer';
+import { moduleTile, moduleTiles } from '@/test/home';
 
 describe('Home', () => {
-  it('shows the large title «Семья» and the Lists', async () => {
+  it('shows the large title «Семья», then «Дети», «Разделы» and «Закреплённые», and no module rows', async () => {
     server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+    syncServer.seed('child', [masha]);
 
     renderApp('/');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Семья' })).toBeInTheDocument();
-    // A section per List kind, in this order.
-    await screen.findByRole('button', { name: 'Добавить список покупок' });
+    await screen.findByRole('region', { name: 'Дети' });
+    await screen.findByRole('region', { name: 'Закреплённые' });
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((header) => header.textContent),
-    ).toEqual(['Покупки', 'TODO', 'Желания']);
+    ).toEqual(['Дети', 'Разделы', 'Закреплённые']);
+    for (const row of ['Медкарта', 'Цели и сферы', 'Идеи']) {
+      expect(screen.queryByRole('region', { name: row })).not.toBeInTheDocument();
+    }
+  });
+
+  it('has a tile per module in «Разделы», the live ones opening their screens, then the upcoming ones, named «скоро» but not captioned', async () => {
+    server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+    const user = userEvent.setup();
+
+    const app = renderApp('/');
+
+    const items = await moduleTiles();
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Медкарта',
+      'Цели',
+      'Идеи',
+      'Ссылки',
+      'Рецепты',
+      'Поездки',
+    ]);
+    expect(
+      items.slice(3).map((item) => within(item).getByRole('button').getAttribute('aria-label')),
+    ).toEqual(['Ссылки, скоро', 'Рецепты, скоро', 'Поездки, скоро']);
+    await user.click(await moduleTile('Медкарта'));
+    expect(app.location()).toBe('/medical');
+    await app.router.navigate('/');
+    await user.click(await moduleTile('Идеи'));
+    expect(app.location()).toBe('/ideas');
+  });
+
+  it('shows what a greyed tile will be in a toast on its tap', async () => {
+    server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+    const user = userEvent.setup();
+
+    const app = renderApp('/');
+
+    const section = await screen.findByRole('region', { name: 'Разделы' });
+    await user.click(within(section).getByRole('button', { name: 'Ссылки, скоро' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Ссылки появятся скоро');
+    await user.click(within(section).getByRole('button', { name: 'Рецепты, скоро' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Рецепты появятся скоро');
+    await user.click(within(section).getByRole('button', { name: 'Поездки, скоро' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Поездки появятся скоро');
+    expect(app.location()).toBe('/');
+
+    await user.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Закрыть' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('opens Settings with the gear button in the nav bar', async () => {

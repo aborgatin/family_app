@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import { useSession } from '@/features/auth';
@@ -6,6 +6,8 @@ import {
   autoSaveMessages,
   ConfirmRow,
   GroupedSection,
+  IconChoice,
+  IconSquare,
   InputRow,
   ListRow,
   Page,
@@ -15,6 +17,8 @@ import {
   useAutoSaveChoice,
   useAutoSaveText,
 } from '@/shared/ui';
+import { listIcon } from './listIcon';
+import { useListIconPictures } from './listIconSets';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listCategoriesPath, listPath } from './listPaths';
 import {
@@ -26,7 +30,7 @@ import {
   VISIBILITY_CHOICES,
 } from './listTypes';
 import type { GoalHome } from './useGoalLists';
-import { useListHome } from './useListHome';
+import { useListBack } from './useListBack';
 import { useLists } from './useLists';
 import { useMute } from './useMute';
 
@@ -39,12 +43,13 @@ interface ListSettingsPageProps {
 
 /**
  * «Настройки списка» (`/lists/:id/settings`), back to the List: «Название» for either Member,
+ * «Иконка» for either Member (the List icon, chosen in IconChoice, each pick saved at once),
  * Visibility («Личный» / «Общий») only for the Owner and never for a Wish list or a Child list
  * (the server enforces all three), «Без уведомлений» on a Shared list (Child lists included; Mute,
  * the Member's own, through `useMute`), a Shopping list's «Категории» with «Переносить купленное
  * вниз» (Keep bought in place), and «Удалить список», only for the Owner (the server enforces
- * it), which asks first and then goes back to Home, or to the Child page for a Child list
- * (`useListHome`). A List that disappears while open says so. A Goal list has no settings
+ * it), which asks first and then goes where the List's back goes: Home, «Списки» or the Child
+ * page (`useListBack`). A List that disappears while open says so. A Goal list has no settings
  * (always Private, deleted with its Goal; the server refuses a Visibility change), so the screen,
  * reachable only by its address, goes to its Goal page. Data only through `useLists()`.
  */
@@ -121,6 +126,7 @@ function ListDetailsSection({ list, owned, save }: ListDetailsSectionProps) {
   return (
     <GroupedSection messages={autoSaveMessages([name.failure, visibility.failure])}>
       <InputRow label={t('lists.name')} autoComplete="off" {...name.input} />
+      <IconRow list={list} save={save} />
       {owned && hasVisibility(list.kind) && list.childId == null && (
         <SegmentedControl
           label={t('lists.visibility.label')}
@@ -129,6 +135,41 @@ function ListDetailsSection({ list, owned, save }: ListDetailsSectionProps) {
         />
       )}
     </GroupedSection>
+  );
+}
+
+/**
+ * «Иконка»: the List icon as it shows now, opening IconChoice, whose every pick is a List upsert
+ * at once (offline too, through the Outbox), whoever owns the List, of only the field picked: a
+ * picture or colour never chosen stays `null`, the kind's.
+ */
+function IconRow({ list, save }: Pick<ListDetailsSectionProps, 'list' | 'save'>) {
+  const { t } = useTranslation();
+  const pictures = useListIconPictures();
+  const [choosing, setChoosing] = useState(false);
+  const icon = listIcon(list);
+  return (
+    <>
+      <ListRow
+        title={t('lists.icon.row')}
+        value={<IconSquare {...icon} />}
+        onClick={() => {
+          setChoosing(true);
+        }}
+      />
+      <IconChoice
+        open={choosing}
+        onOpenChange={setChoosing}
+        pictures={pictures}
+        value={icon}
+        onChange={(pick) => {
+          void save(
+            list.id,
+            pick.icon === undefined ? { iconColor: pick.color } : { icon: pick.icon },
+          );
+        }}
+      />
+    </>
   );
 }
 
@@ -207,13 +248,13 @@ interface DeleteListSectionProps {
 }
 
 /**
- * «Удалить список»: asks «Удалить „…“ со всем содержимым?», deletes, and goes back to Home (to
- * the Child page for a Child list).
+ * «Удалить список»: asks «Удалить „…“ со всем содержимым?», deletes, and goes where the List's
+ * back goes (`useListBack`): Home or «Списки», the Child page for a Child list.
  */
 function DeleteListSection({ list, remove, homePath }: DeleteListSectionProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const home = useListHome(list, homePath);
+  const back = useListBack(list, homePath);
   return (
     <GroupedSection>
       <ConfirmRow
@@ -224,7 +265,7 @@ function DeleteListSection({ list, remove, homePath }: DeleteListSectionProps) {
         }}
         onConfirm={() => {
           // Leave first: the List is gone from the local store as soon as it is deleted.
-          void navigate(home.to, { replace: true });
+          void navigate(back.to, { replace: true });
           void remove(list.id);
         }}
       />

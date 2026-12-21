@@ -20,6 +20,7 @@ import {
   lifeAreaRow,
   monthlyReviewRow,
 } from '@/test/goals';
+import { pickFromMoreMenu } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -251,8 +252,7 @@ describe('The archive «Итоги»', () => {
     const user = userEvent.setup();
     const app = renderApp('/goals');
 
-    await user.click(await screen.findByRole('button', { name: 'Ещё' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Все итоги' }));
+    await pickFromMoreMenu(user, 'Все итоги');
 
     expect(app.location()).toBe('/goals/reviews');
     expect(await screen.findByRole('heading', { level: 1, name: 'Итоги' })).toBeInTheDocument();

@@ -30,10 +30,13 @@ const ACTION_ADDED = {
 const childCard = (name) =>
   `role=region[name="Дети"] >> role=link[name=/${name}/]`;
 const ITEM = 'role=textbox[name="Товар «Молоко 3,2%»"]';
-/** Steps from Home to the «Настройки списка» screen of the List with this name. */
+/** Steps from the List screen to its «⋯» menu: «Закрепить на главной» … «Настройки» (#214). */
+const LIST_MENU = { click: 'role=banner >> role=button[name="Ещё"]' };
+/** Steps from Home (or «Списки») to the «Настройки списка» screen of the List with this name. */
 const listSettings = (name) => [
   { click: `role=link[name=/${name}/]` },
-  { click: 'role=link[name="Настройки списка"]' },
+  LIST_MENU,
+  { click: 'role=menuitem[name="Настройки"]' },
   { waitFor: 'role=textbox[name="Название"]' },
 ];
 /** Steps from Home that turn «Переносить купленное вниз» off on «Гипермаркет» and go back to it. */
@@ -86,34 +89,19 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
-/**
- * Sets the phone's clock to `day` of this month at 10:00 and reloads (the server's clock stays):
- * for the Home row's «Оцените» (days 1–7, #163), which a route shoots on a day of its own. (A
- * route's `date` moves both clocks.)
- */
-const phoneDay = (day) => async (page) => {
-  const now = today();
-  await page.clock.setFixedTime(
-    new Date(now.getFullYear(), now.getMonth(), day, 10, 0),
-  );
-  await page.reload();
-};
-/**
- * Home's row «Цели и сферы»: by the start of its name, since in a month's first week its subtitle
- * «Оцените <месяц>» joins the name (#163).
- */
-const GOALS_ROW = "role=link[name=/^Цели и сферы/]";
-/** Steps on /settings that turn «Цели и сферы» on, then go back to Home, where its row shows. */
+/** Home's tile «Цели» in «Разделы» (#215). */
+const GOALS_TILE = 'role=region[name="Разделы"] >> role=link[name="Цели"]';
+/** Steps on /settings that turn «Цели и сферы» on, then go back to Home and its «Цели» tile. */
 const goalsOn = [
   { click: `${section("Цели и сферы")} >> text=Цели и сферы` },
   { waitFor: 'role=switch[name="Цели и сферы"][checked=true]' },
   { click: 'role=link[name="Семья"]' },
-  { waitFor: GOALS_ROW },
+  { waitFor: GOALS_TILE },
 ];
 /** Steps from /settings that turn «Цели и сферы» on and open «Сферы» from «⋯» on the hub (#155). */
 const goalsAreas = [
   ...goalsOn,
-  { click: GOALS_ROW },
+  { click: GOALS_TILE },
   { click: 'role=button[name="Ещё"]' },
   { click: 'role=menuitem[name="Сферы"]' },
   { waitFor: 'role=list[name="Сферы"]' },
@@ -121,7 +109,7 @@ const goalsAreas = [
 /** Steps from /settings that turn «Цели и сферы» on and open the hub with its wheel card (#156). */
 const goalsHub = [
   ...goalsOn,
-  { click: GOALS_ROW },
+  { click: GOALS_TILE },
   {
     waitFor:
       'role=region[name="Колесо сфер"] >> role=button[name="Итоги месяца"]',
@@ -561,19 +549,128 @@ export default {
     },
 
     // Home
-    // «Дети» with the seed's three Children (the odd last tile at the left), above «Списки».
+    // «Дети» with the seed's three Children (the odd last tile at the left), «Разделы» with the
+    // Goals switch off (#215: «Цели» shown all the same; «Ссылки», «Рецепты», «Поездки» greyed), then
+    // «Закреплённые»: Анна's pinned Lists by kind, then name, Маша's «Школа» among them (#214).
     {
       name: "home",
       path: "/",
-      steps: [{ waitFor: "text=Супермаркет" }, { waitFor: childCard("Соня") }],
+      steps: [{ waitFor: "text=Дела по дому" }, { waitFor: childCard("Соня") }],
     },
-    // The Goals switch on: «Цели и сферы» after «Медкарта» (#154).
+    // «Идеи» counts Анна's Ideas awaiting her answer: two of Борис's questions (#215).
+    {
+      name: "home-ideas-count",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        ...twoIdeas,
+        ideaComment("Подарки ко дням рождения детей", "boris@example.com", "За сколько напоминать?", { asksAuthor: true }),
+        ideaComment("Напоминать, когда заканчивается лекарство", "boris@example.com", "Каких лекарств?", { asksAuthor: true }),
+        { click: 'role=link[name="Семья"]' },
+        { waitFor: 'role=link[name="Идеи, ждут вашего ответа: 2"]' },
+      ],
+    },
+    // A greyed tile's tap: «Рецепты появятся скоро» in a toast above the tab bar (#215).
+    {
+      name: "home-soon-toast",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Дела по дому" },
+        { click: 'role=button[name="Рецепты, скоро"]' },
+        { waitFor: "role=alert >> text=Рецепты появятся скоро" },
+      ],
+    },
+    // A List's «⋯» (#214): «Открепить от главной» on a pinned one, then «Настройки».
+    {
+      name: "list-menu",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Супермаркет/]" },
+        { waitFor: ITEM },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Открепить от главной"]' },
+      ],
+    },
+    // An unpinned List's «⋯»: «Закрепить на главной».
+    {
+      name: "list-menu-unpinned",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Ремонт/]" },
+        { waitFor: "text=Задач пока нет" },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
+    },
+
+    // «Списки», the second tab (#213): «Покупки» the first time, one list by name, each List icon
+    // with its Visibility badge (two people on a Shared list).
+    {
+      name: "lists-shopping",
+      group: "Lists tab",
+      path: "/lists",
+      steps: [{ waitFor: "text=Гипермаркет" }],
+    },
+    // The todo kind (the second segment), chosen with a tap: Shared and Private together by name,
+    // the lock on the Private «Ремонт».
+    {
+      name: "lists-todo",
+      group: "Lists tab",
+      path: "/lists",
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        { click: 'role=radiogroup[name="Вид"] >> label:has-text("TODO")' },
+        { waitFor: "text=Ремонт" },
+      ],
+    },
+    // «Желания», remembered on the device from the last visit.
+    {
+      name: "lists-wish",
+      group: "Lists tab",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "WISH" },
+      steps: [{ waitFor: "text=Книги" }],
+    },
+    // A kind with no Lists: «Списков пока нет».
+    {
+      name: "lists-empty",
+      group: "Lists tab",
+      path: "/lists",
+      initScript: noLists,
+      steps: [{ waitFor: "text=Списков пока нет" }],
+    },
+    // «+»: the new List sheet for the chosen kind.
+    {
+      name: "lists-new",
+      group: "Lists tab",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        { click: 'role=button[name="Новый список покупок"]' },
+        { waitFor: "role=dialog" },
+        { wait: 300 },
+      ],
+    },
+    // The Goals switch on: Home as with it off, the «Цели» tile opening the hub (#215).
     {
       name: "home-goals",
-      group: "Goals: Home row",
+      group: "Goals: Home tile",
       path: "/settings",
       isolate: true,
       steps: [...goalsOn, { waitFor: "text=Супермаркет" }],
+    },
+    // The Goals switch off: the hub offers to turn it on, «Включить» (#215).
+    {
+      name: "goals-turn-on-offer",
+      group: "Goals: hub",
+      path: "/",
+      steps: [{ click: GOALS_TILE }, { waitFor: 'role=button[name="Включить"]' }],
     },
     // The hub «Цели и сферы» with nothing rated yet: the wheel's spokes, «Оценок пока нет» (#156),
     // and no Goals yet: «Целей пока нет», «+ Новая цель» (#157).
@@ -718,6 +815,22 @@ export default {
         { waitFor: "text=1 из 4 задач" },
       ],
     },
+    // A Goal with a Goal list (#214): its «⋯» holds only «Закрепить на главной».
+    {
+      name: "goal-menu",
+      group: "Goals: a Goal",
+      path: "/settings",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
+        ...openGoal("Ремонт"),
+        ...addSteps(["Смета"]),
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
+    },
     // Deleting a Goal with steps: «Вместе с ней удалятся 4 задачи.» (#158).
     {
       name: "goal-delete-steps",
@@ -745,39 +858,6 @@ export default {
         ...setCurrent("21,1"),
         { click: 'role=button[name="Отметить достигнутой"]' },
         { wait: 600 },
-      ],
-    },
-    // Home's «Цели и сферы» with the nearest checkpoint as its subtitle (#159): «Записаться на
-    // забег · <день>», the earliest open step with a Due date of an active Goal.
-    {
-      name: "home-goals-checkpoint",
-      group: "Goals: Home row",
-      path: "/settings",
-      isolate: true,
-      steps: [
-        // Past the 7th, so «Оцените» doesn't take the subtitle (#163).
-        phoneDay(15),
-        ...goalsHubWithGoals,
-        ...openGoal("Полумарафон"),
-        ...addSteps(["Купить кроссовки", "Записаться на забег"]),
-        ...dueStep("Купить кроссовки", 20),
-        ...dueStep("Записаться на забег", 5),
-        { click: 'role=banner >> role=link[name="Цели и сферы"]' },
-        { click: 'role=banner >> role=link[name="Семья"]' },
-        { waitFor: 'role=link[name=/Записаться на забег ·/]' },
-      ],
-    },
-    // Home's «Цели и сферы» in the first week of a month with last month unrated (#163): «Оцените
-    // <месяц>». The phone's clock is set to the 3rd of this month, the server's left as it is.
-    {
-      name: "home-goals-rate",
-      group: "Goals: Home row",
-      path: "/settings",
-      isolate: true,
-      steps: [
-        ...goalsOn,
-        phoneDay(3),
-        { waitFor: "role=link[name=/Оцените/]" },
       ],
     },
     // The hub's year switcher «Год» (#159) offering last year, whose Goals these are, on this
@@ -1187,7 +1267,7 @@ export default {
       name: "home-empty",
       path: "/",
       initScript: noLists,
-      steps: [{ waitFor: "text=Списков пока нет" }],
+      steps: [{ waitFor: "text=Закрепите список через «⋯», чтобы он был здесь" }],
     },
     // A fresh installation right after the first Member registers: the Default Shopping lists.
     {
@@ -1240,39 +1320,59 @@ export default {
     // Lists
     {
       name: "new-list-sheet",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить список"]' },
+        { click: 'role=button[name="Новый TODO-список"]' },
         {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Ремонт на даче",
         },
-        { click: "role=dialog >> text=TODO" },
         { click: "role=dialog >> text=Личный" },
         { wait: 400 },
       ],
     },
     {
       name: "new-list-sheet-wish",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "WISH" },
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить список"]' },
+        { click: 'role=button[name="Новый список желаний"]' },
         {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Подарки на Новый год",
         },
-        { click: "role=dialog >> text=Желания" },
+        { wait: 400 },
+      ],
+    },
+    // «Новый список» from «Списки» «+» with an icon picked in «Иконка» (#212): the button next to
+    // «Название».
+    {
+      name: "new-list-sheet-icon",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        { click: 'role=button[name="Новый список покупок"]' },
+        {
+          fill: 'role=dialog >> role=textbox[name="Название"]',
+          value: "Дача",
+        },
+        { click: 'role=dialog >> role=button[name="Иконка"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Самолёт"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Бирюзовый"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=button[name="Готово"]' },
         { wait: 400 },
       ],
     },
     {
       name: "new-list-sheet-errors",
-      path: "/",
+      path: "/lists",
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить список"]' },
+        { click: 'role=button[name="Новый список покупок"]' },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { wait: 400 },
       ],
@@ -1574,7 +1674,8 @@ export default {
     },
     {
       name: "list-todo-empty",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
       steps: [
         { click: "role=link[name=/Ремонт/]" },
         { waitFor: "text=Задач пока нет" },
@@ -1854,7 +1955,8 @@ export default {
     },
     {
       name: "list-wish-empty",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "WISH" },
       steps: [
         { click: "role=link[name=/Книги/]" },
         { waitFor: "text=Желаний пока нет" },
@@ -1898,7 +2000,8 @@ export default {
       // A todo item on a Private list (#85), added here since the seed's «Ремонт» is empty: no
       // «Ответственный».
       name: "item-todo-private",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
       isolate: true,
       steps: [
         { click: "role=link[name=/Ремонт/]" },
@@ -1981,16 +2084,33 @@ export default {
       ],
     },
 
-    // «Настройки списка», opened by the gear on the List screen
+    // «Настройки списка», opened from «Настройки» in the List screen's «⋯»
     { name: "list-settings", path: "/", steps: listSettings("Супермаркет") },
     // Борис's Shared List: Анна may rename it, but sees no Visibility and no «Удалить список».
     {
       name: "list-settings-not-owner",
-      path: "/",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
       steps: listSettings("Гараж"),
     },
     // A Wish list is always Shared: no Visibility, even for its Owner.
     { name: "list-settings-wish", path: "/", steps: listSettings("Подарки") },
+    // The sheet «Иконка» from «Настройки списка» (#212), after picking purple and the star: each
+    // pick saved at once.
+    {
+      name: "list-icon-choice",
+      path: "/",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...listSettings("Супермаркет"),
+        { click: 'role=button[name="Иконка"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Фиолетовый"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=radio[name="Звезда"]' },
+        { waitFor: 'role=radio[name="Звезда"][checked]' },
+        { wait: 400 },
+      ],
+    },
     // «Без уведомлений» turned on by a tap on its row (#111).
     {
       name: "list-settings-muted",
@@ -2038,7 +2158,12 @@ export default {
       ],
     },
     // A Private list: no «Без уведомлений» (#111).
-    { name: "list-settings-private", path: "/", steps: listSettings("Ремонт") },
+    {
+      name: "list-settings-private",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      steps: listSettings("Ремонт"),
+    },
     {
       name: "list-delete-confirm",
       path: "/",
@@ -2725,7 +2850,7 @@ export default {
           fill: 'role=dialog >> role=textbox[name="Название"]',
           value: "Кружки",
         },
-        { click: "role=dialog >> text=TODO" },
+        { click: 'role=dialog >> text=TODO' },
         { wait: 400 },
       ],
     },
@@ -2746,7 +2871,8 @@ export default {
       steps: [
         { click: childCard("Маша") },
         { click: 'role=region[name="Списки"] >> role=link[name=/Школа/]' },
-        { click: 'role=link[name="Настройки списка"]' },
+        LIST_MENU,
+        { click: 'role=menuitem[name="Настройки"]' },
         { waitFor: 'role=textbox[name="Название"]' },
       ],
     },

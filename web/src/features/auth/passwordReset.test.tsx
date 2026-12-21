@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, sessionHandler } from '@/test/fixtures';
@@ -29,7 +29,7 @@ function gone(code: string) {
   return () => HttpResponse.json({ code, params: {} }, { status: 410 });
 }
 
-async function setPassword(user: ReturnType<typeof userEvent.setup>, password: string) {
+async function setPassword(user: UserEvent, password: string) {
   await user.type(await screen.findByLabelText('Новый пароль'), password);
   await user.click(screen.getByRole('button', { name: 'Сохранить и войти' }));
 }
@@ -59,9 +59,7 @@ describe('Password reset', () => {
     expect(app.location()).toBe(LINK);
     await setPassword(user, 'brand-new-secret');
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
     expect(received).toEqual({
       body: { newPassword: 'brand-new-secret' },

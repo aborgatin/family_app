@@ -57,8 +57,9 @@ type Rejecter = (
  * What the server soft-deletes together with a row, in the same operation: the rows of `table`
  * whose `key` field holds the deleted `parent` row's id, and so on down. A deleted Child takes its
  * Child lists, whoever owns them, and its Child field values; a deleted Child field takes its
- * Child field values (spec #81); a deleted List takes its Items, Categories and Item history
- * (`ListService.deleteWithContent`), and its Mutes (`lists.ListUnshared`, #111); a deleted Child
+ * Child field values (spec #81); a deleted List takes its Items, Categories, Item history and
+ * Pins (`ListService.deleteWithContent`, #214), and its Mutes (`lists.ListUnshared`, #111); a
+ * deleted Child
  * takes their Illnesses, and a deleted Illness its events (`medical.IllnessService`, #129); a
  * deleted Child takes their Documents, and a deleted event its Document (`medical.DocumentService`,
  * #133, #134); a deleted Life area takes its Area ratings (`goals.LifeAreaService`, #156); a
@@ -75,6 +76,7 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'list', table: 'category', key: 'listId' },
   { parent: 'list', table: 'item_history', key: 'listId' },
   { parent: 'list', table: 'mute', key: 'listId' },
+  { parent: 'list', table: 'pin', key: 'listId' },
   { parent: 'child', table: 'illness', key: 'childId' },
   { parent: 'illness', table: 'illness_event', key: 'illnessId' },
   { parent: 'child', table: 'document', key: 'childId' },
@@ -176,14 +178,21 @@ class FakeSyncServer {
     }
   }
 
-  /** Changes or deletes a row as if the other Member had done it (the next pull returns it). */
-  change(table: string, id: string, fields: Record<string, unknown> | 'deleted') {
+  /**
+   * Changes or deletes a row as if the other Member had done it (the next pull returns it).
+   * `'hidden'` sends it as a tombstone and nothing goes with it, as a List does when the other
+   * Member makes it Private (A1): the rows pointing at it (a Pin) stay on the server; a later
+   * `change` brings it back, as making it Shared again does.
+   */
+  change(table: string, id: string, fields: Record<string, unknown> | 'deleted' | 'hidden') {
     const current = this.stored.get(key(table, id));
     if (current === undefined) {
       throw new Error(`syncServer.change: no ${table} ${id} on the server; seed it first`);
     }
     if (fields === 'deleted') {
       this.delete(table, id);
+    } else if (fields === 'hidden') {
+      this.put(table, id, current.fields, true);
     } else {
       this.write(table, id, { ...current.fields, ...fields }, false);
     }

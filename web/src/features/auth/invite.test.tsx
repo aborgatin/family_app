@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
@@ -29,14 +29,14 @@ function gone(code: string) {
   return () => HttpResponse.json({ code, params: {} }, { status: 410 });
 }
 
-async function fillIn(user: ReturnType<typeof userEvent.setup>) {
+async function fillIn(user: UserEvent) {
   await user.type(await screen.findByLabelText('Электронная почта'), 'boris@example.com');
   await user.type(screen.getByLabelText('Пароль'), 'boris-pass');
   await user.type(screen.getByLabelText('Имя'), 'Борис');
   await user.click(screen.getByRole('radio', { name: 'Мужской' }));
 }
 
-function join(user: ReturnType<typeof userEvent.setup>) {
+function join(user: UserEvent) {
   return user.click(screen.getByRole('button', { name: 'Присоединиться' }));
 }
 
@@ -69,9 +69,7 @@ describe('Invite link', () => {
     await fillIn(user);
     await join(user);
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
     expect(received).toEqual({
       body: {

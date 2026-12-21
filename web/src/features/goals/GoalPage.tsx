@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { GoalListSection } from '@/features/lists';
+import { GoalListSection, useGoalPinMenuItem, useOpenedFromHomeBack } from '@/features/lists';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -10,6 +10,7 @@ import {
   GroupedSection,
   InputRow,
   ListRow,
+  NavMenu,
   Page,
   Sections,
   SelectRow,
@@ -43,21 +44,24 @@ interface GoalPageProps {
 type Goals = ReturnType<typeof useGoals>;
 
 /**
- * A Goal's page (`/goals/:goalId`), back to the hub: titled with its name; «Название», «Зачем»,
+ * A Goal's page (`/goals/:goalId`), back to the hub, or to Home («Семья») when opened from a pinned
+ * Goal list in «Закреплённые» (`useOpenedFromHomeBack`): titled with its name; «Название», «Зачем»,
  * «Сфера» and «Статус», auto-saved; «Прогресс»: a Number Goal's «34 из 80 км» (or «85,5 → 80 кг»
- * counting down) with its percentage and «Текущее значение», a By tasks Goal's «3 из 8 задач»
- * with its percentage, the progress bar with the year marker (alone for a Goal without progress)
- * and, once at 100 % or more, «Отметить достигнутой»; the Goal's steps «Задачи» (its Goal list,
- * `GoalListSection`); and «Удалить» after «Удалить «Бег»?», saying «Вместе с ней удалятся 5
- * задач.» when it has steps; before it, «Перенести в 2027» while `canCarryOver`, which opens the
- * new Goal's page. A past year's Goal stays editable. An unknown Goal, or
- * one deleted while the screen is open, says so. Not reachable while the Goals switch is off.
+ * counting down) with its percentage and «Текущее значение», a By tasks Goal's «3 из 8 задач» with
+ * its percentage, the progress bar with the year marker (alone for a Goal without progress) and,
+ * once at 100 % or more, «Отметить достигнутой»; the Goal's steps «Задачи» (its Goal list,
+ * `GoalListSection`); and «Удалить» after «Удалить «Бег»?», saying «Вместе с ней удалятся 5 задач.»
+ * when it has steps; before it, «Перенести в 2027» while `canCarryOver`, which opens the new Goal's
+ * page. Its «⋯», while it has a Goal list, pins that list to Home or unpins it (spec #13). A past
+ * year's Goal stays editable. An unknown Goal, or one deleted while the screen is open, says so.
+ * Not reachable while the Goals switch is off.
  */
 export function GoalPage({ homePath }: GoalPageProps) {
   const { t } = useTranslation();
   const { enabled } = useGoalsSwitch();
   const { goalId } = useParams();
   const goals = useGoals();
+  const pinItem = useGoalPinMenuItem(goalId);
   const areas = useLifeAreas().load;
   const countsOf = useGoalCounts();
   const carryOver = useCarryOver();
@@ -66,7 +70,8 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const carrying = useRef(false);
   const [carryingOver, setCarryingOver] = useState(false);
   const navigate = useNavigate();
-  const back = { to: GOALS_PATH, title: t('goals.title') };
+  // Opened from a pinned Goal list in «Закреплённые», it goes back to Home like a List.
+  const back = useOpenedFromHomeBack(homePath) ?? { to: GOALS_PATH, title: t('goals.title') };
 
   if (enabled === false) return <Navigate to={homePath} replace />;
   const goal =
@@ -84,7 +89,13 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const counts = countsOf(goal);
   const { steps } = counts;
   return (
-    <Page title={goal.name} back={back}>
+    <Page
+      title={goal.name}
+      back={back}
+      actions={
+        pinItem === undefined ? undefined : <NavMenu label={t('ui.more')} items={[pinItem]} />
+      }
+    >
       <Sections>
         <GoalFields key={goal.id} goal={goal} areas={areas.value} goals={goals} />
         <ProgressSection goal={goal} goals={goals} counts={counts} />

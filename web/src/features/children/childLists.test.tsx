@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   anna,
@@ -10,6 +10,7 @@ import {
   petya,
   sessionHandler,
 } from '@/test/fixtures';
+import { listIconOf } from '@/test/listIcon';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -62,21 +63,21 @@ async function listRows() {
     .map((row) => row.textContent);
 }
 
-/** The Child page of Маша is open, after the first sync. */
-/** The text of each row of Home's «TODO» section, top to bottom. */
-async function homeTodoRows() {
-  return within(await screen.findByRole('region', { name: 'TODO' }))
+/** The picture and colour of each List row's icon square in «Списки», «gift/pink». */
+async function listIcons() {
+  return within(await listsSection())
     .queryAllByRole('link')
-    .map((row) => row.textContent);
+    .map(listIconOf);
 }
 
+/** The Child page of Маша is open, after the first sync. */
 async function mashasPage() {
   const app = renderApp(`/children/${masha.id}`);
   await screen.findByRole('heading', { level: 1, name: 'Маша' });
   return app;
 }
 
-async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+async function openSheet(user: UserEvent) {
   const section = await listsSection();
   await user.click(await within(section).findByRole('button', { name: 'Добавить список' }));
   return screen.getByRole('dialog', { name: 'Новый список' });
@@ -115,16 +116,14 @@ describe('«Списки» on the Child page', () => {
       expect(await listRows()).toEqual(['ЖеланияЖелания0', 'ШколаTODO-список2']);
     });
   });
-});
 
-describe('The Lists on Home', () => {
-  it('leaves out the Lists of a Child', async () => {
-    syncServer.seed('list', [school, wishes, chores]);
+  it('shows each Child list with its kind’s icon', async () => {
+    syncServer.seed('list', [school, wishes]);
 
-    renderApp('/');
+    await mashasPage();
 
     await waitFor(async () => {
-      expect(await homeTodoRows()).toEqual(['Дела по дому0']);
+      expect(await listIcons()).toEqual(['gift/pink', 'listChecks/blue']);
     });
   });
 });
@@ -335,11 +334,11 @@ describe('The store upgrade that adds Child lists', () => {
       });
     });
 
-    renderApp('/');
+    renderApp(`/lists/${id}`);
 
-    await waitFor(async () => {
-      expect(await homeTodoRows()).toEqual(['Дела по дому0']);
-    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Дела по дому' }),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(syncServer.row('list', id)).toEqual({ id, name, kind, visibility });
     });

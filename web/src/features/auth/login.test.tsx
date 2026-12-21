@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
@@ -10,7 +10,7 @@ function loggedOut() {
   server.use(sessionHandler({ bootstrapRequired: false, member: null }).handler);
 }
 
-async function logIn(user: ReturnType<typeof userEvent.setup>, password = 'secret123') {
+async function logIn(user: UserEvent, password = 'secret123') {
   await user.type(await screen.findByLabelText('Электронная почта'), 'anna@example.com');
   await user.type(screen.getByLabelText('Пароль'), password);
   await user.click(screen.getByRole('button', { name: 'Войти' }));
@@ -46,9 +46,7 @@ describe('Login', () => {
     await user.type(await screen.findByLabelText('Электронная почта'), 'anna@example.com');
     await user.type(screen.getByLabelText('Пароль'), 'secret123{Enter}');
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
   });
 
   it('logs in with the CSRF header and returns to where the Member was going', async () => {
@@ -65,9 +63,7 @@ describe('Login', () => {
     const app = renderApp('/?list=groceries#top');
     await logIn(user);
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/?list=groceries#top');
     expect(received).toEqual({
       body: { email: 'anna@example.com', password: 'secret123' },
@@ -83,9 +79,7 @@ describe('Login', () => {
     const app = renderApp('/login');
     await logIn(user);
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
   });
 
@@ -94,9 +88,7 @@ describe('Login', () => {
 
     const app = renderApp('/login');
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
   });
 
@@ -209,7 +201,7 @@ describe('Logout', () => {
   });
 
   /** Taps the red «Выйти» row in Settings and confirms in the action sheet. */
-  async function logOut(user: ReturnType<typeof userEvent.setup>) {
+  async function logOut(user: UserEvent) {
     await user.click(await screen.findByRole('button', { name: 'Выйти' }));
     const sheet = await screen.findByRole('dialog', {
       name: 'Выйти из аккаунта на этом устройстве?',
@@ -220,9 +212,7 @@ describe('Logout', () => {
   it('is not on the home screen', async () => {
     renderApp('/');
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Выйти' })).not.toBeInTheDocument();
   });
 
@@ -285,9 +275,7 @@ describe('Logout', () => {
     await logOut(user);
     await logIn(user);
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
   });
 

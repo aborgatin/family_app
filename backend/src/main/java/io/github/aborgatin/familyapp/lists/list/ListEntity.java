@@ -85,6 +85,15 @@ class ListEntity implements SyncedRecord {
   @Column(nullable = false)
   private boolean keepBoughtInPlace;
 
+  /**
+   * The List icon's picture (ticket #212), a code from {@link ListIcons#PICTURES}; none means the
+   * List kind's picture.
+   */
+  @Nullable private String icon;
+
+  /** The List icon's colour, a code from {@link ListIcons#COLORS}; none means the kind's colour. */
+  @Nullable private String iconColor;
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -136,6 +145,16 @@ class ListEntity implements SyncedRecord {
   /** Turns Keep bought in place on or off; the caller checks that only a Shopping list has it. */
   void keepBoughtInPlace(boolean keep) {
     this.keepBoughtInPlace = keep;
+  }
+
+  /** Sets the List icon's picture; {@code null} goes back to the kind's. */
+  void icon(@Nullable String icon) {
+    this.icon = icon;
+  }
+
+  /** Sets the List icon's colour; {@code null} goes back to the kind's. */
+  void iconColor(@Nullable String iconColor) {
+    this.iconColor = iconColor;
   }
 
   /** Soft delete (S2): the row stays and its Version advances. */
@@ -211,6 +230,16 @@ class ListEntity implements SyncedRecord {
 
   boolean keepBoughtInPlace() {
     return keepBoughtInPlace;
+  }
+
+  @Nullable
+  String icon() {
+    return icon;
+  }
+
+  @Nullable
+  String iconColor() {
+    return iconColor;
   }
 
   @Override

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, masha, sessionHandler } from '@/test/fixtures';
 import {
@@ -28,8 +28,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-type User = ReturnType<typeof userEvent.setup>;
-
 /** Anna's Illness screen of `illness`, once it shows. */
 async function openIllness(illness: { id: string; name: string }) {
   const app = renderApp(`/medical/illnesses/${illness.id}`);
@@ -41,7 +39,7 @@ function wheel(sheet: HTMLElement) {
   return within(sheet).getByRole('combobox', { name: 'Температура' });
 }
 
-async function done(user: User, sheet: HTMLElement) {
+async function done(user: UserEvent, sheet: HTMLElement) {
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 }
 
@@ -138,7 +136,7 @@ describe('Deleting an Illness', () => {
 });
 
 describe('The Note sheet', () => {
-  async function openNoteEventSheet(user: User) {
+  async function openNoteEventSheet(user: UserEvent) {
     await user.click(screen.getByRole('button', { name: 'Заметка' }));
     return screen.findByRole('dialog', { name: 'Заметка' });
   }
@@ -375,7 +373,7 @@ describe('«Перенести в…»', () => {
     return { cold, flu, fever };
   }
 
-  async function openMove(user: User) {
+  async function openMove(user: UserEvent) {
     await user.click(screen.getByRole('button', { name: /^38,5\u00a0°C/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Температура' });
     await user.click(within(sheet).getByRole('button', { name: 'Перенести в…' }));

@@ -1,5 +1,4 @@
 export { GoalsHubPage } from './GoalsHubPage';
-export { GoalsRow } from './GoalsRow';
 export { GoalsSection } from './GoalsSection';
 export { GoalPage } from './GoalPage';
 export {
@@ -15,3 +14,4 @@ export { LifeAreasPage } from './LifeAreasPage';
 export { MonthlyReviewPage } from './MonthlyReviewPage';
 export { ReviewsArchivePage } from './ReviewsArchivePage';
 export { useGoalHome } from './useGoalHome';
+export { useGoalsSwitch } from './useGoalsSwitch';

@@ -1,5 +1,10 @@
 export { ListsSection } from './ListsSection';
+export { PinnedSection } from './PinnedSection';
+export { useGoalPinMenuItem } from './usePins';
+export { useOpenedFromHomeBack } from './useListBack';
 export { ListPage } from './ListPage';
+export { ListScreens } from './ListScreens';
+export { ListsPage } from './ListsPage';
 export { CategoriesPage } from './CategoriesPage';
 export { DoneEarlierPage } from './DoneEarlierPage';
 export { ItemPage } from './ItemPage';
@@ -9,6 +14,7 @@ export {
   LIST_ITEM_PATH,
   LIST_PATH,
   LIST_SETTINGS_PATH,
+  LISTS_PATH,
 } from './listPaths';
 export { ListSettingsPage } from './ListSettingsPage';
 export { GoalListSection } from './GoalListSection';
@@ -17,8 +23,6 @@ export {
   useGoalListCopy,
   useGoalSteps,
   useGoalStepsDoneAt,
-  useNextCheckpoint,
-  type GoalCheckpoint,
   type GoalHome,
   type GoalSteps,
 } from './useGoalLists';

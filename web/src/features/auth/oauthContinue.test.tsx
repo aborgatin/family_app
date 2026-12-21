@@ -63,9 +63,7 @@ describe('Login for an Assistant', () => {
     const app = renderApp('/login?continue=oauth');
     await logIn();
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
     expect(leavePage).not.toHaveBeenCalled();
   });
@@ -76,9 +74,7 @@ describe('Login for an Assistant', () => {
     const app = renderApp('/login?continue=oauth');
     await logIn();
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
     expect(leavePage).not.toHaveBeenCalled();
   });
@@ -89,9 +85,7 @@ describe('Login for an Assistant', () => {
     const app = renderApp('/login?continue=oauth');
     await logIn();
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
     expect(leavePage).not.toHaveBeenCalled();
   });
@@ -102,9 +96,7 @@ describe('Login for an Assistant', () => {
     const app = renderApp('/login');
     await logIn();
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(app.location()).toBe('/');
     expect(asked.count).toBe(0);
   });

@@ -4,8 +4,10 @@ import io.github.aborgatin.familyapp.family.FirstMemberRegistered;
 import io.github.aborgatin.familyapp.lists.ListKind;
 import io.github.aborgatin.familyapp.lists.Visibility;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.context.event.EventListener;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,7 +17,9 @@ import org.springframework.stereotype.Component;
  * registration, not a migration, because a List needs an Owner; so they are written once per
  * installation, inside the bootstrap transaction (which already holds the Family lock), and never
  * on Invite registration. Ids are made here, on the server. Afterwards they are ordinary Lists and
- * Categories.
+ * Categories. Аптека starts with a pink pill as its List icon (spec #13, ticket #212); Супермаркет
+ * keeps the Shopping kind's icon. Both start pinned to the first Member's Home (spec #13, ticket
+ * #214). An installation already running keeps its Lists as they are.
  */
 @Component
 class ShoppingListDefaults {
@@ -23,11 +27,14 @@ class ShoppingListDefaults {
   private final Clock clock;
   private final ListRepository lists;
   private final CategoryRepository categories;
+  private final PinService pins;
 
-  ShoppingListDefaults(ListRepository lists, CategoryRepository categories, Clock clock) {
+  ShoppingListDefaults(
+      ListRepository lists, CategoryRepository categories, PinService pins, Clock clock) {
     this.clock = clock;
     this.lists = lists;
     this.categories = categories;
+    this.pins = pins;
   }
 
   @EventListener
@@ -35,10 +42,24 @@ class ShoppingListDefaults {
     UUID supermarket = create(event.memberId(), "Супермаркет", 0);
     category(supermarket, "Еда", 1);
     category(supermarket, "Бытовая химия", 2);
-    create(event.memberId(), "Аптека", 0);
+    UUID pharmacy = create(event.memberId(), "Аптека", 0, "pill", "pink");
+    pins.pinForFirstMember(event.memberId(), List.of(supermarket, pharmacy));
   }
 
   private UUID create(UUID ownerId, String name, double unnamedCategoryPosition) {
+    return create(ownerId, name, unnamedCategoryPosition, null, null);
+  }
+
+  /**
+   * A Default list; with no {@code icon} and {@code iconColor} it shows its kind's icon. Codes
+   * outside {@link ListIcons} fail the bootstrap rather than reach the clients.
+   */
+  private UUID create(
+      UUID ownerId,
+      String name,
+      double unnamedCategoryPosition,
+      @Nullable String icon,
+      @Nullable String iconColor) {
     ListEntity list =
         new ListEntity(
             UUID.randomUUID(),
@@ -47,6 +68,12 @@ class ShoppingListDefaults {
             null,
             clock.instant(),
             new ListDetails(name, ListKind.SHOPPING, Visibility.SHARED, unnamedCategoryPosition));
+    if ((icon != null && !ListIcons.isPicture(icon))
+        || (iconColor != null && !ListIcons.isColor(iconColor))) {
+      throw new IllegalArgumentException("Not a List icon: " + icon + " / " + iconColor);
+    }
+    list.icon(icon);
+    list.iconColor(iconColor);
     return lists.saveAndFlush(list).id();
   }
 

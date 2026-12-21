@@ -13,12 +13,13 @@ import {
 import { goalsProfileRow, goalsSwitchServer } from '@/test/goals';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { moduleTile } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
 
-// «Цели и сферы» (spec #151, ticket #154): the Goals switch in Settings, the row on Home while it
-// is on, and the hub it opens.
+// «Цели и сферы» (spec #151, ticket #154): the Goals switch in Settings, the hub it opens, and
+// (spec #208) the «Цели» tile on Home, which opens the hub or, with the switch off, its offer to turn it on.
 
 const TITLE = 'Цели и сферы';
 const ABOUT = 'Колесо сфер, цели, привычки и итоги месяца. Видны только вам.';
@@ -127,100 +128,86 @@ describe('Settings «Цели и сферы»', () => {
   });
 });
 
-describe('Home «Цели и сферы»', () => {
-  it('is not there while the switch was never turned on', async () => {
-    syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
+const OFFER =
+  'Оценивайте сферы жизни раз в месяц, ставьте цели на год и отмечайте привычки. Это видно только вам.';
 
+/** The hub's own content: its first section, the wheel card «Колесо баланса». */
+async function hubShown() {
+  expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
+  expect(
+    await within(screen.getByRole('banner')).findByRole('button', { name: 'Ещё' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(OFFER)).not.toBeInTheDocument();
+}
+
+describe('Home «Цели»', () => {
+  it('is a tile after «Медкарта» while the switch was never turned on', async () => {
     renderApp('/');
 
-    // The first pull has come: its List is on Home.
-    await screen.findByRole('link', { name: /Дом/ });
-    expect(screen.queryByRole('link', { name: TITLE })).not.toBeInTheDocument();
+    const tile = await moduleTile('Цели');
+    const medical = screen.getByRole('link', { name: 'Медкарта' });
+    expect(medical.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('is not there while the switch is off', async () => {
-    syncServer.seed('goals_profile', [goalsProfileRow(false)]);
-    syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
-
-    renderApp('/');
-
-    await screen.findByRole('link', { name: /Дом/ });
-    expect(screen.queryByRole('link', { name: TITLE })).not.toBeInTheDocument();
-  });
-
-  it('is a row after «Медкарта» while the switch is on, opening the empty hub', async () => {
+  it('opens the hub directly while the switch is on', async () => {
     syncServer.seed('goals_profile', [goalsProfileRow(true)]);
     const user = userEvent.setup();
     const app = renderApp('/');
 
-    const row = await screen.findByRole('link', { name: TITLE });
-    expect(sectionAfter('Медкарта')).toBe(screen.getByRole('region', { name: TITLE }));
-    await user.click(row);
+    await user.click(await moduleTile('Цели'));
 
     expect(app.location()).toBe('/goals');
-    expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('banner')).getByRole('button', { name: 'Ещё' }),
-    ).toBeInTheDocument();
-  });
-
-  it('appears after turning the switch on in Settings, and goes after turning it off', async () => {
-    goalsSwitchServer();
-    const user = userEvent.setup();
-    const app = renderApp('/settings');
-
-    await user.click(await goalsSwitch());
-    await waitFor(async () => {
-      expect(await goalsSwitch()).toBeChecked();
-    });
-    await app.router.navigate('/');
-    expect(await screen.findByRole('link', { name: TITLE })).toBeInTheDocument();
-
-    await app.router.navigate('/settings');
-    await screen.findByRole('heading', { level: 1, name: 'Настройки' });
-    await user.click(await goalsSwitch());
-    await waitFor(async () => {
-      expect(await goalsSwitch()).not.toBeChecked();
-    });
-    await app.router.navigate('/');
-    await screen.findByRole('region', { name: 'Медкарта' });
-    await waitFor(() => {
-      expect(screen.queryByRole('link', { name: TITLE })).not.toBeInTheDocument();
-    });
-  });
-
-  it('appears on another device of the Member after its next sync', async () => {
-    renderApp('/');
-    await screen.findByRole('region', { name: 'Медкарта' });
-    const sse = await liveUpdates();
-
-    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
-    announce(sse);
-
-    expect(await screen.findByRole('link', { name: TITLE })).toBeInTheDocument();
+    await hubShown();
   });
 });
 
 describe('The hub /goals', () => {
-  it('is not reachable while the switch is off: it goes to Home', async () => {
+  it('offers to turn Goals on while the switch is off, and «Включить» turns it on and shows the hub', async () => {
     syncServer.seed('goals_profile', [goalsProfileRow(false)]);
+    const { received } = goalsSwitchServer();
+    const user = userEvent.setup();
+    const app = renderApp('/');
 
-    const app = renderApp('/goals');
+    await user.click(await moduleTile('Цели'));
 
-    await waitFor(() => {
-      expect(app.location()).toBe('/');
-    });
-    expect(screen.queryByRole('heading', { level: 1, name: TITLE })).not.toBeInTheDocument();
+    expect(app.location()).toBe('/goals');
+    expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
+    // Until the first pull brings the switch, the hub says «Загрузка…».
+    expect(await screen.findByText(OFFER)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('banner')).queryByRole('button', { name: 'Ещё' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Включить' }));
+
+    expect(received).toEqual([{ enabled: true }]);
+    await hubShown();
+    expect(app.location()).toBe('/goals');
+    await app.router.navigate('/settings');
+    expect(await goalsSwitch()).toBeChecked();
   });
 
-  it('goes to Home when the switch was never turned on, once the first sync has come', async () => {
+  it('offers to turn Goals on when the switch was never turned on, once the first sync has come', async () => {
     syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
 
     const app = renderApp('/goals');
 
-    await waitFor(() => {
-      expect(app.location()).toBe('/');
-    });
+    expect(await screen.findByText(OFFER)).toBeInTheDocument();
+    expect(app.location()).toBe('/goals');
+  });
+
+  it('says turning it on needs the internet, offline, and stays on the offer', async () => {
+    syncServer.seed('goals_profile', [goalsProfileRow(false)]);
+    goalsSwitchServer();
+    const user = userEvent.setup();
+    renderApp('/goals');
+    await screen.findByText(OFFER);
+
+    network.goOffline();
+    await user.click(screen.getByRole('button', { name: 'Включить' }));
+
+    expect(await screen.findByText(NEEDS_INTERNET)).toBeInTheDocument();
+    expect(screen.getByText(OFFER)).toBeInTheDocument();
   });
 
   it('opened by its address before the device first synced, waits for the sync', async () => {
@@ -243,18 +230,17 @@ describe('The hub /goals', () => {
     expect(screen.getByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
   });
 
-  it('goes to Home when the switch is turned off on another device', async () => {
+  it('shows the offer when the switch is turned off on another device', async () => {
     syncServer.seed('goals_profile', [goalsProfileRow(true)]);
     const app = renderApp('/goals');
-    await screen.findByRole('heading', { level: 1, name: TITLE });
+    await hubShown();
     const sse = await liveUpdates();
 
     syncServer.change('goals_profile', goalsProfileRow(true).id, { enabled: false });
     announce(sse);
 
-    await waitFor(() => {
-      expect(app.location()).toBe('/');
-    });
+    expect(await screen.findByText(OFFER)).toBeInTheDocument();
+    expect(app.location()).toBe('/goals');
   });
 });
 
@@ -277,12 +263,13 @@ describe('The store upgrade that adds the Goals switch', () => {
     syncServer.seed('list', [chores]);
     syncServer.seed('goals_profile', [goalsProfileRow(true)]);
 
-    renderApp('/');
+    const app = renderApp('/');
 
     await waitFor(() => {
       expect(syncServer.row('list', chores.id)).toMatchObject({ name: 'Дача' });
     });
-    // The upgraded store has the new table: the pull brings the switch.
-    expect(await screen.findByRole('link', { name: TITLE })).toBeInTheDocument();
+    // The upgraded store has the new table: the pull brings the switch, so the hub opens.
+    await app.router.navigate('/goals');
+    await hubShown();
   });
 });

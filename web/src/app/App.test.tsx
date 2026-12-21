@@ -12,9 +12,7 @@ describe('App', () => {
 
     renderApp('/');
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
   });
 
   it('shows the offline indicator while the server is unreachable, and «Повторить» still works', async () => {
@@ -31,9 +29,7 @@ describe('App', () => {
     server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
     await user.click(retry);
 
-    expect(
-      await screen.findByRole('button', { name: 'Добавить список покупок' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Закреплённые' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Нет связи с сервером' })).toBeNull();
   });
 });

@@ -1,14 +1,14 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { useNavigate } from 'react-router';
 import { controlClasses } from './controlStyles';
 import { Icon } from './Icon';
+import { useScopedNavigate } from './linkState';
 
 /** One entry of a `NavMenu`: a screen it opens, or an action it runs. */
 export type NavMenuItem =
   | {
       /** Already translated. */
       label: string;
-      /** The in-app path it opens. */
+      /** The in-app path it opens (with the `LinkStateScope`'s history state). */
       to: string;
     }
   | {
@@ -32,7 +32,7 @@ interface NavMenuProps {
  * and the focus goes back to the button.
  */
 export function NavMenu({ label, items }: NavMenuProps) {
-  const navigate = useNavigate();
+  const navigate = useScopedNavigate();
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger

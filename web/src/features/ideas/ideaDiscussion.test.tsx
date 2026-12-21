@@ -1,15 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  anna,
-  boris,
-  fixtureId,
-  invitesHandler,
-  membersHandler,
-  sessionHandler,
-} from '@/test/fixtures';
+import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
 import { FakeEventSource } from '@/test/eventSource';
+import { commentRow, ideaRow } from '@/test/ideas';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -21,43 +15,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // comments and shows «Ждёт ответа» too. Anna is the Member on this device.
 
 const DECEMBER_20 = new Date(2026, 11, 20, 12, 0);
-
-let rows = 0;
-
-/** An Idea as the pull sends it: Anna's, «Новая», made yesterday unless `fields` say otherwise. */
-function ideaRow(title: string, fields: Record<string, unknown> = {}) {
-  rows += 1;
-  return {
-    id: fixtureId('idea', rows),
-    authorId: anna.id,
-    title,
-    details: null as string | null,
-    status: 'new',
-    createdAt: '2026-12-19T09:00:00Z',
-    lastActivityAt: '2026-12-19T09:00:00Z',
-    ...fields,
-  };
-}
-
-/** A comment as the pull sends it: written today at 10:12 Moscow time unless `fields` say otherwise. */
-function commentRow(
-  ideaId: string,
-  authorId: string,
-  text: string,
-  fields: Record<string, unknown> = {},
-) {
-  rows += 1;
-  return {
-    id: fixtureId('idea_comment', rows),
-    ideaId,
-    authorId,
-    text,
-    asksAuthor: false,
-    declines: false,
-    createdAt: '2026-12-20T07:12:00Z',
-    ...fields,
-  };
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: DECEMBER_20 });
@@ -103,7 +60,7 @@ async function comments() {
     });
 }
 
-async function write(user: ReturnType<typeof userEvent.setup>, text: string) {
+async function write(user: UserEvent, text: string) {
   await user.type(await screen.findByRole('textbox', { name: 'Комментарий' }), text);
   await user.click(screen.getByRole('button', { name: 'Отправить' }));
 }

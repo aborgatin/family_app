@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, itemRow, listRow, masha, sessionHandler } from '@/test/fixtures';
+import { anna, childListRow, itemRow, listRow, masha, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -214,7 +214,7 @@ describe('«Срок» and «Время» on the Item screen of a todo item', ()
   });
 
   it('works the same on a Child’s Todo list, whose row shows the Due date too', async () => {
-    const school = listRow(4, 'Школа', 'TODO', { childId: masha.id });
+    const school = childListRow(4, 'Школа', 'TODO');
     const homework = item(1, 'Сделать поделку', null, null, school.id);
     syncServer.seed('child', [masha]);
     syncServer.seed('list', [school]);

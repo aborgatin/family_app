@@ -27,16 +27,17 @@ step with the headings).
   specified
 - [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and
   this device's push subscription, «Цели и сферы», «Идеи», theme, Child fields, Medicines
-- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards on Home, the Child
-  page, Child lists and fields
-- [Medical cards](#medical-cards): «Медкарта» on Home and the Child page, the card, the Illness
-  screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file cache),
-  «Лекарства» in Settings
-- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home row, the hub `/goals` and
-  its wheel, «Сферы», the Monthly review (ratings, summary, answers) and its archive
-- [Ideas](#ideas): «Идеи»: the Home row, the list `/ideas` and its segments, the sheet «Новая идея»,
-  an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and declining, Settings
-  «Идеи» and the Developer switch
+- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards and «Разделы» on
+  Home, the Child page, Child lists and fields
+- [Medical cards](#medical-cards): «Медкарта» on Home (a tile) and the Child page, the card, the
+  Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file
+  cache), «Лекарства» in Settings
+- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home tile, the hub `/goals`
+  (its offer to turn Goals on while off) and its wheel, «Сферы», the Monthly review (ratings,
+  summary, answers) and its archive
+- [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
+  sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
+  declining, Settings «Идеи» and the Developer switch
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
@@ -73,7 +74,8 @@ URLs (header of that script). Vite proxies `/api` to `BACKEND_URL` (default
 ```
 web/src/
   main.tsx              createBrowserRouter(routes) inside <AppProviders>; imports shared/ui/theme.css
-  app/                  routes.tsx, AppProviders.tsx (I18nextProvider), SaveRejectedToast
+  app/                  routes.tsx, AppProviders.tsx (I18nextProvider), SaveRejectedToast,
+                        AppTabBar (the tab bar «Главная» / «Списки», given to those two screens)
   features/
     auth/               session, guard, setup (bootstrap), login, LogoutSection + useLogout, Invite acceptance,
                         password reset; LinkScreen (link-check states); GrammaticalGender (type)
@@ -81,9 +83,17 @@ web/src/
                         OAuthContinue (login on to an Assistant's saved authorization)
     assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client),
                         AssistantsSection (Settings «Ассистенты»), AssistantActionsPage (the log, ACTIONS_PATH)
-    home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
-    lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
-                        ListSettingsPage, useListHome (back to Home, or to the Child page),
+    home/               HomePage: Page «Семья» with «Дети» (cards), then «Закреплённые», gear → Settings; HOME_PATH
+    lists/              ListsSection («Списки» on the Child page), PinnedSection («Закреплённые» on
+                        Home) and usePins.ts (Pins: usePinnedListIds, usePin, the «⋯» entry
+                        usePinMenuItem / useGoalPinMenuItem), NewListSheet (useNewListSheet),
+                        listGroups (childIdOf, isFamilyList, byVisibility), ListPage,
+                        ListsPage (the tab «Списки», LISTS_PATH) and listsKindChoice (its kind on
+                        the device), ListLinkRow (a row opening a List), ListSettingsPage,
+                        useListBack.ts: useListBack (the List screen's back, and where deleting it
+                        goes: Home, «Списки» or the Child page) and useListOrigin (where the List
+                        was opened from), ListScreens (the layout route of a List's screens,
+                        passing the origin on to their links),
                         GoalListSection and useGoalLists (Goal lists: goalListWrite,
                         useGoalSteps, the GoalHome type the app fills from goals),
                         CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
@@ -107,28 +117,32 @@ web/src/
                         `updateProfile` from `features/members`; this device), usePushDevice
     child-fields/       ChildFieldsSettings («Поля профиля»), NewChildFieldSheet, useChildFields(),
                         ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId)
-    medical/            MedicalCardRow («Медкарта» on Home and the Child page), MedicalCardPage,
+    medical/            MedicalCardRow («Медкарта» on the Child page), MedicalCardPage,
                         IllnessPage, AddEventSection, EventSheet, TemperatureSheet, DoseSheet, TemperatureRow,
                         MedicinesSettings, NewMedicineSheet, NewConditionSheet, NewIllnessSheet
                         (each a NewNameSheet: one «Название», trimmed), cardRoute (whose card the route
                         names), medicalPaths, medicalTypes, illnessRules (the pure rules),
                         useMedicalCard(person), useMedicines(), DocumentsPage, DocumentPage,
                         DocumentSheet, documentsApi, useDocuments(person), useDocumentFile
-    goals/              GoalsSection (Settings «Цели и сферы»), GoalsRow (Home), GoalsHubPage
-                        (`/goals`) with WheelSection, LifeAreasPage, MonthlyReviewPage, GoalPage,
+    goals/              GoalsSection (Settings «Цели и сферы»), GoalsHubPage
+                        (`/goals`, or its offer to turn Goals on while the switch is off) with WheelSection, LifeAreasPage, MonthlyReviewPage, GoalPage,
                         useGoalHome (a Goal list's back link, given to lists by app), goalsApi
                         (the switch, REST), useGoalsSwitch(), useLifeAreas(), useAreaRatings(),
                         reviewMonth (the months' pure rules), goalsPaths, HabitsPage
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
                         habitTexts, useGoalCounts() (what each Goal's progress is counted from)
-    ideas/              IdeasRow (Home), IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
-                        (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), ideaTexts («Анна · вчера»), ideasPaths
+    ideas/              IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
+                        (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), useAwaitingIdeasCount() (the
+                        «Идеи» tile's count), ideaTexts («Анна · вчера»), ideasPaths
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
     load/               useLoad(): load / failed / retry for anything fetched once
     browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app (mocked in tests)
+    codes/              knownCode(codes, value): a stored or synced string narrowed to a known code
+    deviceStorage/      deviceValue(key): a value in this device's localStorage, blocked storage
+                        falling back to the caller's default (theme, «Списки» kind, pending logout)
     sync/               local store (Dexie), sync engine, useRows / useSyncedRows / upsertRow /
                         deleteRow, useSaveRejection, startSync / stopSync / onSessionEnded
     push/               this device and push: readPushState, subscribeThisDevice,
@@ -141,7 +155,7 @@ web/src/
                         daysFromToday(day, now), shortDay(date, now) («15 нояб.»), longDay(date,
                         year) («2 декабря 2026»), localMoment(day, time), dayOf(date), timeOf(date)
     ui/                 the only place that draws (U1; docs/design.md): theme.css (tokens),
-                        AppShell, Page (nav bar), CenteredPage, StatusScreen, Button, Link, Icon
+                        AppShell, Page (nav bar), TabBar, CenteredPage, StatusScreen, Button, Link, Icon
                         (lucide), EmptyState, OfflineIndicator, Form, Sections, GroupedSection,
                         InputRow, TextAreaRow (+ LinkedText, not exported), DateRow, FileRow,
                         FileViewer,
@@ -178,7 +192,7 @@ web/src/
 
 `web/src/app/routes.tsx`: every route is a child of the layout route `AuthGuard`
 (`features/auth/AuthGuard.tsx`), which sits inside the layout route `AppShell` (`@/shared/ui`), the
-frame around every screen and the place a sidebar goes later.
+frame around every screen.
 
 | Path                     | Screen              | Reachable                      |
 | ------------------------ | ------------------- | ------------------------------ |
@@ -187,7 +201,8 @@ frame around every screen and the place a sidebar goes later.
 | `/invite/:token`         | `InvitePage`        | always (public)                |
 | `/reset-password/:token` | `ResetPasswordPage` | always (public)                |
 | `/oauth/consent`         | `ConsentPage` (an Assistant's consent screen) | logged in |
-| `/`                      | `HomePage`          | logged in                      |
+| `/`                      | `HomePage` (tab «Главная») | logged in               |
+| `/lists`                 | `ListsPage` (tab «Списки») | logged in               |
 | `/lists/:id`             | `ListPage`          | logged in                      |
 | `/lists/:id/settings`    | `ListSettingsPage`  | logged in                      |
 | `/lists/:id/categories`  | `CategoriesPage`    | logged in                      |
@@ -212,6 +227,27 @@ frame around every screen and the place a sidebar goes later.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
+
+**Tabs** (#213): Home (`HOME_PATH`) and «Списки» (`LISTS_PATH`, a valid Announcement `url`) each
+give their `Page` the app's `tabBar` (`app/AppTabBar`: the `TabBar` «Главная», «Списки»), so inner
+screens have none; `AppShell` draws no tab bar. «Списки» shows the Lists of one List kind, chosen
+with the segments «Покупки» / «TODO» / «Желания» (the kind texts) and kept on the device in
+`localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): one group by
+name, Shared and Private lists together, each List icon with its Visibility badge (a lock or two
+people, `ListLinkRow` `showVisibility`, as in «Закреплённые»; the row's name says «Личный» / «Общий»
+for VoiceOver); «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in the
+nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a row of
+Home's «Закреплённые» puts `OPENED_FROM_HOME` in the history state, and the List screen then goes
+back to «Семья», a Child list's too (#214); without it (opened from «Списки», a push message, a
+typed URL) it goes back to «Списки». A List's screens (the List, its settings and «Категории», an
+Item, «Выполненные ранее») sit under one layout route, `ListScreens`, a `LinkStateScope` (design.md
+"Link") of the origin (`useListOrigin`) that `covers` `/lists/…`: every link and back button among
+them passes it on, so the List still goes back to «Семья» after an inner screen, and a new link
+can't forget it; a link leaving them (to Home, «Списки», a Child or Goal page) takes nothing along.
+A Child list not opened from Home keeps going back to its Child page, a Goal list's screen is its
+Goal page (which goes back to «Семья» when opened from «Закреплённые», through the same
+`useOpenedFromHomeBack` as `useListBack`, and to the Goals hub otherwise), and List settings goes
+back to its List. Deleting a List goes where its back goes (`useListBack`).
 
 The guard calls `GET /api/auth/session` once at start (and again only on «retry» after a failure,
 or after an offline cold start, below;
@@ -339,11 +375,12 @@ code that touches IndexedDB or the sync API:
   `check_in`, indexed by `habitId`, a dependent table of its Habit, #160; version 16 adds
   `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
   Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
-  #192). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked
-  `deleted: true` (sync.md, Client). A row holds the fields the pull sent and `version`, the Version
-  it was pulled with (none on a row created here until the pull brings it back). Also there:
-  `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose data it holds, and
-  the owner copy the app starts from offline). Internal to the folder, except
+  #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
+  its List, #214). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the
+  server, marked `deleted: true` (sync.md, Client). A row holds the fields the pull sent and
+  `version`, the Version it was pulled with (none on a row created here until the pull brings it
+  back). Also there: `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose
+  data it holds, and the owner copy the app starts from offline). Internal to the folder, except
   `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold
   start" above). `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table
   added later is wiped without changes there.
@@ -400,13 +437,15 @@ code that touches IndexedDB or the sync API:
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
     `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
     `item.assignee_on_private_list`, `item.assignee_not_found`, `list.hide_done_not_todo`,
-    `list.keep_bought_not_shopping`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
+    `list.keep_bought_not_shopping`, `list.icon_invalid`, `list.icon_color_invalid`,
+    `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
     `illness.condition_takes_notes_only`, `idea.not_author`, `idea.not_new`, `idea.title_blank`,
     `idea.too_long`, `idea.decline_needs_reason`, `idea.question_from_author` map to
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
     cleared by the Member's next change, `dismiss()` or a logout. Its one user is
-    `app/SaveRejectedToast`, placed next to `AppShell` in `routes.tsx`, which shows it in a `Toast`
+    `app/SaveRejectedToast`, placed inside `AppShell` in `routes.tsx` (above the tab bar on the tab
+    screens), which shows it in a `Toast`
     once, wherever the Member is (not in a screen's footer: the screen that made the change may be
     gone).
 
@@ -416,7 +455,10 @@ entries as they are, never drop `outbox`); the pull fills it, and the feature's 
 writes it with `useSyncedRows` (or `useRows` and `upsertRow` / `deleteRow`). Rows that belong to a
 row of another table (an Item to its List, a Child field value to its Child and to its Child field,
 a Mute to its List) get an index on the parent's id and a line in `DEPENDENT_TABLES`, so they go
-with it. The backend side is in [`backend.md`](backend.md#adding-a-syncable-table).
+with it. A Pin is indexed by its List but is not in `DEPENDENT_TABLES`: a List the other Member
+makes Private leaves as a tombstone while the Member's Pin of it stays, to show again once it is
+Shared again (the server deletes a deleted List's Pins itself). The backend side is in
+[`backend.md`](backend.md#adding-a-syncable-table).
 
 ## Data access
 
@@ -463,13 +505,18 @@ The synced hooks:
   creates (all of `name`, `kind`, `visibility`) or sends only the given fields that differ from the
   current local row (List settings pass only the changed one). `ownerId` and `createdAt` are set by
   the server and absent locally until the pull after the create. `newListId()` makes the id once
-  when «Новый список» opens. Used by `ListsSection` (Home), `ListPage` and `ListSettingsPage`. The
-  List screen (`ListPage`, `/lists/:id`, back to «Семья») has the List's name as its title and only
-  the Items (`ItemsSection`, below); the gear in its nav bar (a `Link` with `icon="settings"`, named
-  «Настройки списка», as on Home) opens `ListSettingsPage` (`/lists/:id/settings`,
-  `listSettingsPath(id)`), a `Page` «Настройки списка» back to the List (the back button shows its
-  name): a `GroupedSection` with the auto-saved «Название» and Visibility «Личный» / «Общий» only
-  when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
+  when «Новый список» opens. Used by `ListsSection` (the Child page), `PinnedSection` (Home),
+  `ListsPage`, `ListPage` and `ListSettingsPage`. The List screen (`ListPage`, `/lists/:id`) has the
+  List's name as its title and only the Items (`ItemsSection`, below); its nav bar has a «⋯»
+  `NavMenu` («Ещё», #214) with «Закрепить на главной», or on a pinned List «Открепить от главной»
+  (`usePinMenuItem(listId)`, applied at once, offline too), then «Настройки», which opens
+  `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the List's origin goes along,
+  `ListScreens`), a `Page` «Настройки списка» back to the List (the back button shows its
+  name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's
+  `IconSquare` as its value, opening `IconChoice` with `useListIconPictures()`; each pick is
+  `save(id, {icon})` or `save(id, {iconColor})` at once, only the field picked, so the other stays
+  `null` (the kind's) if it was, offline too, by either Member) and Visibility «Личный» /
+  «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
   `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared
   with «Новый список»), then on a Shared list (Child lists included; none on a Private one)
   `MuteSection` (#111): a `GroupedSection` with the `SwitchRow` «Без уведомлений» and the footer «Не
@@ -495,34 +542,57 @@ The synced hooks:
   «Удалить „{{name}}“ со всем содержимым?», then back to Home). A List that is unknown, or
   disappears while either screen is open (deleted, or made Private by its Owner: the pull's
   tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with the back link to
-  Home (`ListMissing`). Kind texts (segment, Home's «Добавить …» row and «Новый …» sheet title, the
-  Child page's subtitle, empty state, Items header, «Новый товар», «Товар «…»», the Done label and
-  the Done toggle's name) are in `KIND_TEXTS`. **Home** has a `GroupedSection` per kind in
-  `LIST_KINDS` order, headed by the kind's segment text («Покупки», «TODO», «Желания»): that kind's
-  Lists, Shared first, then Private, each by name; each row has a leading `Icon` for its Visibility
-  (`shared`, people; `private`, a lock; `secondary`, labelled «Общий» / «Личный») and no subtitle,
-  and its value is the List's count of open Items (`useOpenItemCounts()`, 0 included). Each section
-  ends with «Добавить список покупок» / «Добавить TODO-список» / «Добавить список желаний», which
-  opens `NewListSheet` with that `kind`: titled «Новый список покупок» / «Новый TODO-список» /
-  «Новый список желаний», with no «Вид». A kind with no Lists still shows its section, with only
-  that row; Home has no «Списков пока нет». **Child lists** (#90): a List row may carry `childId`
-  (`null` or absent for an ordinary List). `ListsSection` takes an optional `childId`: without it,
-  it is Home's kind sections and leaves out every List with a Child; with it, it is «Списки» on that
-  Child's page (the routes pass it to `ChildPage` as `lists`): only that Child's lists by name, each
-  row with the kind as subtitle and its open Items count, no Visibility icon (always Shared),
-  «Списков пока нет» with none, and «Добавить список» opening `NewListSheet` with `childId`: «Вид»
-  is TODO / Желания only (`CHILD_LIST_KINDS`), there is no Visibility, and the create carries
-  `visibility: 'SHARED'` and `childId` (offline too). A Child list opens the same `ListPage` and
-  `ListSettingsPage`. Goal lists (#158, a List with `goalId`) are left out of Home and the Child
-  page: they show only on their Goal page (`GoalListSection`, see Goals), and `ListPage` for one
-  goes to the Goal page (`Navigate replace`). `ListPage`, `ItemPage` and `DoneEarlierPage` take
-  `useGoalHome` from the app (`goals.useGoalHome`: the Goal page, titled with the Goal's name; lists
-  never imports goals), the back link of a Goal list's screens. `useListHome(list, homePath)` says
-  where a List lives: the Child page, titled with the Child's name (`useChild(id)` and `childPath`
-  from `features/children`), for a Child list, Home otherwise. It is the List screen's back link,
-  and where the settings go after «Удалить список»; the settings' own back link stays the List.
-  Settings show no Visibility for a Child list (always Shared; the server enforces it). A missing
-  List still goes back to Home (the row that knew its Child is gone).
+  Home (`ListMissing`). **List icons** (#211): `listIcon(list)` (`lists/listIcon.ts`) gives the
+  picture and colour a List row shows: the List's own `icon` and `iconColor` (#212), each its List
+  kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO `listChecks` on `blue`, Желания `gift`
+  on `pink`; grey `listChecks` with no kind yet) while it is `null`, absent, or a code this build
+  doesn't know. The pictures are
+  `LIST_ICON_PICTURES` (`lists/listIconSets.ts`: 30 codes, each its `Icon` name, the same as the
+  backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`;
+  `listIconSets.test.ts` reads `ListIcons.java` and fails when either set differs. `NewListSheet`
+  has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing the icon the List
+  will have, the kind's (grey `listChecks` while no kind is chosen) until the Member picks a picture
+  or colour in `IconChoice`; only what was picked goes into the create, as `icon` and/or
+  `iconColor`. `useNewListSheet(save, childId?)` opens it with a new id (`open(kind?)`) for
+  `ListsPage` and `ListsSection`; `ListsPage` keeps the `isFamilyList` Lists of the kind and splits
+  them with `byVisibility` (`listGroups.ts`). Kind texts
+  (segment, «Новый …» sheet title and its «+» on «Списки», the Child page's subtitle, empty state,
+  Items header, «Новый товар», «Товар «…»», the Done label and the Done toggle's name) are in
+  `KIND_TEXTS`. **Home** shows «Закреплённые» (`PinnedSection`, #214), see Pins below. **Child
+  lists** (#90): a List row may carry `childId` (`null` or absent for an ordinary List).
+  `ListsSection` takes the `childId`: it is «Списки» on that Child's page (the routes pass it to
+  `ChildPage` as `lists`): only that Child's lists by name, each row with the List's icon, the kind
+  as subtitle and its open Items count (always Shared), «Списков пока нет» with none, and «Добавить
+  список» opening `NewListSheet` with `childId`: «Вид» is TODO / Желания only (`CHILD_LIST_KINDS`),
+  there is no Visibility, and the create carries `visibility: 'SHARED'` and `childId` (offline too).
+  A Child list opens the same `ListPage` and `ListSettingsPage`. Goal lists (#158, a List with
+  `goalId`) are left out of «Списки» and the Child page (Home shows one only when pinned): they show
+  on their Goal page (`GoalListSection`, see Goals), and `ListPage` for one goes to the Goal page
+  (`Navigate replace`). `ListPage`, `ItemPage` and `DoneEarlierPage` take `useGoalHome` from the app
+  (`goals.useGoalHome`: the Goal page, titled with the Goal's name; lists never imports goals), the
+  back link of a Goal list's screens. `useListBack(list, homePath)` is the List screen's back link,
+  and where the settings go after «Удалить список»: «Семья» for a List opened from Home, a Child
+  list included; otherwise the Child page, titled with the Child's name (`useChild(id)` and
+  `childPath` from `features/children`), for a Child list, and «Списки» for any other (see Routing,
+  Tabs). The settings' own back link stays the List. Settings show no Visibility for a Child list
+  (always Shared; the server enforces it). A missing List still goes back to Home (the row that knew
+  its Child is gone).
+- Pins (`usePins.ts`, spec #13, #214): `usePinnedListIds()` → the ids of the Lists the Member pinned
+  (`useRows('pin')`; the pull brings only the Member's own), `undefined` until read;
+  `usePin(listId)` → `{pinned, setPinned}`: on creates a Pin (`listId`, a new
+  `crypto.randomUUID()`), off deletes every Pin of the List (two devices pinning offline make two),
+  through the Outbox, so it works offline; `usePinMenuItem(listId)` is the «⋯» entry «Закрепить на
+  главной» / «Открепить от главной» of the List screen, and `useGoalPinMenuItem(goalId)` the same
+  for a Goal's Goal list, in the Goal page's «⋯» (which stands for the List screen; there is no
+  «Настройки», a Goal list has none). **Home «Закреплённые»** (`PinnedSection`, given the Goals
+  switch and `useGoalHome` by `HomePage`): the pinned Lists the device has, ordered by kind in
+  `LIST_KINDS` order, then by name (`useLists()`'s order), each a `ListLinkRow` (List icon with its
+  Visibility badge, `showVisibility`; name; count of open Items) carrying `OPENED_FROM_HOME`; a
+  Goal list's row is named after its Goal and opens its Goal page, and is left out while the Goals
+  switch is off; a Pin of a List the device doesn't have (made Private by the other Member) is left
+  out, and shows again when the List comes back. With none, the hint «Закрепите список через «⋯»,
+  чтобы он был здесь» under the header. Every List of a kind is on «Списки» (`ListsPage`); Home has
+  no «Добавить …» rows.
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
   undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the
@@ -966,10 +1036,19 @@ history entry). An unknown id shows «Такого ребёнка нет: воз
 
 ## Home «Дети» and the Child page
 
-Home (`HomePage`) is `Sections` of `ChildrenCards`, `MedicalCardRow` («Медкарта», see [Medical
-cards](#medical-cards)), `GoalsRow` («Цели и сферы» while the Goals switch is on, see
-[Goals](#goals)) and `ListsSection`. `ChildrenCards` (`features/children`, tickets #89, #124) reads
-`useChildren()` and shows «Дети» as a `CardGrid` above the Lists: a `Card` per Child in the Children
+Home (`HomePage`) is `Sections` of `ChildrenCards`, «Разделы» and `PinnedSection` («Закреплённые»,
+see [Data access](#data-access)).
+
+«Разделы» (spec #208, ticket #215) is a `TileGrid` of `MODULES` (`features/home/modules.ts`): each
+module's id, label key, icon, colour and either its `path` (live) or its `soon` toast key
+(upcoming); shipping a module gives it a `path`. Live, in order: «Медкарта» red (`/medical`, see
+[Medical cards](#medical-cards)), «Цели» orange (`/goals`, always shown: with the Goals switch off
+the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
+`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Upcoming: «Ссылки» indigo, «Рецепты» green,
+«Поездки» teal, each greyed and named «…, скоро» (no visible caption), a tap showing «Рецепты
+появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`.
+`ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
+`CardGrid` above the pinned Lists: a `Card` per Child in the Children
 order (oldest first), led by their `ChildAvatarOf` (the `ChildAvatar` from the stored codes:
 `childColor(code)?.hex`, grey for an unknown colour; `childAvatar(code)`, the initial for none or an
 unknown one), the name and under it the age as in Settings (`useAge()`; the name only without a
@@ -1009,9 +1088,10 @@ Child's; its rows name their person (`Person`: `{memberId}` or `{childId}`). The
 the cards the Member may see (their own and the Children's); the client still filters by person
 (`isOn`).
 
-- **Rows**: `MedicalCardRow` is a `GroupedSection` with one `ListRow` «Медкарта»: on Home, under
-  «Дети», to `/medical`; on the Child page, under «Профиль», to `/children/:id/medical` (the
-  routes pass it into `ChildPage` as `medical`, like `lists`, since `medical` imports `children`).
+- **Entries**: Home's «Медкарта» tile («Разделы») opens `/medical`, the Member's own card.
+  `MedicalCardRow` is a `GroupedSection` with one `ListRow` «Медкарта» on the Child page, under
+  «Профиль», to `/children/:id/medical` (the routes pass it into `ChildPage` as `medical`, like
+  `lists`, since `medical` imports `children`).
 - **Card** (`MedicalCardPage`, titled «Медкарта»): `useCardRoute(homePath)` picks the person (the
   session's Member without `:id`, back «Семья»; the Child of `:id`, back to the Child page, «Такого
   ребёнка нет» when missing). «Добавить приём лекарства» and «Записать температуру» (accent
@@ -1234,21 +1314,19 @@ the cards the Member may see (their own and the Children's); the client still fi
   интернет, чтобы включить» (`goals.needsInternet`), or «…чтобы выключить»
   (`goals.needsInternetToTurnOff`) when turning it off, with «Повторить». Turning it off asks
   nothing.
-- **Home** `GoalsRow`: a `GroupedSection` with one `ListRow` «Цели и сферы» to `/goals`, after
-  «Медкарта», only while the switch is on. In days 1–7, while last month has no Area rating, its
-  subtitle is «Оцените ноябрь» (#163; `goals.home.rate`, `monthToRate` in `reviewMonth.ts`, which
-  `defaultReviewMonth` also uses), whatever the Notifications switch; it wins over the checkpoint,
-  and until the ratings are read there is no subtitle, so the checkpoint never flashes first.
-  Otherwise its subtitle is the nearest checkpoint (#159),
-  «Записаться на забег · 3 янв.» (`goals.home.checkpoint`, the day by `shortDay`): the earliest
-  open item with a Due date in the Goal lists of ACTIVE Goals, overdue included
-  (`useNextCheckpoint(goalIds)` from `features/lists`, by day, then time, none first); with none,
-  no subtitle.
+- **Home**: the «Цели» tile in «Разделы» opens `/goals`, whatever the switch (ticket #215; the
+  row «Цели и сферы» with its «Оцените ноябрь» or nearest-checkpoint subtitle, #159 and #163, went
+  with the module rows).
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
   `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`) and «Все итоги»
   (`GOALS_REVIEWS_PATH`, #162); its body is the wheel card `WheelSection`, then «Привычки сегодня»
-  (`HabitsToday`, #160), then «Цели <год>» (`GoalsOfYear`). While the switch is off it goes to Home
-  (`Navigate replace`), also when it goes off on another device while the hub is open.
+  (`HabitsToday`, #160), then «Цели <год>» (`GoalsOfYear`). While the switch is off (also when it
+  goes off on another device while the hub is open) it offers to turn Goals on instead, with no
+  «⋯» (`TurnOnOffer`): an `EmptyState` with the `target` icon, «Оценивайте сферы жизни раз в месяц,
+  ставьте цели на год и отмечайте привычки. Это видно только вам.» (`goals.offer.text`) and the
+  `primary` «Включить», which turns the switch on as Settings does (`useAutoSaveAction` over
+  `turn(true)`; offline, «Нужен интернет, чтобы включить» as the `EmptyState`'s `error`); the
+  pulled row then shows the hub. The other Goals screens still go to Home while the switch is off.
 - **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
   month)`, `checkInId(habitId, day)` and `monthlyReviewId(memberId, month)` (sync.md "Client
   UUIDs"); `inIdOrder` (Area ratings, Check-ins, Monthly reviews) and `inCreationOrder` (Goals,
@@ -1369,30 +1447,33 @@ the cards the Member may see (their own and the Children's); the client still fi
   server's codes, should another device's change hit them, show as rejections
   (`goal.target_equals_start`, `goal.year_out_of_range`, `goal.progress_kind_immutable`,
   `goal.habit_required`, `saveRejection.ts`).
-- **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы»; to
-  Home while the switch is off): titled with the name; «Название», «Зачем», «Сфера» and «Статус» («В
-  работе» / «На паузе» / «Достигнута» / «Отменена»), each auto-saved; «Прогресс»: for a Number «34
-  из 80 км» with its percentage, the bar, «Текущее значение» (auto-saved, decimal comma; not a
-  number is refused in the footer) and, at 100 % or more while not ACHIEVED, «Отметить достигнутой»;
-  for From habit «34 из 100 отметок · Бег» and for By tasks «3 из 8 задач», each with its percentage
-  (0 % with no steps), the bar and «Отметить достигнутой» the same way; for a Goal without progress
-  the bar alone, for the year marker; then the steps «Задачи» (`GoalListSection` from
-  `features/lists`: the Goal list's `ItemsSection`, its add field «+ Добавить»; each step opens on
-  the item screen with its Due date and no «Повтор», back to the Goal page); then «Удалить» after
-  «Удалить «Бег»?», with «Вместе с ней удалятся 5 задач.» as the message when it has steps
-  (`goals.goal.deleteSteps`, plural), which goes back to the hub; the server deletes the Goal list
-  with it, and the local one goes with the Goal's tombstone (`DEPENDENT_TABLES`). Before it, the
-  accent row «Перенести в 2027» (#159; `goals.goal.carryOver`) while `canCarryOver(year, today)`:
-  `year + 1` takes new Goals (`takesNewGoals`): last year's Goal always, this year's only from 1
-  November; never into a past year (the server refuses both, `goal.year_out_of_range`). The first
-  tap disables it (busy) until the new page opens, so tapping twice quickly copies the Goal once. It
-  writes, in one Outbox batch (`useCarryOver()(goal)`, resolving with the new id), a new ACTIVE Goal
-  for `year + 1` with the same name, «Зачем», Life area, Progress kind, target and unit (a Number's
-  `start` and `current` = the original's `current`; a From habit counting the same Habit), then
-  `useGoalListCopy()(fromGoalId, toGoalId)` from `features/lists`: the new Goal list
-  (`goalListWrite`) and copies of the original's open steps in the order added, text and Description
-  only (no Due date, Assignee or Repeat); then opens the new Goal's page. The original is left as it
-  is. A past year's Goal stays editable. An unknown Goal: «Такой цели нет».
+- **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы», or
+  «Семья» when opened from a pinned Goal list in «Закреплённые» (`useOpenedFromHomeBack`, #208);
+  to Home while the switch is off): titled with the name; while the Goal has a Goal list, a «⋯» in
+  the nav bar with «Закрепить на главной» / «Открепить от главной» (`useGoalPinMenuItem`, #214);
+  «Название», «Зачем», «Сфера» and «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»),
+  each auto-saved; «Прогресс»: for a Number «34 из 80 км» with its percentage, the bar, «Текущее
+  значение» (auto-saved, decimal comma; not a number is refused in the footer) and, at 100 % or more
+  while not ACHIEVED, «Отметить достигнутой»; for From habit «34 из 100 отметок · Бег» and for By
+  tasks «3 из 8 задач», each with its percentage (0 % with no steps), the bar and «Отметить
+  достигнутой» the same way; for a Goal without progress the bar alone, for the year marker; then
+  the steps «Задачи» (`GoalListSection` from `features/lists`: the Goal list's `ItemsSection`, its
+  add field «+ Добавить»; each step opens on the item screen with its Due date and no «Повтор», back
+  to the Goal page); then «Удалить» after «Удалить «Бег»?», with «Вместе с ней удалятся 5 задач.» as
+  the message when it has steps (`goals.goal.deleteSteps`, plural), which goes back to the hub; the
+  server deletes the Goal list with it, and the local one goes with the Goal's tombstone
+  (`DEPENDENT_TABLES`). Before it, the accent row «Перенести в 2027» (#159; `goals.goal.carryOver`)
+  while `canCarryOver(year, today)`: `year + 1` takes new Goals (`takesNewGoals`): last year's Goal
+  always, this year's only from 1 November; never into a past year (the server refuses both,
+  `goal.year_out_of_range`). The first tap disables it (busy) until the new page opens, so tapping
+  twice quickly copies the Goal once. It writes, in one Outbox batch (`useCarryOver()(goal)`,
+  resolving with the new id), a new ACTIVE Goal for `year + 1` with the same name, «Зачем», Life
+  area, Progress kind, target and unit (a Number's `start` and `current` = the original's `current`;
+  a From habit counting the same Habit), then `useGoalListCopy()(fromGoalId, toGoalId)` from
+  `features/lists`: the new Goal list (`goalListWrite`) and copies of the original's open steps in
+  the order added, text and Description only (no Due date, Assignee or Repeat); then opens the new
+  Goal's page. The original is left as it is. A past year's Goal stays editable. An unknown Goal:
+  «Такой цели нет».
 - **Habits** `useHabits()` → `{load, create, stop, resume, remove}` over `habit` (#160), by
   `createdAt` (the server's; this device's until its copy arrives), then id. `create(id, newHabit)`
   writes `name` (trimmed), `lifeAreaId` when given, `period`, `timesPerPeriod`, `stopped: false`,
@@ -1512,8 +1593,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   written nothing after it (awaiting an answer, computed here, never stored); `canAskAuthor(idea,
   memberId)`: anyone but the author. Comments are never changed or deleted; deleting the Idea takes
   them (a dependent table).
-- **Home** `IdeasRow`: a `GroupedSection` with the row «Идеи» (no count) after «Цели и сферы»,
-  to `/ideas`.
+- **Home**: the «Идеи» tile in «Разделы» opens `/ideas`; its `CountBadge` is
+  `useAwaitingIdeasCount()`, this Member's own Ideas with an `awaitedQuestion`, hidden at 0
+  (ticket #215).
 - **The list** `IdeasPage` (`/ideas`, back to «Семья»): «+» in the nav bar (`Button` `icon="add"`,
   named «Предложить идею»); the Ideas as `ListRow`s (the author's `Initials`, the title wrapped,
   «Анна · вчера» as the subtitle: `ideaByline`, «сегодня», «вчера», «3 дня назад» within a week,
@@ -1733,6 +1815,12 @@ helper a second test file needs moves here.
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
+| `childListRow`, `pinRow` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed |
+| `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
+| `moduleTiles()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
+| `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
+| `backLink()`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its «⋯» («Ещё») opened, or opened and `entry` picked |
+| `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
 | `assistantsServer(connections, actions?)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections and `hasActions` (`server.ts` answers every test with none), `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf`, and `GET /api/assistants/actions?page=N` paging `actions` by 50 |
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
@@ -1754,17 +1842,17 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   installed in `server.ts`, emptied after each test). It behaves like the real one (Versions,
   per-field Last write wins, delete wins, tombstones; a deleted row takes the rows that belong to
   it, in `CASCADES`, as the server does: a Child its Child lists, Child field values, Illnesses and
-  Documents, a Child field its Child field values, a List its Items, Categories, Item history and
-  Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area leaves
-  its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a deleted Habit first turns the
-  FROM_HABIT Goals counting it into Number Goals (`countManually`, #161); a Child field value is
-  stamped with `recordedAt`, never changes once recorded, and is `ignored` for a deleted or unknown
-  Child or Child field; a List made Private loses its Items' Assignees; a repeating Item turned Done
-  (created Done or changed), pushed or by `change`, loses its Repeat to a new open Item, its next
-  occurrence, counted as the server does from the device's date, #87; a Medicine's name is unique
-  ignoring case, `medicine.duplicate` on rename while a new one with a taken name is kept deleted
-  and `ignored`, and a deleted one stays a row with `deleted: true`, never a tombstone, #130):
-  `seed(table, rows)`, `change(table, id, fields | 'deleted')` (the other Member's change),
+  Documents, a Child field its Child field values, a List its Items, Categories, Item history, Pins
+  and Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area
+  leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a deleted Habit first
+  turns the FROM_HABIT Goals counting it into Number Goals (`countManually`, #161); a Child field
+  value is stamped with `recordedAt`, never changes once recorded, and is `ignored` for a deleted or
+  unknown Child or Child field; a List made Private loses its Items' Assignees; a repeating Item
+  turned Done (created Done or changed), pushed or by `change`, loses its Repeat to a new open Item,
+  its next occurrence, counted as the server does from the device's date, #87; a Medicine's name is
+  unique ignoring case, `medicine.duplicate` on rename while a new one with a taken name is kept
+  deleted and `ignored`, and a deleted one stays a row with `deleted: true`, never a tombstone,
+  #130): `seed(table, rows)`, `change(table, id, fields | 'deleted')` (the other Member's change),
   `row(table, id)` (the server's copy), `operations(table)` / `pushes` (with `csrf`) / `pulls`,
   `goOffline()` / `goOnline()` (MSW network error), `rejectWhen(op => …)`, `holdPulls()` (returns
   `release`). Tests trigger a reconnect with `window.dispatchEvent(new Event('online'))` and the
@@ -1797,10 +1885,13 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   field needs no store version). A store-upgrade test builds the older store with
   `upgradeStoreFrom(version, async (older) => { … })` (`@/test/olderStore`: the first `version`
   entries of `STORE_SCHEMA`, seeded, then the current store opened over it); `lists/mute.test.tsx`
-  (#111) the same for a version 7 store from before Mutes. The fake server doesn't filter by
+  (#111) the same for a version 7 store from before Mutes, and `lists/pins.test.tsx` (#214) for a
+  version 18 store from before Pins. The fake server doesn't filter by
   Visibility or check the Child list rules (backend concerns), but deleting a Child there deletes
-  its Child lists and their Items, deleting a List its Mutes, and making a List Private there
-  removes the Assignee from all its Items, as on the real server.
+  its Child lists and their Items, deleting a List its Mutes and Pins, and making a List Private
+  there removes the Assignee from all its Items, as on the real server; `change(table, id,
+  'hidden')` sends a row as a tombstone without touching the rows pointing at it, as a List the
+  other Member makes Private, and a later `change` brings it back.
 - Fixtures in `@/test/fixtures`: Members `anna`, `boris`; Children `masha`, `petya` (sync rows, for
   `syncServer.seed('child', …)`); Child fields `weight`, `height` (sync rows, for
   `syncServer.seed('child_field', …)`); handlers `membersHandler`, `invitesHandler`,

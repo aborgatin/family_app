@@ -30,6 +30,11 @@ export function listRow(
   };
 }
 
+/** The `n`th Pin row of a test as the pull sends it (only the Member's own ever arrive): `listId` pinned. */
+export function pinRow(n: number, listId: string) {
+  return { id: fixtureId('919e0000', n), listId };
+}
+
 /** The `n`th Category row of a test as the pull sends it, in the List `listId` at `position`. */
 export function categoryRow(n: number, listId: string, name: string, position: number) {
   return { id: fixtureId('ca7e0000', n), listId, name, position };
@@ -138,6 +143,16 @@ export const masha = {
   /** A code from the Avatar set, or `null` (the initial shows). */
   avatar: null as string | null,
 };
+
+/** A Child list of Маша's, as the pull sends it: `listRow` with her `childId`. */
+export function childListRow(
+  n: number,
+  name: string,
+  kind: 'TODO' | 'WISH',
+  fields: Record<string, unknown> = {},
+) {
+  return listRow(n, name, kind, { childId: masha.id, ...fields });
+}
 
 /** A second Child, without a birthday. */
 export const petya: typeof masha = {

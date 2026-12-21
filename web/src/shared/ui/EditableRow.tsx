@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router';
+import { RouterLink } from './linkState';
 import { ActionSheet } from './ActionSheet';
 import { controlClasses } from './controlStyles';
 import { FIELD_FOCUS } from './fieldFocus';

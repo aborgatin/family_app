@@ -5,6 +5,7 @@ import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { reportServerReachable } from '@/shared/api/serverReachable';
 import { stopSync } from '@/shared/sync/engine';
+import { dismissSaveRejection } from '@/shared/sync/saveRejection';
 import { localStore } from '@/shared/sync/localStore';
 import { fakeCaches, installCacheStorage } from './cacheStorage';
 import { FakeEventSource } from './eventSource';
@@ -49,6 +50,8 @@ afterEach(async () => {
   fakeCaches.reset();
   // Reachability is module state: a test that ended offline must not leave the next one offline.
   reportServerReachable(true);
+  // So is the rejection on show: a test whose push was rejected must not show it in the next one.
+  dismissSaveRejection();
 });
 afterAll(() => {
   server.close();

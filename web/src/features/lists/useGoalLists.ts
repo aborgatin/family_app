@@ -145,35 +145,3 @@ export function useGoalStepsDoneAt(): readonly number[] | undefined {
  * (`goalId` undefined: an ordinary List). A hook, called on every render, with or without a Goal.
  */
 export type GoalHome = (goalId: string | undefined) => PageBack | undefined;
-
-/** A Goal's open step with a Due date: its text and its day (`YYYY-MM-DD`). */
-export interface GoalCheckpoint {
-  text: string;
-  dueDate: string;
-}
-
-/**
- * The earliest open step with a Due date in the Goal lists of these Goals, overdue ones included
- * (by day, then time, a day without a time first); `undefined` with none, and until the first
- * local read. Follows local writes and pulls.
- */
-export function useNextCheckpoint(goalIds: ReadonlySet<string>): GoalCheckpoint | undefined {
-  const { goalLists, items } = useGoalListRows();
-  return useMemo(() => {
-    if (goalLists === undefined || items === undefined) return undefined;
-    const listIds = new Set(
-      [...goalLists].filter(([goalId]) => goalIds.has(goalId)).map(([, list]) => list.id),
-    );
-    let next: Item | undefined;
-    for (const item of items) {
-      if (item.done || item.dueDate == null || !listIds.has(item.listId)) continue;
-      if (next === undefined || dueKey(item) < dueKey(next)) next = item;
-    }
-    return next?.dueDate == null ? undefined : { text: next.text, dueDate: next.dueDate };
-  }, [goalLists, items, goalIds]);
-}
-
-/** A Due date in order: the day, then the time, none first. */
-function dueKey(item: Item): string {
-  return `${item.dueDate ?? ''} ${item.dueTime ?? ''}`;
-}

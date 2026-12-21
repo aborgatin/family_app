@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { RouterLink } from './linkState';
 import { ROW_FRAME, useSectionRow } from './GroupedSection';
 import { Icon } from './Icon';
 import { ROW_LAYOUT, RowInside, TAPPABLE } from './ListRow';

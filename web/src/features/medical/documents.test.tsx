@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCaches } from '@/test/cacheStorage';
@@ -14,6 +14,7 @@ import {
 import { documentRow, documentsServer, illnessRow } from '@/test/medical';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -58,7 +59,7 @@ async function documentRows() {
     .map((row) => row.textContent);
 }
 
-async function openNewDocumentSheet(user: ReturnType<typeof userEvent.setup>) {
+async function openNewDocumentSheet(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: '+ Документ' }));
   return screen.findByRole('dialog', { name: 'Документ' });
 }
@@ -79,9 +80,7 @@ describe('«Документы (n)» on the card', () => {
 
     await documentsTitle();
     expect(app.location()).toBe(`/children/${masha.id}/medical/documents`);
-    expect(within(screen.getByRole('banner')).getAllByRole('link')[0]).toHaveAccessibleName(
-      'Медкарта',
-    );
+    expect(backLink()).toHaveAccessibleName('Медкарта');
     expect(await documentRows()).toEqual([
       'Выписка1 декабря',
       'Анализ крови20 ноября',

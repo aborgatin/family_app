@@ -123,7 +123,7 @@ sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify
 
 | Module    | Public API (root package)                                                                              | Internal                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `Children` (with `ChildOverview`), `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
+| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `MemberJoined`, `Children` (with `ChildOverview`), `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
 | `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
@@ -148,11 +148,11 @@ for the month Reminder, #163), never `lists → goals` or `notifications → goa
 checks both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp →
 lists` (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`,
 `IdeaStatus`, #197), `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members
-through `Operation.memberId()`, and `family` for the `FirstMemberRegistered` and `ChildDeleted`
-events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee must be a
-Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version sequence and
-trigger are database objects from `V1`; `sync` only reads `version_seq` for the push answer (see
-[`sync.md`](sync.md)).
+through `Operation.memberId()`, and `family` for the `FirstMemberRegistered`, `MemberJoined` and
+`ChildDeleted` events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee
+must be a Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version
+sequence and trigger are database objects from `V1`; `sync` only reads `version_seq` for the push
+answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
 on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
@@ -244,7 +244,12 @@ Shared patterns inside `family`:
   first Member, inside the bootstrap transaction (which holds `FamilyLock`); Invite acceptance
   never does. Listeners are plain synchronous `@EventListener`s, so what they write commits or
   rolls back with the Member: `lists.list.ShoppingListDefaults` creates the Default Shopping lists
-  (see `lists` below and "Defaults" under Flyway).
+  and pins them for the Member (see `lists` below and "Defaults" under Flyway).
+- **`MemberJoined(memberId)`** (public, #214): `InviteService.accept` publishes it after saving the
+  Member and using up the Invite, inside the registration transaction (which holds `FamilyLock`);
+  bootstrap never does. Listeners are plain synchronous `@EventListener`s, so what they write
+  commits or rolls back with the Member: `lists.list.PinService` pins the Shared shopping lists with
+  no Child for the new Member (their starting Pins).
 - **`Children`** (public): `known(id)` (a Child with this id was ever created, deleted or not) and
   `present(id)` (created and not deleted), for another module's rows that are about a Child, and
   `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with
@@ -408,10 +413,30 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   `validation.failed`, `value.invalid`), kept as it is when absent; `true` only on a Shopping list
   (409 `list.keep_bought_not_shopping`, `params.listId`, the pattern of
   `category.list_not_shopping`). Any Member who sees the List may change it; no event is published.
+- List icon (#212; `list.icon` and `list.icon_color`, nullable, `V42`): an upsert may carry `icon`
+  and `iconColor`, each a code from `ListIcons` (the pictures and the nine icon colours, the same
+  codes as the web app's `listIconSets.ts`) or `null` (back to the List kind's icon); each is kept
+  as it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
+  `list.icon_invalid` / `list.icon_color_invalid` with `params.field` (`icon` / `iconColor`); a
+  value that is not text is `validation.failed`. Any Member who sees the List may change it, as its
+  name. `ShoppingListDefaults` gives Аптека `pill` / `pink`.
 - `changesSince`: `name`, `kind`, `visibility`, `unnamedCategoryPosition`, `ownerId`, `childId`
   (`null` for an ordinary List), `createdAt`, `doneHiddenAt` (`null` until hidden),
-  `keepBoughtInPlace`; a tombstone for a deleted List and for another Member's Private List
+  `keepBoughtInPlace`, `icon` and `iconColor` (`null`: the kind's); a tombstone for a deleted List
+  and for another Member's Private List
   (`ListEntity.visibleTo(memberId)`).
+- **Pin** (`lists.list`, `V43`, #214; spec #13 "Pin"): the syncable `pin` table, a Member's
+  «Закрепить на главной» of one List, as in "Adding a syncable table": `PinEntity`,
+  `PinRepository`, `PinService` (the `SyncableTable`; rules in [`sync.md`](sync.md), pulled only by
+  its own Member). Deleting a List soft-deletes its Pins, everyone's, in `deleteWithContent`
+  (`PinService.listDeleted`), so a Child or Goal deleted takes them too; making it Private does
+  not (no `ListUnshared` listener): the other Member's client hides such a Pin. Starting Pins: the
+  migration pins every Shared, non-deleted shopping list with no Child for every Member;
+  `ShoppingListDefaults` pins Супермаркет and Аптека for the first Member
+  (`PinService.pinForFirstMember`); `PinService` listens for `family.MemberJoined` and pins the
+  Shared shopping lists with no Child for the new Member. Tested by `lists.PinSyncTest`, and the
+  migration by `lists.PinMigrationTest` (Flyway into a schema of its own up to `V42`, rows written
+  there, then `V43`).
 
 **Public API** (spec #104 "Events from lists", #109), for `notifications`:
 
@@ -452,7 +477,8 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
 `ShoppingListDefaults` listens for `family.FirstMemberRegistered` and creates the Default Shopping
 lists with server-made ids: Супермаркет (Shared, Owner the new Member, `unnamedCategoryPosition` 0
 so the untitled add field comes first, then Categories «Еда» position 1 and «Бытовая химия» 2) and
-Аптека (Shared, `unnamedCategoryPosition` 0). Afterwards they are ordinary Lists and Categories.
+Аптека (Shared, `unnamedCategoryPosition` 0), both pinned for the first Member (#214). Afterwards
+they are ordinary Lists and Categories.
 Tested by `lists.ShoppingListDefaultsTest`; that a failing Defaults listener rolls the registration
 back, by `lists.ShoppingListDefaultsRollbackTest`.
 
@@ -1239,6 +1265,7 @@ also for an Item or Category of such a List, or in an unknown one), `list.kind_i
 Goal lists (#158) `list.goal_todo_only`, `list.goal_private_only`, `list.goal_immutable` and
 `list.goal_not_found` (`params.goalId`: a Goal that never existed, or another Member's),
 `list.keep_bought_not_shopping` (`params.listId`: `keepBoughtInPlace: true` on a Todo or Wish list),
+`list.icon_invalid` and `list.icon_color_invalid` (`params.field`: a List icon code not in the set),
 for Categories `category.list_not_shopping` (`params.listId`), and for Items
 `item.category_not_found` (`params.categoryId`), `item.list_not_todo` (`params.listId`: a todo field
 (a Due date, a Repeat or an Assignee) on an Item of a Shopping or Wish list; its client message
@@ -1248,26 +1275,26 @@ names no field), `item.due_time_without_due_date` (a time of day without a Due d
 (`params.assigneeId`: an Assignee who is no Member), `goal_list.repeat_not_allowed` (409,
 `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list`
 (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's
-Mute), and for Medical cards `medical.not_found` (404, `params.illnessId` or
-`params.illnessEventId`: a row on another Member's card, or an Illness that never existed;
-`params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's
-Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine
-renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only`
-(409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы»
-`goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`,
-`params.goalId`, `params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another
-Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10),
-`area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous
-one, ±1 day, in the installation's time zone; Monthly reviews use the same code for their month, as
-named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start),
-`goal.year_out_of_range` (400: a new or moved Goal for a year other than this, or next from 1
-November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another
-`progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a deleted
-one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone) being
-`value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period other
-than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day
-after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author` (403:
-an Idea created for another Member, or changed or deleted by someone other than its author),
+Mute), for Pins `pin.not_found` (404, `params.pinId`: another Member's Pin, #214), and for Medical
+cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another
+Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that
+never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload
+created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring
+case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or
+moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`,
+`params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId`, `params.checkInId` or
+`params.monthlyReviewId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a
+whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than
+the current or the previous one, ±1 day, in the installation's time zone; Monthly reviews use the
+same code for their month, as named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's
+target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than
+this, or next from 1 November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with
+another `progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a
+deleted one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone)
+being `value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period
+other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of
+a day after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author`
+(403: an Idea created for another Member, or changed or deleted by someone other than its author),
 `idea.not_new` (409: an Idea created in another status, or changed or deleted once it is no longer
 `new`), `idea.title_blank` (400), `idea.too_long` (400: a title over 120 or details over 4000
 characters) and `idea.decline_needs_reason` (400: `declined` pushed as a status, #194). An operation
@@ -1434,6 +1461,9 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V38__assistant_upload.sql`     | `assistant_upload` (`token_hash` key: the SHA-256 of the upload URL's token; `member_id` → `member` cascading, `assistant`, `import_id`, `child_id`, `file_name`, `mime_type`, `declared_size`, `expires_at`, `used_at`, `document_id`; index on `expires_at`): an Assistant's one-time upload URLs (#180); `assistant_import_record.version` (bigint): a record's Version as its import left it, so `undo_import` keeps one changed since (#180) |
 | `V39__idea.sql`                 | `idea` (syncable; author → `member`; `title`, `details` (nullable), `status` (`new`, `discussing`, `in_progress`, `done`, `declined`), `created_at`, `last_activity_at`): Ideas (#191); and `member.developer` (boolean, default false: the Developer switch, #195) |
 | `V40__idea_comment.sql`         | `idea_comment` (syncable; `idea_id` → `idea`, `author_id` → `member`; `text`, `asks_author`, `declines`, `created_at`): an Idea's Discussion, append-only (#192) |
+| `V41__idea_via_issue_url.sql`   | `idea.via`, `idea.issue_url`, `idea_comment.via` (nullable text): Ideas through an Assistant (#197) |
+| `V42__list_icon.sql`            | `list.icon`, `list.icon_color` (nullable codes of the List icon sets, checked in Java; `NULL`: the List kind's icon): List icons (#212) |
+| `V43__pin.sql`                  | `pin` (syncable; → `list`, Member → `member`; indexed by List): a Member's Pin of a List to Home; pins every Shared, non-deleted shopping list with no Child for every Member (#214) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1445,7 +1475,9 @@ Migrations are in `backend/src/main/resources/db/migration`:
   exactly once per installation and never come back after a Member edits or removes them. The
   exception is the Default Shopping lists: a List needs an Owner, so they come from the first
   Member's registration (`family.FirstMemberRegistered` → `lists.list.ShoppingListDefaults`), not
-  a migration, which is just as once-only; installations from before them get no backfill. Russian
+  a migration, which is just as once-only; installations from before them get no backfill. The
+  starting Pins (#214) of the Members already there come from `V43`, which creates `pin`; a later
+  Member's from registration (`MemberJoined`, `FirstMemberRegistered`). Russian
   strings are allowed there (I1, "seed data"). Default rows get Versions from the trigger like any
   write.
 - Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
@@ -1506,8 +1538,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
    `ChildrenSyncTest`, `ChildFieldValuesSyncTest`, `lists.ListsSyncTest`,
    `lists.ChildListsSyncTest`, `lists.ItemsSyncTest`, `lists.CategoriesSyncTest`,
    `lists.ItemHistorySyncTest`, `lists.ItemDueDateSyncTest`, `lists.ItemRepeatSyncTest`,
-   `lists.ItemRepeatCopySyncTest`, `lists.ItemAssigneeSyncTest` and `notifications.MuteSyncTest` (a
-   per-Member table) do.
+   `lists.ItemRepeatCopySyncTest`, `lists.ItemAssigneeSyncTest`, `lists.PinSyncTest` and
+   `notifications.MuteSyncTest` (a per-Member table) do.
 
 ## Testing
 
@@ -1579,7 +1611,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     reach them through `PushSubscriptionsTest`'s statics, `mcp.McpNotificationsTest` directly.
   - `ListOperations`: the Lists' operations most `lists.*SyncTest`s push, statically imported:
     `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
-    `mute(id, listId)` (a Mute of the List, used by the `notifications` tests).
+    `mute(id, listId)` (a Mute of the List, used by the `notifications` tests), `pin(id, listId)` (a
+    Pin of the List, #214).
   - `medical.InMemoryFileStore` (package `medical`, as `FileStore` is package-private):
     `@Import(InMemoryFileStore.Config.class)` puts it in place of the configured store
     (`@Primary`); `keys()`, `object(key)`, `lose(key)`, `failDeletes()`, `reset()` (call it in

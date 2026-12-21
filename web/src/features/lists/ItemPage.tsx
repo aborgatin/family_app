@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { useFamilyMembers, type FamilyMember } from '@/features/members';
 import { dayText, shortDay } from '@/shared/dates';
 import {
@@ -19,6 +19,7 @@ import {
   TextAreaRow,
   useAutoSaveChoice,
   useAutoSaveText,
+  useScopedNavigate,
 } from '@/shared/ui';
 import { assignable, assigneeOf } from './assignees';
 import { ListMissing, useRouteList } from './ListMissing';
@@ -59,7 +60,7 @@ export function ItemPage({ homePath, useGoalHome }: ItemPageProps) {
 function ListItem({ list, back }: { list: List; back: PageBack }) {
   const { t } = useTranslation();
   const { itemId } = useParams();
-  const navigate = useNavigate();
+  const navigate = useScopedNavigate();
   const {
     itemsInCategories,
     doneItems,

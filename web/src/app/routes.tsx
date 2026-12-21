@@ -27,8 +27,11 @@ import {
   LIST_PATH,
   LIST_SETTINGS_PATH,
   ListPage,
+  ListScreens,
   ListSettingsPage,
+  ListsPage,
   ListsSection,
+  LISTS_PATH,
 } from '@/features/lists';
 import {
   CHILD_CARD_PATH,
@@ -67,17 +70,16 @@ import {
   ReviewsArchivePage,
 } from '@/features/goals';
 import { AppShell } from '@/shared/ui';
+import { AppTabBar } from './AppTabBar';
 import { SaveRejectedToast } from './SaveRejectedToast';
 
 export const routes: RouteObject[] = [
   {
-    // The frame around every screen (and, from M2, the sidebar), and the one place that says a
-    // change was rejected.
+    // The frame around every screen, and the one place that says a change was rejected.
     element: (
-      <>
-        <AppShell />
+      <AppShell>
         <SaveRejectedToast />
-      </>
+      </AppShell>
     ),
     children: [
       {
@@ -85,7 +87,8 @@ export const routes: RouteObject[] = [
         // /login (and back afterwards) when this device is logged out.
         element: <AuthGuard />,
         children: [
-          { path: HOME_PATH, element: <HomePage /> },
+          { path: HOME_PATH, element: <HomePage tabBar={<AppTabBar />} /> },
+          { path: LISTS_PATH, element: <ListsPage tabBar={<AppTabBar />} /> },
           {
             path: CHILD_PATH,
             element: (
@@ -112,19 +115,28 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
-          { path: LIST_PATH, element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} /> },
           {
-            path: LIST_SETTINGS_PATH,
-            element: <ListSettingsPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
-          },
-          { path: LIST_CATEGORIES_PATH, element: <CategoriesPage homePath={HOME_PATH} /> },
-          {
-            path: LIST_ITEM_PATH,
-            element: <ItemPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
-          },
-          {
-            path: LIST_DONE_EARLIER_PATH,
-            element: <DoneEarlierPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+            // A List's screens: their links pass on where the List was opened from.
+            element: <ListScreens />,
+            children: [
+              {
+                path: LIST_PATH,
+                element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+              },
+              {
+                path: LIST_SETTINGS_PATH,
+                element: <ListSettingsPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+              },
+              { path: LIST_CATEGORIES_PATH, element: <CategoriesPage homePath={HOME_PATH} /> },
+              {
+                path: LIST_ITEM_PATH,
+                element: <ItemPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+              },
+              {
+                path: LIST_DONE_EARLIER_PATH,
+                element: <DoneEarlierPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+              },
+            ],
           },
           { path: '/setup', element: <SetupPage /> },
           { path: '/login', element: <LoginPage /> },

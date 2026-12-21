@@ -34,6 +34,10 @@ const REJECTION_KEYS = {
   'list.hide_done_not_todo': 'sync.rejected.listHideDoneNotTodo',
   // Keep bought in place on a Todo or Wish list: never offered, but its own reason (ticket #147).
   'list.keep_bought_not_shopping': 'sync.rejected.listKeepBoughtNotShopping',
+  // A List icon this app offers that the server doesn't know: from an app newer than the server
+  // (ticket #212); the choice offers only the fixed sets otherwise.
+  'list.icon_invalid': 'sync.rejected.listIconInvalid',
+  'list.icon_color_invalid': 'sync.rejected.listIconColorInvalid',
   'child_field.value_type_immutable': 'sync.rejected.childFieldValueTypeImmutable',
   'sync.read_only': 'sync.rejected.readOnly',
   // A todo field (a Due date, an Assignee, a Repeat) on a shopping or wish Item is never
@@ -59,6 +63,8 @@ const REJECTION_KEYS = {
   'child_field.not_found': 'sync.saveRejected',
   // Another Member's Mute: the pull never brings one, so the app never sends it.
   'mute.not_found': 'sync.saveRejected',
+  // Another Member's Pin: the pull never brings one, so the app never sends it.
+  'pin.not_found': 'sync.saveRejected',
   // A row on another Member's Medical card: the pull never brings one, so the app sends none.
   'medical.not_found': 'sync.rejected.medicalNotFound',
   // A row of another Member's «Цели и сферы»: the pull never brings one, so the app sends none.

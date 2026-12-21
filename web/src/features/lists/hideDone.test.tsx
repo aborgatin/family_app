@@ -2,7 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveUpdates } from '@/test/eventSource';
-import { anna, boris, itemRow, listRow, masha, sessionHandler } from '@/test/fixtures';
+import {
+  anna,
+  boris,
+  childListRow,
+  itemRow,
+  listRow,
+  masha,
+  sessionHandler,
+} from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -205,7 +213,7 @@ describe('«Скрыть» on a Todo list', () => {
 
   it('is there for the Member who is not the Owner, on a Child’s Todo list', async () => {
     server.use(sessionHandler({ bootstrapRequired: false, member: boris }).handler);
-    const school = listRow(2, 'Школа', 'TODO', { childId: masha.id });
+    const school = childListRow(2, 'Школа', 'TODO');
     syncServer.seed('child', [masha]);
     syncServer.seed('list', [school]);
     syncServer.seed('item', [doneItem(1, 'Купить тетради', daysAgo(1), school.id)]);

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHILD_COLORS } from '@/shared/palette';
+import { ICON_COLORS } from './IconSquare';
 
 // Read from disk: Vitest serves CSS imports (`?raw` too) as empty strings.
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'theme.css'), 'utf8');
@@ -29,6 +30,9 @@ const TEXT_PAIRS: [text: string, background: string][] = [
   ['on-attention', 'attention-fill'],
   ['label', 'attention-tint'],
   ['secondary-label', 'attention-tint'],
+  // An IconSquare's Visibility badge: Private's picture, then Shared's.
+  ['cell', 'label'],
+  ['label', 'tertiary-label'],
 ];
 
 /** `--color-<name>: #rrggbb;` declarations inside the block that starts at `opener`. */
@@ -91,6 +95,16 @@ describe.each(Object.entries(THEMES))('%s theme', (_, colors) => {
     expect(fg, `--color-${text} as #rrggbb`).toBeDefined();
     expect(bg, `--color-${background} as #rrggbb`).toBeDefined();
     expect(contrast(fg ?? '', bg ?? '')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // An icon square (`IconSquare`) carries a white picture (`on-icon`): a graphic, not text, so it
+  // needs 3:1 (WCAG 1.4.11).
+  it.each(ICON_COLORS)('the white picture on icon-%s meets 3:1', (color) => {
+    const fg = colors.get('on-icon');
+    const bg = colors.get(`icon-${color}`);
+    expect(fg, '--color-on-icon as #rrggbb').toBe('#ffffff');
+    expect(bg, `--color-icon-${color} as #rrggbb`).toBeDefined();
+    expect(contrast(fg ?? '', bg ?? '')).toBeGreaterThanOrEqual(3);
   });
 
   // A ChildAvatar without a Child avatar shows the initial in `label` on the `child-tint` of the Child

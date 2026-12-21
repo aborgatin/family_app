@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -20,6 +20,7 @@ import {
 import { FakeEventSource } from '@/test/eventSource';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -44,8 +45,6 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
 
-type User = ReturnType<typeof userEvent.setup>;
-
 function pdf(name = 'Анализ крови.pdf') {
   return new File([PDF_BYTES], name, { type: 'application/pdf' });
 }
@@ -57,12 +56,12 @@ async function openIllness(illness: { id: string; name: string }) {
   return app;
 }
 
-async function openSheet(user: User, row: string, title: string) {
+async function openSheet(user: UserEvent, row: string, title: string) {
   await user.click(await screen.findByRole('button', { name: row }));
   return screen.findByRole('dialog', { name: title });
 }
 
-async function done(user: User, sheet: HTMLElement) {
+async function done(user: UserEvent, sheet: HTMLElement) {
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 }
 
@@ -324,7 +323,7 @@ describe('«Документы (n)» of an Illness', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Документы' })).toBeInTheDocument();
     expect(app.location()).toBe(`/medical/illnesses/${cold.id}/documents`);
-    expect(within(screen.getByRole('banner')).getAllByRole('link')[0]).toHaveAccessibleName('ОРВИ');
+    expect(backLink()).toHaveAccessibleName('ОРВИ');
     const section = screen.getByRole('region', { name: 'Документы' });
     expect(
       within(section)

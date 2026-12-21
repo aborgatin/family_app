@@ -81,8 +81,10 @@ Ctrl-C). Then it seeds through the real API:
   «Ремонт» (TODO, Private), «Дела по дому» (TODO, six open: two without a Due date, one of them with the Assignee Борис, one due tomorrow at 15:00 with a Description, a weekly Repeat and the Assignee Борис, one due yesterday with a monthly Repeat and the Assignee Анна and one due today at 00:05, both overdue, one due in 12 days; and four Done: today (it has a Due date with a time and the Assignee Анна), 6, 8 and 40 days ago, so two are in «Выполненные ранее»), «Подарки»
   (Желания, one open and one Done), «Книги» (Желания); Борис's «Гараж» (TODO) and his
   Private «Подарок Анне», which Анна never sees. The Lists without Items show the empty states.
-- Child lists, on Маша's Child page only (never on Home): «Школа» (TODO, two open Items and one
-  Done) and «Желания» (Желания, one Item). Петя and Соня have none.
+- Child lists, on Маша's Child page: «Школа» (TODO, two open Items and one Done) and «Желания»
+  (Желания, one Item). Петя and Соня have none.
+- Pins (#214): Анна has Супермаркет and Аптека pinned (the bootstrap's), «Гипермаркет», «Дела по
+  дому», «Подарки» and Маша's «Школа»; Борис, who joined before the other Lists, Супермаркет and Аптека.
 - Medical cards: Маша's has «ОРВИ» (a Description; four Temperatures two days ago and yesterday,
   one of them without a time; two Medicine doses; the Note «Сходили к доктору» yesterday, without
   a time) and «Отит» (one Temperature 400 days ago). Анна's own card is empty.
@@ -121,7 +123,8 @@ or update its route there, so the next change shoots it too. A route has:
   they fail and the browser goes offline, then the steps run).
 - `localStorage`: `{key: value}` set before the app starts, e.g. `{theme: 'dark'}`.
 - `initScript`: JS run before the app's own code; `helpers.mjs` has `hang(part)` (a request that
-  never answers), `noLists` (pulls answer without Lists: Home's empty state), `onlyChildren(…names)`
+  never answers), `noLists` (pulls answer without Lists: «Списки»'s empty state, and
+  «Закреплённые»'s hint on Home), `onlyChildren(…names)`
   (pulls answer with only those Children; none: no Children), `noChildFields` (pulls answer
   without Child fields), `pushDevice({permission, subscribed, switchOn})` (a fake Push API in
   each state, for Settings «Уведомления»), `failClipboard` and `failFetch(part)` (a request that

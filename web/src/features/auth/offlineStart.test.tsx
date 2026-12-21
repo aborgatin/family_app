@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, invitesHandler, masha, membersHandler, petya } from '@/test/fixtures';
@@ -14,8 +14,6 @@ import { syncServer } from '@/test/syncServer';
 
 const OFFLINE = 'Нет связи с сервером';
 const CSRF = 'XSRF-TOKEN';
-
-type User = ReturnType<typeof userEvent.setup>;
 
 const groceries = {
   id: '1157a000-0000-4000-8000-000000000001',
@@ -63,8 +61,10 @@ function clearCsrfCookie() {
   document.cookie = `${CSRF}=; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
 }
 
+/** «Списки» (`/lists`), on its first kind, «Покупки». */
 async function listsSection() {
-  return screen.findByRole('region', { name: 'Покупки' });
+  await screen.findByRole('heading', { level: 1, name: 'Списки' });
+  return screen.getByRole('main');
 }
 
 async function childrenSection() {
@@ -76,16 +76,18 @@ async function childrenSection() {
  * The next `renderApp(path, { offline: true })` is her restart with no signal.
  */
 async function usedOnline() {
-  const app = renderApp('/');
+  const app = renderApp('/lists');
   await within(await listsSection()).findByText('Супермаркет');
   app.unmount();
   // A restart: the session's CSRF cookie may be gone with it.
   clearCsrfCookie();
 }
 
-async function addList(user: User, name: string) {
+async function addList(user: UserEvent, name: string) {
   const section = await listsSection();
-  await user.click(await within(section).findByRole('button', { name: 'Добавить список покупок' }));
+  await user.click(
+    within(screen.getByRole('banner')).getByRole('button', { name: 'Новый список покупок' }),
+  );
   const sheet = screen.getByRole('dialog', { name: 'Новый список покупок' });
   await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), name);
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
@@ -110,11 +112,12 @@ describe('Opening the app with no connection', () => {
     const user = userEvent.setup();
     await usedOnline();
 
-    renderApp('/', { offline: true });
+    renderApp('/lists', { offline: true });
 
     expect(await within(await listsSection()).findByText('Супермаркет')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: OFFLINE })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    await user.click(screen.getByRole('link', { name: 'Главная' }));
+    await user.click(await screen.findByRole('link', { name: 'Настройки' }));
     const children = await childrenSection();
     expect(await within(children).findByText('Маша')).toBeInTheDocument();
     expect(within(children).getByText('Петя')).toBeInTheDocument();
@@ -126,7 +129,7 @@ describe('Opening the app with no connection', () => {
     await usedOnline();
     const sessionRequestsBefore = auth.state.sessionRequests;
 
-    renderApp('/', { offline: true });
+    renderApp('/lists', { offline: true });
     await addList(user, 'Аптека');
     expect(syncServer.operations('list')).toEqual([]);
 
@@ -147,7 +150,7 @@ describe('Opening the app with no connection', () => {
     const user = userEvent.setup();
     await usedOnline();
 
-    renderApp('/', { offline: true });
+    renderApp('/lists', { offline: true });
     await addList(user, 'Аптека');
     auth.goOnline();
 
@@ -165,7 +168,7 @@ describe('Opening the app with no connection', () => {
     server.use(http.post('/api/auth/login', () => HttpResponse.json(anna)));
     await usedOnline();
 
-    const app = renderApp('/', { offline: true });
+    const app = renderApp('/lists', { offline: true });
     await addList(user, 'Аптека');
     auth.state.session = { bootstrapRequired: false, member: null };
     auth.reconnect();
@@ -178,7 +181,7 @@ describe('Opening the app with no connection', () => {
     await user.type(screen.getByLabelText('Пароль'), 'secret123');
     await user.click(screen.getByRole('button', { name: 'Войти' }));
     expect(await within(await listsSection()).findByText('Аптека')).toBeInTheDocument();
-    expect(app.location()).toBe('/');
+    expect(app.location()).toBe('/lists');
     await waitFor(() => {
       expect(syncServer.operations('list')).toHaveLength(1);
     });
@@ -189,7 +192,7 @@ describe('Opening the app with no connection', () => {
     const user = userEvent.setup();
     await usedOnline();
 
-    renderApp('/', { offline: true });
+    renderApp('/lists', { offline: true });
     await addList(user, 'Аптека');
     // The server has no List now, so «Супермаркет» could only come from Анна's local rows.
     syncServer.change('list', groceries.id, 'deleted');
@@ -200,7 +203,7 @@ describe('Opening the app with no connection', () => {
     await waitFor(() => {
       expect(screen.queryByText('Аптека')).not.toBeInTheDocument();
     });
-    await within(await listsSection()).findByRole('button', { name: 'Добавить список покупок' });
+    await within(await listsSection()).findByText('Списков пока нет');
     expect(screen.queryByText('Супермаркет')).not.toBeInTheDocument();
     expect(syncServer.operations('list')).toEqual([]);
     // Анна's Version went with her rows: Борис's first pull is a full one.
@@ -211,7 +214,7 @@ describe('Opening the app with no connection', () => {
     const auth = authServer();
     await usedOnline();
 
-    const app = renderApp('/', { offline: true });
+    const app = renderApp('/lists', { offline: true });
     await within(await listsSection()).findByText('Супермаркет');
     auth.state.session = { bootstrapRequired: true, member: null };
     auth.reconnect();

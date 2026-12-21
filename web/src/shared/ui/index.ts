@@ -1,5 +1,6 @@
 export { AppShell } from './AppShell';
 export { Page, type PageBack } from './Page';
+export { TabBar, type Tab } from './TabBar';
 export { Button } from './Button';
 export { Link } from './Link';
 export { Icon, type IconName } from './Icon';
@@ -22,6 +23,16 @@ export { Sections } from './Sections';
 export { ListRow } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
+export { IconChoice, type IconPick } from './IconChoice';
+export { LinkStateScope, useScopedNavigate } from './linkState';
+export {
+  IconSquare,
+  IconSquareButton,
+  ICON_COLORS,
+  type IconBadge,
+  type IconColor,
+  type IconValue,
+} from './IconSquare';
 export { Badge } from './Badge';
 export { StatusSteps, type StatusStep } from './StatusSteps';
 export { CommentRow } from './CommentRow';
@@ -38,6 +49,7 @@ export { SwipeToDelete } from './SwipeToDelete';
 export {
   useAutoSaveText,
   useAutoSaveChoice,
+  useAutoSaveAction,
   autoSaveMessages,
   useRowFailures,
   useReportFailure,
@@ -57,6 +69,8 @@ export { positionAfterMove } from './positionAfterMove';
 export { SortableList, type SortableRow } from './SortableList';
 export { Toast } from './Toast';
 export { Card, CardGrid } from './CardGrid';
+export { Tile, TileGrid } from './TileGrid';
+export { CountBadge } from './CountBadge';
 export { PictureChoice } from './PictureChoice';
 export { ChildAvatar } from './ChildAvatar';
 export { RadarWheel } from './RadarWheel';

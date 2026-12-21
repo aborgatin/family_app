@@ -1,4 +1,7 @@
-/** Route of the List screen, opened from «Списки» on Home. */
+/** Path of «Списки», the second tab: every List of one List kind at a time. */
+export const LISTS_PATH = '/lists';
+
+/** Route of the List screen, opened from «Списки» or Home. */
 export const LIST_PATH = '/lists/:id';
 
 /** Route of a List's «Настройки списка» screen, opened from the gear on the List screen. */

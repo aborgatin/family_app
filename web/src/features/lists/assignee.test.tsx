@@ -1,7 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, itemRow, listRow, masha, sessionHandler } from '@/test/fixtures';
+import {
+  anna,
+  boris,
+  childListRow,
+  itemRow,
+  listRow,
+  masha,
+  sessionHandler,
+} from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -174,7 +182,7 @@ describe('«Ответственный» on the Item screen of a todo item on a 
   });
 
   it('is offered on a Child’s Todo list, which is always Shared', async () => {
-    const school = listRow(5, 'Школа', 'TODO', { childId: masha.id });
+    const school = childListRow(5, 'Школа', 'TODO');
     const homework = item(1, 'Сделать поделку', null, school.id);
     syncServer.seed('child', [masha]);
     syncServer.seed('list', [school]);

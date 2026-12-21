@@ -8,6 +8,8 @@ interface EmptyStateProps {
   children: ReactNode;
   /** Optional control under the message, e.g. a «Повторить» `Button`. */
   action?: ReactNode;
+  /** Already translated failure of the `action`, in red under it, announced (an `alert`). */
+  error?: string;
   /** `status` for a wait («Проверяем ссылку…»), `alert` for a failure the screen is about. */
   role?: 'status' | 'alert';
   /** No vertical padding, for a `CenteredPage` that already centres it under its title. */
@@ -15,7 +17,14 @@ interface EmptyStateProps {
 }
 
 /** A centred, quiet message where a screen or list has nothing to show yet. */
-export function EmptyState({ icon, children, action, role, compact = false }: EmptyStateProps) {
+export function EmptyState({
+  icon,
+  children,
+  action,
+  error,
+  role,
+  compact = false,
+}: EmptyStateProps) {
   return (
     <div
       className={`flex flex-col items-center gap-3 px-4 text-center text-secondary-label ${compact ? '' : 'py-16'}`}
@@ -25,6 +34,11 @@ export function EmptyState({ icon, children, action, role, compact = false }: Em
         {children}
       </p>
       {action !== undefined && <div className="mt-2">{action}</div>}
+      {error !== undefined && (
+        <p role="alert" className="text-footnote text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

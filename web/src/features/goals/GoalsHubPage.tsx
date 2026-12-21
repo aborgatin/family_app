@@ -1,6 +1,6 @@
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router';
-import { EmptyState, NavMenu, Page, Sections } from '@/shared/ui';
+import { Button, EmptyState, NavMenu, Page, Sections, useAutoSaveAction } from '@/shared/ui';
 import { GOALS_AREAS_PATH, GOALS_REVIEWS_PATH } from './goalsPaths';
 import { useGoalsSwitch } from './useGoalsSwitch';
 import { GoalsOfYear } from './GoalsOfYear';
@@ -8,43 +8,74 @@ import { HabitsToday } from './HabitsToday';
 import { WheelSection } from './WheelSection';
 
 interface GoalsHubPageProps {
-  /** Path of Home, where the screen goes back to, and where it goes while the switch is off. */
+  /** Path of Home, where the screen goes back to. */
   homePath: string;
 }
 
 /**
  * The hub «Цели и сферы» (`/goals`): the wheel card (`WheelSection`), today's Habits
  * (`HabitsToday`), then the year's Goals (`GoalsOfYear`); its «⋯» menu has «Сферы» and «Все
- * итоги». Not reachable while the Goals switch is off: it goes to Home, also when the switch
- * goes off on another device.
+ * итоги». While the Goals switch is off (also when it goes off on another device) it offers
+ * to turn it on instead, whose «Включить» turns the switch on as Settings does and shows the hub.
  */
 export function GoalsHubPage({ homePath }: GoalsHubPageProps) {
   const { t } = useTranslation();
   const { enabled } = useGoalsSwitch();
-  if (enabled === false) return <Navigate to={homePath} replace />;
   return (
     <Page
       title={t('goals.title')}
       back={{ to: homePath, title: t('app.name') }}
       actions={
-        <NavMenu
-          label={t('ui.more')}
-          items={[
-            { label: t('goals.areas.title'), to: GOALS_AREAS_PATH },
-            { label: t('goals.review.all'), to: GOALS_REVIEWS_PATH },
-          ]}
-        />
+        enabled === true ? (
+          <NavMenu
+            label={t('ui.more')}
+            items={[
+              { label: t('goals.areas.title'), to: GOALS_AREAS_PATH },
+              { label: t('goals.review.all'), to: GOALS_REVIEWS_PATH },
+            ]}
+          />
+        ) : undefined
       }
     >
       {enabled === undefined ? (
         <EmptyState role="status">{t('common.loading')}</EmptyState>
-      ) : (
+      ) : enabled ? (
         <Sections>
           <WheelSection />
           <HabitsToday />
           <GoalsOfYear />
         </Sections>
+      ) : (
+        <TurnOnOffer />
       )}
     </Page>
+  );
+}
+
+/** The `name` of the save, for its failure. */
+const TURN_ON = 'goalsTurnOn';
+
+/** «Оценивайте сферы жизни…» and «Включить»: turns the switch on (online only), then the hub shows. */
+function TurnOnOffer() {
+  const { t } = useTranslation();
+  const { turn } = useGoalsSwitch();
+  const turnOn = useCallback(() => turn(true), [turn]);
+  const { run, failure, busy } = useAutoSaveAction({
+    name: TURN_ON,
+    save: turnOn,
+    offlineMessage: t('goals.needsInternet'),
+  });
+  return (
+    <EmptyState
+      icon="target"
+      action={
+        <Button variant="primary" disabled={busy} onClick={run}>
+          {t('goals.offer.turnOn')}
+        </Button>
+      }
+      {...(failure !== undefined && { error: failure.message })}
+    >
+      {t('goals.offer.text')}
+    </EmptyState>
   );
 }

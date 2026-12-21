@@ -55,6 +55,7 @@ table adds it here.
 | `check_in`    | `V30__habit_check_in.sql`       | client: UUID v5 of the day in the Habit's id (`checkInId`), so one row per Habit and day on every device; unchecking deletes it, checking in again restores it (#160) | R1.4  |
 | `monthly_review` | `V32__monthly_review.sql`    | client: UUID v5 of the month in the Member's id (`nameBasedId`), so one row per Member and month on every device; its three answers saved one by one (#162) | R1.4  |
 | `idea`        | `V39__idea.sql`                 | client (`newIdeaId()`); every Member's, pulled by every Member; created `new` by its author, who alone fixes or deletes it while it is `new` (#191); any Member moves its `status`, each move its `lastActivityAt` (#194) | #189  |
+| `pin`         | `V43__pin.sql`                  | client (`crypto.randomUUID()`); the starting Pins by the server: the migration, bootstrap and Invite acceptance (#214) | #208  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
@@ -200,6 +201,13 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `false` is `validation.failed` (`value.invalid`); `true` on a Todo or Wish list is 409
   `list.keep_bought_not_shopping` (`params.listId`; the app never offers it). Any Member who sees
   the List may change it, as «Название». It is a List change: no Notification.
+- **List icon** (`list`, ticket #212): the pull sends `icon` and `iconColor` for every List, codes
+  from the fixed sets (about 30 pictures, the nine icon colours; code on both sides), `null` for the
+  List kind's icon (every List made before it). A List upsert may carry either, a code or `null`;
+  an upsert without one leaves it as it is, so an older client never wipes a chosen icon. An unknown
+  code is `list.icon_invalid` / `list.icon_color_invalid` (`params.field`). Who may change it
+  follows who may rename the List: the Owner of a Private list, either Member of a Shared one. A
+  new installation's Аптека starts with a pink pill.
 - **Items** (`item`, tickets #57, #58, #69, #70, #84, #85, #86): an upsert carries `listId` (create
   only; a later upsert naming another List is `validation.failed`, `listId` `value.invalid`), `text`
   (1–1000 code points after trim), `description` (the Description: optional, ≤ 10000 code points,
@@ -309,6 +317,21 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   Mutes, everyone's, so their Members pull tombstones; made Shared again, nobody is Muted. The
   pull sends a Mute, `listId` only, **to its own Member only**: the other Member's pull leaves it
   out, not even as a tombstone.
+- **Pins** (`pin`, ticket #214; owned by `lists`): a Member's «Закрепить на главной» of one List. An
+  upsert of an unknown id carries `listId` (required, a UUID, else `validation.failed`); the Member
+  is the pushing one, never a field. Rules: `list.not_found` (`params.listId`) for an unknown List
+  or another Member's Private one; any List the Member sees may be pinned, their own Private ones,
+  Child lists and Goal lists included; pinning a deleted List is `ignored`. A Pin never changes: an
+  upsert of a known id is `applied` and changes nothing. A delete unpins (soft delete). Another
+  Member's Pin is unknown: any operation on its id is `pin.not_found` (`params.pinId`). Two devices
+  pinning offline may make two Pins of one List; the app's unpin deletes every one. **Deleting a
+  List** (`ListService.deleteWithContent`, so with its Child or Goal too) soft-deletes its Pins,
+  everyone's. **Making it Private keeps them**: the other Member pulls the List as a tombstone and
+  keeps the Pin, which the app hides while it has no such List, so it shows again once the List is
+  Shared again. The pull sends a Pin, `listId` only, **to its own Member only**. Starting Pins, made
+  by the server: `V43` pins every Shared, non-deleted shopping list with no Child for every Member;
+  Invite acceptance pins those for the new Member (`family.MemberJoined`); bootstrap pins
+  Супермаркет and Аптека for the first Member.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`medical.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
@@ -397,13 +420,13 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   and a first sync leaves it out. Made Shared again, it is a new Version and arrives with its
   fields. Operations on it are rejected with `list.not_found`, as if it
   didn't exist.
-- **Per-Member rows.** A Mute is pulled only by its own Member; the other Member's pull leaves it
-  out entirely (no tombstone either). So is every row of the `goals` module (`goals_profile`,
-  `life_area`, `area_rating`, `goal`, `habit`, `check_in`, `monthly_review`, spec #151), by one rule
-  (`goals.Owner`); an operation on another Member's is `goals.not_found`. So is a Goal list with its
-  Items, Categories and Item history (#158), unlike an ordinary Private List, whose changes the
-  other Member pulls as tombstones; the rule lives in `lists` (`ListEntity.leftOutFor`), and an
-  operation on it by the other Member is `list.not_found`.
+- **Per-Member rows.** A Mute, and a Pin, is pulled only by its own Member; the other Member's pull
+  leaves it out entirely (no tombstone either). So is every row of the `goals` module
+  (`goals_profile`, `life_area`, `area_rating`, `goal`, `habit`, `check_in`, `monthly_review`, spec
+  #151), by one rule (`goals.Owner`); an operation on another Member's is `goals.not_found`. So is a
+  Goal list with its Items, Categories and Item history (#158), unlike an ordinary Private List,
+  whose changes the other Member pulls as tombstones; the rule lives in `lists`
+  (`ListEntity.leftOutFor`), and an operation on it by the other Member is `list.not_found`.
 - **Visibility change.** Changing a List's Visibility gives all its Items a new Version (an UPDATE
   that changes nothing; the trigger still runs), and its Categories and Item history too, so the
   next pull sends them again: with their fields to a Member who may now see the List (a List
@@ -482,7 +505,8 @@ auth.required` without one) tells open apps when to pull:
   server's `doneAt` arrives (no client timestamp is ever sent), and when «Скрыть» was pressed
   here (a List's `doneHiddenHereAt`, until its `doneHiddenAt` arrives; #93). Each press carries a
   new `hideDone` id, so `upsertRow` sends every press. A new
-  List field (`doneHiddenAt`, #93; `keepBoughtInPlace`, #147) needs no store version either.
+  List field (`doneHiddenAt`, #93; `keepBoughtInPlace`, #147; `icon`, `iconColor`, #212) needs no
+  store version either.
 - **Sync engine** (`engine.ts`): pushes the Outbox in order (batches of 100), drops what the server
   answered, then pulls. It runs at start, when the app returns to the foreground
   (`visibilitychange`), when the server becomes reachable again (any API answer, or the browser's
@@ -513,7 +537,9 @@ auth.required` without one) tells open apps when to pull:
   #133, #134), a Life area's Area ratings (#156), a Goal's Goal list (#158) and a Habit's Check-ins
   (#160). So a tombstoned List (deleted, or made Private by its Owner) takes its local Items,
   Categories and Item history, and the engine names no table. A Category is not a parent: its
-  tombstone leaves its Items, which then show in the Unnamed category.
+  tombstone leaves its Items, which then show in the Unnamed category. Nor is a List the parent of
+  its Pins (#214): a List made Private by the other Member leaves as a tombstone and the Pin stays,
+  to show again once the List is Shared again; a deleted List's Pins come as their own tombstones.
 - **Ignored operation** (delete wins): dropped from the Outbox, and the local row is removed with
   its dependents: the record is deleted on the server, and a pull may not send its tombstone
   again (it was already pulled, or a full pull left it out).
@@ -524,15 +550,15 @@ auth.required` without one) tells open apps when to pull:
   wherever the Member is by then (`useSaveRejection`, a `Toast` placed by the app), with the reason
   for the codes the Member can cause (`list.not_found`, `list.owner_only`, `list.kind_immutable`,
   `list.wish_shared_only`, the four `list.child_*` codes, `list.hide_done_not_todo`,
-  `list.keep_bought_not_shopping`, `child_field.value_type_immutable`, `sync.read_only`,
-  `item.list_not_todo`, `item.due_time_without_due_date`, `item.repeat_without_due_date`,
-  `item.assignee_on_private_list`, `item.assignee_not_found`, `mute.private_list`,
-  `medical.not_found`, `medicine.duplicate`, `illness.condition_takes_notes_only`; anything else
-  plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
-  `item.category_not_found` and `mute.not_found`, which the app never sends), until closed or the
-  Member's next change; and the next pull is a full one (`since=0`, replacing every local row and
-  re-applying the Outbox as above), which restores the server's copy even of a row the pull since N
-  would not send again.
+  `list.keep_bought_not_shopping`, `list.icon_invalid`, `list.icon_color_invalid`,
+  `child_field.value_type_immutable`, `sync.read_only`, `item.list_not_todo`,
+  `item.due_time_without_due_date`, `item.repeat_without_due_date`, `item.assignee_on_private_list`,
+  `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
+  `illness.condition_takes_notes_only`; anything else plain, including `child.not_found`,
+  `child_field.not_found`, `category.list_not_shopping`, `item.category_not_found`, `mute.not_found`
+  and `pin.not_found`, which the app never sends), until closed or the Member's next change; and the
+  next pull is a full one (`since=0`, replacing every local row and re-applying the Outbox as
+  above), which restores the server's copy even of a row the pull since N would not send again.
 - **Owner and logout**: the store records the Member whose data it holds. At login (and at start
   with a session) `AuthGuard` claims it for the Member before the engine starts: kept when it is
   theirs or nobody's, wiped first when it is another Member's, so their Outbox is never sent under

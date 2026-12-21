@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -12,6 +12,7 @@ import {
 import { FakeEventSource } from '@/test/eventSource';
 import { illnessRow, selectedText, temperatureRow } from '@/test/medical';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -35,10 +36,6 @@ async function cardTitle() {
   return screen.findByRole('heading', { level: 1, name: 'Медкарта' });
 }
 
-function backLink() {
-  return within(screen.getByRole('banner')).getAllByRole('link')[0];
-}
-
 /** Anna's card is open, after the first sync. */
 async function annasCard() {
   const app = renderApp('/medical');
@@ -57,7 +54,7 @@ async function illnessRows() {
  * Opens the Temperature sheet from the card, once it shows: a Child's card says «Медкарта» while
  * the Child is still being read, before the button is there.
  */
-async function openTemperatureSheet(user: ReturnType<typeof userEvent.setup>) {
+async function openTemperatureSheet(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: 'Записать температуру' }));
   return screen.findByRole('dialog', { name: 'Температура' });
 }
@@ -67,7 +64,7 @@ function addTo(sheet: HTMLElement) {
 }
 
 describe('Opening a Medical card', () => {
-  it('opens the Member’s own card from the «Медкарта» row on Home', async () => {
+  it('opens the Member’s own card from the «Медкарта» tile on Home', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
 

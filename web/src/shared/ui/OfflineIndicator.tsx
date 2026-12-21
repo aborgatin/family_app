@@ -1,9 +1,10 @@
 import * as Popover from '@radix-ui/react-popover';
-import { createContext, useContext, useLayoutEffect, useState, type PointerEvent } from 'react';
+import { useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServerReachable } from '@/shared/api';
 import { CONTROL_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
+import { createMountRegistry, useRegisterMounted } from './mountRegistry';
 
 /**
  * The crossed globe, shown while the server can't be reached: after a request fails with
@@ -87,12 +88,11 @@ export function OfflineIndicator() {
 }
 
 /** Counts the mounted nav bars, so the shell knows whether one holds the indicator. */
-export const NavBarRegistry = createContext<(() => () => void) | null>(null);
+export const NavBarRegistry = createMountRegistry();
 
 /** Called by `Page`: while it is mounted, the indicator lives in its nav bar. */
 export function useRegisterNavBar() {
-  const register = useContext(NavBarRegistry);
-  useLayoutEffect(() => register?.(), [register]);
+  useRegisterMounted(NavBarRegistry);
 }
 
 /**

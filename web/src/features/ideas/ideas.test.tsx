@@ -1,44 +1,29 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
   boris,
-  fixtureId,
   invitesHandler,
+  listRow,
   membersHandler,
+  pinRow,
   sessionHandler,
 } from '@/test/fixtures';
 import { FakeEventSource } from '@/test/eventSource';
-import { goalsProfileRow } from '@/test/goals';
+import { commentRow, ideaRow } from '@/test/ideas';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { moduleTile } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
 
-// Ideas «Идеи» (spec #189, tickets #191 and #194): the row on Home, the list `/ideas` split by
+// Ideas «Идеи» (spec #189, tickets #191 and #194; the tile on Home, spec #208): the list `/ideas` split by
 // status, the sheet «Новая идея» and the Idea's own screen `/ideas/:id`, where any Member moves
 // its status step by step and its author fixes or deletes it while it is «Новая».
 
 const DECEMBER_20 = new Date(2026, 11, 20, 12, 0);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-let ideas = 0;
-
-/** An Idea as the pull sends it: Anna's, «Новая», made yesterday unless `fields` say otherwise. */
-function ideaRow(title: string, fields: Record<string, unknown> = {}) {
-  ideas += 1;
-  return {
-    id: fixtureId('idea', ideas),
-    authorId: anna.id,
-    title,
-    details: null as string | null,
-    status: 'new',
-    createdAt: '2026-12-19T09:00:00Z',
-    lastActivityAt: '2026-12-19T09:00:00Z',
-    ...fields,
-  };
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: DECEMBER_20 });
@@ -84,20 +69,50 @@ async function rows() {
     });
 }
 
-describe('Home', () => {
-  it('has a row «Идеи» after «Цели и сферы», with no count, opening the Ideas', async () => {
-    syncServer.seed('goals_profile', [goalsProfileRow(true)]);
-    syncServer.seed('idea', [ideaRow('Подарки')]);
+describe('The «Идеи» tile on Home', () => {
+  it('opens the Ideas, with no count while none of this Member’s Ideas awaits their answer', async () => {
+    const gifts = ideaRow('Подарки');
+    const borisIdea = ideaRow('Тёмная тема', { authorId: boris.id });
+    const answered = ideaRow('Фото');
+    syncServer.seed('idea', [gifts, borisIdea, answered]);
+    syncServer.seed('idea_comment', [
+      // Anna asks Boris about his Idea: it awaits Boris, not her.
+      commentRow(borisIdea.id, anna.id, 'Как именно?', { asksAuthor: true }),
+      commentRow(answered.id, boris.id, 'Как именно?', { asksAuthor: true }),
+      commentRow(answered.id, anna.id, 'Как именно?', { createdAt: '2026-12-20T08:00:00Z' }),
+    ]);
+    syncServer.seed('list', [listRow(1, 'Дом', 'TODO')]);
+    syncServer.seed('pin', [pinRow(1, listRow(1, 'Дом', 'TODO').id)]);
     const user = userEvent.setup();
     const app = renderApp('/');
+    // The first pull has come: its pinned List is on Home.
+    await screen.findByRole('link', { name: /Дом/ });
 
-    const row = await screen.findByRole('link', { name: 'Идеи' });
-    const goals = await screen.findByRole('link', { name: /^Цели и сферы/ });
-    expect(goals.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const ideas = await moduleTile(/^Идеи/);
+    expect(ideas).toHaveAccessibleName('Идеи');
+    expect(ideas).toHaveTextContent(/^Идеи$/);
 
-    await user.click(row);
+    await user.click(ideas);
     expect(app.location()).toBe('/ideas');
     expect(await screen.findByRole('heading', { level: 1, name: 'Идеи' })).toBeInTheDocument();
+  });
+
+  it('counts this Member’s Ideas awaiting their answer', async () => {
+    const gifts = ideaRow('Подарки');
+    const photos = ideaRow('Фото');
+    const theme = ideaRow('Тёмная тема');
+    syncServer.seed('idea', [gifts, photos, theme]);
+    syncServer.seed('idea_comment', [
+      commentRow(gifts.id, boris.id, 'Как именно?', { asksAuthor: true }),
+      commentRow(photos.id, boris.id, 'Как именно?', { asksAuthor: true }),
+      // Boris's plain comment asks nothing.
+      commentRow(theme.id, boris.id, 'Как именно?'),
+    ]);
+
+    renderApp('/');
+
+    const ideas = await moduleTile('Идеи, ждут вашего ответа: 2');
+    expect(ideas).toHaveTextContent(/^Идеи2ждут вашего ответа: 2$/);
   });
 });
 
@@ -250,7 +265,7 @@ describe('The Ideas', () => {
 });
 
 describe('«Новая идея»', () => {
-  async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+  async function openSheet(user: UserEvent) {
     await user.click(
       within(await screen.findByRole('banner')).getByRole('button', { name: 'Предложить идею' }),
     );

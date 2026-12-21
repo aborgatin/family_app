@@ -352,6 +352,8 @@ export const SEED = {
   // `isDefault`: one of the Default Shopping lists the bootstrap created; the seed fills it instead
   // of adding a namesake. Супермаркет loses its Default Categories in the seed (see `seed`), so it
   // stays the plain Shopping list most routes show; «Гипермаркет» is the one with Categories.
+  // `pinned`: the pushing Member pins it to Home (#214), next to the Default lists the bootstrap
+  // pinned for Анна.
   lists: {
     member: [
       {
@@ -374,6 +376,7 @@ export const SEED = {
         name: 'Гипермаркет',
         kind: 'SHOPPING',
         visibility: 'SHARED',
+        pinned: true,
         unnamedCategoryPosition: 3,
         categories: [
           { name: 'Еда', position: 1 },
@@ -395,6 +398,7 @@ export const SEED = {
         name: 'Дела по дому',
         kind: 'TODO',
         visibility: 'SHARED',
+        pinned: true,
         items: [
           'Поменять лампочку в коридоре',
           // Assignees (#85): after a Due date, after an overdue one, alone, and on a Done item.
@@ -415,6 +419,7 @@ export const SEED = {
         name: 'Подарки',
         kind: 'WISH',
         visibility: 'SHARED',
+        pinned: true,
         items: ['Самокат', { text: 'Набор фломастеров', done: true }],
       },
       { name: 'Книги', kind: 'WISH', visibility: 'SHARED' },
@@ -423,13 +428,14 @@ export const SEED = {
       { name: 'Гараж', kind: 'TODO', visibility: 'SHARED' },
       { name: 'Подарок Анне', kind: 'TODO', visibility: 'PRIVATE' },
     ],
-    // Child lists (`child`: the Child's name), on Маша's Child page only; never on Home.
+    // Child lists (`child`: the Child's name), on Маша's Child page; «Школа» pinned to Home too.
     children: [
       {
         child: 'Маша',
         name: 'Школа',
         kind: 'TODO',
         visibility: 'SHARED',
+        pinned: true,
         items: ['Купить тетради в клетку', 'Сдать деньги на экскурсию', { text: 'Подписать дневник', done: true }],
       },
       { child: 'Маша', name: 'Желания', kind: 'WISH', visibility: 'SHARED', items: ['Кукольный домик'] },
@@ -574,7 +580,7 @@ async function pushLists(page, pg, lists, defaults = {}) {
     if (!member) throw new Error(`seed lists: no Member «${name}»`);
     return member.id;
   };
-  const operations = lists.flatMap(({ items = [], categories = [], isDefault = false, ...fields }) => {
+  const operations = lists.flatMap(({ items = [], categories = [], isDefault = false, pinned = false, ...fields }) => {
     if (isDefault && !defaults[fields.name]) throw new Error(`seed lists: no Default List «${fields.name}»`);
     const listId = isDefault ? defaults[fields.name] : crypto.randomUUID();
     const categoryIds = Object.fromEntries(categories.map(({ name }) => [name, crypto.randomUUID()]));
@@ -582,6 +588,7 @@ async function pushLists(page, pg, lists, defaults = {}) {
     doneEarlier.push(...added.filter((item) => item.doneDaysAgo));
     return [
       ...(isDefault ? [] : [{ table: 'list', id: listId, op: 'upsert', fields }]),
+      ...(pinned ? [{ table: 'pin', id: crypto.randomUUID(), op: 'upsert', fields: { listId } }] : []),
       ...categories.map(({ name, position }) => ({
         table: 'category',
         id: categoryIds[name],
