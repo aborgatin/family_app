@@ -824,9 +824,9 @@ footer line with «Повторить»; none: «Пока ничего ново�
 device's local day of `arrivedAt` (`dayOf`), newest day first, each day a `GroupedSection` headed
 `longDay(day, now)` («21 декабря», «21 декабря 2025» in another year), the API's (catalog) order
 within a day. A row is a `ListRow` with the title and the whole body (`wrapTitle`,
-`wrapSubtitle="words"`); with a `url` it is a link with a chevron opening that path, without one it is not
-tappable (a push without a url opens Home, but a link to Home here would mean nothing). Back goes
-to «Семья»: the screen is mostly reached from the Update summary push. Tested by
+`wrapSubtitle="words"`); with a `url` it is a link with a chevron opening that path, without one
+it is not tappable (a push without a url opens Home, but a link to Home here would mean nothing).
+Back goes to «Семья»: the screen is mostly reached from the Update summary push. Tested by
 `notifications/whatsNew.test.tsx`.
 
 `crypto.randomUUID()` needs a secure context: HTTPS, or `localhost` in development.
@@ -913,22 +913,23 @@ field and updates the session and the Members list; then the «Изменить 
 [Medical cards](#medical-cards)), «Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection`
 from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи»
 (`IdeasSection`, see [Ideas](#ideas)), «Оформление», a section with the one row «Что нового»
-(`WhatsNewSection` from `features/notifications`, opening `/whats-new`, below), and the red «Выйти» row (`LogoutSection` from
-`features/auth`, a `ConfirmRow`; after logging out the guard shows `/login`). Logout sends the
-Outbox first; when that fails (other than `401`) a second `ActionSheet` warns «Нет соединения с
-сервером. Несохранённые изменения будут потеряны» with a red «Выйти» (log out, wipe) and «Отменить»
-(keep everything). A `401` there means the session already ended: the guard shows `/login` and the
-store stays for the same Member. When `POST /api/auth/logout` can't reach the server either, the
-device logs out on its own (wipe, `/login`) and tells the server later (pending logout, see the auth
-guard); any other failure of it keeps the device logged in and the footer says so. `app/routes.tsx`
-passes `HOME_PATH` in as `homePath`, since `home` already imports `settings`. A hash names a section
-to scroll to: a `GroupedSection` with that `id` (`/settings#assistants`, «Ассистенты», from «Новая
-идея»'s «Подключить ассистента»), scrolled into view on arriving and on every new link to it.
-Auto-save and its failure footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice`
-and `autoSaveMessages` (see `design.md`). Other footer lines come from `useFooterLines()`:
-`failure(error, retry?)` for a failed delete or load, `form({...})` for a form's field errors and
-its failure; a copy's line from `useCopy()`. The edit-mode lists («Приглашения», «Дети», «Поля
-профиля») keep their edit mode, the row being deleted and the failure in `useEditableList()`.
+(`WhatsNewSection` from `features/notifications`, opening `/whats-new`, see "Data access"), and the
+red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`; after logging out the guard
+shows `/login`). Logout sends the Outbox first; when that fails (other than `401`) a second
+`ActionSheet` warns «Нет соединения с сервером. Несохранённые изменения будут потеряны» with a red
+«Выйти» (log out, wipe) and «Отменить» (keep everything). A `401` there means the session already
+ended: the guard shows `/login` and the store stays for the same Member. When
+`POST /api/auth/logout` can't reach the server either, the device logs out on its own (wipe,
+`/login`) and tells the server later (pending logout, see the auth guard); any other failure of it keeps the
+device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as `homePath`, since
+`home` already imports `settings`. A hash names a section to scroll to: a `GroupedSection` with that
+`id` (`/settings#assistants`, «Ассистенты», from «Новая идея»'s «Подключить ассистента»), scrolled
+into view on arriving and on every new link to it. Auto-save and its failure footer are the
+`shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see `design.md`).
+Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a failed delete or
+load, `form({...})` for a form's field errors and its failure; a copy's line from `useCopy()`. The
+edit-mode lists («Приглашения», «Дети», «Поля профиля») keep their edit mode, the row being deleted
+and the failure in `useEditableList()`.
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
 switch and this device, an untitled group (`label`, no `header`): its first row already says
