@@ -240,8 +240,9 @@ row of Home's «Закреплённые» puts `OPENED_FROM_HOME` in the histor
 goes back to «Семья», a Child list's too (#214); without it (opened from «Списки», a push message, a
 typed URL) it goes back to «Списки». A List's screens (the List, its settings and «Категории», an
 Item, «Выполненные ранее») sit under one layout route, `ListScreens`, a `LinkStateScope` (design.md
-"Link") of the origin (`useListOrigin`): every link and back button among them passes it on, so the
-List still goes back to «Семья» after an inner screen, and a new link can't forget it. A Child
+"Link") of the origin (`useListOrigin`) that `covers` `/lists/…`: every link and back button among
+them passes it on, so the List still goes back to «Семья» after an inner screen, and a new link
+can't forget it; a link leaving them (to Home, «Списки», a Child or Goal page) takes nothing along. A Child
 list not opened from Home keeps going back to its Child page, a Goal list's screen is its Goal
 page, and List
 settings goes back to its List. Deleting a List goes where its back goes (`useListBack`).

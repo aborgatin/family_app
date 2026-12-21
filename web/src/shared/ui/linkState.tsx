@@ -1,22 +1,39 @@
 import { type ComponentProps, createContext, type ReactNode, useCallback, useContext } from 'react';
-import { Link, type NavigateOptions, useNavigate } from 'react-router';
+import { Link, type NavigateOptions, type To, useNavigate } from 'react-router';
 
-const ScopeState = createContext<unknown>(undefined);
+interface Scope {
+  state: unknown;
+  /** Whether a path is one of the scope's screens, the only ones its `state` goes to. */
+  covers: (path: string) => boolean;
+}
+
+const ScopeState = createContext<Scope | undefined>(undefined);
 
 /**
  * Gives every in-app link inside it, and `useScopedNavigate`, the history `state` `state` unless
- * the link sets its own: for screens that pass on where they were opened from (a List's screens,
- * opened from Home), so a new link among them can't forget it.
+ * the link sets its own, when the link goes to a path the scope `covers`: for screens that pass on
+ * where they were opened from (a List's screens, opened from Home), so a new link among them can't
+ * forget it, and a link leaving them (back to Home) takes nothing along.
  */
-export function LinkStateScope({ state, children }: { state: unknown; children: ReactNode }) {
-  return <ScopeState value={state}>{children}</ScopeState>;
+export function LinkStateScope({
+  state,
+  covers,
+  children,
+}: Scope & { children: ReactNode }) {
+  return <ScopeState value={{ state, covers }}>{children}</ScopeState>;
+}
+
+/** The scope's `state` for a link to `to`, unless the link gives its own. */
+function stateFor(scope: Scope | undefined, to: To, own: unknown): unknown {
+  if (own !== undefined || scope === undefined) return own;
+  const path = typeof to === 'string' ? to : to.pathname;
+  return path !== undefined && scope.covers(path) ? scope.state : undefined;
 }
 
 /** React Router's `Link`, its `state` the `LinkStateScope`'s unless given: every link of the kit. */
 export function RouterLink({ state, ...props }: ComponentProps<typeof Link>) {
-  const own: unknown = state;
-  const scoped = useContext(ScopeState);
-  return <Link state={own ?? scoped} {...props} />;
+  const scope = useContext(ScopeState);
+  return <Link state={stateFor(scope, props.to, state)} {...props} />;
 }
 
 /** `useNavigate()`, its `state` the `LinkStateScope`'s unless given. */
@@ -25,12 +42,9 @@ export function useScopedNavigate(): (
   options?: NavigateOptions,
 ) => void | Promise<void> {
   const navigate = useNavigate();
-  const scoped = useContext(ScopeState);
+  const scope = useContext(ScopeState);
   return useCallback(
-    (to, options = {}) => {
-      const own: unknown = options.state;
-      return navigate(to, { ...options, state: own ?? scoped });
-    },
-    [navigate, scoped],
+    (to, options = {}) => navigate(to, { ...options, state: stateFor(scope, to, options.state) }),
+    [navigate, scope],
   );
 }

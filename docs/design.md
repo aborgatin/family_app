@@ -263,9 +263,10 @@ it does anything besides navigating.
 
 Every in-app link of the kit (`Link`, a `Page`'s back button, `ListRow`, `EditableRow`, `FileRow`,
 `CardGrid`, `NavMenu`; `useScopedNavigate()` for a navigation in code) puts the history state of the
-`LinkStateScope` around it into the entry it opens, unless it is given a `state` of its own: a
-group of screens that passes on where it was opened from (a List's screens, from Home) wraps them
-once in a scope, so no link among them can forget it.
+`LinkStateScope` around it into the entry it opens, unless it is given a `state` of its own, when
+it goes to a path the scope `covers`: a group of screens that passes on where it was opened from (a
+List's screens, from Home) wraps them once in a scope, so no link among them can forget it, and a
+link leaving them (back to Home) takes nothing along.
 
 ### Icon
 

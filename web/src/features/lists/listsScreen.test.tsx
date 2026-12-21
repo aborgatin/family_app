@@ -359,6 +359,23 @@ describe('Back from a List opened from Home, after an inner screen', () => {
     await user.click(backLink());
     expect(app.location()).toBe('/');
   });
+
+  it('passes on where the List was opened from only among its screens, not to the screen it leaves for', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    const section = await screen.findByRole('region', { name: 'Закреплённые' });
+    await user.click(await within(section).findByRole('link', { name: /Супермаркет/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
+    await pickFromMoreMenu(user, 'Настройки');
+    await screen.findByRole('heading', { level: 1, name: 'Настройки списка' });
+    expect(app.router.state.location.state).toEqual({ listOpenedFrom: 'home' });
+
+    await backTo(user, 'Супермаркет');
+    await user.click(backLink());
+
+    expect(app.location()).toBe('/');
+    expect(app.router.state.location.state).toBeNull();
+  });
 });
 
 describe('Deleting a List', () => {
