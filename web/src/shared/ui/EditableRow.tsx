@@ -35,9 +35,15 @@ interface EditableRowProps extends Omit<RowContentProps, 'title'> {
   /**
    * The action sheet that asks before deleting: the question, and an optional explanation. Without
    * it (and `onDelete`) the row can't be deleted: no ⊖, swipe or right-click menu (e.g. the
-   * Unnamed category, which can only be moved).
+   * Unnamed category, which can only be moved). `action` names what the sheet, the swipe and the
+   * right-click menu do when it isn't «Удалить» (an Invite's «Отозвать»).
    */
-  confirm?: { title: string; message?: string };
+  confirm?: { title: string; message?: string; action?: string };
+  /**
+   * With `confirm` and `onDelete`: a tap on the row asks too, for a row that has nothing else to
+   * open (an active Invite). Not in edit mode, and not with `to`, `textTo` or `input`.
+   */
+  askOnTap?: boolean;
   /** Deletes, after the action sheet. */
   onDelete?: () => void;
   /**
@@ -135,6 +141,7 @@ export function EditableRow({
   to,
   textTo,
   confirm,
+  askOnTap = false,
   onDelete,
   sortable,
   input,
@@ -162,7 +169,9 @@ export function EditableRow({
     if (highlighted) row.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [highlighted]);
   const deletable = confirm !== undefined && onDelete !== undefined;
+  const action = confirm?.action ?? t('ui.delete');
   const link = to !== undefined && !editing;
+  const tapAsks = askOnTap && deletable && !editing && textTo === undefined && input === undefined;
   const withSecondary = input !== undefined && secondary !== undefined && !editing;
   const captionLine = caption.length > 0 && <Caption parts={caption} />;
 
@@ -275,9 +284,9 @@ export function EditableRow({
     >
       <RowContextMenu
         disabled={editing || !deletable}
-        items={[{ label: t('ui.delete'), destructive: true, onSelect: ask }]}
+        items={[{ label: action, destructive: true, onSelect: ask }]}
       >
-        <SwipeToDelete label={t('ui.delete')} onDelete={ask} disabled={editing || !deletable}>
+        <SwipeToDelete label={action} onDelete={ask} disabled={editing || !deletable}>
           {editing && !deletable && <span aria-hidden className={DELETE_SLOT} />}
           {editing && deletable && (
             <button
@@ -299,6 +308,15 @@ export function EditableRow({
             <RouterLink to={to} className={`${ROW_LAYOUT} ${TAPPABLE} min-w-0 flex-1 px-4`}>
               {inside}
             </RouterLink>
+          ) : tapAsks ? (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={ask}
+              className={`${ROW_LAYOUT} ${TAPPABLE} min-w-0 flex-1 px-4 text-left`}
+            >
+              {inside}
+            </button>
           ) : (
             <div
               className={`${ROW_LAYOUT} min-w-0 flex-1 pr-4 ${editing ? 'pl-3' : 'pl-4'}`}
@@ -316,7 +334,7 @@ export function EditableRow({
           onOpenChange={setAsking}
           title={confirm.title}
           message={confirm.message}
-          actions={[{ label: t('ui.delete'), destructive: true, onSelect: onDelete }]}
+          actions={[{ label: action, destructive: true, onSelect: onDelete }]}
         />
       )}
     </div>

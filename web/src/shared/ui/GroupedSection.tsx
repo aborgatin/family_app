@@ -1,6 +1,6 @@
 import { Children, createContext, use, useId, type KeyboardEvent, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
+import { EditButton, type EditMode } from './EditButton';
 import { FIELD_FOCUS } from './fieldFocus';
 import { Link } from './Link';
 
@@ -46,11 +46,6 @@ export interface SectionHeaderField {
 }
 
 interface GroupedSectionProps {
-  /**
-   * The section's `id`, for a link to it (`/settings#assistants`): scrolled to, it stops below
-   * the nav bar.
-   */
-  id?: string;
   /** Already translated; shown in small capitals above the group, and names it (a region). */
   header?: string;
   /**
@@ -68,9 +63,9 @@ interface GroupedSectionProps {
   /**
    * Makes the rows an edit-mode list (`EditableRow`s): «Изменить» / «Готово» in the header turns
    * edit mode on and off. An untitled group (`label`) shows the button alone, where a header would
-   * be.
+   * be. `inNavBar`: the screen's nav bar has the button (`EditButton`), the header none.
    */
-  edit?: { editing: boolean; onEditingChange: (editing: boolean) => void };
+  edit?: EditMode & { inNavBar?: boolean };
   /**
    * A small text button at the right of the header, before «Изменить» (e.g. «Очистить»). Needs a
    * `header`. `expanded`: it shows or hides the group's rows (`aria-expanded`).
@@ -131,7 +126,6 @@ function isAbout(message: SectionMessage, row: string) {
  * two-column grid, so inline labels line up and the values start at the same edge.
  */
 export function GroupedSection({
-  id: anchor,
   header,
   headerField,
   label,
@@ -142,7 +136,6 @@ export function GroupedSection({
   below,
   children,
 }: GroupedSectionProps) {
-  const { t } = useTranslation();
   const id = useId();
   const headerId = `${id}-header`;
   const lines = messages
@@ -158,15 +151,14 @@ export function GroupedSection({
     invalid: (row) => texts.some((line) => isAbout(line, row) && line.tone === 'error'),
   };
 
+  const editInHeader = edit !== undefined && edit.inNavBar !== true;
   return (
     <section
-      id={anchor}
-      className={anchor === undefined ? undefined : 'scroll-mt-bar'}
       aria-labelledby={header === undefined ? undefined : headerId}
       aria-label={header === undefined ? (headerField?.label ?? label) : undefined}
     >
       {headerField !== undefined && <HeaderField {...headerField} />}
-      {(header !== undefined || edit !== undefined) && (
+      {(header !== undefined || editInHeader) && (
         <div className="flex items-end justify-between gap-2 px-4 pb-1.5">
           {header === undefined ? (
             <span />
@@ -175,7 +167,7 @@ export function GroupedSection({
               {header}
             </h2>
           )}
-          {(action !== undefined || edit !== undefined) && (
+          {(action !== undefined || editInHeader) && (
             <div className="flex gap-4">
               {action !== undefined && (
                 <Button
@@ -186,15 +178,12 @@ export function GroupedSection({
                   {action.label}
                 </Button>
               )}
-              {edit !== undefined && (
-                <Button
+              {editInHeader && (
+                <EditButton
                   size="small"
-                  onClick={() => {
-                    edit.onEditingChange(!edit.editing);
-                  }}
-                >
-                  {edit.editing ? t('ui.done') : t('ui.edit')}
-                </Button>
+                  editing={edit.editing}
+                  onEditingChange={edit.onEditingChange}
+                />
               )}
             </div>
           )}

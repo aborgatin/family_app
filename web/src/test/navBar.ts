@@ -8,15 +8,33 @@ export function backLink(): HTMLElement {
   return link;
 }
 
+/** The button named `name` in the nav bar of the screen on show. */
+export function navBarButton(name: string): HTMLElement {
+  return within(screen.getByRole('banner')).getByRole('button', { name });
+}
+
+/** The button named `name` in the nav bar of the screen on show, once it is there. */
+export async function findNavBarButton(name: string): Promise<HTMLElement> {
+  return within(await screen.findByRole('banner')).findByRole('button', { name });
+}
+
+/** Opens the nav bar's menu named `menu` («Ещё» for «⋯», «Добавить» for «+»), leaving it open. */
+export async function openNavMenu(user: UserEvent, menu: string): Promise<void> {
+  await user.click(await findNavBarButton(menu));
+}
+
+/** Opens the nav bar's menu named `menu` and picks `entry` from it. */
+export async function pickFromNavMenu(user: UserEvent, menu: string, entry: string): Promise<void> {
+  await openNavMenu(user, menu);
+  await user.click(await screen.findByRole('menuitem', { name: entry }));
+}
+
 /** Opens the nav bar's «⋯» («Ещё»), leaving its menu open. */
 export async function openMoreMenu(user: UserEvent): Promise<void> {
-  await user.click(
-    await within(await screen.findByRole('banner')).findByRole('button', { name: 'Ещё' }),
-  );
+  await openNavMenu(user, 'Ещё');
 }
 
 /** Opens the nav bar's «⋯» («Ещё») and picks `entry` from its menu. */
 export async function pickFromMoreMenu(user: UserEvent, entry: string): Promise<void> {
-  await openMoreMenu(user);
-  await user.click(await screen.findByRole('menuitem', { name: entry }));
+  await pickFromNavMenu(user, 'Ещё', entry);
 }

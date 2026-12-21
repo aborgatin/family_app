@@ -20,13 +20,13 @@ step with the headings).
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with
   undo or confirmation
 - [Components](#components): one `###` per `shared/ui` component: AppShell, TabBar, Page, Button,
-  Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form, GroupedSection,
-  ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow, TextAreaRow,
-  SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow, SuggestionRows,
-  DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu, Initials, Badge,
-  StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar, PictureChoice, ConfirmRow,
-  ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge, RadarWheel, GoalProgressBar,
-  HabitWeekGrid, TitledSections, Toast, Spinner
+  EditButton, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form,
+  GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow,
+  TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow,
+  SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu,
+  Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar,
+  PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge,
+  RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -114,7 +114,7 @@ Dynamic Type. The iOS scale in `rem`:
 
 Light and dark. The default, «Авто», follows the system. A per-device choice is stored in
 `localStorage` under `theme`: `"light"`, `"dark"`, or absent / anything else for «Авто» (the
-switch is in Settings «Оформление»). The inline script in `web/index.html` runs before React
+switch is «Тема» on Settings). The inline script in `web/index.html` runs before React
 starts, so the wrong theme never flashes: it sets `<html data-theme="light|dark">` and the
 `theme-color` meta (`#F2F2F7` / `#000000`), and re-applies when the system theme changes or on a
 `storage` event. After changing the stored choice, dispatch
@@ -258,6 +258,13 @@ lines apart. `expanded` marks a button that shows or hides something (`aria-expa
 target; primary is 50px tall. Fine pointer: 28px (primary 36px). Hover dims it; disabled is 40%
 opacity.
 
+### EditButton
+
+«Изменить» / «Готово» (`ui.edit` / `ui.done`): `{editing, onEditingChange}` of an edit-mode list
+(`useEditableList().edit`), a text `Button`. `size="small"` in a `GroupedSection`'s header (the
+section draws it itself); the default size in a `Page`'s nav bar for a screen that is one list
+(Settings «Лекарства», #223, and «Поля профиля», #227), whose section then has `edit.inNavBar`.
+
 ### Link
 
 Goes to another screen (`to`; optional `state` goes into the history entry it opens). Looks like
@@ -281,7 +288,9 @@ link leaving them (back to Home) takes nothing along.
 (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a
 `NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`),
 `offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
-drag handle), `settings`, `spinner`; a new icon is added to the map in `Icon.tsx`. Decorative
+drag handle), `settings`, `spinner`, and on Settings' `IconSquare`s (#223) `bell` («Уведомления»),
+`sparkles` («Ассистенты»), `sunMoon` («Тема»), `shared` («Взрослые и дети»), `pill` («Лекарства»),
+`gift` («Что нового»); a new icon is added to the map in `Icon.tsx`. Decorative
 (`aria-hidden`) unless given a `label`. Takes the current text colour, or `secondary-label` with
 `secondary`; default size 22px.
 
@@ -347,21 +356,19 @@ so the value always keeps half the row. Use it for every group of rows; a screen
 them.
 
 The footer is `messages`: lines top to bottom, each `{text, tone, row}`. `tone: 'error'` is red,
-`hint` (default) is `secondary-label`. A line with `row` (a row's `name`) is that row's
-accessible description; an error also marks the row invalid (`aria-invalid`, label in red). An
-error without `row` is about the whole group (a failed submit) and is announced (`role="alert"`).
-Show a row's error instead of its hint, not under it. Messages come from the error-code mapping
-(I3). Same on every device. Further, optional: `row` may name several rows; `announce` makes a
-row's error an `alert` too (a save that failed after the field was left), and a hint a
-`role="status"` (a result to report, e.g. «Пароль изменён» under «Ваш профиль» after the password
-screen, «Ссылка скопирована» for a few seconds); `action` adds a small
-text `Button` after the line («Повторить»). A line can also be a `SectionLink` (`{link: {label,
-to}}`, no text): a small `Link` to another screen alone on its line, its text lined up with the
-lines above («Подключить ассистента» under «Новая идея»). A `header` also names the section (a
-region). `id` lets a link scroll to the section (`/settings#assistants`): it stops below the nav
-bar (`scroll-mt-bar`).
-`below` puts something under the cell and above the footer, not on the cell (the `Composer` under
-an Idea's Discussion); with no rows the header is followed by it directly.
+`hint` (default) is `secondary-label`. A line with `row` (a row's `name`) is that row's accessible
+description; an error also marks the row invalid (`aria-invalid`, label in red). An error without
+`row` is about the whole group (a failed submit) and is announced (`role="alert"`). Show a row's
+error instead of its hint, not under it. Messages come from the error-code mapping (I3). Same on
+every device. Further, optional: `row` may name several rows; `announce` makes a row's error an
+`alert` too (a save that failed after the field was left), and a hint a `role="status"` (a result to
+report, e.g. «Пароль изменён» under «Изменить пароль» after the password screen, «Ссылка
+скопирована» for a few seconds); `action` adds a small text `Button` after the line («Повторить»). A
+line can also be a `SectionLink` (`{link: {label, to}}`, no text): a small `Link` to another screen
+alone on its line, its text lined up with the lines above («Подключить ассистента» under «Новая
+идея»). A `header` also names the section (a region). `below` puts something under the cell and
+above the footer, not on the cell (the `Composer` under an Idea's Discussion); with no rows the
+header is followed by it directly.
 
 **Untitled group**: with no `header`, the group is just the gap above its cell (the Unnamed category
 on a Shopping list); `label` names it for assistive technology only, so it is still a region («Без
@@ -373,12 +380,14 @@ for (a new Category, «Название категории»). Enter or leaving 
 decides what an empty one means.
 
 With `edit` (`{editing, onEditingChange}`) the group is an **edit-mode list**: «Изменить» /
-«Готово» (a small `Button`) at the right of the header turns edit mode on and off, the cell is a
+«Готово» (a small `EditButton`) at the right of the header turns edit mode on and off, the cell is a
 `list` named by the header, and its rows are `EditableRow`s. Leave edit mode when the last row
 goes. Same on every device; on touch it is how you delete besides swiping, with a fine pointer
 besides right-click, and with the keyboard the only way. An untitled group can be an edit-mode
 list too: «Изменить» then sits alone at the right, where the header would be, and the `list` is
-named by `label` (the Unnamed category's Items).
+named by `label` (the Unnamed category's Items). With `edit.inNavBar` the header has no button:
+the screen is that one list and its nav bar has the `EditButton` (`Page` `actions`), as Settings
+«Лекарства» (#223) and «Поля профиля» (#227).
 `action` (`{label, onClick}`) puts one more small text `Button` at the right of the header,
 before «Изменить»: «Очистить» on a Shopping list's «Куплено», which asks with an `ActionSheet`
 first, and «Скрыть» on a Todo list's «Выполнено» while it has Items, which acts at once (it
@@ -532,28 +541,29 @@ does nothing); the consent screen's «Запись» while «Чтение» is o
 
 ### SelectRow
 
-One of several choices as a row (#85), for more choices than a `SegmentedControl` holds or ones
-whose number and length aren't known (the Members' names): `label` inline at the left, the current
-choice at the right in a grey pill with a small ⌄ (`Icon` `expand`), as an iOS pop-up button. It is
-the browser's own `select`: a tap or click opens its menu (a pop-up menu with the current choice
-ticked on the iPhone and the Mac); with the keyboard Tab reaches it, Space or the arrows open and
-move, Enter picks. `options` are `{value, label}` in order, `value` is one of them; a choice that
-stands for "none" («Никто») is simply the first option. Its `name` links it to footer messages.
-Auto-saved with `useAutoSaveChoice()` (spread `control`): a pick saves at once, `busy` shows the
-`Spinner` left of the pill, and a failed pick goes back to the previous choice. `disabled` dims the
-label and the pill to 40%. Touch: the pill is 32px tall in a 44px row. Fine pointer: tighter, like a
-`DateRow`'s pill; the focused pill gets the accent outline. A todo item's «Повтор» (#86, disabled
-without a «Срок») and «Ответственный» are two. The Goals hub's year switcher «Год» (#159) is one,
-not auto-saved: the years with Goals plus this year (and next from 1 November), of unknown number.
-«Как считать» in «Новая цель» (#161) is one: four Progress kinds don't fit a phone's segments. The
-**temperature wheel** of the Temperature sheet (#129) is one too: 91 options from «34,0 °C» to «43,0
-°C», so the iPhone shows its wheel and the Mac a menu; «Добавить к» there is another. On a Medicine
-dose (#130) the wheel is optional: «—» sits right before «37,0 °C» and is chosen at first, so the
-wheel shows «—» until turned and then goes on from 37,0. An Area rating (#156) is one more: «—» then
-1–10; there the row also has a `subtitle`, a second `subhead` line in `secondary-label` under the
-label, wrapped in full and not part of the select's name (the Life area's Anchor), and a `hint`,
-short `subhead` text in `secondary-label` right before the pill («было 7»). A disabled row dims the
-subtitle with the label.
+One of several choices as a row (#85), with an optional decorative `leading` before the label as a
+`ListRow`'s (Settings «Тема»'s `IconSquare`, #223), for more choices than a `SegmentedControl` holds
+or ones whose number and length aren't known (the Members' names): `label` inline at the left, the
+current choice at the right in a grey pill with a small ⌄ (`Icon` `expand`), as an iOS pop-up
+button. It is the browser's own `select`: a tap or click opens its menu (a pop-up menu with the
+current choice ticked on the iPhone and the Mac); with the keyboard Tab reaches it, Space or the
+arrows open and move, Enter picks. `options` are `{value, label}` in order, `value` is one of them;
+a choice that stands for "none" («Никто») is simply the first option. Its `name` links it to footer
+messages. Auto-saved with `useAutoSaveChoice()` (spread `control`): a pick saves at once, `busy`
+shows the `Spinner` left of the pill, and a failed pick goes back to the previous choice. `disabled`
+dims the label and the pill to 40%. Touch: the pill is 32px tall in a 44px row. Fine pointer:
+tighter, like a `DateRow`'s pill; the focused pill gets the accent outline. A todo item's «Повтор»
+(#86, disabled without a «Срок») and «Ответственный» are two. The Goals hub's year switcher «Год»
+(#159) is one, not auto-saved: the years with Goals plus this year (and next from 1 November), of
+unknown number. «Как считать» in «Новая цель» (#161) is one: four Progress kinds don't fit a phone's
+segments. The **temperature wheel** of the Temperature sheet (#129) is one too: 91 options from
+«34,0 °C» to «43,0 °C», so the iPhone shows its wheel and the Mac a menu; «Добавить к» there is
+another. On a Medicine dose (#130) the wheel is optional: «—» sits right before «37,0 °C» and is
+chosen at first, so the wheel shows «—» until turned and then goes on from 37,0. An Area rating
+(#156) is one more: «—» then 1–10; there the row also has a `subtitle`, a second `subhead` line in
+`secondary-label` under the label, wrapped in full and not part of the select's name (the Life
+area's Anchor), and a `hint`, short `subhead` text in `secondary-label` right before the pill («было
+7»). A disabled row dims the subtitle with the label.
 
 ### ListRow
 
@@ -566,7 +576,7 @@ A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (se
   (a List row on Home says it was opened from Home, so the List goes back there), else the
   `LinkStateScope`'s (see Link);
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
-  accent text for a row that adds something («Пригласить взрослого…», «Добавить ребёнка»);
+  accent text for a row that adds something («Добавить лекарство», «Добавить поле»);
 - `href`: opens a page outside the app in a new tab, accent text, no chevron (an Idea's «Issue
   #123»);
 - neither: shows something, not tappable (the «Взрослые» rows).
@@ -596,9 +606,9 @@ will be while its list loads («Взрослые», «Дети», «Поля п�
 
 ### EditableRow
 
-A row of an edit-mode list (`GroupedSection` with `edit`) that can be deleted: `title` (a string:
-it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow`, optional `to` (opens a
-screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action sheet) and
+A row that can be deleted, usually in an edit-mode list (`GroupedSection` with `edit`): `title` (a
+string: it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow`, optional `to`
+(opens a screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action sheet) and
 `onDelete`, which runs only after the action sheet's «Удалить». Every way in asks first:
 
 - **Edit mode**: a red ⊖ at the left, a button named «Удалить «<title>»» (Tab reaches it,
@@ -606,6 +616,10 @@ screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action 
   the drag handle at the right. Swipe and right-click are off.
 - **Touch**: `SwipeToDelete` (below).
 - **Fine pointer**: `RowContextMenu` with «Удалить» (below).
+
+`confirm.action` names the sheet's red button, the swipe and the right-click entry when the
+action isn't «Удалить» (an Invite's «Отозвать», #226). `askOnTap` makes a tap on the row ask too,
+for a row with nothing else to open (an active Invite under «Взрослые»); not in edit mode.
 
 Without `confirm` and `onDelete` the row can't be deleted: no ⊖ (its place stays empty, so the
 title lines up with the other rows), no swipe and no right-click menu; in a `SortableList` it can
@@ -665,9 +679,10 @@ Children use it for delete only (`to` their screen), Child fields and Categories
 list a `caption` (the Due date, the repeat mark and the Assignee), on a Shopping list with named
 Categories a `chip` (the Category), and a `DoneToggle` as `leading` (Done Items `muted`: in a Done
 section without `input`, with `textTo`; in their Category on a list that keeps bought in place with
-`input`, `secondary`, `chip` and `details`, as the open ones), Invites plain, a Medical card's
-Conditions for reordering only (`to`, `subtitle`, `sortable`), Life areas («Сферы», #155) with
-`input` (the name), `secondary` (the Anchor, placeholder «Подсказка») and `sortable`.
+`input`, `secondary`, `chip` and `details`, as the open ones), Invites under «Взрослые» (`askOnTap`,
+«Отозвать», no edit mode), a Medical card's Conditions for reordering only (`to`, `subtitle`,
+`sortable`), Life areas («Сферы», #155) with `input` (the name), `secondary` (the Anchor,
+placeholder «Подсказка») and `sortable`.
 
 `muted` (on `ListRow` and `EditableRow`) shows the title in `secondary-label`: something set
 aside, like a Done Item. With `input` the text field is in `secondary-label` too (red while
@@ -770,30 +785,34 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 ### NavMenu
 
 «⋯» in a `Page`'s nav bar (`actions`): an icon button (`more`, named by its translated `label`,
-«Ещё», `ui.more`) that looks like an icon `Button` and opens a menu of the screen's less used
-places, each `{label, to}` (with the `LinkStateScope`'s history state), opening that screen, or
-its actions, each `{label, onSelect}` (a copy says it worked in a section footer, `useCopy()`). The
-menu opens under the button, aligned to its right edge, in `cell` with a hairline border, rows in
-`body`, the highlighted one `accent` with white text. With no entries the button is there but
-disabled. The Goals hub has «Сферы» and «Все итоги»; an Idea has «Скопировать ссылку» (#193); the
-List screen has «Закрепить на главной» (or «Открепить от главной») and «Настройки», and a Goal page
-with a Goal list the first of them (#214). Tap, click, Enter or Space opens it; arrows move, Enter
-opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine pointer:
-compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries leaves it
-out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry that may be
-missing goes in as `...(item === undefined ? [] : [item])` (the List screen's pin entry).
+«Ещё», `ui.more`; with `icon="add"` a «+» named «Добавить», a menu of what the screen can add:
+«Добавить ребёнка» and «Пригласить взрослого» on Settings «Взрослые и дети», #226) that looks like
+an icon `Button` and opens a menu of the screen's less used places, each `{label, to}` (with the
+`LinkStateScope`'s history state), opening that screen, or its actions, each `{label, onSelect}` (a
+copy says it worked in a section footer, `useCopy()`). The menu opens under the button, aligned to
+its right edge, in `cell` with a hairline border, rows in `body`, the highlighted one `accent` with
+white text. With no entries the button is there but disabled. The Goals hub has «Сферы», «Все итоги»
+and the action «Выключить цели» (#224); an Idea has «Скопировать ссылку» (#193); the List screen has
+«Закрепить на главной» (or «Открепить от главной») and «Настройки», and a Goal page with a Goal list
+the first of them (#214). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes
+and the focus goes back to the button. Touch: 44px button and rows; fine pointer: compact. Built on
+Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries leaves it out, `actions={has
+? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry that may be missing goes in as
+`...(item === undefined ? [] : [item])` (the List screen's pin entry).
 
 ### RowContextMenu
 
-Inside `EditableRow`. Right-click (or the context-menu key / Shift+F10) on a row opens a small
-menu next to the pointer: «Удалить» in red. Fine pointer only: on a touch screen a long press does
-nothing (the row is swiped there). Keyboard: arrows move, Enter picks, Esc closes. Built on Radix
-Context Menu (non-modal, so the action sheet can open from it).
+Inside `EditableRow`. Right-click (or the context-menu key / Shift+F10) on a row opens a small menu
+next to the pointer: «Удалить» in red (an `EditableRow`'s `confirm.action`, «Отозвать» for an
+Invite). Fine pointer only: on a touch screen a long press does nothing (the row is swiped there).
+Keyboard: arrows move, Enter picks, Esc closes. Built on Radix Context Menu (non-modal, so the
+action sheet can open from it).
 
 ### Initials
 
 The grey circle with a name's initial, as `leading` of a row about a Member. Decorative. (Not a
-Child avatar: that is `ChildAvatar`.)
+Child avatar: that is `ChildAvatar`.) `large`: 56px with the initial in `title3`, the profile card
+at the top of Settings (#223); a row's `leading` slot is at least 32px (28px) and grows to fit it.
 
 ### Badge
 
@@ -901,7 +920,8 @@ Same on every device.
 
 ### ActionSheet
 
-Asks before something that can't be undone: `title` (the question), optional `message`,
+Asks before something that can't be undone, or that hides a whole part of the app at once
+(«Выключить цели и сферы?» on the Goals hub, #224): `title` (the question), optional `message`,
 `actions` (usually one `destructive`; a milder way out may follow it, as «Остановить» when
 deleting an active Habit, #161), and «Отменить» added last. Narrow windows (< 640px): an
 iOS action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a centred
@@ -1010,11 +1030,12 @@ above the bottom of the window in the 640px column (16px margins on a phone, abo
 indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
 the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
 Announced as an `alert`; it disables nothing. On the tab screens it floats above the `TabBar`
-instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Two uses:
+instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Three uses:
 «Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
 (`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
-and, `info`, what an upcoming `Tile` will be, placed by its `TileGrid`. A screen places none of
-its own.
+`info`, what an upcoming `Tile` will be, placed by its `TileGrid`; and the Goals hub's failure to
+turn Goals off («Нужен интернет, чтобы выключить цели», #224), placed by the hub, since the
+`ActionSheet` that asked has closed and the hub has no footer. No other screen places one.
 
 ### Spinner
 

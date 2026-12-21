@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, invitesHandler, masha, membersHandler, petya } from '@/test/fixtures';
+import { backLink, navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { network } from '@/test/network';
 import { server } from '@/test/server';
@@ -85,9 +86,7 @@ async function usedOnline() {
 
 async function addList(user: UserEvent, name: string) {
   const section = await listsSection();
-  await user.click(
-    within(screen.getByRole('banner')).getByRole('button', { name: 'Новый список покупок' }),
-  );
+  await user.click(navBarButton('Новый список покупок'));
   const sheet = screen.getByRole('dialog', { name: 'Новый список покупок' });
   await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), name);
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
@@ -118,6 +117,7 @@ describe('Opening the app with no connection', () => {
     expect(screen.getByRole('button', { name: OFFLINE })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Главная' }));
     await user.click(await screen.findByRole('link', { name: 'Настройки' }));
+    await user.click(await screen.findByRole('link', { name: /^Взрослые и дети/ }));
     const children = await childrenSection();
     expect(await within(children).findByText('Маша')).toBeInTheDocument();
     expect(within(children).getByText('Петя')).toBeInTheDocument();
@@ -229,9 +229,11 @@ describe('Opening the app with no connection, as before', () => {
   it('shows the start-up error after a logout the server hasn’t heard of', async () => {
     const auth = authServer();
     const user = userEvent.setup();
-    const first = renderApp('/settings');
+    const first = renderApp('/settings/family');
     await within(await childrenSection()).findByText('Маша');
     auth.goOffline();
+    await user.click(backLink());
+    await user.click(await screen.findByRole('link', { name: /^Анна/ }));
     await user.click(await screen.findByRole('button', { name: 'Выйти' }));
     const sheet = await screen.findByRole('dialog', {
       name: 'Выйти из аккаунта на этом устройстве?',

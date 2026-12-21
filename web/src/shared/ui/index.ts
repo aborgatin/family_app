@@ -24,7 +24,7 @@ export { ListRow } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
 export { IconChoice, type IconPick } from './IconChoice';
-export { LinkStateScope, useScopedNavigate } from './linkState';
+export { LinkStateScope, openedFrom, openedFromBack, useScopedNavigate } from './linkState';
 export {
   IconSquare,
   IconSquareButton,
@@ -57,7 +57,7 @@ export {
   type SaveFailure,
 } from './autoSave';
 export { useFooterLines } from './footerLines';
-export { useCopy } from './copy';
+export { COPIED_MS, useCopy } from './copy';
 export { useEditableList } from './editableList';
 export { Swatch } from './Swatch';
 export { ColorChoice } from './ColorChoice';
@@ -68,6 +68,7 @@ export { Sheet } from './Sheet';
 export { positionAfterMove } from './positionAfterMove';
 export { SortableList, type SortableRow } from './SortableList';
 export { Toast } from './Toast';
+export { EditButton, type EditMode } from './EditButton';
 export { Card, CardGrid } from './CardGrid';
 export { Tile, TileGrid } from './TileGrid';
 export { CountBadge } from './CountBadge';

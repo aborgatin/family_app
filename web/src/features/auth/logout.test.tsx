@@ -11,6 +11,7 @@ import {
   petya,
   sessionHandler,
 } from '@/test/fixtures';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { network } from '@/test/network';
 import { server } from '@/test/server';
@@ -80,7 +81,12 @@ async function childrenSection() {
   return screen.findByRole('region', { name: 'Дети' });
 }
 
-/** Deletes Петя from «Дети» in Settings (context menu, then the action sheet). */
+/** Opens «Взрослые и дети» from Settings. */
+async function openFamily(user: UserEvent) {
+  await user.click(await screen.findByRole('link', { name: /^Взрослые и дети/ }));
+}
+
+/** Deletes Петя from «Дети» in «Взрослые и дети» (context menu, then the action sheet). */
 async function deletePetya(user: UserEvent) {
   const section = await childrenSection();
   await user.pointer({ keys: '[MouseRight]', target: await within(section).findByText('Петя') });
@@ -95,8 +101,13 @@ async function deletePetya(user: UserEvent) {
   });
 }
 
-/** Taps the red «Выйти» row in Settings and confirms in the action sheet. */
+/**
+ * From «Взрослые и дети», goes back to Settings and opens «Профиль» (the card with Анна's name),
+ * then taps the red «Выйти» row and confirms in the action sheet.
+ */
 async function logOut(user: UserEvent) {
+  await user.click(backLink());
+  await user.click(await screen.findByRole('link', { name: /^Анна/ }));
   await user.click(await screen.findByRole('button', { name: 'Выйти' }));
   const sheet = await screen.findByRole('dialog', {
     name: 'Выйти из аккаунта на этом устройстве?',
@@ -126,7 +137,7 @@ describe('Logout with an empty Outbox', () => {
     loginAnswers(anna);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     await within(await childrenSection()).findByText('Маша');
     await logOut(user);
 
@@ -138,6 +149,7 @@ describe('Logout with an empty Outbox', () => {
     syncServer.failSyncOnly();
     await logIn(user, anna.email);
     await user.click(await screen.findByRole('link', { name: 'Настройки' }));
+    await openFamily(user);
     expect(await within(await childrenSection()).findByText('Детей пока нет')).toBeInTheDocument();
   });
 });
@@ -147,7 +159,7 @@ describe('Logout with unsent changes', () => {
     const logout = logoutAnswers();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     await within(await childrenSection()).findByText('Петя');
     syncServer.goOffline();
     await deletePetya(user);
@@ -164,7 +176,7 @@ describe('Logout with unsent changes', () => {
     const logout = logoutAnswers();
     const user = userEvent.setup();
 
-    const app = renderApp('/settings');
+    const app = renderApp('/settings/family');
     await within(await childrenSection()).findByText('Петя');
     syncServer.goOffline();
     await deletePetya(user);
@@ -177,7 +189,9 @@ describe('Logout with unsent changes', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(logout.count).toBe(0);
-    expect(app.location()).toBe('/settings');
+    expect(app.location()).toBe('/settings/profile');
+    await user.click(backLink());
+    await openFamily(user);
     expect(within(await childrenSection()).getByText('Маша')).toBeInTheDocument();
 
     reconnect();
@@ -191,7 +205,7 @@ describe('Logout with unsent changes', () => {
     const auth = authServer();
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     await within(await childrenSection()).findByText('Петя');
     auth.goOffline();
     await deletePetya(user);
@@ -210,6 +224,7 @@ describe('Logout with unsent changes', () => {
     });
     await logIn(user, anna.email);
     await user.click(await screen.findByRole('link', { name: 'Настройки' }));
+    await openFamily(user);
     expect(await within(await childrenSection()).findByText('Петя')).toBeInTheDocument();
     expect(syncServer.operations('child')).toEqual([]);
   });
@@ -220,7 +235,7 @@ describe('Logout while the server can’t be reached', () => {
     const auth = authServer();
     const user = userEvent.setup();
 
-    const first = renderApp('/settings');
+    const first = renderApp('/settings/family');
     await within(await childrenSection()).findByText('Маша');
     auth.goOffline();
     await logOut(user);
@@ -243,7 +258,7 @@ describe('Logout while the server can’t be reached', () => {
     const auth = authServer();
     const user = userEvent.setup();
 
-    const first = renderApp('/settings');
+    const first = renderApp('/settings/family');
     await within(await childrenSection()).findByText('Маша');
     auth.goOffline();
     await logOut(user);
@@ -253,11 +268,12 @@ describe('Logout while the server can’t be reached', () => {
     auth.goOnline();
     await logIn(user, anna.email);
     await user.click(await screen.findByRole('link', { name: 'Настройки' }));
+    await openFamily(user);
     expect(await within(await childrenSection()).findByText('Маша')).toBeInTheDocument();
     first.unmount();
 
     // Opened again: still logged in, and the server never logged the new session out.
-    renderApp('/settings');
+    renderApp('/settings/family');
     expect(await within(await childrenSection()).findByText('Маша')).toBeInTheDocument();
     expect(auth.requests.at(-1)).toBe('login');
   });
@@ -276,7 +292,7 @@ describe('A session that ended during sync', () => {
         return HttpResponse.json({ code: 'auth.required', params: {} }, { status: 401 });
       }),
     );
-    const first = renderApp('/settings');
+    const first = renderApp('/settings/family');
     await deletePetya(user);
     await waitFor(() => {
       expect(refused).toBe(1);
@@ -286,7 +302,7 @@ describe('A session that ended during sync', () => {
     server.use(sessionHandler({ bootstrapRequired: false, member: null }).handler);
     // The sync API answers normally again (the fake server, in front of the 401 above).
     server.use(...syncServer.handlers);
-    renderApp('/settings');
+    renderApp('/settings/family');
   }
 
   it('keeps unsent changes and sends them when the same Member logs in again', async () => {
@@ -325,7 +341,7 @@ describe('A session that ended during sync', () => {
     );
     const user = userEvent.setup();
 
-    const app = renderApp('/settings');
+    const app = renderApp('/settings/family');
     await deletePetya(user);
 
     expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();
@@ -338,7 +354,7 @@ describe('A session that ended during sync', () => {
     await waitFor(() => {
       expect(syncServer.row('child', petya.id)).toBeUndefined();
     });
-    expect(app.location()).toBe('/settings');
+    expect(app.location()).toBe('/settings/family');
     expect(within(await childrenSection()).queryByText('Петя')).not.toBeInTheDocument();
   });
 
@@ -347,7 +363,7 @@ describe('A session that ended during sync', () => {
     loginAnswers(anna);
     const user = userEvent.setup();
 
-    const first = renderApp('/settings');
+    const first = renderApp('/settings/family');
     await within(await childrenSection()).findByText('Петя');
     syncServer.goOffline();
     await deletePetya(user);
@@ -370,7 +386,7 @@ describe('A session that ended during sync', () => {
 
     // Opened again with no connection: nothing of Анна's is left to start from.
     server.use(http.get('/api/auth/session', () => HttpResponse.error()));
-    const second = renderApp('/settings');
+    const second = renderApp('/settings/family');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
     );
@@ -382,7 +398,7 @@ describe('A session that ended during sync', () => {
       ...syncServer.handlers,
     );
     syncServer.goOnline();
-    renderApp('/settings');
+    renderApp('/settings/family');
     await logIn(user, anna.email);
     expect(await within(await childrenSection()).findByText('Петя')).toBeInTheDocument();
     expect(syncServer.operations('child')).toEqual([]);

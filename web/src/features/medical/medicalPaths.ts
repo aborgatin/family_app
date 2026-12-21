@@ -60,23 +60,7 @@ export function documentPath(person: Person, documentId: string, illnessId?: str
 }
 
 /**
- * The history state of a Document opened from another screen than the Documents it is listed in
- * (an event's paperclip on the Illness screen): that screen, which it goes back to.
+ * Settings «Лекарства» (its own screen since spec #222, ticket #223); under `/settings`, whose
+ * feature imports this one, so the prefix is written out here.
  */
-export function documentOpenedFrom(back: PageBack): { documentBack: PageBack } {
-  return { documentBack: back };
-}
-
-/** The screen a Document was opened from, if its history state names one (`documentOpenedFrom`). */
-export function documentBackOf(state: unknown): PageBack | undefined {
-  if (typeof state !== 'object' || state === null || !('documentBack' in state)) return undefined;
-  const back: unknown = state.documentBack;
-  return typeof back === 'object' &&
-    back !== null &&
-    'to' in back &&
-    typeof back.to === 'string' &&
-    'title' in back &&
-    typeof back.title === 'string'
-    ? { to: back.to, title: back.title }
-    : undefined;
-}
+export const MEDICINES_SETTINGS_PATH = '/settings/medicines';

@@ -10,6 +10,7 @@ import {
   petya,
   sessionHandler,
 } from '@/test/fixtures';
+import { backLink, navBarButton, pickFromNavMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -62,7 +63,7 @@ describe('«Дети» in Settings', () => {
   it('shows a row per Child with name and age, opening the Child’s screen', async () => {
     syncServer.seed('child', [petya, sonya, masha]);
 
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     const list = await childrenList();
     await waitFor(() => {
@@ -84,7 +85,7 @@ describe('«Дети» in Settings', () => {
       { ...sonya, id: `${sonya.id.slice(0, -2)}24`, name: 'Ваня', birthday: '2026-10-20' },
     ]);
 
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     const list = await childrenList();
     await waitFor(() => {
@@ -97,23 +98,30 @@ describe('«Дети» in Settings', () => {
     ).toEqual(['Оля11 месяцев', 'Лиза4 месяца', 'Ваняменьше месяца', 'Тима']);
   });
 
-  it('says when there are no Children yet, still offering to add one', async () => {
-    renderApp('/settings');
+  it('on a fresh installation: «Детей пока нет», the one Member, and «+» to add', async () => {
+    server.use(membersHandler([anna]));
+    renderApp('/settings/family');
 
     const section = await childrenSection();
     expect(await within(section).findByText('Детей пока нет')).toBeInTheDocument();
-    expect(within(section).getByRole('button', { name: 'Добавить ребёнка' })).toBeInTheDocument();
+    expect(
+      within(section).queryByRole('button', { name: 'Добавить ребёнка' }),
+    ).not.toBeInTheDocument();
     expect(within(section).queryByRole('button', { name: 'Изменить' })).not.toBeInTheDocument();
+    expect(navBarButton('Добавить')).toBeInTheDocument();
+    expect(
+      await within(screen.getByRole('region', { name: 'Взрослые' })).findByText('Анна (вы)'),
+    ).toBeInTheDocument();
   });
 
   it('keeps the Children on the device: after a restart they show without the server', async () => {
     syncServer.seed('child', [masha]);
-    const first = renderApp('/settings');
+    const first = renderApp('/settings/family');
     expect(await within(await childrenList()).findByText('Маша')).toBeInTheDocument();
     first.unmount();
 
     syncServer.goOffline();
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     expect(await within(await childrenList()).findByText('Маша')).toBeInTheDocument();
   });
@@ -137,7 +145,7 @@ describe('«Дети» in Settings', () => {
       child(9, 'Ёжик', null),
     ]);
 
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     await waitFor(async () => {
       expect(
@@ -168,7 +176,7 @@ describe('«Дети» in Settings', () => {
         .add({ table: 'child', id: masha.id, op: 'upsert', fields: masha });
     });
 
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     expect(await within(await childrenList()).findByText('Маша')).toBeInTheDocument();
     await waitFor(() => {
@@ -180,7 +188,7 @@ describe('«Дети» in Settings', () => {
     syncServer.seed('child', [masha]);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const section = await childrenSection();
     await within(section).findByText('Маша');
     await user.click(within(section).getByRole('button', { name: 'Изменить' }));
@@ -205,7 +213,7 @@ describe('«Дети» in Settings', () => {
     syncServer.seed('child', [masha, petya]);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const list = await childrenList();
     await user.pointer({ keys: '[MouseRight]', target: await within(list).findByText('Петя') });
     await user.click(await screen.findByRole('menuitem', { name: 'Удалить' }));
@@ -224,7 +232,7 @@ describe('«Дети» in Settings', () => {
     syncServer.seed('child', [masha, petya]);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const list = await childrenList();
     await within(list).findByText('Петя');
     syncServer.goOffline();
@@ -254,11 +262,11 @@ describe('«Дети» in Settings', () => {
 });
 
 describe('The Child screen', () => {
-  it('opens from the row in Settings, with the Child’s name, colour and birthday', async () => {
+  it('opens from the row in «Взрослые и дети», with the Child’s name, colour and birthday', async () => {
     syncServer.seed('child', [masha, petya]);
     const user = userEvent.setup();
 
-    const { location } = renderApp('/settings');
+    const { location } = renderApp('/settings/family');
     await user.click(await within(await childrenList()).findByRole('link', { name: /Маша/ }));
 
     expect(location()).toBe(`/settings/children/${masha.id}`);
@@ -281,7 +289,76 @@ describe('The Child screen', () => {
     ]);
     expect(within(colors).getByRole('radio', { name: 'Коралловый' })).toBeChecked();
     expect(screen.getByLabelText('День рождения')).toHaveValue('2019-04-12');
-    expect(screen.getByRole('link', { name: 'Настройки' })).toHaveAttribute('href', '/settings');
+  });
+
+  it('goes back to «Взрослые и дети» it was opened from', async () => {
+    syncServer.seed('child', [masha]);
+    const user = userEvent.setup();
+
+    const { location } = renderApp('/settings/family');
+    await user.click(await within(await childrenList()).findByRole('link', { name: /Маша/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Маша' });
+
+    expect(backLink()).toHaveAccessibleName('Взрослые и дети');
+    expect(backLink()).toHaveAttribute('href', '/settings/family');
+    await user.click(backLink());
+    expect(location()).toBe('/settings/family');
+    expect(await within(await childrenList()).findByText('Маша')).toBeInTheDocument();
+  });
+
+  it('goes back to the Child page when opened from its «Изменить», titled with the name', async () => {
+    syncServer.seed('child', [masha]);
+    const user = userEvent.setup();
+
+    const { location } = renderApp(`/children/${masha.id}`);
+    await user.click(
+      await within(await screen.findByRole('banner')).findByRole('link', { name: 'Изменить' }),
+    );
+    await screen.findByLabelText('День рождения');
+    expect(location()).toBe(`/settings/children/${masha.id}`);
+
+    expect(backLink()).toHaveAccessibleName('Маша');
+    await user.click(backLink());
+    expect(location()).toBe(`/children/${masha.id}`);
+  });
+
+  it('goes back to «Взрослые и дети» when opened by its address', async () => {
+    syncServer.seed('child', [masha]);
+
+    renderApp(`/settings/children/${masha.id}`);
+    await screen.findByLabelText('День рождения');
+
+    expect(backLink()).toHaveAccessibleName('Взрослые и дети');
+    expect(backLink()).toHaveAttribute('href', '/settings/family');
+  });
+
+  it('replaces itself with «Взрослые и дети» when the Child opened from its page is deleted', async () => {
+    syncServer.seed('child', [masha, petya]);
+    const user = userEvent.setup();
+
+    const { location, router } = renderApp(`/children/${masha.id}`);
+    await user.click(
+      await within(await screen.findByRole('banner')).findByRole('link', { name: 'Изменить' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Удалить ребёнка' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Удалить „Маша“?' })).getByRole('button', {
+        name: 'Удалить',
+      }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Взрослые и дети' }),
+    ).toBeInTheDocument();
+    expect(location()).toBe('/settings/family');
+    expect(backLink()).toHaveAccessibleName('Настройки');
+
+    // The deleted Child's settings are gone from the history: back returns to the Child page's
+    // entry, not to them.
+    await router.navigate(-1);
+    await waitFor(() => {
+      expect(location()).toBe(`/children/${masha.id}`);
+    });
   });
 
   it('saves the name on blur, sending only the name', async () => {
@@ -562,7 +639,7 @@ describe('The Child screen', () => {
     });
   });
 
-  it('deletes the Child after the action sheet and goes back to Settings', async () => {
+  it('deletes the Child after the action sheet and goes back to «Взрослые и дети»', async () => {
     syncServer.seed('child', [masha, petya]);
     const user = userEvent.setup();
 
@@ -573,8 +650,11 @@ describe('The Child screen', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
 
     await waitFor(() => {
-      expect(location()).toBe('/settings');
+      expect(location()).toBe('/settings/family');
     });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Взрослые и дети' }),
+    ).toBeInTheDocument();
     expect(await within(await childrenList()).findByText('Петя')).toBeInTheDocument();
     expect(within(await childrenList()).queryByText('Маша')).not.toBeInTheDocument();
     await waitFor(() => {
@@ -599,16 +679,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 describe('The «Новый ребёнок» sheet', () => {
   async function openSheet(user: UserEvent) {
-    const section = await childrenSection();
-    await user.click(await within(section).findByRole('button', { name: 'Добавить ребёнка' }));
-    return screen.getByRole('dialog', { name: 'Новый ребёнок' });
+    await childrenSection();
+    await pickFromNavMenu(user, 'Добавить', 'Добавить ребёнка');
+    return screen.findByRole('dialog', { name: 'Новый ребёнок' });
   }
 
   it('adds a Child with «Готово», under an id made on the client, and lists it in order', async () => {
     syncServer.seed('child', [masha, petya]);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     await within(await childrenList()).findByText('Петя');
     const sheet = await openSheet(user);
     await user.type(within(sheet).getByRole('textbox', { name: 'Имя' }), 'Ваня');
@@ -646,7 +726,7 @@ describe('The «Новый ребёнок» sheet', () => {
   it('sends no birthday when none is given, trims the name, and saves on Enter in it', async () => {
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const sheet = await openSheet(user);
     const colors = within(sheet).getByRole('radiogroup', { name: 'Цвет' });
     expect(within(colors).queryAllByRole('radio', { checked: true })).toEqual([]);
@@ -665,7 +745,7 @@ describe('The «Новый ребёнок» sheet', () => {
   it('asks for a name and a colour without saving anything', async () => {
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const sheet = await openSheet(user);
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
 
@@ -681,7 +761,7 @@ describe('The «Новый ребёнок» sheet', () => {
   it('adds a Child offline at once, and sends it under the same id when the server is back', async () => {
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     await within(await childrenSection()).findByText('Детей пока нет');
     syncServer.goOffline();
     const sheet = await openSheet(user);
@@ -713,7 +793,7 @@ describe('The «Новый ребёнок» sheet', () => {
     syncServer.rejectWhen((op) => op.fields?.name === 'Ваня');
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     await within(await childrenList()).findByText('Маша');
     const sheet = await openSheet(user);
     await user.type(within(sheet).getByRole('textbox', { name: 'Имя' }), 'Ваня');
@@ -731,7 +811,7 @@ describe('The «Новый ребёнок» sheet', () => {
   it('closes with «Отмена» or Esc without saving, and starts empty next time', async () => {
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     let sheet = await openSheet(user);
     await user.type(within(sheet).getByRole('textbox', { name: 'Имя' }), 'Ваня');
     await user.click(within(sheet).getByRole('button', { name: 'Отмена' }));

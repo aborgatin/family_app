@@ -1,6 +1,7 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ROW_CLASSES, useSectionRow } from './GroupedSection';
 import { Icon } from './Icon';
+import { LEADING_INSET } from './ListRow';
 import { Spinner } from './Spinner';
 
 interface SelectRowProps<T extends string> {
@@ -24,6 +25,8 @@ interface SelectRowProps<T extends string> {
   subtitle?: string;
   /** A short secondary text right before the pill (an Area rating's «было 7»). */
   hint?: string;
+  /** Decorative, before the label, as a `ListRow`'s (Settings «Тема»'s `IconSquare`). */
+  leading?: ReactNode;
 }
 
 /**
@@ -41,19 +44,27 @@ export function SelectRow<T extends string>({
   disabled = false,
   subtitle,
   hint,
+  leading,
 }: SelectRowProps<T>) {
   const id = useId();
   const { describedBy, invalid } = useSectionRow(name);
 
   return (
-    <div className={ROW_CLASSES}>
-      <span className={`flex min-w-0 flex-col py-2.5 ${disabled ? 'opacity-40' : ''}`}>
-        <label htmlFor={id} className={`wrap-break-word ${invalid ? 'text-destructive' : ''}`}>
-          {label}
-        </label>
-        {subtitle !== undefined && (
-          <span className="text-subhead wrap-break-word text-secondary-label">{subtitle}</span>
+    <div className={`${ROW_CLASSES} ${leading === undefined ? '' : LEADING_INSET}`}>
+      <span className={`flex min-w-0 items-center gap-3 py-2.5 ${disabled ? 'opacity-40' : ''}`}>
+        {leading !== undefined && (
+          <span className="flex min-w-8 shrink-0 justify-center pointer-fine:min-w-7">
+            {leading}
+          </span>
         )}
+        <span className="flex min-w-0 flex-col">
+          <label htmlFor={id} className={`wrap-break-word ${invalid ? 'text-destructive' : ''}`}>
+            {label}
+          </label>
+          {subtitle !== undefined && (
+            <span className="text-subhead wrap-break-word text-secondary-label">{subtitle}</span>
+          )}
+        </span>
       </span>
       <span className="flex min-w-0 items-center justify-end gap-2">
         {busy && <Spinner />}

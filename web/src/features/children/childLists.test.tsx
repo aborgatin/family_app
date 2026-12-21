@@ -278,7 +278,7 @@ describe('Deleting a Child in Settings', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
 
     await waitFor(() => {
-      expect(app.location()).toBe('/settings');
+      expect(app.location()).toBe('/settings/family');
     });
     // The server deletes the Child lists and their Items with the Child, whoever owns them.
     await waitFor(() => {
@@ -295,7 +295,7 @@ describe('Deleting a Child in Settings', () => {
   it('warns the same way in the «Дети» list', async () => {
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const section = await screen.findByRole('region', { name: 'Дети' });
     await within(section).findByText('Маша');
     await user.click(within(section).getByRole('button', { name: 'Изменить' }));

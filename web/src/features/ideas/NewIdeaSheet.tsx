@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { useConnectedAssistant } from '@/features/assistants';
 import { useSession } from '@/features/auth';
-import { SETTINGS_ASSISTANTS_PATH } from '@/features/settings';
+import { ASSISTANTS_SETTINGS_PATH } from '@/features/assistants';
 import { GroupedSection, InputRow, Sections, Sheet, TextAreaRow } from '@/shared/ui';
 import { newIdeaId, useIdeas } from './useIdeas';
 
@@ -95,7 +95,7 @@ function NewIdeaSheet({ id, authorId, onSent, onClose }: NewIdeaSheetProps) {
             { text: t('ideas.newFooter') },
             assistant != null && { text: t('ideas.byVoice', { assistant }) },
             assistant === null && {
-              link: { label: t('ideas.connectAssistant'), to: SETTINGS_ASSISTANTS_PATH },
+              link: { label: t('ideas.connectAssistant'), to: ASSISTANTS_SETTINGS_PATH },
             },
           ]}
         >

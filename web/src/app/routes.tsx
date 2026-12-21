@@ -2,6 +2,8 @@ import type { RouteObject } from 'react-router';
 import {
   ACTIONS_PATH,
   AssistantActionsPage,
+  AssistantsPage,
+  ASSISTANTS_SETTINGS_PATH,
   CONSENT_PATH,
   ConsentPage,
 } from '@/features/assistants';
@@ -14,6 +16,7 @@ import {
   ResetPasswordPage,
   SetupPage,
 } from '@/features/auth';
+import { CHILD_FIELDS_SETTINGS_PATH, ChildFieldsPage } from '@/features/child-fields';
 import { CHILD_PATH, CHILD_SETTINGS_PATH, ChildPage, ChildSettingsPage } from '@/features/children';
 import { HOME_PATH, HomePage } from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
@@ -45,6 +48,8 @@ import {
   IllnessPage,
   MedicalCardPage,
   MedicalCardRow,
+  MEDICINES_SETTINGS_PATH,
+  MedicinesPage,
   MY_CARD_PATH,
   MY_DOCUMENT_PATH,
   MY_DOCUMENTS_PATH,
@@ -54,7 +59,16 @@ import {
 } from '@/features/medical';
 import { PASSWORD_PATH, PasswordPage } from '@/features/members';
 import { ANNOUNCEMENT_LIST_PATH, AnnouncementListPage } from '@/features/notifications';
-import { SettingsPage, SETTINGS_PATH } from '@/features/settings';
+import {
+  FamilyPage,
+  NotificationsPage,
+  ProfilePage,
+  SETTINGS_FAMILY_PATH,
+  SETTINGS_NOTIFICATIONS_PATH,
+  SETTINGS_PATH,
+  SETTINGS_PROFILE_PATH,
+  SettingsPage,
+} from '@/features/settings';
 import {
   GOAL_PATH,
   GOALS_AREAS_PATH,
@@ -146,11 +160,26 @@ export const routes: RouteObject[] = [
           { path: RESET_PASSWORD_PATH, element: <ResetPasswordPage /> },
           { path: INVITE_PATH, element: <InvitePage /> },
           { path: SETTINGS_PATH, element: <SettingsPage homePath={HOME_PATH} /> },
-          { path: PASSWORD_PATH, element: <PasswordPage settingsPath={SETTINGS_PATH} /> },
-          { path: ACTIONS_PATH, element: <AssistantActionsPage settingsPath={SETTINGS_PATH} /> },
+          { path: SETTINGS_PROFILE_PATH, element: <ProfilePage /> },
+          { path: PASSWORD_PATH, element: <PasswordPage profilePath={SETTINGS_PROFILE_PATH} /> },
+          { path: SETTINGS_NOTIFICATIONS_PATH, element: <NotificationsPage /> },
+          {
+            path: ASSISTANTS_SETTINGS_PATH,
+            element: <AssistantsPage settingsPath={SETTINGS_PATH} />,
+          },
+          { path: ACTIONS_PATH, element: <AssistantActionsPage /> },
+          { path: SETTINGS_FAMILY_PATH, element: <FamilyPage /> },
           {
             path: CHILD_SETTINGS_PATH,
-            element: <ChildSettingsPage settingsPath={SETTINGS_PATH} />,
+            element: <ChildSettingsPage familyPath={SETTINGS_FAMILY_PATH} />,
+          },
+          {
+            path: CHILD_FIELDS_SETTINGS_PATH,
+            element: <ChildFieldsPage familyPath={SETTINGS_FAMILY_PATH} />,
+          },
+          {
+            path: MEDICINES_SETTINGS_PATH,
+            element: <MedicinesPage settingsPath={SETTINGS_PATH} />,
           },
         ],
       },

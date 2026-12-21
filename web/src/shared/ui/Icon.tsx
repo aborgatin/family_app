@@ -1,6 +1,7 @@
 import {
   Baby,
   Banknote,
+  Bell,
   Book,
   Bookmark,
   Briefcase,
@@ -54,6 +55,8 @@ import {
   // eslint-disable-next-line no-restricted-syntax -- lucide's name for its two-people icon (N1 is about our names)
   Users,
   type LucideIcon,
+  Sparkles,
+  SunMoon,
 } from 'lucide-react';
 
 /**
@@ -63,6 +66,7 @@ import {
 const ICONS = {
   add: Plus,
   baby: Baby,
+  bell: Bell,
   back: ChevronLeft,
   book: Book,
   bookmark: Bookmark,
@@ -106,10 +110,12 @@ const ICONS = {
   settings: Settings,
   // eslint-disable-next-line no-restricted-syntax -- lucide's two-people icon, as imported above
   shared: Users,
+  sparkles: Sparkles,
   spinner: LoaderCircle,
   sport: Dumbbell,
   star: Star,
   study: GraduationCap,
+  sunMoon: SunMoon,
   target: Target,
   tools: Wrench,
   toy: ToyBrick,

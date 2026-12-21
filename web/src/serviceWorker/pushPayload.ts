@@ -103,7 +103,7 @@ export interface MonthReminderPayload {
 
 /**
  * An Idea Notification (spec #189 "Notifications"): another Member proposed an Idea (to a Member
- * with the Developer switch on), commented in a Discussion the recipient takes part in, asked them
+ * with the New Ideas switch on), commented in a Discussion the recipient takes part in, asked them
  * a question or declined their Idea, or moved their Idea to another status.
  */
 export type IdeaPayload = IdeaPayloadFields &

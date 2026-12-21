@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { errorMessage } from '@/shared/api';
-import { Button, FileViewer, type PageBack } from '@/shared/ui';
+import { Button, FileViewer, openedFromBack, type PageBack } from '@/shared/ui';
 import { useCardRoute } from './cardRoute';
 import { DocumentSheet } from './DocumentSheet';
 import { CardMissing } from './MedicalCardPage';
-import { cardPath, documentBackOf, documentsPath } from './medicalPaths';
+import { cardPath, documentsPath } from './medicalPaths';
 import { fileKind, type MedicalDocument, type Person } from './medicalTypes';
 import { useDocumentFile, useDocuments, type DocumentDetails } from './useDocuments';
 
@@ -18,7 +18,7 @@ interface DocumentPageProps {
 /**
  * A Document open full screen (`…/medical/documents/:documentId`, back «Документы»; or
  * `…/illnesses/:illnessId/documents/:documentId`, back to that Illness's «Документы», or to the
- * Illness when opened from an event's paperclip, `documentOpenedFrom`): its file in
+ * Illness when opened from an event's paperclip, `openedFrom`): its file in
  * the browser's own viewer, from this device once opened here, so it opens again offline.
  * «Изменить» opens the Document sheet (title, date, description; «Удалить документ»). A file that
  * is gone from the server shows «Файл недоступен».
@@ -55,7 +55,7 @@ function DocumentScreen({
   const location = useLocation();
   const { documents, save, remove } = useDocuments(person);
   const [editing, setEditing] = useState(false);
-  const back = documentBackOf(location.state) ?? {
+  const back = openedFromBack(location.state) ?? {
     to: documentsPath(person, illnessId),
     title: t('medical.documents'),
   };

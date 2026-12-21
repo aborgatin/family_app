@@ -24,7 +24,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Idea Notifications (spec #189 "Notifications", ticket #196): a new Idea to each Member with the
- * Developer switch on, a comment to everyone taking part in the Discussion, a Question to the
+ * New Ideas switch on, a comment to everyone taking part in the Discussion, a Question to the
  * author and a decline to the author as one push each, a change of status to the author. Sent at
  * once, after the push that made the change commits, from a thread of its own, as the dose
  * Notification is; never batched, never to the Member who acted; {@link Pushes#sendTo} leaves out
@@ -113,7 +113,7 @@ class IdeaNotifications {
     this.pushes = pushes;
   }
 
-  /** A new Idea: to each Member with the Developer switch on, its author left out. */
+  /** A new Idea: to each Member with the New Ideas switch on, its author left out. */
   @TransactionalEventListener
   void onIdeaProposed(IdeaProposed proposed) {
     Optional<MemberSummary> actor = members.byId(proposed.byMemberId());

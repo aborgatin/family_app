@@ -10,13 +10,15 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { medicineRow } from '@/test/medical';
+import { navBarButton } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
 
-// Medicines in Settings (spec #128, ticket #130): the Family's list «Лекарства», built like Child
-// fields. A name is unique ignoring case; a deleted Medicine leaves the list.
+// Medicines in Settings (spec #128, ticket #130; their own screen since #223): the Family's list
+// «Лекарства», built like Child fields, with «Изменить» in the nav bar. A name is unique ignoring
+// case; a deleted Medicine leaves the list.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -63,13 +65,13 @@ describe('«Лекарства» in Settings', () => {
       medicineRow('Ибупрофен 20 мг/мл'),
     ]);
 
-    renderApp('/settings');
+    renderApp('/settings/medicines');
 
     await showing(['Ибупрофен 20 мг/мл', 'Парацетамол 120 мг/5 мл']);
   });
 
   it('says so when there are none, still offering to add one', async () => {
-    renderApp('/settings');
+    renderApp('/settings/medicines');
 
     const medicines = await section();
     expect(await within(medicines).findByText('Лекарств пока нет')).toBeInTheDocument();
@@ -77,12 +79,52 @@ describe('«Лекарства» in Settings', () => {
       within(medicines).getByRole('button', { name: 'Добавить лекарство' }),
     ).toBeInTheDocument();
   });
+
+  it('has «Изменить» in the nav bar while there are Medicines, not in the group', async () => {
+    syncServer.seed('medicine', [medicineRow('Ибупрофен')]);
+    renderApp('/settings/medicines');
+    await showing(['Ибупрофен']);
+
+    expect(navBarButton('Изменить')).toBeInTheDocument();
+    expect(
+      within(await section()).queryByRole('button', { name: 'Изменить' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('has no «Изменить» with no Medicines', async () => {
+    renderApp('/settings/medicines');
+
+    expect(await within(await section()).findByText('Лекарств пока нет')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Изменить' })).not.toBeInTheDocument();
+  });
+
+  it('turns edit mode on with «Изменить» and off with «Готово»', async () => {
+    syncServer.seed('medicine', [medicineRow('Ибупрофен')]);
+    const user = userEvent.setup();
+    renderApp('/settings/medicines');
+    const medicines = await section();
+    await showing(['Ибупрофен']);
+    expect(
+      within(medicines).queryByRole('button', { name: 'Удалить «Ибупрофен»' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(navBarButton('Изменить'));
+    expect(
+      within(medicines).getByRole('button', { name: 'Удалить «Ибупрофен»' }),
+    ).toBeInTheDocument();
+
+    await user.click(navBarButton('Готово'));
+    expect(navBarButton('Изменить')).toBeInTheDocument();
+    expect(
+      within(medicines).queryByRole('button', { name: 'Удалить «Ибупрофен»' }),
+    ).not.toBeInTheDocument();
+  });
 });
 
 describe('The «Новое лекарство» sheet', () => {
   it('adds a Medicine with an id made on the device, its name trimmed', async () => {
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/medicines');
 
     const sheet = await openNewSheet(user);
     const name = within(sheet).getByRole('textbox', { name: 'Название' });
@@ -102,7 +144,7 @@ describe('The «Новое лекарство» sheet', () => {
   it('refuses a name the list already has, in any letter case', async () => {
     syncServer.seed('medicine', [medicineRow('Ибупрофен'), medicineRow('Нурофен', true)]);
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/medicines');
     await showing(['Ибупрофен']);
 
     const sheet = await openNewSheet(user);
@@ -121,7 +163,7 @@ describe('The «Новое лекарство» sheet', () => {
 
   it('asks for a name without sending anything', async () => {
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/medicines');
 
     const sheet = await openNewSheet(user);
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
@@ -136,7 +178,7 @@ describe('Renaming and deleting a Medicine', () => {
     const ibuprofen = medicineRow('Ибупрофен');
     syncServer.seed('medicine', [ibuprofen]);
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/medicines');
 
     const field = await within(await section()).findByRole('textbox', {
       name: 'Название лекарства «Ибупрофен»',
@@ -156,7 +198,7 @@ describe('Renaming and deleting a Medicine', () => {
   it('refuses to rename to another Medicine’s name', async () => {
     syncServer.seed('medicine', [medicineRow('Ибупрофен'), medicineRow('Парацетамол')]);
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/medicines');
 
     const field = await within(await section()).findByRole('textbox', {
       name: 'Название лекарства «Парацетамол»',
@@ -176,7 +218,7 @@ describe('Renaming and deleting a Medicine', () => {
       operation.table === 'medicine' ? { code: 'medicine.duplicate' } : false,
     );
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/medicines');
 
     const field = await within(await section()).findByRole('textbox', {
       name: 'Название лекарства «Ибупрофен»',
@@ -193,11 +235,11 @@ describe('Renaming and deleting a Medicine', () => {
     const ibuprofen = medicineRow('Ибупрофен');
     syncServer.seed('medicine', [ibuprofen, medicineRow('Парацетамол')]);
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/medicines');
     const medicines = await section();
     await showing(['Ибупрофен', 'Парацетамол']);
 
-    await user.click(within(medicines).getByRole('button', { name: 'Изменить' }));
+    await user.click(navBarButton('Изменить'));
     await user.click(within(medicines).getByRole('button', { name: 'Удалить «Ибупрофен»' }));
     const confirm = screen.getByRole('dialog', { name: 'Удалить лекарство „Ибупрофен“?' });
     await user.click(within(confirm).getByRole('button', { name: 'Удалить' }));
@@ -234,7 +276,7 @@ describe('The store upgrade that adds Medicines', () => {
     });
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/medicines');
 
     await waitFor(() => {
       expect(syncServer.row('illness', cold.id)).toMatchObject({ name: 'ОРВИ' });

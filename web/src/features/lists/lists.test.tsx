@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import ru from '@/shared/i18n/locales/ru.json';
 import { anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
-import { pickFromMoreMenu } from '@/test/navBar';
+import { navBarButton, pickFromMoreMenu } from '@/test/navBar';
 import { pinnedRows, pinnedSection } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -50,7 +50,7 @@ async function openSettingsFromHome(user: UserEvent) {
 /** Chooses the kind on «Списки» and opens its «Новый …» sheet from the nav bar's «+». */
 async function openSheet(user: UserEvent, kind = ru.lists.kind.shopping, title = NEW.shopping) {
   await user.click(await screen.findByRole('radio', { name: kind }));
-  await user.click(within(screen.getByRole('banner')).getByRole('button', { name: title }));
+  await user.click(navBarButton(title));
   return screen.getByRole('dialog', { name: title });
 }
 

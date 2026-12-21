@@ -10,6 +10,7 @@ export {
   CHILD_ILLNESS_DOCUMENT_PATH,
   CHILD_ILLNESS_DOCUMENTS_PATH,
   CHILD_ILLNESS_PATH,
+  MEDICINES_SETTINGS_PATH,
   MY_CARD_PATH,
   MY_DOCUMENT_PATH,
   MY_DOCUMENTS_PATH,
@@ -17,4 +18,4 @@ export {
   MY_ILLNESS_DOCUMENTS_PATH,
   MY_ILLNESS_PATH,
 } from './medicalPaths';
-export { MedicinesSettings } from './MedicinesSettings';
+export { MedicinesPage } from './MedicinesPage';

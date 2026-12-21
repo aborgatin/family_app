@@ -3,19 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ChildProfileSection } from '@/features/child-fields';
 import { localDay } from '@/shared/dates';
-import { EmptyState, Link, ListRow, Page, Sections } from '@/shared/ui';
+import { EmptyState, Link, ListRow, openedFrom, Page, Sections } from '@/shared/ui';
 import { useAge } from './age';
-import { childSettingsPath } from './ChildSettingsPage';
+import { childPath, childSettingsPath } from './childPaths';
 import type { Child } from './childTypes';
 import { useChild } from './useChildren';
-
-/** Route of the Child page, opened from a tile of «Дети» on Home. */
-export const CHILD_PATH = '/children/:id';
-
-/** Path of the Child page of the Child with this id. */
-export function childPath(id: string): string {
-  return CHILD_PATH.replace(':id', encodeURIComponent(id));
-}
 
 interface ChildPageProps {
   /** Path of Home, where the page goes back to. */
@@ -49,7 +41,14 @@ export function ChildPage({ homePath, lists: ChildLists, medical: MedicalCard }:
       <Page
         title={child.name}
         back={back}
-        actions={<Link to={childSettingsPath(child.id)}>{t('ui.edit')}</Link>}
+        actions={
+          <Link
+            to={childSettingsPath(child.id)}
+            state={openedFrom({ to: childPath(child.id), title: child.name })}
+          >
+            {t('ui.edit')}
+          </Link>
+        }
       >
         <Sections>
           <ProfileSection child={child} />

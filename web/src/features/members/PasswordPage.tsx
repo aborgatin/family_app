@@ -42,17 +42,17 @@ export function usePasswordJustChanged(): boolean {
 }
 
 interface PasswordPageProps {
-  /** Path of Settings, where the screen goes back to. */
-  settingsPath: string;
+  /** Path of Settings «Профиль», where the screen goes back to. */
+  profilePath: string;
 }
 
 /**
  * «Изменить пароль» (`/settings/password`): the current and a new password, confirmed with
  * «Готово» in the nav bar (or Enter) once both are filled. Esc or the back button leave without
- * saving. On success it goes back to Settings, which says «Пароль изменён»; on failure the message
+ * saving. On success it goes back to «Профиль», which says «Пароль изменён»; on failure the message
  * shows under the fields. Online-only (S4 exception); this device stays logged in.
  */
-export function PasswordPage({ settingsPath }: PasswordPageProps) {
+export function PasswordPage({ profilePath }: PasswordPageProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const navigate = useNavigate();
@@ -74,7 +74,7 @@ export function PasswordPage({ settingsPath }: PasswordPageProps) {
       await changePassword({ currentPassword, newPassword });
       const state: ChangedState = { passwordChanged: true };
       // Replaces the password screen in the history, so browser back doesn't reopen it.
-      await navigate(settingsPath, { replace: true, state });
+      await navigate(profilePath, { replace: true, state });
     } catch (error: unknown) {
       setSaving(false);
       if (error instanceof ApiError && error.code === 'auth.invalid_credentials') {
@@ -91,14 +91,14 @@ export function PasswordPage({ settingsPath }: PasswordPageProps) {
   return (
     <Page
       title={t('members.password.title')}
-      back={{ to: settingsPath, title: t('settings.title') }}
+      back={{ to: profilePath, title: t('settings.profile.title') }}
       actions={
         <Button disabled={!filled || saving} onClick={() => void save()}>
           {t('members.password.done')}
         </Button>
       }
     >
-      <Form onSubmit={() => void save()} onCancel={() => void navigate(settingsPath)}>
+      <Form onSubmit={() => void save()} onCancel={() => void navigate(profilePath)}>
         <GroupedSection
           messages={lines.form({ fields: FIELDS, fieldErrors, formError, announce: true })}
         >

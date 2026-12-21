@@ -356,8 +356,8 @@ switch on, telling them what is new. The catalog is
   worker is already the new one; a recipient whose phone hasn't opened the app since shows the
   generic «Семья» notification for it, which opens `/` instead of the Idea; nothing is lost but the
   one tap. The Announcement itself is the old `announcement` kind. After this release the operator
-  turns «Разработчик» on for themselves in Settings: it is off for everyone, so otherwise no one
-  hears of new Ideas.
+  turns «Новые идеи» on for themselves on Settings «Уведомления» (with Notifications on, which it
+  needs): it is off for everyone, so otherwise no one hears of new Ideas.
 
 ## Password reset
 

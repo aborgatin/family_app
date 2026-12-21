@@ -13,7 +13,7 @@ export interface ProfileChange {
   grammaticalGender?: GrammaticalGender;
   /** The Notifications switch (Settings «Уведомления», `features/notifications`). */
   notificationsEnabled?: boolean;
-  /** The Developer switch (Settings «Идеи», `features/ideas`). */
+  /** The New Ideas switch «Новые идеи» (Settings «Уведомления», `features/ideas`). */
   developer?: boolean;
 }
 

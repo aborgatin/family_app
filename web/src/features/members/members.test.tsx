@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
@@ -27,7 +28,7 @@ describe('Members list', () => {
   it('shows a row per Member with display name and email, «(вы)» on the own one', async () => {
     server.use(membersHandler([anna, boris]));
 
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     const section = await membersSection();
     await within(section).findByText('boris@example.com');
@@ -40,16 +41,12 @@ describe('Members list', () => {
   it('rows are not tappable', async () => {
     server.use(membersHandler([anna, boris]));
 
-    renderApp('/settings');
+    renderApp('/settings/family');
 
     const section = await membersSection();
     await within(section).findByText('boris@example.com');
-    // The only button is «Пригласить взрослого…» after the Members.
-    expect(
-      within(section)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Пригласить взрослого…']);
+    // No buttons: inviting is in the nav bar's «+» (#226).
+    expect(within(section).queryAllByRole('button')).toEqual([]);
     expect(within(section).queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -63,7 +60,7 @@ describe('Members list', () => {
     );
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/family');
     const section = await membersSection();
     expect(await within(section).findByRole('alert')).toHaveTextContent(NO_CONNECTION);
     await user.click(within(section).getByRole('button', { name: 'Повторить' }));
@@ -76,7 +73,7 @@ describe('Own profile', () => {
   const NOT_SAVED = 'Не удалось сохранить. Проверьте соединение.';
 
   async function profile() {
-    return screen.findByRole('region', { name: 'Ваш профиль' });
+    return screen.findByRole('region', { name: 'Профиль' });
   }
 
   function profileAnswers(response: (body: unknown) => Response | Promise<Response>) {
@@ -100,8 +97,30 @@ describe('Own profile', () => {
     server.use(membersHandler([anna, boris]));
   });
 
+  it('is «Профиль», back to «Настройки»: «Имя», «Пол», «Изменить пароль», «Выйти»', async () => {
+    const user = userEvent.setup();
+
+    const app = renderApp('/settings/profile');
+    const section = await profile();
+
+    expect(screen.getByRole('heading', { name: 'Профиль', level: 1 })).toBeInTheDocument();
+    expect(within(section).getByRole('textbox', { name: 'Имя' })).toBeInTheDocument();
+    expect(within(section).getByRole('radiogroup', { name: 'Пол' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Изменить пароль' })).toHaveAttribute(
+      'href',
+      '/settings/password',
+    );
+    expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
+    expect(screen.getByText('Вы вошли как anna@example.com')).toBeInTheDocument();
+
+    expect(backLink()).toHaveTextContent('Настройки');
+    await user.click(backLink());
+    expect(await screen.findByRole('heading', { name: 'Настройки', level: 1 })).toBeInTheDocument();
+    expect(app.location()).toBe('/settings');
+  });
+
   it('starts with the own display name and «Пол» choice', async () => {
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const section = await profile();
 
     expect(within(section).getByRole('textbox', { name: 'Имя' })).toHaveValue('Анна');
@@ -115,24 +134,26 @@ describe('Own profile', () => {
     const received = profileAnswers(savedAsSent);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const name = within(await profile()).getByRole('textbox', { name: 'Имя' });
     await user.clear(name);
     await user.type(name, 'Аня');
     await user.tab();
 
-    const members = await membersSection();
-    expect(await within(members).findByText('Аня (вы)')).toBeInTheDocument();
-    expect(received).toEqual([{ body: { displayName: 'Аня' }, csrf: 'token-from-server' }]);
+    await waitFor(() => {
+      expect(received).toEqual([{ body: { displayName: 'Аня' }, csrf: 'token-from-server' }]);
+    });
     expect(name).toHaveValue('Аня');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(backLink());
+    expect(await screen.findByRole('link', { name: /^Аня/ })).toBeInTheDocument();
   });
 
   it('saves the name on Enter, once', async () => {
     const received = profileAnswers(savedAsSent);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const name = within(await profile()).getByRole('textbox', { name: 'Имя' });
     await user.type(name, '!{Enter}');
     await waitFor(() => {
@@ -147,7 +168,7 @@ describe('Own profile', () => {
     const received = profileAnswers(savedAsSent);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const name = within(await profile()).getByRole('textbox', { name: 'Имя' });
     await user.type(name, 'xyz{Escape}');
     await user.tab();
@@ -160,7 +181,7 @@ describe('Own profile', () => {
     const received = profileAnswers(savedAsSent);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const section = await profile();
     await user.clear(within(section).getByRole('textbox', { name: 'Имя' }));
     await user.tab();
@@ -185,7 +206,7 @@ describe('Own profile', () => {
     );
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const section = await profile();
     await user.type(within(section).getByRole('textbox', { name: 'Имя' }), 'Я'.repeat(10));
     await user.tab();
@@ -201,7 +222,7 @@ describe('Own profile', () => {
     });
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const section = await profile();
     const name = within(section).getByRole('textbox', { name: 'Имя' });
     await user.type(name, '!');
@@ -228,7 +249,7 @@ describe('Own profile', () => {
     });
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const section = await profile();
     await user.type(within(section).getByRole('textbox', { name: 'Имя' }), '!');
     await user.click(within(section).getByRole('radio', { name: 'Мужской' }));
@@ -258,7 +279,7 @@ describe('Own profile', () => {
     );
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const section = await profile();
     await user.type(within(section).getByRole('textbox', { name: 'Имя' }), '!');
     await user.tab();
@@ -275,7 +296,7 @@ describe('Own profile', () => {
     const received = profileAnswers(savedAsSent);
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const section = await profile();
     await user.click(within(section).getByRole('radio', { name: 'Мужской' }));
 
@@ -293,7 +314,7 @@ describe('Own profile', () => {
     });
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     const section = await profile();
     await user.click(within(section).getByRole('radio', { name: 'Мужской' }));
 

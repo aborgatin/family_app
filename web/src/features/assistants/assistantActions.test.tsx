@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assistantsServer, type ActionFixture } from '@/test/assistants';
 import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
+import { backLink } from '@/test/navBar';
 import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
 // «Действия ассистентов» (spec #167 "Assistant actions log", "UI and Copy"; ticket #174): what the
 // Member's Assistants changed, newest first, each row opening what it changed; its row in Settings
-// «Ассистенты» shows once the log has a row.
+// «Ассистенты» (its own screen since #223) shows once the log has a row.
 
 const LOG = '/settings/assistants/actions';
 const TITLE = 'Действия ассистентов';
@@ -54,7 +55,7 @@ function logged(...actions: ActionFixture[]) {
 describe('«Действия ассистентов» in Settings', () => {
   it('is a row of «Ассистенты» once the log has a row, and opens the log', async () => {
     logged(added);
-    renderApp('/settings');
+    renderApp('/settings/assistants');
 
     const region = await screen.findByRole('region', { name: 'Ассистенты' });
     await userEvent.click(await within(region).findByRole('link', { name: TITLE }));
@@ -63,15 +64,28 @@ describe('«Действия ассистентов» in Settings', () => {
   });
 
   it('is not there while the log is empty', async () => {
-    renderApp('/settings');
+    renderApp('/settings/assistants');
 
-    const region = await screen.findByRole('region', { name: 'Ассистенты' });
-    await within(region).findByText('Адрес');
-    expect(within(region).queryByRole('link', { name: TITLE })).not.toBeInTheDocument();
+    await screen.findByText('Адрес');
+    expect(screen.queryByRole('link', { name: TITLE })).not.toBeInTheDocument();
   });
 });
 
 describe('the log screen', () => {
+  it('goes back to «Ассистенты»', async () => {
+    logged(added);
+    const app = renderApp(LOG);
+    await screen.findByRole('link', { name: /Mercadona/ });
+
+    expect(backLink()).toHaveAccessibleName('Ассистенты');
+    await userEvent.click(backLink());
+
+    expect(
+      await screen.findByRole('heading', { name: 'Ассистенты', level: 1 }),
+    ).toBeInTheDocument();
+    expect(app.location()).toBe('/settings/assistants');
+  });
+
   it('shows each action as «day, time · Assistant · what it did», newest first', async () => {
     logged(added, created);
     renderApp(LOG);

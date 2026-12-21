@@ -607,7 +607,7 @@ class Tools {
                 "Add idea",
                 "Suggests an Idea for the app as the Member («Добавь идею в семейное приложение:"
                     + " …»): title in a few words (up to 120 characters), details optional (up to"
-                    + " 4000). It starts «Новая»; Members with «Разработчик» on hear of it. Answers"
+                    + " 4000). It starts «Новая»; Members with «Новые идеи» on hear of it. Answers"
                     + " the Idea as get_idea does. Each call adds one.",
                 schema(
                     Map.of("title", Map.of("type", "string"), "details", Map.of("type", "string")),

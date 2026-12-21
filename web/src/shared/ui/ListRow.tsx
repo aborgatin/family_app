@@ -28,7 +28,7 @@ type RowAction =
     }
   /**
    * Does something; `destructive` makes it a red row (e.g. «Выйти», «Удалить …»), `accent` an
-   * accent-coloured one that adds something (e.g. «Пригласить взрослого…»).
+   * accent-coloured one that adds something (e.g. «Добавить лекарство»).
    */
   | {
       onClick: () => void;
@@ -243,7 +243,10 @@ export function RowInside({
   return (
     <>
       {leading !== undefined && (
-        <span data-row-leading className="flex w-8 shrink-0 justify-center pointer-fine:w-7">
+        <span
+          data-row-leading
+          className="flex min-w-8 shrink-0 justify-center pointer-fine:min-w-7"
+        >
           {leading}
         </span>
       )}

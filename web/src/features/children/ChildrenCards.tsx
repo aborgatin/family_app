@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardGrid } from '@/shared/ui';
 import { useAge } from './age';
 import { ChildAvatarOf } from './ChildAvatarOf';
-import { childPath } from './ChildPage';
+import { childPath } from './childPaths';
 import { useChildren } from './useChildren';
 
 /**

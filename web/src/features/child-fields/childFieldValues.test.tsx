@@ -14,6 +14,7 @@ import {
   sessionHandler,
   weight,
 } from '@/test/fixtures';
+import { navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -233,7 +234,9 @@ describe('«Профиль» on the Child page', () => {
 
     const section = await profile();
     expect(
-      await within(section).findByText('Полей профиля нет. Добавьте их в Настройках.'),
+      await within(section).findByText(
+        'Полей профиля нет. Добавьте их в Настройках, в разделе «Взрослые и дети».',
+      ),
     ).toBeInTheDocument();
     expect(within(section).getByText('День рождения')).toBeInTheDocument();
     expect(within(section).queryByRole('textbox')).not.toBeInTheDocument();
@@ -366,7 +369,9 @@ describe('Child fields changed on the other Member’s device', () => {
     syncServer.change('child_field', shoeSize.id, 'deleted');
     await announce();
     expect(
-      await within(await profile()).findByText('Полей профиля нет. Добавьте их в Настройках.'),
+      await within(await profile()).findByText(
+        'Полей профиля нет. Добавьте их в Настройках, в разделе «Взрослые и дети».',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -423,11 +428,11 @@ describe('Deleting in Settings', () => {
 
   it('a Child field deletes its values for every Child, not the other fields’', async () => {
     const user = userEvent.setup();
-    renderApp('/settings');
+    renderApp('/settings/family/fields');
     const fields = await screen.findByRole('region', { name: 'Поля профиля' });
     await within(fields).findByRole('textbox', { name: 'Название поля «Размер обуви»' });
 
-    await user.click(within(fields).getByRole('button', { name: 'Изменить' }));
+    await user.click(navBarButton('Изменить'));
     await user.click(within(fields).getByRole('button', { name: 'Удалить «Размер обуви»' }));
     await user.click(
       within(screen.getByRole('dialog', { name: 'Удалить поле „Размер обуви“?' })).getByRole(

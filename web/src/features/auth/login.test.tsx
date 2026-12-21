@@ -200,7 +200,7 @@ describe('Logout', () => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   });
 
-  /** Taps the red «Выйти» row in Settings and confirms in the action sheet. */
+  /** Taps the red «Выйти» row in Settings «Профиль» and confirms in the action sheet. */
   async function logOut(user: UserEvent) {
     await user.click(await screen.findByRole('button', { name: 'Выйти' }));
     const sheet = await screen.findByRole('dialog', {
@@ -226,7 +226,7 @@ describe('Logout', () => {
     );
     const user = userEvent.setup();
 
-    const app = renderApp('/settings');
+    const app = renderApp('/settings/profile');
     await logOut(user);
 
     expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();
@@ -244,19 +244,19 @@ describe('Logout', () => {
     );
     const user = userEvent.setup();
 
-    const app = renderApp('/settings');
+    const app = renderApp('/settings/profile');
     await user.click(await screen.findByRole('button', { name: 'Выйти' }));
     await user.click(await screen.findByRole('button', { name: 'Отменить' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(calls).toBe(0);
-    expect(app.location()).toBe('/settings');
+    expect(app.location()).toBe('/settings/profile');
   });
 
   it('closes the action sheet with Esc', async () => {
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     await user.click(await screen.findByRole('button', { name: 'Выйти' }));
     await screen.findByRole('dialog');
     await user.keyboard('{Escape}');
@@ -271,7 +271,7 @@ describe('Logout', () => {
     loginAnswers(() => HttpResponse.json(anna));
     const user = userEvent.setup();
 
-    const app = renderApp('/settings');
+    const app = renderApp('/settings/profile');
     await logOut(user);
     await logIn(user);
 
@@ -287,7 +287,7 @@ describe('Logout', () => {
     );
     const user = userEvent.setup();
 
-    renderApp('/settings');
+    renderApp('/settings/profile');
     await logOut(user);
 
     expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();

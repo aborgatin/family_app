@@ -25,19 +25,20 @@ step with the headings).
 - [i18n](#i18n): the `ru` resource file, key naming, plurals and gendered verbs (I2)
 - [Look and theme](#look-and-theme): Tailwind tokens, light and dark theme, where the UI kit is
   specified
-- [Settings](#settings): the Settings screen: Members, Invites, profile, password, Notifications and
-  this device's push subscription, «Цели и сферы», «Идеи», theme, Child fields, Medicines
+- [Settings](#settings): the Settings table of contents and its screens: profile, password,
+  Notifications and this device's push subscription, Assistants, theme, Members, Invites, Children,
+  Child fields, Medicines
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards and «Разделы» on
   Home, the Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home (a tile) and the Child page, the card, the
   Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file
   cache), «Лекарства» in Settings
-- [Goals](#goals): «Цели и сферы»: the Goals switch in Settings, the Home tile, the hub `/goals`
-  (its offer to turn Goals on while off) and its wheel, «Сферы», the Monthly review (ratings,
-  summary, answers) and its archive
+- [Goals](#goals): «Цели и сферы»: the Goals switch, the Home tile, the hub `/goals` (its offer to
+  turn Goals on while off, «Выключить цели» in its «⋯») and its wheel, «Сферы», the Monthly review
+  (ratings, summary, answers) and its archive
 - [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
-  declining, Settings «Идеи» and the Developer switch
+  declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
@@ -79,10 +80,12 @@ web/src/
   features/
     auth/               session, guard, setup (bootstrap), login, LogoutSection + useLogout, Invite acceptance,
                         password reset; LinkScreen (link-check states); GrammaticalGender (type)
-                        and GrammaticalGenderRow («Пол», also used by «Ваш профиль»);
+                        and GrammaticalGenderRow («Пол», also used by Settings «Профиль»);
                         OAuthContinue (login on to an Assistant's saved authorization)
     assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client),
-                        AssistantsSection (Settings «Ассистенты»), AssistantActionsPage (the log, ACTIONS_PATH)
+                        AssistantsPage (Settings «Ассистенты», ASSISTANTS_SETTINGS_PATH) and
+                        useConnectedAssistantNames (its row's value), AssistantActionsPage (the
+                        log, ACTIONS_PATH)
     home/               HomePage: Page «Семья» with «Дети» (cards), then «Закреплённые», gear → Settings; HOME_PATH
     lists/              ListsSection («Списки» on the Child page), PinnedSection («Закреплённые» on
                         Home) and usePins.ts (Pins: usePinnedListIds, usePin, the «⋯» entry
@@ -107,9 +110,9 @@ web/src/
                         useItemHistory(list), itemKeys (normalizedName, sortableTime, compare:
                         shared by useItems and useItemHistory), dueDates (how a Due date reads
                         and when it is overdue)
-    settings/           SettingsPage (one grouped page), AppearanceSection (theme), SETTINGS_PATH,
-                        SETTINGS_ASSISTANTS_PATH (`#assistants`, `assistants.ASSISTANTS_SECTION`)
-    members/            MembersSettings: «Взрослые», InvitesSettings, ProfileSection; PasswordPage;
+    settings/           SettingsPage (the table of contents), ThemeRow («Тема»), ProfilePage,
+                        NotificationsPage, FamilyPage («Взрослые и дети»), settingsPaths
+    members/            useMembersSettings: «Взрослые», InvitesSettings; ProfileSettings; PasswordPage;
                         useFamilyMembers() (the Members on the local store, by id)
     children/           ChildrenSettings («Дети»), ChildSettingsPage, NewChildSheet, ChildRows, age, useChildren(), useChild(id),
                         ChildrenCards («Дети» on Home), ChildAvatarOf, ChildPage (the Child page, CHILD_PATH)
@@ -117,16 +120,17 @@ web/src/
                         `updateProfile` from `features/members`; this device), usePushDevice,
                         AnnouncementListPage (`/whats-new`, ANNOUNCEMENT_LIST_PATH: the Announcement list),
                         AnnouncementListSection (its Settings row), announcementsApi
-    child-fields/       ChildFieldsSettings («Поля профиля»), NewChildFieldSheet, useChildFields(),
-                        ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId)
+    child-fields/       ChildFieldsPage («Поля профиля»), NewChildFieldSheet, useChildFields(),
+                        ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId),
+                        childFieldsPaths (CHILD_FIELDS_SETTINGS_PATH)
     medical/            MedicalCardRow («Медкарта» on the Child page), MedicalCardPage,
                         IllnessPage, AddEventSection, EventSheet, TemperatureSheet, DoseSheet, TemperatureRow,
-                        MedicinesSettings, NewMedicineSheet, NewConditionSheet, NewIllnessSheet
+                        MedicinesPage (Settings «Лекарства»), NewMedicineSheet, NewConditionSheet, NewIllnessSheet
                         (each a NewNameSheet: one «Название», trimmed), cardRoute (whose card the route
                         names), medicalPaths, medicalTypes, illnessRules (the pure rules),
                         useMedicalCard(person), useMedicines(), DocumentsPage, DocumentPage,
                         DocumentSheet, documentsApi, useDocuments(person), useDocumentFile
-    goals/              GoalsSection (Settings «Цели и сферы»), GoalsHubPage
+    goals/              GoalsHubPage
                         (`/goals`, or its offer to turn Goals on while the switch is off) with WheelSection, LifeAreasPage, MonthlyReviewPage, GoalPage,
                         useGoalHome (a Goal list's back link, given to lists by app), goalsApi
                         (the switch, REST), useGoalsSwitch(), useLifeAreas(), useAreaRatings(),
@@ -134,7 +138,7 @@ web/src/
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
                         habitTexts, useGoalCounts() (what each Goal's progress is counted from)
-    ideas/              IdeasSection (Settings «Идеи»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
+    ideas/              NewIdeasSection (Settings «Уведомления»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
                         (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), useAwaitingIdeasCount() (the
                         «Идеи» tile's count), ideaTexts («Анна · вчера»), ideasPaths
   shared/
@@ -161,7 +165,7 @@ web/src/
                         (lucide), EmptyState, OfflineIndicator, Form, Sections, GroupedSection,
                         InputRow, TextAreaRow (+ LinkedText, not exported), DateRow, FileRow,
                         FileViewer,
-                        SegmentedControl, SwitchRow, SelectRow, ColorChoice, Swatch, ListRow,
+                        SegmentedControl, SwitchRow, SelectRow, ColorChoice, Swatch, ListRow, EditButton,
                         LoadingRow, EditableRow, AddRow, SuggestionRows, SortableList (dnd-kit), SwipeToDelete,
                         RowContextMenu, Initials, ChildAvatar, PictureChoice, ActionSheet, ConfirmRow, Sheet (Radix), Spinner, Toast,
                         CardGrid + Card, RadarWheel, GoalProgressBar, TitledSections,
@@ -210,10 +214,16 @@ frame around every screen.
 | `/lists/:id/categories`  | `CategoriesPage`    | logged in                      |
 | `/lists/:id/items/:itemId` | `ItemPage`        | logged in                      |
 | `/lists/:id/done-earlier` | `DoneEarlierPage`  | logged in                      |
-| `/settings`              | `SettingsPage`      | logged in                      |
+| `/settings`              | `SettingsPage` (the table of contents) | logged in   |
+| `/settings/profile`      | `ProfilePage`       | logged in                      |
 | `/settings/password`     | `PasswordPage`      | logged in                      |
+| `/settings/notifications` | `NotificationsPage` | logged in                     |
+| `/settings/assistants`   | `AssistantsPage`    | logged in                      |
 | `/settings/assistants/actions` | `AssistantActionsPage` (the Assistant actions log) | logged in |
+| `/settings/family`       | `FamilyPage` («Взрослые и дети») | logged in         |
+| `/settings/family/fields` | `ChildFieldsPage` («Поля профиля») | logged in        |
 | `/settings/children/:id` | `ChildSettingsPage` | logged in                      |
+| `/settings/medicines`    | `MedicinesPage`     | logged in                      |
 | `/children/:id`          | `ChildPage`         | logged in                      |
 | `/medical`               | `MedicalCardPage` (the Member's own) | logged in     |
 | `/children/:id/medical`  | `MedicalCardPage` (the Child's) | logged in          |
@@ -221,7 +231,7 @@ frame around every screen.
 | `/children/:id/medical/illnesses/:illnessId` | `IllnessPage` | logged in       |
 | `/medical/documents`, `/children/:id/medical/documents` | `DocumentsPage` | logged in |
 | `/medical/documents/:documentId`, `/children/:id/medical/documents/:documentId` | `DocumentPage` (the file full screen) | logged in |
-| `/goals`                 | `GoalsHubPage` (goes to Home while the Goals switch is off) | logged in |
+| `/goals`                 | `GoalsHubPage` (offers to turn Goals on while the switch is off) | logged in |
 | `/goals/areas`           | `LifeAreasPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/habits`          | `HabitsPage` (goes to Home while the Goals switch is off) | logged in |
 | `/goals/reviews`         | `ReviewsArchivePage` «Итоги» (to Home while the switch is off) | logged in |
@@ -831,17 +841,19 @@ nothing). Back goes to «Семья»: the screen is mostly reached from the Upd
 
 `crypto.randomUUID()` needs a secure context: HTTPS, or `localhost` in development.
 
-Invites (`members/InvitesSettings.tsx`, used by `MembersSettings`): `useInvites()` loads the active
-Invites once for both sections. `useInviteMember()` gives «Взрослые» its «Пригласить взрослого…»
-row: one tap sends `POST /api/invites` and, in the same tick (Safari keeps the user activation only
-that long), calls `navigator.clipboard.write([new ClipboardItem({'text/plain': blobPromise})])` with
-the link still pending. Copied → «Ссылка скопирована» (`status`) in the footer for `COPIED_MS` (3
-s). Not copied (refused, or no `ClipboardItem`) → a «Новая ссылка» row with the full link and
-«Скопировать» (`clipboard.writeText` on a fresh tap); if that fails too the footer asks to copy by
-hand. `navigator.share` is not used. `InvitesSection` («Приглашения»; a «Активных приглашений нет»
-row when there are none) lists them as `EditableRow`s «Ссылка · до 14 ноября», revoked from edit
-mode, a swipe or right-click, always after the `ActionSheet`. Confirmations are never
-`window.confirm`.
+Invites (`members/InvitesSettings.tsx`, used by `useMembersSettings()`): `useInvites()` loads the
+active Invites once for «Взрослые». `useInviteMember()` gives the «+» menu of «Взрослые и дети» its
+«Пригласить взрослого» (`invite`, run in the menu's select): one tap sends `POST /api/invites` and,
+in the same tick (Safari keeps the user activation only that long), calls
+`navigator.clipboard.write([new ClipboardItem({'text/plain': blobPromise})])` with the link still
+pending. Copied → «Ссылка скопирована» (`status`) in the «Взрослые» footer for `COPIED_MS` (3 s).
+Not copied (refused, or no `ClipboardItem`) → a «Новая ссылка» row after the Invites with the full
+link and «Скопировать» (`clipboard.writeText` on a fresh tap); if that fails too the footer asks to
+copy by hand. `navigator.share` is not used. `useInviteRows()` lists the active Invites under the
+Members as `EditableRow`s «Ссылка · до 14 ноября» (`askOnTap`, `confirm.action` «Отозвать»): a tap,
+a swipe or a right-click asks «Отозвать приглашение?» / «Ссылка перестанет работать.» with the
+`ActionSheet`, and «Отозвать» revokes; no edit mode, and no row at all when there are none (#226).
+Confirmations are never `window.confirm`.
 
 Avatar set: `web/src/shared/palette/childAvatars.json` (`[{code}]`), the same way: `CHILD_AVATARS`
 and `childAvatar(code)` (the code, or `undefined` for none or a code this build doesn't know), names
@@ -873,7 +885,7 @@ against the same file (see [`backend.md`](backend.md#stack)). Each code's Russia
   neutral form is «Добавлено: Анна, 12 нояб.»). The choice itself is asked
   as «Пол» with «Мужской» / «Женский» (keys `grammaticalGender.label`, `.masculine`,
   `.feminine`; nothing pre-selected): `GrammaticalGenderRow` (a `SegmentedControl`) from
-  `features/auth`, at registration and in «Ваш профиль».
+  `features/auth`, at registration and in Settings «Профиль».
 - The app name «Семья» is `app.name`; `vite.config.ts` puts it into the manifest and replaces
   `%APP_NAME%` in `index.html`.
 
@@ -898,38 +910,60 @@ Everything visual is specified in [`design.md`](../design.md). In short:
   сервером» / «Связь с сервером восстановлена». Nothing is disabled offline; saves fail with their
   usual message, except synced data (Children), which saves locally: there the globe is the only
   sign that changes are waiting to be sent.
-- Settings «Оформление» (`features/settings/AppearanceSection`, `themeChoice.ts`) writes the
+- Settings «Тема» (`features/settings/ThemeRow`, `themeChoice.ts`) writes the
   choice to `localStorage` `theme` (removes it for «Авто») and dispatches
   `new StorageEvent('storage', {key: 'theme'})`, so the theme script applies it at once.
 
 ## Settings
 
-`/settings` is one `Page` of `GroupedSection`s (in `Sections`), back to «Семья»: «Взрослые» (a row
-per Member: initial, name, email, «(вы)» on the own one; not tappable; then «Пригласить
-взрослого…»), «Приглашения» (an edit-mode list, see Invites above), «Ваш профиль» (Имя as an
-auto-saved `InputRow`, «Пол» as an auto-saved `SegmentedControl`; each change `PATCH`es only its own
-field and updates the session and the Members list; then the «Изменить пароль» chevron row), «Дети»
-(below), «Поля профиля» (below), «Лекарства» (`MedicinesSettings` from `features/medical`, see
-[Medical cards](#medical-cards)), «Уведомления» (untitled, below), «Ассистенты» (`AssistantsSection`
-from `features/assistants`, below), «Цели и сферы» (`GoalsSection`, see [Goals](#goals)), «Идеи»
-(`IdeasSection`, see [Ideas](#ideas)), «Оформление», a section with the one row «Что нового»
-(`AnnouncementListSection` from `features/notifications`, opening `/whats-new`, see "Data access"),
-and the red «Выйти» row (`LogoutSection` from `features/auth`, a `ConfirmRow`; after logging out the
+`/settings` (`SettingsPage`, spec #222) is a short table of contents, back to «Семья», that fits
+one phone screen; each row but «Тема» opens a screen of its own, and a value on the right only ever
+shows a state, never a count. Top to bottom: the profile card (a `ListRow` with a large `Initials`,
+the Member's name and «Имя, пароль, выход», to «Профиль»); an untitled group of «Уведомления»
+(value «Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too), «Ассистенты»
+(value the connected Assistants' names, «Claude, ChatGPT», from `useConnectedAssistantNames()` of
+`features/assistants`, which loads `GET /api/assistants`; no value while loading, offline, failed or
+with none) and «Тема» (`ThemeRow`, a `SelectRow`); «Общее для семьи» with «Взрослые и дети» and
+«Лекарства»; and last the group with the one row «Что нового» (`AnnouncementListSection` from
+`features/notifications`, opening `/whats-new`, see "Data access"). Every row starts with an
+`IconSquare`: bell red, sparkles teal, sunMoon indigo, shared blue, pill pink, gift orange.
+
+| Screen | Route | Built by | Back to |
+| --- | --- | --- | --- |
+| «Профиль» | `/settings/profile` | `ProfilePage` (`settings`): `ProfileSettings` (`members`), `LogoutSection` (`auth`) | «Настройки» |
+| «Изменить пароль» | `/settings/password` | `PasswordPage` (`members`) | «Профиль» |
+| «Уведомления» | `/settings/notifications` | `NotificationsPage` (`settings`): `NotificationsSection` (`notifications`), `NewIdeasSection` (`ideas`) | «Настройки» |
+| «Ассистенты» | `/settings/assistants` | `AssistantsPage` (`assistants`) | «Настройки» |
+| «Действия ассистентов» | `/settings/assistants/actions` | `AssistantActionsPage` (`assistants`) | «Ассистенты» |
+| «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, the «Поля профиля» row, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
+| «Поля профиля» | `/settings/family/fields` | `ChildFieldsPage` (`child-fields`) | «Взрослые и дети» |
+| a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | the Child page from its «Изменить», else «Взрослые и дети» |
+| «Лекарства» | `/settings/medicines` | `MedicinesPage` (`medical`), «Изменить» in the nav bar | «Настройки» |
+
+`app/routes.tsx` passes the paths a feature can't import (`homePath`, `settingsPath`, `profilePath`,
+`familyPath`), since `settings` imports the features whose sections it shows. «Профиль»: «Имя» (an
+auto-saved `InputRow`) and «Пол» (an auto-saved `SegmentedControl`), each change `PATCH`ing only its
+own field and updating the session; then «Изменить пароль ›»; then the red «Выйти» row
+(`LogoutSection`, a `ConfirmRow`, its footer «Вы вошли как anna@example.com»; after logging out the
 guard shows `/login`). Logout sends the Outbox first; when that fails (other than `401`) a second
 `ActionSheet` warns «Нет соединения с сервером. Несохранённые изменения будут потеряны» with a red
 «Выйти» (log out, wipe) and «Отменить» (keep everything). A `401` there means the session already
-ended: the guard shows `/login` and the store stays for the same Member. When
-`POST /api/auth/logout` can't reach the server either, the device logs out on its own (wipe,
-`/login`) and tells the server later (pending logout, see the auth guard); any other failure of it
-keeps the device logged in and the footer says so. `app/routes.tsx` passes `HOME_PATH` in as
-`homePath`, since `home` already imports `settings`. A hash names a section to scroll to: a
-`GroupedSection` with that `id` (`/settings#assistants`, «Ассистенты», from «Новая идея»'s
-«Подключить ассистента»), scrolled into view on arriving and on every new link to it. Auto-save and
-its failure footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and
-`autoSaveMessages` (see `design.md`). Other footer lines come from `useFooterLines()`:
-`failure(error, retry?)` for a failed delete or load, `form({...})` for a form's field errors and
-its failure; a copy's line from `useCopy()`. The edit-mode lists («Приглашения», «Дети», «Поля
-профиля») keep their edit mode, the row being deleted and the failure in `useEditableList()`.
+ended: the guard shows `/login` and the store stays for the same Member. When `POST
+/api/auth/logout` can't reach the server either, the device logs out on its own (wipe, `/login`) and
+tells the server later (pending logout, see the auth guard); any other failure of it keeps the
+device logged in and the footer says so. «Взрослые и дети»: «Дети» (below), a group with the row
+«Поля профиля ›» and the footer «Что записываем о каждом ребёнке: вес, рост, размер обуви.» (its own
+screen, below, #227) and «Взрослые» (a row per Member: initial, name, email, «(вы)» on the own one;
+not tappable; then the active Invites and «Новая ссылка», see Invites above). Its nav bar has «+»
+(`NavMenu` with `icon="add"`, named «Добавить», #226): «Добавить ребёнка» (`useAddChild()`,
+`children`) and «Пригласить взрослого» (`useMembersSettings()`, `members`). «Лекарства» is
+`MedicinesPage` (see [Medical cards](#medical-cards)), its list untitled and its «Изменить» in the
+nav bar (`EditButton`, the section's `edit.inNavBar`). Auto-save and its failure footer are the
+`shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see `design.md`).
+Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a failed delete or
+load, `form({...})` for a form's field errors and its failure; a copy's line from `useCopy()`. The
+edit-mode lists («Дети», «Поля профиля», «Лекарства») keep their edit mode, the row being deleted
+and the failure in `useEditableList()`.
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
 switch and this device, an untitled group (`label`, no `header`): its first row already says
@@ -938,8 +972,10 @@ switch and this device, an untitled group (`label`, no `header`): its first row 
 with only `notificationsEnabled`, online only; `memberChanged` updates the session); its hint is
 «Списки, которые меняет другой взрослый, напоминания о сроках задач и новое в приложении.»
 (Announcements, spec #120, go to the same switch), replaced by the
-auto-save failure while there is one. Below it, by this device's state (`readPushState()` from
-`@/shared/push`, read when the screen opens):
+auto-save failure while there is one. The group after it is the New Ideas switch «Новые идеи»
+(`NewIdeasSection`, Ideas below), disabled with «Работает, когда включены уведомления.» while this
+switch is off. Below the switch, by this device's state (`readPushState()` from `@/shared/push`,
+read when the screen opens):
 
 - `unavailable` (no `Notification`, `PushManager` or `serviceWorker`: Safari on iPhone outside
   the installed app has none): the footer «Чтобы получать уведомления на iPhone, добавьте
@@ -972,27 +1008,29 @@ Outside Settings, `@/shared/push` is used twice by `features/auth`:
   ignored; the server deletes a session's subscriptions when it ends. The device keeps its own
   subscription; the next login re-sends it (and the server moves it to that Member).
 
-«Ассистенты» (`AssistantsSection`, `features/assistants`, spec #167, #172) is online only (S4
-exception, like the Goals switch): it loads `GET /api/assistants` (`fetchAssistants`) when Settings
-opens, `LoadingRow` meanwhile, and without the server only the failure footer with «Повторить».
-Loaded: the row «Адрес» with the address (`<issuer>/mcp`, from the server) as its subtitle and a
-«Скопировать» `Button` (`useCopy()`; the footer then says «Адрес скопирован» for 3 s, or «Не
-удалось скопировать адрес»), then one `ListRow` per connected Assistant
-(`ASSISTANT_TEXTS` names it; every client of it is one row), its value the last call: «Сегодня в
-18:20», «Вчера в 09:05», else «12 дек. в 09:05» (`dayAndTime` from `@/shared/dates`, the day by
-`dayText` as a Due date's). A connected Assistant that has not called yet shows no value, by design.
-The footer is «Добавьте в Claude или ChatGPT коннектор с этим адресом…»
-(`assistants.settings.about`). Tapping an Assistant's row opens the `ActionSheet` «Отключить
-Claude?» / «Он сразу потеряет доступ. Подключить снова можно в самом Claude.» with the red
-«Отключить»: `DELETE /api/assistants/connections/{assistant}` (`disconnectAssistant`), the row
-spinning meanwhile, then the row goes; a failure keeps it and says why in the footer. An Assistant
-whose connection may read Medical cards (`medical` `["read"]`, #178) has the subtitle «Медкарты:
-чтение»; one that may also write them (`["read", "write"]`, #179) «Медкарты: чтение и запись». When
-the Member's Assistant actions log has a row (`hasActions` of `GET /api/assistants`), the last row
-is «Действия ассистентов ›», opening `/settings/assistants/actions` (#174).
+«Ассистенты» (`AssistantsPage`, `ASSISTANTS_SETTINGS_PATH`, `features/assistants`, spec #167,
+#172; a screen since #222) is online only (S4 exception): it loads `GET /api/assistants`
+(`fetchAssistants`) when it opens, a group with `LoadingRow` meanwhile, and without the server a
+group with only the failure footer and «Повторить». Loaded: first an untitled group of the connected
+Assistants, one `ListRow` each (`ASSISTANT_TEXTS` names it; every client of it is one row), its
+value the last call: «Сегодня в 18:20», «Вчера в 09:05», else «12 дек. в 09:05» (`dayAndTime` from
+`@/shared/dates`, the day by `dayText` as a Due date's). A connected Assistant that has not called
+yet shows no value, by design. When the Member's Assistant actions log has a row (`hasActions` of
+`GET /api/assistants`), the group's last row is «Действия ассистентов ›», opening
+`/settings/assistants/actions` (#174). With no Assistant and no log the group is not shown. Then
+«Подключить ещё» («Подключить» with none connected): the row «Адрес» with the address
+(`<issuer>/mcp`, from the server) as its subtitle and a «Скопировать» `Button` (`useCopy()`; the
+footer then says «Адрес скопирован» for 3 s, or «Не удалось скопировать адрес»), the footer
+«Добавьте в Claude или ChatGPT коннектор с этим адресом…» (`assistants.settings.about`). Tapping an
+Assistant's row opens the `ActionSheet` «Отключить Claude?» / «Он сразу потеряет доступ. Подключить
+снова можно в самом Claude.» with the red «Отключить»: `DELETE
+/api/assistants/connections/{assistant}` (`disconnectAssistant`), the row spinning meanwhile, then
+the row goes; a failure keeps it and says why in the first group's footer. An Assistant whose
+connection may read Medical cards (`medical` `["read"]`, #178) has the subtitle «Медкарты: чтение»;
+one that may also write them (`["read", "write"]`, #179) «Медкарты: чтение и запись».
 
-«Действия ассистентов» (`AssistantActionsPage`, `ACTIONS_PATH`, #174), back to Settings, online
-only like the section: `GET /api/assistants/actions?page=N` (`fetchActions`), 50 rows a page,
+«Действия ассистентов» (`AssistantActionsPage`, `ACTIONS_PATH`, #174), back to «Ассистенты»,
+online only like it: `GET /api/assistants/actions?page=N` (`fetchActions`), 50 rows a page,
 newest first. Each row is one wrapped `ListRow` title «Сегодня, 18:20 · Claude · Добавил 12 товаров
 в «Mercadona», 2 пропустил» (the day as in the section: «Сегодня», «Вчера», «12 дек.»; the
 Assistant by `ASSISTANT_TEXTS`; the sentence is the server's, shown as it is), opening the path of
@@ -1003,15 +1041,15 @@ are `dayAndTime` (`@/shared/dates`) in their own message (`assistants.settings.l
 `assistants.actions.at`).
 
 The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from `features/members`)
-is a `Page` «Изменить пароль», back to «Настройки»: «Текущий пароль» and «Новый пароль» as
+is a `Page` «Изменить пароль», back to «Профиль»: «Текущий пароль» and «Новый пароль» as
 `InputRow`s in a `Form`, «Готово» in the nav bar's trailing slot, enabled once both are filled.
-Enter does the same as «Готово»; Esc (the `Form`'s `onCancel`) and the back button go to Settings
-without saving. On success it navigates to Settings with `state.passwordChanged`, replacing its own
-history entry (browser-back doesn't reopen it), and «Ваш профиль» shows «Пароль изменён» in its
-footer (`usePasswordJustChanged()`, which then clears the flag from the history entry so
-browser-back doesn't show it again); on failure the message goes in the footer under the fields (a
-wrong current password empties that field). `app/routes.tsx` passes `SETTINGS_PATH` in as
-`settingsPath`, since `settings` already imports `members`.
+Enter does the same as «Готово»; Esc (the `Form`'s `onCancel`) and the back button go to «Профиль»
+without saving. On success it navigates to «Профиль» with `state.passwordChanged`, replacing its own
+history entry (browser-back doesn't reopen it), and the «Изменить пароль» group there shows «Пароль
+изменён» in its footer (`usePasswordJustChanged()`, which then clears the flag from the history
+entry so browser-back doesn't show it again); on failure the message goes in the footer under the
+fields (a wrong current password empties that field). `app/routes.tsx` passes
+`SETTINGS_PROFILE_PATH` in as `profilePath`, since `settings` already imports `members`.
 
 «Дети» (`ChildrenSettings`) is an edit-mode list of `EditableRow`s: the Child's `ChildAvatarOf`
 (`row` size), name, age on the right («7 лет», «5 месяцев» under a year, «меньше месяца» under one,
@@ -1020,37 +1058,41 @@ computed from the device's date) and a chevron to `/settings/children/:id`
 (`childSettingsPath(id)`). Edit mode deletes only (Children have no order); a swipe and right-click
 delete too; each asks first, «Удалить „Маша“?» with the message «Списки, профиль и медкарта ребёнка
 тоже будут удалены.» (`children.deleteTakesAll`; the server deletes the Child lists and the Medical
-card with the Child, #90, #129). «Добавить ребёнка» (the section's `after` row) opens
-`NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows as the Child screen (`ChildRows`),
-name and colour required, saved only with «Готово» (at once, also offline); the Child appears in the
-list in order. With no Children the footer says «Детей пока нет». A rejected new Child leaves the
-list (and «Не удалось сохранить» shows app-wide, as for every rejected change).
+card with the Child, #90, #129). «Добавить ребёнка» in the screen's «+» menu (`useAddChild()`, #226)
+opens `NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows as the Child screen
+(`ChildRows`), name and colour required, saved only with «Готово» (at once, also offline); the Child
+appears in the list in order. With no Children the footer says «Детей пока нет». A rejected new
+Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every rejected change).
 
-«Поля профиля» (`ChildFieldsSettings`) is an edit-mode list of `EditableRow`s inside a
-`SortableList`: each row's name is a text field (`input`, `useAutoSaveText`, named «Название поля
-«Вес»»; empty is refused without a request) that renames the field in place on blur or Enter,
-with the value type («Текст» / «Дата») on the right; it can't be changed (ADR-0007). Each row
-reports its save failure up to the section's footer (`useRowFailures`). Edit mode shows ⊖ and a
-drag handle: dragging (mouse, touch or keyboard) calls `move(field, to)`, which writes only that
-field's position. A swipe and right-click delete too; every delete asks («Удалить поле „Вес“?»).
-«Добавить поле» opens `NewChildFieldSheet`: a `Sheet` «Новое поле» with «Название» (`InputRow`)
-and «Тип» (`SegmentedControl` «Текст» / «Дата», «Текст» chosen), saved only with «Готово» (at
-once, also offline); the field goes to the end. Every change shows at once and goes out through
-the Outbox. With no fields the footer says «Полей пока нет»; a rejected change shows «Не удалось
-сохранить» app-wide (a rejected new field leaves the list).
+«Поля профиля» (`ChildFieldsPage`, `/settings/family/fields`, `CHILD_FIELDS_SETTINGS_PATH`, back to
+«Взрослые и дети», #227) is an untitled edit-mode list, its «Изменить» in the nav bar (`EditButton`,
+the section's `edit.inNavBar`), of `EditableRow`s inside a `SortableList`: each row's name is a text
+field (`input`, `useAutoSaveText`, named «Название поля «Вес»»; empty is refused without a request)
+that renames the field in place on blur or Enter, with the value type («Текст» / «Дата») on the
+right; it can't be changed (ADR-0007). Each row reports its save failure up to the section's footer
+(`useRowFailures`). Edit mode shows ⊖ and a drag handle: dragging (mouse, touch or keyboard) calls
+`move(field, to)`, which writes only that field's position. A swipe and right-click delete too;
+every delete asks («Удалить поле „Вес“?»). «Добавить поле» opens `NewChildFieldSheet`: a `Sheet`
+«Новое поле» with «Название» (`InputRow`) and «Тип» (`SegmentedControl` «Текст» / «Дата», «Текст»
+chosen), saved only with «Готово» (at once, also offline); the field goes to the end. Every change
+shows at once and goes out through the Outbox. With no fields the footer says «Полей пока нет»; a
+rejected change shows «Не удалось сохранить» app-wide (a rejected new field leaves the list).
 
 The Child screen `/settings/children/:id` (`ChildSettingsPage`, `CHILD_SETTINGS_PATH`;
-`app/routes.tsx` passes `settingsPath` as for the password screen) is a `Page` titled with the
-Child's name, back to «Настройки». It loads through `useChild(id)` like the list (so a deep link
-works) and shows `ChildRows`: Имя (`InputRow`, `useAutoSaveText`; empty is refused without a
-request), Цвет (`ColorChoice`, `useAutoSaveChoice`), Аватар (`PictureChoice`, `useAutoSaveChoice`:
-«Без аватара» — `NO_AVATAR`, saved as `null` — then the Avatar set, each drawn in the chosen
-colour), День рождения (`DateRow`, `useAutoSaveText` with `''` for none). Each change saves only
-that field through `useChildren().save` (local store + Outbox), so it shows at once offline too;
-after a rejection («Не удалось сохранить» app-wide) the rows show the server's value again. Then a
-red «Удалить ребёнка» `ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message
-«Списки, профиль и медкарта ребёнка тоже будут удалены.», then back to Settings (replacing the
-history entry). An unknown id shows «Такого ребёнка нет: возможно, его удалили.».
+`app/routes.tsx` passes `SETTINGS_FAMILY_PATH` as `familyPath`) is a `Page` titled with the Child's
+name. Back goes where it was opened from (#227): «Изменить» on the Child page links with the history
+state `openedFrom(…)` (`shared/ui`, as a Document from a paperclip), and back then reads the Child's
+name and returns to the Child page; from «Взрослые и дети», or by its address, back is «Взрослые и
+дети». It loads through `useChild(id)` like the list (so a deep link works) and shows `ChildRows`:
+Имя (`InputRow`, `useAutoSaveText`; empty is refused without a request), Цвет (`ColorChoice`,
+`useAutoSaveChoice`), Аватар (`PictureChoice`, `useAutoSaveChoice`: «Без аватара» — `NO_AVATAR`,
+saved as `null` — then the Avatar set, each drawn in the chosen colour), День рождения (`DateRow`,
+`useAutoSaveText` with `''` for none). Each change saves only that field through
+`useChildren().save` (local store + Outbox), so it shows at once offline too; after a rejection («Не
+удалось сохранить» app-wide) the rows show the server's value again. Then a red «Удалить ребёнка»
+`ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message «Списки, профиль и медкарта
+ребёнка тоже будут удалены.», then back to «Взрослые и дети» (replacing the history entry). An
+unknown id shows «Такого ребёнка нет: возможно, его удалили.».
 
 ## Home «Дети» and the Child page
 
@@ -1086,18 +1128,18 @@ browser's date picker, with its clear button) for `DATE`, each auto-saved with `
 (text on blur or Enter, a date on blur, Enter or clear). Clearing a value saves an empty entry;
 leaving a row as it was saves nothing. A text over 1000 characters is refused with «Слишком длинно»
 in the footer about its row (`useRowFailures`). The rows appear once both the fields and the values
-are read; with no Child fields the footer says «Полей профиля нет. Добавьте их в Настройках.».
-Values and Child fields changed on the other Member's device show live. Under the section, «Списки»
-has the Child lists (#90): the `lists` component the routes pass in (`ListsSection` from
-`features/lists`, given the Child's id; passed in because `lists` already imports `children` for a
-Child list's back link), described with `useLists()` above. It loads through `useChild(id)`, so a
-deep link works, it follows live updates (a rename, a new birthday), and it opens offline after a
-restart. An unknown id, or a Child deleted while the page is open, shows «Такого ребёнка нет:
-возможно, его удалили.» under the title «Дети», with the back link to Home. Tests:
-`children/childCards.test.tsx`, `children/childPage.test.tsx`, `children/childLists.test.tsx` (Child
-lists on the page and off Home, «Новый список» there, a Child list's screen and settings, the delete
-warning, the store upgrade to version 6), `child-fields/childFieldValues.test.tsx` (the profile's
-values, and the store upgrade to version 7).
+are read; with no Child fields the footer says «Полей профиля нет. Добавьте их в Настройках, в
+разделе «Взрослые и дети».». Values and Child fields changed on the other Member's device show live.
+Under the section, «Списки» has the Child lists (#90): the `lists` component the routes pass in
+(`ListsSection` from `features/lists`, given the Child's id; passed in because `lists` already
+imports `children` for a Child list's back link), described with `useLists()` above. It loads
+through `useChild(id)`, so a deep link works, it follows live updates (a rename, a new birthday),
+and it opens offline after a restart. An unknown id, or a Child deleted while the page is open,
+shows «Такого ребёнка нет: возможно, его удалили.» under the title «Дети», with the back link to
+Home. Tests: `children/childCards.test.tsx`, `children/childPage.test.tsx`,
+`children/childLists.test.tsx` (Child lists on the page and off Home, «Новый список» there, a Child
+list's screen and settings, the delete warning, the store upgrade to version 6),
+`child-fields/childFieldValues.test.tsx` (the profile's values, and the store upgrade to version 7).
 
 ## Medical cards
 
@@ -1188,13 +1230,14 @@ the cards the Member may see (their own and the Children's); the client still fi
   shows `lastAmountOf(medicine)` (no hint under it) until the Member types their
   own; empty the first time. «Температура» is the optional wheel. Both «Лекарство» and
   «Количество» are required («Заполните это поле»).
-- **Medicines in Settings** (`MedicinesSettings`, «Лекарства», built like «Поля профиля» without
-  reordering): an edit-mode list of `EditableRow`s by name (`Intl.Collator('ru')`), each renamed in
-  place (auto-saved, «Название лекарства «…»»); every delete asks («Удалить лекарство „…“?»).
-  «Добавить лекарство» opens `NewMedicineSheet` («Новое лекарство», «Название» with the
-  placeholder «Ибупрофен 20 мг/мл»). A name the list already has, ignoring case, is refused
-  before anything is written: «Такое лекарство уже есть» under the field (the sheet, or the
-  renamed row's footer line). With none, the footer says «Лекарств пока нет».
+- **Medicines in Settings** (`MedicinesPage`, `/settings/medicines`, «Лекарства», built like «Поля
+  профиля» without reordering, its «Изменить» in the nav bar): an edit-mode list of `EditableRow`s
+  by name (`Intl.Collator('ru')`), each renamed in place (auto-saved, «Название лекарства «…»»);
+  every delete asks («Удалить лекарство „…“?»). «Добавить лекарство» opens `NewMedicineSheet`
+  («Новое лекарство», «Название» with the placeholder «Ибупрофен 20 мг/мл»). A name the list already
+  has, ignoring case, is refused before anything is written: «Такое лекарство уже есть» under the
+  field (the sheet, or the renamed row's footer line). With none, the footer says «Лекарств пока
+  нет».
 - **Rules** (`illnessRules.ts`, pure): `eventMoment` (date at time, 00:00 without one; `localMoment`
   from `@/shared/dates`, which `isOverdue` uses too); `illnessToJoin` (the not-Ended ILLNESS with
   the latest event, if that is at or after now − 48 h); `illnessesInOrder` (latest event, newest
@@ -1281,9 +1324,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   `Icon` `paperclip`) at its right end when it carries a Document (`ListRow`'s `accessory`, a link
   of its own beside the row's button, named «Открыть «…»»), opening it at
   `…/illnesses/:illnessId/documents/:documentId` (`DocumentPage`) with the Illness screen in the
-  history state (`documentOpenedFrom`), so back (and «Удалить документ») returns to the Illness;
-  opened from the Illness's Documents (no state, or a deep link) it goes back to them. The Illness
-  screen's «Документы (n)» (after «с …») opens `DocumentsPage` under the Illness
+  history state (`openedFrom`, `shared/ui`), so back (and «Удалить документ») returns to the
+  Illness; opened from the Illness's Documents (no state, or a deep link) it goes back to them. The
+  Illness screen's «Документы (n)» (after «с …») opens `DocumentsPage` under the Illness
   (`…/illnesses/:illnessId/documents`, back to the Illness): only its events' Documents, with no «+
   Документ» (they are added from the events). Its delete confirmation adds the Documents: «Вместе с
   ней удалятся 6 событий и 2 документа.» (`medical.deleteIllnessEventsAndDocuments` with
@@ -1325,24 +1368,25 @@ the cards the Member may see (their own and the Children's); the client still fi
   `PUT /api/goals/switch` (`goalsApi.turnGoals`; online only, S4 exception, like the
   Notifications switch), resolves with whether it is on, then `requestSync()`, so the row the
   server wrote arrives; the Member's other devices get it on their next pull (the live update).
-- **Settings** `GoalsSection`: a `GroupedSection` «Цели и сферы» between «Ассистенты» and
-  «Идеи», with the `SwitchRow` «Цели и сферы» (`useAutoSaveChoice` with `offlineMessage`)
-  and the footer «Колесо сфер, цели, привычки и итоги месяца. Видны только вам.»
-  (`goals.settingsAbout`). Unreachable server: the switch goes back and the footer says «Нужен
-  интернет, чтобы включить» (`goals.needsInternet`), or «…чтобы выключить»
-  (`goals.needsInternetToTurnOff`) when turning it off, with «Повторить». Turning it off asks
-  nothing.
+- **Not in Settings** (since spec #222, ticket #223): the switch is turned on with the hub's offer
+  and off with its «⋯» «Выключить цели» (below).
 - **Home**: the «Цели» tile in «Разделы» opens `/goals`, whatever the switch (ticket #215; the
   row «Цели и сферы» with its «Оцените ноябрь» or nearest-checkpoint subtitle, #159 and #163, went
   with the module rows).
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
-  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`) and «Все итоги»
-  (`GOALS_REVIEWS_PATH`, #162); its body is the wheel card `WheelSection`, then «Привычки сегодня»
-  (`HabitsToday`, #160), then «Цели <год>» (`GoalsOfYear`). While the switch is off (also when it
-  goes off on another device while the hub is open) it offers to turn Goals on instead, with no
+  `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`), «Все итоги»
+  (`GOALS_REVIEWS_PATH`, #162) and the action «Выключить цели» (#224): the `ActionSheet`
+  «Выключить цели и сферы?» / «Цели, привычки и итоги скроются, но не удалятся. Включить снова
+  можно здесь же.» with the red «Выключить», which turns the switch off (`useAutoSaveAction` over
+  `turn(false)`, online only); the hub stays on `/goals` and the pulled row makes it show the offer
+  below. Without the server Goals stay on and the hub's `Toast` says «Нужен интернет, чтобы
+  выключить цели» (`goals.turnOff.needsInternet`) until closed or tried again. Its body is the
+  wheel card `WheelSection`, then «Привычки сегодня» (`HabitsToday`, #160), then «Цели <год>»
+  (`GoalsOfYear`). While the switch is off (also when it goes off on another device while the hub
+  is open) it offers to turn Goals on instead, with no
   «⋯» (`TurnOnOffer`): an `EmptyState` with the `target` icon, «Оценивайте сферы жизни раз в месяц,
   ставьте цели на год и отмечайте привычки. Это видно только вам.» (`goals.offer.text`) and the
-  `primary` «Включить», which turns the switch on as Settings does (`useAutoSaveAction` over
+  `primary` «Включить», which turns the switch on (`useAutoSaveAction` over
   `turn(true)`; offline, «Нужен интернет, чтобы включить» as the `EmptyState`'s `error`); the
   pulled row then shows the hub. The other Goals screens still go to Home while the switch is off.
 - **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
@@ -1629,7 +1673,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   приложении?» with «Предложить идею», no segments. The footer about who sees them shows in both
   too, under the `EmptyState` (a `GroupedSection` with no rows, its footer alone).
 - **«Новая идея»** `NewIdeaSheet`, opened through `useNewIdeaSheet(onSent?)` → `{open, sheet}`
-  (the list's «+» and «Предложить идею», Settings' row): `open` makes the id (`newIdeaId()`) once
+  (the list's «+» and «Предложить идею»): `open` makes the id (`newIdeaId()`) once
   per opening, `sheet` is the open sheet to render; it adds the Idea as the signed-in Member, then
   calls `onSent`. A `Sheet` with `doneLabel` «Отправить», `doneDisabled` until
   «Коротко» (`InputRow`) has more than spaces; «Подробнее» (`TextAreaRow`) with the footer «Пишите
@@ -1638,8 +1682,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   Assistant connection, «Или голосом в Claude: «Добавь идею в семейное приложение: …» — она
   появится здесь же.» (the first connection's Assistant: `assistants.useConnectedAssistant()`, on
   `GET /api/assistants`, online only); to one without, a footer `SectionLink` «Подключить
-  ассистента» to `SETTINGS_ASSISTANTS_PATH` (`/settings#assistants`, Settings scrolled to
-  «Ассистенты»); offline (unknown), neither. Going anywhere, Settings itself too, closes
+  ассистента» to `ASSISTANTS_SETTINGS_PATH` (`/settings/assistants`, Settings «Ассистенты»);
+  offline (unknown), neither. Going anywhere, Settings itself too, closes
   the sheet (`useNewIdeaSheet` keeps the location it was opened at).
 - **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title, `Page`'s
   `subtitle` «Анна · вчера», «Анна через Claude · вчера» when an Assistant suggested it
@@ -1667,15 +1711,15 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Отправить», sending with `comment` and clearing, and for a Member other than the author the chip
   «Вопрос к автору», off again after sending; the footer «Пишут оба взрослых и Claude от имени
   подключившего. Вопрос к автору приходит ему уведомлением.».
-- **Settings** `IdeasSection` (#195): a `GroupedSection` with the header «Идеи» after «Цели и
-  сферы». The `ListRow` «Предложить идею» (`accent`) opens `NewIdeaSheet` over Settings; once sent,
-  Settings stays and the footer starts with «Идея отправлена — она в разделе «Идеи»» (`announce`)
-  until the screen is left. The `SwitchRow` «Разработчик» is the Developer switch, read and saved as
-  the Notifications switch is: the session's `member.developer`, `useAutoSaveChoice` with `PATCH
-  /api/members/me` `{developer}`, online only, `memberChanged` updating the session; its footer
-  «Разработчику приходят уведомления о новых идеях. Больше в приложении ничего не меняется.»,
-  replaced while a save fails; offline «Нужен интернет, чтобы включить» (turning it off:
-  «…выключить»).
+- **Settings** `NewIdeasSection` (#195 as «Разработчик»; on «Уведомления» since #223, renamed by
+  #225; «Предложить идею» left Settings for the «Идеи» tile): an untitled `GroupedSection` after
+  the Notifications switch holding the `SwitchRow` «Новые идеи», the New Ideas switch, read and
+  saved as the Notifications switch is: the session's `member.developer`, `useAutoSaveChoice` with
+  `PATCH /api/members/me` `{developer}`, online only, `memberChanged` updating the session. Its
+  footer «Приходит уведомление о каждой новой идее другого взрослого.», replaced while a save
+  fails; offline «Нужен интернет, чтобы включить» (turning it off: «…выключить»). While the
+  Member's `notificationsEnabled` is off it is `disabled`, keeping its position, with the footer
+  «Работает, когда включены уведомления.», and comes back at once when they turn on.
 - Tested by `ideas/ideas.test.tsx` (the Home row, the list and its order, the segments, their
   counts, badges and empty states, the sheet online and offline, editing and deleting by the author,
   read-only for the other Member and once not new, the status steps: asking, cancelling, pushing,
@@ -1684,8 +1728,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   online, offline and not while blank, the chip only for another Member, awaiting an answer and the
   author's reply clearing it, the other Member's comment arriving, the decline sheet sending one
   comment and no status, cancelling it, the list's counts in every plural form and «Ждёт ответа»,
-  the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the Settings section: its
-  place, the sheet staying in Settings with the footer, the switch on, off and offline), and
+  the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the New Ideas switch on
+  Settings «Уведомления», not on Settings itself: on, off, offline, unavailable while
+  Notifications are off), and
   `ideas/ideasAssistant.test.tsx` (#197: «через Claude» on the Idea and its comments, «Issue #123»
   and «Issue», none without a link; #193: «Скопировать ссылку» copying the app link, and its
   failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list
@@ -1838,7 +1883,9 @@ helper a second test file needs moves here.
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
 | `moduleTiles()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
-| `backLink()`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its «⋯» («Ещё») opened, or opened and `entry` picked |
+| `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
+| `isAfter(later, earlier)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document |
+| `profileSaves(member?)` (`@/test/profile`) | Settings saving the Member's profile: `PATCH /api/members/me` answering with `member` (`anna` by default) and each save's body, kept across saves; returns the bodies received |
 | `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |
 | `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |
 | `illnessRow`, `temperatureRow`, `doseRow`, `medicineRow`, `selectedText` (`@/test/medical`) | Medical card rows to seed (Illnesses, Temperatures, Medicine doses, Medicines), each with a fresh id; the chosen option of a wheel |
@@ -1887,7 +1934,7 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   after changing the fake server; a drop the browser gives up on is `sse.readyState =
 FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx`.
 - Every `renderApp` test must mock `GET /api/auth/session` (`sessionHandler({...}).handler`; its
-  `calls` counts requests). Every test that renders `/settings` must also mock `/api/members`
+  `calls` counts requests). Every test that renders `/settings/family` must also mock `/api/members`
   and `/api/invites`; `/api/assistants` is answered for every test (no connections).
 - Lists, Items, Categories and Item history tests (`lists/lists.test.tsx`, `lists/items.test.tsx`,
   `lists/categories.test.tsx`, `lists/categoriesScreen.test.tsx`, `lists/itemHistory.test.tsx`,

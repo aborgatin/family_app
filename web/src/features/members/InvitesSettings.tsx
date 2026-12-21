@@ -4,11 +4,9 @@ import { asApiError, errorMessage, type ErrorMessage } from '@/shared/api';
 import { useLoad } from '@/shared/load';
 import {
   Button,
+  COPIED_MS,
   EditableRow,
-  GroupedSection,
   ListRow,
-  LoadingRow,
-  useEditableList,
   useFooterLines,
   type SectionMessage,
 } from '@/shared/ui';
@@ -24,10 +22,7 @@ import {
 
 const EXPIRY_FORMAT = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' });
 
-/** How long the footer says «Ссылка скопирована». */
-export const COPIED_MS = 3000;
-
-/** The active Invites, loaded once for both «Взрослые» (adds to them) and «Приглашения». */
+/** The active Invites, loaded once for «Взрослые»: its rows, and «Пригласить взрослого» adds to them. */
 export function useInvites() {
   const { load, retry, update } = useLoad(fetchInvites);
   const added = useCallback(
@@ -69,9 +64,10 @@ function copyWhenCreated(invite: Promise<NewInvite>): Promise<boolean> {
 }
 
 /**
- * «Пригласить взрослого…» at the end of «Взрослые»: one tap creates an Invite and copies its link.
- * If copying fails the new link shows as a row with «Скопировать» (a fresh tap). Returns the rows
- * and the section's footer lines.
+ * «Пригласить взрослого» in the «+» menu of «Взрослые и дети»: one tap creates an Invite and copies
+ * its link (`invite`, called in the tap itself). If copying fails the new link shows as a row
+ * «Новая ссылка» with «Скопировать» (a fresh tap), after the Invites of «Взрослые». Returns
+ * `invite`, that row and the section's footer lines.
  */
 export function useInviteMember(onCreated: (invite: Invite) => void) {
   const { t } = useTranslation();
@@ -92,6 +88,7 @@ export function useInviteMember(onCreated: (invite: Invite) => void) {
   }, [copy]);
 
   async function invite() {
+    if (creating) return;
     setCreating(true);
     setError(undefined);
     setCopy('idle');
@@ -122,34 +119,21 @@ export function useInviteMember(onCreated: (invite: Invite) => void) {
     }
   }
 
-  const rows = (
-    <>
-      <ListRow
-        accent
-        title={t('members.invites.create')}
-        busy={creating}
-        disabled={creating}
-        onClick={() => {
-          void invite();
-        }}
-      />
-      {uncopied !== undefined && (
-        <ListRow
-          title={t('members.invites.newLink')}
-          subtitle={uncopied.url}
-          wrapSubtitle="anywhere"
-          value={
-            <Button
-              onClick={() => {
-                void copyAgain(uncopied.url);
-              }}
-            >
-              {t('members.invites.copy')}
-            </Button>
-          }
-        />
-      )}
-    </>
+  const newLinkRow = uncopied !== undefined && (
+    <ListRow
+      title={t('members.invites.newLink')}
+      subtitle={uncopied.url}
+      wrapSubtitle="anywhere"
+      value={
+        <Button
+          onClick={() => {
+            void copyAgain(uncopied.url);
+          }}
+        >
+          {t('members.invites.copy')}
+        </Button>
+      }
+    />
   );
 
   const messages: SectionMessage[] = [];
@@ -163,62 +147,64 @@ export function useInviteMember(onCreated: (invite: Invite) => void) {
     setUncopied((previous) => (previous?.id === id ? undefined : previous));
   }, []);
 
-  return { rows, messages, revoked };
+  return {
+    invite: () => {
+      void invite();
+    },
+    newLinkRow,
+    messages,
+    revoked,
+  };
 }
 
 /**
- * «Приглашения»: the active Invites as rows «Ссылка · до 14 ноября», revoked through edit mode,
- * a swipe or right-click, each time after the action sheet; «Активных приглашений нет» when there
- * are none.
+ * The active Invites as rows of «Взрослые», «Ссылка · до 14 ноября». A tap, a swipe or a
+ * right-click asks «Отозвать приглашение?» with the action sheet, and «Отозвать» revokes. No edit
+ * mode. Returns the rows and the footer lines (the Invites not loading, a revoke failing).
  */
-export function InvitesSection({
-  invites,
-  onRevoked,
-}: {
-  invites: Invites;
-  onRevoked: (id: string) => void;
-}) {
+export function useInviteRows(invites: Invites, onRevoked: (id: string) => void) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { load, retry, removed } = invites;
-  const list = useEditableList();
+  const [revoking, setRevoking] = useState<string>();
+  const [error, setError] = useState<ErrorMessage>();
 
   async function revoke(id: string) {
-    await revokeInvite(id);
-    removed(id);
-    onRevoked(id);
+    setRevoking(id);
+    setError(undefined);
+    try {
+      await revokeInvite(id);
+      removed(id);
+      onRevoked(id);
+    } catch (failure: unknown) {
+      setError(errorMessage(asApiError(failure)));
+    } finally {
+      setRevoking(undefined);
+    }
   }
 
-  const active = load.status === 'ready' ? load.value : [];
-  return (
-    <GroupedSection
-      header={t('members.invites.title')}
-      {...(active.length > 0 && { edit: list.edit })}
-      messages={[
-        load.status === 'failed' && lines.failure(errorMessage(load.error), retry),
-        lines.failure(list.error),
-      ]}
-    >
-      {load.status === 'loading' && <LoadingRow />}
-      {load.status === 'ready' && active.length === 0 && (
-        <ListRow title={t('members.invites.none')} />
-      )}
-      {active.map((invite) => (
-        <EditableRow
-          key={invite.id}
-          title={t('members.invites.row', {
-            date: EXPIRY_FORMAT.format(new Date(invite.expiresAt)),
-          })}
-          busy={list.deleting === invite.id}
-          confirm={{
-            title: t('members.invites.confirmRevoke'),
-            message: t('members.invites.confirmRevokeMessage'),
-          }}
-          onDelete={() => {
-            void list.remove(invite.id, active.length === 1, () => revoke(invite.id));
-          }}
-        />
-      ))}
-    </GroupedSection>
-  );
+  const rows = (load.status === 'ready' ? load.value : []).map((invite) => (
+    <EditableRow
+      key={invite.id}
+      title={t('members.invites.row', {
+        date: EXPIRY_FORMAT.format(new Date(invite.expiresAt)),
+      })}
+      busy={revoking === invite.id}
+      confirm={{
+        title: t('members.invites.confirmRevoke'),
+        message: t('members.invites.confirmRevokeMessage'),
+        action: t('members.invites.revoke'),
+      }}
+      askOnTap
+      onDelete={() => {
+        void revoke(invite.id);
+      }}
+    />
+  ));
+  const messages = [
+    load.status === 'failed' && lines.failure(errorMessage(load.error), retry),
+    lines.failure(error),
+  ].filter((message): message is SectionMessage => message !== false);
+
+  return { rows, messages, loading: load.status === 'loading' };
 }
