@@ -45,12 +45,8 @@ describe('Members list', () => {
 
     const section = await membersSection();
     await within(section).findByText('boris@example.com');
-    // The only button is «Пригласить взрослого…» after the Members.
-    expect(
-      within(section)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Пригласить взрослого…']);
+    // No buttons: inviting is in the nav bar's «+» (#226).
+    expect(within(section).queryAllByRole('button')).toEqual([]);
     expect(within(section).queryByRole('link')).not.toBeInTheDocument();
   });
 

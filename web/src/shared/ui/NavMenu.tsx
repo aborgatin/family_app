@@ -19,8 +19,10 @@ export type NavMenuItem =
     };
 
 interface NavMenuProps {
-  /** Already translated: the button's accessible name («Ещё»). */
+  /** Already translated: the button's accessible name («Ещё», «Добавить»). */
   label: string;
+  /** The button's icon: «⋯» (`more`, the default), or «+» (`add`) for a menu of things to add. */
+  icon?: 'more' | 'add';
   /** The entries, in order. With none the button is there but disabled. */
   items: readonly NavMenuItem[];
 }
@@ -28,10 +30,11 @@ interface NavMenuProps {
 /**
  * «⋯» in a `Page`'s nav bar (its `actions`): an icon button opening a menu of the screen's less
  * used places, or an action such as «Скопировать ссылку» (Radix DropdownMenu, aligned to the
- * button's right edge). Tap, click, Enter or Space opens it; arrows move, Enter picks, Esc closes
+ * button's right edge). With `icon="add"` it is «+», a menu of what can be added on the screen
+ * (Settings «Взрослые и дети»). Tap, click, Enter or Space opens it; arrows move, Enter picks, Esc closes
  * and the focus goes back to the button.
  */
-export function NavMenu({ label, items }: NavMenuProps) {
+export function NavMenu({ label, icon = 'more', items }: NavMenuProps) {
   const navigate = useScopedNavigate();
   return (
     <DropdownMenu.Root modal={false}>
@@ -40,7 +43,7 @@ export function NavMenu({ label, items }: NavMenuProps) {
         disabled={items.length === 0}
         className={controlClasses('plain')}
       >
-        <Icon name="more" />
+        <Icon name={icon} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content

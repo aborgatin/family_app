@@ -28,7 +28,7 @@ type RowAction =
     }
   /**
    * Does something; `destructive` makes it a red row (e.g. «Выйти», «Удалить …»), `accent` an
-   * accent-coloured one that adds something (e.g. «Пригласить взрослого…»).
+   * accent-coloured one that adds something (e.g. «Добавить лекарство»).
    */
   | {
       onClick: () => void;

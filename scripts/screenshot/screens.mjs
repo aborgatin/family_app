@@ -20,7 +20,15 @@ import {
   today,
 } from "./helpers.mjs";
 
-const INVITE = 'role=button[name="Пригласить взрослого…"]';
+/** The «+» of «Взрослые и дети», named «Добавить» (#226). */
+const ADD_MENU = 'role=banner >> role=button[name="Добавить"]';
+/** Steps on /settings/family that pick this item of the «+» menu. */
+const addMenu = (item) => [
+  { click: ADD_MENU },
+  { click: `role=menuitem[name="${item}"]` },
+];
+/** The first active Invite's row in «Взрослые», «Ссылка · до …». */
+const INVITE_ROW = `${section("Взрослые")} >> role=button[name=/^Ссылка · до/] >> nth=0`;
 /** An Assistant action the log and Settings «Ассистенты» screenshots share (#174). */
 const ACTION_ADDED = {
   assistant: "CLAUDE",
@@ -367,10 +375,8 @@ const STARTER_AREAS = [
   "Отдых и хобби",
   "Дом",
 ];
-const showInvites = async (page) => {
-  await page.locator(INVITE).scrollIntoViewIfNeeded();
-  await page.evaluate(() => window.scrollBy(0, 200));
-};
+/** Scrolls to the end of «Взрослые»: its Invites, «Новая ссылка» and the footer. */
+const showInvites = toSection("Взрослые", 200);
 
 /** The «+» of «Идеи», named «Предложить идею». */
 const SUGGEST = 'role=banner >> role=button[name="Предложить идею"]';
@@ -2597,13 +2603,45 @@ export default {
         { wait: 400 },
       ],
     },
-    // «Взрослые и дети» (#222): «Дети», «Поля профиля», «Взрослые» and «Приглашения».
-    { name: "settings-family", path: "/settings/family", steps: [{ waitFor: INVITE }] },
+    // «Взрослые и дети» (#222, #226): «Дети», «Поля профиля», «Взрослые» with the seed's active
+    // Invite as a row «Ссылка · до …»; «+» «Добавить» in the nav bar.
+    { name: "settings-family", path: "/settings/family", steps: [{ waitFor: INVITE_ROW }] },
     {
-      name: "settings-invites-edit",
+      // The «+» menu open: «Добавить ребёнка», «Пригласить взрослого».
+      name: "settings-family-menu",
       path: "/settings/family",
       fullPage: false,
-      steps: [editIn("Приглашения"), toSection("Приглашения", 120)],
+      steps: [
+        { waitFor: INVITE_ROW },
+        { click: ADD_MENU },
+        { waitFor: 'role=menuitem[name="Пригласить взрослого"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      // A fresh installation: one Member, no Children, no Invites: «Детей пока нет».
+      name: "settings-family-fresh",
+      path: "/setup",
+      auth: "fresh",
+      isolate: true,
+      steps: [
+        ...registerFirstMember,
+        { click: 'role=link[name="Настройки"]' },
+        { click: 'role=link[name="Взрослые и дети"]' },
+        { waitFor: "text=Детей пока нет" },
+        { waitFor: `${section("Взрослые")} >> text=Анна` },
+      ],
+    },
+    {
+      // A tap on an Invite's row asks before revoking it.
+      name: "settings-invite-revoke",
+      path: "/settings/family",
+      fullPage: false,
+      steps: [
+        { click: INVITE_ROW },
+        { waitFor: 'role=dialog >> text=Отозвать приглашение?' },
+        { wait: 400 },
+      ],
     },
     {
       name: "settings-children-edit",
@@ -2681,7 +2719,8 @@ export default {
       name: "settings-row-actions",
       path: "/settings/family",
       fullPage: false,
-      steps: [rowActions("Приглашения")],
+      // An active Invite's row: «Отозвать».
+      steps: [rowActions("Взрослые", "Ссылка · до")],
     },
     {
       name: "settings-save-failed",
@@ -2704,7 +2743,7 @@ export default {
       fullPage: false,
       isolate: true,
       steps: [
-        { click: INVITE },
+        ...addMenu("Пригласить взрослого"),
         { waitFor: "text=Ссылка скопирована" },
         showInvites,
       ],
@@ -2716,7 +2755,7 @@ export default {
       isolate: true,
       initScript: failClipboard,
       steps: [
-        { click: INVITE },
+        ...addMenu("Пригласить взрослого"),
         { waitFor: 'role=button[name="Скопировать"]' },
         { click: 'role=button[name="Скопировать"]' },
         { waitFor: "role=alert" },
@@ -2724,19 +2763,16 @@ export default {
       ],
     },
     {
-      name: "settings-no-invites",
+      // The link couldn't be copied: a row «Новая ссылка» with «Скопировать» after the Invites.
+      name: "settings-new-link",
       path: "/settings/family",
       fullPage: false,
       isolate: true,
+      initScript: failClipboard,
       steps: [
-        // The seed leaves one active Invite: revoke it through the UI's own confirmation.
-        editIn("Приглашения"),
-        {
-          click: `${section("Приглашения")} >> role=button[name=/^Удалить «/] >> nth=0`,
-        },
-        { click: 'role=dialog >> role=button[name="Удалить"]' },
-        { waitFor: "text=Активных приглашений нет" },
-        toSection("Приглашения", -150),
+        ...addMenu("Пригласить взрослого"),
+        { waitFor: `${section("Взрослые")} >> text=Новая ссылка` },
+        showInvites,
       ],
     },
     // «Уведомления» by this device's state (pushDevice fakes the Push API; switchOn the session).
@@ -3840,7 +3876,7 @@ export default {
       path: "/settings/family",
       fullPage: false,
       steps: [
-        { click: 'role=button[name="Добавить ребёнка"]' },
+        ...addMenu("Добавить ребёнка"),
         { fill: 'role=dialog >> role=textbox[name="Имя"]', value: "Ваня" },
         { click: 'role=dialog >> role=radio[name="Оранжевый"]' },
         { click: 'role=dialog >> role=radio[name="Мальчик"]' },

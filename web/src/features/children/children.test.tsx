@@ -10,7 +10,7 @@ import {
   petya,
   sessionHandler,
 } from '@/test/fixtures';
-import { backLink } from '@/test/navBar';
+import { backLink, pickFromNavMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -98,13 +98,22 @@ describe('«Дети» in Settings', () => {
     ).toEqual(['Оля11 месяцев', 'Лиза4 месяца', 'Ваняменьше месяца', 'Тима']);
   });
 
-  it('says when there are no Children yet, still offering to add one', async () => {
+  it('on a fresh installation: «Детей пока нет», the one Member, and «+» to add', async () => {
+    server.use(membersHandler([anna]));
     renderApp('/settings/family');
 
     const section = await childrenSection();
     expect(await within(section).findByText('Детей пока нет')).toBeInTheDocument();
-    expect(within(section).getByRole('button', { name: 'Добавить ребёнка' })).toBeInTheDocument();
+    expect(
+      within(section).queryByRole('button', { name: 'Добавить ребёнка' }),
+    ).not.toBeInTheDocument();
     expect(within(section).queryByRole('button', { name: 'Изменить' })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('banner')).getByRole('button', { name: 'Добавить' }),
+    ).toBeInTheDocument();
+    expect(
+      await within(screen.getByRole('region', { name: 'Взрослые' })).findByText('Анна (вы)'),
+    ).toBeInTheDocument();
   });
 
   it('keeps the Children on the device: after a restart they show without the server', async () => {
@@ -617,9 +626,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 describe('The «Новый ребёнок» sheet', () => {
   async function openSheet(user: UserEvent) {
-    const section = await childrenSection();
-    await user.click(await within(section).findByRole('button', { name: 'Добавить ребёнка' }));
-    return screen.getByRole('dialog', { name: 'Новый ребёнок' });
+    await childrenSection();
+    await pickFromNavMenu(user, 'Добавить', 'Добавить ребёнка');
+    return screen.findByRole('dialog', { name: 'Новый ребёнок' });
   }
 
   it('adds a Child with «Готово», under an id made on the client, and lists it in order', async () => {

@@ -260,11 +260,12 @@ export const toSection =
 export const editIn = (name) => ({ click: `${section(name)} >> role=button[name="Изменить"]` });
 
 /**
- * The row actions of the first row in a section. Touch: a real swipe left through CDP (Playwright
+ * The row actions of the first row in a section (or its first row with `rowText`). Touch: a real swipe left through CDP (Playwright
  * has no swipe). Mouse: a right-click, which opens the row's context menu.
  */
-export const rowActions = (sectionName) => async (page, ctx) => {
-  const row = page.locator(`${section(sectionName)} >> role=listitem >> nth=0`);
+export const rowActions = (sectionName, rowText) => async (page, ctx) => {
+  const rows = page.locator(`${section(sectionName)} >> role=listitem`);
+  const row = (rowText === undefined ? rows : rows.filter({ hasText: rowText })).first();
   await row.waitFor();
   await toSection(sectionName, 120)(page);
   const box = await row.boundingBox();

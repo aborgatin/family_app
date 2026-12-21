@@ -112,7 +112,7 @@ web/src/
                         and when it is overdue)
     settings/           SettingsPage (the table of contents), ThemeRow («Тема»), ProfilePage,
                         NotificationsPage, FamilyPage («Взрослые и дети»), settingsPaths
-    members/            MembersSettings: «Взрослые», InvitesSettings; ProfileSettings; PasswordPage;
+    members/            useMembersSettings: «Взрослые», InvitesSettings; ProfileSettings; PasswordPage;
                         useFamilyMembers() (the Members on the local store, by id)
     children/           ChildrenSettings («Дети»), ChildSettingsPage, NewChildSheet, ChildRows, age, useChildren(), useChild(id),
                         ChildrenCards («Дети» on Home), ChildAvatarOf, ChildPage (the Child page, CHILD_PATH)
@@ -839,17 +839,19 @@ nothing). Back goes to «Семья»: the screen is mostly reached from the Upd
 
 `crypto.randomUUID()` needs a secure context: HTTPS, or `localhost` in development.
 
-Invites (`members/InvitesSettings.tsx`, used by `MembersSettings`): `useInvites()` loads the active
-Invites once for both sections. `useInviteMember()` gives «Взрослые» its «Пригласить взрослого…»
-row: one tap sends `POST /api/invites` and, in the same tick (Safari keeps the user activation only
-that long), calls `navigator.clipboard.write([new ClipboardItem({'text/plain': blobPromise})])` with
-the link still pending. Copied → «Ссылка скопирована» (`status`) in the footer for `COPIED_MS` (3
-s). Not copied (refused, or no `ClipboardItem`) → a «Новая ссылка» row with the full link and
-«Скопировать» (`clipboard.writeText` on a fresh tap); if that fails too the footer asks to copy by
-hand. `navigator.share` is not used. `InvitesSection` («Приглашения»; a «Активных приглашений нет»
-row when there are none) lists them as `EditableRow`s «Ссылка · до 14 ноября», revoked from edit
-mode, a swipe or right-click, always after the `ActionSheet`. Confirmations are never
-`window.confirm`.
+Invites (`members/InvitesSettings.tsx`, used by `useMembersSettings()`): `useInvites()` loads the
+active Invites once for «Взрослые». `useInviteMember()` gives the «+» menu of «Взрослые и дети» its
+«Пригласить взрослого» (`invite`, run in the menu's select): one tap sends `POST /api/invites` and,
+in the same tick (Safari keeps the user activation only that long), calls
+`navigator.clipboard.write([new ClipboardItem({'text/plain': blobPromise})])` with the link still
+pending. Copied → «Ссылка скопирована» (`status`) in the «Взрослые» footer for `COPIED_MS` (3 s).
+Not copied (refused, or no `ClipboardItem`) → a «Новая ссылка» row after the Invites with the full
+link and «Скопировать» (`clipboard.writeText` on a fresh tap); if that fails too the footer asks to
+copy by hand. `navigator.share` is not used. `useInviteRows()` lists the active Invites under the
+Members as `EditableRow`s «Ссылка · до 14 ноября» (`askOnTap`, `confirm.action` «Отозвать»): a tap,
+a swipe or a right-click asks «Отозвать приглашение?» / «Ссылка перестанет работать.» with the
+`ActionSheet`, and «Отозвать» revokes; no edit mode, and no row at all when there are none (#226).
+Confirmations are never `window.confirm`.
 
 Avatar set: `web/src/shared/palette/childAvatars.json` (`[{code}]`), the same way: `CHILD_AVATARS`
 and `childAvatar(code)` (the code, or `undefined` for none or a code this build doesn't know), names
@@ -931,7 +933,7 @@ with none) and «Тема» (`ThemeRow`, a `SelectRow`); «Общее для с�
 | «Уведомления» | `/settings/notifications` | `NotificationsPage` (`settings`): `NotificationsSection` (`notifications`), `NewIdeasSection` (`ideas`) | «Настройки» |
 | «Ассистенты» | `/settings/assistants` | `AssistantsPage` (`assistants`) | «Настройки» |
 | «Действия ассистентов» | `/settings/assistants/actions` | `AssistantActionsPage` (`assistants`) | «Ассистенты» |
-| «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, `ChildFieldsSettings`, `MembersSettings` | «Настройки» |
+| «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, `ChildFieldsSettings`, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
 | a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | «Взрослые и дети» |
 | «Лекарства» | `/settings/medicines` | `MedicinesPage` (`medical`), «Изменить» in the nav bar | «Настройки» |
 
@@ -947,14 +949,16 @@ the session already ended: the guard shows `/login` and the store stays for the 
 `POST /api/auth/logout` can't reach the server either, the device logs out on its own (wipe,
 `/login`) and tells the server later (pending logout, see the auth guard); any other failure of it
 keeps the device logged in and the footer says so. «Взрослые и дети»: «Дети» (below), «Поля
-профиля» (below), «Взрослые» (a row per Member: initial, name, email, «(вы)» on the own one; not
-tappable; then «Пригласить взрослого…») and «Приглашения» (an edit-mode list, see Invites above).
+профиля» (below) and «Взрослые» (a row per Member: initial, name, email, «(вы)» on the own one; not
+tappable; then the active Invites and «Новая ссылка», see Invites above). Its nav bar has «+»
+(`NavMenu` with `icon="add"`, named «Добавить», #226): «Добавить ребёнка» (`useAddChild()`,
+`children`) and «Пригласить взрослого» (`useMembersSettings()`, `members`).
 «Лекарства» is `MedicinesPage` (see [Medical cards](#medical-cards)), its list untitled and its
 «Изменить» in the nav bar (`EditButton`, the section's `edit.inNavBar`). Auto-save and its failure
 footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice` and `autoSaveMessages` (see
 `design.md`). Other footer lines come from `useFooterLines()`: `failure(error, retry?)` for a
 failed delete or load, `form({...})` for a form's field errors and its failure; a copy's line from
-`useCopy()`. The edit-mode lists («Приглашения», «Дети», «Поля профиля», «Лекарства») keep their
+`useCopy()`. The edit-mode lists («Дети», «Поля профиля», «Лекарства») keep their
 edit mode, the row being deleted and the failure in `useEditableList()`.
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
@@ -1050,11 +1054,11 @@ computed from the device's date) and a chevron to `/settings/children/:id`
 (`childSettingsPath(id)`). Edit mode deletes only (Children have no order); a swipe and right-click
 delete too; each asks first, «Удалить „Маша“?» with the message «Списки, профиль и медкарта ребёнка
 тоже будут удалены.» (`children.deleteTakesAll`; the server deletes the Child lists and the Medical
-card with the Child, #90, #129). «Добавить ребёнка» (the section's `after` row) opens
-`NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows as the Child screen (`ChildRows`),
-name and colour required, saved only with «Готово» (at once, also offline); the Child appears in the
-list in order. With no Children the footer says «Детей пока нет». A rejected new Child leaves the
-list (and «Не удалось сохранить» shows app-wide, as for every rejected change).
+card with the Child, #90, #129). «Добавить ребёнка» in the screen's «+» menu (`useAddChild()`, #226)
+opens `NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows as the Child screen
+(`ChildRows`), name and colour required, saved only with «Готово» (at once, also offline); the Child
+appears in the list in order. With no Children the footer says «Детей пока нет». A rejected new
+Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every rejected change).
 
 «Поля профиля» (`ChildFieldsSettings`) is an edit-mode list of `EditableRow`s inside a
 `SortableList`: each row's name is a text field (`input`, `useAutoSaveText`, named «Название поля

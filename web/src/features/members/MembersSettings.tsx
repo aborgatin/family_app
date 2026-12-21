@@ -8,50 +8,68 @@ import {
   ListRow,
   LoadingRow,
   useFooterLines,
+  type NavMenuItem,
   type SectionMessage,
 } from '@/shared/ui';
-import { InvitesSection, useInviteMember, useInvites } from './InvitesSettings';
+import { useInviteMember, useInviteRows, useInvites } from './InvitesSettings';
 import { useMembers, type MembersLoad } from './useMembers';
 
 /**
- * The Members' sections of Settings «Взрослые и дети»: «Взрослые» and the Invites. All of it is
- * online-only by design (S4 exception).
+ * The Members' part of Settings «Взрослые и дети»: the section «Взрослые» (the Members, then the
+ * active Invites and «Новая ссылка») and «Пригласить взрослого» for the screen's «+» menu. All of
+ * it is online-only by design (S4 exception).
  */
-export function MembersSettings() {
+export function useMembersSettings(): { section: ReactNode; inviteItem: NavMenuItem } {
+  const { t } = useTranslation();
   const { session } = useSession();
   const { load, retry } = useMembers();
-  const me = session.member;
   const invites = useInvites();
   const inviting = useInviteMember(invites.added);
+  const inviteRows = useInviteRows(invites, inviting.revoked);
 
-  return (
-    <>
+  return {
+    section: (
       <MembersSection
         load={load}
         retry={retry}
-        myId={me?.id}
-        inviteRows={inviting.rows}
-        inviteMessages={inviting.messages}
+        myId={session.member?.id}
+        invitesLoading={inviteRows.loading}
+        inviteRows={
+          <>
+            {inviteRows.rows}
+            {inviting.newLinkRow}
+          </>
+        }
+        inviteMessages={[...inviteRows.messages, ...inviting.messages]}
       />
-      <InvitesSection invites={invites} onRevoked={inviting.revoked} />
-    </>
-  );
+    ),
+    inviteItem: { label: t('members.invites.menu'), onSelect: inviting.invite },
+  };
 }
 
 interface MembersSectionProps {
   load: MembersLoad;
   retry: () => void;
   myId: string | undefined;
-  /** «Пригласить взрослого…» (and the link it couldn't copy), after the Members. */
+  /** The Invites are still loading: one «Загрузка…» row after the Members stands for both. */
+  invitesLoading: boolean;
+  /** The active Invites and the link that couldn't be copied, after the Members. */
   inviteRows: ReactNode;
   inviteMessages: readonly SectionMessage[];
 }
 
 /**
- * «Взрослые»: a row per Member, not tappable; the own row says «(вы)». Then «Пригласить
- * взрослого…».
+ * «Взрослые»: a row per Member, not tappable; the own row says «(вы)». Then the active Invites
+ * and «Новая ссылка».
  */
-function MembersSection({ load, retry, myId, inviteRows, inviteMessages }: MembersSectionProps) {
+function MembersSection({
+  load,
+  retry,
+  myId,
+  invitesLoading,
+  inviteRows,
+  inviteMessages,
+}: MembersSectionProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const failure = load.status === 'failed' && lines.failure(errorMessage(load.error), retry);
@@ -62,7 +80,6 @@ function MembersSection({ load, retry, myId, inviteRows, inviteMessages }: Membe
 
   return (
     <GroupedSection header={t('settings.members')} messages={messages}>
-      {load.status === 'loading' && <LoadingRow />}
       {load.status === 'ready' &&
         load.value.map((member) => (
           <ListRow
@@ -76,7 +93,7 @@ function MembersSection({ load, retry, myId, inviteRows, inviteMessages }: Membe
             subtitle={member.email}
           />
         ))}
-      {inviteRows}
+      {load.status === 'loading' || invitesLoading ? <LoadingRow /> : inviteRows}
     </GroupedSection>
   );
 }

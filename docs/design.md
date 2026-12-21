@@ -576,7 +576,7 @@ A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (se
   (a List row on Home says it was opened from Home, so the List goes back there), else the
   `LinkStateScope`'s (see Link);
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
-  accent text for a row that adds something («Пригласить взрослого…», «Добавить ребёнка»);
+  accent text for a row that adds something («Добавить лекарство», «Добавить поле»);
 - `href`: opens a page outside the app in a new tab, accent text, no chevron (an Idea's «Issue
   #123»);
 - neither: shows something, not tappable (the «Взрослые» rows).
@@ -606,9 +606,9 @@ will be while its list loads («Взрослые», «Дети», «Поля п�
 
 ### EditableRow
 
-A row of an edit-mode list (`GroupedSection` with `edit`) that can be deleted: `title` (a string:
-it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow`, optional `to` (opens a
-screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action sheet) and
+A row that can be deleted, usually in an edit-mode list (`GroupedSection` with `edit`): `title` (a
+string: it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow`, optional `to`
+(opens a screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action sheet) and
 `onDelete`, which runs only after the action sheet's «Удалить». Every way in asks first:
 
 - **Edit mode**: a red ⊖ at the left, a button named «Удалить «<title>»» (Tab reaches it,
@@ -616,6 +616,10 @@ screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action 
   the drag handle at the right. Swipe and right-click are off.
 - **Touch**: `SwipeToDelete` (below).
 - **Fine pointer**: `RowContextMenu` with «Удалить» (below).
+
+`confirm.action` names the sheet's red button, the swipe and the right-click entry when the
+action isn't «Удалить» (an Invite's «Отозвать», #226). `askOnTap` makes a tap on the row ask too,
+for a row with nothing else to open (an active Invite under «Взрослые»); not in edit mode.
 
 Without `confirm` and `onDelete` the row can't be deleted: no ⊖ (its place stays empty, so the
 title lines up with the other rows), no swipe and no right-click menu; in a `SortableList` it can
@@ -675,9 +679,10 @@ Children use it for delete only (`to` their screen), Child fields and Categories
 list a `caption` (the Due date, the repeat mark and the Assignee), on a Shopping list with named
 Categories a `chip` (the Category), and a `DoneToggle` as `leading` (Done Items `muted`: in a Done
 section without `input`, with `textTo`; in their Category on a list that keeps bought in place with
-`input`, `secondary`, `chip` and `details`, as the open ones), Invites plain, a Medical card's
-Conditions for reordering only (`to`, `subtitle`, `sortable`), Life areas («Сферы», #155) with
-`input` (the name), `secondary` (the Anchor, placeholder «Подсказка») and `sortable`.
+`input`, `secondary`, `chip` and `details`, as the open ones), Invites under «Взрослые» (`askOnTap`,
+«Отозвать», no edit mode), a Medical card's Conditions for reordering only (`to`, `subtitle`,
+`sortable`), Life areas («Сферы», #155) with `input` (the name), `secondary` (the Anchor,
+placeholder «Подсказка») and `sortable`.
 
 `muted` (on `ListRow` and `EditableRow`) shows the title in `secondary-label`: something set
 aside, like a Done Item. With `input` the text field is in `secondary-label` too (red while
@@ -780,26 +785,28 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 ### NavMenu
 
 «⋯» in a `Page`'s nav bar (`actions`): an icon button (`more`, named by its translated `label`,
-«Ещё», `ui.more`) that looks like an icon `Button` and opens a menu of the screen's less used
-places, each `{label, to}` (with the `LinkStateScope`'s history state), opening that screen, or its
-actions, each `{label, onSelect}` (a copy says it worked in a section footer, `useCopy()`). The menu
-opens under the button, aligned to its right edge, in `cell` with a hairline border, rows in `body`,
-the highlighted one `accent` with white text. With no entries the button is there but disabled. The
-Goals hub has «Сферы», «Все итоги» and the action «Выключить цели» (#224); an Idea has «Скопировать
-ссылку» (#193); the List screen has «Закрепить на главной» (or «Открепить от главной») and
-«Настройки», and a Goal page with a Goal list the first of them (#214). Tap, click, Enter or Space
-opens it; arrows move, Enter opens, Esc closes and the focus goes back to the button. Touch: 44px
-button and rows; fine pointer: compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯»
-may have no entries leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal
-page); an entry that may be missing goes in as `...(item === undefined ? [] : [item])` (the List
-screen's pin entry).
+«Ещё», `ui.more`; with `icon="add"` a «+» named «Добавить», a menu of what the screen can add:
+«Добавить ребёнка» and «Пригласить взрослого» on Settings «Взрослые и дети», #226) that looks like
+an icon `Button` and opens a menu of the screen's less used places, each `{label, to}` (with the
+`LinkStateScope`'s history state), opening that screen, or its actions, each `{label, onSelect}` (a
+copy says it worked in a section footer, `useCopy()`). The menu opens under the button, aligned to
+its right edge, in `cell` with a hairline border, rows in `body`, the highlighted one `accent` with
+white text. With no entries the button is there but disabled. The Goals hub has «Сферы», «Все итоги»
+and the action «Выключить цели» (#224); an Idea has «Скопировать ссылку» (#193); the List screen has
+«Закрепить на главной» (or «Открепить от главной») and «Настройки», and a Goal page with a Goal list
+the first of them (#214). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes
+and the focus goes back to the button. Touch: 44px button and rows; fine pointer: compact. Built on
+Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries leaves it out, `actions={has
+? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry that may be missing goes in as
+`...(item === undefined ? [] : [item])` (the List screen's pin entry).
 
 ### RowContextMenu
 
-Inside `EditableRow`. Right-click (or the context-menu key / Shift+F10) on a row opens a small
-menu next to the pointer: «Удалить» in red. Fine pointer only: on a touch screen a long press does
-nothing (the row is swiped there). Keyboard: arrows move, Enter picks, Esc closes. Built on Radix
-Context Menu (non-modal, so the action sheet can open from it).
+Inside `EditableRow`. Right-click (or the context-menu key / Shift+F10) on a row opens a small menu
+next to the pointer: «Удалить» in red (an `EditableRow`'s `confirm.action`, «Отозвать» for an
+Invite). Fine pointer only: on a touch screen a long press does nothing (the row is swiped there).
+Keyboard: arrows move, Enter picks, Esc closes. Built on Radix Context Menu (non-modal, so the
+action sheet can open from it).
 
 ### Initials
 
