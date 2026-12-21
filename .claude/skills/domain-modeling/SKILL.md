@@ -39,6 +39,8 @@ If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The m
 
 Create files lazily: only when you have something to write. If no `GLOSSARY.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the first ADR is needed.
 
+When the work started from an Idea, what you write here follows the **privacy rule** in `docs/agents/agentic-workflow.md` "Work from an Idea".
+
 ## During the session
 
 ### Challenge against the glossary

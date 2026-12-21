@@ -3455,6 +3455,21 @@ export default {
         { waitFor: 'role=link[name="Issue #123"]' },
       ],
     },
+    // An Idea's «⋯» open: «Скопировать ссылку», the app link `/grill-with-docs idea <link>` takes
+    // (#193).
+    {
+      name: "idea-menu",
+      group: "Ideas",
+      path: "/ideas",
+      isolate: true,
+      steps: [
+        { waitFor: "text=Идей пока нет" },
+        borisIdea,
+        ...openIdea("Тёмная тема по расписанию"),
+        { click: 'role=banner >> role=button[name="Ещё"]' },
+        { waitFor: 'role=menuitem[name="Скопировать ссылку"]' },
+      ],
+    },
     // The author's own Idea while «Новая»: «Коротко» and «Подробнее» to fix, «Удалить идею» (#191).
     {
       name: "idea-author",

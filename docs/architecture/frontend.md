@@ -149,7 +149,7 @@ web/src/
                         LoadingRow, EditableRow, AddRow, SuggestionRows, SortableList (dnd-kit), SwipeToDelete,
                         RowContextMenu, Initials, ChildAvatar, PictureChoice, ActionSheet, ConfirmRow, Sheet (Radix), Spinner, Toast,
                         CardGrid + Card, RadarWheel, GoalProgressBar, TitledSections,
-                        auto-save hooks (autoSave.ts), useFooterLines(), useEditableList()
+                        auto-save hooks (autoSave.ts), useFooterLines(), useCopy(), useEditableList()
   serviceWorker/        the service worker, its own bundle (see PWA): sw.ts (entry), pushPayload
                         (the payload contract), pushMessages (payload → text), notificationClick
                         (tap → window and URL)
@@ -840,8 +840,8 @@ to scroll to: a `GroupedSection` with that `id` (`/settings#assistants`, «Ас�
 Auto-save and its failure footer are the `shared/ui` hooks `useAutoSaveText`, `useAutoSaveChoice`
 and `autoSaveMessages` (see `design.md`). Other footer lines come from `useFooterLines()`:
 `failure(error, retry?)` for a failed delete or load, `form({...})` for a form's field errors and
-its failure. The edit-mode lists («Приглашения», «Дети», «Поля профиля») keep their edit mode, the
-row being deleted and the failure in `useEditableList()`.
+its failure; a copy's line from `useCopy()`. The edit-mode lists («Приглашения», «Дети», «Поля
+профиля») keep their edit mode, the row being deleted and the failure in `useEditableList()`.
 
 «Уведомления» (`NotificationsSection`, `features/notifications`, spec #104) is the Notifications
 switch and this device, an untitled group (`label`, no `header`): its first row already says
@@ -888,8 +888,8 @@ Outside Settings, `@/shared/push` is used twice by `features/auth`:
 exception, like the Goals switch): it loads `GET /api/assistants` (`fetchAssistants`) when Settings
 opens, `LoadingRow` meanwhile, and without the server only the failure footer with «Повторить».
 Loaded: the row «Адрес» with the address (`<issuer>/mcp`, from the server) as its subtitle and a
-«Скопировать» `Button` (`navigator.clipboard.writeText`; the footer then says «Адрес скопирован» for
-3 s, or «Не удалось скопировать адрес»), then one `ListRow` per connected Assistant
+«Скопировать» `Button` (`useCopy()`; the footer then says «Адрес скопирован» for 3 s, or «Не
+удалось скопировать адрес»), then one `ListRow` per connected Assistant
 (`ASSISTANT_TEXTS` names it; every client of it is one row), its value the last call: «Сегодня в
 18:20», «Вчера в 09:05», else «12 дек. в 09:05» (`dayAndTime` from `@/shared/dates`, the day by
 `dayText` as a Due date's). A connected Assistant that has not called yet shows no value, by design.
@@ -1482,7 +1482,7 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Ideas
 
-«Идеи» (spec #189, tickets #191, #192, #194 and #197), `features/ideas`:
+«Идеи» (spec #189, tickets #191, #192, #194, #197 and #193), `features/ideas`:
 
 - **Data**: `useIdeas()` → `{load, add(id, authorId, title, details), retitle(idea, title),
   describe(idea, details), move(idea, status), remove(idea)}` on the local store and the Outbox
@@ -1543,9 +1543,13 @@ the cards the Member may see (their own and the Children's); the client still fi
   the sheet (`useNewIdeaSheet` keeps the location it was opened at).
 - **An Idea** `IdeaPage` (`/ideas/:ideaId`, back to «Идеи»): the title as the large title, `Page`'s
   `subtitle` «Анна · вчера», «Анна через Claude · вчера» when an Assistant suggested it
-  (`ideaByline`, the list's rows too; #197). While `canChange`: «Коротко» and «Подробнее»,
-  auto-saved (`useAutoSaveText`, the title `required`), and the `ConfirmRow` «Удалить идею» asking
-  «Удалить идею „Подарки“ вместе с обсуждением?», which leaves for `/ideas` first, then deletes.
+  (`ideaByline`, the list's rows too; #197). In the nav bar a `NavMenu` «Ещё» with «Скопировать
+  ссылку» (#193): `useCopy()` of the Idea's app link, this origin's `/ideas/<id>` (what
+  `/grill-with-docs idea <link>` takes, `docs/agents/agentic-workflow.md`); «Статус»'s footer then
+  says «Ссылка скопирована» for 3 s, or «Не удалось скопировать ссылку» in red. While
+  `canChange`: «Коротко» and «Подробнее», auto-saved (`useAutoSaveText`, the title `required`),
+  and the `ConfirmRow` «Удалить идею» asking «Удалить идею „Подарки“ вместе с обсуждением?», which
+  leaves for `/ideas` first, then deletes.
   Otherwise the details, if any, as a `readOnly` `TextAreaRow`. «Статус», for every Member:
   `StatusSteps` «Новая», «Обсуждаем», «В работе», «Готово» («Не будем» in its place for a declined
   Idea), asking «Перевести в «В работе»?» / «Перевести», then `move`; the footer «Статус меняется
@@ -1583,8 +1587,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   the store upgrade from version 17) and `ideas/ideasSettings.test.tsx` (the Settings section: its
   place, the sheet staying in Settings with the footer, the switch on, off and offline), and
   `ideas/ideasAssistant.test.tsx` (#197: «через Claude» on the Idea and its comments, «Issue #123»
-  and «Issue», none without a link, the sheet's hint with a connection, «Подключить ассистента»
-  without one from the list and from Settings, neither offline).
+  and «Issue», none without a link; #193: «Скопировать ссылку» copying the app link, and its
+  failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list
+  and from Settings, neither offline).
 
 ## PWA
 

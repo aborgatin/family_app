@@ -78,6 +78,8 @@ Work the **frontier**: any ticket whose blockers are all done. For a purely line
 
 Do NOT close or modify any parent issue.
 
+For an **Idea-born spec**, the tickets follow the **privacy rule** (both in `docs/agents/agentic-workflow.md` "Work from an Idea").
+
 <local-ticket-template>
 
 # <NN>: <Ticket title>
