@@ -12,6 +12,7 @@ import {
 import { FakeEventSource } from '@/test/eventSource';
 import { illnessRow, selectedText, temperatureRow } from '@/test/medical';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -33,10 +34,6 @@ afterEach(() => {
 
 async function cardTitle() {
   return screen.findByRole('heading', { level: 1, name: 'Медкарта' });
-}
-
-function backLink() {
-  return within(screen.getByRole('banner')).getAllByRole('link')[0];
 }
 
 /** Anna's card is open, after the first sync. */

@@ -20,6 +20,7 @@ import {
 import { FakeEventSource } from '@/test/eventSource';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -324,7 +325,7 @@ describe('«Документы (n)» of an Illness', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Документы' })).toBeInTheDocument();
     expect(app.location()).toBe(`/medical/illnesses/${cold.id}/documents`);
-    expect(within(screen.getByRole('banner')).getAllByRole('link')[0]).toHaveAccessibleName('ОРВИ');
+    expect(backLink()).toHaveAccessibleName('ОРВИ');
     const section = screen.getByRole('region', { name: 'Документы' });
     expect(
       within(section)

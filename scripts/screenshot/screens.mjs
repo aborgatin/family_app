@@ -583,7 +583,7 @@ export default {
       path: "/lists",
       steps: [
         { waitFor: "text=Гипермаркет" },
-        { click: 'role=radiogroup[name="Вид"] >> label >> nth=1' },
+        { click: 'role=radiogroup[name="Вид"] >> label:has-text("TODO")' },
         { waitFor: "text=Только мои" },
       ],
     },

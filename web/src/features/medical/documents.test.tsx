@@ -14,6 +14,7 @@ import {
 import { documentRow, documentsServer, illnessRow } from '@/test/medical';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -79,9 +80,7 @@ describe('«Документы (n)» on the card', () => {
 
     await documentsTitle();
     expect(app.location()).toBe(`/children/${masha.id}/medical/documents`);
-    expect(within(screen.getByRole('banner')).getAllByRole('link')[0]).toHaveAccessibleName(
-      'Медкарта',
-    );
+    expect(backLink()).toHaveAccessibleName('Медкарта');
     expect(await documentRows()).toEqual([
       'Выписка1 декабря',
       'Анализ крови20 ноября',

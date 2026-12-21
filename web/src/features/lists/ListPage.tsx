@@ -5,7 +5,7 @@ import { ItemsSection } from './ItemsSection';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listSettingsPath } from './listPaths';
 import type { GoalHome } from './useGoalLists';
-import { useListBack, useListOrigin } from './useListHome';
+import { useListBack, useListOrigin } from './useListBack';
 import { useLists } from './useLists';
 
 interface ListPageProps {

@@ -230,9 +230,9 @@ screens have none.
 Every logged-in screen is one `Page`: `title`, optional `back` (`{to, title}` of the previous
 screen) and `actions` (the nav bar's trailing slot), then the content. Optional `subtitle`: a
 line in `subhead` `secondary-label` under the large title, scrolling away with it (an Idea's
-«Анна · вчера»). `back.state` goes into the history entry the back button opens. Optional `tabBar`: a `TabBar` at
-the bottom, given only by the tab screens
-(Home and «Списки»); the content then leaves room under it for the bar.
+«Анна · вчера»). `back.state` goes into the history entry the back button opens. Optional
+`tabBar`: a `TabBar` at the bottom, given only by the tab screens (Home and «Списки»); the content
+then leaves room under it for the bar.
 
 - The nav bar is sticky. At the top it is transparent; once content scrolls under it, it turns
   translucent (`bar` + backdrop blur) with a hairline. The large title (`h1`) scrolls away with the
@@ -256,10 +256,10 @@ opacity.
 
 ### Link
 
-Goes to another screen (`to`; optional `state` goes into the history entry it opens). Looks like the `Button` of the same `variant` and `size` (`small` in
-a section footer: «Подключить ассистента»), and takes the same
-content (text, icon + text, or icon + `label`). Use `Button` when it does anything besides
-navigating.
+Goes to another screen (`to`; optional `state` goes into the history entry it opens). Looks like
+the `Button` of the same `variant` and `size` (`small` in a section footer: «Подключить
+ассистента»), and takes the same content (text, icon + text, or icon + `label`). Use `Button` when
+it does anything besides navigating.
 
 ### Icon
 

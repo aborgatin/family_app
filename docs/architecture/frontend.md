@@ -85,9 +85,10 @@ web/src/
     home/               HomePage: Page «Семья» with «Дети» (cards), then the Lists by kind, gear → Settings; HOME_PATH
     lists/              ListsSection (by kind on Home, «Списки» on the Child page), NewListSheet, ListPage,
                         ListsPage (the tab «Списки», LISTS_PATH) and listsKindChoice (its kind on
-                        the device), ListSettingsPage, useListHome.ts: useListBack (the List screen's back, and
-                        where deleting it goes: Home, «Списки» or the Child page) and
-                        useListOrigin (where the List was opened from, passed on by its screens),
+                        the device), ListLinkRow (a row opening a List), ListSettingsPage,
+                        useListBack.ts: useListBack (the List screen's back, and where deleting it
+                        goes: Home, «Списки» or the Child page) and useListOrigin (where the List
+                        was opened from, passed on by its screens),
                         GoalListSection and useGoalLists (Goal lists: goalListWrite,
                         useGoalSteps, the GoalHome type the app fills from goals),
                         CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
@@ -133,6 +134,8 @@ web/src/
     i18n/               i18next set-up, typed keys, locales/ru.json
     load/               useLoad(): load / failed / retry for anything fetched once
     browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app (mocked in tests)
+    deviceStorage/      deviceValue(key): a value in this device's localStorage, blocked storage
+                        falling back to the caller's default (theme, «Списки» kind, pending logout)
     sync/               local store (Dexie), sync engine, useRows / useSyncedRows / upsertRow /
                         deleteRow, useSaveRejection, startSync / stopSync / onSessionEnded
     push/               this device and push: readPushState, subscribeThisDevice,
@@ -542,12 +545,12 @@ The synced hooks:
   (`GoalListSection`, see Goals), and `ListPage` for one goes to the Goal page (`Navigate replace`).
   `ListPage`, `ItemPage` and `DoneEarlierPage` take `useGoalHome` from the app (`goals.useGoalHome`:
   the Goal page, titled with the Goal's name; lists never imports goals), the back link of a Goal
-  list's screens. `useListHome(list, homePath)` says where a List lives: the Child page, titled with
-  the Child's name (`useChild(id)` and `childPath` from `features/children`), for a Child list, Home
-  otherwise. It is the List screen's back link, and where the settings go after «Удалить список»;
-  the settings' own back link stays the List. Settings show no Visibility for a Child list (always
-  Shared; the server enforces it). A missing List still goes back to Home (the row that knew its
-  Child is gone).
+  list's screens. `useListBack(list, homePath)` is the List screen's back link, and where the
+  settings go after «Удалить список»: the Child page, titled with the Child's name (`useChild(id)`
+  and `childPath` from `features/children`), for a Child list; otherwise Home or «Списки», where it
+  was opened from (see Routing, Tabs). The settings' own back link stays the List. Settings show no
+  Visibility for a Child list (always Shared; the server enforces it). A missing List still goes
+  back to Home (the row that knew its Child is gone).
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
   undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the

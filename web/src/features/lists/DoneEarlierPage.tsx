@@ -6,7 +6,7 @@ import { listPath } from './listPaths';
 import type { List } from './listTypes';
 import type { GoalHome } from './useGoalLists';
 import { useItems } from './useItems';
-import { useListOrigin } from './useListHome';
+import { useListOrigin } from './useListBack';
 import { useLists } from './useLists';
 
 interface DoneEarlierPageProps {

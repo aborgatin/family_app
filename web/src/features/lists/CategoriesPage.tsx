@@ -21,7 +21,7 @@ import { listSettingsPath } from './listPaths';
 import type { Category, List } from './listTypes';
 import { categoryOrder, newCategoryId, UNNAMED_CATEGORY_KEY, useCategories } from './useCategories';
 import { useItems } from './useItems';
-import { useListOrigin } from './useListHome';
+import { useListOrigin } from './useListBack';
 import { useLists } from './useLists';
 
 interface CategoriesPageProps {

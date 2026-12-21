@@ -1,19 +1,8 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Outlet } from 'react-router';
 import { NavBarRegistry, OfflineCorner } from './OfflineIndicator';
 import { TabBarRegistry, TabBarShown } from './TabBar';
-
-/** Counts what registers while mounted: `register` adds one and returns the call that removes it. */
-function useRegistry() {
-  const [count, setCount] = useState(0);
-  const register = useCallback(() => {
-    setCount((value) => value + 1);
-    return () => {
-      setCount((value) => value - 1);
-    };
-  }, []);
-  return { shown: count > 0, register };
-}
+import { useMountCount } from './mountRegistry';
 
 /**
  * The frame every screen renders in (a layout route in `app/routes.tsx`). Today it holds one
@@ -27,8 +16,8 @@ function useRegistry() {
  * (`TabBarShown`), so they stay clear of it.
  */
 export function AppShell({ children }: { children?: ReactNode }) {
-  const navBars = useRegistry();
-  const tabBars = useRegistry();
+  const navBars = useMountCount();
+  const tabBars = useMountCount();
 
   return (
     <NavBarRegistry value={navBars.register}>

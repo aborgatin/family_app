@@ -1,4 +1,5 @@
 import { api, asApiError } from '@/shared/api';
+import { deviceValue } from '@/shared/deviceStorage';
 
 /*
  * Logout, and a logout the server hasn't heard of yet. Logging out while the server can't be
@@ -8,7 +9,7 @@ import { api, asApiError } from '@/shared/api';
  * (`loggingIn`).
  */
 
-const PENDING_KEY = 'family-app.logout-pending';
+const pendingLogout = deviceValue('family-app.logout-pending');
 
 let sending: Promise<void> | undefined;
 /** While a login is under way a pending logout waits: it would end the new session. */
@@ -20,27 +21,16 @@ export function logout(): Promise<void> {
 }
 
 export function isLogoutPending(): boolean {
-  try {
-    return localStorage.getItem(PENDING_KEY) !== null;
-  } catch {
-    return false;
-  }
+  return pendingLogout.read() !== null;
 }
 
+/** Storage blocked: the device still logs out; a restart may find the session again. */
 export function markLogoutPending(): void {
-  try {
-    localStorage.setItem(PENDING_KEY, 'true');
-  } catch {
-    // Storage blocked: the device still logs out; a restart may find the session again.
-  }
+  pendingLogout.write('true');
 }
 
 function clearLogoutPending(): void {
-  try {
-    localStorage.removeItem(PENDING_KEY);
-  } catch {
-    // Nothing was stored then.
-  }
+  pendingLogout.write(null);
 }
 
 /**

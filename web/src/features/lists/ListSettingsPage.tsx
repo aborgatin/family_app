@@ -26,7 +26,7 @@ import {
   VISIBILITY_CHOICES,
 } from './listTypes';
 import type { GoalHome } from './useGoalLists';
-import { useListBack, useListOrigin } from './useListHome';
+import { useListBack, useListOrigin } from './useListBack';
 import { useLists } from './useLists';
 import { useMute } from './useMute';
 

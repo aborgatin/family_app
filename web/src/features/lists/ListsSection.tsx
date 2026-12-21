@@ -1,13 +1,12 @@
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GroupedSection, IconSquare, ListRow, LoadingRow } from '@/shared/ui';
-import { listIcon } from './listIcon';
-import { listPath } from './listPaths';
+import { GroupedSection, ListRow, LoadingRow } from '@/shared/ui';
+import { ListLinkRow } from './ListLinkRow';
 import { KIND_TEXTS, LIST_KINDS, type List, type ListKind } from './listTypes';
 import { NewListSheet } from './NewListSheet';
 import { isGoalList } from './useGoalLists';
 import { useOpenItemCounts } from './useItems';
-import { OPENED_FROM_HOME } from './useListHome';
+import { OPENED_FROM_HOME } from './useListBack';
 import { newListId, useLists } from './useLists';
 
 interface ListsSectionProps {
@@ -25,7 +24,7 @@ interface Adding {
  * The Lists on Home, or with `childId` on that Child's page. All data access goes through
  * `useLists()`.
  *
- * Every row shows the List's icon (`listIcon()`), its name and its count of open Items.
+ * Every row (`ListLinkRow`) shows the List's icon, its name and its count of open Items.
  *
  * Home: a section per List kind, in the order Покупки, TODO, Желания, each holding the Lists of
  * that kind (Shared first, then Private, each by name) and ending with its «Добавить …» row, which
@@ -47,14 +46,12 @@ export function ListsSection({ childId }: ListsSectionProps) {
 
   function row(list: List, subtitle?: string) {
     return (
-      <ListRow
+      <ListLinkRow
         key={list.id}
-        to={listPath(list.id)}
+        list={list}
+        openCounts={openCounts}
         state={childId === undefined ? OPENED_FROM_HOME : undefined}
-        title={list.name}
         subtitle={subtitle}
-        leading={<IconSquare {...listIcon(list)} />}
-        value={openCounts === undefined ? undefined : (openCounts.get(list.id) ?? 0)}
       />
     );
   }

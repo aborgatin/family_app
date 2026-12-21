@@ -1,9 +1,10 @@
-import { createContext, useContext, useLayoutEffect } from 'react';
+import { createContext } from 'react';
 import { NavLink } from 'react-router';
 import { Icon, type IconName } from './Icon';
+import { createMountRegistry, useRegisterMounted } from './mountRegistry';
 
 /** Counts the mounted tab bars, so `AppShell` knows whether one is shown (`TabBarShown`). */
-export const TabBarRegistry = createContext<(() => () => void) | null>(null);
+export const TabBarRegistry = createMountRegistry();
 
 /** Whether a tab bar is shown at the bottom of the window: a `Toast` then floats above it. */
 export const TabBarShown = createContext(false);
@@ -29,8 +30,7 @@ interface TabBarProps {
  * leaves room for it under the content; while it is shown, a `Toast` floats above it.
  */
 export function TabBar({ label, tabs }: TabBarProps) {
-  const register = useContext(TabBarRegistry);
-  useLayoutEffect(() => register?.(), [register]);
+  useRegisterMounted(TabBarRegistry);
   return (
     <nav
       aria-label={label}

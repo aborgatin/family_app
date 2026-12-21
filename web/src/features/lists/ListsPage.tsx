@@ -1,18 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  EmptyState,
-  GroupedSection,
-  IconSquare,
-  ListRow,
-  Page,
-  Sections,
-  SegmentedControl,
-} from '@/shared/ui';
-import { listIcon } from './listIcon';
+import { Button, EmptyState, GroupedSection, Page, Sections, SegmentedControl } from '@/shared/ui';
+import { ListLinkRow } from './ListLinkRow';
 import { readListsKind, storeListsKind } from './listsKindChoice';
-import { listPath } from './listPaths';
 import { KIND_TEXTS, LIST_KINDS, type List, type ListKind } from './listTypes';
 import { isGoalList } from './useGoalLists';
 import { useOpenItemCounts } from './useItems';
@@ -53,15 +43,7 @@ export function ListsPage({ tabBar }: ListsPageProps) {
   const mine = lists.filter((list) => list.visibility === 'PRIVATE');
 
   function row(list: List) {
-    return (
-      <ListRow
-        key={list.id}
-        to={listPath(list.id)}
-        title={list.name}
-        leading={<IconSquare {...listIcon(list)} />}
-        value={openCounts === undefined ? undefined : (openCounts.get(list.id) ?? 0)}
-      />
-    );
+    return <ListLinkRow key={list.id} list={list} openCounts={openCounts} />;
   }
 
   return (

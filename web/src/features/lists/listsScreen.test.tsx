@@ -14,6 +14,7 @@ import {
 import ru from '@/shared/i18n/locales/ru.json';
 import { goalListRow, goalRow } from '@/test/goals';
 import { listIconOf } from '@/test/listIcon';
+import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -232,21 +233,14 @@ describe('Back from a List', () => {
     syncServer.seed('list', [groceries, mashas]);
   });
 
-  /** The back link in the nav bar. */
-  function back() {
-    const [link] = within(screen.getByRole('banner')).getAllByRole('link');
-    if (link === undefined) throw new Error('no back link');
-    return link;
-  }
-
   it('goes to «Списки» from a List opened there', async () => {
     const user = userEvent.setup();
     const app = renderApp('/lists');
     await user.click(await screen.findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
-    expect(back()).toHaveAccessibleName('Списки');
-    await user.click(back());
+    expect(backLink()).toHaveAccessibleName('Списки');
+    await user.click(backLink());
     expect(app.location()).toBe('/lists');
   });
 
@@ -257,8 +251,8 @@ describe('Back from a List', () => {
     await user.click(await within(shopping).findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
-    expect(back()).toHaveAccessibleName('Семья');
-    await user.click(back());
+    expect(backLink()).toHaveAccessibleName('Семья');
+    await user.click(backLink());
     expect(app.location()).toBe('/');
   });
 
@@ -267,8 +261,8 @@ describe('Back from a List', () => {
     const app = renderApp(`/lists/${groceries.id}`);
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
-    expect(back()).toHaveAccessibleName('Списки');
-    await user.click(back());
+    expect(backLink()).toHaveAccessibleName('Списки');
+    await user.click(backLink());
     expect(app.location()).toBe('/lists');
   });
 
@@ -277,10 +271,10 @@ describe('Back from a List', () => {
     renderApp(`/lists/${groceries.id}/settings`);
     await screen.findByRole('heading', { level: 1, name: 'Настройки списка' });
 
-    expect(back()).toHaveAccessibleName('Супермаркет');
-    await user.click(back());
+    expect(backLink()).toHaveAccessibleName('Супермаркет');
+    await user.click(backLink());
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
-    expect(back()).toHaveAccessibleName('Списки');
+    expect(backLink()).toHaveAccessibleName('Списки');
   });
 
   it('keeps going to the Child page from a Child list opened directly', async () => {
@@ -288,9 +282,9 @@ describe('Back from a List', () => {
     await screen.findByRole('heading', { level: 1, name: 'Школа' });
 
     await waitFor(() => {
-      expect(back()).toHaveAccessibleName('Маша');
+      expect(backLink()).toHaveAccessibleName('Маша');
     });
-    expect(back()).toHaveAttribute('href', `/children/${masha.id}`);
+    expect(backLink()).toHaveAttribute('href', `/children/${masha.id}`);
   });
 });
 
@@ -306,17 +300,10 @@ describe('Back from a List opened from Home, after an inner screen', () => {
     ]);
   });
 
-  /** The back link in the nav bar. */
-  function back() {
-    const [link] = within(screen.getByRole('banner')).getAllByRole('link');
-    if (link === undefined) throw new Error('no back link');
-    return link;
-  }
-
   /** Taps back until the List screen named `name` is shown. */
   async function backTo(user: User, name: string) {
     while (screen.queryByRole('heading', { level: 1, name }) === null) {
-      await user.click(back());
+      await user.click(backLink());
       await waitFor(() => {
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       });
@@ -371,8 +358,8 @@ describe('Back from a List opened from Home, after an inner screen', () => {
     await visit(user);
     await backTo(user, name);
 
-    expect(back()).toHaveAccessibleName('Семья');
-    await user.click(back());
+    expect(backLink()).toHaveAccessibleName('Семья');
+    await user.click(backLink());
     expect(app.location()).toBe('/');
   });
 });
@@ -428,7 +415,10 @@ describe('Deleting a List', () => {
 describe('A toast on the tab screens', () => {
   const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
-  /** The toast's floating frame, which sets how far above the window's bottom it sits. */
+  /**
+   * The toast's floating frame, which sets how far above the window's bottom it sits: jsdom lays
+   * nothing out, so its bottom padding class is the one thing a test can see of its position.
+   */
   async function toastFrame() {
     const alert = await screen.findByRole('alert');
     const frame = alert.parentElement;

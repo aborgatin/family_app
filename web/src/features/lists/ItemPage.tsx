@@ -26,7 +26,7 @@ import { listPath } from './listPaths';
 import { KIND_TEXTS, type Item, type List, type Repeat } from './listTypes';
 import { isGoalList, type GoalHome } from './useGoalLists';
 import { useItems } from './useItems';
-import { useListOrigin } from './useListHome';
+import { useListOrigin } from './useListBack';
 import { useLists } from './useLists';
 
 interface ItemPageProps {
