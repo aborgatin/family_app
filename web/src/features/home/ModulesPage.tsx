@@ -24,7 +24,8 @@ import { useModules, type ChosenModule } from './useModules';
 /**
  * The screen «Разделы» (`MODULES_PATH`, #234): every Module with a switch, whether this Member's
  * Home shows it, and a drag handle, its place there; a trial one is marked «Пробуем». Opened from
- * «Изменить» on Home, back goes there; otherwise to Settings.
+ * «Изменить» on Home, back goes there; otherwise to Settings. The rows come once a pull has brought
+ * the choices made on other devices, at once on any device that has synced, offline too.
  */
 export function ModulesPage() {
   const { t } = useTranslation();
@@ -33,7 +34,8 @@ export function ModulesPage() {
     title: t('settings.title'),
   };
   const lines = useFooterLines();
-  const { modules, setShown, move } = useModules();
+  const { modules, pulled, setShown, move } = useModules();
+  const ready = modules !== undefined && pulled;
   const list = useEditableList();
   const failures = useRowFailures();
 
@@ -47,9 +49,9 @@ export function ModulesPage() {
           lines.failure(list.error),
           { text: t('home.modulesAbout') },
         ]}
-        {...(modules === undefined && { after: <LoadingRow /> })}
+        {...(!ready && { after: <LoadingRow /> })}
       >
-        {modules !== undefined && (
+        {ready && (
           <SortableList
             items={modules}
             itemId={(module) => module.id}

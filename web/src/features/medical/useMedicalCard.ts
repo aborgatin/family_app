@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { deleteRow, upsertRow, upsertRows, useRows, type SyncedTable } from '@/shared/sync';
-import { positionAfterMove } from '@/shared/ui';
-import { conditionsInOrder, illnessesInOrder, lastAmount, positionsOf } from './illnessRules';
+import { positionAfterMove, risingPositions } from '@/shared/ui';
+import { conditionsInOrder, illnessesInOrder, lastAmount } from './illnessRules';
 import { isOn, optionalText, type Illness, type IllnessEvent, type Person } from './medicalTypes';
 
 /** When an event happened, and its Description, as every event sheet saves them. */
@@ -294,4 +294,9 @@ export function useMedicalCard(person: Person) {
     removeIllness,
     removeEvent,
   };
+}
+
+/** The positions of Conditions in order (`conditionsInOrder`), for `positionAfterMove`. */
+function positionsOf(conditions: readonly Illness[]): number[] {
+  return risingPositions(conditions.map(({ position }) => position));
 }

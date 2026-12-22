@@ -109,7 +109,7 @@ const doneEarlier = [
 /** The Modules on the screen «Разделы» (#234). */
 const MODULES = ["Медкарта", "Цели", "Идеи", "Ссылки", "Рецепты", "Поездки"];
 /** A step on the screen «Разделы» that turns this Module's switch off. */
-const flipModule = (name) => async (page) => {
+const hideModule = (name) => async (page) => {
   await page.getByRole("list", { name: "Разделы" }).getByText(name, { exact: true }).click();
   await page.getByRole("switch", { name, checked: false }).waitFor();
 };
@@ -608,7 +608,7 @@ export default {
       path: "/settings/modules",
       isolate: true,
       steps: [
-        ...["Ссылки", "Рецепты", "Поездки"].map(flipModule),
+        ...["Ссылки", "Рецепты", "Поездки"].map(hideModule),
         moveIdeasFirst,
         ...backToHome,
         { waitFor: 'role=region[name="Разделы"] >> role=link[name="Идеи"]' },
@@ -618,7 +618,7 @@ export default {
       name: "home-modules-hidden",
       path: "/settings/modules",
       isolate: true,
-      steps: [...MODULES.map(flipModule), ...backToHome],
+      steps: [...MODULES.map(hideModule), ...backToHome],
     },
     // «Идеи» counts Анна's Ideas awaiting her answer: two of Борис's questions (#215).
     {
@@ -2419,7 +2419,7 @@ export default {
       name: "settings-modules-chosen",
       path: "/settings/modules",
       isolate: true,
-      steps: [...["Ссылки", "Поездки"].map(flipModule), moveIdeasFirst],
+      steps: [...["Ссылки", "Поездки"].map(hideModule), moveIdeasFirst],
     },
     // «Ассистенты» with Claude connected: its name as the row's value.
     {

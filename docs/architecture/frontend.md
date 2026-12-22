@@ -433,6 +433,8 @@ code that touches IndexedDB or the sync API:
 - `rows.ts`, what features use:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
+  - `useTablePulled(table)`: the same for one table: also `false` just after an update of the app adds
+    it, until the full pull (the screen «Разделы», #234).
   - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
     unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
@@ -1133,7 +1135,9 @@ and `move`, over the synced table `module_choice` through the Outbox, so offline
   one, in the app's order; two in one place (two devices offline) are in the app's order, and
   the next move sets them apart.
 - A choice of a Module this app doesn't know is ignored.
-- A device that hasn't pulled yet shows the defaults.
+- Until a pull has brought the choices (a new login, an app just updated from before them), Home
+  shows the defaults and this screen a `LoadingRow` (`pulled`, from `useTablePulled`): a first move
+  places every Module, so it would replace the order set on another device.
 
 **Trial Modules** («Пробуем»; the first will be Recipes, #218, and Links, #235). Ship a Module being
 tried out with `state: 'trial'`: no tile until the Member turns it on, and a «Пробуем» `Badge` on

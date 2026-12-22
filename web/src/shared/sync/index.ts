@@ -6,6 +6,7 @@ export { claimLocalStore, ownerCopy, saveOwnerCopy } from './localStore';
 export {
   byId,
   usePulled,
+  useTablePulled,
   useRows,
   useSyncedRows,
   upsertRow,

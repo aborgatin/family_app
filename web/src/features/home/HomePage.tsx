@@ -48,8 +48,8 @@ export function HomePage({ tabBar }: { tabBar: ReactNode }) {
 /**
  * «Разделы»: the Modules this Member shows, in their order, the upcoming ones greyed; «Идеи» counts
  * this Member's Ideas awaiting their answer. «Изменить» opens the screen that picks them. Nothing
- * at all, the header included, while every Module is hidden (Settings is the way back) and until
- * the first local read, so a hidden tile never flashes.
+ * at all, the header included, while every Module is hidden (Settings is the way back), and until
+ * the first local read. A device no pull has reached yet shows the defaults.
  */
 function ModuleTiles() {
   const { t } = useTranslation();

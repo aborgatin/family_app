@@ -219,9 +219,19 @@ const TABLES_KEY = 'tables';
  * the rows the older app skipped.
  */
 export async function storedVersionCoversEveryTable(): Promise<boolean> {
-  const meta = await localStore.meta.get(TABLES_KEY);
-  const covered = Array.isArray(meta?.value) ? (meta.value as unknown[]) : [];
+  const covered = await coveredTables();
   return SYNCED_TABLES.every((table) => covered.includes(table));
+}
+
+/** Whether a pull has brought `table`'s rows: not on a new device, nor just after an update adds it. */
+export async function storedVersionCovers(table: SyncedTable): Promise<boolean> {
+  return (await coveredTables()).includes(table);
+}
+
+/** The tables the stored Version covers (`storeVersion`). */
+async function coveredTables(): Promise<unknown[]> {
+  const meta = await localStore.meta.get(TABLES_KEY);
+  return Array.isArray(meta?.value) ? (meta.value as unknown[]) : [];
 }
 
 /** The Member whose data the store holds (set when they log in on this device). */

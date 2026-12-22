@@ -1540,7 +1540,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
    - `apply(operation)`: `return Outcome.deleteWins(operation, repository.findById(id),
      this::upsert, this::delete)` (the entity implements `sync.SyncedRecord`). It answers `IGNORED`
      for a deleted row and for deleting an unknown one (delete wins). A table with name-based ids
-     uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews).
+     uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews), unless its
+     rows are never deleted (Module choices).
      `delete(entity)`: `markDeleted()`, `saveAndFlush` → `APPLIED`. `upsert(operation, existing)`:
      merge the carried fields (`operation.has/text`) over the stored ones, validate everything
      (unknown id: every required field must be there), throw `FieldErrors`/`ApiException` to reject,

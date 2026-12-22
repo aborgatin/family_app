@@ -65,7 +65,7 @@ export { DateRow } from './DateRow';
 export { FileRow } from './FileRow';
 export { FileViewer } from './FileViewer';
 export { Sheet } from './Sheet';
-export { positionAfterMove } from './positionAfterMove';
+export { positionAfterMove, risingPositions } from './positionAfterMove';
 export { SortableList, type SortableRow } from './SortableList';
 export { Toast } from './Toast';
 export { EditButton, type EditMode } from './EditButton';

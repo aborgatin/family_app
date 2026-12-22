@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
-import { nameBasedId, upsertRow, upsertRows, useRows } from '@/shared/sync';
-import { positionAfterMove } from '@/shared/ui';
+import { nameBasedId, upsertRow, upsertRows, useRows, useTablePulled } from '@/shared/sync';
+import { positionAfterMove, risingPositions } from '@/shared/ui';
 import { MODULES, type ModuleId } from './modules';
 
 const TABLE = 'module_choice';
@@ -43,28 +43,18 @@ function chosen(choices: readonly ModuleChoice[]): ChosenModule[] {
 }
 
 /**
- * The Modules' positions in their order, each above the one before: a Module without a place, or in
- * the same place as another (two devices moving offline), gets the next one.
- */
-function risingPositions(modules: readonly ChosenModule[]): number[] {
-  let previous: number | undefined;
-  return modules.map(({ position }) => {
-    if (previous === undefined) previous = position ?? 1;
-    else previous = position !== undefined && position > previous ? position : previous + 1;
-    return previous;
-  });
-}
-
-/**
  * The Modules as the Member chose them, every one, hidden ones too, in their order (`undefined`
  * until the first local read), and every change to them: the only data access for Module choices. It
  * reads the local store and writes through the Outbox (S4), so it works the same offline. One row
  * per Module, its id the UUID v5 of the Module in the Member's id (sync.md), so every device
  * changes a Module in the same row; whether it shows and its place are apart (Last write wins per
- * field), so a move never stores a choice to show.
+ * field), so a move never stores a choice to show. `pulled`: whether a pull has brought the choices
+ * made on the Member's other devices; until then they are unknown, `modules` shows the defaults, and
+ * a move, which places every Module, would replace the order set there.
  */
 export function useModules() {
   const rows = useRows(TABLE) as ModuleChoice[] | undefined;
+  const pulled = useTablePulled(TABLE) === true;
   const memberId = useSession().session.member?.id;
   const modules = useMemo(() => (rows === undefined ? undefined : chosen(rows)), [rows]);
 
@@ -89,7 +79,7 @@ export function useModules() {
    */
   async function move(module: ModuleId, to: number) {
     if (modules === undefined) return;
-    const positions = risingPositions(modules);
+    const positions = risingPositions(modules.map((m) => m.position));
     const from = modules.findIndex(({ id }) => id === module);
     const position = positionAfterMove(positions, from, to);
     if (position === undefined) return;
@@ -102,5 +92,5 @@ export function useModules() {
     );
   }
 
-  return { modules, setShown, move };
+  return { modules, pulled, setShown, move };
 }

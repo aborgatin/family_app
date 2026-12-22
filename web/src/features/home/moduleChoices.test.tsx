@@ -281,6 +281,43 @@ describe('The screen «Разделы»', () => {
     await showing(['Идеи', 'Медкарта', 'Ссылки', 'Цели', 'Рецепты', 'Поездки']);
   });
 
+  it.each([
+    ['a device that has just logged in', undefined],
+    ['an app just updated from before Module choices', 19],
+  ])(
+    'waits for the first pull on %s, so a move keeps the order set elsewhere',
+    async (_, version) => {
+      if (version !== undefined) {
+        await upgradeStoreFrom(version, async (older) => {
+          await older.table('meta').bulkPut([
+            { key: 'version', value: 1 },
+            { key: 'tables', value: ['member', 'pin'] },
+          ]);
+        });
+      }
+      syncServer.seed('module_choice', [
+        moduleChoiceRow('trips', { position: 1 }),
+        moduleChoiceRow('recipes', { position: 2 }),
+      ]);
+      const release = syncServer.holdPulls();
+      const user = userEvent.setup();
+
+      const app = renderApp(PATH);
+      await screen.findByRole('heading', { level: 1, name: 'Разделы' });
+      await waitFor(() => {
+        expect(syncServer.pulls).toHaveLength(1);
+      });
+      // Let the screen read the store as it is before the pull.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+
+      release();
+      await move(user, 'Рецепты', '[ArrowUp]');
+      await app.router.navigate('/');
+      await showing(['Рецепты', 'Поездки', 'Медкарта', 'Цели', 'Идеи', 'Ссылки']);
+    },
+  );
+
   it('works offline, and sends the changes when the server is back', async () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);
