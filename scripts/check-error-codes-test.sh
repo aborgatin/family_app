@@ -127,6 +127,15 @@ class SubscriptionRequest {
 EOF
 expect fail "a dotted code passed to another object in a file that uses FieldErrors" "$tree"
 
+tree="$(new_tree field-name-same-variable)"
+cat >"$tree/backend/src/main/java/app/SubscriptionRequest.java" <<'EOF'
+class SubscriptionRequest {
+  void check(FieldErrors errors) { errors.add("device.secret", FieldErrors.REQUIRED); }
+  Result gone(ToolErrors errors) { return errors.result("device.gone", Map.of()); }
+}
+EOF
+expect fail "a dotted code passed to another type's variable named like the FieldErrors one" "$tree"
+
 tree="$(new_tree unmapped-field)"
 cat >"$tree/backend/src/main/java/app/FieldErrors.java" <<'EOF'
 class FieldErrors {
