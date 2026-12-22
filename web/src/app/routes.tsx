@@ -87,6 +87,8 @@ import {
 import { AppShell } from '@/shared/ui';
 import { AppTabBar } from './AppTabBar';
 import { SaveRejectedToast } from './SaveRejectedToast';
+import { ScreenErrorPage } from './ScreenErrorPage';
+import { UnknownAddressPage } from './UnknownAddressPage';
 
 export const routes: RouteObject[] = [
   {
@@ -101,6 +103,7 @@ export const routes: RouteObject[] = [
         // Asks the server for the session once, then redirects: to /setup on a fresh install, to
         // /login (and back afterwards) when this device is logged out.
         element: <AuthGuard />,
+        errorElement: <ScreenErrorPage />,
         children: [
           { path: HOME_PATH, element: <HomePage tabBar={<AppTabBar />} /> },
           { path: LISTS_PATH, element: <ListsPage tabBar={<AppTabBar />} /> },
@@ -185,6 +188,8 @@ export const routes: RouteObject[] = [
             path: MEDICINES_SETTINGS_PATH,
             element: <MedicinesPage settingsPath={SETTINGS_PATH} />,
           },
+          // Any other address: maybe a screen of a newer version, which a push already opens.
+          { path: '*', element: <UnknownAddressPage /> },
         ],
       },
     ],

@@ -15,7 +15,8 @@ step with the headings).
 - [Folders and import rules](#folders-and-import-rules): the `src/` tree, feature folders, layer
   direction and the lint that enforces it (M3)
 - [Routing and the auth guard](#routing-and-the-auth-guard): every route and screen, `AuthGuard`,
-  session states, logout and pending logout, an Assistant's login and consent screen
+  session states, an unknown address, a screen that throws, logout and pending logout, an
+  Assistant's login and consent screen
 - [API client and errors](#api-client-and-errors): `@/shared/api`, CSRF, `ApiError`, mapping error
   codes to messages (I3)
 - [Local store and sync](#local-store-and-sync): the Dexie store and its versions, the Outbox, the
@@ -76,7 +77,8 @@ URLs (header of that script). Vite proxies `/api` to `BACKEND_URL` (default
 web/src/
   main.tsx              createBrowserRouter(routes) inside <AppProviders>; imports shared/ui/theme.css
   app/                  routes.tsx, AppProviders.tsx (I18nextProvider), SaveRejectedToast,
-                        AppTabBar (the tab bar «Главная» / «Списки», given to those two screens)
+                        AppTabBar (the tab bar «Главная» / «Списки», given to those two screens),
+                        UnknownAddressPage (`*`), ScreenErrorPage (a screen that threw)
   features/
     auth/               session, guard, setup (bootstrap), login, LogoutSection + useLogout, Invite acceptance,
                         password reset; LinkScreen (link-check states); GrammaticalGender (type)
@@ -147,15 +149,18 @@ web/src/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
     load/               useLoad(): load / failed / retry for anything fetched once
-    browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app (mocked in tests)
+    browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app;
+                        reloadPage() (all mocked in tests)
     codes/              knownCode(codes, value): a stored or synced string narrowed to a known code
     deviceStorage/      deviceValue(key): a value in this device's localStorage, blocked storage
-                        falling back to the caller's default (theme, «Списки» kind, pending logout)
+                        falling back to the caller's default (theme, «Списки» kind, pending logout);
+                        windowValue(key): the same in this window's sessionStorage
     sync/               local store (Dexie), sync engine, useRows / useSyncedRows / upsertRow /
                         deleteRow, useSaveRejection, startSync / stopSync / onSessionEnded
     push/               this device and push: readPushState, subscribeThisDevice,
                         resyncSubscription (launch), forgetSubscription (logout), pushApi
-    pwa/                startAppUpdates(): a new version without a force-close (see PWA, Updates)
+    pwa/                startAppUpdates(): a new version without a force-close; takeUpdate(): at once, for
+                        a screen with nothing to lose (see PWA, Updates)
     files/              opened Document files kept on the device (Cache Storage): cachedFile,
                         keepFile, forgetFile, forgetFilesExcept, clearFileCache (logout)
     palette/            Child color palette (childColors.json), Avatar set (childAvatars.json)
@@ -244,6 +249,18 @@ frame around every screen.
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
 | `/whats-new`             | `AnnouncementListPage` «Что нового» (the Announcement list; back to «Семья») | logged in |
+| `*` (any other address)  | `UnknownAddressPage` (updates the app, or «Такой страницы нет») | logged in |
+
+**An unknown address** (`app/UnknownAddressPage`, #232) may be a screen of a newer version: a push
+opens it, and the phone still runs the old one. So the screen says «Обновляем приложение…» and
+takes a new version at once (`takeUpdate`, [PWA](#pwa) "Updates"), which reloads the page at the
+same address. No new version, or a check that can't run: «Такой страницы нет» with «На главную».
+Not there in 15 seconds: «Не удалось обновить» with «Попробовать ещё раз». `*` matches every
+address, so a check that a path is a screen has to leave it out (`announcementRoutes.test.ts`).
+
+**A screen that throws** shows `app/ScreenErrorPage`, the `errorElement` of the `AuthGuard` route:
+«Что-то пошло не так» with «Обновить» (reloads the page) and «На главную». It never reloads by
+itself.
 
 **Tabs** (#213): Home (`HOME_PATH`) and «Списки» (`LISTS_PATH`, a valid Announcement `url`) each
 give their `Page` the app's `tabBar` (`app/AppTabBar`: the `TabBar` «Главная», «Списки»), so inner
@@ -1871,7 +1888,16 @@ a Vite native-config-loader warning).
   worker takes control of a page that already had one, the page reloads once, at once if it came
   back (or loaded) less than 10 s ago and nothing was touched or typed since, else at the next
   return to the foreground. It never reloads under the Member's hands; offline changes are safe
-  anyway in the Outbox. `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`,
+  anyway in the Outbox. **At an unknown address** (#232) there is nothing to lose, so
+  `takeUpdate(address, onNoUpdate)` doesn't wait for that moment: it checks for an update at once
+  and reloads whenever the new worker takes over while the screen is open, or right away when one
+  took over earlier: its reload is still pending, or it took over while the page was loading,
+  before anything listened (`isOutdated`: the worker's `index.html` names another script). It
+  reports `none` (no new version, no service worker, offline) or `late` (15 s, `UPDATE_WAIT_MS`,
+  the check included). Before reloading, unless for a pending reload, it
+  keeps the address in `sessionStorage` (`family-app.reloaded-at`); the page that loads there with
+  the address still unknown says `none` without another check, so it can't reload in a loop.
+  `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`,
   `index.html` and the manifest with `no-cache` and `/assets/**` as immutable.
 - Installability was checked with headless Chrome (`Page.getInstallabilityErrors`); Lighthouse no
   longer has a PWA audit.
@@ -1922,6 +1948,7 @@ helper a second test file needs moves here.
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
+| `updatingApp({ check, controlled, registered })` (`@/test/updatingApp`) | the app taking a new version: starts `startAppUpdates` on a fake service worker (jsdom has none), before `renderApp`; `newWorkerTakesOver()`, `touch()`, the recorded `reload` and `update`, `stop()` after the test |
 | `readMultipart(request)` (`@/test/multipart`) | an MSW handler reading a `multipart/form-data` upload; `network.ts` encodes a `FormData` body as a browser does (jsdom's `FormData` is not Node's) |
 | `dayParts`, `localDay` (`@/shared/dates`, app code) | a `YYYY-MM-DD` day in a test or in code: lint rejects parsing one by hand elsewhere |
 

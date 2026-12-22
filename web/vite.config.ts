@@ -37,7 +37,7 @@ const iconPreset: Preset = {
  * Updates: the new service worker installs in the background, skips waiting and takes over. The
  * open page then reloads itself only at a safe moment, when the app comes back to the foreground
  * (`startAppUpdates` in src/shared/pwa, #126), never under the Member's hands, and without a
- * prompt.
+ * prompt; at an address it doesn't know, at once (`takeUpdate`, #232).
  *
  * The service worker precaches the built app shell (and shows pushes). It has no runtime caching,
  * and navigations under /api and /actuator are never answered with the cached shell, so the API

@@ -97,9 +97,15 @@ rather than skip, since a skipped required check would let the PR merge untested
 
 Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the
 backend build and the web tests and build in one command from any directory; `scripts/check.sh
---image` also builds the image and runs `scripts/image-smoke-test.sh`. It fails early when Docker is
-not running. `scripts/check.sh --changed` skips the web or backend steps by the same path filters as
-the `changes` job, read from `ci.yml`.
+--image` also builds the image and runs `scripts/image-smoke-test.sh`, and `--stack` the deploy
+stack and backup/restore tests too, as the `image` job does. It fails early when Docker is not
+running. `scripts/check.sh --changed` skips the web or backend steps by the same path filters as
+the `changes` job, read from `ci.yml`. A run stops itself at `CHECK_TIME_LIMIT` (20 minutes after
+its turn in the queue); a test script run by hand gets a limit from `scripts/with-time-limit.sh`.
+
+The deploy stack and backup/restore tests need the stack's fixed subnet (`172.28.14.0/24`,
+[Compose services](#compose-services)): only one such stack fits on a Docker. They fail at once,
+naming the network that holds it and the `docker compose -p <project> down` that frees it.
 
 Image tags: `ghcr.io/aborgatin/family_app:<full commit SHA>` and `:latest`; the image's
 `org.opencontainers.image.revision` label holds the same SHA. Deploy is manual; CI
@@ -376,6 +382,12 @@ switch on, telling them what is new. The catalog is
   so that every phone had a service worker that reads the `announcement` payload before the first
   one was sent. A future new kind of push message follows the same rule: ship the worker that reads
   it one release before anything sends it.
+- **A push that opens a new screen**: a push (an Announcement, the Update summary, any
+  Notification) may open a screen that is new in its own release only once the fix of #232 went out
+  in an **earlier** release. A tap opens the version the phone already has, so it is that version
+  which has to know how to update itself at an address it doesn't have (frontend.md "Routing", "An
+  unknown address"). Until then, leave the `url` out or point it at a screen the previous release
+  had. No check guards this: `announcementRoutes.test.ts` knows only the new version's screens.
 - **An exception, the month Reminder** (`monthReminder`, spec #151, ticket #163): its worker
   ships in the same release as the server that sends it. Nothing sends one until the morning of the
   next 1st (`REMINDER_MORNING_TIME`), so the phones have days to update their worker first. A phone

@@ -1,12 +1,17 @@
 /**
- * Leaving the app for a page the server answers, as a full navigation: an Assistant's
- * authorization (spec #167). The app's own screens move with the router instead. jsdom can't
- * navigate, so tests replace this module.
+ * Leaving the app for a page the server answers, as a full navigation (an Assistant's
+ * authorization, spec #167), and loading the app again. The app's own screens move with the
+ * router instead. jsdom can't navigate, so tests replace this module.
  */
 
 /** Opens `url` in place of the app. */
 export function leavePage(url: string): void {
   window.location.assign(url);
+}
+
+/** Loads the app again at the same address. */
+export function reloadPage(): void {
+  window.location.reload();
 }
 
 /**
