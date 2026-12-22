@@ -60,7 +60,8 @@ export function newFolderId(): string {
 /**
  * Every Folder the Member sees (the pull never brings the other Member's Private ones), in the
  * order of «Ссылки»: the pinned ones, then by name. The only data access for Folders, their
- * Pins and Mutes: it reads the local store and writes through the Outbox (S4), so it works the same offline.
+ * Pins and Mutes: it reads the local store and writes through the Outbox (S4), so it works the same
+ * offline.
  * `loading` until a pull has brought the Folders, so a new device doesn't say there are none.
  */
 export function useFolders() {

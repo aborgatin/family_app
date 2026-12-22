@@ -11,8 +11,8 @@ import { useLinks } from './useLinks';
 /**
  * A Folder's screen (`/links/folders/:folderId`), back to «Ссылки»: its Links, newest first. «+»
  * saves a Link into it; «⋯» pins it («Закрепить» / «Открепить»), Mutes a Shared one («Без
- * уведомлений» / «Включить уведомления») and opens «Настройки». A Folder that goes while open (deleted, or made Private by its Owner) says so. Data only through
- * `useLinks()`.
+ * уведомлений» / «Включить уведомления») and opens «Настройки». A Folder that goes while open
+ * (deleted, or made Private by its Owner) says so. Data only through `useLinks()`.
  */
 export function FolderPage() {
   const { t } = useTranslation();
