@@ -4,10 +4,18 @@
 #   deploy/restore.sh --list                          "<remote> <dump>" for each target, oldest first
 #   deploy/restore.sh [--from <remote>] <dump>        replace the live database (asks first)
 #   deploy/restore.sh [--from <remote>] --scratch <db> <dump>   restore into a new database <db>
+#   deploy/restore.sh --documents [--at <time>] [<document id>]  Document files back into R2
 #
 # <dump> is a local pg_dump file, or the name of a dump on a target (as --list prints it), which is
 # downloaded and decrypted first: from <remote>, or else from the first of BACKUP_REMOTES that has
 # it. Same settings as backup.sh (deploy/.env).
+#
+# --documents copies Document files from their mirror BACKUP_DOCUMENTS_TARGET (ADR-0014) into the
+# app's bucket, with the app's own token (DOCUMENTS_S3_*; the backup's token only reads): the object
+# documents/<document id>, or with no id every object, overwriting one that differs. Nothing in the
+# bucket is deleted and the app keeps running. --at <time> (`"2026-12-20 03:00:00"` in UTC, or an
+# age such as `2d`) reads a B2 mirror as it was then, with the versions hidden since: a Document
+# deleted in the app, or an object overwritten.
 #
 # Replacing the live database stops the app, drops and recreates the database, restores the dump
 # and starts the app again. Everything written since the dump is lost, so it asks the operator to
@@ -21,7 +29,7 @@ set -euo pipefail
 . "$(dirname "$0")/backup-common.sh"
 
 usage() {
-  sed -n '4,6p' "$0" | sed 's/^# *//' >&2
+  sed -n '4,7p' "$0" | sed 's/^# *//' >&2
   exit 2
 }
 
@@ -114,6 +122,48 @@ live_restore() {
   log "restore done"
 }
 
+# restore_documents [--at <time>] [<document id>]
+restore_documents() {
+  local at="" id="" target bucket
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --at)
+        [ $# -ge 2 ] || usage
+        at="$2"
+        shift 2
+        ;;
+      -*) usage ;;
+      *)
+        [ -z "$id" ] || usage
+        id="$1"
+        shift
+        ;;
+    esac
+  done
+  target="$(setting BACKUP_DOCUMENTS_TARGET)"
+  bucket="$(setting DOCUMENTS_S3_BUCKET)"
+  [ -n "$target" ] || { log "BACKUP_DOCUMENTS_TARGET is empty"; return 1; }
+  [ -n "$bucket" ] || { log "DOCUMENTS_S3_BUCKET is empty"; return 1; }
+  # The app's bucket as the remote `appdocuments:` (backup-common.sh passes these to rclone).
+  export RCLONE_CONFIG_APPDOCUMENTS_TYPE=s3 RCLONE_CONFIG_APPDOCUMENTS_PROVIDER=Cloudflare
+  export RCLONE_CONFIG_APPDOCUMENTS_NO_CHECK_BUCKET=true
+  RCLONE_CONFIG_APPDOCUMENTS_ENDPOINT="$(setting DOCUMENTS_S3_ENDPOINT)"
+  RCLONE_CONFIG_APPDOCUMENTS_ACCESS_KEY_ID="$(setting DOCUMENTS_S3_ACCESS_KEY_ID)"
+  RCLONE_CONFIG_APPDOCUMENTS_SECRET_ACCESS_KEY="$(setting DOCUMENTS_S3_SECRET_ACCESS_KEY)"
+  export RCLONE_CONFIG_APPDOCUMENTS_ENDPOINT RCLONE_CONFIG_APPDOCUMENTS_ACCESS_KEY_ID \
+    RCLONE_CONFIG_APPDOCUMENTS_SECRET_ACCESS_KEY
+  if [ -n "$id" ]; then
+    [[ "$id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
+      { log "not a Document id (a lowercase UUID): $id"; return 1; }
+    log "restoring documents/$id from $target${at:+ as it was at $at} into $bucket"
+    rclone copyto ${at:+--b2-version-at "$at"} "$target/documents/$id" "appdocuments:$bucket/documents/$id"
+  else
+    log "restoring every Document file from $target${at:+ as it was at $at} into $bucket"
+    rclone copy ${at:+--b2-version-at "$at"} --log-level INFO --stats-one-line "$target" "appdocuments:$bucket"
+  fi
+  log "restore done"
+}
+
 from=""
 if [ "${1:-}" = "--from" ]; then
   [ $# -ge 2 ] || usage
@@ -125,6 +175,11 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 case "$1" in
+  --documents)
+    [ -z "$from" ] || usage
+    shift
+    restore_documents "$@"
+    ;;
   --list)
     [ $# -eq 1 ] || usage
     list_all

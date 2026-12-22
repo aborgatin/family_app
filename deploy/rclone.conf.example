@@ -21,3 +21,26 @@ secret_access_key = xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 endpoint = https://xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.r2.cloudflarestorage.com
 acl = private
 no_check_bucket = true
+
+# The Documents mirror (ADR-0014; BACKUP_DOCUMENTS_SOURCE and BACKUP_DOCUMENTS_TARGET in `.env`).
+# backup.sh copies the objects as they are: the app encrypted them already.
+
+# Backblaze B2: the bucket of Document files only, with an application key for that bucket WITHOUT
+# deleteFiles (listBuckets,listFiles,readFiles,writeFiles; the B2 CLI makes one, deployment.md
+# "Server set-up checklist"). hard_delete = false (B2's default, here so nobody flips it): a file
+# removed in R2 is hidden here, and the bucket's lifecycle rule deletes it 30 days later.
+[b2-documents]
+type = b2
+account = 000xxxxxxxxxxxx0000000000
+key = K000xxxxxxxxxxxxxxxxxxxxxxxxxxx
+hard_delete = false
+
+# Cloudflare R2: the Documents bucket, read with its own R2 API token, Object Read only, for that
+# bucket only (not the app's read-write token). Same endpoint as DOCUMENTS_S3_ENDPOINT.
+[r2-documents]
+type = s3
+provider = Cloudflare
+access_key_id = xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+secret_access_key = xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+endpoint = https://xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.r2.cloudflarestorage.com
+no_check_bucket = true
