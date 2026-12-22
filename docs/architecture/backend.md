@@ -1700,6 +1700,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   ~270 MB and its 20 MB upload (copied several times on its way to the file store) ran out (#176);
   capped, ~220 MB. Reuse an existing test configuration where a test can; a test that sends a
   large body streams it (`BodyPublishers.concat`) rather than copying it.
+- **One PostgreSQL per test run**: `PostgresTestcontainer` starts one container and gives each test
+  context a database of its own on it, so cached contexts never share rows. A test that starts the
+  app itself (`HttpDevice.startApp`) takes an empty database from
+  `PostgresTestcontainer.newDatabase()`, or its context's by injecting `JdbcConnectionDetails`.
 - A test that fails only sometimes is fixed test-first, as on the web:
   `scripts/repeat-test.sh <path to the test class .java> [n]` red (some runs fail), fix, then n/n.
 - `scripts/check.sh` runs everything from any directory: the guards and the cheap web steps first
@@ -1707,6 +1711,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `test` and `build`, and ends with a summary of every step (`--keep-going`, `--image`, `--stack`:
   its header). Formatting is checked, not applied: `scripts/quick-check.sh --fix` formats, and
   without `--fix` runs the format checks, lint, typecheck and Error Prone in about 20 s.
+  From the web steps on, one `check.sh` runs at a time on a computer: others wait their turn and
+  say every minute which worktree they wait for (`scripts/lib/check-queue.sh`;
+  `CHECK_MAX_RUNS=2` lets two run).
 
 ## Local development
 

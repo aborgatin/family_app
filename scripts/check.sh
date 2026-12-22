@@ -10,8 +10,8 @@
 #   1. guards, each after its self-test: scripts/check-migrations.sh against origin/main,
 #      check-error-codes.sh (I3, the mcp registry), check-shell.sh (pipes under pipefail),
 #      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
-#      clicks), and the screenshot-test.sh, dev-test.sh, with-toolchain.sh, lib-source.sh and
-#      .claude/hooks/no-pattern-kill.sh and behind-main.sh self-tests;
+#      clicks), and the screenshot-test.sh, dev-test.sh, check-queue.sh, with-toolchain.sh,
+#      lib-source.sh and .claude/hooks/no-pattern-kill.sh and behind-main.sh self-tests;
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
 #      `format:check`, `lint`, `typecheck`;
 #   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
@@ -25,6 +25,10 @@
 # One run per worktree: check.sh holds .check.lock at the repo root while it runs. A second check.sh
 # in the same worktree waits for it; a `gradlew test` there fails at once, naming it (the lock in
 # backend/build.gradle.kts). A lock whose process is gone is taken over.
+#
+# One check's heavy steps at a time on this computer: from the web steps on, check.sh waits for its
+# turn (scripts/lib/check-queue.sh), saying every minute which worktree it waits for; the guards run
+# at once. CHECK_MAX_RUNS=2 lets two run together. Only full checks queue, not a `gradlew test`.
 #
 # Other worktrees' backend tests share this Docker: before the backend step check.sh warns when
 # CHECK_WARN_TEST_RUNS (default 2) or more other test runs have PostgreSQL containers up, as a
@@ -67,6 +71,7 @@ docker info >/dev/null 2>&1 ||
 source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
 use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
+source "$root/scripts/lib/check-queue.sh"
 
 # --- one run per worktree -------------------------------------------------------------------------
 lock="$root/.check.lock"
@@ -101,6 +106,7 @@ failed=false
 finished=false
 
 summary() {
+  leave_check_queue
   release
   ((${#names[@]} > 0)) || return 0
   echo
@@ -190,8 +196,12 @@ step "doc width guard" "" guard_doc_width
 step "screenshot guard (real clicks)" "" guard_screens
 step "screenshot script self-test (dates, gallery, layout)" "" "$root/scripts/screenshot-test.sh"
 step "dev.sh new-migration gate self-test" "" self_test scripts/dev-test.sh
+step "check queue self-test" "" self_test scripts/check-queue-test.sh
 step "toolchain wrapper self-test" "" self_test scripts/with-toolchain-test.sh
 step "lib-source.sh self-test" "" self_test scripts/lib-source-test.sh
+
+# The heavy steps start here. After a failed guard they are skipped, so there is nothing to wait for.
+if ! $failed || $keep_going; then enter_check_queue "$root"; fi
 
 if [[ ! -f "$root/web/node_modules/.package-lock.json" || "$root/web/package-lock.json" -nt "$root/web/node_modules/.package-lock.json" ]]; then
   step "web: npm ci" "" web npm ci

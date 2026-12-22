@@ -19,7 +19,8 @@ step with the headings).
 - [Static sites](#static-sites): other sites the same Caddy serves (`deploy/sites/`, `/var/www`),
   uploading a page
 - [Environment variables](#environment-variables): every `deploy/.env` setting and what reads it
-- [Deploy and rollback](#deploy-and-rollback): pulling a new image, rolling back to a tag
+- [Deploy and rollback](#deploy-and-rollback): the checks before (publish, Announcements, `deploy/`,
+  migrations), pulling a new image, checking it, rolling back to a tag
 - [Production QA](#production-qa): reading the app's log on the server, the client checklist for a
   release that adds an Assistant integration
 - [Adding an Announcement to a release](#adding-an-announcement-to-a-release): the «Что нового»
@@ -233,20 +234,41 @@ A new app setting needs a line in `.env.example` and in the `app` service's `env
 
 Deploy the newest `main` build (with `APP_IMAGE_TAG=latest`), in the server's `deploy/` directory:
 
-1. Find what changed in `deploy/` since the running build. `docker compose images app` shows the
-   running image; its full SHA is the `org.opencontainers.image.revision` label (`docker inspect
-   --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' <image id>`; builds up to
-   `12fc366` have no label: that one is `12fc366`). Then, in a local checkout: `git diff --stat
-   <running SHA> origin/main -- deploy/`.
-2. Copy each changed file. The repo is public, so no key is needed on the server:
+1. Wait until CI on `main` has run the **publish** job for the commit to deploy (`gh run list
+   --branch main`): until then `docker compose pull` gets the previous `latest`.
+2. Find the running build: `docker compose images app` shows the running image; its full SHA is
+   the `org.opencontainers.image.revision` label (`docker inspect --format '{{index
+   .Config.Labels "org.opencontainers.image.revision"}}' $(docker compose images -q app)`; builds up
+   to `12fc366` have no label: that one is `12fc366`). Every check below compares it, in a local
+   checkout, with `origin/main`.
+3. Read the Announcements this release sends: `git diff <running SHA> origin/main --
+   backend/src/main/resources/announcements.json`. Each new entry goes out at the first scheduler
+   step (two or more as one Update summary, see [Adding an Announcement to a
+   release](#adding-an-announcement-to-a-release)) and then stays in «Что нового». Check its `title`
+   and `body` against the app as it is now: a later spec may have moved or removed what an entry
+   promises (the «Идеи» entry still said «в Настройках» after spec #222). Fix the text in a PR
+   before deploying, keeping its `id`; an entry not yet sent can be rewritten.
+4. Find what changed in `deploy/`: `git diff --stat <running SHA> origin/main -- deploy/`. Copy
+   each changed file. The repo is public, so no key is needed on the server:
    `curl -fsSLO https://raw.githubusercontent.com/aborgatin/family_app/main/deploy/<file>`.
    A changed `.env.example` means a new or renamed setting: add it to `.env`.
-3. Check the configuration before anything restarts; it names any required variable `.env` lacks:
+5. Find new migrations: `git diff --name-status <running SHA> origin/main --
+   backend/src/main/resources/db/migration/`. With any, take a backup first, `./backup.sh`: rolling
+   back past a migration may need it (below).
+6. Check the configuration before anything restarts; it names any required variable `.env` lacks:
    `docker compose config >/dev/null`.
-4. Pull and restart:
+7. Pull and restart:
 
 ```sh
 docker compose pull && docker compose up -d
+```
+
+8. Check the result: the revision label (step 2) is the deployed commit, and the log shows the
+   migrations and the start. Flyway logs its migrations as `o.f.core.internal.command.DbMigrate`,
+   which a grep for `flyway` misses:
+
+```sh
+docker compose logs app --since 5m | grep -E "DbMigrate|Successfully applied|Started|ERROR"
 ```
 
 Flyway migrates the database on app start. Sessions live in PostgreSQL, so nobody is logged out.

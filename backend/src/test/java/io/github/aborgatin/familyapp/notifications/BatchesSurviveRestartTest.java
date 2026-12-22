@@ -6,31 +6,26 @@ import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.HttpDevice;
 import io.github.aborgatin.familyapp.ListOperations;
+import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.TestClock;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * A pending Batch is in the database, so a deploy between a change and its Notification loses
  * nothing (spec #104 "Pending Batches"; ticket #109). The database outlives two runs of the app.
  */
-@Testcontainers
 class BatchesSurviveRestartTest {
 
   static final String ANNA_PHONE = "https://web.push.apple.com/anna-phone";
 
-  @Container
-  static final PostgreSQLContainer<?> postgres =
-      new PostgreSQLContainer<>(DockerImageName.parse("postgres:18"));
+  static final JdbcConnectionDetails postgres = PostgresTestcontainer.newDatabase();
 
   @Test
   void aBatchPendingWhenTheAppStopsIsSentAfterItStartsAgain() throws Exception {
