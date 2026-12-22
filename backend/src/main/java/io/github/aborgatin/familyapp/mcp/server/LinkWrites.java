@@ -79,7 +79,8 @@ class LinkWrites {
 
   /**
    * {@code add_links(folderId, links[≤50])}: an address already in the Folder, or twice in the
-   * call, is skipped (compared as written: letter case matters in an address).
+   * call, is skipped (compared as written: letter case matters in an address). The texts' limits
+   * are checked here too, so that the refusal names the Link ({@code links[2].title}).
    */
   @Transactional
   Map<String, Object> addLinks(ToolArguments arguments) {
@@ -96,7 +97,7 @@ class LinkWrites {
     List<Map<String, Object>> added = new ArrayList<>();
     List<Map<String, Object>> skipped = new ArrayList<>();
     for (ToolArguments link : given) {
-      String address = link.requiredText("address");
+      String address = link.requiredText("address", SavedLink.MAX_ADDRESS);
       UUID linkId = UUID.randomUUID();
       UUID same = there.putIfAbsent(address, linkId);
       if (same != null) {
@@ -106,9 +107,8 @@ class LinkWrites {
       Map<String, Object> fields = new HashMap<>();
       fields.put("folderId", folderId.toString());
       fields.put("address", address);
-      for (String field : List.of("title", "note")) {
-        fields.put(field, link.optionalText(field));
-      }
+      fields.put("title", link.optionalText("title", SavedLink.MAX_TITLE));
+      fields.put("note", link.optionalText("note", SavedLink.MAX_NOTE));
       toWrite.add(Write.upsert("link", linkId, fields));
       added.add(brief(linkId, address));
     }

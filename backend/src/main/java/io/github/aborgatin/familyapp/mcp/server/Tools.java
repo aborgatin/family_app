@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.ideas.IdeaStatus;
+import io.github.aborgatin.familyapp.links.SavedLink;
 import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
@@ -1052,9 +1053,13 @@ class Tools {
                                 "object",
                                 "properties",
                                 Map.of(
-                                    "address", Map.of("type", "string", "maxLength", 4000),
-                                    "title", Map.of("type", "string", "maxLength", 300),
-                                    "note", Map.of("type", "string", "maxLength", 4000)),
+                                    "address",
+                                        Map.of(
+                                            "type", "string", "maxLength", SavedLink.MAX_ADDRESS),
+                                    "title",
+                                        Map.of("type", "string", "maxLength", SavedLink.MAX_TITLE),
+                                    "note",
+                                        Map.of("type", "string", "maxLength", SavedLink.MAX_NOTE)),
                                 "required",
                                 List.of("address")))),
                     List.of("folderId", "links"))),

@@ -373,8 +373,8 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       the Folder, or twice in the call, is skipped, compared trimmed but with its letter case.
       Answers `folder`, `added` and `skipped`, both `[{id, address, url}]` (a skipped one with the
       id of the Link that is there). A bad address is the table's `link.address_invalid` with
-      `params.address`, a missing one `validation.failed` on `links[2].address`; nothing is written
-      then. The Member's last used Folder stays as it is.
+      `params.address`, a missing one or a text over its limit `validation.failed` on
+      `links[2].address`; nothing is written then. The Member's last used Folder stays as it is.
     - `update_link(linkId, title?, note?, address?, folderId?)`: only the fields carried, `null`
       clears `title` and `note`, another `folderId` moves it by the table's rules
       (`link.creator_only_to_private`). What the Link already has is left out of the write, so a

@@ -14,10 +14,6 @@ import org.springframework.lang.Nullable;
  */
 record LinkDetails(String address, @Nullable String title, @Nullable String note) {
 
-  private static final int MAX_ADDRESS = 4000;
-  private static final int MAX_TITLE = 300;
-  private static final int MAX_NOTE = 4000;
-
   /** http(s), a host, no white space: as the web app's {@code linkAddress.ts} checks it. */
   private static final Pattern ADDRESS =
       Pattern.compile(
@@ -40,14 +36,14 @@ record LinkDetails(String address, @Nullable String title, @Nullable String note
           address == null ? Map.of() : Map.of("address", address));
     }
     FieldErrors errors = new FieldErrors();
-    errors.requiredText("address", address, MAX_ADDRESS);
+    errors.requiredText("address", address, SavedLink.MAX_ADDRESS);
     String title =
         link == null || operation.has("title")
-            ? errors.optionalText("title", operation.text("title"), MAX_TITLE)
+            ? errors.optionalText("title", operation.text("title"), SavedLink.MAX_TITLE)
             : link.title();
     String note =
         link == null || operation.has("note")
-            ? errors.optionalText("note", operation.text("note"), MAX_NOTE)
+            ? errors.optionalText("note", operation.text("note"), SavedLink.MAX_NOTE)
             : link.note();
     errors.throwIfAny();
     return new LinkDetails(address, title, note);

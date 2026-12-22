@@ -306,6 +306,35 @@ class McpLinksToolsTest {
   }
 
   @Test
+  void addLinksNamesTheLinkWithATooLongTextAndWritesNothing() throws Exception {
+    McpSyncClient annas = clients.assistantOf(anna);
+    String good = "https://example.com/a";
+
+    for (Map.Entry<String, Map<String, Object>> tooLong :
+        Map.<String, Map<String, Object>>of(
+                "address", Map.of("address", "https://example.com/" + "a".repeat(4000)),
+                "title", Map.of("address", "https://example.com/b", "title", "я".repeat(301)),
+                "note", Map.of("address", "https://example.com/b", "note", "я".repeat(4001)))
+            .entrySet()) {
+      String refused =
+          error(
+              annas,
+              "add_links",
+              Map.of(
+                  "folderId",
+                  cinema.toString(),
+                  "links",
+                  List.of(Map.of("address", good), tooLong.getValue())));
+
+      assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("validation.failed");
+      assertThat(JsonPath.<List<Map<String, Object>>>read(refused, "$.params.errors"))
+          .containsExactly(Map.of("field", "links[1]." + tooLong.getKey(), "code", "too_long"));
+    }
+    assertThat(SyncRequests.changes(anna, "link")).hasSize(2);
+    assertThat(actions(anna, "summary")).isEmpty();
+  }
+
+  @Test
   void addLinksTakesAtMostFiftyLinks() throws Exception {
     McpSyncClient annas = clients.assistantOf(anna);
 
