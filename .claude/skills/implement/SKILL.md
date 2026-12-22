@@ -12,8 +12,11 @@ For an **Idea-born spec** (`docs/agents/agentic-workflow.md` "Work from an Idea"
 
 Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end, after merging `origin/main` (`git fetch` first): CI skips a PR that conflicts with main.
+Run typechecking and single test files regularly.
 
-Once done, call the Skill tool with "code-review" to review the work.
+Finish in this order, so that the one full run covers the code you hand over:
 
-Commit your work to the current branch.
+1. Commit your work to the current branch.
+2. Call the Skill tool with "code-review", wait for both of its reports, then fix the findings and commit.
+3. Merge `origin/main` (`git fetch` first): CI skips a PR that conflicts with main.
+4. Run the full test suite, once. If it fails, rerun the failed test alone, fix the cause and commit, then run the suite again until it is green on the final commit.
