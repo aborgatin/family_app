@@ -226,11 +226,24 @@ describe('More than five todo items', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ещё 1' }));
 
-    await expectToday([1, 2, 3, 4, 5, 6].map(row));
+    await expectToday([1, 2, 3, 4, 5, 6].map(row).concat('Свернуть'));
     expect(app.location()).toBe('/');
   });
 
-  it('shows all of five, with no «Ещё»', async () => {
+  it('goes back to five with «Свернуть», and opens again', async () => {
+    seedDue(7);
+    const user = userEvent.setup();
+    renderApp('/');
+    await user.click(await screen.findByRole('button', { name: 'Ещё 2' }));
+
+    await user.click(screen.getByRole('button', { name: 'Свернуть' }));
+    await expectToday([1, 2, 3, 4, 5].map(row).concat('Ещё 2'));
+
+    await user.click(screen.getByRole('button', { name: 'Ещё 2' }));
+    await expectToday([1, 2, 3, 4, 5, 6, 7].map(row).concat('Свернуть'));
+  });
+
+  it('shows all of five, with neither «Ещё» nor «Свернуть»', async () => {
     seedDue(5);
     renderApp('/');
     await expectToday([1, 2, 3, 4, 5].map(row));

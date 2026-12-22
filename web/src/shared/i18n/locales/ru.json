@@ -25,6 +25,7 @@
     "today": {
       "title": "Сегодня",
       "more": "Ещё {{number}}",
+      "less": "Свернуть",
       "habits": "Привычки: {{done}} из {{all}}",
       "rate": "Оцените {{month}}"
     },

@@ -1139,9 +1139,9 @@ return to the foreground.
   empty while the Goals switch is off. A Habit is done for today (`doneForToday`) when checked in
   today or when its week or month already has its N Check-ins; `toRate` is `monthToRate`.
 
-The rows: `due`, five at most, then «Ещё N», which opens the rest in place; «Привычки: 1 из 3» to
-the hub, until all are done; «Оцените ноябрь» to that Monthly review; `nextStep`. Tests:
-`home/today.test.tsx`, `home/todayGoals.test.tsx`.
+The rows: `due`, five at most, then «Ещё N», which opens the rest in place («Свернуть» closes them
+again); «Привычки: 1 из 3» to the hub, until all are done; «Оцените ноябрь» to that Monthly review;
+`nextStep`. Tests: `home/today.test.tsx`, `home/todayGoals.test.tsx`.
 
 `ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
 `CardGrid` above the pinned Lists: a `Card` per Child in the Children

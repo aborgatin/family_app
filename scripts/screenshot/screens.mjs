@@ -646,6 +646,7 @@ export default {
         ...sixDue,
         { click: `${section("Сегодня")} >> role=button[name="Ещё 1"]` },
         { waitFor: `${section("Сегодня")} >> role=link[name=/Купить билеты/]` },
+        { waitFor: `${section("Сегодня")} >> role=button[name="Свернуть"]` },
       ],
     },
     // Nothing for today: both overdue items ticked, and Home opened again, without «Сегодня».
