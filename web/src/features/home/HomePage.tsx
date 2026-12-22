@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChildrenCards } from '@/features/children';
 import { useGoalHome, useGoalsSwitch } from '@/features/goals';
@@ -6,24 +6,31 @@ import { useAwaitingIdeasCount } from '@/features/ideas';
 import { PinnedSection } from '@/features/lists';
 import { SETTINGS_PATH } from '@/features/settings';
 import { Link, NewYear, openedFrom, Page, Sections, Tile, TileGrid } from '@/shared/ui';
-import { HOME_PATH, MODULES_PATH } from './homePaths';
+import { useHomeBlocks, type HomeBlockId } from './homeBlocks';
+import { HOME_PATH, HOME_CHOICES_PATH } from './homePaths';
 import type { ModuleId } from './modules';
 import { useDaysToNewYear } from './newYear';
 import { TodaySection } from './TodaySection';
 import { useModules } from './useModules';
 
 /**
- * Home («Семья»): the Children as cards, «Разделы» (a tile per Module this Member shows),
- * «Сегодня» (`TodaySection`), then «Закреплённые», the Lists this Member pinned. Settings (and
- * logging out) behind the gear;
- * the app's `tabBar` at the bottom. Around New Year it is dressed for it (`NewYear`), with the days
+ * Home («Семья»): the Children as cards, always on top, then the Home blocks this Member shows, in
+ * their order (`useHomeBlocks`): «Разделы» (a tile per Module this Member shows), «Сегодня»
+ * (`TodaySection`) and «Закреплённые», the Lists this Member pinned. Settings (and logging out)
+ * behind the gear; the app's `tabBar` at the bottom. Around New Year it is dressed for it (`NewYear`), with the days
  * left, then the greeting, under the title.
  */
 export function HomePage({ tabBar }: { tabBar: ReactNode }) {
   const { t } = useTranslation();
   const { enabled } = useGoalsSwitch();
+  const { items: blocks } = useHomeBlocks();
   const daysToNewYear = useDaysToNewYear();
   const newYear = daysToNewYear !== undefined;
+  const contents: Record<HomeBlockId, ReactNode> = {
+    modules: <ModuleTiles />,
+    today: <TodaySection />,
+    pinned: <PinnedSection goalsEnabled={enabled} useGoalHome={useGoalHome} />,
+  };
   return (
     <Page
       title={t('app.name')}
@@ -39,9 +46,11 @@ export function HomePage({ tabBar }: { tabBar: ReactNode }) {
       <NewYear on={newYear}>
         <Sections>
           <ChildrenCards />
-          <ModuleTiles />
-          <TodaySection />
-          <PinnedSection goalsEnabled={enabled} useGoalHome={useGoalHome} />
+          {blocks
+            ?.filter((block) => block.shown)
+            .map(({ id }) => (
+              <Fragment key={id}>{contents[id]}</Fragment>
+            ))}
         </Sections>
       </NewYear>
     </Page>
@@ -56,7 +65,7 @@ export function HomePage({ tabBar }: { tabBar: ReactNode }) {
  */
 function ModuleTiles() {
   const { t } = useTranslation();
-  const { modules } = useModules();
+  const { items: modules } = useModules();
   const awaiting = useAwaitingIdeasCount();
   /** The count on a module's tile, by its id. */
   const badges: Partial<Record<ModuleId, { count: number; label: string }>> = {
@@ -69,7 +78,7 @@ function ModuleTiles() {
       header={t('home.sections')}
       action={{
         label: t('ui.edit'),
-        to: MODULES_PATH,
+        to: HOME_CHOICES_PATH,
         state: openedFrom({ to: HOME_PATH, title: t('app.name') }),
       }}
     >

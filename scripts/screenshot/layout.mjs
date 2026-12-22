@@ -43,9 +43,11 @@ export function collectLayout() {
   return { viewportWidth, scrollWidth, fixed };
 }
 
-// Pure: the problems in what collectLayout found, as lines for the run's errors.
-export function layoutProblems({ viewportWidth, scrollWidth, fixed }) {
+// Pure: the problems in what collectLayout found, as lines for the run's errors. A 1×1px box is text
+// for screen readers only (dnd-kit's live region, one per sortable list): it covers nothing.
+export function layoutProblems({ viewportWidth, scrollWidth, fixed: boxes }) {
   const problems = [];
+  const fixed = boxes.filter((box) => box.w > 1 || box.h > 1);
   if (scrollWidth > viewportWidth) problems.push(`layout: the page is ${scrollWidth}px wide on a ${viewportWidth}px screen`);
   for (let i = 0; i < fixed.length; i++)
     for (let j = i + 1; j < fixed.length; j++) {

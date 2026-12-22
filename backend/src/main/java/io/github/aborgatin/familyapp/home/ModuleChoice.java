@@ -13,8 +13,8 @@ import org.springframework.lang.Nullable;
 
 /**
  * A Module choice (GLOSSARY): whether a Member's Home shows one Module, and its place there, each
- * {@code null} until the Member sets it. Syncable (S1); {@code version} and {@code updatedAt} are
- * set by the database trigger.
+ * {@code null} until the Member sets it; or the same about a Home block (#237). Syncable (S1);
+ * {@code version} and {@code updatedAt} are set by the database trigger.
  */
 @Entity
 @Table(name = "module_choice")
@@ -25,7 +25,9 @@ class ModuleChoice implements SyncedRecord {
   @Column(nullable = false)
   private UUID memberId;
 
-  /** The Module's id in the web app ({@code ideas}). */
+  /**
+   * The Module's id in the web app ({@code ideas}), or a Home block's code ({@code block:today}).
+   */
   @Column(nullable = false)
   private String module;
 

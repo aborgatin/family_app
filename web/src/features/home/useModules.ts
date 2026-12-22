@@ -1,96 +1,23 @@
-import { useCallback, useMemo } from 'react';
-import { useSession } from '@/features/auth';
-import { nameBasedId, upsertRow, upsertRows, useRows, useTablePulled } from '@/shared/sync';
-import { positionAfterMove, risingPositions } from '@/shared/ui';
-import { MODULES, type ModuleId } from './modules';
-
-const TABLE = 'module_choice';
-
-/** A Module choice row (GLOSSARY) on the local store: the pull brings only the Member's own. */
-interface ModuleChoice {
-  id: string;
-  /** The Module's id; one this app doesn't know (an older app, a removed Module) is ignored. */
-  module: string;
-  /** `null`, or absent on a row made here: the Member never chose, so the Module's default. */
-  shown?: boolean | null;
-  /** `null` or absent: no place, so after every Module that has one. */
-  position?: number | null;
-}
-
-/** A Module as this Member's Home has it. */
-export type ChosenModule = (typeof MODULES)[number] & {
-  /** Whether Home shows it: the Member's choice, else on unless it is a trial. */
-  shown: boolean;
-  position: number | undefined;
-};
-
-/** The Modules with the Member's choices, in the Member's order. */
-function chosen(choices: readonly ModuleChoice[]): ChosenModule[] {
-  const byModule = new Map(choices.map((choice) => [choice.module, choice]));
-  const placeOf = (module: ChosenModule) => module.position ?? Infinity;
-  return (
-    MODULES.map((module) => {
-      const choice = byModule.get(module.id);
-      return {
-        ...module,
-        shown: choice?.shown ?? module.state !== 'trial',
-        position: choice?.position ?? undefined,
-      };
-    })
-      // The sort is stable: Modules in one place, or with none, stay in the app's order.
-      .sort((a, b) => (placeOf(a) === placeOf(b) ? 0 : placeOf(a) - placeOf(b)))
-  );
-}
+import { useMemo } from 'react';
+import { MODULES } from './modules';
+import { useHomeChoices } from './useHomeChoices';
 
 /**
- * The Modules as the Member chose them, every one, hidden ones too, in their order (`undefined`
- * until the first local read), and every change to them: the only data access for Module choices. It
- * reads the local store and writes through the Outbox (S4), so it works the same offline. One row
- * per Module, its id the UUID v5 of the Module in the Member's id (sync.md), so every device
- * changes a Module in the same row; whether it shows and its place are apart (Last write wins per
- * field), so a move never stores a choice to show. `pulled`: whether a pull has brought the choices
- * made on the Member's other devices; until then they are unknown, `modules` shows the defaults, and
- * a move, which places every Module, would replace the order set there.
+ * The Modules as this Member chose them (Module choices, GLOSSARY), and every change to them
+ * (`useHomeChoices`). A Module's choice is stored under its id; without one it shows, unless it is
+ * a trial.
  */
 export function useModules() {
-  const rows = useRows(TABLE) as ModuleChoice[] | undefined;
-  const pulled = useTablePulled(TABLE) === true;
-  const memberId = useSession().session.member?.id;
-  const modules = useMemo(() => (rows === undefined ? undefined : chosen(rows)), [rows]);
-
-  const choiceId = useCallback(
-    (module: ModuleId) => {
-      if (memberId === undefined) throw new Error('No Member logged in');
-      return nameBasedId(memberId, module);
-    },
-    [memberId],
+  const catalog = MODULES;
+  return useHomeChoices(
+    useMemo(
+      () =>
+        catalog.map((module) => ({
+          ...module,
+          code: module.id,
+          shownByDefault: module.state !== 'trial',
+        })),
+      [catalog],
+    ),
   );
-
-  const setShown = useCallback(
-    async (module: ModuleId, shown: boolean) => {
-      await upsertRow(TABLE, choiceId(module), { module, shown });
-    },
-    [choiceId],
-  );
-
-  /**
-   * Moves a Module to index `to` of the list. The first move gives every Module a place, so one
-   * added to the app later comes last; after it only the moved one's is sent.
-   */
-  async function move(module: ModuleId, to: number) {
-    if (modules === undefined) return;
-    const positions = risingPositions(modules.map((m) => m.position));
-    const from = modules.findIndex(({ id }) => id === module);
-    const position = positionAfterMove(positions, from, to);
-    if (position === undefined) return;
-    await upsertRows(
-      modules.map(({ id }, index) => ({
-        table: TABLE,
-        id: choiceId(id),
-        fields: { module: id, position: index === from ? position : positions[index] },
-      })),
-    );
-  }
-
-  return { modules, pulled, setShown, move };
 }

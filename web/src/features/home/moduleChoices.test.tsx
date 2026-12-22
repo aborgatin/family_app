@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, masha, moduleChoiceRow, sessionHandler } from '@/test/fixtures';
-import { moduleLabels, moduleTile } from '@/test/home';
+import { homeChoiceRows, moduleLabels, moduleTile, moveHomeChoice } from '@/test/home';
 import { backLink } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
@@ -11,7 +11,7 @@ import { layOutRows } from '@/test/sortable';
 import { reconnect, syncServer } from '@/test/syncServer';
 import type { Module } from './modules';
 
-// Module choices (ticket #234): a Member chooses on «Разделы» (Settings) which Modules their Home
+// Module choices (ticket #234): a Member chooses on «Главный экран» (Settings) which Modules their Home
 // shows and in what order. Whether a Module shows and its place are stored apart, each only when
 // the Member sets it. Anna is the Member on this device.
 
@@ -63,24 +63,8 @@ function toggle(name: string): Promise<HTMLElement> {
   return screen.findByRole('switch', { name });
 }
 
-/** The Modules on the screen «Разделы», in order, each «name on» or «name off». */
-async function rows(): Promise<string[]> {
-  await screen.findByRole('heading', { level: 1, name: 'Разделы' });
-  const list = await screen.findByRole('list', { name: 'Разделы' });
-  return within(list)
-    .getAllByRole('listitem')
-    .map((row) => {
-      const handle = within(row).getByRole('button').getAttribute('aria-label') ?? '';
-      const { checked } = within(row).getByRole<HTMLInputElement>('switch');
-      return `${/«(.*)»/.exec(handle)?.[1] ?? ''} ${checked ? 'on' : 'off'}`;
-    });
-}
-
-/** Moves the Module with the keyboard: `keys` between picking its handle up and putting it down. */
-async function move(user: UserEvent, name: string, keys: string) {
-  (await screen.findByRole('button', { name: `Переместить «${name}»` })).focus();
-  await user.keyboard(`[Space]${keys}[Space]`);
-}
+/** The Modules on «Главный экран», in order, each «name on» or «name off». */
+const rows = () => homeChoiceRows('Разделы');
 
 async function showing(labels: string[]) {
   await waitFor(async () => {
@@ -137,7 +121,7 @@ describe('Home «Разделы»', () => {
     expect(screen.queryByRole('link', { name: 'Изменить' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
-    await user.click(await screen.findByRole('link', { name: 'Разделы' }));
+    await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
     await user.click(await toggle('Идеи'));
     await app.router.navigate('/');
 
@@ -158,7 +142,7 @@ describe('Home «Разделы»', () => {
   });
 });
 
-describe('The screen «Разделы»', () => {
+describe('The Modules on the screen «Главный экран»', () => {
   it('opens from «Изменить» on Home and goes back to it', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
@@ -166,7 +150,9 @@ describe('The screen «Разделы»', () => {
 
     await user.click(within(section).getByRole('link', { name: 'Изменить' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Разделы' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Главный экран' }),
+    ).toBeInTheDocument();
     expect(app.location()).toBe(PATH);
     expect(backLink()).toHaveAccessibleName('Семья');
     await user.click(backLink());
@@ -177,9 +163,11 @@ describe('The screen «Разделы»', () => {
     const user = userEvent.setup();
     const app = renderApp('/settings');
 
-    await user.click(await screen.findByRole('link', { name: 'Разделы' }));
+    await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Разделы' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Главный экран' }),
+    ).toBeInTheDocument();
     expect(app.location()).toBe(PATH);
     expect(backLink()).toHaveAccessibleName('Настройки');
     await user.click(backLink());
@@ -234,7 +222,7 @@ describe('The screen «Разделы»', () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);
 
-    await move(user, 'Идеи', '[ArrowUp][ArrowUp]');
+    await moveHomeChoice(user, 'Идеи', '[ArrowUp][ArrowUp]');
 
     const moved = ['Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Рецепты', 'Поездки'];
     await waitFor(async () => {
@@ -262,7 +250,7 @@ describe('The screen «Разделы»', () => {
     await showing(['Поездки', ...TODAY.slice(0, 5)]);
     await app.router.navigate(PATH);
 
-    await move(user, 'Цели', '[ArrowDown]');
+    await moveHomeChoice(user, 'Цели', '[ArrowDown]');
 
     await waitFor(() => {
       expect(syncServer.operations('module_choice')).toEqual([
@@ -287,7 +275,7 @@ describe('The screen «Разделы»', () => {
     await showing(['Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Рецепты', 'Поездки']);
     await app.router.navigate(PATH);
 
-    await move(user, 'Ссылки', '[ArrowUp]');
+    await moveHomeChoice(user, 'Ссылки', '[ArrowUp]');
     await app.router.navigate('/');
 
     await showing(['Идеи', 'Медкарта', 'Ссылки', 'Цели', 'Рецепты', 'Поездки']);
@@ -315,7 +303,7 @@ describe('The screen «Разделы»', () => {
       const user = userEvent.setup();
 
       const app = renderApp(PATH);
-      await screen.findByRole('heading', { level: 1, name: 'Разделы' });
+      await screen.findByRole('heading', { level: 1, name: 'Главный экран' });
       await waitFor(() => {
         expect(syncServer.pulls).toHaveLength(1);
       });
@@ -324,7 +312,7 @@ describe('The screen «Разделы»', () => {
       expect(screen.queryByRole('switch')).not.toBeInTheDocument();
 
       release();
-      await move(user, 'Рецепты', '[ArrowUp]');
+      await moveHomeChoice(user, 'Рецепты', '[ArrowUp]');
       await app.router.navigate('/');
       await showing(['Рецепты', 'Поездки', 'Медкарта', 'Цели', 'Идеи', 'Ссылки']);
     },
@@ -337,7 +325,7 @@ describe('The screen «Разделы»', () => {
     syncServer.goOffline();
 
     await user.click(await toggle('Поездки'));
-    await move(user, 'Цели', '[ArrowUp]');
+    await moveHomeChoice(user, 'Цели', '[ArrowUp]');
     await app.router.navigate('/');
 
     const chosen = ['Цели', 'Медкарта', 'Идеи', 'Ссылки', 'Рецепты'];
@@ -391,7 +379,7 @@ describe('A trial Module', () => {
     withRecipes('trial');
     const user = userEvent.setup();
     const app = renderApp(PATH);
-    await move(user, 'Идеи', '[ArrowUp][ArrowUp]');
+    await moveHomeChoice(user, 'Идеи', '[ArrowUp][ArrowUp]');
     await waitFor(async () => {
       expect(await rows()).toEqual(['Идеи on', 'Медкарта on', 'Рецепты off']);
     });
@@ -436,7 +424,7 @@ describe('A Module added after the Member set an order', () => {
     await showing(['Идеи', 'Медкарта', 'Рецепты']);
 
     await app.router.navigate(PATH);
-    await move(user, 'Рецепты', '[ArrowUp][ArrowUp]');
+    await moveHomeChoice(user, 'Рецепты', '[ArrowUp][ArrowUp]');
     await app.router.navigate('/');
 
     await showing(['Рецепты', 'Идеи', 'Медкарта']);
