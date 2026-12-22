@@ -72,6 +72,25 @@
   --color-new-year-edge: #b9c7d9;
   --color-snow: #b4cbe6;
 
+  /* The picture of a Recipe without a cover (DefaultCover): decoration only. Three grounds, each a
+     soft gradient, then the plate and what is on it. */
+  --color-cover-warm: #ffe3c2;
+  --color-cover-warm-end: #f9bd8e;
+  --color-cover-blue: #d6e8fa;
+  --color-cover-blue-end: #a3c8ec;
+  --color-cover-green: #dcefd0;
+  --color-cover-green-end: #a9d2a0;
+  --color-cover-shadow: rgb(60 40 20 / 0.14);
+  --color-cover-plate: #ffffff;
+  --color-cover-plate-well: #f3efe8;
+  --color-cover-cutlery: #ffffff;
+  --color-cover-tomato: #c8402f;
+  --color-cover-tomato-light: #df5a44;
+  --color-cover-cream: #fffaf0;
+  --color-cover-yolk: #ffb52e;
+  --color-cover-leaf: #4f9a4a;
+  --color-cover-leaf-light: #83bd63;
+
   --font-*: initial;
   --font-sans:
     -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
@@ -213,6 +232,22 @@
     --color-icon-grey: #7c7c82;
     --color-on-icon: #ffffff;
     --color-snow: #6b7f99;
+    --color-cover-warm: #6b4327;
+    --color-cover-warm-end: #3d2415;
+    --color-cover-blue: #2d4a68;
+    --color-cover-blue-end: #18293c;
+    --color-cover-green: #38553a;
+    --color-cover-green-end: #1d301f;
+    --color-cover-shadow: rgb(0 0 0 / 0.3);
+    --color-cover-plate: #ece6dc;
+    --color-cover-plate-well: #ddd5c8;
+    --color-cover-cutlery: #cfc8bc;
+    --color-cover-tomato: #b23a2b;
+    --color-cover-tomato-light: #c94f3b;
+    --color-cover-cream: #faf3e6;
+    --color-cover-yolk: #f0a526;
+    --color-cover-leaf: #44873f;
+    --color-cover-leaf-light: #73aa56;
     --child-tint-amount: 34%;
   }
 

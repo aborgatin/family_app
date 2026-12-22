@@ -41,6 +41,8 @@ step with the headings).
 - [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
+- [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
+  and its servings stepper, its form, the rule for comparing Ingredient names
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
@@ -93,6 +95,7 @@ web/src/
     medical/            Medical cards: Illnesses, Conditions, Medicines, Documents
     goals/              Goals, Habits, Life areas, Monthly reviews, the Goals switch
     ideas/              Ideas and their Discussion
+    recipes/            Recipes: the two tabs, a Recipe, its form, search and filters
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, the texts
@@ -107,6 +110,7 @@ web/src/
     files/              opened Document files kept on the device (Cache Storage)
     palette/            Child color palette and Avatar set, read by the backend too
     dates/              days written YYYY-MM-DD: parsing, comparing, showing them
+    numbers/            numbers with a decimal comma: parsing, showing them
     clock/              now, a new value at midnight and on return to the foreground
     ui/                 the only place that draws (U1; docs/design.md): tokens, the kit's components,
                         auto-save hooks
@@ -181,6 +185,9 @@ frame around every screen.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
+| `/recipes`               | `RecipesPage` «Рецепты» | logged in |
+| `/recipes/:recipeId`     | `RecipePage` (an unknown Recipe says «Такого рецепта нет») | logged in |
+| `/recipes/:recipeId/edit` | `RecipeEditPage` (as `RecipePage`) | logged in |
 | `/whats-new`             | `AnnouncementListPage` «Что нового» (the Announcement list; back to «Семья») | logged in |
 | `*` (any other address)  | `UnknownAddressPage` (updates the app, or «Такой страницы нет») | logged in |
 
@@ -344,7 +351,8 @@ code that touches IndexedDB or the sync API:
   `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
   Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
   #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
-  its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234). A row of
+  its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234; version 21
+  adds `recipe`, the Family's Recipes, #252). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -1077,11 +1085,12 @@ order. `MODULES` (`features/home/modules.ts`) has each Module's id, label key, i
 who never chose, live, in order: «Медкарта» red (`/medical`, see
 [Medical cards](#medical-cards)), «Цели» orange (`/goals`, whatever the Goals switch: with it off
 the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
-`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Upcoming: «Ссылки» indigo, «Рецепты» green,
-«Поездки» teal, each greyed and named «…, скоро» (no visible caption), a tap showing «Рецепты
-появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`. «Изменить» at the right of the header
-opens the screen below. With every Module hidden «Разделы» is not on Home at all, header and
-«Изменить» included, whatever the block's own switch; Settings is the way back.
+`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Trial: «Рецепты» green (`/recipes`, see
+[Recipes](#recipes)). Upcoming: «Ссылки» indigo and «Поездки» teal, each greyed and named «…,
+скоро» (no visible caption), a tap showing «Поездки появятся скоро» etc. (`home.soon.*`) in the
+grid's `Toast`. «Изменить» at the right of the header opens the screen below. With every Module
+hidden «Разделы» is not on Home at all, header and «Изменить» included, whatever the block's own
+switch; Settings is the way back.
 
 **The screen «Главный экран»** (`HomeChoicesPage`, `HOME_CHOICES_PATH`, #234, #237), from
 «Изменить» on Home (back goes there, `openedFrom`) or Settings. Its path is `/settings/modules`,
@@ -1110,7 +1119,7 @@ two lists never mix. The rules, the same for both:
   shows the defaults and this screen a `LoadingRow` in each list (`pulled`, from `useTablePulled`):
   a first move places every row, so it would replace the order set on another device.
 
-**Trial Modules** («Пробуем»; the first will be Recipes, #218, and Links, #235). Ship a Module being
+**Trial Modules** («Пробуем»; the first is Recipes, #218, then Links, #235). Ship a Module being
 tried out with `state: 'trial'`: no tile until the Member turns it on, and a «Пробуем» `Badge` on
 its row of the screen «Главный экран», which both Members see. Making it `'live'` is the whole
 switch-over: it shows for everyone who never chose, and stays hidden for a Member who turned it off.
@@ -1783,6 +1792,43 @@ the cards the Member may see (their own and the Children's); the client still fi
   failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list
   and from Settings, neither offline).
 
+## Recipes
+
+«Рецепты» (spec #218, ticket #252), `features/recipes`, a Trial Module:
+
+- **Data**: `useRecipes()` → `{load, add(id, name, source), setText, setNumber, setMakeAhead,
+  setFavourite, setIngredients, setSteps, remove}` on the local store and the Outbox
+  (`useSyncedRows('recipe', …)`), offline too. `load` is newest `createdAt` first, then id; until
+  the pull brings a new Recipe back its `createdAt` is this device's now and it is in «Сохранённые»
+  (`upsertRow`'s `local`). `setIngredients` and `setSteps` send the whole list, and nothing when it
+  is the same: a list is one field, so sending it needlessly would undo the other Member's change.
+- **Limits** (`recipeLimits.ts`): what the server takes of each field (backend.md "`recipes`"),
+  checked before saving and thrown as the `ApiError` it would answer, so the rows show the usual
+  messages. An Ingredient's amount left as the sheet showed it stays exactly as stored.
+- **Comparing Ingredient names** (`ingredientNames.ts`): `ingredientKey(name)` ignores case, spaces
+  around and ё/е. It is the only rule: use it wherever two Ingredient names are compared.
+- **The list** `RecipesPage` (`/recipes`, back to «Семья»): a `SegmentedControl` «Сохранённые» /
+  «Избранные», kept on the device (`recipesTab.ts`). «Сохранённые» are `ListRow`s with the minutes;
+  those with nothing but a name and an http(s) link (`isOnlyLink`) are last under «Не разобраны».
+  «Избранные» is a `PictureGrid`. Every picture is the kit's `DefaultCover`, by the Recipe's id;
+  `PictureCard` and `CoverHeader` take any `picture`.
+- **Search and filters** (`recipeSearch.ts`, `fits`): the text, by `ingredientKey`, in the name or
+  an Ingredient's; «До 30 мин» (never one without minutes) and «Заготовка»; all together, the same
+  for both tabs, not kept. A tab with no Recipes shows neither; nothing found says «Ничего не
+  нашлось». Adding a Recipe goes to «Сохранённые» and clears them, so it is in sight.
+- **A Recipe** `RecipePage`: the cover, «В избранные» / «Убрать из избранных», then only what it
+  has; with only a name, «Заполнить рецепт ›». The servings stepper is this screen's own state,
+  starting over when the stored servings change: `amountFor` (`amounts.ts`) rescales what is shown,
+  never what is stored. Grams and millilitres go to whole numbers, kilograms and litres to
+  hundredths, anything else to halves, never to zero; at the stored servings the amounts are as
+  stored. No servings, no stepper.
+- **Its form** `RecipeEditPage`: fields auto-saved one by one; `EntriesSection` for the Ingredients
+  and the steps alike (a sheet to add or change, «Изменить» to reorder and remove, after asking);
+  «Удалить рецепт» asks, leaves for `/recipes`, then deletes.
+- Tested by `recipes.test.tsx` (the Module, the tabs, adding, offline, the store upgrade),
+  `recipe.test.tsx` (the screen, the stepper, the form, deleting, two devices),
+  `recipeSearch.test.tsx`, `amounts.test.ts` and `ingredientNames.test.ts`.
+
 ## PWA
 
 All PWA configuration is in `web/vite.config.ts` (a second TS config file imported from it triggers
@@ -1922,6 +1968,7 @@ helper a second test file needs moves here.
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
+| `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text |
 | `isAfter(later, earlier)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document |
 | `profileSaves(member?)` (`@/test/profile`) | Settings saving the Member's profile: `PATCH /api/members/me` answering with `member` (`anna` by default) and each save's body, kept across saves; returns the bodies received |
 | `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |

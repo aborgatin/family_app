@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { GoalListSection, useGoalPinMenuItem, useOpenedFromHomeBack } from '@/features/lists';
+import { formatNumber } from '@/shared/numbers';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -23,7 +24,6 @@ import { canCarryOver } from './goalRules';
 import { goalPath, GOALS_PATH } from './goalsPaths';
 import {
   checkInsText,
-  formatNumber,
   numbersText,
   percentText,
   progressBar,

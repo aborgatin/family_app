@@ -71,10 +71,11 @@ const GLOSSARY_AVOID = [
   { word: 'recurrence', use: 'Repeat' },
   { word: 'completed', use: 'Done' },
   // An Idea's author is the glossary's own term (GLOSSARY "Idea", CODING_STANDARDS N1's
-  // exception), so the Ideas' folder may say it (`IDEAS`); everywhere else it is a Creator.
-  { word: 'author', use: 'Creator (or Owner)', notInIdeas: true },
-  // «Note event» (an Illness event, GLOSSARY) is a term of its own.
-  { word: 'note', use: 'Description', unlessBefore: 'Event' },
+  // exception), so the Ideas' folder may say it (`termIn`); everywhere else it is a Creator.
+  { word: 'author', use: 'Creator (or Owner)', termIn: 'ideas' },
+  // «Note event» (an Illness event, GLOSSARY) is a term of its own, and a Recipe's note is the
+  // Recipes' (GLOSSARY "Recipe").
+  { word: 'note', use: 'Description', unlessBefore: 'Event', termIn: 'recipes' },
 ];
 
 /** A regex matching `word` as one word of an identifier: camelCase, PascalCase or SNAKE_CASE. */
@@ -99,13 +100,8 @@ const glossaryNames = (entries) =>
   }));
 const GLOSSARY_NAMES = glossaryNames(GLOSSARY_AVOID);
 const GLOSSARY_NAMES_IN_TESTS = glossaryNames(GLOSSARY_AVOID.filter((e) => e.inTests !== false));
-const IDEAS_GLOSSARY = GLOSSARY_AVOID.filter((e) => e.notInIdeas !== true);
-const GLOSSARY_NAMES_IN_IDEAS = glossaryNames(IDEAS_GLOSSARY);
-const GLOSSARY_NAMES_IN_IDEAS_TESTS = glossaryNames(
-  IDEAS_GLOSSARY.filter((e) => e.inTests !== false),
-);
-/** The Ideas' feature folder, where "author" is the canonical term. */
-const IDEAS = 'src/features/ideas/**';
+/** The feature folders with an avoid-word for a term of their own (`termIn`). */
+const FOLDERS_WITH_TERMS = ['ideas', 'recipes'];
 
 // U1's selectors (the block 'u1/features-only-shared-ui' below), repeated by the Ideas' block.
 const U1_SELECTORS = [
@@ -323,26 +319,36 @@ export default defineConfig([
     },
   },
 
-  // The same rules in the Ideas' folder, without "author", the Ideas' own term (GLOSSARY_AVOID).
-  {
-    name: 'n1/ideas-say-author',
-    files: [`${IDEAS}.{ts,tsx}`],
-    ignores: TEST_FILES,
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...GLOSSARY_NAMES_IN_IDEAS,
-        ...RAW_COLOURS,
-        ...U1_SELECTORS,
-      ],
-    },
-  },
-  {
-    name: 'n1/ideas-say-author-in-tests',
-    // `src/test/ideas.ts`: the Ideas' row fakes.
-    files: [`${IDEAS}.test.{ts,tsx}`, 'src/test/ideas.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...GLOSSARY_NAMES_IN_IDEAS_TESTS] },
-  },
+  // The same rules in a folder with a term of its own, without that word (GLOSSARY_AVOID `termIn`).
+  ...FOLDERS_WITH_TERMS.flatMap((folder) => {
+    const glossary = GLOSSARY_AVOID.filter((e) => e.termIn !== folder);
+    return [
+      {
+        name: `n1/own-term-in-${folder}`,
+        files: [`src/features/${folder}/**.{ts,tsx}`],
+        ignores: TEST_FILES,
+        rules: {
+          'no-restricted-syntax': [
+            'error',
+            ...glossaryNames(glossary),
+            ...RAW_COLOURS,
+            ...U1_SELECTORS,
+          ],
+        },
+      },
+      {
+        name: `n1/own-term-in-${folder}-tests`,
+        // `src/test/<folder>.ts`: the feature's row fakes.
+        files: [`src/features/${folder}/**.test.{ts,tsx}`, `src/test/${folder}.ts`],
+        rules: {
+          'no-restricted-syntax': [
+            'error',
+            ...glossaryNames(glossary.filter((e) => e.inTests !== false)),
+          ],
+        },
+      },
+    ];
+  }),
 
   // Data access (docs/architecture/frontend.md "Data access"): a component reads and writes synced
   // data only through its feature's hook, never through `@/shared/sync`'s writers, its internals or

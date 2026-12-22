@@ -42,8 +42,8 @@ describe('Home at New Year', () => {
     const { tiles, child } = await openHome(new Date(2026, 11, 23, 12, 0));
 
     expect(screen.getByText('До Нового года 9 дней')).toBeInTheDocument();
-    expect(tiles.map(snowCapsOn)).toEqual([1, 1, 1, 1, 1, 1]);
-    expect(tiles.map(hatsIn)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(tiles.map(snowCapsOn)).toEqual([1, 1, 1, 1, 1]);
+    expect(tiles.map(hatsIn)).toEqual([0, 0, 0, 0, 0]);
     expect(hatsIn(child)).toBe(1);
     expect(snow()).toBeInTheDocument();
   });
@@ -66,7 +66,7 @@ describe('Home at New Year', () => {
       const { tiles, child } = await openHome(now);
 
       expect(screen.queryByText(/Нов(ого|ым) год/)).not.toBeInTheDocument();
-      expect(tiles.map(snowCapsOn)).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(tiles.map(snowCapsOn)).toEqual([0, 0, 0, 0, 0]);
       expect(hatsIn(child)).toBe(0);
       expect(snow()).not.toBeInTheDocument();
     },
