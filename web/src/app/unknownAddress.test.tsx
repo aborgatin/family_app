@@ -19,7 +19,6 @@ afterEach(() => {
   vi.useRealTimers();
   app?.stop();
   app = undefined;
-  sessionStorage.clear();
 });
 
 describe('an unknown address', () => {
@@ -118,6 +117,42 @@ describe('an unknown address', () => {
     expect(app.reload).toHaveBeenCalledTimes(1);
     expect(app.update).not.toHaveBeenCalled();
     expect(screen.getByText('Обновляем приложение…')).toBeInTheDocument();
+  });
+
+  it('checks again after that reload: the screen may be in a version newer still', async () => {
+    app = updatingApp();
+    const old = renderApp('/');
+    await screen.findByRole('region', { name: 'Закреплённые' });
+    app.touch();
+    app.newWorkerTakesOver();
+    await act(() => old.router.navigate(UNKNOWN));
+    old.unmount();
+    app.stop();
+
+    app = updatingApp({ check: 'newVersion' });
+    renderApp(UNKNOWN);
+
+    expect(await screen.findByText('Обновляем приложение…')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(app?.update).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('reloads once when a new worker took over while the page was still loading', async () => {
+    app = updatingApp({ check: 'nothing', outdated: true });
+    const old = renderApp(UNKNOWN);
+    await waitFor(() => {
+      expect(app?.reload).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText('Обновляем приложение…')).toBeInTheDocument();
+    old.unmount();
+    app.stop();
+
+    app = updatingApp({ check: 'nothing', outdated: true });
+    renderApp(UNKNOWN);
+
+    expect(await screen.findByText('Такой страницы нет')).toBeInTheDocument();
+    expect(app.reload).not.toHaveBeenCalled();
   });
 
   it('never reloads in a loop: still unknown after the update, it says «Такой страницы нет»', async () => {

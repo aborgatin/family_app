@@ -8,6 +8,7 @@
  */
 
 import { reloadPage } from '@/shared/browser';
+import { windowValue } from '@/shared/deviceStorage';
 
 /** How long after coming back to the foreground a reload still counts as part of the return. */
 export const RELOAD_WINDOW_MS = 10_000;
@@ -30,6 +31,8 @@ export interface AppUpdateEnvironment {
     | undefined;
   reload: () => void;
   now: () => number;
+  /** Whether the page runs older code than the worker controlling it now serves. */
+  isOutdated: () => Promise<boolean>;
 }
 
 /** How `takeUpdate` ends when it doesn't reload the page. */
@@ -47,26 +50,7 @@ let running: typeof takeUpdate | undefined;
  * that loads there doesn't reload again. With storage blocked it isn't kept, and only a newer
  * version found there reloads again.
  */
-const RELOADED_AT = 'family-app.reloaded-at';
-
-function rememberReloadAt(address: string) {
-  try {
-    sessionStorage.setItem(RELOADED_AT, address);
-  } catch {
-    // Storage blocked.
-  }
-}
-
-/** Whether `takeUpdate` has just reloaded the page at `address`; true once per reload. */
-function wasReloadedAt(address: string): boolean {
-  try {
-    if (sessionStorage.getItem(RELOADED_AT) !== address) return false;
-    sessionStorage.removeItem(RELOADED_AT);
-    return true;
-  } catch {
-    return false;
-  }
-}
+const reloadedAt = windowValue('family-app.reloaded-at');
 
 /**
  * For a screen with nothing to lose, at an address this version of the app doesn't know (#232):
@@ -87,7 +71,16 @@ function browserEnvironment(): AppUpdateEnvironment {
     serviceWorker: 'serviceWorker' in navigator ? navigator.serviceWorker : undefined,
     reload: reloadPage,
     now: () => Date.now(),
+    isOutdated,
   };
+}
+
+/** Compares this page's script with the one in the `index.html` the worker has precached. */
+async function isOutdated(): Promise<boolean> {
+  const script = document.querySelector('script[type="module"][src]')?.getAttribute('src');
+  if (script == null) return false;
+  const answer = await fetch('/index.html');
+  return answer.ok && !(await answer.text()).includes(`"${script}"`);
 }
 
 /**
@@ -106,13 +99,13 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
   let touched = false;
   let reloadPending = false;
   let reloaded = false;
-  /** The address of the open screen that called `takeUpdate`: it reloads whenever it can. */
-  let unknownAddress: string | undefined;
+  /** The address of the open screen that called `takeUpdate`: it may reload at any moment. */
+  let takingUpdateAt: string | undefined;
 
   const reload = () => {
     if (reloaded) return;
     reloaded = true;
-    if (unknownAddress !== undefined) rememberReloadAt(unknownAddress);
+    if (takingUpdateAt !== undefined) reloadedAt.write(takingUpdateAt);
     env.reload();
   };
 
@@ -150,31 +143,38 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
     }
     const justReturned =
       visibleSince !== undefined && env.now() - visibleSince <= RELOAD_WINDOW_MS && !touched;
-    if (justReturned || unknownAddress !== undefined) reload();
+    if (justReturned || takingUpdateAt !== undefined) reload();
     else reloadPending = true;
   };
 
-  /** Whether the server has a new version, now being installed; false when the check can't run. */
-  const findUpdate = async () => {
+  /**
+   * Whether there is a new version: `installing`, or `ready` when its worker took over while this
+   * page was loading, before its `controllerchange` could be heard. `none` too when the check
+   * can't run.
+   */
+  const findUpdate = async (): Promise<'none' | 'installing' | 'ready'> => {
     // A page no worker controls came from the server: it is the newest version already.
-    if (serviceWorker.controller == null) return false;
+    if (serviceWorker.controller == null) return 'none';
     const registration = await serviceWorker.getRegistration();
-    if (!registration) return false;
+    if (!registration) return 'none';
     // Offline the check fails, but a new version may be installing already.
     await registration.update().catch(() => undefined);
-    return registration.installing != null || registration.waiting != null;
+    if (registration.installing != null || registration.waiting != null) return 'installing';
+    return (await env.isOutdated()) ? 'ready' : 'none';
   };
 
   const take: typeof takeUpdate = (address, onNoUpdate) => {
-    unknownAddress = address;
-    const close = () => {
-      unknownAddress = undefined;
-    };
     if (reloadPending) {
+      // Not kept in `reloadedAt`: this version hasn't been checked for a newer one yet.
       reload();
-      return close;
+      return () => {};
     }
-    if (wasReloadedAt(address)) {
+    takingUpdateAt = address;
+    const close = () => {
+      takingUpdateAt = undefined;
+    };
+    if (reloadedAt.read() === address) {
+      reloadedAt.write(null);
       onNoUpdate('none');
       return close;
     }
@@ -188,9 +188,10 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
       end('late');
     }, UPDATE_WAIT_MS);
     void findUpdate()
-      .catch(() => false)
+      .catch(() => 'none' as const)
       .then((found) => {
-        if (!found) end('none');
+        if (found === 'none') end('none');
+        else if (found === 'ready' && waiting) reload();
       });
     return () => {
       waiting = false;

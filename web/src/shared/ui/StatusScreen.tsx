@@ -6,7 +6,7 @@ interface StatusScreenProps {
   role: 'status' | 'alert';
   /** Already translated message. */
   children: ReactNode;
-  /** Optional control under the message, e.g. a «Повторить» `Button`. */
+  /** Optional control under the message, e.g. a «Повторить» `Button`, or two side by side. */
   action?: ReactNode;
 }
 

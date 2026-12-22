@@ -3961,6 +3961,7 @@ export default {
       name: "unknown-address-late",
       description: "The new version hasn't arrived in 15 seconds",
       path: "/no-such-screen",
+      // UPDATE_WAIT_MS in web/src/shared/pwa/appUpdates.ts.
       initScript: updateInstalling + shortenTimer(15_000),
       steps: [{ waitFor: "text=Не удалось обновить" }],
     },

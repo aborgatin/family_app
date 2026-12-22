@@ -7,13 +7,15 @@ type Check = 'nothing' | 'newVersion' | 'offline' | 'hangs';
 /**
  * The installed app watching for a new version, as `main.tsx` starts it, on a fake service worker
  * (jsdom has none): start it before `renderApp`. `check` is what a check for an update finds,
- * `controlled: false` a page no worker controls, `registered: false` a device with no registration.
+ * `controlled: false` a page no worker controls, `registered: false` a device with no registration,
+ * `outdated: true` a page whose worker was replaced while it loaded, before anything watched.
  */
 export function updatingApp({
   check = 'nothing',
   controlled = true,
   registered = true,
-}: { check?: Check; controlled?: boolean; registered?: boolean } = {}) {
+  outdated = false,
+}: { check?: Check; controlled?: boolean; registered?: boolean; outdated?: boolean } = {}) {
   const registration = {
     installing: null as object | null,
     waiting: null as object | null,
@@ -35,6 +37,7 @@ export function updatingApp({
     serviceWorker: container,
     reload,
     now: () => Date.now(),
+    isOutdated: () => Promise.resolve(outdated),
   } as unknown as AppUpdateEnvironment);
 
   return {

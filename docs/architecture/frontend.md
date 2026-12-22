@@ -77,7 +77,8 @@ URLs (header of that script). Vite proxies `/api` to `BACKEND_URL` (default
 web/src/
   main.tsx              createBrowserRouter(routes) inside <AppProviders>; imports shared/ui/theme.css
   app/                  routes.tsx, AppProviders.tsx (I18nextProvider), SaveRejectedToast,
-                        AppTabBar (the tab bar «Главная» / «Списки», given to those two screens)
+                        AppTabBar (the tab bar «Главная» / «Списки», given to those two screens),
+                        UnknownAddressPage (`*`), ScreenErrorPage (a screen that threw)
   features/
     auth/               session, guard, setup (bootstrap), login, LogoutSection + useLogout, Invite acceptance,
                         password reset; LinkScreen (link-check states); GrammaticalGender (type)
@@ -146,15 +147,18 @@ web/src/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, locales/ru.json
     load/               useLoad(): load / failed / retry for anything fetched once
-    browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app (mocked in tests)
+    browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app;
+                        reloadPage() (all mocked in tests)
     codes/              knownCode(codes, value): a stored or synced string narrowed to a known code
     deviceStorage/      deviceValue(key): a value in this device's localStorage, blocked storage
-                        falling back to the caller's default (theme, «Списки» kind, pending logout)
+                        falling back to the caller's default (theme, «Списки» kind, pending logout);
+                        windowValue(key): the same in this window's sessionStorage
     sync/               local store (Dexie), sync engine, useRows / useSyncedRows / upsertRow /
                         deleteRow, useSaveRejection, startSync / stopSync / onSessionEnded
     push/               this device and push: readPushState, subscribeThisDevice,
                         resyncSubscription (launch), forgetSubscription (logout), pushApi
-    pwa/                startAppUpdates(): a new version without a force-close (see PWA, Updates)
+    pwa/                startAppUpdates(): a new version without a force-close; takeUpdate(): at once, for
+                        a screen with nothing to lose (see PWA, Updates)
     files/              opened Document files kept on the device (Cache Storage): cachedFile,
                         keepFile, forgetFile, forgetFilesExcept, clearFileCache (logout)
     palette/            Child color palette (childColors.json), Avatar set (childAvatars.json)
@@ -1836,8 +1840,10 @@ a Vite native-config-loader warning).
   anyway in the Outbox. **At an unknown address** (#232) there is nothing to lose, so
   `takeUpdate(address, onNoUpdate)` doesn't wait for that moment: it checks for an update at once
   and reloads whenever the new worker takes over while the screen is open, or right away when one
-  took over earlier and its reload is still pending. It reports `none` (no new version, no service
-  worker, offline) or `late` (15 s, `UPDATE_WAIT_MS`, the check included). Before reloading it
+  took over earlier: its reload is still pending, or it took over while the page was loading,
+  before anything listened (`isOutdated`: the worker's `index.html` names another script). It
+  reports `none` (no new version, no service worker, offline) or `late` (15 s, `UPDATE_WAIT_MS`,
+  the check included). Before reloading, unless for a pending reload, it
   keeps the address in `sessionStorage` (`family-app.reloaded-at`); the page that loads there with
   the address still unknown says `none` without another check, so it can't reload in a loop.
   `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`,

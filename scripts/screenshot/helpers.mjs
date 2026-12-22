@@ -248,7 +248,8 @@ export const updateInstalling = `
   } });
 `;
 
-/** Init script: a timer of `ms` ends after a second (a state that comes only after a long wait). */
+/** Init script: a timer of `ms` ends after a second (a state that comes only after a long wait);
+ * `ms` is the app's own constant, so a route that uses it follows a change there. */
 export const shortenTimer = (ms) =>
   `const t = window.setTimeout; window.setTimeout = (f, d, ...a) => t(f, d === ${ms} ? 1000 : d, ...a);`;
 

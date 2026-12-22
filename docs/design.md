@@ -308,8 +308,9 @@ before any screen can be shown (`AuthGuard`: «Загрузка…» while the s
 with «Повторить» when it couldn't be loaded), and in place of a screen that can't be shown: an
 unknown address («Обновляем приложение…», «Такой страницы нет», «Не удалось обновить») and a
 screen that threw («Что-то пошло не так»). `role` (`status` / `alert`), the text, an optional
-`action`. No title, no nav bar; `AppShell` shows the offline globe in the corner. Same on every
-device. A screen that has a title uses `CenteredPage` or `Page` with an `EmptyState` instead.
+`action` (or two side by side: «Обновить», «На главную»). No title, no nav bar; `AppShell` shows
+the offline globe in the corner. Same on every device. A screen that has a title uses
+`CenteredPage` or `Page` with an `EmptyState` instead.
 
 ### OfflineIndicator
 
