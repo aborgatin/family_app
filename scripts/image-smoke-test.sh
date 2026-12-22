@@ -23,6 +23,8 @@ fail() {
   echo "FAIL: $*" >&2
   echo "--- app logs ---" >&2
   docker logs "$app" >&2 || true
+  # Again after the logs, so the last lines of the output say what failed.
+  echo "FAIL: $*" >&2
   exit 1
 }
 

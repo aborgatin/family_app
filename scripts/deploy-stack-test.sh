@@ -61,6 +61,8 @@ fail() {
   echo "FAIL: $*" >&2
   echo "--- compose logs ---" >&2
   compose logs --no-color --tail 100 >&2 || true
+  # Again after the logs, so the last lines of the output say what failed.
+  echo "FAIL: $*" >&2
   exit 1
 }
 
@@ -261,6 +263,11 @@ check_upload_path_not_logged() {
     fail "Caddy's error log has no redacted upload request"
   echo "ok   upload URLs are in no log"
 }
+
+# The stack needs its fixed subnet: say what holds it, rather than fail later in `compose up`.
+# shellcheck source=scripts/lib/stack-subnet.sh
+. "$(dirname "$0")/lib/stack-subnet.sh"
+stack_subnet_free "$deploy_dir" || { echo "FAIL: the stack's subnet is taken" >&2; exit 1; }
 
 echo "starting stack ($project, image tag $tag)"
 start_stack

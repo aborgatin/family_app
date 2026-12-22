@@ -5,21 +5,22 @@
 #   scripts/check.sh --keep-going  # after a failed step, run the later ones anyway
 #   scripts/check.sh --changed     # skips the web or backend steps when CI would skip them, too
 #   scripts/check.sh --image       # also builds the Docker image and runs scripts/image-smoke-test.sh
-#   scripts/check.sh --stack       # --image, then also scripts/deploy-stack-test.sh on that image
+#   scripts/check.sh --stack       # --image, then also the deploy stack and backup/restore tests
 #
 # Steps, cheapest first so a slip fails in seconds, not after the backend build:
 #   1. guards, each after its self-test: scripts/check-migrations.sh against origin/main,
 #      check-error-codes.sh (I3, the mcp registry), check-ci-filters.sh (files a job reads from the
 #      other folder), check-shell.sh (pipes under pipefail),
 #      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
-#      clicks), and the screenshot-test.sh, dev-test.sh, check-queue.sh, changed-parts.sh,
+#      clicks), and the screenshot-test.sh, dev-test.sh, check-queue.sh, changed-parts.sh, time limit,
 #      with-toolchain.sh, lib-source.sh and .claude/hooks/no-pattern-kill.sh and behind-main.sh self-tests;
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
 #      `format:check`, `lint`, `typecheck`;
 #   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
 #   4. web `test`, `build`;
 #   5. with --image or --stack: `docker build`, the image smoke test; with --stack the deploy stack
-#      test (Compose + Caddy over HTTPS), on an image tagged for this worktree.
+#      test (Compose + Caddy over HTTPS) and the backup/restore test, on an image tagged for this
+#      worktree.
 # Formatting is checked, not applied, as CI does: an unformatted file fails its step, which names
 # the command that formats it (scripts/quick-check.sh --fix runs both). It ends with a summary of
 # every step: passed, failed, or skipped after a failure (unless --keep-going).
@@ -35,6 +36,12 @@
 # One check's heavy steps at a time on this computer: from the web steps on, check.sh waits for its
 # turn (scripts/lib/check-queue.sh), saying every minute which worktree it waits for; the guards run
 # at once. CHECK_MAX_RUNS=2 lets two run together. Only full checks queue, not a `gradlew test`.
+#
+# A time limit: CHECK_TIME_LIMIT minutes (default 20) from its turn in the queue (from its start for
+# a run that doesn't queue). A step still running then is stopped, with all it started
+# (scripts/lib/time-limit.sh), and fails, as do the steps after it. A full run takes about 10
+# minutes, so one past the limit hangs or the computer is short of memory: see what the stopped step
+# printed last, rather than rerunning it at once.
 #
 # Other worktrees' backend tests share this Docker: before the backend step check.sh warns when
 # CHECK_WARN_TEST_RUNS (default 2) or more other test runs have PostgreSQL containers up, as a
@@ -91,6 +98,10 @@ source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
 use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
 source "$root/scripts/lib/check-queue.sh"
+source "$root/scripts/lib/time-limit.sh"
+time_limit="${CHECK_TIME_LIMIT:-20}"
+[[ "$time_limit" =~ ^[0-9]+$ ]] || die "CHECK_TIME_LIMIT must be whole minutes (got '$time_limit')."
+deadline=$(($(date +%s) + time_limit * 60))
 
 # --- one run per worktree -------------------------------------------------------------------------
 lock="$root/.check.lock"
@@ -148,26 +159,30 @@ summary() {
 trap summary EXIT
 trap 'exit 130' INT TERM
 
-# step <name> <hint on failure, or ""> <command...>: runs the command with errexit in a subshell;
-# after a failure the later steps are skipped, unless --keep-going.
+# step <name> <hint on failure, or ""> <command...>: runs the command with errexit in a subshell,
+# within what is left of the time limit; after a failure the later steps are skipped, unless
+# --keep-going.
 step() {
-  local name="$1" hint="$2" status=0
+  local name="$1" hint="$2" status=0 left
   shift 2
   names+=("$name")
-  hints+=("$hint")
   if $failed && ! $keep_going; then
+    hints+=("$hint")
     results+=(skipped)
     return 0
   fi
   echo
   echo "=== $name"
+  left=$((deadline - $(date +%s)))
+  ((left > 0)) || left=1
   set +e
-  (
-    set -e
-    "$@"
-  )
+  run_with_time_limit "$left" "$@"
   status=$?
   set -e
+  if ((status == 124)); then
+    hint="stopped at CHECK_TIME_LIMIT ($time_limit min): a full run takes about 10, so something hangs or the computer is short of memory; see what it printed last"
+  fi
+  hints+=("$hint")
   if ((status == 0)); then
     results+=(passed)
   else
@@ -226,12 +241,14 @@ step "screenshot script self-test (dates, gallery, layout)" "" "$root/scripts/sc
 step "dev.sh new-migration gate self-test" "" self_test scripts/dev-test.sh
 step "check queue self-test" "" self_test scripts/check-queue-test.sh
 step "changed parts self-test" "" self_test scripts/changed-parts-test.sh
+step "time limit self-test" "" self_test scripts/with-time-limit-test.sh
 step "toolchain wrapper self-test" "" self_test scripts/with-toolchain-test.sh
 step "lib-source.sh self-test" "" self_test scripts/lib-source-test.sh
 
 # The heavy steps start here. After a failed guard they are skipped, so there is nothing to wait for.
 if { $run_web || $run_backend || $image; } && { ! $failed || $keep_going; }; then
   enter_check_queue "$root"
+  deadline=$(($(date +%s) + time_limit * 60)) # the limit counts from the turn, not the wait
 fi
 
 if $run_web; then
@@ -270,6 +287,8 @@ if $image; then
   step "image: smoke test" "" "$root/scripts/image-smoke-test.sh" "$ref"
   if $stack; then
     step "image: deploy stack test (Compose + Caddy over HTTPS)" "" "$root/scripts/deploy-stack-test.sh" "$tag"
+    step "image: backup/restore test (SFTP targets, Documents in MinIO)" "" \
+      "$root/scripts/backup-restore-test.sh" "$tag"
   fi
 fi
 

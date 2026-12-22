@@ -74,6 +74,8 @@ jobs:
               - scripts/image-smoke-test.sh
               - scripts/deploy-stack-test.sh
               - scripts/backup-restore-test.sh
+              # Both stack tests check the stack's subnet is free with it.
+              - scripts/lib/stack-subnet.sh
 
   migrations:
     name: migrations
@@ -125,6 +127,8 @@ jobs:
         run: scripts/check-queue-test.sh
       - name: check.sh --changed reads the path filters above (self-test)
         run: scripts/changed-parts-test.sh
+      - name: Time limit self-test (check.sh, with-time-limit.sh)
+        run: scripts/with-time-limit-test.sh
 
   backend:
     name: backend

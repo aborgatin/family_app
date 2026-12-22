@@ -97,9 +97,15 @@ rather than skip, since a skipped required check would let the PR merge untested
 
 Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the
 backend build and the web tests and build in one command from any directory; `scripts/check.sh
---image` also builds the image and runs `scripts/image-smoke-test.sh`. It fails early when Docker is
-not running. `scripts/check.sh --changed` skips the web or backend steps by the same path filters as
-the `changes` job, read from `ci.yml`.
+--image` also builds the image and runs `scripts/image-smoke-test.sh`, and `--stack` the deploy
+stack and backup/restore tests too, as the `image` job does. It fails early when Docker is not
+running. `scripts/check.sh --changed` skips the web or backend steps by the same path filters as
+the `changes` job, read from `ci.yml`. A run stops itself at `CHECK_TIME_LIMIT` (20 minutes after
+its turn in the queue); a test script run by hand gets a limit from `scripts/with-time-limit.sh`.
+
+The deploy stack and backup/restore tests need the stack's fixed subnet (`172.28.14.0/24`,
+[Compose services](#compose-services)): only one such stack fits on a Docker. They fail at once,
+naming the network that holds it and the `docker compose -p <project> down` that frees it.
 
 Image tags: `ghcr.io/aborgatin/family_app:<full commit SHA>` and `:latest`; the image's
 `org.opencontainers.image.revision` label holds the same SHA. Deploy is manual; CI
