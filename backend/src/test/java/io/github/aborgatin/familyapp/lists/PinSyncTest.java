@@ -6,9 +6,7 @@ import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
@@ -24,7 +22,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * Pins through the sync push and pull (spec #13 "Pin", ticket #214): a Member's own choice to show
@@ -226,27 +223,10 @@ class PinSyncTest {
         list(gone, "Старое", "SHOPPING", "SHARED"));
     pushApplied(anna, SyncRequests.delete("list", gone));
 
-    Browser boris = joinByInvite();
+    Browser boris = SyncRequests.joinByInvite(mvc, anna);
 
     assertThat(pinnedListNames(boris)).containsExactlyInAnyOrder("Супермаркет", "Аптека", "Одежда");
     assertThat(pinnedListNames(anna)).containsExactlyInAnyOrder("Супермаркет", "Аптека");
-  }
-
-  /** Boris accepts Anna's Invite on a new device and is logged in there. */
-  private Browser joinByInvite() throws Exception {
-    MvcResult created = anna.post("/api/invites").andExpect(status().isCreated()).andReturn();
-    String url = JsonPath.read(created.getResponse().getContentAsString(), "$.url");
-    Browser boris = new Browser(mvc);
-    boris.openApp();
-    boris
-        .postJson(
-            "/api/invites/by-token/" + url.substring(url.lastIndexOf('/') + 1) + "/accept",
-            """
-            {"email":"boris@example.com","password":"boris-pass","displayName":"Борис",
-             "grammaticalGender":"MASCULINE"}
-            """)
-        .andExpect(status().isCreated());
-    return boris;
   }
 
   /** The names of the Lists the Member's own Pins point at, from a first sync. */

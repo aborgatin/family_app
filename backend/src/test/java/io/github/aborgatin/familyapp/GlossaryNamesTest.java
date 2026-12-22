@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Test;
  * TASK_LIMIT}) fails. The words are the web's: this reads {@code GLOSSARY_AVOID} from {@code
  * web/eslint.config.js} (the {@code n1/glossary-names} rule) and matches them the same way, so the
  * two lists never drift. Methods a library type declares (an override of Spring's {@code
- * loadUserByUsername}) are not the app's names and are skipped. An entry marked {@code notInIdeas}
- * (an Idea's author, GLOSSARY "Idea") is the term inside the {@code ideas} module, as it is in the
- * web's Ideas folder.
+ * loadUserByUsername}) are not the app's names and are skipped. An entry's {@code termIn} names the
+ * module whose own term the word is (an Idea's author, a Link's note), as it is in the web's
+ * feature folder of that name.
  */
 class GlossaryNamesTest {
 
@@ -61,9 +61,9 @@ class GlossaryNamesTest {
           .importPackages("io.github.aborgatin.familyapp");
 
   /** One {@code GLOSSARY_AVOID} entry. */
-  record AvoidWord(String word, String use, Pattern name, boolean notInIdeas) {}
+  record AvoidWord(String word, String use, Pattern name, Optional<String> termIn) {}
 
-  private static final String IDEAS = "io.github.aborgatin.familyapp.ideas";
+  private static final String APP = "io.github.aborgatin.familyapp.";
 
   @Test
   void backendNamesUseTheGlossaryTerms() throws IOException {
@@ -76,9 +76,12 @@ class GlossaryNamesTest {
         continue; // an anonymous class: its members are checked, its name is the compiler's
       }
       List<AvoidWord> here =
-          type.getPackageName().startsWith(IDEAS)
-              ? words.stream().filter(avoid -> !avoid.notInIdeas()).toList()
-              : words;
+          words.stream()
+              .filter(
+                  avoid ->
+                      avoid.termIn().isEmpty()
+                          || !type.getPackageName().startsWith(APP + avoid.termIn().get()))
+              .toList();
       check(here, type.getSimpleName(), type.getName(), found);
       Stream.<JavaMember>concat(type.getFields().stream(), type.getMethods().stream())
           .filter(member -> !member.getModifiers().contains(JavaModifier.SYNTHETIC))
@@ -139,7 +142,7 @@ class GlossaryNamesTest {
               Pattern.compile(
                   identifierWord(
                       entry.group(1), key(text, "unlessAfter"), key(text, "unlessBefore"))),
-              text.matches("(?s).*notInIdeas:\\s*true.*")));
+              key(text, "termIn")));
     }
     return words;
   }

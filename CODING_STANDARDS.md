@@ -216,5 +216,6 @@ or a comment's author, an Idea's details), not avoid-words: in the `ideas` modul
 `notifications.idea` reads them, the Ideas tools in `mcp.server` (`IdeaReads`, `IdeaWrites`, their
 `Tools` definitions and `Summaries`; their answers and arguments: `author`, `details`,
 `ask_author`), and `web/src/features/ideas`; the lint allows `author` in that
-folder only (`n1/ideas-say-author`, tested in `web/src/test/lintRules.test.ts`). Anywhere else
-they still are findings.
+folder only (`n1/ideas-own-term`, tested in `web/src/test/lintRules.test.ts`). Anywhere else
+they still are findings. In the same way a Link's `note` is the canonical term (GLOSSARY "Link") in the
+`links` module and `web/src/features/links` (`n1/links-own-term`).
