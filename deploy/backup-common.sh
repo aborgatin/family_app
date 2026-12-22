@@ -45,7 +45,9 @@ remotes() {
 }
 
 # rclone ARGS…: runs rclone with the config and the work directory ($work, at /work) mounted. With
-# CRYPT_REMOTE set, the remote `:crypt:` is that remote, encrypted with BACKUP_PASSPHRASE.
+# CRYPT_REMOTE set, the remote `:crypt:` is that remote, encrypted with BACKUP_PASSPHRASE. The
+# RCLONE_CONFIG_APPDOCUMENTS_* variables, when exported (restore.sh --documents), define the remote
+# `appdocuments:`; they are passed by name, so the keys never show on a command line.
 rclone() {
   local config network
   config="$(setting BACKUP_RCLONE_CONFIG "$deploy_dir/rclone.conf")"
@@ -55,6 +57,9 @@ rclone() {
     -e HOME=/tmp -e RCLONE_CONFIG=/config/rclone.conf \
     -e RCLONE_CRYPT_REMOTE="${CRYPT_REMOTE:-}" -e RCLONE_CRYPT_PASSWORD="${crypt_password:-}" \
     -e RCLONE_CRYPT_FILENAME_ENCRYPTION=off -e RCLONE_CRYPT_DIRECTORY_NAME_ENCRYPTION=false \
+    -e RCLONE_CONFIG_APPDOCUMENTS_TYPE -e RCLONE_CONFIG_APPDOCUMENTS_PROVIDER \
+    -e RCLONE_CONFIG_APPDOCUMENTS_ENDPOINT -e RCLONE_CONFIG_APPDOCUMENTS_ACCESS_KEY_ID \
+    -e RCLONE_CONFIG_APPDOCUMENTS_SECRET_ACCESS_KEY -e RCLONE_CONFIG_APPDOCUMENTS_NO_CHECK_BUCKET \
     -v "$config:/config/rclone.conf:ro" -v "$work:/work" \
     "$rclone_image" --contimeout 20s --timeout 60s --retries 2 --low-level-retries 3 "$@"
 }

@@ -27,10 +27,11 @@ step with the headings).
 - [Password reset](#password-reset): the operator's one-time reset link
 - [Push keys (VAPID)](#push-keys-vapid): generating the key pair push messages need, once per
   installation
-- [Document files](#document-files): the Cloudflare R2 bucket of Document files, its API token, the
-  encryption key; not backed up
-- [Backups](#backups): `deploy/backup.sh`, the B2 and R2 targets, encryption, pruning, cron
-- [Restore](#restore): `deploy/restore.sh`, listing and restoring a dump
+- [Document files](#document-files): the Cloudflare R2 bucket of Document files, its API tokens,
+  the encryption key, its nightly copy in B2
+- [Backups](#backups): `deploy/backup.sh`, the B2 and R2 targets, encryption, pruning, the Documents
+  mirror, cron
+- [Restore](#restore): `deploy/restore.sh`, listing and restoring a dump, restoring Document files
 - [Server set-up checklist](#server-set-up-checklist): first-time set-up of the server, in order
 
 ## Image
@@ -117,9 +118,11 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
 - Docker volumes: `postgres-data` (database), `caddy-data` (certificates, ACME account),
   `caddy-config`. Compose project name `family-app`.
 - `deploy/backup.log`: output of the nightly backup cron job.
-- `deploy/rclone.conf` (not in git, mode 600): the keys for the backup targets.
+- `deploy/rclone.conf` (not in git, mode 600): the keys for the backup targets and the read-only
+  token of the Documents bucket.
 - Backblaze B2 (EU Central) and Cloudflare R2 (Eastern North America) each receive the nightly
-  dumps, encrypted: two other companies at two other sites.
+  dumps, encrypted: two other companies at two other sites. The Document files in R2 are mirrored
+  nightly to a B2 bucket of their own (ADR-0014).
 
 ## Compose services
 
@@ -226,6 +229,8 @@ the backup scripts (`ENV_FILE` overrides the path; process environment wins over
 | `BACKUP_DOCKER_NETWORK`                                             | none                                       | backup scripts: Docker network for rclone (the test uses it)           |
 | `BACKUP_RETENTION_DAYS`                                             | `90`                                       | `backup.sh`                                                            |
 | `BACKUP_TIME`                                                       | `03:30`                                    | `backup.sh --cron-entry`                                               |
+| `BACKUP_DOCUMENTS_SOURCE`                                           | `r2-documents:family-documents` (required) | `backup.sh`: the Documents bucket, read with its read-only R2 token    |
+| `BACKUP_DOCUMENTS_TARGET`                                           | `b2-documents:<bucket>` (required)         | `backup.sh`, `restore.sh --documents`: its mirror in B2 (ADR-0014)     |
 
 A new app setting needs a line in `.env.example` and in the `app` service's `environment:`.
 
@@ -424,14 +429,15 @@ inside the container, lost on the next deploy. The compose file never passes it 
 when a file is uploaded, opened or deleted: a wrong token or endpoint shows as a failed upload
 (`500`, the app's log has the S3 error), not at startup, so upload one file after setting it up.
 
-**The files are not backed up.** The nightly backup is the database only; the files rely on R2's
-durability. A restored database points at the files still in the bucket; a Document whose object is
-gone is shown as unavailable.
+**The files are mirrored nightly to B2** (ADR-0014, [Backups](#backups)): a B2 bucket of their own
+holds the same objects, byte for byte, and keeps a deleted or overwritten one for 30 days. A
+restored database points at the files still in the bucket; a Document whose object is gone is shown
+as unavailable until its file is restored ([Restore](#restore)).
 
 **Keep `DOCUMENTS_ENCRYPTION_KEY` in the password manager next to `BACKUP_PASSPHRASE`.** Losing it
-loses every file: the objects cannot be decrypted, and there is no other copy. Never change it on a
-running installation: files stored with the old key would no longer open. The API token can be
-rolled at any time (a new token, `.env`, `docker compose up -d`).
+loses every file: the objects, in R2 and in the B2 copy alike, cannot be decrypted. Never change
+it on a running installation: files stored with the old key would no longer open. The API token can
+be rolled at any time (a new token, `.env`, `docker compose up -d`).
 
 ## Backups
 
@@ -451,8 +457,19 @@ readable. Without the passphrase no dump can be restored, so keep it, with `.env
 `rclone.conf`, in a password manager. By hand: `rclone copy` through a `crypt` remote with
 `filename_encryption = off` and the same passphrase.
 
-A failing target doesn't stop the others. Any failure exits non-zero and logs `backup failed` on
-stderr, with `backup failed: <remote>` for each target that failed.
+3. The Documents step: `rclone sync` from `BACKUP_DOCUMENTS_SOURCE` (the R2 bucket of
+   [Document files](#document-files), read with an Object Read token) to `BACKUP_DOCUMENTS_TARGET`
+   (a B2 bucket of its own). Objects are copied as they are, same keys and bytes: the app encrypted
+   them already, so there is no crypt layer here. A run with no new Documents transfers nothing. An
+   object gone from R2 is deleted in the target, which B2 (`hard_delete = false`, its default) turns
+   into *hiding* it; an overwritten one keeps its old version. The bucket's lifecycle rule deletes
+   hidden versions 30 days after hiding, and the B2 key has no `deleteFiles`, so nothing else can
+   erase them (ADR-0014).
+
+A failing target doesn't stop the others, and the database and Documents steps don't stop each
+other. Any failure exits non-zero and logs `backup failed` on stderr: `backup failed: <remote>` for
+each database target that failed, `backup failed: database` when the dump itself failed, and
+`backup failed: documents` when the Documents step did.
 
 Nightly run: a host cron entry at `BACKUP_TIME`. Cron uses the host's time zone, so set the host to
 `TZ` first (`timedatectl set-timezone Europe/Berlin`), then install the entry:
@@ -461,9 +478,9 @@ Nightly run: a host cron entry at `BACKUP_TIME`. Cron uses the host's time zone,
 (crontab -l 2>/dev/null; deploy/backup.sh --cron-entry) | crontab -
 ```
 
-The entry appends output to `deploy/backup.log`. Only the database is backed up, not the Document
-files in their R2 bucket ([Document files](#document-files)): keep a copy of `.env` elsewhere.
-Caddy certificates are re-issued if lost.
+The entry appends output to `deploy/backup.log`. The database and the Document files are backed up;
+`.env` and `rclone.conf` are not: keep a copy of them in the password manager. Caddy certificates
+are re-issued if lost.
 
 ## Restore
 
@@ -473,6 +490,7 @@ Caddy certificates are re-issued if lost.
 deploy/restore.sh --list                  # "<remote> <dump>" on every target, oldest first
 deploy/restore.sh --scratch <db> <dump>   # restore into a new database <db>; live data untouched
 deploy/restore.sh <dump>                  # replace the live database (asks for confirmation)
+deploy/restore.sh --documents [--at <time>] [<document id>]   # Document files back into R2
 ```
 
 `<dump>` is a local file or a dump name from `--list`, downloaded and decrypted first: from the
@@ -491,6 +509,36 @@ Restores use `pg_restore --exit-on-error --single-transaction --no-owner`.
    "SELECT (SELECT count(*) FROM list) lists, (SELECT count(*) FROM item) items"'`. To test with
    today's data rather than last night's, run `deploy/backup.sh` by hand first.
 4. Drop it: `docker compose exec postgres sh -c 'dropdb -U "$POSTGRES_USER" restore_check'`.
+5. Documents: pick a Document with the query under **Restore Document files** below, restore its
+   file with `deploy/restore.sh --documents <document id>` (an identical object is left as it is),
+   and open that Document in the app. Then check the mirror holds as many objects as the bucket:
+   `rclone size` of `BACKUP_DOCUMENTS_SOURCE` and of `BACKUP_DOCUMENTS_TARGET` (as in the
+   `lsl` command below) show the same count.
+
+**Restore Document files** from their B2 mirror (`BACKUP_DOCUMENTS_TARGET`) into the app's bucket.
+It writes with the app's own token (`DOCUMENTS_S3_*` in `.env`), since the backup's token only
+reads. Nothing in R2 is deleted, and the app keeps running.
+
+- One file: `deploy/restore.sh --documents <document id>` copies the object
+  `documents/<document id>` back. Find the id in the database:
+  `docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id,
+  title, date, deleted, updated_at FROM document ORDER BY updated_at DESC LIMIT 20"'`.
+- The whole bucket (a lost bucket or account): `deploy/restore.sh --documents` copies every object
+  of the mirror back, overwriting one that differs. For a new bucket, set `DOCUMENTS_S3_*` to it
+  first and `docker compose up -d`.
+- As it was at a time: `--at <time>` (`"2026-12-20 03:00:00"` in UTC, or an age such as `3d`)
+  reads the mirror as it was then, with the versions B2 has hidden since: a Document deleted in the
+  app (gone from the B2 listing after the next run) or an object overwritten, for 30 days (the
+  lifecycle rule). For a Document deleted yesterday:
+  `deploy/restore.sh --documents --at 2d <document id>`. To see the hidden versions first:
+  `docker run --rm -v "$PWD/rclone.conf:/config/rclone/rclone.conf:ro" rclone/rclone:1.75.2 lsl
+  --b2-versions <BACKUP_DOCUMENTS_TARGET>/documents` (old versions carry `-vYYYY-MM-DD-HHMMSS-sss`
+  in their names).
+
+A Document deleted in the app is also marked deleted in the database. After restoring its file,
+bring the row back with `UPDATE document SET deleted = false WHERE id = '<document id>'` (its
+Version goes up, so every device pulls it again); if its Illness event has another Document by
+now, add `, illness_event_id = NULL`. Then open it in the app.
 
 **Replace the live database** (data loss, server rebuild):
 
@@ -520,7 +568,21 @@ Restores use `pg_restore --exit-on-error --single-transaction --no-owner`.
    and a Cloudflare R2 bucket with an API token for that bucket only. Fill `rclone.conf` from
    `rclone.conf.example` (`chmod 600`), set `BACKUP_REMOTES` and `BACKUP_PASSPHRASE`, run
    `deploy/backup.sh` once by hand, check `deploy/restore.sh --list`, then install the cron entry.
-7. First deploy: `docker compose pull && docker compose up -d`; check HTTPS, register the first
+7. Documents mirror (ADR-0014), before that first backup run:
+   - **B2 bucket**: in the same account (EU Central), a private bucket for Document files only, e.g.
+     `family-documents-xxxx`. Lifecycle settings: *Keep prior versions for this number of days: 30*
+     (the rule `{"fileNamePrefix": "", "daysFromHidingToDeleting": 30,
+     "daysFromUploadingToHiding": null}`).
+   - **B2 key without `deleteFiles`**: the web UI's "Read and Write" includes it, so create the key
+     with the B2 CLI: `b2 key create --bucket family-documents-xxxx family-documents-backup
+     listBuckets,listFiles,readFiles,writeFiles`.
+   - **R2 token, read only**: R2 → Manage API tokens → Create API token, **Object Read only**,
+     applied to the Documents bucket only.
+   - The `[b2-documents]` and `[r2-documents]` sections of `rclone.conf.example` in `rclone.conf`,
+     and `BACKUP_DOCUMENTS_SOURCE`, `BACKUP_DOCUMENTS_TARGET` in `.env`. Run `deploy/backup.sh` by
+     hand and check both buckets hold the same number of objects (`rclone size`).
+8. First deploy: `docker compose pull && docker compose up -d`; check HTTPS, register the first
    Member at `/setup`, install the app on each phone, send the Invite to the second Member.
-8. Restore drill: restore last night's dump into a scratch database (see [Restore](#restore)).
-9. GitHub: protect `main`, require the CI checks, allow Actions to write packages.
+9. Restore drill: restore last night's dump into a scratch database and one Document's file (see
+   [Restore](#restore)).
+10. GitHub: protect `main`, require the CI checks, allow Actions to write packages.

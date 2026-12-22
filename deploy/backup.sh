@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Nightly database backup (spec #5, Backups). Dumps the database with pg_dump (custom format) inside
-# the running `postgres` container, then for each target in BACKUP_REMOTES: uploads it encrypted
-# (with BACKUP_PASSPHRASE) as family-YYYYMMDDTHHMMSSZ.dump (UTC; stored as `.dump.bin`) and deletes
-# dumps there older than BACKUP_RETENTION_DAYS (default 90). Uploads go through rclone in a
-# container; see backup-common.sh for the settings.
+# Nightly backup (spec #5, Backups), in two steps:
 #
-# A failing target doesn't stop the others: every target is tried, then the script exits non-zero
-# and logs "backup failed: <remote>" on stderr for each one that failed.
+# - database: dumps the database with pg_dump (custom format) inside the running `postgres`
+#   container, then for each target in BACKUP_REMOTES uploads it encrypted (with BACKUP_PASSPHRASE)
+#   as family-YYYYMMDDTHHMMSSZ.dump (UTC; stored as `.dump.bin`) and deletes dumps there older than
+#   BACKUP_RETENTION_DAYS (default 90);
+# - documents: mirrors the Documents bucket BACKUP_DOCUMENTS_SOURCE to BACKUP_DOCUMENTS_TARGET as it
+#   is (ADR-0014).
+#
+# Both go through rclone in a container; see backup-common.sh for the settings. A failing target
+# doesn't stop the others, and a failing step doesn't stop the other: everything is tried, then the
+# script exits non-zero and logs on stderr "backup failed: <remote>" for each target that failed,
+# "backup failed: database" when the database step failed (a target or the dump), and "backup
+# failed: documents" when the documents step did.
 #
 # Installed by the operator as a host cron entry at BACKUP_TIME in the server's TZ; print the
 # entry with `deploy/backup.sh --cron-entry` (see that function below).
@@ -67,29 +73,62 @@ if [ "${1:-}" = "--cron-entry" ]; then
   exit
 fi
 
-work="$(mktemp -d)"
-# Any failure, here or in a target below, ends with a "backup failed" line.
-trap 'status=$?; rm -rf "$work"; [ "$status" -eq 0 ] || log "backup failed (exit $status)"' EXIT
-
-days="$(setting BACKUP_RETENTION_DAYS 90)"
-[[ "$days" =~ ^[0-9]+$ ]] || { log "BACKUP_RETENTION_DAYS must be a number (got '${days}')"; exit 1; }
-remotes >"$work/remotes"
-load_passphrase
-dump_database
-
-failed=0
-while read -r remote; do
-  # A plain subshell keeps `set -e` active inside upload (an `if` or `||` would turn it off).
+# step NAME FUNCTION [ARGS…]: runs FUNCTION in a subshell; when it fails, logs "backup failed: NAME"
+# and sets failed. A plain subshell keeps `set -e` active inside (an `if` or `||` would turn it
+# off), so the first failing command ends the step, not the run.
+step() {
+  # Not `name`: functions see the caller's locals, and upload reads the dump's global $name.
+  local step_name="$1" status
+  shift
   set +e
   (
     set -e
-    upload "$remote"
+    "$@"
   ) </dev/null
   status=$?
   set -e
   if [ "$status" -ne 0 ]; then
-    log "backup failed: $remote (exit $status)"
+    log "backup failed: $step_name (exit $status)"
     failed=1
   fi
-done <"$work/remotes"
+}
+
+# The dump, to every target in BACKUP_REMOTES; fails when the dump or any target failed.
+backup_database() {
+  days="$(setting BACKUP_RETENTION_DAYS 90)"
+  [[ "$days" =~ ^[0-9]+$ ]] || { log "BACKUP_RETENTION_DAYS must be a number (got '${days}')"; return 1; }
+  remotes >"$work/remotes"
+  load_passphrase
+  dump_database
+
+  failed=0
+  while read -r remote; do
+    step "$remote" upload "$remote"
+  done <"$work/remotes"
+  return "$failed"
+}
+
+# Mirrors the Documents bucket (BACKUP_DOCUMENTS_SOURCE) to BACKUP_DOCUMENTS_TARGET (ADR-0014): the
+# objects as they are, same keys and bytes, since the app encrypted them already. An object gone
+# from the source is deleted in the target, which B2 turns into hiding it (kept 30 days by the
+# bucket's lifecycle rule); an unchanged one (same size and time) is not transferred again.
+backup_documents() {
+  local source target
+  source="$(setting BACKUP_DOCUMENTS_SOURCE)"
+  target="$(setting BACKUP_DOCUMENTS_TARGET)"
+  [ -n "$source" ] || { log "BACKUP_DOCUMENTS_SOURCE is empty (e.g. r2-documents:family-documents)"; return 1; }
+  [ -n "$target" ] || { log "BACKUP_DOCUMENTS_TARGET is empty (e.g. b2-documents:family-documents-xxxx)"; return 1; }
+  log "mirroring Documents from $source to $target"
+  rclone sync "$source" "$target" --fast-list --log-level INFO --stats-one-line
+  log "backup done: Documents on $target"
+}
+
+work="$(mktemp -d)"
+# Any failure, here or in a step below, ends with a "backup failed" line.
+trap 'status=$?; rm -rf "$work"; [ "$status" -eq 0 ] || log "backup failed (exit $status)"' EXIT
+
+# Each step runs even when the other failed.
+failed=0
+step database backup_database
+step documents backup_documents
 exit "$failed"
