@@ -1,9 +1,12 @@
 // Self-test of the screenshot script's parts that need no browser or services: the run's dates
-// (dates.mjs), the gallery page (gallery.mjs) and the layout check (layout.mjs). Run by
+// (dates.mjs), the gallery page (gallery.mjs), the layout check (layout.mjs), the routes `--changed`
+// picks (changed.mjs) and a container's published port (docker.mjs). Run by
 // scripts/screenshot-test.sh.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkDate, localDateTime, runsByDate, setShotDate, shotClockIsDated, shotNow, zonedInstant } from './dates.mjs';
+import { changedRoutes } from './changed.mjs';
+import { publishedPort } from './docker.mjs';
 import { galleryHtml, groupOf } from './gallery.mjs';
 import { layoutProblems } from './layout.mjs';
 
@@ -97,4 +100,73 @@ test('layoutProblems: fixed elements covering each other', () => {
   // dnd-kit's live regions for screen readers, one per sortable list, at the same place.
   const hidden = { name: 'div[role=status]', x: 0, y: 0, w: 1, h: 1 };
   assert.deepEqual(layoutProblems({ viewportWidth: 390, scrollWidth: 390, fixed: [hidden, hidden, banner] }), []);
+});
+
+const SCREENS = `import { today } from "./helpers.mjs";
+
+/** Opens a List. */
+const open = (name) => [{ click: name }];
+const openTwice = [...open("A"), ...open("A")];
+export default {
+  routes: [
+    // Plain
+    { name: "plain", path: "/" },
+    { name: "one-line", path: "/", steps: open("B") },
+    {
+      name: "nested",
+      path: "/",
+      steps: [
+        ...openTwice,
+      ],
+    },
+    {
+      // Why it is there.
+      name: "dated",
+      path: "/",
+      steps: [{ fill: "x", value: today() }],
+    },
+    ...["a", "b"].map((name) => ({
+      name: "made-" + name,
+      path: "/",
+    })),
+  ],
+};
+`;
+const HELPERS = `export const today = () => 1;
+export const unused = () => 1;
+`;
+const NAMES = ['plain', 'one-line', 'nested', 'dated', 'made-a', 'made-b'];
+/** The routes changed when `from` becomes `to` in the screens file or the helpers. */
+const changedBy = (from, to) => {
+  assert.ok((SCREENS + HELPERS).includes(from), from);
+  return changedRoutes([SCREENS, HELPERS], [SCREENS.replace(from, to), HELPERS.replace(from, to)], NAMES);
+};
+
+test('--changed: a route with other steps, and a new one', () => {
+  assert.deepEqual(changedBy('"plain", path: "/"', '"plain", path: "/x"'), ['plain']);
+  assert.deepEqual(changedBy('        ...openTwice,\n', ''), ['nested']);
+  assert.deepEqual(changedBy('name: "plain"', 'name: "one-line-2"'), []);
+  assert.deepEqual(changedRoutes([SCREENS.replace(/.*"plain".*\n/, ''), HELPERS], [SCREENS, HELPERS], NAMES), ['plain']);
+});
+
+test('--changed: every route that uses a changed helper, also through another helper or file', () => {
+  assert.deepEqual(changedBy('[{ click: name }]', '[{ tap: name }]'), ['one-line', 'nested']);
+  assert.deepEqual(changedBy('today = () => 1', 'today = () => 2'), ['dated']);
+  assert.deepEqual(changedBy('unused = () => 1', 'unused = () => 2'), []);
+});
+
+test('--changed: the routes made by a changed expression', () => {
+  assert.deepEqual(changedBy('["a", "b"]', '["b", "a"]'), ['made-a', 'made-b']);
+});
+
+test('--changed: not for a comment, a line break or the order', () => {
+  assert.deepEqual(changedBy('// Plain', '// Other'), []);
+  assert.deepEqual(changedBy('/** Opens a List. */', '/** Other. */'), []);
+  assert.deepEqual(changedBy('steps: [\n        ...openTwice,\n      ]', 'steps: [...openTwice]'), []);
+});
+
+test('publishedPort asks again while Docker has no port yet', async () => {
+  const answers = ['', '127.0.0.1:0\n', '127.0.0.1:60695\n[::1]:60696\n'];
+  assert.equal(await publishedPort(async () => answers.shift(), { pauseMs: 1 }), 60695);
+  await assert.rejects(publishedPort(async () => '127.0.0.1:0', { tries: 2, pauseMs: 1 }), /no published port/);
 });

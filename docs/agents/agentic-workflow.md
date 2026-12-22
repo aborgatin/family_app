@@ -35,6 +35,8 @@ with a recommended answer ("yes" accepts it).
 - It challenges terms against `GLOSSARY.md` and updates the glossary as soon as a term is
   settled. The glossary holds domain terms only, never UI mechanics or implementation.
 - It offers an ADR only for a decision that is hard to reverse, surprising, and a real trade-off.
+- For each list or section a screen gains, it settles what shows with no rows, with 30 rows, once
+  opened in full (and how that closes again), and right after a row is ticked or deleted.
 - It settles the **Announcement**: the push text telling every Member what is new (or none, for
   work no Member sees), so its wording is the human's, never an agent's guess.
 - It ends with a summary of everything decided and waits for "yes" before writing anything.

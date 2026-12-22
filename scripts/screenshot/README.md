@@ -7,6 +7,7 @@ what jsdom can't check (layout, touch vs pointer, narrow vs wide, theme). It doe
 ```sh
 scripts/screenshot.sh --out <dir>                    # every route in screens.mjs
 scripts/screenshot.sh --out <dir> --only home,child  # just these
+scripts/screenshot.sh --out <dir> --changed          # the routes this branch adds or changes
 scripts/screenshot.sh --out <dir> --gallery          # and <dir>/index.html to look through them
 scripts/screenshot.sh --out <dir> --date 2027-11-05  # as if today were 5 November 2027
 ```
@@ -15,6 +16,7 @@ scripts/screenshot.sh --out <dir> --date 2027-11-05  # as if today were 5 Novemb
 |---|---|---|
 | `--out <dir>` | required | where the PNGs, `previews/`, `results.json` and `_logs/` go |
 | `--only a,b` | all | route names to shoot |
+| `--changed` | off | the routes this branch adds or changes (below), plus those in `--only` |
 | `--config <file>` | `screens.mjs` | a `.mjs` (`export default {routes}`) or `.json` screens file |
 | `--worktree <path>` | this checkout | the checkout to build and run |
 | `--variants …` | all four | `mobile-light`, `mobile-dark`, `desktop-light`, `desktop-dark` |
@@ -31,6 +33,14 @@ each other. While a dialog is open the second check is off: a sheet covers on pu
 An agent views the preview with the Read tool (a quarter of the pixels, so far fewer tokens; a
 phone shot is at the screen's own 390 px) and opens the full PNG only for a detail. Several runs
 from different checkouts can run at once: every service gets a free port and its own container.
+
+## `--changed`: the routes this branch changed
+
+`--changed` shoots each route whose text in `screens.mjs` differs from the merge base with
+`origin/main`, or that uses a constant or helper that does (`changed.mjs`), uncommitted edits
+included. So a selector fixed in a shared step is tried in every route that takes that step. It
+sees the screens file only: name a route whose screen changed while its steps didn't in `--only`,
+and both are shot.
 
 ## `--date`: another day
 

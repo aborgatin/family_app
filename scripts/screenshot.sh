@@ -3,6 +3,7 @@
 #
 #   scripts/screenshot.sh --out <dir>                       # every screen in scripts/screenshot/screens.mjs
 #   scripts/screenshot.sh --out <dir> --only settings,child # just these routes
+#   scripts/screenshot.sh --out <dir> --changed             # the routes this branch adds or changes
 #   scripts/screenshot.sh --out <dir> --date 2027-11-05     # as if today were that day, 10:00 Berlin
 #   scripts/screenshot.sh --out <dir> --gallery             # also <dir>/index.html with every shot
 #
