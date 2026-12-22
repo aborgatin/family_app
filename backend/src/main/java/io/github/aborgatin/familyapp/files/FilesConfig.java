@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp.medical;
+package io.github.aborgatin.familyapp.files;
 
 import java.nio.file.Path;
 import java.util.Optional;
@@ -11,16 +11,16 @@ import org.springframework.context.annotation.Configuration;
 /**
  * The {@link FileStore} the configuration selects: a folder when {@code DOCUMENTS_FOLDER} is set
  * (local development), otherwise the bucket of the {@code DOCUMENTS_S3_*} settings (production,
- * Cloudflare R2), which {@link DocumentsProperties} then requires.
+ * Cloudflare R2), which {@link FilesProperties} then requires.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(DocumentsProperties.class)
-class DocumentsConfig {
+@EnableConfigurationProperties(FilesProperties.class)
+class FilesConfig {
 
-  private static final Logger log = LoggerFactory.getLogger(DocumentsConfig.class);
+  private static final Logger log = LoggerFactory.getLogger(FilesConfig.class);
 
   @Bean
-  FileStore fileStore(DocumentsProperties properties) {
+  FileStore fileStore(FilesProperties properties) {
     Optional<Path> folder = properties.folderPath();
     if (folder.isPresent()) {
       log.info("Document files are stored in the folder {}", folder.get());

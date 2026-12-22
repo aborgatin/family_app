@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp.medical;
+package io.github.aborgatin.familyapp.files;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,7 +25,7 @@ final class Minio {
   /** A store in the bucket of the started container. */
   static S3FileStore store(MinIOContainer minio, String bucket) {
     return new S3FileStore(
-        new DocumentsProperties.Bucket(
+        new FilesProperties.Bucket(
             minio.getS3URL(), bucket, minio.getUserName(), minio.getPassword()));
   }
 

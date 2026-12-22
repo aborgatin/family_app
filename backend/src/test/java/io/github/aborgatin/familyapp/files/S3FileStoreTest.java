@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp.medical;
+package io.github.aborgatin.familyapp.files;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp.medical;
+package io.github.aborgatin.familyapp.files;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,16 +23,16 @@ import org.springframework.context.annotation.Import;
 import org.testcontainers.containers.MinIOContainer;
 
 /**
- * The documents settings (spec #128, Configuration): {@code DOCUMENTS_ENCRYPTION_KEY} is required
- * and must be 32 bytes in base64, so the app does not start without one; {@code DOCUMENTS_FOLDER}
- * keeps the files, encrypted, in a folder (local development); without it the {@code
- * DOCUMENTS_S3_*} settings are required and keep them in a bucket (production, ticket #135). Tests
- * get a test key from {@code src/test/resources/config}; these start the app again with a setting
- * blanked or changed.
+ * The files' settings (spec #128, Configuration): {@code DOCUMENTS_ENCRYPTION_KEY} is required and
+ * must be 32 bytes in base64, so the app does not start without one; {@code DOCUMENTS_FOLDER} keeps
+ * the files, encrypted, in a folder (local development); without it the {@code DOCUMENTS_S3_*}
+ * settings are required and keep them in a bucket (production, ticket #135). Tests get a test key
+ * from {@code src/test/resources/config}; these start the app again with a setting blanked or
+ * changed.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
-class DocumentsConfigurationTest {
+class FilesConfigurationTest {
 
   @Autowired JdbcConnectionDetails postgres;
 
@@ -73,7 +73,7 @@ class DocumentsConfigurationTest {
   void aFolderNeedsNoS3Settings(@TempDir Path folder) {
     try (ConfigurableApplicationContext app =
         start("--DOCUMENTS_FOLDER=" + folder, "--DOCUMENTS_S3_ENDPOINT=")) {
-      assertThat(app.getBean(DocumentFiles.class)).isNotNull();
+      assertThat(app.getBean(EncryptedFiles.class)).isNotNull();
     }
   }
 
@@ -82,7 +82,7 @@ class DocumentsConfigurationTest {
     try (MinIOContainer minio = Minio.container()) {
       minio.start();
       Minio.createBucket(minio, "family-documents");
-      UUID id = UUID.randomUUID();
+      String key = "documents/" + UUID.randomUUID();
       byte[] file = "%PDF-1.7 Анализ крови".getBytes(StandardCharsets.UTF_8);
 
       try (ConfigurableApplicationContext app =
@@ -92,11 +92,11 @@ class DocumentsConfigurationTest {
                   "--DOCUMENTS_S3_ACCESS_KEY_ID=" + minio.getUserName(),
                   "--DOCUMENTS_S3_SECRET_ACCESS_KEY=" + minio.getPassword());
           S3FileStore bucket = Minio.store(minio, "family-documents")) {
-        DocumentFiles files = app.getBean(DocumentFiles.class);
-        files.put(id, file);
+        EncryptedFiles files = app.getBean(EncryptedFiles.class);
+        files.put(key, file);
 
-        assertThat(files.get(id)).hasValue(file);
-        assertThat(bucket.get(Document.objectKey(id)))
+        assertThat(files.get(key)).hasValue(file);
+        assertThat(bucket.get(key))
             .hasValueSatisfying(
                 stored ->
                     assertThat(new String(stored, StandardCharsets.ISO_8859_1))
@@ -107,14 +107,14 @@ class DocumentsConfigurationTest {
 
   @Test
   void aFolderKeepsTheFilesEncrypted(@TempDir Path folder) throws Exception {
-    UUID id = UUID.randomUUID();
+    String key = "documents/" + UUID.randomUUID();
     byte[] file = "%PDF-1.7 Анализ крови".getBytes(StandardCharsets.UTF_8);
 
     try (ConfigurableApplicationContext app = start("--DOCUMENTS_FOLDER=" + folder)) {
-      DocumentFiles files = app.getBean(DocumentFiles.class);
-      files.put(id, file);
+      EncryptedFiles files = app.getBean(EncryptedFiles.class);
+      files.put(key, file);
 
-      assertThat(files.get(id)).hasValue(file);
+      assertThat(files.get(key)).hasValue(file);
       try (Stream<Path> stored = Files.walk(folder)) {
         assertThat(stored.filter(Files::isRegularFile).toList())
             .singleElement()
@@ -123,8 +123,8 @@ class DocumentsConfigurationTest {
                     assertThat(new String(Files.readAllBytes(path), StandardCharsets.ISO_8859_1))
                         .doesNotContain("%PDF"));
       }
-      files.delete(id);
-      assertThat(files.get(id)).isEmpty();
+      files.delete(key);
+      assertThat(files.get(key)).isEmpty();
     }
   }
 

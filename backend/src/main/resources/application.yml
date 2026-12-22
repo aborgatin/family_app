@@ -20,7 +20,7 @@ spring:
   # Document uploads (spec #128): a file up to 20 MB. The file's limit is checked while the body
   # is read (document.too_large, DocumentsController); a body far over it is refused from its
   # Content-Length before it is read. Parts stay in memory up to the limit, so an uploaded file is
-  # never written in plaintext to the temporary folder: only DocumentFiles stores it, encrypted.
+  # never written in plaintext to the temporary folder: only EncryptedFiles stores it, encrypted.
   servlet:
     multipart:
       max-file-size: 20MB
@@ -40,7 +40,7 @@ notifications:
   reminder-morning-time: ${REMINDER_MORNING_TIME:09:00}
 
 # Documents on Medical cards (spec #128, ADR-0010). The encryption key (32 bytes, base64) is
-# required: an empty one stops the app at startup (DocumentsProperties). DOCUMENTS_FOLDER keeps the
+# required: an empty one stops the app at startup (FilesProperties). DOCUMENTS_FOLDER keeps the
 # files in a local folder (scripts/dev.sh); without it they go to the S3-compatible bucket
 # (production: Cloudflare R2, ticket #135), and every DOCUMENTS_S3_* value is required.
 documents:

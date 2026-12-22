@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp.medical;
+package io.github.aborgatin.familyapp.files;
 
 import java.util.Map;
 import java.util.Optional;
@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Primary;
  * stored ({@link #object}), loses an object as a provider could ({@link #lose}), and makes deletes
  * fail ({@link #failDeletes}), and looks around while an upload is being stored ({@link
  * #whilePutting}). Import {@link Config} and call {@link #reset} in {@code @BeforeEach}: the
- * context is shared. Public for the {@code mcp} tests, whose Assistants read Documents.
+ * context is shared. Public for the tests of the modules that keep files.
  */
 public final class InMemoryFileStore implements FileStore {
 
@@ -41,7 +41,7 @@ public final class InMemoryFileStore implements FileStore {
   }
 
   /** The stored bytes of the object, or empty when there is none. */
-  Optional<byte[]> object(String key) {
+  public Optional<byte[]> object(String key) {
     return get(key);
   }
 
@@ -51,17 +51,17 @@ public final class InMemoryFileStore implements FileStore {
   }
 
   /** Loses the object, as a failed upload or the provider could. */
-  void lose(String key) {
+  public void lose(String key) {
     objects.remove(key);
   }
 
   /** From now on, every delete throws. */
-  void failDeletes() {
+  public void failDeletes() {
     failingDeletes = true;
   }
 
   /** From now on, runs {@code check} in every put, while the upload's request is still open. */
-  void whilePutting(Runnable check) {
+  public void whilePutting(Runnable check) {
     onPut = check;
   }
 

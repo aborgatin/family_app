@@ -5,6 +5,7 @@ import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.ChildDeleted;
 import io.github.aborgatin.familyapp.family.Children;
 import io.github.aborgatin.familyapp.family.FamilyLock;
+import io.github.aborgatin.familyapp.files.EncryptedFiles;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
@@ -22,8 +23,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.unit.DataSize;
 
@@ -46,7 +45,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
   private final DocumentRepository documents;
   private final IllnessEventRepository events;
   private final IllnessRepository illnesses;
-  private final DocumentFiles files;
+  private final EncryptedFiles files;
   private final Children children;
   private final FamilyLock lock;
   private final TransactionTemplate transaction;
@@ -55,7 +54,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
       DocumentRepository documents,
       IllnessEventRepository events,
       IllnessRepository illnesses,
-      DocumentFiles files,
+      EncryptedFiles files,
       Children children,
       FamilyLock lock,
       TransactionTemplate transaction,
@@ -178,14 +177,14 @@ class DocumentService implements SyncableTable, DocumentUploads {
                 () ->
                     new ApiException(
                         HttpStatus.UNSUPPORTED_MEDIA_TYPE, "document.unsupported_type"));
-    files.put(id, bytes);
+    files.put(Document.objectKey(id), bytes);
     try {
       return insert(uploader, id, person, illnessEventId, replaces, details, type, bytes.length);
     } catch (RuntimeException e) {
       // Refused after the file was stored (the event deleted meanwhile, given a Document, …): no
       // row names the object, so it goes; a Document already there with this id keeps its file.
       if (documents.findById(id).isEmpty()) {
-        files.delete(id);
+        files.delete(Document.objectKey(id));
       }
       throw e;
     }
@@ -286,7 +285,7 @@ class DocumentService implements SyncableTable, DocumentUploads {
             .orElseThrow(() -> notFound(id));
     byte[] bytes =
         files
-            .get(id)
+            .get(Document.objectKey(id))
             .orElseThrow(
                 () ->
                     new ApiException(
@@ -419,26 +418,13 @@ class DocumentService implements SyncableTable, DocumentUploads {
     deleteFilesAfterCommit(ids);
   }
 
-  /**
-   * Deletes the files of these Documents once the transaction commits, each only when its row is
-   * then deleted (a rejected operation's savepoint may have undone the deletion). A failure is
-   * logged by {@link DocumentFiles#delete} and never fails the push.
-   */
+  /** Deletes the files of these Documents once the transaction commits. */
   private void deleteFilesAfterCommit(List<UUID> ids) {
-    if (ids.isEmpty()) {
-      return;
+    for (UUID id : ids) {
+      files.deleteAfterCommit(
+          Document.objectKey(id),
+          () -> documents.findById(id).map(Document::deleted).orElse(false));
     }
-    TransactionSynchronizationManager.registerSynchronization(
-        new TransactionSynchronization() {
-          @Override
-          public void afterCommit() {
-            for (UUID id : ids) {
-              if (documents.findById(id).map(Document::deleted).orElse(false)) {
-                files.delete(id);
-              }
-            }
-          }
-        });
   }
 
   /** Only the Documents on cards the Member sees: the others are left out, not even tombstoned. */

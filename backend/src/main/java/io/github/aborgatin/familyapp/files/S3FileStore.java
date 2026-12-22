@@ -1,6 +1,6 @@
-package io.github.aborgatin.familyapp.medical;
+package io.github.aborgatin.familyapp.files;
 
-import io.github.aborgatin.familyapp.medical.DocumentsProperties.Bucket;
+import io.github.aborgatin.familyapp.files.FilesProperties.Bucket;
 import java.net.URI;
 import java.util.Objects;
 import java.util.Optional;
@@ -24,7 +24,7 @@ final class S3FileStore implements FileStore, AutoCloseable {
   private final String endpoint;
   private final String bucket;
 
-  /** A store in the bucket, whose every value is set ({@link DocumentsProperties#bucket()}). */
+  /** A store in the bucket, whose every value is set ({@link FilesProperties#bucket()}). */
   S3FileStore(Bucket bucket) {
     this.endpoint = Objects.requireNonNull(bucket.endpoint());
     this.bucket = Objects.requireNonNull(bucket.name());

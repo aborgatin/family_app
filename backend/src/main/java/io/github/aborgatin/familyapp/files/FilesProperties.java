@@ -1,4 +1,4 @@
-package io.github.aborgatin.familyapp.medical;
+package io.github.aborgatin.familyapp.files;
 
 import java.nio.file.Path;
 import java.util.Base64;
@@ -21,11 +21,11 @@ import org.springframework.lang.Nullable;
  *     Cloudflare R2, ticket #135); every value required, and stripped, when there is no folder
  */
 @ConfigurationProperties("documents")
-record DocumentsProperties(String encryptionKey, @Nullable String folder, @Nullable Bucket s3) {
+record FilesProperties(String encryptionKey, @Nullable String folder, @Nullable Bucket s3) {
 
   static final String HOW_TO_GENERATE = " Generate one with `openssl rand -base64 32`.";
 
-  DocumentsProperties {
+  FilesProperties {
     if (encryptionKey == null || encryptionKey.isBlank()) {
       throw new IllegalArgumentException("DOCUMENTS_ENCRYPTION_KEY is required." + HOW_TO_GENERATE);
     }
@@ -46,7 +46,7 @@ record DocumentsProperties(String encryptionKey, @Nullable String folder, @Nulla
 
   /**
    * A bucket of an S3-compatible service and the API token for it. Nullable as bound; {@link
-   * DocumentsProperties#bucket()} has every value.
+   * FilesProperties#bucket()} has every value.
    *
    * @param endpoint the service's S3 API URL, without the bucket (R2: {@code https://<account
    *     id>.r2.cloudflarestorage.com})
