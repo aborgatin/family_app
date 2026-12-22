@@ -19,7 +19,9 @@ How to run things, so the worktree guard lets every call through:
   shows up here, not at the merger.
 - **`scripts/check.sh` is green** on the branch after merging the integration branch tip. Run it in
   the foreground with the Bash tool's longest timeout (600000 ms): a background run stops the
-  agent and wakes the orchestrator for nothing.
+  agent and wakes the orchestrator for nothing. Its heavy steps wait while another worktree's
+  check runs ("waiting for its turn"): it isn't stuck. If the timeout ends it while it waits,
+  run it again.
 - **Every new server error code has a client message** (I3; the guard in `check.sh` enforces it).
 - **Docs in the same PR**: the parts of `docs/architecture/*.md` and `docs/design.md` that
   describe what the ticket built.
