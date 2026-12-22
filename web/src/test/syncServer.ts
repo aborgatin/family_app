@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { dayOf, dayParts } from '@/shared/dates';
 import { medicineKey } from '@/features/medical/useMedicines';
+import { anna } from './fixtures';
 import { network } from './network';
 
 /*
@@ -66,7 +67,8 @@ type Rejecter = (
  * deleted Goal takes its Goal list (`lists.GoalDeleted`, #158), and with it the list's Items; a
  * deleted Habit takes its Check-ins (`goals.HabitService`, #160), after turning the Goals counting
  * it into Number Goals (`countManually`, #161); a deleted Idea takes its comments
- * (`ideas.IdeaService`, #192).
+ * (`ideas.IdeaService`, #192); a deleted Folder takes its Links and Pins (`links.FolderService`,
+ * #262).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -85,6 +87,8 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'goal', table: 'list', key: 'goalId' },
   { parent: 'habit', table: 'check_in', key: 'habitId' },
   { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
+  { parent: 'folder', table: 'link', key: 'folderId' },
+  { parent: 'folder', table: 'folder_pin', key: 'folderId' },
 ];
 
 /**
@@ -342,6 +346,28 @@ class FakeSyncServer {
       this.write(operation.table, operation.id, { ...operation.fields, createdAt: now }, false);
       const declined = operation.fields?.declines === true ? { status: 'declined' } : {};
       this.write('idea', ideaId, { ...idea.fields, ...declined, lastActivityAt: now }, false);
+    } else if (operation.table === 'folder' && current === undefined) {
+      // A new Folder (#262): the pushing Member (Anna) owns it.
+      this.write(
+        operation.table,
+        operation.id,
+        { ...operation.fields, ownerId: anna.id, starting: false, createdAt: this.now() },
+        false,
+      );
+    } else if (operation.table === 'link' && current === undefined) {
+      // A new Link (#262): the pushing Member (Anna) is its Creator, and has used its Folder last;
+      // not saved into a deleted Folder.
+      const { folderId } = operation.fields ?? {};
+      if (this.gone('folder', folderId)) return { status: 'ignored' };
+      const now = this.now();
+      this.write(
+        operation.table,
+        operation.id,
+        { ...operation.fields, creatorId: anna.id, createdAt: now },
+        false,
+      );
+      const last = this.rows('last_folder')[0]?.id ?? crypto.randomUUID();
+      this.write('last_folder', last, { folderId }, false);
     } else if (operation.table === 'idea' && current === undefined) {
       // A new Idea (#191): the server stamps when it was made, its last activity then too.
       const now = this.now();

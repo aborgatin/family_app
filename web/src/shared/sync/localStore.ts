@@ -38,6 +38,10 @@ export const SYNCED_TABLES = [
   'idea_comment',
   'pin',
   'module_choice',
+  'folder',
+  'link',
+  'folder_pin',
+  'last_folder',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -98,6 +102,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'goal', table: 'list', key: 'goalId' },
     { parent: 'habit', table: 'check_in', key: 'habitId' },
     { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
+    { parent: 'folder', table: 'link', key: 'folderId' },
   ];
 
 /**
@@ -166,6 +171,14 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   // The Member's own Module choices (#234) and Home block choices (#237), one per Module or block,
   // its id from the Member and the Module's or block's code.
   { module_choice: 'id' },
+  // «Ссылки» (spec #235, #262): Folders; the Links in them, a dependent table; the Member's own
+  // Pins of Folders, not dependent, as Lists' Pins; the Folder the Member used last, one row.
+  {
+    folder: 'id',
+    link: 'id, folderId',
+    folder_pin: 'id, folderId',
+    last_folder: 'id',
+  },
 ];
 
 interface Meta {

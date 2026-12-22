@@ -1,6 +1,7 @@
 import type { ParseKeys } from 'i18next';
 import { GOALS_PATH } from '@/features/goals';
 import { IDEAS_PATH } from '@/features/ideas';
+import { LINKS_PATH } from '@/features/links';
 import { MY_CARD_PATH } from '@/features/medical';
 import type { IconColor, IconName } from '@/shared/ui';
 
@@ -31,7 +32,7 @@ export type Module = {
     }
 );
 
-/** The Modules in the app's own order: the live ones, then the upcoming ones. */
+/** The Modules in the app's own order: the live ones, a trial one, then the upcoming ones. */
 const CATALOG = [
   {
     id: 'medical',
@@ -62,8 +63,8 @@ const CATALOG = [
     label: 'home.modules.links',
     icon: 'link',
     color: 'indigo',
-    state: 'upcoming',
-    soon: 'home.soon.links',
+    state: 'trial',
+    path: LINKS_PATH,
   },
   {
     id: 'recipes',

@@ -193,7 +193,7 @@ describe('n1: "note" is the Links’ own term (GLOSSARY "Link", N1’s exception
   });
 
   it('still rejects an Idea’s "author" there', async () => {
-    const author = `export const authorId = 'x';\n`;
-    expect(await messages(author, 'src/features/links/useLinks.ts', RULE)).toHaveLength(1);
+    const idea = `export const authorId = 'x';\n`;
+    expect(await messages(idea, 'src/features/links/useLinks.ts', RULE)).toHaveLength(1);
   });
 });

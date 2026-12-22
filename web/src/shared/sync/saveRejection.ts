@@ -105,6 +105,18 @@ const REJECTION_KEYS = {
   // The status steps never offer «Не будем» (declining goes through a reason, #192): from an older
   // app or another client.
   'idea.decline_needs_reason': 'sync.rejected.ideaDeclineNeedsReason',
+  // A Folder deleted or made Private, or a Link moved there, on another device meanwhile (#262).
+  'folder.not_found': 'sync.rejected.folderNotFound',
+  'folder.owner_only': 'sync.rejected.folderOwnerOnly',
+  // From an app newer than the server, as a List's.
+  'folder.icon_invalid': 'sync.rejected.listIconInvalid',
+  'folder.icon_color_invalid': 'sync.rejected.listIconColorInvalid',
+  // The app checks the address and offers no such move: from an older app or a Folder made Private
+  // meanwhile.
+  'link.address_invalid': 'sync.rejected.linkAddressInvalid',
+  'link.creator_only_to_private': 'sync.rejected.linkCreatorOnlyToPrivate',
+  // Another Member's Pin: the pull never brings one, so the app never sends it.
+  'folder_pin.not_found': 'sync.saveRejected',
   // The Composer offers «Вопрос к автору» only to other Members: from another client.
   'idea.question_from_author': 'sync.rejected.ideaQuestionFromAuthor',
 } as const satisfies Readonly<Record<string, ErrorMessage['key']>>;

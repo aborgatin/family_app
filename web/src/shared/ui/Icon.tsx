@@ -39,6 +39,7 @@ import {
   FileText,
   ChevronRight,
   Gift,
+  Globe,
   GlobeOff,
   House,
   List,
@@ -49,6 +50,7 @@ import {
   Minus,
   Paperclip,
   Plus,
+  Search,
   Settings,
   ShoppingCart,
   TextAlignStart,
@@ -106,6 +108,7 @@ const ICONS = {
   private: Lock,
   plane: Plane,
   reorder: Menu,
+  search: Search,
   send: ArrowUp,
   settings: Settings,
   // eslint-disable-next-line no-restricted-syntax -- lucide's two-people icon, as imported above
@@ -120,6 +123,7 @@ const ICONS = {
   tools: Wrench,
   toy: ToyBrick,
   tree: TreePine,
+  web: Globe,
   work: Briefcase,
 } satisfies Record<string, LucideIcon>;
 

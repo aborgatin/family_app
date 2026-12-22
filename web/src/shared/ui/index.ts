@@ -14,6 +14,8 @@ export {
   type SectionLink,
   type SectionMessage,
 } from './GroupedSection';
+export { SearchField } from './SearchField';
+export { SourcePicture, type LinkSourceKind } from './SourcePicture';
 export { InputRow } from './InputRow';
 export { TextAreaRow } from './TextAreaRow';
 export { SegmentedControl } from './SegmentedControl';

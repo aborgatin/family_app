@@ -41,6 +41,7 @@ const FIELD_ERROR_KEYS: Readonly<Record<string, MessageKey>> = {
   'value.invalid': 'errors.field.valueInvalid',
   'color.invalid': 'errors.field.colorInvalid',
   'avatar.invalid': 'errors.field.avatarInvalid',
+  'address.invalid': 'errors.field.addressInvalid',
 };
 
 export function errorMessageKey(code: string): MessageKey {
