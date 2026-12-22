@@ -132,7 +132,10 @@ class ShortcutAccessTest {
     ShortcutPhone phone = ShortcutPhone.of(mvc, anna);
     jdbc.update("UPDATE member SET deleted = TRUE");
 
-    phone.folders().andExpect(status().isUnauthorized());
+    phone
+        .folders()
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("shortcut_key.invalid"));
   }
 
   @Test

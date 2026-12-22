@@ -478,6 +478,21 @@ const fillLinks = async (page, { sql }) => {
   await page.reload();
   await page.waitForSelector("role=link[name=/^Поездки/]");
 };
+/**
+ * Gives Анна two Shortcut keys (#266), one used yesterday and one never: only the hash of a key is
+ * stored, so any 32 bytes do.
+ */
+const shortcutKeys = async (page, { sql }) => {
+  await sql(`
+    INSERT INTO shortcut_key (id, member_id, name, key_hash, created_at, last_used_at)
+    SELECT gen_random_uuid(), m.id, k.name, sha256(k.name::bytea), now() - k.days * interval '1 day',
+      now() - k.used * interval '1 day'
+    FROM (VALUES ('iPhone Ани', 20, 1), ('Старый iPhone', 40, NULL::int)) AS k (name, days, used)
+    JOIN member m ON m.email = 'anna@example.com';`);
+  await page.reload();
+};
+/** The Member's Shortcut keys on /settings/shortcut. */
+const SHORTCUT_KEYS = section("Ключи");
 /** Steps on /links that fill it and open the Folder «Кино». */
 const cinemaFolder = [
   fillLinks,
@@ -2821,6 +2836,71 @@ export default {
       name: "settings-assistants-offline",
       path: "/settings/assistants",
       initScript: failFetch("/api/assistants"),
+      steps: [{ waitFor: "text=Повторить" }],
+    },
+    // «Команда «В Семью»» (#266): its row in «Настройки» while «Ссылки» is on; the screen with no
+    // key and with two, naming a new one, the new key shown once, the revoke question, and the
+    // screen without the server.
+    {
+      name: "settings-shortcut-row",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [
+        { click: `role=list[name="Разделы"] >> text="Ссылки"` },
+        { waitFor: 'role=switch[name="Ссылки"][checked=true]' },
+        { click: 'role=banner >> role=link[name="Настройки"]' },
+        { waitFor: 'role=link[name="Команда «В Семью»"]' },
+      ],
+    },
+    {
+      name: "settings-shortcut-none",
+      path: "/settings/shortcut",
+      steps: [{ waitFor: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` }],
+    },
+    {
+      name: "settings-shortcut",
+      path: "/settings/shortcut",
+      isolate: true,
+      steps: [shortcutKeys, { waitFor: `${SHORTCUT_KEYS} >> role=button[name=/^Старый iPhone/]` }],
+    },
+    {
+      name: "settings-shortcut-naming",
+      path: "/settings/shortcut",
+      fullPage: false,
+      steps: [
+        { click: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` },
+        { fill: 'role=dialog >> role=textbox[name="Устройство"]', value: "iPhone Ани" },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "settings-shortcut-created",
+      path: "/settings/shortcut",
+      isolate: true,
+      steps: [
+        shortcutKeys,
+        { click: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` },
+        { fill: 'role=dialog >> role=textbox[name="Устройство"]', value: "Новый iPhone" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: 'role=button[name="Скопировать"]' },
+      ],
+    },
+    {
+      name: "settings-shortcut-revoke",
+      path: "/settings/shortcut",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        shortcutKeys,
+        { click: `${SHORTCUT_KEYS} >> role=button[name=/^Старый iPhone/]` },
+        { waitFor: "role=dialog[name=/Отозвать ключ/]" },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "settings-shortcut-offline",
+      path: "/settings/shortcut",
+      initScript: failFetch("/api/shortcut-keys"),
       steps: [{ waitFor: "text=Повторить" }],
     },
     // «Уведомления» (#222): the Notifications switch and this device, then «Новые идеи» (#225),

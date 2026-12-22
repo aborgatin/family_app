@@ -31,3 +31,9 @@ export function linkPath(linkId: string): string {
 export function searchPath(text: string): string {
   return `${LINKS_PATH}?${new URLSearchParams({ [SEARCH_PARAM]: text }).toString()}`;
 }
+
+/**
+ * Settings «Команда «В Семью»», the Shortcut keys (#266); under `/settings`, whose feature imports
+ * this one, so the prefix is written out here.
+ */
+export const SHORTCUT_SETTINGS_PATH = '/settings/shortcut';

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ASSISTANTS_SETTINGS_PATH, useConnectedAssistantNames } from '@/features/assistants';
 import { useSession } from '@/features/auth';
+import { SHORTCUT_SETTINGS_PATH, useHasShortcutKey } from '@/features/links';
 import { MEDICINES_SETTINGS_PATH } from '@/features/medical';
 import { AnnouncementListSection } from '@/features/notifications';
 import { GroupedSection, IconSquare, Initials, ListRow, Page, Sections } from '@/shared/ui';
@@ -16,18 +17,23 @@ interface SettingsPageProps {
   homePath: string;
   /** Path of the screen «Главный экран» (`features/home`, which imports this feature). */
   homeChoicesPath: string;
+  /** Whether the Member has a Module on (`features/home` too). */
+  useModuleShown: (id: 'links') => boolean;
 }
 
 /**
  * The Settings screen (`/settings`), «Настройки», a short table of contents (spec #222): the
- * profile card; «Уведомления», «Ассистенты», «Главный экран» and «Тема»; «Общее для семьи»
+ * profile card; «Уведомления», «Ассистенты», «Команда «В Семью»» (while «Ссылки» is on, or while the
+ * Member has a Shortcut key, so that a lost phone's can be revoked), «Главный экран» and «Тема»; «Общее для семьи»
  * («Взрослые и дети», «Лекарства»); then «Что нового». Each row but «Тема» opens its own screen; a value on the right
  * only ever shows a state, never a count.
  */
-export function SettingsPage({ homePath, homeChoicesPath }: SettingsPageProps) {
+export function SettingsPage({ homePath, homeChoicesPath, useModuleShown }: SettingsPageProps) {
   const { t } = useTranslation();
   const member = useSession().session.member;
   const assistants = useConnectedAssistantNames();
+  const linksOn = useModuleShown('links');
+  const hasShortcutKey = useHasShortcutKey();
   return (
     <Page title={t('settings.title')} back={{ to: homePath, title: t('app.name') }}>
       <Sections>
@@ -58,6 +64,13 @@ export function SettingsPage({ homePath, homeChoicesPath }: SettingsPageProps) {
             {...(assistants !== undefined && { value: assistants })}
             to={ASSISTANTS_SETTINGS_PATH}
           />
+          {(linksOn || hasShortcutKey) && (
+            <ListRow
+              leading={<IconSquare icon="link" color="indigo" />}
+              title={t('links.shortcut.title')}
+              to={SHORTCUT_SETTINGS_PATH}
+            />
+          )}
           <ListRow
             leading={<IconSquare icon="home" color="green" />}
             title={t('home.choices.title')}

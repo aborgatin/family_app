@@ -44,6 +44,11 @@ medical.medicine_not_found  an MCP tool result for an Assistant (log_dose naming
 idea.not_found       an MCP tool result for an Assistant (an Idea that is not there or deleted; mcp.server.ToolErrors)
 medical.import_expired  an MCP tool result for an Assistant (undo_import after 7 days; mcp.server.ToolErrors)
 assistant_upload.gone  the 410 of an Assistant's used or expired upload URL (curl -T), never an answer the web app gets
+shortcut_key.invalid        an answer to the iOS Shortcut only, with its text (links.shortcut.ShortcutMessages)
+shortcut.rate_limited       an answer to the iOS Shortcut only (ShortcutMessages)
+shortcut.no_folders         an answer to the iOS Shortcut only (ShortcutMessages)
+shortcut.folder_gone        an answer to the iOS Shortcut only (ShortcutMessages)
+shortcut.several_addresses  an answer to the iOS Shortcut only (ShortcutMessages)
 "
 
 # Codes only the client produces (no server literal). Same format.

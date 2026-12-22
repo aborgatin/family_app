@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { MODULES } from './modules';
+import { MODULES, type ModuleId } from './modules';
 import { useHomeChoices } from './useHomeChoices';
 
 /**
@@ -21,4 +21,9 @@ export function useModules() {
       [catalog],
     ),
   );
+}
+
+/** Whether this Member has the Module on; `false` until the first local read. */
+export function useModuleShown(id: ModuleId): boolean {
+  return useModules().items?.some((module) => module.id === id && module.shown) ?? false;
 }
