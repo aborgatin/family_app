@@ -67,7 +67,7 @@ class ItemHistoryCategoryMigrationTest {
     item("Хлеб", null, 2, false);
     item("Соль", old, 1, false);
 
-    migrateTo("46");
+    migrateTo("47");
 
     assertThat(jdbc.queryForList("SELECT name, category_id FROM " + SCHEMA + ".item_history"))
         .extracting(row -> row.get("name"), row -> row.get("category_id"))
@@ -83,7 +83,7 @@ class ItemHistoryCategoryMigrationTest {
     history("ёжевика и лен", "Ёжевика и лен", 2, true);
     item("Мёд", food, 1, false);
 
-    migrateTo("46");
+    migrateTo("47");
 
     assertThat(
             jdbc.queryForList(
