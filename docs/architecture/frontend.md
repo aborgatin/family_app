@@ -257,11 +257,12 @@ for VoiceOver); «Списков пока нет» for a kind with none; no Chil
 nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a row of
 Home's «Закреплённые» or «Сегодня» (an Item's) puts `OPENED_FROM_HOME` in the history state, and the
 List screen then goes back to «Семья», a Child list's too (#214); without it (opened from «Списки»,
-a push message, a typed URL) it goes back to «Списки». A List's screens (the List, its settings and «Категории», an
-Item, «Выполненные ранее») sit under one layout route, `ListScreens`, a `LinkStateScope` (design.md
-"Link") of the origin (`useListOrigin`) that `covers` `/lists/…`: every link and back button among
-them passes it on, so the List still goes back to «Семья» after an inner screen, and a new link
-can't forget it; a link leaving them (to Home, «Списки», a Child or Goal page) takes nothing along.
+a push message, a typed URL) it goes back to «Списки». A List's screens (the List, its settings and
+«Категории», an Item, «Выполненные ранее») sit under one layout route, `ListScreens`, a
+`LinkStateScope` (design.md "Link") of the origin (`useListOrigin`) that `covers` `/lists/…`: every
+link and back button among them passes it on, so the List still goes back to «Семья» after an inner
+screen, and a new link can't forget it; a link leaving them (to Home, «Списки», a Child or Goal
+page) takes nothing along.
 A Child list not opened from Home keeps going back to its Child page, a Goal list's screen is its
 Goal page (which goes back to «Семья» when opened from «Закреплённые», through the same
 `useOpenedFromHomeBack` as `useListBack`, and to the Goals hub otherwise), and List settings goes
@@ -1123,19 +1124,20 @@ store. It puts together two hooks and renders nothing until both have read what 
 nothing to show. "Today" is `useNow()`'s day (`@/shared/clock`), so it moves on at midnight and on
 return to the foreground.
 
-- `useDueItems({memberId, today, activeGoals})` (`features/lists`) → `{items: {due, nextStep},
+- `useDueItems({memberId, today, activeGoalNames})` (`features/lists`) → `{items: {due, nextStep},
   setDone}`. `due`: the open todo items with a Due date up to `today`, assigned to the Member or to
   nobody (on a Private list the Assignee is ignored, as in its rows), from every Todo list, Child
   lists included, in a Todo list's order (`inListOrder`), so the oldest overdue one is first. A Goal
-  list counts only while its Goal is in `activeGoals`, and goes by the Goal's name (`listName`).
-  `nextStep`: the earliest step of those Goals due after `today`, so never one of `due`.
+  list counts only while its Goal is in `activeGoalNames`, and goes by the Goal's name (`listName`).
+  `nextStep`: the earliest step of those Goals due after `today`, so never one of `due` (on one day
+  one without a time first).
 - `setDone` writes what the List's toggle writes (`setItemDone`), and remembers the item until the
   screen closes or the day changes: a ticked one stays in its place, ticked, and can be unticked.
 - `DueItemRow` shows one: the toggle, the text, «Вчера · Дом» (red while overdue); a tap opens the
   Item screen with `OPENED_FROM_HOME`, so its List goes back to Home.
-- `useGoalsToday(now)` (`features/goals`) → `{activeGoals, habits: {done, all}, toRate}`, all empty
-  while the Goals switch is off. A Habit is done for today (`doneForToday`) when checked in today or
-  when its week or month already has its N Check-ins; `toRate` is `monthToRate`.
+- `useGoalsToday(now)` (`features/goals`) → `{activeGoalNames, habits: {done, all}, toRate}`, all
+  empty while the Goals switch is off. A Habit is done for today (`doneForToday`) when checked in
+  today or when its week or month already has its N Check-ins; `toRate` is `monthToRate`.
 
 The rows: `due`, five at most, then «Ещё N», which opens the rest in place; «Привычки: 1 из 3» to
 the hub, until all are done; «Оцените ноябрь» to that Monthly review; `nextStep`. Tests:
@@ -1893,6 +1895,8 @@ helper a second test file needs moves here.
 | `childListRow`, `pinRow` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
 | `moduleTiles()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
+| `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
+| `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
@@ -1935,8 +1939,8 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   `row(table, id)` (the server's copy), `operations(table)` / `pushes` (with `csrf`) / `pulls`,
   `goOffline()` / `goOnline()` (MSW network error), `rejectWhen(op => …)`, `holdPulls()` (returns
   `release`). Tests trigger a reconnect with `window.dispatchEvent(new Event('online'))` and the
-  foreground with a `visibilitychange` (after setting `document.visibilityState` to `visible`: jsdom
-  says `prerender`).
+  foreground with `bringToForeground()` (a `visibilitychange` after setting
+  `document.visibilityState` to `visible`: jsdom says `prerender`).
 - `fake-indexeddb/auto` gives jsdom IndexedDB, so the real Dexie store runs; `setup.ts` stops the
   engine and empties the store after each test. Rendering the app twice in one test is an app
   restart: the second render reads what the first left in the store.

@@ -11,6 +11,7 @@ import {
   sessionHandler,
   weight,
 } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import { backLink, navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -58,12 +59,6 @@ async function showing(expected: string[]) {
 
 async function nameField(name: string) {
   return within(await fieldList()).findByRole('textbox', { name: `Название поля «${name}»` });
-}
-
-/** The app comes back to the foreground (e.g. switching back to it on the phone). */
-function bringToForeground() {
-  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
-  document.dispatchEvent(new Event('visibilitychange'));
 }
 
 async function startEditing(user: UserEvent) {

@@ -1,7 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import {
   areaRatingRow,
   checkInRow,
@@ -11,7 +12,14 @@ import {
   habitRow,
   lifeAreaRow,
 } from '@/test/goals';
-import { expectToday, pinnedSection, tickToday, todayRows, todaySection } from '@/test/home';
+import {
+  expectNoToday,
+  expectToday,
+  leaveHomeAndReturn,
+  tickToday,
+  todayRows,
+  todaySection,
+} from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -39,14 +47,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-/** Waits for the first pull, then expects no «Сегодня». */
-async function expectNoToday() {
-  await within(await pinnedSection()).findByRole('link', { name: /Дом/ });
-  await waitFor(() => {
-    expect(todaySection()).toBeNull();
-  });
-}
 
 describe('Goal steps due in «Сегодня»', () => {
   it('are there for an active Goal, under its name', async () => {
@@ -85,6 +85,17 @@ describe('The nearest Goal step', () => {
     ]);
   });
 
+  it('of two on one day is the one without a time', async () => {
+    syncServer.seed('item', [
+      itemRow(1, steps.id, 'Забрать номер', { dueDate: '2026-12-03', dueTime: '10:00' }),
+      itemRow(2, steps.id, 'Записаться на забег', { dueDate: '2026-12-03' }),
+    ]);
+
+    renderApp('/');
+
+    await expectToday(['○ Записаться на забег3 дек. · Марафон']);
+  });
+
   it('is not one hidden behind «Ещё N»', async () => {
     syncServer.seed('item', [
       ...[1, 2, 3, 4, 5].map((n) =>
@@ -113,9 +124,7 @@ describe('The nearest Goal step', () => {
       expect(syncServer.row('item', enter.id)).toMatchObject({ done: true });
     });
 
-    await user.click(screen.getByRole('link', { name: 'Списки' }));
-    await screen.findByRole('heading', { level: 1, name: 'Списки' });
-    await user.click(screen.getByRole('link', { name: 'Главная' }));
+    await leaveHomeAndReturn(user);
     await expectToday(['○ Пробежать 30 км20 дек. · Марафон']);
   });
 
@@ -182,12 +191,10 @@ describe('The Habits', () => {
     syncServer.seed('habit', [water]);
     syncServer.seed('check_in', [checkInRow(water, '2026-11-10')]);
     renderApp('/');
-    await expectNoToday();
+    await expectNoToday('Дом');
 
     vi.setSystemTime(new Date(2026, 10, 11, 8, 0));
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    bringToForeground();
 
     await expectToday(['Привычки: 0 из 1']);
   });
@@ -223,13 +230,13 @@ describe('The month to rate', () => {
     syncServer.seed('area_rating', [areaRatingRow(health, '2026-11', 7)]);
     reconnect();
 
-    await expectNoToday();
+    await expectNoToday('Дом');
   });
 
   it('is not asked for from the 8th', async () => {
     vi.setSystemTime(new Date(2026, 11, 8, 12, 0));
     renderApp('/');
-    await expectNoToday();
+    await expectNoToday('Дом');
   });
 });
 

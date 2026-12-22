@@ -32,7 +32,7 @@ export interface List {
   /**
    * The Goal a Goal list holds the steps of (spec #151), set when it is created with its Goal, for
    * good; none (`null`, or absent on a row pulled before Goal lists existed) for every other List.
-   * A Goal list is a Private Todo list shown only on its Goal page, with no name of its own.
+   * A Goal list is a Private Todo list that opens as its Goal page, with no name of its own.
    */
   goalId?: string | null;
   /**

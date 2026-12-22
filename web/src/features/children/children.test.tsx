@@ -10,6 +10,7 @@ import {
   petya,
   sessionHandler,
 } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import { backLink, navBarButton, pickFromNavMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -39,12 +40,6 @@ async function childrenSection() {
 
 async function childrenList() {
   return within(await childrenSection()).findByRole('list', { name: 'Дети' });
-}
-
-/** The app comes back to the foreground (e.g. switching back to it on the phone). */
-function bringToForeground() {
-  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
-  document.dispatchEvent(new Event('visibilitychange'));
 }
 
 beforeEach(() => {

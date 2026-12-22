@@ -11,7 +11,7 @@ import { useHabits } from './useHabits';
 /** What Goals ask of the Member today (Home «Сегодня», #209). */
 export interface GoalsToday {
   /** The names of the ACTIVE Goals, by id: only their steps count today. */
-  activeGoals: ReadonlyMap<string, string>;
+  activeGoalNames: ReadonlyMap<string, string>;
   /** How many of the active Habits are done (`doneForToday`), out of all of them. */
   habits: { done: number; all: number };
   /** The month to rate, `YYYY-MM` (`monthToRate`), if any. */
@@ -20,7 +20,7 @@ export interface GoalsToday {
 
 /** Nothing is asked: the Goals switch is off. */
 const NOTHING: GoalsToday = {
-  activeGoals: new Map(),
+  activeGoalNames: new Map(),
   habits: { done: 0, all: 0 },
   toRate: undefined,
 };
@@ -51,7 +51,7 @@ export function useGoalsToday(now: Date): GoalsToday | undefined {
     const today = dayOf(now);
     const active = habits.value.filter((habit) => !habit.stopped);
     return {
-      activeGoals: new Map(
+      activeGoalNames: new Map(
         goals.value.filter((goal) => goal.status === 'ACTIVE').map((goal) => [goal.id, goal.name]),
       ),
       habits: {

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { DoneToggle, ListRow } from '@/shared/ui';
-import { dueDateText, isOverdue } from './dueDates';
+import { dueDateCaption } from './dueDates';
 import { listItemPath } from './listPaths';
 import { KIND_TEXTS, type Item } from './listTypes';
 import type { DueItem } from './useDueItems';
@@ -19,9 +19,8 @@ interface DueItemRowProps {
  */
 export function DueItemRow({ due: { item, list, listName }, setDone }: DueItemRowProps) {
   const { t } = useTranslation();
-  // The device's clock, read when the row renders, as in the List.
-  const now = new Date();
-  const day = dueDateText(t, item, now);
+  // By the device's clock, read when the row renders, as in the List.
+  const dueDate = dueDateCaption(t, item, new Date());
   return (
     <ListRow
       to={listItemPath(list.id, item.id)}
@@ -38,14 +37,7 @@ export function DueItemRow({ due: { item, list, listName }, setDone }: DueItemRo
         />
       }
       caption={[
-        ...(day === undefined
-          ? []
-          : [
-              {
-                text: day,
-                ...(!item.done && isOverdue(item, now) && { tone: 'destructive' as const }),
-              },
-            ]),
+        ...(dueDate === undefined ? [] : [dueDate]),
         { text: t('lists.due.inList', { name: listName }) },
       ]}
     />

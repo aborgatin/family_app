@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -11,7 +11,8 @@ import {
   pinRow,
   sessionHandler,
 } from '@/test/fixtures';
-import { expectToday, pinnedSection, tickToday, todayRows, todaySection } from '@/test/home';
+import { bringToForeground } from '@/test/foreground';
+import { expectNoToday, expectToday, leaveHomeAndReturn, tickToday, todayRows } from '@/test/home';
 import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -130,9 +131,7 @@ describe('A tick in «Сегодня»', () => {
     await tickToday(user, 'Полить цветы');
     await expectToday(['● Полить цветыВчера · Дом', '○ Вынести мусорСегодня · Дом']);
 
-    await user.click(screen.getByRole('link', { name: 'Списки' }));
-    await screen.findByRole('heading', { level: 1, name: 'Списки' });
-    await user.click(screen.getByRole('link', { name: 'Главная' }));
+    await leaveHomeAndReturn(user);
 
     expect(app.location()).toBe('/');
     await expectToday(['○ Вынести мусорСегодня · Дом']);
@@ -146,10 +145,8 @@ describe('A tick in «Сегодня»', () => {
     await tickToday(user, 'Полить цветы');
     await expectToday(['● Полить цветыВчера · Дом', '○ Вынести мусорСегодня · Дом']);
 
-    await user.click(screen.getByRole('link', { name: 'Списки' }));
-    await screen.findByRole('heading', { level: 1, name: 'Списки' });
     vi.setSystemTime(new Date(2026, 10, 16, 12, 0));
-    await user.click(screen.getByRole('link', { name: 'Главная' }));
+    await leaveHomeAndReturn(user);
     await expectToday(['○ Вынести мусор!10 нояб. · Дом', '○ Полить цветыСегодня · Дом']);
   });
 
@@ -166,6 +163,18 @@ describe('A tick in «Сегодня»', () => {
     await waitFor(() => {
       expect(syncServer.row('item', rubbish.id)).toMatchObject({ done: true });
     });
+  });
+
+  it('is there when the app is opened offline', async () => {
+    const first = renderApp('/');
+    await expectToday(['○ Полить цветы!Вчера · Дом', '○ Вынести мусорСегодня · Дом']);
+    first.unmount();
+    const user = userEvent.setup();
+
+    renderApp('/', { offline: true });
+
+    await tickToday(user, 'Вынести мусор');
+    await expectToday(['○ Полить цветы!Вчера · Дом', '● Вынести мусорСегодня · Дом']);
   });
 
   it('of the other Member takes the item away', async () => {
@@ -256,9 +265,7 @@ describe('The section «Сегодня»', () => {
     syncServer.seed('item', [itemRow(1, chores.id, 'Потом', { dueDate: '2026-11-11' })]);
     renderApp('/');
 
-    // The first pull has come: its List is pinned.
-    await within(await pinnedSection()).findByRole('link', { name: /Дом/ });
-    expect(todaySection()).toBeNull();
+    await expectNoToday('Дом');
   });
 
   it('moves on to the new day when the app comes back to the foreground', async () => {
@@ -271,9 +278,7 @@ describe('The section «Сегодня»', () => {
     await expectToday(['○ СегодняшнееСегодня · Дом']);
 
     vi.setSystemTime(new Date(2026, 10, 11, 8, 0));
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    bringToForeground();
 
     await expectToday(['○ Сегодняшнее!Вчера · Дом', '○ ЗавтрашнееСегодня · Дом']);
   });

@@ -343,11 +343,12 @@ const dueStep = (text, days) => [
   { click: "role=banner >> role=link" },
   { waitFor: 'role=region[name="Задачи"]' },
 ];
+/** Todo items `sixDue` adds. */
+const RENOVATION = ["Купить краску", "Вызвать электрика", "Заказать плитку", "Купить билеты"];
 /**
  * Steps from «Списки» to Home with six todo items due (#209): the seed's two overdue ones and four
  * due today, added to the Private «Ремонт».
  */
-const RENOVATION = ["Купить краску", "Вызвать электрика", "Заказать плитку", "Купить билеты"];
 const sixDue = [
   { click: "role=link[name=/Ремонт/]" },
   { waitFor: "text=Задач пока нет" },

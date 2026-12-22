@@ -29,7 +29,7 @@ export function TodaySection() {
   const { items, setDone } = useDueItems({
     memberId,
     today: dayOf(now),
-    activeGoals: goals?.activeGoals ?? NO_GOALS,
+    activeGoalNames: goals?.activeGoalNames ?? NO_GOALS,
   });
   const [showAll, setShowAll] = useState(false);
 

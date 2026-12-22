@@ -70,3 +70,18 @@ export async function expectToday(rows: string[]): Promise<void> {
 export async function tickToday(user: UserEvent, text: string): Promise<void> {
   await user.click(await screen.findByRole('checkbox', { name: `Выполнено «${text}»` }));
 }
+
+/** Leaves Home for «Списки» and comes back, each with a tap on its tab. */
+export async function leaveHomeAndReturn(user: UserEvent): Promise<void> {
+  await user.click(screen.getByRole('link', { name: 'Списки' }));
+  await screen.findByRole('heading', { level: 1, name: 'Списки' });
+  await user.click(screen.getByRole('link', { name: 'Главная' }));
+}
+
+/** Expects no «Сегодня» once the first pull has come: the List `pinned` shows in «Закреплённые». */
+export async function expectNoToday(pinned: string): Promise<void> {
+  await within(await pinnedSection()).findByRole('link', { name: new RegExp(pinned) });
+  await waitFor(() => {
+    expect(todaySection()).toBeNull();
+  });
+}
