@@ -3,11 +3,18 @@
  * app suspended instead of closing it, so coming back to it resumes the old page, and it seldom
  * checks for a new `sw.js` on its own. So: each time the app comes back to the foreground, ask the
  * service worker to check for an update; when a new worker takes control of this page, reload it
- * once, at a moment the Member can't be in the middle of something.
+ * once, at a moment the Member can't be in the middle of something. A screen with nothing to lose
+ * doesn't wait for that moment (`takeUpdate`, #232).
  */
+
+import { reloadPage } from '@/shared/browser';
+import { windowValue } from '@/shared/deviceStorage';
 
 /** How long after coming back to the foreground a reload still counts as part of the return. */
 export const RELOAD_WINDOW_MS = 10_000;
+
+/** How long `takeUpdate` waits for a new version, the check for it included. */
+export const UPDATE_WAIT_MS = 15_000;
 
 /** The input events that mean the Member has started doing something on the page. */
 const INPUT_EVENTS = ['pointerdown', 'keydown'] as const;
@@ -24,17 +31,56 @@ export interface AppUpdateEnvironment {
     | undefined;
   reload: () => void;
   now: () => number;
+  /** Whether the page runs older code than the worker controlling it now serves. */
+  isOutdated: () => Promise<boolean>;
+}
+
+/** How `takeUpdate` ends when it doesn't reload the page. */
+export type NoUpdate =
+  /** There is no new version, or the check can't run. */
+  | 'none'
+  /** The new version hasn't arrived in `UPDATE_WAIT_MS`. */
+  | 'late';
+
+/** `takeUpdate` of the running `startAppUpdates`; undefined while none runs. */
+let running: typeof takeUpdate | undefined;
+
+/**
+ * The address `takeUpdate` last reloaded at, kept in the window's session storage, so the page
+ * that loads there doesn't reload again. With storage blocked it isn't kept, and only a newer
+ * version found there reloads again.
+ */
+const reloadedAt = windowValue('family-app.reloaded-at');
+
+/**
+ * For a screen with nothing to lose, at an address this version of the app doesn't know (#232):
+ * asks for a new version now, and reloads the page as soon as its worker takes over, touched or
+ * not, for as long as the screen is open; at once when one took over earlier. `onNoUpdate` says
+ * when there is nothing to wait for any more. At an `address` it has just reloaded at there is no
+ * second try: that is `'none'`. Returns the function to call when the screen closes.
+ */
+export function takeUpdate(address: string, onNoUpdate: (outcome: NoUpdate) => void): () => void {
+  if (running) return running(address, onNoUpdate);
+  onNoUpdate('none');
+  return () => {};
 }
 
 function browserEnvironment(): AppUpdateEnvironment {
   return {
     document,
     serviceWorker: 'serviceWorker' in navigator ? navigator.serviceWorker : undefined,
-    reload: () => {
-      window.location.reload();
-    },
+    reload: reloadPage,
     now: () => Date.now(),
+    isOutdated,
   };
+}
+
+/** Compares this page's script with the one in the `index.html` the worker has precached. */
+async function isOutdated(): Promise<boolean> {
+  const script = document.querySelector('script[type="module"][src]')?.getAttribute('src');
+  if (script == null) return false;
+  const answer = await fetch('/index.html');
+  return answer.ok && !(await answer.text()).includes(`"${script}"`);
 }
 
 /**
@@ -53,10 +99,13 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
   let touched = false;
   let reloadPending = false;
   let reloaded = false;
+  /** The address of the open screen that called `takeUpdate`: it may reload at any moment. */
+  let takingUpdateAt: string | undefined;
 
   const reload = () => {
     if (reloaded) return;
     reloaded = true;
+    if (takingUpdateAt !== undefined) reloadedAt.write(takingUpdateAt);
     env.reload();
   };
 
@@ -94,15 +143,70 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
     }
     const justReturned =
       visibleSince !== undefined && env.now() - visibleSince <= RELOAD_WINDOW_MS && !touched;
-    if (justReturned) reload();
+    if (justReturned || takingUpdateAt !== undefined) reload();
     else reloadPending = true;
   };
+
+  /**
+   * Whether there is a new version: `installing`, or `ready` when its worker took over while this
+   * page was loading, before its `controllerchange` could be heard. `none` too when the check
+   * can't run.
+   */
+  const findUpdate = async (): Promise<'none' | 'installing' | 'ready'> => {
+    // A page no worker controls came from the server: it is the newest version already.
+    if (serviceWorker.controller == null) return 'none';
+    const registration = await serviceWorker.getRegistration();
+    if (!registration) return 'none';
+    // Offline the check fails, but a new version may be installing already.
+    await registration.update().catch(() => undefined);
+    if (registration.installing != null || registration.waiting != null) return 'installing';
+    return (await env.isOutdated()) ? 'ready' : 'none';
+  };
+
+  const take: typeof takeUpdate = (address, onNoUpdate) => {
+    if (reloadPending) {
+      // Not kept in `reloadedAt`: this version hasn't been checked for a newer one yet.
+      reload();
+      return () => {};
+    }
+    takingUpdateAt = address;
+    const close = () => {
+      takingUpdateAt = undefined;
+    };
+    if (reloadedAt.read() === address) {
+      reloadedAt.write(null);
+      onNoUpdate('none');
+      return close;
+    }
+    let waiting = true;
+    const end = (outcome: NoUpdate) => {
+      if (waiting && !reloaded) onNoUpdate(outcome);
+      waiting = false;
+      clearTimeout(timer);
+    };
+    const timer = setTimeout(() => {
+      end('late');
+    }, UPDATE_WAIT_MS);
+    void findUpdate()
+      .catch(() => 'none' as const)
+      .then((found) => {
+        if (found === 'none') end('none');
+        else if (found === 'ready' && waiting) reload();
+      });
+    return () => {
+      waiting = false;
+      clearTimeout(timer);
+      close();
+    };
+  };
+  running = take;
 
   doc.addEventListener('visibilitychange', onVisibilityChange);
   for (const type of INPUT_EVENTS) doc.addEventListener(type, onInput, { capture: true });
   serviceWorker.addEventListener('controllerchange', onControllerChange);
 
   return () => {
+    if (running === take) running = undefined;
     doc.removeEventListener('visibilitychange', onVisibilityChange);
     for (const type of INPUT_EVENTS) doc.removeEventListener(type, onInput, { capture: true });
     serviceWorker.removeEventListener('controllerchange', onControllerChange);

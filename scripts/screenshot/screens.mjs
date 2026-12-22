@@ -16,8 +16,10 @@ import {
   rejectPushes,
   rowActions,
   section,
+  shortenTimer,
   toSection,
   today,
+  updateInstalling,
 } from "./helpers.mjs";
 
 /** The «+» of «Взрослые и дети», named «Добавить» (#226). */
@@ -3943,6 +3945,37 @@ export default {
         { click: "role=dialog >> text=Дата" },
         { wait: 300 },
       ],
+    },
+    {
+      name: "unknown-address",
+      path: "/no-such-screen",
+      steps: [{ waitFor: "text=Такой страницы нет" }],
+    },
+    {
+      name: "unknown-address-updating",
+      path: "/no-such-screen",
+      initScript: updateInstalling,
+      steps: [{ waitFor: "text=Обновляем приложение…" }],
+    },
+    {
+      name: "unknown-address-late",
+      description: "The new version hasn't arrived in 15 seconds",
+      path: "/no-such-screen",
+      // UPDATE_WAIT_MS in web/src/shared/pwa/appUpdates.ts.
+      initScript: updateInstalling + shortenTimer(15_000),
+      steps: [{ waitFor: "text=Не удалось обновить" }],
+    },
+    {
+      name: "screen-error",
+      description: "A screen that throws: an Assistant it has no name for",
+      path: "/settings/assistants/actions",
+      initScript: answerFetch("/api/assistants/actions", {
+        actions: [
+          { id: "1", assistant: "UNKNOWN", at: "2026-12-20T10:00:00Z", summary: "", url: "/" },
+        ],
+        more: false,
+      }),
+      steps: [{ waitFor: "text=Что-то пошло не так" }],
     },
   ],
 };

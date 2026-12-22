@@ -376,6 +376,12 @@ switch on, telling them what is new. The catalog is
   so that every phone had a service worker that reads the `announcement` payload before the first
   one was sent. A future new kind of push message follows the same rule: ship the worker that reads
   it one release before anything sends it.
+- **A push that opens a new screen**: a push (an Announcement, the Update summary, any
+  Notification) may open a screen that is new in its own release only once the fix of #232 went out
+  in an **earlier** release. A tap opens the version the phone already has, so it is that version
+  which has to know how to update itself at an address it doesn't have (frontend.md "Routing", "An
+  unknown address"). Until then, leave the `url` out or point it at a screen the previous release
+  had. No check guards this: `announcementRoutes.test.ts` knows only the new version's screens.
 - **An exception, the month Reminder** (`monthReminder`, spec #151, ticket #163): its worker
   ships in the same release as the server that sends it. Nothing sends one until the morning of the
   next 1st (`REMINDER_MORNING_TIME`), so the phones have days to update their worker first. A phone

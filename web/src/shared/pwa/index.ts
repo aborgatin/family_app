@@ -1,1 +1,6 @@
-export { startAppUpdates } from './appUpdates';
+export {
+  startAppUpdates,
+  takeUpdate,
+  type AppUpdateEnvironment,
+  type NoUpdate,
+} from './appUpdates';
