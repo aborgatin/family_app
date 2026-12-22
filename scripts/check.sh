@@ -25,7 +25,7 @@
 #
 # --changed compares the branch (uncommitted files too) with origin/main, using the path filters of
 # ci.yml (scripts/lib/changed-parts.sh): the guards always run, a part that is not needed shows as
-# n/a. A branch that needs neither part needs no Docker or JDK and doesn't queue.
+# n/a. A branch that needs neither part needs no Docker and doesn't queue.
 #
 # One run per worktree: check.sh holds .check.lock at the repo root while it runs. A second check.sh
 # in the same worktree waits for it; a `gradlew test` there fails at once, naming it (the lock in
@@ -88,7 +88,7 @@ fi
 
 source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
-! $run_backend || use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
+use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
 source "$root/scripts/lib/check-queue.sh"
 
 # --- one run per worktree -------------------------------------------------------------------------
