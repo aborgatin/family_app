@@ -94,6 +94,39 @@ class SchedulerConfig {}
 EOF
 expect pass "Spring property names in annotations are not codes" "$tree"
 
+tree="$(new_tree field-names)"
+cat >"$tree/backend/src/main/java/app/SubscriptionRequest.java" <<'EOF'
+class SubscriptionRequest {
+  void check(FieldErrors errors) {
+    byte[] point = errors.requiredParsed("device.point", point, BASE64_URL::decode);
+    errors.add(
+        "device.secret", FieldErrors.REQUIRED);
+    new FieldErrors().add("device.name", FieldErrors.REQUIRED).add("device.kind", FieldErrors.REQUIRED);
+    throw FieldErrors.of("device.id", FieldErrors.REQUIRED);
+  }
+}
+EOF
+expect pass "dotted field names passed to FieldErrors are not codes" "$tree"
+
+tree="$(new_tree field-name-code)"
+cat >"$tree/backend/src/main/java/app/SubscriptionRequest.java" <<'EOF'
+class SubscriptionRequest {
+  void check(FieldErrors errors) { errors.add("device.secret", "secret.too_short"); }
+}
+EOF
+expect fail "a dotted code passed to FieldErrors next to its field name" "$tree"
+
+tree="$(new_tree field-name-elsewhere)"
+cat >"$tree/backend/src/main/java/app/SubscriptionRequest.java" <<'EOF'
+class SubscriptionRequest {
+  void check(FieldErrors errors, Answers answers) {
+    errors.add("device.secret", FieldErrors.REQUIRED);
+    answers.add("device.gone", HttpStatus.GONE);
+  }
+}
+EOF
+expect fail "a dotted code passed to another object in a file that uses FieldErrors" "$tree"
+
 tree="$(new_tree unmapped-field)"
 cat >"$tree/backend/src/main/java/app/FieldErrors.java" <<'EOF'
 class FieldErrors {

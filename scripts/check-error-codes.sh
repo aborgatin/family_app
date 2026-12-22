@@ -23,17 +23,12 @@ main="$root/backend/src/main"
 maps=("$root/web/src/shared/api/errorMessages.ts" "$root/web/src/shared/sync/saveRejection.ts")
 
 # Codes the server sends that rightly show the generic message: a client bug or a server fault the
-# Member can do nothing about; also dotted literals in backend/src/main that are not codes at all
-# (field names such as `keys.auth`), which the literal scan below cannot tell apart. One per line:
-# code, then the reason.
+# Member can do nothing about. One per line: code, then the reason.
 SERVER_ONLY="
 internal.error       server fault: the generic message is all the Member can use
 request.invalid      malformed request: a client bug, not something the Member can fix
 method.not_allowed   wrong HTTP method: a client bug
 sync.table_unknown   push to an unknown table: a client bug
-keys.p256dh          not a code: a field name in validation.failed (the browser's subscription keys)
-keys.auth            not a code: a field name in validation.failed (the browser's subscription keys)
-errors.generic       not a code: the web's generic i18n key, which mcp.server.WebErrorMessages skips
 medical.scope_required  an MCP tool result for an Assistant, never an answer the web app gets
 mcp.rate_limited     an MCP tool result for an Assistant (its message is in mcp.server.ToolErrors)
 item.not_found       an MCP tool result for an Assistant (update_item of an unknown Item; mcp.server.ToolErrors)
@@ -51,7 +46,8 @@ CLIENT_ONLY="
 network.unavailable  the client's own code for a request that never reached the server
 "
 
-# Dotted literals in the mcp module outside ToolErrors.java that are not error codes. Same format.
+# Dotted literals in the mcp module outside ToolErrors.java that are not error codes, so they need no
+# client message either. Same format.
 MCP_NOT_CODES="
 errors.generic       the web's generic i18n key, which WebErrorMessages skips
 "
@@ -59,10 +55,17 @@ errors.generic       the web's generic i18n key, which WebErrorMessages skips
 codes_of() { awk 'NF { print $1 }' <<<"$1" | sort -u; }
 
 # Dotted literals as `file<TAB>code`, minus file names ("index.html") and minus the Spring property
-# names in @ConditionalOnProperty(...) and @ConfigurationProperties(...), even when wrapped.
+# names in @ConditionalOnProperty(...) and @ConfigurationProperties(...), and minus the field names
+# given to FieldErrors: the first argument of a call on a variable declared `FieldErrors x` in the
+# same file, on `new FieldErrors()` or on the class (`FieldErrors.of`), chained calls too. All of
+# them even when wrapped.
 dotted_literals() {
   find "$@" -name '*.java' -exec perl -0777 -ne '
     s/\@(?:ConditionalOnProperty|ConfigurationProperties)\s*\((?:[^()"]|"[^"]*")*\)//g;
+    my $errors = join "|", "FieldErrors", "new\\s+FieldErrors\\s*\\(\\s*\\)",
+      /\bFieldErrors\s+(\w+)\s*[=;,)]/g;
+    my $call = qr/\s*\.\s*\w+\s*\(/;
+    1 while s/(\b(?:$errors)(?:$call[^()]*\))*$call\s*)"[^".]*\.[^"]*"/$1""/g;
     print "$ARGV\t$1\n" while /"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"/g' {} + |
     grep -vE '\.(html|js|css|json|sql|txt|png|svg|ico)$' || true
 }
@@ -87,7 +90,7 @@ server="$(server_codes)"
 client="$(client_codes)"
 failures=0
 
-unmapped="$(comm -23 <(echo "$server") <(echo "$client") | comm -23 - <(codes_of "$SERVER_ONLY"))"
+unmapped="$(comm -23 <(echo "$server") <(echo "$client") | comm -23 - <(codes_of "$SERVER_ONLY$MCP_NOT_CODES"))"
 if [[ -n "$unmapped" ]]; then
   echo "check-error-codes: the server sends codes the web client has no message for (I3):" >&2
   sed 's/^/  /' <<<"$unmapped" >&2
