@@ -911,10 +911,10 @@ right of «Название» in «Новый список»; a 44px target on t
 The sheet «Иконка» that picks an icon square's picture and colour (a List icon, ticket #212): a
 `Sheet` titled «Иконка», one `GroupedSection` with the `ColorChoice` «Цвет» of the nine icon colours
 (named «Красный» … «Серый», drawn in their `icon-*` token), then the «Значок» `PictureChoice`
-(`shape="square"`): the `pictures` (`{value, label}`, an `Icon` name each) as `IconSquare`s in the
-chosen colour, six to a row, the current one ringed in `accent` (offset 2px). Picking saves at once
-(auto-save; `onChange` gets only what was picked, `{icon}` or `{color}`, so a List saves only
-that field and the other can stay its kind's), so «Готово»,
+(`shape="square"`): the fixed pictures (`iconSet.ts`, the same for Lists and Folders) as
+`IconSquare`s in the chosen colour, six to a row, the current one ringed in `accent` (offset 2px).
+Picking saves at once (auto-save; `onChange` gets only what was picked, `{icon}` or `{color}`, so a
+List saves only that field and the other can stay its kind's), so «Готово»,
 «Отмена» and Esc only close it. Both are radios in a `radiogroup` named by its label: Tab reaches
 it, the arrows move the focus, Space, Enter or a click picks. Touch: 44px targets; fine pointer:
 36px. Opened from «Настройки списка» («Иконка», each pick a List upsert) and from «Новый список»

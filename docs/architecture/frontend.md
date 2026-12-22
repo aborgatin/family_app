@@ -562,7 +562,7 @@ The synced hooks:
   `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the List's origin goes along,
   `ListScreens`), a `Page` «Настройки списка» back to the List (the back button shows its
   name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's
-  `IconSquare` as its value, opening `IconChoice` with `useListIconPictures()`; each pick is
+  `IconSquare` as its value, opening `IconChoice`; each pick is
   `save(id, {icon})` or `save(id, {iconColor})` at once, only the field picked, so the other stays
   `null` (the kind's) if it was, offline too, by either Member) and Visibility «Личный» /
   «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
@@ -596,9 +596,9 @@ The synced hooks:
   kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO `listChecks` on `blue`, Желания `gift`
   on `pink`; grey `listChecks` with no kind yet) while it is `null`, absent, or a code this build
   doesn't know. The pictures are
-  `LIST_ICON_PICTURES` (`lists/listIconSets.ts`: 30 codes, each its `Icon` name, the same as the
-  backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`;
-  `listIconSets.test.ts` reads `ListIcons.java` and fails when either set differs. `NewListSheet`
+  `ICON_PICTURES` (`shared/ui/iconSet.ts`, shared with Folders: 30 codes, each its `Icon` name, the
+  same as the backend's `IconSet`; names in `ui.iconPictures`), the colours `ICON_COLORS`;
+  `iconSet.test.ts` reads `IconSet.java` and fails when either set differs. `NewListSheet`
   has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing the icon the List
   will have, the kind's (grey `listChecks` while no kind is chosen) until the Member picks a picture
   or colour in `IconChoice`; only what was picked goes into the create, as `icon` and/or

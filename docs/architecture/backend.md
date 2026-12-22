@@ -140,32 +140,37 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `error`         | `error.internal.ApiExceptionHandler` |
 | `command`       | `PasswordResetCommand` (package-private) |
 | `webapp`        | `WebBundleConfig` |
+| `icon`          | none |
 | `time`          | none |
 
-Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
-`sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
-`notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
-`notifications → ideas` (its three events, `TextLimit`), `notifications → error`, `medical → sync`,
-`medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas
-→ sync`, `ideas → error`, `home → sync`, `home → error`, `goals → sync`, `goals → family`
-(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
-publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
-`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
-`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
-`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals` (`GoalsSwitch`,
-`GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and nothing → `mcp`
-(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
-`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
-and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
-when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
-only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → icon`,
+`icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications → family`,
+`notifications → lists`, `notifications → sync` (the `mute` table), `notifications → medical`
+(`MedicineDoseLogged`), `notifications → ideas` (its three events, `TextLimit`), `notifications →
+error`, `medical → sync`, `medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`),
+`medical → error`, `ideas → sync`, `ideas → error`, `home → sync`, `home → error`, `goals → sync`,
+`goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
+`GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
+(it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
+`lists → goals` or `notifications → goals` (`ModularityTest` checks both directions); `mcp → family`
+(`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals`
+(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and
+nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
+`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
+(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
+allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
+from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
-Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
-on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
+Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
+that scope on purpose, because none of them belongs to the Family domain and each is shared or
+stands apart:
 
 - `error`: the `{code, params}` error shape (I1) and its single MVC mapping. Every module throws
   `ApiException` and `FieldErrors`; keeping them in `family` would make each later module depend on
   `family` just to report an error.
+- `icon`: `IconSet`, the pictures and colours the icon of a List or a Folder is chosen from
+  (`picture` / `color` check a pushed code and throw the caller's error code). Neither feature owns
+  it (#262).
 - `command`: operator commands start the application without a web server and call other modules
   through their public API only, as an outside caller would. A separate module lets Modulith check
   that it never reaches into `family`'s internals.
@@ -420,9 +425,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   (409 `list.keep_bought_not_shopping`, `params.listId`, the pattern of
   `category.list_not_shopping`). Any Member who sees the List may change it; no event is published.
 - List icon (#212; `list.icon` and `list.icon_color`, nullable, `V42`): an upsert may carry `icon`
-  and `iconColor`, each a code from `ListIcons` (the pictures and the nine icon colours, the same
-  codes as the web app's `listIconSets.ts`) or `null` (back to the List kind's icon); each is kept
-  as it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
+  and `iconColor`, each a code from `icon.IconSet` (the pictures and the nine icon colours, the same
+  codes as the web app's `shared/ui/iconSet.ts`) or `null` (back to the List kind's icon); each is
+  kept as it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
   `list.icon_invalid` / `list.icon_color_invalid` with `params.field` (`icon` / `iconColor`); a
   value that is not text is `validation.failed`. Any Member who sees the List may change it, as its
   name. `ShoppingListDefaults` gives Аптека `pill` / `pink`.
