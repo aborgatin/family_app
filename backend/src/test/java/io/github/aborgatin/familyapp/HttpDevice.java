@@ -68,6 +68,29 @@ public final class HttpDevice {
     return response;
   }
 
+  /** A {@code multipart/form-data} upload: the text fields, then the {@code file}. */
+  public HttpResponse<String> sendFile(String path, Map<String, String> fields, byte[] file)
+      throws IOException, InterruptedException {
+    String boundary = "----family-app-test-boundary";
+    String part = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"";
+    String before =
+        fields.entrySet().stream()
+                .map(field -> part + field.getKey() + "\"\r\n\r\n" + field.getValue() + "\r\n")
+                .collect(Collectors.joining())
+            + part
+            + "file\"; filename=\"file\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+    // The file is sent from its own array, not copied into the body: a 20 MB file copied (and the
+    // copy's buffer grown) takes heap the suite's other cached contexts need.
+    return send(
+        "POST",
+        path,
+        "multipart/form-data; boundary=" + boundary,
+        BodyPublishers.concat(
+            BodyPublishers.ofString(before),
+            BodyPublishers.ofByteArray(file),
+            BodyPublishers.ofString("\r\n--" + boundary + "--\r\n")));
+  }
+
   /**
    * Opens a long-lived {@code GET} (such as an event stream) whose body is read line by line as it
    * arrives; the lines end when the server ends the response.

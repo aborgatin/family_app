@@ -84,8 +84,9 @@ class RecipesSyncTest {
         .containsEntry("makeAhead", false)
         .containsEntry("kcal", null)
         .containsEntry("protein", null)
+        .containsEntry("coverId", null)
         .containsEntry("createdAt", "2026-12-10T09:30:00Z")
-        .hasSize(12);
+        .hasSize(13);
   }
 
   @Test

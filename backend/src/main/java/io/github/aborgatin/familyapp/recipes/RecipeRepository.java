@@ -13,6 +13,9 @@ interface RecipeRepository extends Repository<Recipe, UUID> {
   /** Including soft-deleted ones. */
   Optional<Recipe> findById(UUID id);
 
+  /** Whether a Recipe that is there has this cover. */
+  boolean existsByCoverIdAndDeletedFalse(UUID coverId);
+
   /** Every Recipe written after this Version, deleted ones included (for the pull). */
   List<Recipe> findByVersionGreaterThan(long version);
 }

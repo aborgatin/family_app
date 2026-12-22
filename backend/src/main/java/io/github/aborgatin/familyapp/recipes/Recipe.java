@@ -34,7 +34,10 @@ class Recipe implements SyncedRecord {
   /** One step of cooking it; its {@code id} is the client's. */
   record Step(UUID id, String text) {}
 
-  /** What a Member writes of a Recipe. */
+  /**
+   * What a Member writes of a Recipe. {@code coverId} names its current cover ({@link
+   * RecipeCovers}), which a push only takes away.
+   */
   record Contents(
       String name,
       boolean favourite,
@@ -46,7 +49,8 @@ class Recipe implements SyncedRecord {
       @Nullable String note,
       boolean makeAhead,
       @Nullable Integer kcal,
-      @Nullable Integer protein) {}
+      @Nullable Integer protein,
+      @Nullable UUID coverId) {}
 
   @Id private UUID id;
 
@@ -78,6 +82,8 @@ class Recipe implements SyncedRecord {
   @Nullable private Integer kcal;
 
   @Nullable private Integer protein;
+
+  @Nullable private UUID coverId;
 
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
@@ -112,6 +118,11 @@ class Recipe implements SyncedRecord {
     makeAhead = contents.makeAhead();
     kcal = contents.kcal();
     protein = contents.protein();
+    coverId = contents.coverId();
+  }
+
+  void changeCover(UUID newCoverId) {
+    coverId = newCoverId;
   }
 
   Contents contents() {
@@ -126,7 +137,8 @@ class Recipe implements SyncedRecord {
         note,
         makeAhead,
         kcal,
-        protein);
+        protein,
+        coverId);
   }
 
   void markDeleted() {

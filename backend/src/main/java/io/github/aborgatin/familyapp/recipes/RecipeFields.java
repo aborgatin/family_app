@@ -78,7 +78,8 @@ final class RecipeFields {
             field("makeAhead", () -> flag("makeAhead"), Recipe.Contents::makeAhead, false),
             field("kcal", () -> whole("kcal", 0, KCAL_MAX), Recipe.Contents::kcal, null),
             field(
-                "protein", () -> whole("protein", 0, PROTEIN_MAX), Recipe.Contents::protein, null));
+                "protein", () -> whole("protein", 0, PROTEIN_MAX), Recipe.Contents::protein, null),
+            field("coverId", this::coverId, Recipe.Contents::coverId, null));
     if (kept.isEmpty() && contents.favourite()) {
       // Every new Recipe lands in «Сохранённые».
       errors.add("favourite", FieldErrors.VALUE_INVALID);
@@ -119,6 +120,16 @@ final class RecipeFields {
       errors.add(field, FieldErrors.VALUE_INVALID);
     }
     return number.intValue();
+  }
+
+  /** None, which removes the cover, or the one the Recipe has: only an upload gives a new one. */
+  @Nullable
+  private UUID coverId() {
+    UUID coverId = errors.uuid("coverId", operation.text("coverId"));
+    if (coverId != null && !coverId.equals(kept.map(Recipe.Contents::coverId).orElse(null))) {
+      errors.add("coverId", FieldErrors.VALUE_INVALID);
+    }
+    return coverId;
   }
 
   /**

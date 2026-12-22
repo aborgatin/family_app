@@ -20,10 +20,12 @@ import org.springframework.stereotype.Service;
 class RecipeService implements SyncableTable {
 
   private final RecipeRepository recipes;
+  private final RecipeCovers covers;
   private final Clock clock;
 
-  RecipeService(RecipeRepository recipes, Clock clock) {
+  RecipeService(RecipeRepository recipes, RecipeCovers covers, Clock clock) {
     this.recipes = recipes;
+    this.covers = covers;
     this.clock = clock;
   }
 
@@ -35,7 +37,8 @@ class RecipeService implements SyncableTable {
   /**
    * An upsert of an unknown id creates the Recipe, which needs only a {@code name}; the server sets
    * {@code createdAt}. One of a known id changes the fields it carries, {@code ingredients} and
-   * {@code steps} each as a whole. {@link RecipeFields} has what each may be. Delete wins.
+   * {@code steps} each as a whole. {@link RecipeFields} has what each may be. Delete wins. A cover
+   * removed, or its Recipe deleted, is deleted after the commit.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -46,12 +49,17 @@ class RecipeService implements SyncableTable {
   private Outcome upsert(Operation operation, Optional<Recipe> existing) {
     Recipe.Contents contents = new RecipeFields(operation, existing.map(Recipe::contents)).read();
     Recipe recipe = existing.orElseGet(() -> new Recipe(operation.id(), clock.instant()));
+    UUID coverId = recipe.contents().coverId();
+    if (contents.coverId() == null) {
+      covers.deleteOnceUnused(coverId);
+    }
     recipe.change(contents);
     recipes.saveAndFlush(recipe);
     return Outcome.APPLIED;
   }
 
   private Outcome delete(Recipe recipe) {
+    covers.deleteOnceUnused(recipe.contents().coverId());
     recipe.markDeleted();
     recipes.saveAndFlush(recipe);
     return Outcome.APPLIED;
@@ -76,6 +84,7 @@ class RecipeService implements SyncableTable {
           fields.put("makeAhead", contents.makeAhead());
           fields.put("kcal", contents.kcal());
           fields.put("protein", contents.protein());
+          fields.put("coverId", contents.coverId());
           fields.put("createdAt", recipe.createdAt().toString());
         });
   }

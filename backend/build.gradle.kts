@@ -72,6 +72,9 @@ dependencies {
     exclude(group = "commons-logging", module = "commons-logging")
   }
   runtimeOnly("org.apache.pdfbox:jbig2-imageio:3.0.5")
+  // How the camera was held (EXIF orientation), which ImageIO doesn't read: a Recipe's cover is
+  // stored the right way up (ticket #253).
+  implementation("com.drewnoakes:metadata-extractor:2.19.0")
 
   errorprone("com.google.errorprone:error_prone_core:2.52.0")
 
