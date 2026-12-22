@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSession } from '@/features/auth';
+import { GOALS_PATH, reviewPath, useGoalsToday } from '@/features/goals';
+import { DueItemRow, useDueItems } from '@/features/lists';
+import { useNow } from '@/shared/clock';
+import { dayOf, monthName } from '@/shared/dates';
+import { GroupedSection, ListRow } from '@/shared/ui';
+
+/** The most todo items shown before «Ещё N». */
+const MOST_ITEMS = 5;
+
+/** No Goals: while what they ask is being read. */
+const NO_GOALS: ReadonlyMap<string, string> = new Map();
+
+/**
+ * «Сегодня» on Home (#209): what needs this Member's attention today; nothing at all without any,
+ * or while the local store is being read. Top to bottom: the todo items due today or overdue
+ * (`useDueItems`), at most `MOST_ITEMS`, then «Ещё N», which opens the rest in place until the
+ * Member leaves Home; and while the Goals switch is on (`useGoalsToday`) «Привычки: 1 из 3» until
+ * all are done, opening the hub, «Оцените ноябрь», opening that Monthly review, and the nearest
+ * Goal step that isn't due yet.
+ */
+export function TodaySection() {
+  const { t } = useTranslation();
+  const now = useNow();
+  const memberId = useSession().session.member?.id;
+  const goals = useGoalsToday(now);
+  const { items, setDone } = useDueItems({
+    memberId,
+    today: dayOf(now),
+    activeGoals: goals?.activeGoals ?? NO_GOALS,
+  });
+  const [showAll, setShowAll] = useState(false);
+
+  if (goals === undefined || items === undefined) return null;
+  const { due, nextStep } = items;
+  const { habits, toRate } = goals;
+  const habitsLeft = habits.done < habits.all;
+  if (due.length === 0 && !habitsLeft && toRate === undefined && nextStep === undefined) {
+    return null;
+  }
+
+  const shown = showAll ? due : due.slice(0, MOST_ITEMS);
+  const hidden = due.length - shown.length;
+  return (
+    <GroupedSection header={t('home.today.title')}>
+      {shown.map((row) => (
+        <DueItemRow key={row.item.id} due={row} setDone={setDone} />
+      ))}
+      {hidden > 0 && (
+        <ListRow
+          title={t('home.today.more', { number: hidden })}
+          accent
+          onClick={() => {
+            setShowAll(true);
+          }}
+        />
+      )}
+      {habitsLeft && <ListRow to={GOALS_PATH} title={t('home.today.habits', habits)} />}
+      {toRate !== undefined && (
+        <ListRow
+          to={reviewPath(toRate)}
+          title={t('home.today.rate', { month: monthName(toRate) })}
+        />
+      )}
+      {nextStep !== undefined && <DueItemRow due={nextStep} setDone={setDone} />}
+    </GroupedSection>
+  );
+}

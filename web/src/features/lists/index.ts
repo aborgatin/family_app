@@ -1,4 +1,6 @@
 export { ListsSection } from './ListsSection';
+export { DueItemRow } from './DueItemRow';
+export { useDueItems, type DueItem } from './useDueItems';
 export { PinnedSection } from './PinnedSection';
 export { useGoalPinMenuItem } from './usePins';
 export { useOpenedFromHomeBack } from './useListBack';

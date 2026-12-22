@@ -1,4 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
+import { expect } from 'vitest';
 import { listIconOf, visibilityBadgeOf } from './listIcon';
 
 /** Home «Разделы»: its tiles (`li`s), in order, once it shows. */
@@ -27,4 +29,44 @@ export async function pinnedRows(): Promise<string[]> {
   return within(await pinnedSection())
     .queryAllByRole('link')
     .map((row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`);
+}
+
+/** Home «Сегодня», or `null` while it isn't there. */
+export function todaySection(): HTMLElement | null {
+  return screen.queryByRole('region', { name: 'Сегодня' });
+}
+
+/**
+ * Each row of Home «Сегодня», top to bottom (none without the section): «○ » open or «● » ticked
+ * for a row with a Done toggle, then the row's text, title and caption run together, with a «!»
+ * before what is red (overdue).
+ */
+export function todayRows(): string[] {
+  const section = todaySection();
+  if (section === null) return [];
+  const rows: string[] = [];
+  let mark = '';
+  for (const control of section.querySelectorAll('[role="checkbox"], a, button')) {
+    if (control.getAttribute('role') === 'checkbox') {
+      mark = control.getAttribute('aria-checked') === 'true' ? '● ' : '○ ';
+      continue;
+    }
+    const row = control.cloneNode(true) as Element;
+    for (const red of row.querySelectorAll('[data-tone="destructive"]')) red.prepend('!');
+    rows.push(mark + row.textContent);
+    mark = '';
+  }
+  return rows;
+}
+
+/** Waits until «Сегодня» has exactly these rows (`todayRows`). */
+export async function expectToday(rows: string[]): Promise<void> {
+  await waitFor(() => {
+    expect(todayRows()).toEqual(rows);
+  });
+}
+
+/** Presses the Done toggle of the todo item `text` in «Сегодня», once it shows. */
+export async function tickToday(user: UserEvent, text: string): Promise<void> {
+  await user.click(await screen.findByRole('checkbox', { name: `Выполнено «${text}»` }));
 }

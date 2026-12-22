@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -16,7 +15,15 @@ import { ROW_FRAME, useEditing, useSectionRow } from './GroupedSection';
 import { Icon } from './Icon';
 import { LinkedText } from './LinkedText';
 import { MenuChip, type MenuChipProps } from './MenuChip';
-import { LEADING_INSET, ROW_LAYOUT, RowInside, TAPPABLE, type RowContentProps } from './ListRow';
+import {
+  Caption,
+  LEADING_INSET,
+  ROW_LAYOUT,
+  RowInside,
+  TAPPABLE,
+  type RowCaptionPart,
+  type RowContentProps,
+} from './ListRow';
 import { RowContextMenu } from './RowContextMenu';
 import type { SortableRow } from './SortableList';
 import { SwipeToDelete } from './SwipeToDelete';
@@ -87,14 +94,6 @@ interface EditableRowProps extends Omit<RowContentProps, 'title'> {
    * accent while set (`data-highlighted`), fading back when unset.
    */
   highlighted?: boolean;
-}
-
-/** One part of an `EditableRow`'s `caption`. */
-export interface RowCaptionPart {
-  /** Already translated. */
-  text: string;
-  /** Red: something that needs attention (overdue). */
-  tone?: 'destructive';
 }
 
 /** An `EditableRow`'s title as a text field (`useAutoSaveText()`'s `input`, plus a `label`). */
@@ -173,7 +172,7 @@ export function EditableRow({
   const link = to !== undefined && !editing;
   const tapAsks = askOnTap && deletable && !editing && textTo === undefined && input === undefined;
   const withSecondary = input !== undefined && secondary !== undefined && !editing;
-  const captionLine = caption.length > 0 && <Caption parts={caption} />;
+  const captionLine = <Caption parts={caption} />;
 
   const inside =
     textTo !== undefined && input === undefined && !editing ? (
@@ -360,25 +359,6 @@ const HIGHLIGHT =
  * empty on a row that can't be deleted, so its title lines up with the others.
  */
 const DELETE_SLOT = 'shrink-0 pl-4 w-[calc(1rem+1.375rem)] pointer-coarse:min-w-11';
-
-/** The `caption` line: small and grey, its `destructive` parts red. */
-function Caption({ parts }: { parts: readonly RowCaptionPart[] }) {
-  return (
-    <span className="mt-0.5 block truncate text-footnote text-secondary-label">
-      {parts.map((part, index) => (
-        <Fragment key={index}>
-          {index > 0 && ' '}
-          <span
-            data-tone={part.tone}
-            className={part.tone === 'destructive' ? 'text-destructive' : undefined}
-          >
-            {part.text}
-          </span>
-        </Fragment>
-      ))}
-    </span>
-  );
-}
 
 /** The title of a row renamed in place: a text field that looks like the title. */
 function RowInput({

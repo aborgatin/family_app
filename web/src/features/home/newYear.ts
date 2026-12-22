@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { dayOf, daysFromToday, localDay } from '@/shared/dates';
+import { useNow } from '@/shared/clock';
+import { daysFromToday } from '@/shared/dates';
 
 /**
  * The days left to New Year while Home is dressed for it, 15 December to 14 January: 17 to 1 before
@@ -15,26 +15,7 @@ export function daysToNewYear(now: Date): number | undefined {
   return undefined;
 }
 
-/**
- * `daysToNewYear` today, kept right while Home stays open: it changes at midnight, and when the app
- * comes back to the foreground (iOS stops timers in the background).
- */
+/** `daysToNewYear` today, kept right while Home stays open (`useNow`). */
 export function useDaysToNewYear(): number | undefined {
-  const [today, setToday] = useState(() => dayOf(new Date()));
-
-  useEffect(() => {
-    function update() {
-      setToday(dayOf(new Date()));
-    }
-    const now = new Date();
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    const timer = setTimeout(update, midnight.getTime() - now.getTime());
-    document.addEventListener('visibilitychange', update);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', update);
-    };
-  }, [today]);
-
-  return daysToNewYear(localDay(today));
+  return daysToNewYear(useNow());
 }
