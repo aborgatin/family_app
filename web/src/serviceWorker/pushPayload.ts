@@ -136,13 +136,38 @@ interface IdeaPayloadFields {
   url: string;
 }
 
+/**
+ * A Notification about Links (spec #235, ticket #264): one Batch of Links a Member added to one
+ * Shared Folder.
+ */
+export interface LinksPayload {
+  type: 'links';
+  /** The Member who added them. */
+  actorName: string;
+  /** As in a Notification: always sent; `null` is still read (the neutral wording). */
+  actorGrammaticalGender: (typeof GRAMMATICAL_GENDERS)[number] | null;
+  folderName: string;
+  /**
+   * What the first three Links' rows are called (title, else note, else address), in the order
+   * added; each cut by the server at 120 characters with «…».
+   */
+  linkNames: string[];
+  /** How many Links were added, in all. */
+  addedCount: number;
+  /** The Assistant they came through («Claude»); absent for Links added in the app. */
+  via?: string;
+  /** The screen a tap opens: the Folder's, `/links/folders/:folderId`. */
+  url: string;
+}
+
 export type PushPayload =
   | NotificationPayload
   | ReminderPayload
   | AnnouncementPayload
   | DosePayload
   | MonthReminderPayload
-  | IdeaPayload;
+  | IdeaPayload
+  | LinksPayload;
 
 /** The payload in the push data (JSON text), or `undefined` when it isn't one this worker reads. */
 export function parsePushPayload(data: string | undefined): PushPayload | undefined {
@@ -158,7 +183,8 @@ export function parsePushPayload(data: string | undefined): PushPayload | undefi
     isAnnouncement(value) ||
     isDose(value) ||
     isMonthReminder(value) ||
-    isIdea(value)
+    isIdea(value) ||
+    isLinks(value)
     ? value
     : undefined;
 }
@@ -229,6 +255,20 @@ function isIdea(value: unknown): value is IdeaPayload {
     default:
       return isString(value.text);
   }
+}
+
+function isLinks(value: unknown): value is LinksPayload {
+  return (
+    isFields(value) &&
+    value.type === 'links' &&
+    [value.actorName, value.folderName, value.url].every(isString) &&
+    isCount(value.addedCount) &&
+    (value.via === undefined || isString(value.via)) &&
+    (value.actorGrammaticalGender === null ||
+      isOneOf(GRAMMATICAL_GENDERS, value.actorGrammaticalGender)) &&
+    Array.isArray(value.linkNames) &&
+    value.linkNames.every(isString)
+  );
 }
 
 function isMonthReminder(value: unknown): value is MonthReminderPayload {

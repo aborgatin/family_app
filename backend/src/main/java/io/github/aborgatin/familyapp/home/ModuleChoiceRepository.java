@@ -14,6 +14,8 @@ interface ModuleChoiceRepository extends Repository<ModuleChoice, UUID> {
 
   boolean existsByMemberIdAndModule(UUID memberId, String module);
 
+  boolean existsByMemberIdAndModuleAndShownTrue(UUID memberId, String module);
+
   /** Every Module choice written after this Version (for the pull). */
   List<ModuleChoice> findByVersionGreaterThan(long version);
 }

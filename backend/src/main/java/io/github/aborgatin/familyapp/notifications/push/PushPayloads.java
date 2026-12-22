@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.notifications.push;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.aborgatin.familyapp.ideas.TextLimit;
 import java.time.YearMonth;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,9 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PushPayloads {
+
+  /** How much of a Member's longer text a push carries. */
+  private static final int TEXT_MAX = 120;
 
   private final ObjectMapper json;
 
@@ -29,9 +33,25 @@ public class PushPayloads {
     }
   }
 
+  /**
+   * The first {@link #TEXT_MAX} characters (code points, as the Member sees them) and «…» when
+   * there are more: a push's payload has a size limit, and a lock screen shows a few lines anyway.
+   */
+  public static String cut(String text) {
+    if (TextLimit.fits(text, TEXT_MAX)) {
+      return text;
+    }
+    return text.substring(0, text.offsetByCodePoints(0, TEXT_MAX)) + "…";
+  }
+
   /** The List's screen: {@code /lists/:id}. */
   public static String listUrl(UUID listId) {
     return "/lists/" + listId;
+  }
+
+  /** A Folder's screen: {@code /links/folders/:folderId}. */
+  public static String folderUrl(UUID folderId) {
+    return "/links/folders/" + folderId;
   }
 
   /** The Item's screen: {@code /lists/:id/items/:itemId}. */

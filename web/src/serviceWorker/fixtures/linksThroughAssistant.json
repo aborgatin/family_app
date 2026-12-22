@@ -1,0 +1,10 @@
+{
+  "type": "links",
+  "actorName": "Борис",
+  "actorGrammaticalGender": "MASCULINE",
+  "folderName": "Кино",
+  "linkNames": ["Дюна", "Пустыня"],
+  "addedCount": 2,
+  "via": "Claude",
+  "url": "/links/folders/66666666-6666-4666-8666-666666666666"
+}

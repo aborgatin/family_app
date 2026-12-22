@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.notifications;
 
 import io.github.aborgatin.familyapp.notifications.announcement.Announcements;
 import io.github.aborgatin.familyapp.notifications.batch.Batches;
+import io.github.aborgatin.familyapp.notifications.batch.LinkBatches;
 import io.github.aborgatin.familyapp.notifications.reminder.Reminders;
 import io.github.aborgatin.familyapp.notifications.schedule.StepRuns;
 import java.time.Clock;
@@ -22,6 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class SchedulerStep {
 
   private final Batches batches;
+  private final LinkBatches linkBatches;
   private final Reminders reminders;
   private final Announcements announcements;
   private final StepRuns runs;
@@ -31,6 +33,7 @@ public class SchedulerStep {
 
   SchedulerStep(
       Batches batches,
+      LinkBatches linkBatches,
       Reminders reminders,
       Announcements announcements,
       StepRuns runs,
@@ -38,6 +41,7 @@ public class SchedulerStep {
       TransactionTemplate transaction,
       Clock clock) {
     this.batches = batches;
+    this.linkBatches = linkBatches;
     this.reminders = reminders;
     this.announcements = announcements;
     this.runs = runs;
@@ -60,6 +64,7 @@ public class SchedulerStep {
             status -> {
               Optional<Instant> previous = runs.replaceLastRun(now);
               List<PushMessage> messages = new ArrayList<>(batches.takeDue(now));
+              messages.addAll(linkBatches.takeDue(now));
               previous.ifPresent(after -> messages.addAll(reminders.due(after, now)));
               List<PushMessage> announcementPushes = announcements.takeNew(now);
               if (previous.isPresent()) {

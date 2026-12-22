@@ -5,6 +5,7 @@ import {
   parsePushPayload,
   type DosePayload,
   type IdeaPayload,
+  type LinksPayload,
   type NotificationPayload,
   type PushPayload,
   type ReminderPayload,
@@ -63,7 +64,28 @@ function pushMessage(payload: PushPayload, now: Date): PushMessage {
       };
     case 'idea':
       return ideaMessage(payload);
+    case 'links':
+      return linksMessage(payload);
   }
+}
+
+/**
+ * «Даша добавила 3 ссылки в «Кино»» / «Дюна, Пустыня, Афиша», «ссылку» for one; with more than the
+ * server named, the names end with «…».
+ */
+function linksMessage(payload: LinksPayload): PushMessage {
+  const { addedCount: count, linkNames } = payload;
+  const names = linkNames.join(', ');
+  return {
+    title: t('push.links.added', {
+      actor: actorOf(payload),
+      links: count === 1 ? t('push.links.one') : t('push.links.count', { count }),
+      folder: payload.folderName,
+      context: payload.actorGrammaticalGender?.toLowerCase(),
+    }),
+    body: count > linkNames.length ? t('push.links.more', { names }) : names,
+    url: payload.url,
+  };
 }
 
 /**
@@ -103,7 +125,7 @@ function doseBody(payload: DosePayload): string {
 }
 
 /** The acting Member's name, with the Assistant after it when the change came through one. */
-function actorOf(payload: NotificationPayload | DosePayload | IdeaPayload): string {
+function actorOf(payload: NotificationPayload | DosePayload | IdeaPayload | LinksPayload): string {
   return payload.via === undefined
     ? payload.actorName
     : t('push.via', { actor: payload.actorName, via: payload.via });

@@ -10,8 +10,8 @@ import { useLinks } from './useLinks';
 
 /**
  * A Folder's screen (`/links/folders/:folderId`), back to «Ссылки»: its Links, newest first. «+»
- * saves a Link into it; «⋯» pins it («Закрепить» / «Открепить») and opens «Настройки». A Folder
- * that goes while open (deleted, or made Private by its Owner) says so. Data only through
+ * saves a Link into it; «⋯» pins it («Закрепить» / «Открепить»), Mutes a Shared one («Без
+ * уведомлений» / «Включить уведомления») and opens «Настройки». A Folder that goes while open (deleted, or made Private by its Owner) says so. Data only through
  * `useLinks()`.
  */
 export function FolderPage() {
@@ -41,6 +41,14 @@ export function FolderPage() {
                 label: t(folder.pinned ? 'links.folder.unpin' : 'links.folder.pin'),
                 onSelect: () => void links.folders.setPinned(folder.id, !folder.pinned),
               },
+              ...(folder.visibility === 'SHARED'
+                ? [
+                    {
+                      label: t(folder.muted ? 'links.folder.unmute' : 'links.folder.mute'),
+                      onSelect: () => void links.folders.setMuted(folder.id, !folder.muted),
+                    },
+                  ]
+                : []),
               { label: t('links.folder.settingsEntry'), to: folderSettingsPath(folder.id) },
             ]}
           />

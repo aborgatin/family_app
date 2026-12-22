@@ -61,6 +61,7 @@ table adds it here.
 | `link`        | `V45__links.sql`                | client (`newLinkId()`); seen as its Folder is (#262) | #235  |
 | `folder_pin`  | `V45__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
 | `last_folder` | `V45__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
+| `folder_mute` | `V46__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
@@ -377,6 +378,11 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `ignored`; another Member's is `folder_pin.not_found` (`params.folderPinId`); kept while the other
   Member's Folder is Private, gone with a deleted one; pulled by its own Member only. No starting
   Pins.
+- **Folder Mutes** (`folder_mute`, ticket #264; owned by `notifications`): as Mutes of Lists
+  (above), with `folderId` for `listId`: a Shared Folder the Member sees (`folder.not_found`,
+  `folder_mute.private_folder`); it never changes; Muting a deleted Folder is `ignored`; another
+  Member's is `folder_mute.not_found` (`params.folderMuteId`); a Folder deleted or made Private
+  (`links.FolderUnshared`) takes everyone's; pulled by its own Member only.
 - **The Folder used last** (`last_folder`, ticket #262; owned by `links`): pull-only, a push is
   `sync.read_only`. One row per Member, `folderId`, pulled by its own Member only: the server sets
   it in the operation that creates a Link from the Member's own device, never for a write through an
@@ -607,13 +613,13 @@ auth.required` without one) tells open apps when to pull:
   `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
   `illness.condition_takes_notes_only`, `folder.not_found`, `folder.owner_only`,
   `folder.icon_invalid`, `folder.icon_color_invalid`, `link.address_invalid`,
-  `link.creator_only_to_private`; anything else plain, including `child.not_found`,
-  `child_field.not_found`, `category.list_not_shopping`, `item.category_not_found`,
-  `mute.not_found`, `pin.not_found`, `folder_pin.not_found` and `module_choice.not_found`, which the
-  app never sends), until
-  closed or the Member's next change; and the next pull is a full one (`since=0`, replacing every
-  local row and re-applying the Outbox as above), which restores the server's copy even of a row the
-  pull since N would not send again.
+  `link.creator_only_to_private`, `folder_mute.private_folder`; anything else plain, including
+  `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
+  `item.category_not_found`, `mute.not_found`, `pin.not_found`, `folder_pin.not_found`,
+  `folder_mute.not_found` and `module_choice.not_found`, which the app never sends), until closed or
+  the Member's next change; and the next pull is a full one (`since=0`, replacing every local row
+  and re-applying the Outbox as above), which restores the server's copy even of a row the pull
+  since N would not send again.
 - **Owner and logout**: the store records the Member whose data it holds. At login (and at start
   with a session) `AuthGuard` claims it for the Member before the engine starts: kept when it is
   theirs or nobody's, wiped first when it is another Member's, so their Outbox is never sent under

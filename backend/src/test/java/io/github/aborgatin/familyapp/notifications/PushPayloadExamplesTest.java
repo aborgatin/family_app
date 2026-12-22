@@ -1,5 +1,8 @@
 package io.github.aborgatin.familyapp.notifications;
 
+import static io.github.aborgatin.familyapp.LinkOperations.folder;
+import static io.github.aborgatin.familyapp.LinkOperations.link;
+import static io.github.aborgatin.familyapp.LinkOperations.linksShown;
 import static io.github.aborgatin.familyapp.ListOperations.add;
 import static io.github.aborgatin.familyapp.ListOperations.list;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
@@ -69,6 +72,8 @@ class PushPayloadExamplesTest {
   static final UUID CHILD = UUID.fromString("33333333-3333-4333-8333-333333333333");
   static final UUID ILLNESS = UUID.fromString("44444444-4444-4444-8444-444444444444");
   static final UUID IDEA = UUID.fromString("55555555-5555-4555-8555-555555555555");
+
+  static final UUID FOLDER = UUID.fromString("66666666-6666-4666-8666-666666666666");
 
   static final UUID MEDICINE = UUID.randomUUID();
 
@@ -273,6 +278,32 @@ class PushPayloadExamplesTest {
             List.of(Write.upsert("idea", IDEA, Map.of("status", "in_progress"))));
         yield ANNA_PHONE;
       }
+      case "linksOne" -> {
+        cinemaFolder();
+        pushApplied(boris, LinkNotificationsTest.titled(FOLDER, "Дюна", null));
+        yield sendBatchToAnna();
+      }
+      case "linksMoreThanNames" -> {
+        cinemaFolder();
+        pushApplied(
+            boris,
+            LinkNotificationsTest.titled(FOLDER, "Дюна", null),
+            LinkNotificationsTest.titled(FOLDER, "Посмотреть вместе", null),
+            link(UUID.randomUUID(), FOLDER, "https://example.com/film"),
+            link(UUID.randomUUID(), FOLDER, "https://example.com/4"),
+            link(UUID.randomUUID(), FOLDER, "https://example.com/5"));
+        yield sendBatchToAnna();
+      }
+      case "linksThroughAssistant" -> {
+        cinemaFolder();
+        writes.push(
+            borisId,
+            "Claude",
+            List.of(
+                LinkNotificationsTest.addition(FOLDER, "Дюна"),
+                LinkNotificationsTest.addition(FOLDER, "Пустыня")));
+        yield sendBatchToAnna();
+      }
       default -> throw new IllegalStateException("no scenario sends the example " + name);
     };
   }
@@ -313,6 +344,11 @@ class PushPayloadExamplesTest {
 
   void todoList() throws Exception {
     pushApplied(anna, list(LIST, "Дом", "TODO", "SHARED"));
+  }
+
+  /** Anna's Shared Folder «Кино», with «Ссылки» turned on for her. */
+  void cinemaFolder() throws Exception {
+    pushApplied(anna, linksShown(true), folder(FOLDER, "Кино", "SHARED"));
   }
 
   void addAsBoris(String... names) throws Exception {

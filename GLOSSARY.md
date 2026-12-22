@@ -374,7 +374,7 @@ A Member's own choice about one Home block: whether their Home shows it, and its
 _Avoid_: Layout, home configuration
 
 **Module choice** — «Разделы» (on the screen «Главный экран»):
-A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay. Only the Member's own app changes it, never an Assistant.
+A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay, except that a Trial Module sends no Notifications to a Member who hasn't turned it on. Only the Member's own app changes it, never an Assistant.
 _Avoid_: Module setting, layout, home configuration
 
 **Today** — «Сегодня»:
@@ -398,7 +398,7 @@ What the server sends to a Member's device through Web Push: a Notification, a R
 _Avoid_: Alert, notification (for the transport)
 
 **Notification** — «Уведомление»:
-A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back; or an Idea event, sent at once: a new Idea to each Member with the New Ideas switch on, a comment to everyone taking part in its Discussion, a Question to the author, a decline (with its reason, instead of a status push) and a change of Idea status to its author. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
+A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them) or a Shared Folder (Links added to it, only while the Member has the Trial Module «Ссылки» on), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back; or an Idea event, sent at once: a new Idea to each Member with the New Ideas switch on, a comment to everyone taking part in its Discussion, a Question to the author, a decline (with its reason, instead of a status push) and a change of Idea status to its author. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
 _Avoid_: Alert, push, message, reminder
 
 **Reminder** — «Напоминание»:
@@ -418,11 +418,11 @@ The screen, reached from Settings, showing every Announcement the installation h
 _Avoid_: Changelog, release notes, news feed, history
 
 **Batch** — —:
-Several changes by one Member to one List combined into a single Notification ("Даша добавила 7 товаров в Супермаркет"), sent once that Member has paused; Items no longer there by then are left out.
+Several changes by one Member to one List or one Folder combined into a single Notification ("Даша добавила 7 товаров в Супермаркет", «Даша добавила 3 ссылки в «Кино»»), sent once that Member has paused; Items and Links no longer there by then are left out.
 _Avoid_: Digest, summary, bundle
 
 **Mute** — «Без уведомлений»:
-A Member's choice to get no Notifications about Items added to one List; Reminders and Items assigned to them still arrive.
+A Member's choice to get no Notifications about Items added to one Shared list, or Links added to one Shared Folder; Reminders and Items assigned to them still arrive. It goes when the List or Folder is deleted or made Private.
 _Avoid_: Unsubscribe, silence, snooze
 
 **Notifications switch** — «Уведомления»:
