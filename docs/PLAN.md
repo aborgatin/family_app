@@ -98,19 +98,32 @@ Goal: **working and supportable** first, easy to extend, cheap to host, reusable
   `GLOSSARY.md` (§ Assistants). Out of it: Life areas edited by an Assistant, Members and Settings,
   uploads from a plain chat. Q4 of the grill (no Goals or Habits by an Assistant in v1) is reversed
   by #203 (2026-12-20): a plan worked out with an Assistant becomes Goals and Habits; still no
-  delete, and Life areas stay app-only. Overlaps with R3: revisit R3's scope once this exists.
-- **R2 — Links:** save links from Instagram / Telegram / YouTube etc. via iOS Shortcut in the share
-  sheet; archive media (yt-dlp worker) so it survives source deletion.
-- **R3 — Recipes:** manual entry, import from URL, "add ingredients to shopping list".
+  delete, and Life areas stay app-only.
+- **R2 — Recipes** «Рецепты» (spec #218, grilled 2026-12-22; before Links since 2026-12-21): the
+  Family's recipes in two tabs, «Сохранённые» (everything lands there) and «Избранные». Added by
+  hand or by an Assistant, which also moves the Telegram export in one import that can be undone.
+  «В покупки» adds only what has to be bought, names without amounts, and remembers what is usually
+  at home; chips above the Shopping list take a recipe's Items back. Covers work offline and are
+  backed up ([ADR-0016](adr/0016-recipe-covers-beside-documents.md)). Ships as a trial Module
+  (#234), off by default. Terms are in `GLOSSARY.md` (§ Recipes). Out of it: a menu by days, amounts
+  in shopping, import from a website URL; cooking step by step, «Что едим» and the freezer are
+  looked at again once recipes have been in use for some weeks.
+- **R3 — Links** «Ссылки» (spec #235, grilled 2026-12-22): Links in Private or Shared Folders, saved
+  from the iPhone's share sheet (an iOS Shortcut with a key per device), in the app or by an
+  Assistant. The video archive is part of it: the app tries to keep a video's file, so it plays
+  without the source's app and survives there being deleted
+  ([ADR-0015](adr/0015-videos-encrypted-in-chunks.md)). A downloader (yt-dlp) pulls the jobs, first
+  on the server, then on a laptop at home; no logins, cookies or proxies, and a refused video stays
+  a Link. Ships as a trial Module (#234), off by default. Terms are in `GLOSSARY.md` (§ Links). Out
+  of it: a "read" state, tags, transcripts; «Сделать рецептом» comes with it or after.
 - **R4 — Travel planning:** trip page, itinerary, bookings, packing list (reuses lists), links
-  (reuses R2).
+  (reuses R3).
 - **Handover (was M6):** an install README so other families can run their own copy, and a hardening
   pass (security headers, login rate limits, what an outsider sees in the repo). The backup/restore
   drill (#29) is done and the repo is already public.
 
 ### Backlog (ideas, not committed)
 
-- Meal planner (needs recipes in structured form first).
 - Medical card: combine several photos into one PDF Document; back up Document files
   ([ADR-0010](adr/0010-files-in-object-storage-without-backup.md)).
 - Child field history: a per-field «Хранить историю» switch showing past values (e.g. a growth chart
@@ -149,7 +162,7 @@ Chores/rewards, shared expenses, "reserved by" on wish lists, in-app calendar.
 - **Client:** PWA first, native later if needed ([ADR-0001](adr/0001-pwa-first-client.md)).
   Share-to-app on iOS via a Shortcut that POSTs to the API.
 - **Backend:** Spring Boot 3, Java 21, Spring Security (session auth), one deployable split into
-  feature packages (`family`, `lists`, `notifications`, later `mcp`, `links`, `recipes`, `trips`).
+  feature packages (`family`, `lists`, `notifications`, later `mcp`, `recipes`, `links`, `trips`).
 - **UI:** iOS-style (large titles, grouped lists), iPhone first and Mac-ready; Tailwind + Radix +
   our own `shared/ui` kit, which feature screens are built from exclusively; light and dark theme
   ([ADR-0008](adr/0008-ios-style-ui-kit.md); design brief `docs/design.md` arrives with M1.5).
@@ -157,7 +170,7 @@ Chores/rewards, shared expenses, "reserved by" on wish lists, in-app calendar.
 - **Sync:** offline-first with outbox + per-record versions, last-write-wins per field
   ([ADR-0003](adr/0003-sync-model.md)).
 - **Hosting:** one Hetzner VPS (~€5–10/month) with Docker Compose: `app`, `postgres`, `caddy` (+
-  `media-worker` from R2). Own domain (~€10/year), required for HTTPS / Web Push.
+  the optional video downloader from R3). Own domain (~€10/year), required for HTTPS / Web Push.
 - **CI/CD:** GitHub Actions → tests → one Docker image (web bundle inside) → GHCR. Deploy: `docker
   compose pull && docker compose up -d`.
 
@@ -177,8 +190,8 @@ Chores/rewards, shared expenses, "reserved by" on wish lists, in-app calendar.
 | `PushSubscription` | member, endpoint, keys |
 
 All mutable rows carry `version` (monotonic, for sync), `updated_at`, `deleted` (soft delete for
-sync). Later modules (links, recipes, trips) get their own tables and **reuse** `List`/`Item` (e.g.
-trip packing list).
+sync). Later modules (recipes, links, trips) get their own tables and **reuse** `List`/`Item` where
+they hold a list (e.g. trip packing list).
 
 ## 3. Repository layout
 
