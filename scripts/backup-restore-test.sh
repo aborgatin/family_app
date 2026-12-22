@@ -361,6 +361,8 @@ echo "ok   restore --documents brings the whole bucket back"
 if restore --documents not-a-document-id >"$work/bad-id.log" 2>&1; then
   fail "restore --documents took a malformed id"
 fi
+grep 'not a Document id' "$work/bad-id.log" >/dev/null ||
+  { cat "$work/bad-id.log" >&2; fail "restore --documents did not say the id is malformed"; }
 echo "ok   restore --documents refuses a malformed id"
 
 # Mirror: an object gone from the bucket goes from the target on the next run (B2 hides it, and the
