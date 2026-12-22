@@ -11,6 +11,7 @@ const FEATURE_FILE = 'src/features/lists/dueDates.ts';
 const DATES_MODULE = 'src/shared/dates/index.ts';
 const TEST_FILE = 'src/features/lists/items.test.tsx';
 const OLDER_STORE = 'src/test/olderStore.ts';
+const SORTABLE = 'src/test/sortable.ts';
 
 // The first type-checked lint builds the TypeScript program (8 s on a CI runner), so it runs here,
 // with its own limit, rather than inside the first test's 5 s.
@@ -116,6 +117,23 @@ older.version(1).stores({ list: 'id' });
 
   it('allows it in @/test/olderStore', async () => {
     expect(await messages(declared, OLDER_STORE, RULE)).toEqual([]);
+  });
+});
+
+describe('reuse/list-layout-from-sortable', () => {
+  const RULE = 'reuse/list-layout-from-sortable';
+  const faked = `import { vi } from 'vitest';
+vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect());
+`;
+
+  it('rejects a test faking the layout, naming @/test/sortable', async () => {
+    const found = await messages(faked, TEST_FILE, RULE);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('@/test/sortable');
+  });
+
+  it('allows it in @/test/sortable', async () => {
+    expect(await messages(faked, SORTABLE, RULE)).toEqual([]);
   });
 });
 

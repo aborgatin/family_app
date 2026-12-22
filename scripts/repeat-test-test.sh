@@ -10,6 +10,7 @@ scripts="$(cd "$(dirname "$0")" && pwd)"
 repeat="$scripts/repeat-test.sh"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+export TMPDIR="$tmp" # where repeat-test.sh keeps the output of failed runs
 ln -s "$scripts/../web/node_modules" "$tmp/node_modules"
 failures=0
 
@@ -37,7 +38,7 @@ touch "$tmp/backend/src/test/java/org/example/SomeTest.java" "$tmp/backend/src/m
 cat >"$tmp/gradlew" <<'EOF2'
 #!/usr/bin/env bash
 echo "$*" >>"${FAKE_GRADLE_LOG:?}"
-[[ ! -f "${FAKE_GRADLE_FAIL:-/nonexistent}" ]] || { echo "SomeTest FAILED"; exit 1; }
+[[ ! -f "${FAKE_GRADLE_FAIL:-/nonexistent}" ]] || { echo "SomeTest > works() FAILED"; exit 1; }
 EOF2
 chmod +x "$tmp/gradlew"
 export REPEAT_TEST_GRADLE="$tmp/gradlew" FAKE_GRADLE_LOG="$tmp/gradle.log"
@@ -71,6 +72,17 @@ expect 1 failing-counts-no-passes '0/2 runs passed' '' fails.test.ts 2
 expect 1 flaky-names-the-failed-run 'run 2 of 3 failed' 'run 1 of 3 failed' flaky.test.ts 3
 rm -f "$tmp/runs"
 expect 1 flaky-counts-the-passes '2/3 runs passed' '' flaky.test.ts 3
+rm -f "$tmp/runs"
+expect 1 names-the-failed-test-and-how-often '1x  flaky.test.ts > fails the second time' '' flaky.test.ts 3
+expect 1 counts-every-failed-run '2x  fails.test.ts > fails' '' fails.test.ts 2
+expect 0 passing-names-no-log 'runs passed' 'full output' passes.test.ts 1
+log="$(cd "$tmp" && REPEAT_TEST_DIR="$tmp" "$repeat" fails.test.ts 1 2>&1 | sed -n 's/^full output: //p')" || true
+if [[ -f "$log" && "$(cat "$log")" == *boom* ]]; then
+  echo "ok   keeps-the-full-output"
+else
+  echo "FAIL keeps-the-full-output: '$log'"
+  failures=$((failures + 1))
+fi
 expect 2 missing-file-is-usage 'not found' '' nothing.test.ts 3
 expect 2 bad-count-is-usage 'usage' '' passes.test.ts zero
 
@@ -83,6 +95,7 @@ else
 fi
 touch "$tmp/gradle-fails"
 FAKE_GRADLE_FAIL="$tmp/gradle-fails" expect 1 backend-prints-the-failure 'run 1 of 2 failed' '' backend/src/test/java/org/example/SomeTest.java 2
+FAKE_GRADLE_FAIL="$tmp/gradle-fails" expect 1 backend-names-the-failed-test '2x  SomeTest > works()' '' backend/src/test/java/org/example/SomeTest.java 2
 expect 2 backend-outside-test-sources-is-usage 'not under src/test/java' '' backend/src/main/java/Main.java 2
 expect 2 backend-missing-file-is-usage 'not found' '' backend/Nothing.java 2
 

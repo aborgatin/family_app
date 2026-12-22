@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs one test file n times (default 10) to catch a flaky test, printing only the failed runs
-# (their output) and a pass count. Exits 1 when any run failed. From any directory:
+# (their output), then each failed test with how many runs it failed in, the file that keeps the
+# full output of the failed runs, and a pass count last. Exits 1 when any run failed. From any directory:
 #
 #   scripts/repeat-test.sh web/src/features/lists/categories.test.tsx
 #   scripts/repeat-test.sh src/features/lists/categories.test.tsx 30     # from web/
@@ -26,6 +27,32 @@ runs="${2:-10}"
 scripts="$(cd "$(dirname "$0")" && pwd)"
 source "$scripts/lib/toolchain.sh"
 
+failed_tests="$(mktemp)"
+trap 'rm -f "$failed_tests"' EXIT
+log=""
+passed=0
+
+# report_failure <run> <output>: prints a failed run, keeps it in $log and notes its failed tests.
+report_failure() {
+  # Outside the EXIT trap on purpose: it is there to be read afterwards.
+  [[ -n "$log" ]] || log="$(mktemp "${TMPDIR:-/tmp}/repeat-test.XXXXXX")"
+  { echo "=== run $1 of $runs failed"; echo "$2"; } | tee -a "$log"
+  # vitest: ` FAIL  <file> > <name>`; Gradle: `<Class> > <method>() FAILED`. Once per run.
+  sed -E $'s/\x1b\\[[0-9;]*m//g' <<<"$2" |
+    sed -nE 's/^ *FAIL +(.*[^ ]) *$/\1/p; s/^(.+ > .+) FAILED$/\1/p' | sort -u >>"$failed_tests"
+}
+
+# finish <name>: the failed tests, the kept output and the pass count; the exit status.
+finish() {
+  if ((passed < runs)); then
+    echo "=== failed tests (runs failed of $runs)"
+    sort "$failed_tests" | uniq -c | sort -rn | sed -E 's/^ *([0-9]+) /  \1x  /'
+    echo "full output: $log"
+  fi
+  echo "$1: $passed/$runs runs passed"
+  ((passed == runs))
+}
+
 # A backend test class: `.../src/test/java/<package path>/<Class>.java`.
 if [[ "$1" == *.java ]]; then
   [[ -f "$1" ]] || {
@@ -48,18 +75,15 @@ if [[ "$1" == *.java ]]; then
     }
     gradle="$scripts/../backend/gradlew"
   fi
-  passed=0
   for ((i = 1; i <= runs; i++)); do
     # --rerun: Gradle would otherwise skip a test task it considers up to date.
     if out="$(cd "$scripts/../backend" && "$gradle" test --tests "$class" --rerun 2>&1)"; then
       passed=$((passed + 1))
     else
-      echo "=== run $i of $runs failed"
-      echo "$out"
+      report_failure "$i" "$out"
     fi
   done
-  echo "${class##*.}: $passed/$runs runs passed"
-  ((passed == runs))
+  finish "${class##*.}"
   exit
 fi
 
@@ -84,15 +108,12 @@ use_node22 || {
 }
 
 cd "$dir"
-passed=0
 for ((i = 1; i <= runs; i++)); do
   if out="$(node_modules/.bin/vitest run "$file" 2>&1)"; then
     passed=$((passed + 1))
   else
-    echo "=== run $i of $runs failed"
-    echo "$out"
+    report_failure "$i" "$out"
   fi
 done
 
-echo "$(basename "$file"): $passed/$runs runs passed"
-((passed == runs))
+finish "$(basename "$file")"

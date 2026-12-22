@@ -55,6 +55,7 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 | ESLint `reuse/dates-from-shared-dates` | `/web/src` | a `YYYY-MM-DD` day parsed by hand (`split('-').map(Number)`, a `\d{4}-` pattern in a regex literal or a `RegExp` string) outside `@/shared/dates` |
 | eslint-plugin-testing-library (async rules) | `/web` tests | an un-awaited async query or util, `waitFor` around a `getBy`, side effects or several assertions in `waitFor` |
 | ESLint `reuse/store-versions-in-older-store` | `/web` tests | a test declaring the local store's versions instead of `upgradeStoreFrom` (`@/test/olderStore`) |
+| ESLint `reuse/list-layout-from-sortable` | `/web` tests | a test faking `getBoundingClientRect` instead of `layOutRows` (`@/test/sortable`) |
 | ESLint `@typescript-eslint/no-restricted-imports` (`data-access/components-use-hooks`) | `/web/src` `.tsx` | components importing `@/shared/sync` writers or internals, or Dexie (frontend.md "Data access") |
 
 ## Modules and boundaries
@@ -162,6 +163,13 @@ other per-family values come from the database (seeded on first start), never fr
 enums. List kinds, visibility values and repeat rules are code. One exception: the name «Задачи» of
 the Goal list an Assistant's `create_goal` creates is a constant (`GoalWrites.GOAL_LIST_NAME`), as
 the web's `goalListWrite` names it and the app never shows it (I1).
+
+**S8 — A write worked out from missing rows waits for the pull.** On a new login, and just after an
+update adds a table, the local store has no rows although the server may have them. A write that
+reads "no rows" as "never chosen" (a default, the first placing of every entry, a "first" row) is
+offered only once `useTablePulled(table)` is `true`: made earlier, it replaces what the Member set
+on another device. A write of one field the Member just set doesn't depend on other rows and needs
+no wait.
 
 ## Security
 

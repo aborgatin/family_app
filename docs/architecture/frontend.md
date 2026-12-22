@@ -502,6 +502,11 @@ makes Private leaves as a tombstone while the Member's Pin of it stays, to show 
 Shared again (the server deletes a deleted List's Pins itself). The backend side is in
 [`backend.md`](backend.md#adding-a-syncable-table).
 
+If the feature writes something worked out from missing rows (a default, the first order), it waits
+for `useTablePulled(table)` (CODING_STANDARDS S8). Test it with the rows on the server and the pull
+held (`syncServer.holdPulls()`), both on a new login and in an app just updated from before the
+table (`upgradeStoreFrom`): `home/moduleChoices.test.tsx` "waits for the first pull".
+
 ## Data access
 
 `useMedicalCard(person)` and `useDocuments(person)` (`features/medical`) are described under

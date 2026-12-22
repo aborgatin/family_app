@@ -2,12 +2,12 @@
 # The fast checks, for between TDD cycles (about 20 s once Gradle's daemon is warm), from any
 # directory:
 #
-#   scripts/quick-check.sh        # format check, lint, typecheck, compile with Error Prone
-#   scripts/quick-check.sh --fix  # formats first (Prettier, spotlessApply), then checks
+#   scripts/quick-check.sh        # format check, lint, typecheck, compile with Error Prone, docs' width
+#   scripts/quick-check.sh --fix  # formats first (Prettier, spotlessApply, wraps docs), then checks
 #
 # Runs web `format:check`, `lint`, `typecheck` and backend `spotlessCheck compileJava
-# compileTestJava` (Error Prone, -Werror), the backend in parallel with the web. No tests, no
-# guards, no Docker: scripts/check.sh runs everything before a push. Prints each failed part's
+# compileTestJava` (Error Prone, -Werror), the backend in parallel with the web, and
+# scripts/check-doc-width.sh. No tests, no other guards, no Docker: scripts/check.sh runs everything before a push. Prints each failed part's
 # output and ends with a line per part.
 set -euo pipefail
 
@@ -57,6 +57,16 @@ $fix && (cd "$root/web" && npm run --silent format >/dev/null)
 web_part format:check "format with: scripts/quick-check.sh --fix"
 web_part lint
 web_part typecheck
+
+doc_width=("$root/scripts/check-doc-width.sh")
+$fix && doc_width+=(--fix)
+if "${doc_width[@]}" >"$out/docs" 2>&1; then
+  results+=("passed  docs: width")
+else
+  results+=("failed  docs: width (wrap with: scripts/quick-check.sh --fix)")
+  echo "=== docs: width" && cat "$out/docs"
+  failed=true
+fi
 
 if wait "$backend_pid"; then
   results+=("passed  backend: ${backend_tasks[*]}")
