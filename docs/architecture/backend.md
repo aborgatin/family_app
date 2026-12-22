@@ -16,7 +16,7 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `mcp`, `command`, `webapp`), their public API and internals
+  `goals`, `ideas`, `mcp`, `command`, `webapp`), where their public API is listed, their internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -120,25 +120,25 @@ service's `environment:` in `deploy/docker-compose.yml` (see [`deployment.md`](d
 
 The application package is `io.github.aborgatin.familyapp` (main class `FamilyAppApplication`).
 Each top-level sub-package is a Spring Modulith module; its root package is its public API and its
-sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify()`. The module's
-`package-info.java` names every public top-level type of the root package in its Javadoc, as
-`{@link X}` or `{@code X}`: `ModulePublicApiTest` (ArchUnit) fails with the module and the type
-otherwise. Update the table below along with it.
+sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify()`. A module's
+public API is listed in its `package-info.java`: the Javadoc names every public top-level type of
+the root package, as `{@link X}` or `{@code X}`, or `ModulePublicApiTest` (ArchUnit) fails with the
+module and the type. `mcp` and `webapp` have none. The table lists what is internal.
 
-| Module    | Public API (root package)                                                                              | Internal                                                                                  |
-| --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `MemberJoined`, `Children` (with `ChildOverview`), `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
-| `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted`, `TimeOfDay`, `Writes` (with `Write`) | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
-| `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
-| `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
-| `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
-| `goals`   | `GoalsSwitch` (whether a Member's Goals switch is on; `requireOn` is `goals.disabled` otherwise), `InstallationDay` (today in the installation's time zone), `GoalsOverview` (a Member's Goals for an Assistant, #176), `GoalStatus`, `ProgressKind`, `HabitPeriod` (its enums, #203), `GoalRowIds` (the name-based ids of Area ratings, Check-ins and Monthly reviews, #177) | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
-| `ideas`   | `IdeaProposed`, `IdeaCommented`, `IdeaStatusChanged` (the events `notifications.idea` listens for, #196), `TextLimit` (`fits`: a text's length in code points, which `notifications.idea` cuts a push's text by; `idea.too_long` inside), `Ideas` (`all`, `byId`: every Idea not deleted with its Discussion and `awaitingAnswer`, for `mcp`'s reads, #197), `IdeaStatus` (its wire names) | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `mcp`     | none (nothing depends on it)                                                                           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
-| `error`   | `ApiException`, `ApiError`, `FieldErrors`                                                              | `error.internal.ApiExceptionHandler`                                                      |
-| `command` | `Commands` (called from `FamilyAppApplication.main`)                                                   | `PasswordResetCommand` (package-private)                                                  |
-| `webapp`  | none                                                                                                   | `WebBundleConfig`                                                                         |
-| `time`    | `InstallationTime` (the installation's zone, today and now in it)                                      | none                                                                                      |
+| Module          | Internal |
+| --------------- | -------- |
+| `family`        | `family.auth`, `family.member`, `family.child`, `family.childfield` |
+| `sync`          | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
+| `lists`         | `lists.list` |
+| `notifications` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
+| `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
+| `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
+| `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
+| `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
+| `error`         | `error.internal.ApiExceptionHandler` |
+| `command`       | `PasswordResetCommand` (package-private) |
+| `webapp`        | `WebBundleConfig` |
+| `time`          | none |
 
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
@@ -1666,13 +1666,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   Docker publishing `127.0.0.1::80`) and takes every request to `localhost`, which failed
   `WebBundleServingTest` in full runs (`noOtherSocketCanTakeTheServersLoopbackPort` checks it).
 - **Assistants** (`mcp` tests): [`backend-mcp.md`](backend-mcp.md#testing).
-- **Rules as tests** (plain JUnit, no Spring): `ObjectMapperTest` (a `new ObjectMapper()` or
-  `JsonMapper.builder()` only in a `@Configuration` class; every other class takes Boot's bean),
-  `GlossaryNamesTest` (N1: a class, field or method named with a GLOSSARY avoid-word, the list read
-  from the web's `GLOSSARY_AVOID` in `web/eslint.config.js`; its `ALLOWED` names the exceptions),
-  `RussianCopyTest` (I1: Cyrillic in a Java string literal, or anywhere in another `src/main` file,
-  outside its `ALLOWED` files), `ModulePublicApiTest` (a module's `package-info.java` names every
-  public type of its root package; see [Modules](#modules)).
+- **Rules as tests** (plain JUnit, no Spring; ArchUnit where the rule is about classes): the
+  `/backend` tests in the table of [`CODING_STANDARDS.md`](../../CODING_STANDARDS.md). A file such
+  a test reads outside its classpath is an input of the `Test` tasks in `build.gradle.kts`.
 - Other: `ModularityTest` (Modulith verify), `WebBundleServingTest` (RANDOM_PORT +
   `TestRestTemplate`; test bundle in `src/test/resources/static/`), `ForwardedHeadersTest`
   (`TRUSTED_PROXIES=127\.0\.0\.1` + `X-Forwarded-For`), `PasswordResetCommandTest` (runs the command
