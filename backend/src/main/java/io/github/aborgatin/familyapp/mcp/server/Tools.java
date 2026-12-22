@@ -961,6 +961,130 @@ class Tools {
             medical::addNoteEvent));
   }
 
+  /**
+   * The Links tools (spec #235, ticket #265), on every connection: the Assistant works with
+   * «Ссылки» as its Member, the writes through the same push rules as the app's.
+   */
+  @Bean
+  List<SyncToolSpecification> linkTools(LinkReads reads, LinkWrites writes) {
+    return List.of(
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "list_folders",
+                "Folders",
+                "The folders of «Ссылки» (saved web links) the Member sees, their pinned ones"
+                    + " first: id, name, visibility (private, shared), pinned, how many links and"
+                    + " the url.",
+                NO_ARGUMENTS),
+            arguments -> reads.listFolders()),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "get_folder",
+                "Folder",
+                "One folder with all its links, newest first: id, title, note, address, creator,"
+                    + " added (date and time) and url. What a link doesn't have is left out.",
+                schema(Map.of("folderId", UUID_TEXT), List.of("folderId"))),
+            reads::getFolder),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "search_links",
+                "Search links",
+                "Links whose title, note or address contains the text, ignoring case, across all"
+                    + " folders the Member sees, newest first, each as get_folder gives it and"
+                    + " with its folder.",
+                schema(
+                    Map.of(
+                        "text",
+                        Map.of("type", "string"),
+                        "limit",
+                        Map.of("type", "integer", "minimum", 1, "maximum", 200, "default", 30)),
+                    List.of("text"))),
+            reads::searchLinks),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "create_folder",
+                "Create folder",
+                "Creates a folder for links, private by default. If the Member already sees a"
+                    + " folder of that name (ignoring case), that folder is returned with"
+                    + " existing: true, whatever its visibility, and nothing is created.",
+                schema(
+                    Map.of(
+                        "name",
+                        Map.of("type", "string", "maxLength", 100),
+                        "visibility",
+                        Map.of("type", "string", "enum", List.of("private", "shared"))),
+                    List.of("name"))),
+            writes::createFolder),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "add_links",
+                "Add links",
+                "Saves up to 50 links into a folder the Member sees: address (http or https), and"
+                    + " optionally a title and a note (why it was saved). An address already in"
+                    + " that folder is skipped and reported in skipped, so a retry adds nothing"
+                    + " twice. A bad address is link.address_invalid, named in params.address, and"
+                    + " then nothing is saved.",
+                schema(
+                    Map.of(
+                        "folderId",
+                        UUID_TEXT,
+                        "links",
+                        Map.of(
+                            "type",
+                            "array",
+                            "minItems",
+                            1,
+                            "maxItems",
+                            LinkWrites.MAX_LINKS,
+                            "items",
+                            Map.of(
+                                "type",
+                                "object",
+                                "properties",
+                                Map.of(
+                                    "address", Map.of("type", "string", "maxLength", 4000),
+                                    "title", Map.of("type", "string", "maxLength", 300),
+                                    "note", Map.of("type", "string", "maxLength", 4000)),
+                                "required",
+                                List.of("address")))),
+                    List.of("folderId", "links"))),
+            writes::addLinks),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "update_link",
+                "Update link",
+                "Changes a link: only the fields given change, and null clears the title or the"
+                    + " note. Another folderId moves it to that folder; a link another Member"
+                    + " saved can't move from a shared folder into a private one"
+                    + " (link.creator_only_to_private). Nothing can be deleted.",
+                schema(
+                    Map.of(
+                        "linkId",
+                        UUID_TEXT,
+                        "title",
+                        NULLABLE_TEXT,
+                        "note",
+                        NULLABLE_TEXT,
+                        "address",
+                        Map.of("type", "string"),
+                        "folderId",
+                        UUID_TEXT),
+                    List.of("linkId"))),
+            writes::updateLink));
+  }
+
   /** An object schema with these optional properties. */
   private static McpSchema.JsonSchema schema(Map<String, Object> properties) {
     return schema(properties, List.of());

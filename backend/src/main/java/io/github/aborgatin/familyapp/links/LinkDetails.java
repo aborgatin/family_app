@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -24,8 +25,8 @@ record LinkDetails(String address, @Nullable String title, @Nullable String note
 
   /**
    * The fields {@code operation} leaves on {@code link} ({@code null}: a new Link, whose address is
-   * required). Anything but a web address is {@code link.address_invalid}, a text over its limit
-   * {@code validation.failed}.
+   * required). Anything but a web address is {@code link.address_invalid} (naming it), a text over
+   * its limit {@code validation.failed}.
    */
   static LinkDetails after(Operation operation, @Nullable Link link) {
     String address =
@@ -33,7 +34,10 @@ record LinkDetails(String address, @Nullable String title, @Nullable String note
             ? operation.trimmedText("address")
             : link.address();
     if (address == null || !ADDRESS.matcher(address).matches()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "link.address_invalid");
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "link.address_invalid",
+          address == null ? Map.of() : Map.of("address", address));
     }
     FieldErrors errors = new FieldErrors();
     errors.requiredText("address", address, MAX_ADDRESS);

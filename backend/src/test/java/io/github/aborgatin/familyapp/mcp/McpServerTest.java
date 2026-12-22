@@ -115,6 +115,9 @@ class McpServerTest {
         .contains(
             "Create Goals and Habits only when the Member asked for them; Life areas can't be"
                 + " created or changed here, use their ids from get_goals_overview.")
+        .contains(
+            "To move links out of a todo list, show the Member the plan first, then add_links, and"
+                + " mark the items done only if the Member asks.")
         .endsWith("Give the url of what you created.");
   }
 
@@ -149,7 +152,13 @@ class McpServerTest {
             "get_idea",
             "add_idea",
             "comment_idea",
-            "set_idea_status");
+            "set_idea_status",
+            "list_folders",
+            "get_folder",
+            "search_links",
+            "create_folder",
+            "add_links",
+            "update_link");
   }
 
   @Test

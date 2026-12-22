@@ -63,6 +63,14 @@ class AppUrls {
     return origin + "/ideas/" + ideaId;
   }
 
+  String folder(UUID folderId) {
+    return origin + "/links/folders/" + folderId;
+  }
+
+  String link(UUID linkId) {
+    return origin + "/links/" + linkId;
+  }
+
   String item(UUID listId, UUID itemId) {
     return list(listId) + "/items/" + itemId;
   }

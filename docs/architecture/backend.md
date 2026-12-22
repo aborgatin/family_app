@@ -157,12 +157,13 @@ error`, `medical → sync`, `medical → family` (`Children`, `ChildDeleted`, `M
 (it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
 `lists → goals` or `notifications → goals` (`ModularityTest` checks both directions); `mcp → family`
 (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals`
-(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and
-nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
-`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
-(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
-allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
-from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links`
+(`Links`, #265), `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members
+through `Operation.memberId()`, and `family` for the `FirstMemberRegistered`, `MemberJoined` and
+`ChildDeleted` events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee
+must be a Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version
+sequence and trigger are database objects from `V1`; `sync` only reads `version_seq` for the push
+answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
 that scope on purpose, because none of them belongs to the Family domain and each is shared or
@@ -1190,8 +1191,8 @@ Folder each used last. Written only by the push and read only by the pull (rules
     title, note and address, ignoring case and ё/е, as the web's search does.
   - `SavedLink.shownName()`: what a Link is called in a list or a push: its title, else its note,
     else its address.
-- Another module writes a Link through `sync.Writes`, as an Assistant does, so that every rule and
-  event above holds. A write with a `via` leaves the Member's last used Folder alone.
+- Another module writes a Link through `sync.Writes`, as an Assistant's tools do (#265), so that
+  every rule and event above holds. A write with a `via` leaves the Member's last used Folder alone.
 - Tested by `links.FoldersSyncTest`, `links.LinksSyncTest`, `links.FolderPinsSyncTest`,
   `links.StartingFolderMigrationTest` (V45 on a database with Members), `links.LinkEventsTest` and
   `links.LinksQueryTest`.
@@ -1362,8 +1363,8 @@ or a deleted one a Link is moved to), `folder.owner_only` (403: Visibility and d
 `folder.icon_invalid` and `folder.icon_color_invalid` (`params.field`), `folder_pin.not_found` (404,
 `params.folderPinId`: another Member's), `link.creator_only_to_private` (403, `params.linkId`,
 `params.folderId`: another Member's Link moved from a Shared Folder into a Private one) and
-`link.address_invalid` (400: not an http or https address), and for
-Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on
+`link.address_invalid` (400, `params.address` when there is one: not an http or https address), and
+for Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on
 another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine
 that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no
 upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has,
@@ -1409,14 +1410,16 @@ set code or `null`; `birthday`
 
 MCP tool errors (`mcp.server.ToolErrors`, spec #167 "Tools") carry the same `{code, params}` and a
 Russian `message`, as a tool result, not an HTTP status: the app's codes above pass through
-unchanged, and five are the MCP server's own, listed as `SERVER_ONLY` in
+unchanged, and these are the MCP server's own, listed as `SERVER_ONLY` in
 `scripts/check-error-codes.sh`: `medical.scope_required` (`params.scope`: `medical` or
 `medical_write`), `mcp.rate_limited`, `item.not_found`
-(`params.itemId`: `update_item` of an Item that is not there, #174), `document.unreadable`
-(`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken or locked with a
-password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`, every Medicine of
-the Family's list: `log_dose` naming none of them, or several, #179) and `medical.import_expired`
-(409, `params.importId`: `undo_import` of an import whose records are all older than 7 days,
+(`params.itemId`: `update_item` of an Item that is not there, #174), `link.not_found`
+(`params.linkId`: a Link that is not there, or that the Member doesn't see, #265),
+`document.unreadable` (`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken
+or locked with a password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`,
+every Medicine of the Family's list: `log_dose` naming none of them, or several, #179) and
+`medical.import_expired` (409, `params.importId`: `undo_import` of an import whose records are all
+older than 7 days,
 #180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
 (#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
 
