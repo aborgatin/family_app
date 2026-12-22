@@ -157,6 +157,12 @@ tasks.withType<Test>().configureEach {
   usesService(worktreeLock)
   doFirst { worktreeLock.get().acquire() }
   useJUnitPlatform()
+  // ModulePublicApiTest reads their Javadoc, which is not in the class files: without this a change
+  // to it alone leaves the tests up to date.
+  inputs
+    .files(fileTree("src/main/java") { include("**/package-info.java") })
+    .withPropertyName("packageInfos")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
   // Without it the JVM warns that class sharing is off once Mockito's agent attaches.
   jvmArgs("-Xshare:off")
   // A failing test prints its name, assertion and stack trace here, so nobody has to read
