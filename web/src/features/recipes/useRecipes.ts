@@ -3,8 +3,9 @@ import { throwIfTooLong } from '@/shared/api';
 import { sortableTime } from '@/shared/dates';
 import { isLink } from '@/shared/links';
 import { formatNumber } from '@/shared/numbers';
-import { byId, upsertRow, useSyncedRows } from '@/shared/sync';
+import { byId, flushOutbox, requestSync, upsertRow, useSyncedRows } from '@/shared/sync';
 import { trimmedOrNone } from '@/shared/text';
+import { uploadCover } from './coversApi';
 import { TEXT_MAX, wholeNumber, type NumberField } from './recipeLimits';
 
 /** One thing a Recipe needs (GLOSSARY "Ingredient"); all but its name optional. */
@@ -40,6 +41,8 @@ export interface RecipeContents {
   /** Estimates per serving, shown with ≈; protein in grams. */
   kcal: number | null;
   protein: number | null;
+  /** Names its cover's picture, a new id for each; only an upload (`setCover`) gives one. */
+  coverId: string | null;
 }
 
 /** A Recipe (GLOSSARY): a dish the Family saved. */
@@ -61,6 +64,7 @@ const NOTHING_YET: Omit<RecipeContents, 'name'> = {
   makeAhead: false,
   kcal: null,
   protein: null,
+  coverId: null,
 };
 
 /** Newest first, ties broken by id. */
@@ -150,6 +154,18 @@ export function useRecipes() {
     [save],
   );
 
+  /**
+   * Uploads the photo as the cover, in place of any. Online only: it first sends the Outbox, so the
+   * Recipe is on the server; rejects with the `ApiError` (`network.unavailable` offline).
+   */
+  const setCover = useCallback(async (recipe: Recipe, photo: File) => {
+    await flushOutbox();
+    await uploadCover(recipe.id, photo);
+    requestSync();
+  }, []);
+
+  const removeCover = useCallback((recipe: Recipe) => save(recipe.id, { coverId: null }), [save]);
+
   const remove = useCallback((recipe: Recipe) => removeRow(recipe.id), [removeRow]);
 
   return {
@@ -161,6 +177,8 @@ export function useRecipes() {
     setFavourite,
     setIngredients,
     setSteps,
+    setCover,
+    removeCover,
     remove,
   };
 }
@@ -195,7 +213,8 @@ function hasOnlyNameAndSource(recipe: Recipe): boolean {
     recipe.note === null &&
     !recipe.makeAhead &&
     recipe.kcal === null &&
-    recipe.protein === null
+    recipe.protein === null &&
+    recipe.coverId === null
   );
 }
 

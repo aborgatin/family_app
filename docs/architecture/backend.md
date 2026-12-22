@@ -16,8 +16,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `recipes`, `home`, `mcp`, `command`, `webapp`), where their public API is
-  listed, their internals
+  `goals`, `ideas`, `recipes`, `files`, `home`, `mcp`, `command`, `webapp`), where their public API
+  is listed, their internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -46,11 +46,13 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   files, `web/src/features/goals/cases/*.json`, to `goals/cases/` on the test classpath (the Java
   ports run them, `goals` below), and the push payload examples,
   `web/src/serviceWorker/fixtures/*.json`, to `push/fixtures/` (`notifications` below).
-- AWS SDK for Java v2, only its `s3` module, for Document files in Cloudflare R2 (#135): the
-  S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It comes with the
-  JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty clients it would
-  bring are excluded. MinIO's Java client was the alternative: it pulls OkHttp and Kotlin's
-  standard library for the same three calls.
+- AWS SDK for Java v2, only its `s3` module, for stored files (Documents, covers) in Cloudflare R2
+  (#135): the S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It
+  comes with the JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty
+  clients it would bring are excluded. MinIO's Java client was the alternative: it pulls OkHttp and
+  Kotlin's standard library for the same three calls.
+- metadata-extractor (#253), only to read which way up a photo is (EXIF) before it becomes a
+  Recipe's cover; the JDK's `ImageIO` does the rest.
 - Apache PDFBox 3 (#178), for an Assistant reading a PDF Document (`get_document`): a page's text
   layer as text, a scan's page rendered as an image. Its `commons-logging` jar is excluded (Spring's
   `spring-jcl` provides that API); `jbig2-imageio` decodes JBIG2 scans. JPEG 2000's decoder
@@ -75,9 +77,9 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                             | none (required)   | Web Push key pair, P-256 in base64url (`WebPushGateway`)  |
 | `VAPID_SUBJECT`                                                     | none (required)   | `mailto:` contact sent to the push services               |
 | `REMINDER_MORNING_TIME`                                             | `09:00`           | when a Due date without a time is due, in `TZ`            |
-| `DOCUMENTS_ENCRYPTION_KEY`                                          | none (required)   | AES-256 key of Document files, 32 bytes in base64 (`DocumentFiles`) |
-| `DOCUMENTS_FOLDER`                                                  | empty             | keeps Document files in this folder (`FolderFileStore`; `scripts/dev.sh`) |
-| `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | none (required without `DOCUMENTS_FOLDER`) | the S3-compatible bucket of Document files: R2's `https://<account id>.r2.cloudflarestorage.com` and the bucket's name (`S3FileStore`) |
+| `DOCUMENTS_ENCRYPTION_KEY`                                          | none (required)   | AES-256 key of stored files (Documents, Recipes' covers), 32 bytes in base64 (`EncryptedFiles`) |
+| `DOCUMENTS_FOLDER`                                                  | empty             | keeps the stored files in this folder (`FolderFileStore`; `scripts/dev.sh`) |
+| `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | none (required without `DOCUMENTS_FOLDER`) | the S3-compatible bucket of stored files: R2's `https://<account id>.r2.cloudflarestorage.com` and the bucket's name (`S3FileStore`) |
 | `DOCUMENTS_S3_ACCESS_KEY_ID`, `DOCUMENTS_S3_SECRET_ACCESS_KEY`      | none (required without `DOCUMENTS_FOLDER`) | the bucket's API token (`S3FileStore`) |
 | `SCREENSHOT_CLOCK_START` (`screenshot.clock-start`), with the profile `screenshot` | unset | `scripts/screenshot.sh --date` only: the local date-time the `Clock` reads at startup (`TimeConfig`) |
 
@@ -87,9 +89,10 @@ app at startup with a message naming the variable (`NotificationsConfigurationTe
 test-only pair from `src/test/resources/config/application.yml` (loaded on top of the main
 `application.yml`); local runs and the image tests from `scripts/lib/dev-secrets.env`.
 
-The `documents.*` keys bind to `medical.DocumentsProperties`. A missing or blank
+The `documents.*` keys bind to `files.FilesProperties` (named after
+Documents, the first files stored; covers use the same bucket and key). A missing or blank
 `DOCUMENTS_ENCRYPTION_KEY`, or one that is not 32 bytes in base64, stops the app at startup with a
-message naming it (`medical.DocumentsConfigurationTest`); tests and local runs get theirs from the
+message naming it (`files.FilesConfigurationTest`); tests and local runs get theirs from the
 same files as the VAPID pair. `DOCUMENTS_FOLDER` selects the folder store; without it (production)
 the bucket store, and a missing or blank `DOCUMENTS_S3_*` value stops the app at startup with a
 message naming it. The app reaches the bucket only on an upload, a download or a delete, so it
@@ -132,10 +135,11 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `sync`          | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`         | `lists.list` |
 | `notifications` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
-| `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
+| `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeFields` (what a push may set, checked), `RecipeService` (`recipe`) |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeFields` (what a push may set, checked), `RecipeService` (`recipe`), `RecipeCovers` (storing, reading and deleting a cover), `CoverImage` (the photo made small), `RecipeCoversController` |
+| `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
@@ -147,19 +151,21 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
 `notifications → ideas` (its three events), `notifications → error`, `medical → sync`,
-`medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas
-→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `home → sync`, `home → error`, `goals
-→ sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
-`GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
-(it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
-`lists → goals` or `notifications → goals` (`ModularityTest` checks both directions); `mcp → family`
-(`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals`
-(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and
-nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
-`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
-(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
-allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
-from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+`medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`,
+`medical → files`, `ideas
+→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `home → sync`,
+`home → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals
+→ lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158),
+`goals → notifications` (it implements `UnratedMonths`, owned by `notifications`, for the month
+Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest` checks both
+directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists`
+(`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`,
+`IdeaStatus`, #197), `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members
+through `Operation.memberId()`, and `family` for the `FirstMemberRegistered`, `MemberJoined` and
+`ChildDeleted` events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee
+must be a Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version
+sequence and trigger are database objects from `V1`; `sync` only reads `version_seq` for the push
+answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
 on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
@@ -874,15 +880,7 @@ Member sees them.
   (`DocumentRepository.markDeletedOfChild`) register a
   `TransactionSynchronization` that deletes the files after the commit, each only when its row is
   then deleted (a rejected operation's savepoint may have undone it).
-- **File store** (spec #128 "File store port", ADR-0010): `FileStore` is `put`, `get` (empty when
-  missing) and `delete` by object key, holding bytes it never reads; `Document.objectKey(id)` is
-  `documents/<id>`. `DocumentFiles` sits above it: AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`, a
-  random 12-byte nonce per file stored in front of the ciphertext, the object key as associated
-  data; its `delete` logs a failure and never throws. Implementations: `FolderFileStore` (a file per
-  object under `DOCUMENTS_FOLDER`, written to a temporary file and moved into place), the tests'
-  `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API,
-  path-style addressing, region `auto`; a missing object is empty, any other failure throws).
-  `DocumentsConfig` selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- The files are in the [`files`](#files) store, under `Document.objectKey(id)`, `documents/<id>`.
 - `DocumentUploads` (#180), implemented by `DocumentService`: the app's own upload for a file whose
   bytes arrived another way (an Assistant's PUT): the same checks, storage and row, on the
   uploader's own card or a Child's, on no Illness event, and only of `ASSISTANT_TYPES` (PDF, JPEG,
@@ -907,9 +905,7 @@ Member sees them.
 - Tested by `medical.MedicalCardSyncTest`, `medical.MedicineSyncTest`, `medical.DocumentsTest`
   (the upload and download, retries, limits, types, visibility, editing, deletion and the Child
   cascade removing files), `medical.DocumentUploadOverHttpTest` (on a real port: the multipart
-  limit, no plaintext in the temporary folder), `medical.DocumentsConfigurationTest` (the key, the
-  folder store, the required `DOCUMENTS_S3_*` values, the bucket store end to end against MinIO) and
-  `medical.S3FileStoreTest` (put, get, delete, a missing key, a failing store, against MinIO).
+  limit, no plaintext in the temporary folder).
 
 ### `goals`
 
@@ -1145,21 +1141,54 @@ read only by the pull, no REST endpoints.
 
 ### `recipes`
 
-Recipes «Рецепты» (spec #218), the Family's: every Member pulls, changes and deletes all of them,
-written only by the push and read only by the pull.
+Recipes «Рецепты» (spec #218), the Family's: every Member pulls, changes and deletes all of them.
+Written only by the push and read only by the pull, but for the pictures of covers.
 
 - `recipe` (`RecipeService`, #252), pulled as `name`, `favourite`, `minutes`, `servings`,
-  `ingredients`, `steps`, `source`, `note`, `makeAhead`, `kcal`, `protein`, `createdAt`. A create
-  needs only `name`; the server sets `createdAt` from the `Clock`, and `favourite: true` is refused:
-  every new Recipe lands in «Сохранённые». Fields merge one by one, delete wins.
+  `ingredients`, `steps`, `source`, `note`, `makeAhead`, `kcal`, `protein`, `coverId`, `createdAt`.
+  A create needs only `name`; the server sets `createdAt` from the `Clock`, and `favourite: true` is
+  refused: every new Recipe lands in «Сохранённые». Fields merge one by one, delete wins.
 - `ingredients` (`{id, name, amount, unit, remark}`) and `steps` (`{id, text}`) are JSON columns,
   each one field: its last write wins as a whole, order included. The ids are the client's, unique
   in their list; a push replaces the whole list.
 - `RecipeFields` checks what a push sets; anything wrong is `validation.failed` with a field error
-  (`required`, `too_long`, `value.invalid`), so the module has no error codes of its own. Texts are
+  (`required`, `too_long`, `value.invalid`). Texts are
   trimmed, blank is none. The limits are its constants; the web holds the same in
   `features/recipes/recipeLimits.ts`.
-- Tested by `recipes.RecipesSyncTest`.
+- **Covers** (#253, ADR-0016): `POST /api/recipes/{recipeId}/cover` (multipart `file`, 201 with
+  `{coverId}`) and `GET /api/recipes/covers/{coverId}` (the JPEG; needs a session), both over
+  `RecipeCovers`, so another way in (an Assistant's upload, #254) calls `set(recipeId, file)`.
+  - `CoverImage` makes the photo small: JPEG or PNG by its content
+    (`recipe.cover_unsupported_type`), at most 20 MB and 60 megapixels (`recipe.cover_too_large`),
+    turned the right way up by its EXIF, at most 1280 pixels long and 400 KB, a JPEG with no
+    metadata. Only that is stored. One photo is decoded at a time, since a large one takes a few
+    hundred MB of memory.
+  - An object never changes: it is stored under `recipe-covers/<new id>` (`files`), then the row's
+    `coverId` names it, as a new Version for every device. The server makes the id, so a push may
+    only clear `coverId` (or repeat the current one).
+  - Replacing, removing and deleting the Recipe delete the object after the commit
+    (`deleteOnceUnused`), only when no Recipe names it by then.
+- Tested by `recipes.RecipesSyncTest`, `recipes.RecipeCoversTest` (pictures made by `Photos`) and
+  `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the multipart limit).
+
+### `files`
+
+Files too big for the database, encrypted (spec #128 "File store port", ADR-0010): Documents
+(`medical`) and covers (`recipes`). A module keeps its own prefix of keys.
+
+- `EncryptedFiles`, all other modules see: `put(key, bytes)`, `get(key)` (empty when missing),
+  `delete(key)`, which logs a failure and never throws, and `deleteAfterCommit(key, unused)`, which
+  asks `unused` after the commit, since a rejected operation's savepoint may have undone the delete.
+  AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`, a random 12-byte nonce per file in front of the
+  ciphertext, the object key as associated data.
+- `FileStore` below it is `put`, `get` and `delete` of bytes it never reads: `FolderFileStore` (a
+  file per object under `DOCUMENTS_FOLDER`, written to a temporary file and moved into place), the
+  tests' `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API,
+  path-style addressing, region `auto`; a missing object is empty, any other failure throws).
+  `FilesConfig` selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- Tested by `files.FilesConfigurationTest` (the key, the folder store, the required
+  `DOCUMENTS_S3_*` values, the bucket store end to end against MinIO) and `files.S3FileStoreTest`
+  (put, get, delete, a missing key, a failing store, against MinIO).
 
 ### `home`
 
@@ -1292,6 +1321,10 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 405    | `method.not_allowed`                              | added: wrong HTTP method                                                      |
 | 409    | `auth.bootstrap_closed`                           | bootstrap after the first Member exists                                       |
 | 409    | `document.event_has_document`                     | an upload to an Illness event that already carries a Document other than the one it `replaces` (`params.illnessEventId`) |
+| 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
+| 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
+| 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB or 60 megapixels                                   |
+| 415    | `recipe.cover_unsupported_type`                   | a cover's photo that is not a readable JPEG or PNG by its content             |
 | 413    | `document.too_large`                              | a Document's file over 20 MB                                                  |
 | 415    | `document.unsupported_type`                       | a Document's file that is not a PDF, JPEG, PNG or HEIC/HEIF by its content    |
 | 409    | `member.email_taken`                              | Invite acceptance with an email any Member row has (removed ones included)    |
@@ -1513,6 +1546,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V43__pin.sql`                  | `pin` (syncable; → `list`, Member → `member`; indexed by List): a Member's Pin of a List to Home; pins every Shared, non-deleted shopping list with no Child for every Member (#214) |
 | `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
 | `V45__recipe.sql`               | `recipe` (syncable; `name`, `favourite`, `minutes`, `servings`, `ingredients` and `steps` (JSON lists), `source`, `note`, `make_ahead`, `kcal`, `protein`, `created_at`; all but the name optional): the Family's Recipes (#252) |
+| `V46__recipe_cover.sql`         | `recipe.cover_id` (unique, optional): names the Recipe's cover in the file store (#253) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1617,14 +1651,14 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `SyncRequests` | any sync test: push/pull operations, read a pulled change, the two usual devices |
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
-  | `HttpDevice` | a real port: restarts, SSE streams |
+  | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
-  | `medical.InMemoryFileStore` | a test that uploads Documents: the file store in memory, to read what was stored, lose an object or fail deletes |
-  | `medical.Minio` | a test of the bucket store: an S3-compatible server in a container |
+  | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
+  | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
 - Shared helpers, public, in the root test package `src/test/java/io/github/aborgatin/familyapp/`
   (every module's tests import them):
@@ -1662,14 +1696,15 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests), `pin(id, listId)` (a
     Pin of the List, #214).
-  - `medical.InMemoryFileStore` (package `medical`, as `FileStore` is package-private):
+  - `files.InMemoryFileStore` (package `files`, as `FileStore` is package-private):
     `@Import(InMemoryFileStore.Config.class)` puts it in place of the configured store
-    (`@Primary`); `keys()`, `object(key)`, `lose(key)`, `failDeletes()`, `reset()` (call it in
+    (`@Primary`); `keys()`, `object(key)`, `lose(key)`, `failDeletes()`,
+    `whileDeleting(…)`, `reset()` (call it in
     `@BeforeEach`). See `medical.DocumentsTest`.
-  - `medical.Minio`: `container()` is a new MinIO Testcontainer (`pgsty/minio`, pinned by
+  - `files.Minio`: `container()` is a new MinIO Testcontainer (`pgsty/minio`, pinned by
     release tag: neither `minio/minio` on Docker Hub nor `quay.io/minio/minio` can be pulled any
     more, checked 2026-11-17), `createBucket(container, name)` creates a
-    bucket with the image's `mc`. See `medical.S3FileStoreTest`.
+    bucket with the image's `mc`. See `files.S3FileStoreTest`.
   - `MedicalOperations`: the Medical card operations the `medical` tests and
     `notifications.DoseNotificationTest` push, statically imported: `illnessOf(personField, person,
     id, name)`, `temperature(id, illness, date, time, value)`, `dose(id, illness, medicine, amount,
@@ -1749,9 +1784,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   (`bootRun` against it, port 8080) and Vite (port 5173) with the toolchain, waits until both
   answer and prints the local and network URLs; Ctrl-C stops the backend and Vite (the database
   keeps running).
-- `dev.sh` keeps Document files in `~/.cache/family-app/dev-documents` (`DOCUMENTS_FOLDER`),
-  shared by every checkout as the dev database is; `--fresh-db` leaves them (rows that no longer
-  exist just leave their files behind).
+- `dev.sh` keeps stored files (Documents, covers) in `~/.cache/family-app/dev-documents`
+  (`DOCUMENTS_FOLDER`), shared by every checkout as the dev database is; `--fresh-db` leaves them
+  (rows that no longer exist just leave their files behind).
 - `scripts/dev.sh --fresh-db` first backs up the dev database to a printed path
   (`~/.cache/family-app/dev-db-backups/`), then empties it, so the app starts as a fresh install.
 - When the branch has a Flyway migration not on `origin/main`, `dev.sh` refuses to start (the dev

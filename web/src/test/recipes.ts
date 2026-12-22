@@ -20,6 +20,7 @@ export const NAME_ONLY = {
   makeAhead: false,
   kcal: null as number | null,
   protein: null as number | null,
+  coverId: null as string | null,
 };
 
 /**

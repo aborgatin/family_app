@@ -60,6 +60,7 @@ import {
 import { PASSWORD_PATH, PasswordPage } from '@/features/members';
 import { ANNOUNCEMENT_LIST_PATH, AnnouncementListPage } from '@/features/notifications';
 import {
+  CoverKeeper,
   RECIPE_EDIT_PATH,
   RECIPE_PATH,
   RecipeEditPage,
@@ -110,7 +111,12 @@ export const routes: RouteObject[] = [
       {
         // Asks the server for the session once, then redirects: to /setup on a fresh install, to
         // /login (and back afterwards) when this device is logged out.
-        element: <AuthGuard />,
+        // Beside every screen, each Recipe's cover is kept on the device.
+        element: (
+          <AuthGuard>
+            <CoverKeeper />
+          </AuthGuard>
+        ),
         errorElement: <ScreenErrorPage />,
         children: [
           { path: HOME_PATH, element: <HomePage tabBar={<AppTabBar />} /> },

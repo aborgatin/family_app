@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
-  DefaultCover,
   EmptyState,
   FilterChips,
   GroupedSection,
@@ -10,11 +9,13 @@ import {
   Page,
   PictureCard,
   PictureGrid,
+  RowPicture,
   SearchField,
   Sections,
   SegmentedControl,
 } from '@/shared/ui';
 import { NewRecipeSheet } from './NewRecipeSheet';
+import { RecipeCover } from './RecipeCover';
 import { recipePath } from './recipesPaths';
 import { fits, NO_SEARCH } from './recipeSearch';
 import { readRecipesTab, storeRecipesTab, type RecipesTab } from './recipesTab';
@@ -28,7 +29,7 @@ interface RecipesPageProps {
 
 /**
  * The Recipes «Рецепты» (`/recipes`), back to Home, in two tabs kept on the device (`recipesTab`):
- * «Сохранённые», a dense list, newest first, those that are only a link last under «Не разобраны»;
+ * «Сохранённые», a dense list with small pictures, newest first, those that are only a link last under «Не разобраны»;
  * and «Избранные», a grid of large pictures. «+» in the nav bar opens «Новый рецепт», which lands
  * in «Сохранённые», so the screen goes there, with nothing left narrowing it. A search field and the
  * filters «До 30 мин» and «Заготовка» narrow both tabs; a tab with no Recipes has neither.
@@ -136,7 +137,7 @@ export function RecipesPage({ homePath }: RecipesPageProps) {
                 to={recipePath(recipe.id)}
                 title={recipe.name}
                 subtitle={minutesText(t, recipe)}
-                picture={<DefaultCover seed={recipe.id} />}
+                picture={<RecipeCover recipe={recipe} />}
               />
             ))}
           </PictureGrid>
@@ -168,6 +169,7 @@ function SavedRecipes({ recipes }: { recipes: readonly Recipe[] }) {
         key={recipe.id}
         to={recipePath(recipe.id)}
         title={recipe.name}
+        leading={<RowPicture picture={<RecipeCover recipe={recipe} />} />}
         value={minutesText(t, recipe)}
       />
     ));

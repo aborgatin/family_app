@@ -4,7 +4,6 @@ import { useParams } from 'react-router';
 import { isLink, linkText } from '@/shared/links';
 import {
   CoverHeader,
-  DefaultCover,
   GroupedSection,
   Link,
   ListRow,
@@ -15,6 +14,7 @@ import {
 } from '@/shared/ui';
 import { amountFor } from './amounts';
 import { NoRecipe } from './NoRecipe';
+import { RecipeCover } from './RecipeCover';
 import { NUMBER_RANGE } from './recipeLimits';
 import { RECIPES_PATH, recipeEditPath } from './recipesPaths';
 import { recipeByline } from './recipeTexts';
@@ -42,7 +42,7 @@ export function RecipePage() {
       actions={<Link to={recipeEditPath(recipe.id)}>{t('recipes.edit')}</Link>}
     >
       <Sections>
-        <CoverHeader picture={<DefaultCover seed={recipe.id} />} />
+        <CoverHeader picture={<RecipeCover recipe={recipe} />} />
         <GroupedSection>
           <ListRow
             accent

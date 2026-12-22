@@ -1,2 +1,2 @@
-// Files kept on this device (spec #128 "Web caching"): the Documents a Member has opened.
-export { cachedFile, clearFileCache, forgetFile, forgetFilesExcept, keepFile } from './fileCache';
+// Files kept on this device: the Documents a Member has opened, and every Recipe's cover.
+export { clearKeptFiles, openedDocuments, recipeCovers } from './keptFiles';

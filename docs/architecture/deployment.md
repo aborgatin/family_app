@@ -447,10 +447,13 @@ production.
 
 ## Document files
 
-Documents on Medical cards are files (PDFs, photos). Their contents live in a Cloudflare R2 bucket
+Documents on Medical cards are files (PDFs, photos), and a Recipe can have a cover (a small photo,
+ADR-0016). Their contents live in a Cloudflare R2 bucket
 of their own, not in PostgreSQL and not in a backup bucket; the database keeps each file's metadata
-and object key (ADR-0010). The app encrypts every file before uploading it (AES-256-GCM with
-`DOCUMENTS_ENCRYPTION_KEY`), so the bucket only ever holds ciphertext.
+and object key (ADR-0010). Documents are under `documents/`, covers under `recipe-covers/`: one
+bucket, one key, one backup, nothing to set up for covers. The app encrypts every file before
+uploading it (AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`), so the bucket only ever holds
+ciphertext.
 
 Set up once, before the first deploy that needs it, in the Cloudflare dashboard:
 
@@ -477,7 +480,8 @@ when a file is uploaded, opened or deleted: a wrong token or endpoint shows as a
 **The files are mirrored nightly to B2** (ADR-0014, [Backups](#backups)): a B2 bucket of their own
 holds the same objects, byte for byte, and keeps a deleted or overwritten one for 30 days. A
 restored database points at the files still in the bucket; a Document whose object is gone is shown
-as unavailable until its file is restored ([Restore](#restore)).
+as unavailable, and a Recipe whose cover is gone with the default picture, until it is restored
+([Restore](#restore)).
 
 **Keep `DOCUMENTS_ENCRYPTION_KEY` in the password manager next to `BACKUP_PASSPHRASE`.** Losing it
 loses every file: the objects, in R2 and in the B2 copy alike, cannot be decrypted. Never change
@@ -505,7 +509,8 @@ readable. Without the passphrase no dump can be restored, so keep it, with `.env
 3. The Documents step: `rclone sync` from `BACKUP_DOCUMENTS_SOURCE` (the R2 bucket of
    [Document files](#document-files), read with an Object Read token) to `BACKUP_DOCUMENTS_TARGET`
    (a B2 bucket of its own). Objects are copied as they are, same keys and bytes: the app encrypted
-   them already, so there is no crypt layer here. A run with no new Documents transfers nothing. An
+   them already, so there is no crypt layer here. It covers the whole
+   bucket, Recipes' covers too. A run with no new files transfers nothing. An
    object gone from R2 is deleted in the target, which B2 (`hard_delete = false`, its default) turns
    into *hiding* it; an overwritten one keeps its old version. The bucket's lifecycle rule deletes
    hidden versions 30 days after hiding, and the B2 key has no `deleteFiles`, so nothing else can
@@ -569,8 +574,10 @@ reads. Nothing in R2 is deleted, and the app keeps running.
   `docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id,
   title, date, deleted, updated_at FROM document ORDER BY updated_at DESC LIMIT 20"'`.
 - The whole bucket (a lost bucket or account): `deploy/restore.sh --documents` copies every object
-  of the mirror back, overwriting one that differs. For a new bucket, set `DOCUMENTS_S3_*` to it
-  first and `docker compose up -d`.
+  of the mirror back, Documents and Recipes' covers, overwriting one that differs. For a new bucket,
+  set `DOCUMENTS_S3_*` to it first and `docker compose up -d`.
+- Covers come back only with the whole bucket: there is no command for one cover, since a new photo
+  replaces it. Devices that had a cover still show it meanwhile.
 - As it was at a time: `--at <time>` (`"2026-12-20 03:00:00"` in UTC, or an age such as `3d`)
   reads the mirror as it was then, with the versions B2 has hidden since: a Document deleted in the
   app (gone from the B2 listing after the next run) or an object overwritten, for 30 days (the

@@ -77,7 +77,7 @@ dotted_literals() {
     my $call = qr/\s*\.\s*(?:add|has|of|choice|uuid|date|parsed|required[A-Z]\w*)\s*\(/;
     1 while s/(\b(?:$errors)(?:$call[^()]*\))*$call\s*)"[^".]*\.[^"]*"/$1""/g;
     print "$ARGV\t$1\n" while /"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"/g' {} + |
-    grep -vE '\.(html|js|css|json|sql|txt|png|svg|ico)$' || true
+    grep -vE '\.(html|js|css|json|sql|txt|png|jpg|svg|ico)$' || true
 }
 
 server_codes() {

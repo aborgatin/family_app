@@ -7,7 +7,7 @@ import {
   type ErrorMessage,
   type FieldMessages,
 } from '@/shared/api';
-import { cachedFile, forgetFile, forgetFilesExcept, keepFile } from '@/shared/files';
+import { openedDocuments } from '@/shared/files';
 import { byId, deleteRow, flushOutbox, requestSync, upsertRow, useRows } from '@/shared/sync';
 import { trimmedOrNone } from '@/shared/text';
 import {
@@ -62,7 +62,7 @@ function useDocumentRows(person: Person) {
 /** Deletes the Document through the Outbox, and its file kept on this device. */
 async function removeDocument(document: MedicalDocument): Promise<void> {
   await deleteRow('document', document.id);
-  await forgetFile(documentFileUrl(document.id));
+  await openedDocuments.forget(documentFileUrl(document.id));
 }
 
 /**
@@ -104,7 +104,7 @@ export function useDocuments(person: Person) {
   useEffect(() => {
     if (rows === undefined) return;
     const present = new Set(rows.map((document) => document.id));
-    void forgetFilesExcept((url) => {
+    void openedDocuments.forgetExcept((url) => {
       const id = documentIdOf(url);
       return id === undefined || present.has(id);
     });
@@ -206,7 +206,7 @@ export function useEventDocuments(person: Person): EventDocuments {
       form.append('illnessEventId', eventId);
       if (replaced !== undefined) form.append('replaces', replaced.id);
       await uploadDocument(form);
-      if (replaced !== undefined) await forgetFile(documentFileUrl(replaced.id));
+      if (replaced !== undefined) await openedDocuments.forget(documentFileUrl(replaced.id));
       requestSync();
     },
     [byEvent, person],
@@ -242,10 +242,10 @@ export function useDocumentFile(document: MedicalDocument): DocumentFile {
     void (async () => {
       try {
         const url = documentFileUrl(id);
-        let response = await cachedFile(url);
+        let response = await openedDocuments.get(url);
         if (response === undefined) {
           const downloaded = await downloadDocumentFile(id);
-          await keepFile(url, downloaded.clone());
+          await openedDocuments.keep(url, downloaded.clone());
           response = downloaded;
         }
         const blob = await response.blob();

@@ -27,7 +27,8 @@ step with the headings).
   Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar,
   PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge,
   NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField, FilterChips,
-  PictureGrid and PictureCard, CoverHeader, DefaultCover, StepperRow, TextRow, Toast, Spinner
+  PictureGrid and PictureCard, RowPicture, CoverPicture, CoverHeader, DefaultCover, StepperRow,
+  TextRow, Toast, Spinner
 
 ## Tokens
 
@@ -461,7 +462,9 @@ name (without its extension) as its title; both are edited later on the Document
 any Document's. With `open` (a file the field already holds, e.g. the event's Document while no
 new file is chosen) the row is a link that opens that file, named «Открыть «…»», and a paperclip
 at its right end, named `replaceLabel` («Заменить файл»), is the picker, as `ListRow`'s
-accessory sits beside its button.
+accessory sits beside its button. `atOnce` is for a row whose file is uploaded as it is chosen
+(a Recipe's «Фото», #253): the same file can be chosen again after a failure; `disabled` while the
+upload runs.
 
 ### FileViewer
 
@@ -1100,6 +1103,19 @@ a link (`to`): `picture` fills a square with 16px corners and a `swatch-edge` ha
 `secondary-label`, one line), both on the page `background`. Dimmed while pressed and on hover; Tab
 reaches it, with the accent outline.
 
+### RowPicture
+
+The small `picture` of a `ListRow` (`leading`), for a dense list of things that have one (the
+Recipes in «Сохранённые»): a 40px square with 8px corners and a `PictureCard`'s hairline; the lines
+between the rows start at the text.
+
+### CoverPicture
+
+A photo as the `picture` of a `PictureCard`, a `RowPicture` or a `CoverHeader`: it fills the frame,
+cut to its shape. `fallback` (a `DefaultCover`) shows without a photo and when the browser can't
+draw it; the frame stays empty while `src` is `undefined` (not known yet), so nothing flashes.
+Hidden from screen readers.
+
 ### CoverHeader
 
 The picture a screen is about, first in its `Sections`: `picture` across the whole column, 16:10 on
@@ -1108,10 +1124,10 @@ in the `Page`'s large title above it, never on the picture.
 
 ### DefaultCover
 
-The picture of a Recipe without a cover, for a `PictureCard` or a `CoverHeader`: a plate from above
-between a fork and a knife, on a warm, blue or green gradient, with a soup, fried eggs or a salad.
-`seed` (the Recipe's id) picks one of the three, the same on every device. An SVG in the `cover-*`
-tokens, deeper in dark, hidden from screen readers.
+The picture of a Recipe without a cover, for a `PictureCard`, a `RowPicture` or a `CoverHeader`: a
+plate from above between a fork and a knife, on a warm, blue or green gradient, with a soup, fried
+eggs or a salad. `seed` (the Recipe's id) picks one of the three, the same on every device. An SVG
+in the `cover-*` tokens, deeper in dark, hidden from screen readers.
 
 ### StepperRow
 

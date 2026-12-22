@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import {
@@ -95,9 +95,9 @@ function intendedPath(state: unknown): string {
  * path once logged in (but not to the screen this device logged out from: then Home), or, from
  * `/login?continue=oauth`, on to the Assistant's authorization the server saved (`OAuthContinue`). Password reset and Invite links open whether or not this device is logged
  * in. With no connection at start it opens as the Member whose data the device holds
- * (`sessionAtStart`).
+ * (`sessionAtStart`). `children` are there beside every screen while a Member is logged in.
  */
-export function AuthGuard() {
+export function AuthGuard({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const { pathname } = location;
@@ -266,6 +266,7 @@ export function AuthGuard() {
   }
   return (
     <SessionContext value={state}>
+      {member !== null && children}
       <Outlet />
     </SessionContext>
   );

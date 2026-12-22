@@ -81,7 +81,7 @@ export { HabitWeekGrid, type HabitWeekDay } from './HabitWeekGrid';
 export { TitledSections } from './TitledSections';
 export { SearchField } from './SearchField';
 export { FilterChips, type FilterChip } from './FilterChips';
-export { CoverHeader, PictureCard, PictureGrid } from './PictureGrid';
+export { CoverHeader, CoverPicture, PictureCard, PictureGrid, RowPicture } from './PictureGrid';
 export { DefaultCover } from './DefaultCover';
 export { StepperRow } from './StepperRow';
 export { TextRow } from './TextRow';

@@ -15,6 +15,7 @@ import {
   useAutoSaveText,
 } from '@/shared/ui';
 import { amountFor } from './amounts';
+import { CoverSection } from './CoverSection';
 import { EntriesSection } from './EntriesSection';
 import { IngredientSheet } from './IngredientSheet';
 import { NoRecipe } from './NoRecipe';
@@ -27,7 +28,7 @@ type Recipes = ReturnType<typeof useRecipes>;
 
 /**
  * A Recipe's form (`/recipes/:recipeId/edit`), back to its screen: every field saves itself, all
- * but «Название» may stay empty. Its Ingredients and steps are changed one by one (`EntriesSection`).
+ * but «Название» may stay empty. The cover comes first (`CoverSection`). Its Ingredients and steps are changed one by one (`EntriesSection`).
  * «Удалить рецепт» at the end asks first. An unknown Recipe says so.
  */
 export function RecipeEditPage() {
@@ -43,6 +44,7 @@ export function RecipeEditPage() {
       back={{ to: recipePath(recipe.id), title: t('recipes.pageTitle') }}
     >
       <Sections key={recipe.id}>
+        <CoverSection recipe={recipe} recipes={recipes} />
         <MainFields recipe={recipe} recipes={recipes} />
         <EntriesSection
           header={t('recipes.ingredients')}

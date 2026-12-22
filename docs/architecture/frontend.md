@@ -95,7 +95,7 @@ web/src/
     medical/            Medical cards: Illnesses, Conditions, Medicines, Documents
     goals/              Goals, Habits, Life areas, Monthly reviews, the Goals switch
     ideas/              Ideas and their Discussion
-    recipes/            Recipes: the two tabs, a Recipe, its form, search and filters
+    recipes/            Recipes: the two tabs, a Recipe, its form, search and filters, covers
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, the texts
@@ -107,7 +107,7 @@ web/src/
     sync/               local store (Dexie), sync engine, reading and writing synced rows
     push/               this device and push: its permission and subscription
     pwa/                taking a new version (see PWA, Updates)
-    files/              opened Document files kept on the device (Cache Storage)
+    files/              files kept on the device (Cache Storage): opened Documents, covers
     palette/            Child color palette and Avatar set, read by the backend too
     dates/              days written YYYY-MM-DD: parsing, comparing, showing them
     numbers/            numbers with a decimal comma: parsing, showing them
@@ -305,8 +305,8 @@ returns `index.html` for any non-API path ([`backend.md`](backend.md#webapp)).
 - `api.get/post/put/patch/delete<T>(path, body?)`: `fetch` with `credentials: 'same-origin'`, JSON
   in and out, `204` → `undefined`. Every non-GET sends the `XSRF-TOKEN` cookie's value as
   `X-XSRF-TOKEN`. `api.postForm<T>(path, formData)` sends `multipart/form-data` (a Document
-  upload), JSON back; `api.file(path)` answers the whole successful `Response` (`Accept: */*`), to
-  read as a `Blob` or keep in Cache Storage. Both fail the same way.
+  or cover upload), JSON back; `api.file(path)` answers the whole successful `Response` (`Accept:
+  */*`), to read as a `Blob` or keep in Cache Storage. Both fail the same way.
 - Every failure rejects with `ApiError` (`status`, `code`, `params`, `fieldErrors`).
   `asApiError(error)` turns whatever a `catch` got into an `ApiError` (`unknown`, status 0, when it
   isn't one already); use it instead of writing the check again. A fetch that
@@ -384,7 +384,7 @@ code that touches IndexedDB or the sync API:
   After the server's logout (`auth.required` counts as logged out), or when the logout itself
   can't reach the server (then a pending logout, see the auth guard), `stopSyncAndWipe()` stops
   the engine and wipes the store: an explicit logout always wipes, owner copy included; then
-  `clearFileCache()` (`@/shared/files`) deletes the opened Document files.
+  `clearKeptFiles()` (`@/shared/files`) deletes the opened Document files and the covers.
 - `liveUpdates.ts`: `openLiveUpdates(onNewerVersion)`, opened by `startSync` and closed by
   `stopSync`. One `EventSource` on `/api/sync/events`; a `changed` event whose Version is above
   the stored one calls `requestSync()`, any other causes no pull. When the browser gives up on the
@@ -1355,15 +1355,15 @@ the cards the Member may see (their own and the Children's); the client still fi
   details), remove(document)}` on `useRows('document')`. `add` uploads
   (`documentsApi.uploadDocument`, `FormData` with `memberId` or `childId`) and then `requestSync()`:
   the row arrives with the pull, never written locally first; it rejects offline. `save` is
-  `upsertRow` (only changed fields go), `remove` `deleteRow` and `forgetFile`. While it is mounted
-  (the Documents and Document screens) it also forgets kept files of Documents no longer in the
-  store (deleted elsewhere, or with their Child; `documentIdOf(url)` reads the id back from a kept
-  URL). The card's row counts with `useDocumentCount(person)`, which reads only.
+  `upsertRow` (only changed fields go), `remove` `deleteRow` and `openedDocuments.forget`. While it
+  is mounted (the Documents and Document screens) it also forgets kept files of Documents no longer
+  in the store (deleted elsewhere, or with their Child; `documentIdOf(url)` reads the id back from a
+  kept URL). The card's row counts with `useDocumentCount(person)`, which reads only.
   `fileKind(document)` (`medicalTypes`) is `'pdf'` or `'photo'`, for the viewer and the sheet's
-  summary. `useDocumentFile(document)` opens the file: the copy in the `family-app-documents` cache
-  (keyed by the file's URL, `/api/documents/<id>/file`), else `api.file` and `keepFile`, then an
-  object URL (revoked on unmount); `{status: 'loading' | 'ready' | 'failed'}`. `titleOf(file)` is a
-  file's name without its extension, a new Document's default title.
+  summary. `useDocumentFile(document)` opens the file: the copy in `openedDocuments`
+  (`@/shared/files`) (keyed by the file's URL, `/api/documents/<id>/file`), else `api.file`, keeping
+  a copy, then an object URL (revoked on unmount); `{status: 'loading' | 'ready' | 'failed'}`.
+  `titleOf(file)` is a file's name without its extension, a new Document's default title.
 - **Documents on events** (#134): the dose, Temperature and Note sheets (`EventSheet`) end with
   «Документ» (`FileRow`; the chosen file's name, else the title of the Document the event carries,
   else «Выбрать»). Editing an event that carries a Document, while no new file is chosen, the row
@@ -1796,15 +1796,15 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Recipes
 
-«Рецепты» (spec #218, ticket #252), `features/recipes`, a Trial Module:
+«Рецепты» (spec #218, tickets #252, #253), `features/recipes`, a Trial Module:
 
 - **Data**: `useRecipe(id)`, one Recipe with the ways to change it, over `useRecipes()` → `{load,
   add(id, name, source), setText, setNumber, setMakeAhead, setFavourite, setIngredients, setSteps,
-  remove}` on the local store and the Outbox (`useSyncedRows('recipe', …)`), offline too. `load` is
-  newest `createdAt` first, then id; until the pull brings a new Recipe back its `createdAt` is this
-  device's now and it is in «Сохранённые» (`upsertRow`'s `local`). `setIngredients` and `setSteps`
-  send the whole list, and nothing when it is the same: a list is one field, so sending it
-  needlessly would undo the other Member's change.
+  setCover, removeCover, remove}` on the local store and the Outbox (`useSyncedRows('recipe', …)`),
+  offline too. `load` is newest `createdAt` first, then id; until the pull brings a new Recipe back
+  its `createdAt` is this device's now and it is in «Сохранённые» (`upsertRow`'s `local`).
+  `setIngredients` and `setSteps` send the whole list, and nothing when it is the same: a list is
+  one field, so sending it needlessly would undo the other Member's change.
 - **Limits** (`recipeLimits.ts`): what the server takes of each field (backend.md "`recipes`"),
   checked before saving and thrown as the `ApiError` it would answer, so the rows show the usual
   messages. An Ingredient's amount left as the sheet showed it stays exactly as stored.
@@ -1813,8 +1813,8 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **The list** `RecipesPage` (`/recipes`, back to «Семья»): a `SegmentedControl` «Сохранённые» /
   «Избранные», kept on the device (`recipesTab.ts`). «Сохранённые» are `ListRow`s with the minutes;
   those with nothing but a name and an http(s) link (`isOnlyLink`) are last under «Не разобраны».
-  «Избранные» is a `PictureGrid`. Every picture is the kit's `DefaultCover`, by the Recipe's id;
-  `PictureCard` and `CoverHeader` take any `picture`.
+  «Избранные» is a `PictureGrid`. Every picture, the rows' small ones too, is
+  `RecipeCover`: the cover, else the kit's `DefaultCover` by the Recipe's id.
 - **Search and filters** (`recipeSearch.ts`, `fits`): the text, by `ingredientKey`, in the name or
   an Ingredient's; «До 30 мин» (never one without minutes) and «Заготовка»; all together, the same
   for both tabs, not kept. A tab with no Recipes shows neither; nothing found says «Ничего не
@@ -1828,9 +1828,23 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Its form** `RecipeEditPage`: fields auto-saved one by one; `EntriesSection` for the Ingredients
   and the steps alike (a sheet to add or change, «Изменить» to reorder and remove, after asking);
   «Удалить рецепт» asks, leaves for `/recipes`, then deletes.
-- Tested by `recipes.test.tsx` (the Module, the tabs, adding, offline, the store upgrade),
-  `recipe.test.tsx` (the screen, the stepper, the form, deleting, two devices),
-  `recipeSearch.test.tsx`, `amounts.test.ts` and `ingredientNames.test.ts`.
+- **Covers** (#253, ADR-0016): the Recipe's `coverId` comes through sync, the picture doesn't.
+  - `CoverKeeper`, a child of `AuthGuard` in `routes.tsx`, runs while a Member is logged in, on any
+    screen and with the Module off too. `keepCovers()` fetches the covers Recipes name and the
+    device hasn't got, one at a time, one on show first, and forgets those no Recipe names. A fetch
+    that failed is tried again once the server is reachable, and after 5 s doubling to 5 min.
+  - `recipeCovers` (`@/shared/files`, a `KeptFiles`) is their own cache, `family-app-recipe-covers`,
+    beside `openedDocuments`: what one forgets never touches the other. A picture whose download
+    ends after a logout isn't kept.
+  - `useCoverPicture(coverId)` (`coverPictures.ts`) reads the kept picture into one object URL,
+    shared by all screens until no Recipe names the cover. It never asks the network.
+  - `CoverSection`, first on the form: «Фото» uploads the chosen photo at once (`setCover`:
+    `flushOutbox()`, the upload, `requestSync()`; online only, S4), «Убрать фото» asks and clears
+    `coverId` through the Outbox, offline too. `COVER_TYPES` names JPEG and PNG only, so an iPhone
+    turns a HEIC photo into a JPEG as it is chosen.
+- Tested by `covers.test.tsx` (all of covers), `recipes.test.tsx` (the Module, the tabs, adding,
+  offline, the store upgrade), `recipe.test.tsx` (the screen, the stepper, the form, deleting, two
+  devices), `recipeSearch.test.tsx`, `amounts.test.ts` and `ingredientNames.test.ts`.
 
 ## PWA
 
@@ -1982,6 +1996,7 @@ helper a second test file needs moves here.
 | `assistantsServer(connections, actions?)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections and `hasActions` (`server.ts` answers every test with none), `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf`, and `GET /api/assistants/actions?page=N` paging `actions` by 50 |
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
+| `coversServer()`, `pictureIn(element)`, `coverAddress(id)`, `COVER_CACHE` (`@/test/covers`) | the cover endpoints for one test: `keep(picture)` stores one and answers its id for `recipeRow`'s `coverId`; `uploads`, `requests`, `failUploadsWith(status, code)`, `holdReads()`; which picture shows inside an element (`'default'`, `'none'`) |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
 | `updatingApp({ check, controlled, registered, outdated })` (`@/test/updatingApp`) | the app taking a new version: starts `startAppUpdates` on a `fakePage`, before `renderApp`; `stop()` after the test |
 | `fakePage(…)`, the same options (`@/test/updatingApp`) | `startAppUpdates` alone: its `env` on a fake document and service worker (jsdom has none); `newWorkerTakesOver()`, `hide()`, `show()`, `touch()`, `type()`, `wait(ms)`, the recorded `reload` and `update` |

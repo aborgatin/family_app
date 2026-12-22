@@ -242,9 +242,11 @@ export const ROW_LAYOUT = 'flex items-center gap-3 text-body text-label no-under
 
 /**
  * With `leading`, the hairline above the row starts at the text: past the 32px (28px) slot and
- * the gap.
+ * the gap. A `RowPicture` is wider: 40px.
  */
-export const LEADING_INSET = '[--separator-inset:3.75rem] pointer-fine:[--separator-inset:3.5rem]';
+export const LEADING_INSET =
+  '[--separator-inset:3.75rem] pointer-fine:[--separator-inset:3.5rem] ' +
+  'has-data-row-picture:[--separator-inset:4.25rem]';
 
 export const TAPPABLE =
   'cursor-pointer select-none transition-colors duration-100 hover:bg-cell-pressed/50 ' +

@@ -561,6 +561,8 @@ const RECIPES = [
   { name: "Овощное рагу с нутом, которое получилось с первого раза", minutes: 30 },
   { name: "Шарлотка", minutes: 50 },
 ];
+/** The id of the Recipe that `recipes` writes at this place. */
+const recipeId = (index) => `4ec19e00-0000-4000-8000-${String(index).padStart(12, "0")}`;
 /**
  * A step that writes these Recipes by SQL, each a minute newer than the one before, then reloads
  * the screen: only «Новый рецепт» and the form would make them on the screens.
@@ -578,7 +580,7 @@ const recipes = (rows) => async (page, { sql }) => {
       remark: remark ?? null,
     }));
     const steps = (row.steps ?? []).map((step, at) => ({ id: entryId(index, 50 + at), text: step }));
-    return `('4ec19e00-0000-4000-8000-${String(index).padStart(12, "0")}', ${text(row.name)},
+    return `('${recipeId(index)}', ${text(row.name)},
       ${row.favourite === true}, ${row.minutes ?? "NULL"}, ${row.servings ?? "NULL"},
       ${json(ingredients)}, ${json(steps)}, ${text(row.source)}, ${text(row.note)},
       ${row.makeAhead === true}, ${row.kcal ?? "NULL"}, ${row.protein ?? "NULL"},
@@ -591,6 +593,58 @@ const recipes = (rows) => async (page, { sql }) => {
 };
 /** Steps on /recipes, with none yet, that fill it with `RECIPES`. */
 const allRecipes = [{ waitFor: "text=Сюда попадает всё, что вы сохраняете." }, recipes(RECIPES)];
+/** Uploads a drawn picture (a dish on a table) as the cover of each of these Recipes, by name. */
+const covers = (dishes) => async (page) => {
+  await page.evaluate(async (all) => {
+    const xsrf = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? "");
+    for (const { id, table, plate, food } of all) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1600;
+      canvas.height = 1200;
+      const g = canvas.getContext("2d");
+      const round = (color, x, y, radius) => {
+        g.fillStyle = color;
+        g.beginPath();
+        g.arc(x, y, radius, 0, 2 * Math.PI);
+        g.fill();
+      };
+      g.fillStyle = table;
+      g.fillRect(0, 0, 1600, 1200);
+      round("rgba(0,0,0,.18)", 815, 625, 510);
+      round(plate, 800, 600, 500);
+      round(food[0], 800, 600, 390);
+      for (let at = 0; at < 60; at += 1) {
+        const far = 360 * Math.sqrt(((at * 37) % 60) / 60);
+        round(food[1 + (at % (food.length - 1))], 800 + far * Math.cos(at * 2.4), 600 + far * Math.sin(at * 2.4), 26 + ((at * 13) % 22));
+      }
+      const form = new FormData();
+      const photo = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      form.append("file", photo, "IMG_0001.jpg");
+      const answer = await fetch(`/api/recipes/${id}/cover`, {
+        method: "POST",
+        headers: { "X-XSRF-TOKEN": xsrf },
+        body: form,
+      });
+      if (!answer.ok) throw new Error(`cover -> ${answer.status} ${await answer.text()}`);
+    }
+  }, dishes.map(({ name, ...dish }) => ({ ...dish, id: recipeId(RECIPES.findIndex((row) => row.name === name)) })));
+  await page.reload();
+  await page.waitForSelector('role=main >> img[src^="blob:"]');
+};
+/** Steps on /recipes, with none yet, that fill it with `RECIPES`, some with covers (#253). */
+const coveredRecipes = [
+  ...allRecipes,
+  covers([
+    { name: "Борщ", table: "#8d6748", plate: "#f3eee4", food: ["#a3202b", "#c63a3a", "#7f1522", "#f4efe6", "#5d8a3a"] },
+    { name: "Плов", table: "#24505c", plate: "#dfe8ea", food: ["#dda23f", "#f0c46a", "#c9702b", "#7a4a26"] },
+    { name: "Сырники", table: "#d9c7ae", plate: "#ffffff", food: ["#f6ead2", "#d99a4a", "#e8b765", "#9c2f4b"] },
+    { name: "Шарлотка", table: "#3d3a38", plate: "#c9bba6", food: ["#e0b36a", "#f1d79b", "#c4893f"] },
+  ]),
+];
+/** Steps on a Recipe's form that choose this file as its cover. */
+const chooseCover = (file) => async (page) => {
+  await page.getByLabel("Фото", { exact: true }).setInputFiles(file);
+};
 /** Steps from /recipes to the Recipe with this name. */
 const openRecipe = (name) => [
   { click: `role=link[name=/^${name}/]` },
@@ -4258,6 +4312,52 @@ export default {
         { click: 'role=banner >> role=button[name="Новый рецепт"]' },
         { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Шакшука" },
         { wait: 400 },
+      ],
+    },
+    // Both tabs with covers, among Recipes with the default picture (#253).
+    {
+      name: "recipes-saved-covers",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: coveredRecipes,
+    },
+    {
+      name: "recipes-favourites-covers",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...coveredRecipes,
+        { click: "text=Избранные" },
+        { waitFor: 'role=list[name="Избранные"] >> role=link[name=/^Плов/] >> img[src^="blob:"]' },
+      ],
+    },
+    // A Recipe with a cover, its form, and the form after a file that is no photo (#253).
+    {
+      name: "recipe-cover",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...coveredRecipes, ...openRecipe("Борщ"), { waitFor: 'role=main >> img[src^="blob:"]' }],
+    },
+    {
+      name: "recipe-edit-cover",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...coveredRecipes, ...editRecipe("Борщ"), { waitFor: 'role=main >> img[src^="blob:"]' }],
+    },
+    {
+      name: "recipe-edit-cover-refused",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...editRecipe("Котлеты из индейки"),
+        chooseCover({ name: "рецепт.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") }),
+        { waitFor: "text=Подойдёт только фото в формате JPEG или PNG" },
       ],
     },
     // A Recipe: with everything, for five servings instead of four, with only a name, none (#252).
