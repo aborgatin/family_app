@@ -433,8 +433,8 @@ code that touches IndexedDB or the sync API:
 - `rows.ts`, what features use:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
-  - `useTablePulled(table)`: the same for one table: also `false` just after an update of the app adds
-    it, until the full pull (the screen «Разделы», #234).
+  - `useTablePulled(table)`: the same for one table: also `false` just after an update of the app
+    adds it, until the full pull (the screen «Разделы», #234);
   - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
     unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
