@@ -185,7 +185,12 @@ tasks.processResources {
 
 // Progress, the Year marker and the Streak are computed on both sides (spec #167 "Java ports"):
 // the server's ports run the web's case files, kept next to the web rules.
-tasks.processTestResources { from("../web/src/features/goals/cases") { into("goals/cases") } }
+// The push payload contract is the example payloads the service worker's tests read (ticket #114):
+// a backend test sends each one.
+tasks.processTestResources {
+  from("../web/src/features/goals/cases") { into("goals/cases") }
+  from("../web/src/serviceWorker/fixtures") { into("push/fixtures") }
+}
 
 spotless {
   java {

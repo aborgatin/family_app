@@ -4,7 +4,8 @@
 // compose, sent as finished text so any worker that knows the type shows it as written. A dose
 // Notification (spec #128) names the Member and the Child, never the Medicine or the amount. An
 // Idea Notification (spec #189) carries the Idea's title and a comment's text, cut by the server.
-// The backend's payload must keep this shape (`PushPayloads`); frontend.md "PWA" documents it.
+// The contract's single source is `fixtures/*.json`, which this worker's tests and the backend's
+// (`PushPayloadExamplesTest`) both read; frontend.md "PWA" documents it.
 
 import { isMonth } from '@/shared/dates';
 

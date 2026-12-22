@@ -1,0 +1,12 @@
+{
+  "type": "notification",
+  "actorName": "Борис",
+  "actorGrammaticalGender": "MASCULINE",
+  "listName": "Продукты",
+  "listKind": "SHOPPING",
+  "itemNames": ["Молоко"],
+  "addedCount": 1,
+  "assignedCount": 0,
+  "assignedItemName": null,
+  "url": "/lists/11111111-1111-4111-8111-111111111111"
+}

@@ -43,7 +43,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   the jar under `palette/` (the Child color palette and the Avatar set are defined once, in the web
   app; `ChildColorPalette`, `ChildAvatarSet`). `processTestResources` copies the Goals rules' case
   files, `web/src/features/goals/cases/*.json`, to `goals/cases/` on the test classpath (the Java
-  ports run them, `goals` below).
+  ports run them, `goals` below), and the push payload examples,
+  `web/src/serviceWorker/fixtures/*.json`, to `push/fixtures/` (`notifications` below).
 - AWS SDK for Java v2, only its `s3` module, for Document files in Cloudflare R2 (#135): the
   S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It comes with the
   JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty clients it would
@@ -662,6 +663,12 @@ Notifications (spec #189).
   `notifications.schedule.SchedulerConfig` runs it at second 0 of every minute (`@Scheduled(cron
   = "0 * * * * *")`), in the web app only (`@ConditionalOnWebApplication`, so no operator
   command runs it) and unless `notifications.scheduler.enabled` is `false` (the tests' setting).
+- **Push payload contract**: the example payloads in `web/src/serviceWorker/fixtures/*.json` are its
+  single source (#114; frontend.md "PWA"). `notifications.PushPayloadExamplesTest` has Members do
+  what sends each one and compares the whole JSON, so a field renamed, dropped or added in a payload
+  record fails there; the service worker's test reads the same files. A new payload type or optional
+  field gets an example file, a scenario in that test and its text in the web's
+  `payloadExamples.test.ts` (an example missing from either fails).
 - **Sending a Batch** (`notifications.batch.Batches`), everything decided at send time: nothing when
   the List is gone or Private (a Child list is Shared). Recipients are `ListSummary.seenBy` but the
   actor; `Pushes.sendTo` leaves out those whose switch is off. Additions are the added Items that
