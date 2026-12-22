@@ -84,6 +84,14 @@ describe('A Recipe', () => {
     expect(screen.queryByRole('link', { name: /Книга/ })).not.toBeInTheDocument();
   });
 
+  it('shows the servings, with nothing to rescale, while it has no Ingredients', async () => {
+    open(recipeRow('Щи', { servings: 6 }));
+
+    expect(await screen.findByText('Порции')).toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Больше порций' })).not.toBeInTheDocument();
+  });
+
   it('with only a name shows no empty sections, and offers to fill it in', async () => {
     const user = userEvent.setup();
     const recipe = recipeRow('Сырники');

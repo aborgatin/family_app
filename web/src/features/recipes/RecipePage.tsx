@@ -59,6 +59,11 @@ export function RecipePage() {
         {ingredients.length > 0 && (
           <Ingredients key={`${recipe.id} ${String(recipe.servings)}`} recipe={recipe} />
         )}
+        {ingredients.length === 0 && recipe.servings !== null && (
+          <GroupedSection>
+            <ListRow title={t('recipes.servings')} value={String(recipe.servings)} />
+          </GroupedSection>
+        )}
         {steps.length > 0 && (
           <GroupedSection header={t('recipes.steps')}>
             {steps.map((step, index) => (

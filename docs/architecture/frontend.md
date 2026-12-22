@@ -1824,7 +1824,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   starting over when the stored servings change: `amountFor` (`amounts.ts`) rescales what is shown,
   never what is stored. Grams and millilitres go to whole numbers, kilograms and litres to
   hundredths, anything else to halves, never to zero; at the stored servings the amounts are as
-  stored. No servings, no stepper.
+  stored. No servings, no stepper; servings without Ingredients are a plain row.
 - **Its form** `RecipeEditPage`: fields auto-saved one by one; `EntriesSection` for the Ingredients
   and the steps alike (a sheet to add or change, «Изменить» to reorder and remove, after asking);
   «Удалить рецепт» asks, leaves for `/recipes`, then deletes.
