@@ -38,7 +38,15 @@ docker run -d --name "$app" --network "$network" -p 127.0.0.1::8080 \
   --env-file "$(dirname "$0")/lib/dev-secrets.env" \
   "$image" >/dev/null
 
-base="http://$(docker port "$app" 8080/tcp | sed -n 1p)"
+# Docker can answer nothing or port 0 for a moment after the start.
+address=""
+for _ in $(seq 1 50); do
+  address="$(docker port "$app" 8080/tcp 2>/dev/null | sed -n 1p || true)"
+  [[ "$address" == *:[1-9]* ]] && break
+  sleep 0.2
+done
+[[ "$address" == *:[1-9]* ]] || fail "no published port"
+base="http://$address"
 echo "app at $base"
 
 # The app may exit while Postgres is still starting; give it time, but fail fast if it dies.

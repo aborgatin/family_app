@@ -18,6 +18,8 @@ import net from 'node:net';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { checkDate, localDate, localDateTime, runsByDate, setShotDate, shotClockIsDated, shotNow, ZONE } from './dates.mjs';
+import { changedRoutes } from './changed.mjs';
+import { publishedPort } from './docker.mjs';
 import { writeGallery } from './gallery.mjs';
 import { collectLayout, layoutProblems } from './layout.mjs';
 
@@ -32,6 +34,7 @@ function parseArgs(argv) {
     config: path.join(HERE, 'screens.mjs'),
     variants: null,
     only: null,
+    changed: false,
     skipBuild: false,
     date: null,
     gallery: false,
@@ -44,6 +47,7 @@ function parseArgs(argv) {
     else if (k === '--out') a.out = v();
     else if (k === '--variants') a.variants = v().split(',');
     else if (k === '--only') a.only = v().split(',');
+    else if (k === '--changed') a.changed = true;
     else if (k === '--skip-build') a.skipBuild = true;
     else if (k === '--date') a.date = checkDate(v(), '--date');
     else if (k === '--gallery') a.gallery = true;
@@ -55,7 +59,7 @@ function parseArgs(argv) {
 const args = parseArgs(process.argv.slice(2));
 if (args.help || !args.out) {
   console.error(
-    'usage: scripts/screenshot.sh --out <dir> [--only name,...] [--config <screens.mjs|.json>] ' +
+    'usage: scripts/screenshot.sh --out <dir> [--changed] [--only name,...] [--config <screens.mjs|.json>] ' +
       '[--worktree <path>] [--variants mobile-light,mobile-dark,desktop-light,desktop-dark] [--skip-build] ' +
       '[--date YYYY-MM-DD] [--gallery]',
   );
@@ -81,11 +85,29 @@ async function loadConfig(file) {
   if (abs.endsWith('.json')) return JSON.parse(fs.readFileSync(abs, 'utf8'));
   return (await import(pathToFileURL(abs).href)).default;
 }
+/** The routes of this checkout's screens.mjs that differ from the merge base with origin/main. */
+async function changedNames() {
+  if (path.resolve(args.config) !== path.join(HERE, 'screens.mjs')) throw new Error('--changed reads screens.mjs only');
+  const files = ['screens.mjs', 'helpers.mjs', 'dates.mjs'];
+  const git = async (...a) => (await exec('git', ['-C', HERE, ...a], { maxBuffer: 1 << 26 })).stdout;
+  const base = (await git('merge-base', 'origin/main', 'HEAD')).trim();
+  const before = await Promise.all(files.map((f) => git('show', `${base}:./${f}`)));
+  const after = files.map((f) => fs.readFileSync(path.join(HERE, f), 'utf8'));
+  return changedRoutes(before, after, routes.map((r) => r.name));
+}
 // The screens file loads on the `--date` clock, so what it works out at load (a year) matches it.
 setShotDate(args.date);
 const config = await loadConfig(args.config);
 let routes = config.routes ?? [];
-if (args.only) routes = routes.filter((r) => args.only.includes(r.name));
+if (args.only || args.changed) {
+  const wanted = new Set([...(args.only ?? []), ...(args.changed ? await changedNames() : [])]);
+  if (args.changed && !wanted.size) {
+    console.log('--changed: no route differs from origin/main');
+    process.exit(0);
+  }
+  routes = routes.filter((r) => wanted.has(r.name));
+  if (args.changed) console.log(`--changed: ${routes.map((r) => r.name).join(',')}`);
+}
 if (!routes.length) throw new Error('no routes to shoot');
 for (const r of routes) if (r.date !== undefined) checkDate(r.date, `route ${r.name}: date`);
 
@@ -184,8 +206,7 @@ async function startPostgres() {
     log(`postgres: removing ${name}`);
     await exec('docker', ['rm', '-f', name]).catch(() => {});
   });
-  const { stdout } = await exec('docker', ['port', name, '5432/tcp']);
-  const port = Number(stdout.trim().split('\n')[0].split(':').pop());
+  const port = await publishedPort(async () => (await exec('docker', ['port', name, '5432/tcp'])).stdout);
   // pg_isready answers early during initdb's temporary server; require a real query over TCP.
   await waitFor('postgres', async () => {
     await exec('docker', ['exec', name, 'psql', '-h', '127.0.0.1', '-U', DB.user, '-d', DB.name, '-tAc', 'SELECT 1']);

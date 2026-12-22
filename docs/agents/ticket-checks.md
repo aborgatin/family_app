@@ -40,7 +40,9 @@ How to run things, so the worktree guard lets every call through:
   document) or of response headers compares the whole value: every key, every header and how many
   times it is sent.
 - **Screenshots of the routes the ticket adds or changes**, including their empty and error states:
-  `scripts/screenshot.sh --out <dir> --only <route,route,…>`, at all four variants. Add a route to
+  `scripts/screenshot.sh --out <dir> --changed --only <route,route,…>`, at all four variants.
+  `--changed` adds every route whose steps the branch touched, also through a shared helper;
+  `--only` names those whose screen changed while their steps didn't. Add a route to
   `scripts/screenshot/screens.mjs` for each new screen or state. Shoot only those routes: a full run
   (every route) takes tens of minutes, while a few routes take a minute or two. Look at the phone
   width yourself before reporting. Steps use real Playwright clicks, taps and keys
