@@ -120,12 +120,15 @@ service's `environment:` in `deploy/docker-compose.yml` (see [`deployment.md`](d
 
 The application package is `io.github.aborgatin.familyapp` (main class `FamilyAppApplication`).
 Each top-level sub-package is a Spring Modulith module; its root package is its public API and its
-sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify()`.
+sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify()`. The module's
+`package-info.java` names every public top-level type of the root package in its Javadoc, as
+`{@link X}` or `{@code X}`: `ModulePublicApiTest` (ArchUnit) fails with the module and the type
+otherwise. Update the table below along with it.
 
 | Module    | Public API (root package)                                                                              | Internal                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `family`  | `Members`, `MemberSummary`, `PasswordResets`, `PasswordResetCompleted`, `Sessions`, `FamilyLock`, `Family`, `FirstMemberRegistered`, `MemberJoined`, `Children` (with `ChildOverview`), `ChildDeleted` | `family.auth`, `family.member`, `family.child`, `family.childfield`    |
-| `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted` | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
+| `sync`    | `SyncableTable`, `SyncedRecord`, `Operation`, `Outcome`, `SyncRow`, `SyncLock`, `SyncableWriteStarted`, `TimeOfDay`, `Writes` (with `Write`) | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`   | `Lists` (with `ListSummary`, `ItemSummary`, `DueItem`, `SeenList`, `SeenItem`, `ListContents`), `ItemAdded`, `ItemAssigned`, `ListUnshared`, `ListKind`, `Visibility`, `GoalListGoals` (implemented by `goals`), `GoalDeleted` (published by `goals`) | `lists.list`                                                                              |
 | `notifications` | `Pushes`, `PushGateway`, `PushSubscription`, `PushResult`, `PushMessage`, `Urgency`, `SchedulerStep`, `AnnouncementCatalog`, `Announcement`, `UnratedMonths` (implemented by `goals`) | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
 | `medical` | `MedicineDoseLogged`, `MedicalCards`, `DocumentUploads`                                                                                  | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
@@ -1678,7 +1681,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `GlossaryNamesTest` (N1: a class, field or method named with a GLOSSARY avoid-word, the list read
   from the web's `GLOSSARY_AVOID` in `web/eslint.config.js`; its `ALLOWED` names the exceptions),
   `RussianCopyTest` (I1: Cyrillic in a Java string literal, or anywhere in another `src/main` file,
-  outside its `ALLOWED` files).
+  outside its `ALLOWED` files), `ModulePublicApiTest` (a module's `package-info.java` names every
+  public type of its root package; see [Modules](#modules)).
 - Other: `ModularityTest` (Modulith verify), `WebBundleServingTest` (RANDOM_PORT +
   `TestRestTemplate`; test bundle in `src/test/resources/static/`), `ForwardedHeadersTest`
   (`TRUSTED_PROXIES=127\.0\.0\.1` + `X-Forwarded-For`), `PasswordResetCommandTest` (runs the command

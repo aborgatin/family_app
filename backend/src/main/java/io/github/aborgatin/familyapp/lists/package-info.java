@@ -12,7 +12,9 @@
  * io.github.aborgatin.familyapp.lists.Lists} query interface with what it answers ({@code
  * ListSummary}, {@code ItemSummary}, {@code DueItem}, and for an Assistant's reads {@code
  * SeenList}, {@code SeenItem}, {@code ListContents}), and the {@code ListKind} and {@code
- * Visibility} enums; sub-packages are internal (CODING_STANDARDS M1).
+ * Visibility} enums, and, so that {@code lists} does not depend on {@code goals} (spec #151), the
+ * {@link GoalListGoals} interface {@code goals} implements and the {@link GoalDeleted} event {@code
+ * goals} publishes; sub-packages are internal (CODING_STANDARDS M1).
  */
 @ApplicationModule(displayName = "Lists")
 package io.github.aborgatin.familyapp.lists;

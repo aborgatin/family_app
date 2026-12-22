@@ -51,6 +51,7 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 | `scripts/check-doc-width.sh` | `docs/**/*.md` | a prose line over 100 characters |
 | `WebBundleServingTest` | `/backend` tests | a test's real server listening beyond `127.0.0.1` (`server.address` in the test config, #180) |
 | ArchUnit `WebOnlyBeansTest` | `/backend` | a `@RestController` or `@Controller` without `@ConditionalOnWebApplication` (operator commands start without a web server) |
+| ArchUnit `ModulePublicApiTest` | `/backend` | a public type in a module's root package that the module's `package-info.java` does not name (M1) |
 | ESLint `reuse/dates-from-shared-dates` | `/web/src` | a `YYYY-MM-DD` day parsed by hand (`split('-').map(Number)`, a `\d{4}-` pattern in a regex literal or a `RegExp` string) outside `@/shared/dates` |
 | eslint-plugin-testing-library (async rules) | `/web` tests | an un-awaited async query or util, `waitFor` around a `getBy`, side effects or several assertions in `waitFor` |
 | ESLint `reuse/store-versions-in-older-store` | `/web` tests | a test declaring the local store's versions instead of `upgradeStoreFrom` (`@/test/olderStore`) |
