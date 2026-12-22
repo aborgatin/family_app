@@ -4,18 +4,25 @@ import { startAppUpdates, type AppUpdateEnvironment } from '@/shared/pwa';
 /** What `registration.update()` finds: nothing new, a new version it starts to install, or no answer. */
 type Check = 'nothing' | 'newVersion' | 'offline' | 'hangs';
 
+interface FakePageOptions {
+  check?: Check;
+  controlled?: boolean;
+  registered?: boolean;
+  outdated?: boolean;
+}
+
 /**
- * The installed app watching for a new version, as `main.tsx` starts it, on a fake service worker
- * (jsdom has none): start it before `renderApp`. `check` is what a check for an update finds,
- * `controlled: false` a page no worker controls, `registered: false` a device with no registration,
- * `outdated: true` a page whose worker was replaced while it loaded, before anything watched.
+ * A fake page for `startAppUpdates`: a document whose visibility the test sets, and a service worker
+ * container (jsdom has none). `check` is what a check for an update finds, `controlled: false` a
+ * page no worker controls, `registered: false` a device with no registration, `outdated: true` a
+ * page whose worker was replaced while it loaded, before anything watched.
  */
-export function updatingApp({
+export function fakePage({
   check = 'nothing',
   controlled = true,
   registered = true,
   outdated = false,
-}: { check?: Check; controlled?: boolean; registered?: boolean; outdated?: boolean } = {}) {
+}: FakePageOptions = {}) {
   const registration = {
     installing: null as object | null,
     waiting: null as object | null,
@@ -30,24 +37,42 @@ export function updatingApp({
     controller: controlled ? {} : null,
     getRegistration: () => Promise.resolve(registered ? registration : undefined),
   });
-  const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  const doc = Object.assign(new EventTarget(), {
+    visibilityState: 'visible',
+  });
+  const showAs = (visibility: DocumentVisibilityState) => {
+    doc.visibilityState = visibility;
+    doc.dispatchEvent(new Event('visibilitychange'));
+  };
+  let waited = 0;
   const reload = vi.fn();
-  const stop = startAppUpdates({
-    document: page,
-    serviceWorker: container,
-    reload,
-    now: () => Date.now(),
-    isOutdated: () => Promise.resolve(outdated),
-  } as unknown as AppUpdateEnvironment);
 
   return {
+    env: {
+      document: doc,
+      serviceWorker: container,
+      reload,
+      now: () => Date.now() + waited,
+      isOutdated: () => Promise.resolve(outdated),
+    } as unknown as AppUpdateEnvironment,
     /** Reloads of the page so far (the page itself stays: jsdom can't reload). */
     reload,
     /** Checks for an update so far. */
     update: registration.update,
-    stop,
+    /** Moves the page's clock on, without running timers. */
+    wait: (ms: number) => {
+      waited += ms;
+    },
+    hide: () => {
+      showAs('hidden');
+    },
+    show: () => {
+      showAs('visible');
+    },
     /** The Member touches the page. */
-    touch: () => page.dispatchEvent(new Event('pointerdown')),
+    touch: () => doc.dispatchEvent(new Event('pointerdown')),
+    /** The Member types. */
+    type: () => doc.dispatchEvent(new Event('keydown')),
     /** The new worker takes control of the page. */
     newWorkerTakesOver: () => {
       registration.installing = null;
@@ -55,4 +80,13 @@ export function updatingApp({
       container.dispatchEvent(new Event('controllerchange'));
     },
   };
+}
+
+/**
+ * The installed app watching for a new version on a `fakePage`, as `main.tsx` starts it: call it
+ * before `renderApp`, and `stop()` after the test.
+ */
+export function updatingApp(options?: FakePageOptions) {
+  const page = fakePage(options);
+  return { ...page, stop: startAppUpdates(page.env) };
 }

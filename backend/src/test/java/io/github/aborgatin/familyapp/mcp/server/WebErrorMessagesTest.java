@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The web app's Russian message of an error code (spec #167 "Tools": a tool error carries "a short
  * Russian message"), read from the web's own files the build copies: its code → i18n key maps and
- * {@code ru.json}.
+ * {@code ru.errors.json}.
  */
 class WebErrorMessagesTest {
 

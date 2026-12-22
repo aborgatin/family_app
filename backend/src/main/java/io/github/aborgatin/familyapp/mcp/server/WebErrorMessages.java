@@ -19,10 +19,10 @@ import java.util.regex.Pattern;
  * the web's own files, which the build copies to {@code web-errors/} on the classpath, as it copies
  * the Child color palette: the code → i18n key maps ({@code ERROR_KEYS} in {@code
  * shared/api/errorMessages.ts}, then {@code REJECTION_KEYS} in {@code
- * shared/sync/saveRejection.ts}) and the keys' texts in {@code ru.json}. A code the web shows only
- * by its generic text ({@code errors.generic}, {@code sync.saveRejected}) has none here. {@code
- * {{name}}} in a text is filled with the param {@code name}; a text whose param is missing is not
- * used.
+ * shared/sync/saveRejection.ts}) and the keys' texts in {@code ru.errors.json}. A code the web
+ * shows only by its generic text ({@code errors.generic}, {@code sync.saveRejected}) has none here.
+ * {@code {{name}}} in a text is filled with the param {@code name}; a text whose param is missing
+ * is not used.
  */
 final class WebErrorMessages {
 
@@ -47,11 +47,11 @@ final class WebErrorMessages {
 
   private final Map<String, String> texts = new HashMap<>();
 
-  /** From {@code ru.json} and the maps' sources, the first map's codes first. */
-  WebErrorMessages(ObjectMapper json, String ruJson, List<String> maps) {
+  /** From {@code ru.errors.json} and the maps' sources, the first map's codes first. */
+  WebErrorMessages(ObjectMapper json, String errorTexts, List<String> maps) {
     JsonNode ru;
     try {
-      ru = json.readTree(ruJson);
+      ru = json.readTree(errorTexts);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -73,7 +73,7 @@ final class WebErrorMessages {
   /** The web's files as the build copied them. */
   static WebErrorMessages fromClasspath(ObjectMapper json) {
     return new WebErrorMessages(
-        json, read("ru.json"), MAPS.stream().map(WebErrorMessages::read).toList());
+        json, read("ru.errors.json"), MAPS.stream().map(WebErrorMessages::read).toList());
   }
 
   /** The web's message of the code with its params filled in; empty when it has none. */

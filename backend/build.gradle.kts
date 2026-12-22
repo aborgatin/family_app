@@ -188,8 +188,8 @@ tasks.processResources {
   from("../web/src/shared/palette/childColors.json") { into("palette") }
   from("../web/src/shared/palette/childAvatars.json") { into("palette") }
   // An MCP tool error carries the web app's Russian message for its code (spec #167 "Tools"):
-  // the web's code → i18n key maps and ru.json (mcp.server.WebErrorMessages).
-  from("../web/src/shared/i18n/locales/ru.json") { into("web-errors") }
+  // the web's code → i18n key maps and ru.errors.json (mcp.server.WebErrorMessages).
+  from("../web/src/shared/i18n/locales/ru.errors.json") { into("web-errors") }
   from("../web/src/shared/api/errorMessages.ts") { into("web-errors") }
   from("../web/src/shared/sync/saveRejection.ts") { into("web-errors") }
 }

@@ -77,116 +77,45 @@ URLs (header of that script). Vite proxies `/api` to `BACKEND_URL` (default
 ```
 web/src/
   main.tsx              createBrowserRouter(routes) inside <AppProviders>; imports shared/ui/theme.css
-  app/                  routes.tsx, AppProviders.tsx (I18nextProvider), SaveRejectedToast,
-                        AppTabBar (the tab bar «Главная» / «Списки», given to those two screens),
-                        UnknownAddressPage (`*`), ScreenErrorPage (a screen that threw)
+  app/                  what joins the features: the routes, the providers, the tab bar, the screens
+                        for an unknown address and for a screen that threw
   features/
-    auth/               session, guard, setup (bootstrap), login, LogoutSection + useLogout, Invite acceptance,
-                        password reset; LinkScreen (link-check states); GrammaticalGender (type)
-                        and GrammaticalGenderRow («Пол», also used by Settings «Профиль»);
-                        OAuthContinue (login on to an Assistant's saved authorization)
-    assistants/         ConsentPage (`/oauth/consent`, CONSENT_PATH), assistantsApi (the asking client),
-                        AssistantsPage (Settings «Ассистенты», ASSISTANTS_SETTINGS_PATH) and
-                        useConnectedAssistantNames (its row's value), AssistantActionsPage (the
-                        log, ACTIONS_PATH)
-    home/               HomePage: Page «Семья» with «Дети» (cards), «Разделы», «Сегодня» (TodaySection), then
-                        «Закреплённые», gear → Settings; HOME_PATH; modules.ts (the Modules), ModulesPage
-                        (the screen «Разделы», MODULES_PATH), useModules() (Module choices)
-    lists/              ListsSection («Списки» on the Child page), PinnedSection («Закреплённые» on
-                        Home) and usePins.ts (Pins: usePinnedListIds, usePin, the «⋯» entry
-                        usePinMenuItem / useGoalPinMenuItem), NewListSheet (useNewListSheet),
-                        listGroups (childIdOf, isFamilyList, byVisibility), ListPage,
-                        ListsPage (the tab «Списки», LISTS_PATH) and listsKindChoice (its kind on
-                        the device), ListLinkRow (a row opening a List), ListSettingsPage,
-                        useListBack.ts: useListBack (the List screen's back, and where deleting it
-                        goes: Home, «Списки» or the Child page) and useListOrigin (where the List
-                        was opened from), ListScreens (the layout route of a List's screens,
-                        passing the origin on to their links),
-                        GoalListSection and useGoalLists (Goal lists: goalListWrite,
-                        useGoalSteps, the GoalHome type the app fills from goals),
-                        useDueItems and DueItemRow (the todo items of Home «Сегодня»),
-                        CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
-                        DoneEarlierPage («Выполненные ранее» of a Todo list),
-                        listPaths (LIST_PATH, LIST_SETTINGS_PATH, LIST_CATEGORIES_PATH,
-                        LIST_ITEM_PATH, LIST_DONE_EARLIER_PATH),
-                        ListMissing (gone / loading),
-                        ItemsSection (the List screen's Items, by Category on a Shopping list),
-                        listTypes (kinds, Visibility, kind texts, Item, Category,
-                        ItemHistoryName), useLists(), useItems(list), useCategories(list), useMute(listId),
-                        useItemHistory(list), itemKeys (normalizedName, sortableTime, compare:
-                        shared by useItems and useItemHistory), dueDates (how a Due date reads
-                        and when it is overdue)
-    settings/           SettingsPage (the table of contents), ThemeRow («Тема»), ProfilePage,
-                        NotificationsPage, FamilyPage («Взрослые и дети»), settingsPaths
-    members/            useMembersSettings: «Взрослые», InvitesSettings; ProfileSettings; PasswordPage;
-                        useFamilyMembers() (the Members on the local store, by id)
-    children/           ChildrenSettings («Дети»), ChildSettingsPage, NewChildSheet, ChildRows, age, useChildren(), useChild(id),
-                        ChildrenCards («Дети» on Home), ChildAvatarOf, ChildPage (the Child page, CHILD_PATH)
-    notifications/      NotificationsSection (Settings «Уведомления»: the switch, saved with
-                        `updateProfile` from `features/members`; this device), usePushDevice,
-                        AnnouncementListPage (`/whats-new`, ANNOUNCEMENT_LIST_PATH: the Announcement list),
-                        AnnouncementListSection (its Settings row), announcementsApi
-    child-fields/       ChildFieldsPage («Поля профиля»), NewChildFieldSheet, useChildFields(),
-                        ChildProfileSection («Профиль» on the Child page), useChildFieldValues(childId),
-                        childFieldsPaths (CHILD_FIELDS_SETTINGS_PATH)
-    medical/            MedicalCardRow («Медкарта» on the Child page), MedicalCardPage,
-                        IllnessPage, AddEventSection, EventSheet, TemperatureSheet, DoseSheet, TemperatureRow,
-                        MedicinesPage (Settings «Лекарства»), NewMedicineSheet, NewConditionSheet, NewIllnessSheet
-                        (each a NewNameSheet: one «Название», trimmed), cardRoute (whose card the route
-                        names), medicalPaths, medicalTypes, illnessRules (the pure rules),
-                        useMedicalCard(person), useMedicines(), DocumentsPage, DocumentPage,
-                        DocumentSheet, documentsApi, useDocuments(person), useDocumentFile
-    goals/              GoalsHubPage
-                        (`/goals`, or its offer to turn Goals on while the switch is off) with WheelSection, LifeAreasPage, MonthlyReviewPage, GoalPage,
-                        useGoalHome (a Goal list's back link, given to lists by app), goalsApi
-                        (the switch, REST), useGoalsSwitch(), useLifeAreas(), useAreaRatings(),
-                        reviewMonth (the months' pure rules), goalsPaths, HabitsPage
-                        (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
-                        useCheckIns(), habitRules (the Streak and the Check-in id, pure),
-                        habitTexts, useGoalCounts() (what each Goal's progress is counted from),
-                        useGoalsToday() (what Goals ask of the Member today, for Home «Сегодня»)
-    ideas/              NewIdeasSection (Settings «Уведомления»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
-                        (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), useAwaitingIdeasCount() (the
-                        «Идеи» tile's count), ideaTexts («Анна · вчера»), ideasPaths
+    auth/               session, guard, setup (bootstrap), login, logout, Invite acceptance, password
+                        reset, «Пол» (GrammaticalGender), the login on to an Assistant's authorization
+    assistants/         the consent screen, Settings «Ассистенты» and the log of their actions
+    home/               Home, its Modules and the screen «Разделы»
+    lists/              Lists, Items, Categories, Item history, Pins, Mutes, Goal lists
+    settings/           the table of contents, «Тема», and the pages made of other features' sections
+    members/            the Members: «Взрослые», Invites, the Member's own profile and password
+    children/           the Children: their cards on Home, the Child page, their settings
+    notifications/      Settings «Уведомления», this device's push, the Announcement list
+    child-fields/       the Child fields and a Child's values
+    medical/            Medical cards: Illnesses, Conditions, Medicines, Documents
+    goals/              Goals, Habits, Life areas, Monthly reviews, the Goals switch
+    ideas/              Ideas and their Discussion
   shared/
     api/                API client, error-code mapping, form error helpers
-    i18n/               i18next set-up, typed keys, locales/ru.json
-    load/               useLoad(): load / failed / retry for anything fetched once
-    browser/            leavePage(url), postPage(url, fields): whole-page loads out of the app;
-                        reloadPage() (all mocked in tests)
-    codes/              knownCode(codes, value): a stored or synced string narrowed to a known code
-    deviceStorage/      deviceValue(key): a value in this device's localStorage, blocked storage
-                        falling back to the caller's default (theme, «Списки» kind, pending logout);
-                        windowValue(key): the same in this window's sessionStorage
-    sync/               local store (Dexie), sync engine, useRows / useSyncedRows / upsertRow /
-                        deleteRow, useSaveRejection, startSync / stopSync / onSessionEnded
-    push/               this device and push: readPushState, subscribeThisDevice,
-                        resyncSubscription (launch), forgetSubscription (logout), pushApi
-    pwa/                startAppUpdates(): a new version without a force-close; takeUpdate(): at once, for
-                        a screen with nothing to lose (see PWA, Updates)
-    files/              opened Document files kept on the device (Cache Storage): cachedFile,
-                        keepFile, forgetFile, forgetFilesExcept, clearFileCache (logout)
-    palette/            Child color palette (childColors.json), Avatar set (childAvatars.json)
-    dates/              days written YYYY-MM-DD: dayParts(day), localDay(day) (also for tests),
-                        daysFromToday(day, now), shortDay(date, now) («15 нояб.»), longDay(date,
-                        year) («2 декабря 2026»), localMoment(day, time), dayOf(date), timeOf(date)
-    clock/              useNow(): now, a new value at midnight and on return to the foreground
-    ui/                 the only place that draws (U1; docs/design.md): theme.css (tokens),
-                        AppShell, Page (nav bar), TabBar, CenteredPage, StatusScreen, Button, Link, Icon
-                        (lucide), EmptyState, OfflineIndicator, Form, Sections, GroupedSection,
-                        InputRow, TextAreaRow (+ LinkedText, not exported), DateRow, FileRow,
-                        FileViewer,
-                        SegmentedControl, SwitchRow, SelectRow, ColorChoice, Swatch, ListRow, EditButton,
-                        LoadingRow, EditableRow, AddRow, SuggestionRows, SortableList (dnd-kit), SwipeToDelete,
-                        RowContextMenu, Initials, ChildAvatar, PictureChoice, ActionSheet, ConfirmRow, Sheet (Radix), Spinner, Toast,
-                        CardGrid + Card, NewYear, RadarWheel, GoalProgressBar, TitledSections,
-                        auto-save hooks (autoSave.ts), useFooterLines(), useCopy(), useEditableList()
-  serviceWorker/        the service worker, its own bundle (see PWA): sw.ts (entry), pushPayload
-                        (the payload types and guards), fixtures/ (the payload contract's examples,
-                        shared with the backend's tests), pushMessages (payload → text),
-                        notificationClick (tap → window and URL)
-  test/                 renderApp, MSW server, fake sync server, EventSource stub, fixtures, setup
+    i18n/               i18next set-up, typed keys, the texts
+    load/               anything fetched once: load / failed / retry
+    browser/            whole-page loads: leaving the app, reloading it (mocked in tests)
+    codes/              a stored or synced string narrowed to a known code
+    deviceStorage/      a value kept on this device or in this window, blocked storage falling back to
+                        the caller's default
+    sync/               local store (Dexie), sync engine, reading and writing synced rows
+    push/               this device and push: its permission and subscription
+    pwa/                taking a new version (see PWA, Updates)
+    files/              opened Document files kept on the device (Cache Storage)
+    palette/            Child color palette and Avatar set, read by the backend too
+    dates/              days written YYYY-MM-DD: parsing, comparing, showing them
+    clock/              now, a new value at midnight and on return to the foreground
+    ui/                 the only place that draws (U1; docs/design.md): tokens, the kit's components,
+                        auto-save hooks
+  serviceWorker/        the service worker, its own bundle (see PWA); fixtures/ is the push payload
+                        contract's examples, shared with the backend's tests
+  test/                 shared test helpers (see Testing)
 ```
+
+What a folder exports is in its `index.ts`.
 
 - Each feature's public surface is its `index.ts`. Other code imports a feature only as
   `@/features/<name>`, never `@/features/<name>/<file>`.
@@ -896,11 +825,14 @@ against the same file (see [`backend.md`](backend.md#stack)). Each code's Russia
 
 ## i18n
 
-- One resource file, `web/src/shared/i18n/locales/ru.json`; `lng` and `fallbackLng` are `ru`,
-  no language switcher, `<html lang="ru">`. Set-up in `shared/i18n/i18n.ts`, provider in
-  `app/AppProviders.tsx`.
+- The texts are in `web/src/shared/i18n/locales/ru.json`, except those of error codes (`errors.*`,
+  `sync.*`), in `ru.errors.json` next to it: the backend reads that file for the Assistants' tool
+  errors, so only a change of an error text runs the backend's checks. `i18n.ts` merges the two;
+  `scripts/check-error-codes.sh` fails on a mapped key with no text in `ru.errors.json`. `lng` and
+  `fallbackLng` are `ru`, no language switcher, `<html lang="ru">`. Set-up in `shared/i18n/i18n.ts`,
+  provider in `app/AppProviders.tsx`.
 - Keys are nested by feature or area (`login.title`, `children.age…`, `errors.field.required`,
-  `childColors.coral`). `i18next.d.ts` types `t()` against `ru.json`, so an unknown key is a type
+  `childColors.coral`). `i18next.d.ts` types `t()` against both files, so an unknown key is a type
   error.
 - `eslint-plugin-i18next` `no-literal-string` in `jsx-only` mode flags literal JSX text and the
   attributes `aria-label`, `aria-description`, `aria-placeholder`, `aria-roledescription`,
@@ -1926,6 +1858,7 @@ a Vite native-config-loader warning).
   the check included). Before reloading, unless for a pending reload, it
   keeps the address in `sessionStorage` (`family-app.reloaded-at`); the page that loads there with
   the address still unknown says `none` without another check, so it can't reload in a loop.
+  `scripts/update-flow-test.sh` checks this in a real browser ([Testing](#testing)).
   `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`,
   `index.html` and the manifest with `no-cache` and `/assets/**` as immutable.
 - Installability was checked with headless Chrome (`Page.getInstallabilityErrors`); Lighthouse no
@@ -1980,7 +1913,8 @@ helper a second test file needs moves here.
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
-| `updatingApp({ check, controlled, registered })` (`@/test/updatingApp`) | the app taking a new version: starts `startAppUpdates` on a fake service worker (jsdom has none), before `renderApp`; `newWorkerTakesOver()`, `touch()`, the recorded `reload` and `update`, `stop()` after the test |
+| `updatingApp({ check, controlled, registered, outdated })` (`@/test/updatingApp`) | the app taking a new version: starts `startAppUpdates` on a `fakePage`, before `renderApp`; `stop()` after the test |
+| `fakePage(…)`, the same options (`@/test/updatingApp`) | `startAppUpdates` alone: its `env` on a fake document and service worker (jsdom has none); `newWorkerTakesOver()`, `hide()`, `show()`, `touch()`, `type()`, `wait(ms)`, the recorded `reload` and `update` |
 | `readMultipart(request)` (`@/test/multipart`) | an MSW handler reading a `multipart/form-data` upload; `network.ts` encodes a `FormData` body as a browser does (jsdom's `FormData` is not Node's) |
 | `dayParts`, `localDay` (`@/shared/dates`, app code) | a `YYYY-MM-DD` day in a test or in code: lint rejects parsing one by hand elsewhere |
 
@@ -2056,6 +1990,12 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   laptop and in CI. `npm run test:next-year` (`TEST_YEARS_AHEAD=1`, `src/test/yearsAhead.ts`)
   runs the suite with the real clock a year ahead; CI runs it too, so a fixture that only works
   before some real date fails a year early. `src/test/clock.test.ts` checks both.
+- **The update flow in a real browser**: jsdom has no service worker, so
+  `scripts/update-flow-test.sh` builds an old and a new version of the app (the new one with one
+  more route), installs the old one in Google Chrome and opens addresses it doesn't know. Run it
+  after a change to `shared/pwa`, `serviceWorker/`, the `*` route or the PWA part of
+  `vite.config.ts`; CI job `update-flow` and `check.sh` do too. The scenarios are in
+  `scripts/update-flow/flow.mjs`.
 - Async Testing Library rules are lint errors in tests (`eslint-plugin-testing-library`: an
   un-awaited `waitFor` or `findBy`, `waitFor` around a `getBy` instead of `findBy`, side effects
   or several assertions inside `waitFor`): they make a test pass or fail by timing.

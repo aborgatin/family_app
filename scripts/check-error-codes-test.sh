@@ -12,10 +12,11 @@ failures=0
 
 # A tree whose server sends list.owner_only (built over two lines), auth.required, internal.error
 # (SERVER_ONLY) and the field code `required`; the client maps all but internal.error, plus
-# network.unavailable (CLIENT_ONLY).
+# network.unavailable (CLIENT_ONLY). The error texts file has a text for every key.
 new_tree() {
   local tree="$tmp/$1"
-  mkdir -p "$tree/backend/src/main/java/app" "$tree/web/src/shared/api" "$tree/web/src/shared/sync"
+  mkdir -p "$tree/backend/src/main/java/app" "$tree/web/src/shared/api" "$tree/web/src/shared/sync" \
+    "$tree/web/src/shared/i18n/locales"
   cat >"$tree/backend/src/main/java/app/ListService.java" <<'EOF'
 class ListService {
   ApiException ownerOnly() {
@@ -49,6 +50,12 @@ EOF
 const REJECTION_KEYS = {
   'list.owner_only': 'sync.rejected.listOwnerOnly',
 } as const;
+EOF
+  cat >"$tree/web/src/shared/i18n/locales/ru.errors.json" <<'EOF'
+{
+  "errors": { "networkUnavailable": "Нет связи", "authRequired": "Войдите", "field": { "required": "Нужно" } },
+  "sync": { "rejected": { "listOwnerOnly": "Только владелец" } }
+}
 EOF
   echo "$tree"
 }
@@ -157,6 +164,28 @@ const FIELD_ERROR_KEYS = {
 };
 EOF
 expect fail "a client code the server never sends" "$tree"
+
+tree="$(new_tree no-text)"
+cat >"$tree/web/src/shared/i18n/locales/ru.errors.json" <<'EOF'
+{ "errors": { "networkUnavailable": "Нет связи", "authRequired": "Войдите", "field": { "required": "Нужно" } } }
+EOF
+echo '{ "sync": { "rejected": { "listOwnerOnly": "Только владелец" } } }' \
+  >"$tree/web/src/shared/i18n/locales/ru.json"
+expect fail "a mapped key whose text is in ru.json, not in ru.errors.json" "$tree"
+
+tree="$(new_tree plural-text)"
+cat >"$tree/web/src/shared/i18n/locales/ru.errors.json" <<'EOF'
+{
+  "errors": {
+    "networkUnavailable": "Нет связи",
+    "authRequired_one": "Через {{count}} минуту",
+    "authRequired_other": "Через {{count}} минуты",
+    "field": { "required": "Нужно" }
+  },
+  "sync": { "rejected": { "listOwnerOnly": "Только владелец" } }
+}
+EOF
+expect pass "a mapped key with plural forms" "$tree"
 
 tree="$(new_tree mcp-registry)"
 mkdir -p "$tree/backend/src/main/java/app/mcp/server" "$tree/backend/src/main/java/app/mcp/oauth"

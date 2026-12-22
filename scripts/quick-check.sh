@@ -2,12 +2,14 @@
 # The fast checks, for between TDD cycles (about 20 s once Gradle's daemon is warm), from any
 # directory:
 #
-#   scripts/quick-check.sh        # format check, lint, typecheck, compile with Error Prone
+#   scripts/quick-check.sh        # guards, format check, lint, typecheck, compile with Error Prone
 #   scripts/quick-check.sh --fix  # formats first (Prettier, spotlessApply), then checks
 #
-# Runs web `format:check`, `lint`, `typecheck` and backend `spotlessCheck compileJava
-# compileTestJava` (Error Prone, -Werror), the backend in parallel with the web. No tests, no
-# guards, no Docker: scripts/check.sh runs everything before a push. Prints each failed part's
+# Runs the guards that take no time (doc width, doc index, error codes, CI filters, shell,
+# screenshots; under a second in all, without their self-tests), web `format:check`, `lint`,
+# `typecheck` and backend `spotlessCheck compileJava compileTestJava` (Error Prone, -Werror), the
+# backend in parallel with the web. No tests, no Docker: scripts/check.sh runs everything before a
+# push. Prints each failed part's
 # output and ends with a line per part.
 set -euo pipefail
 
@@ -44,6 +46,15 @@ if [[ ! -f "$root/web/node_modules/.package-lock.json" || "$root/web/package-loc
 fi
 results=()
 failed=false
+for guard in check-doc-width check-doc-index check-error-codes check-ci-filters check-shell check-screens; do
+  if "$root/scripts/$guard.sh" >"$out/$guard" 2>&1; then
+    results+=("passed  $guard.sh")
+  else
+    results+=("failed  $guard.sh")
+    echo "=== $guard.sh" && cat "$out/$guard"
+    failed=true
+  fi
+done
 web_part() { # web_part <npm script> [hint]
   if (cd "$root/web" && npm run --silent "$1") >"$out/$1" 2>&1; then
     results+=("passed  web: $1")

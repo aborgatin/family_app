@@ -4,7 +4,10 @@
 #   - a code in backend/src/main has no line in the client's maps: ERROR_KEYS / FIELD_ERROR_KEYS
 #     (web/src/shared/api/errorMessages.ts) or REJECTION_KEYS (web/src/shared/sync/saveRejection.ts),
 #     and isn't in SERVER_ONLY or MCP_NOT_CODES below, or
-#   - a client map has a code the server never sends and that isn't in CLIENT_ONLY below.
+#   - a client map has a code the server never sends and that isn't in CLIENT_ONLY below, or
+#   - a key the client's maps name has no text in web/src/shared/i18n/locales/ru.errors.json, the one
+#     text file the backend reads too (WebErrorMessages): in ru.json the web would show it, but an
+#     Assistant would get no message, or
 #   - a code in the mcp module (any folder named mcp under backend/src/main/java) is written as a bare
 #     string outside its one registry, ToolErrors.java, unless it is in MCP_NOT_CODES below.
 # Server codes are the dotted string literals in backend/src/main ("list.owner_only", wherever the
@@ -22,6 +25,7 @@ export LC_ALL=C # sort and comm agree on order on macOS and Linux
 root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 main="$root/backend/src/main"
 maps=("$root/web/src/shared/api/errorMessages.ts" "$root/web/src/shared/sync/saveRejection.ts")
+texts="$root/web/src/shared/i18n/locales/ru.errors.json"
 
 # Codes the server sends that rightly show the generic message: a client bug or a server fault the
 # Member can do nothing about. One per line: code, then the reason.
@@ -80,11 +84,22 @@ server_codes() {
   } | sort -u
 }
 
-client_codes() {
-  # Map entries `'list.owner_only': 'sync.rejected.listOwnerOnly',` or `required: 'errors.…',`, also
-  # when Prettier wraps the value onto the next line (\x27 is a single quote).
-  perl -0777 -ne 'print "$1\n" while /^[ \t]*\x27?([a-z][a-z0-9_.]*)\x27?:\s*\x27[A-Za-z0-9_.]+\x27,?[ \t]*$/mg' \
-    "${maps[@]}" | sort -u
+# Map entries `'list.owner_only': 'sync.rejected.listOwnerOnly',` or `required: 'errors.…',` as
+# `code<TAB>key`, also when Prettier wraps the value onto the next line (\x27 is a single quote).
+client_entries() {
+  perl -0777 -ne 'print "$1\t$2\n" while /^[ \t]*\x27?([a-z][a-z0-9_.]*)\x27?:\s*\x27([A-Za-z0-9_.]+)\x27,?[ \t]*$/mg' \
+    "${maps[@]}"
+}
+
+client_codes() { client_entries | cut -f1 | sort -u; }
+
+# The dotted key of every text in the error texts file; plural forms (`key_one`…) as `key`.
+text_keys() {
+  perl -MJSON::PP -0777 -ne '
+    sub walk { my ($at, $node) = @_;
+      if (ref $node) { walk($at eq "" ? $_ : "$at.$_", $node->{$_}) for keys %$node }
+      else { print $at =~ s/_(?:one|few|many|other)$//r, "\n" } }
+    walk("", decode_json($_))' "$texts" | sort -u
 }
 
 server="$(server_codes)"
@@ -108,6 +123,14 @@ if [[ -n "$stale" ]]; then
   echo "check-error-codes: the web client maps codes the server never sends:" >&2
   sed 's/^/  /' <<<"$stale" >&2
   echo "  Remove the line (and its i18n key), or add the code to CLIENT_ONLY in $0." >&2
+  failures=1
+fi
+
+untold="$(comm -23 <(client_entries | cut -f2 | sort -u) <(text_keys))"
+if [[ -n "$untold" ]]; then
+  echo "check-error-codes: the web client's maps name keys with no text in ${texts#"$root"/}:" >&2
+  sed 's/^/  /' <<<"$untold" >&2
+  echo "  Put the text there, not in ru.json: the backend reads it for the Assistants." >&2
   failures=1
 fi
 

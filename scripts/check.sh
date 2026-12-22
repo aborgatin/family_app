@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Runs every local check in one command, from any directory:
 #
-#   scripts/check.sh               # guards, web checks, backend build + tests, web tests + build
+#   scripts/check.sh               # guards, web checks, backend build + tests, web tests + build,
+#                                  # the update flow in a real browser
 #   scripts/check.sh --keep-going  # after a failed step, run the later ones anyway
-#   scripts/check.sh --changed     # skips the web or backend steps when CI would skip them, too
+#   scripts/check.sh --changed     # skips the web, backend or update-flow steps when CI would, too
 #   scripts/check.sh --image       # also builds the Docker image and runs scripts/image-smoke-test.sh
 #   scripts/check.sh --stack       # --image, then also the deploy stack and backup/restore tests
 #
@@ -17,7 +18,7 @@
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
 #      `format:check`, `lint`, `typecheck`;
 #   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
-#   4. web `test`, `build`;
+#   4. web `test`, `build`, then scripts/update-flow-test.sh (needs Google Chrome);
 #   5. with --image or --stack: `docker build`, the image smoke test; with --stack the deploy stack
 #      test (Compose + Caddy over HTTPS) and the backup/restore test, on an image tagged for this
 #      worktree.
@@ -27,7 +28,7 @@
 #
 # --changed compares the branch (uncommitted files too) with origin/main, using the path filters of
 # ci.yml (scripts/lib/changed-parts.sh): the guards always run, a part that is not needed shows as
-# n/a. A branch that needs neither part needs no Docker and doesn't queue.
+# n/a. A branch that needs no part needs no Docker and doesn't queue.
 #
 # One run per worktree: check.sh holds .check.lock at the repo root while it runs. A second check.sh
 # in the same worktree waits for it; a `gradlew test` there fails at once, naming it (the lock in
@@ -82,12 +83,14 @@ die() {
 # --- what to run ----------------------------------------------------------------------------------
 run_backend=true
 run_web=true
+run_update_flow=true
 if $changed; then
   source "$root/scripts/lib/changed-parts.sh"
   files="$(changed_files "$root")" || die "--changed: no merge base with origin/main (git fetch origin main)."
   ci="$root/.github/workflows/ci.yml"
   part_changed "$ci" backend "$files" || run_backend=false
   part_changed "$ci" web "$files" || run_web=false
+  part_changed "$ci" update_flow "$files" || run_update_flow=false
 fi
 
 # --- preconditions: fail before spending minutes on a build ---------------------------------------
@@ -246,7 +249,7 @@ step "toolchain wrapper self-test" "" self_test scripts/with-toolchain-test.sh
 step "lib-source.sh self-test" "" self_test scripts/lib-source-test.sh
 
 # The heavy steps start here. After a failed guard they are skipped, so there is nothing to wait for.
-if { $run_web || $run_backend || $image; } && { ! $failed || $keep_going; }; then
+if { $run_web || $run_backend || $run_update_flow || $image; } && { ! $failed || $keep_going; }; then
   enter_check_queue "$root"
   deadline=$(($(date +%s) + time_limit * 60)) # the limit counts from the turn, not the wait
 fi
@@ -277,6 +280,12 @@ fi
 if $run_web; then
   step "web: test" "" web npm run test
   step "web: build" "" web npm run build
+fi
+
+if $run_update_flow; then
+  step "update flow in a real browser" "" "$root/scripts/update-flow-test.sh"
+else
+  not_needed "update flow"
 fi
 
 if $image; then

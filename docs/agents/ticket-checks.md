@@ -24,13 +24,13 @@ How to run things, so the worktree guard lets every call through:
   runs ("waiting for its turn"): it isn't stuck. Past the tool's timeout the run goes on in the
   background and you are told when it ends: wait for that, never start a second one.
 - **Time limits.** Usual times, measured on this Mac: `scripts/quick-check.sh` 30 s,
-  `scripts/backup-restore-test.sh` 1.5 min, `scripts/check.sh --stack` (everything) about 10 min
-  after its turn, plus however long it waits in the queue (17.5 min in all with an 8-minute wait).
-  `check.sh` stops itself at `CHECK_TIME_LIMIT` (20 min from its turn). Run a test script by hand
-  through `scripts/with-time-limit.sh` with about three times its usual time
-  (`scripts/with-time-limit.sh 5m scripts/backup-restore-test.sh <tag>`): it stops the command and
-  all it started. A run stopped at its limit hangs or is short of memory: read what it printed last
-  before running it again.
+  `scripts/update-flow-test.sh` 30 s, `scripts/backup-restore-test.sh` 1.5 min, `scripts/check.sh
+  --stack` (everything) about 10 min after its turn, plus however long it waits in the queue (17.5
+  min in all with an 8-minute wait). `check.sh` stops itself at `CHECK_TIME_LIMIT` (20 min from its
+  turn). Run a test script by hand through `scripts/with-time-limit.sh` with about three times its
+  usual time (`scripts/with-time-limit.sh 5m scripts/backup-restore-test.sh <tag>`): it stops the
+  command and all it started. A run stopped at its limit hangs or is short of memory: read what it
+  printed last before running it again.
 - **Every new server error code has a client message** (I3; the guard in `check.sh` enforces it).
 - **Docs in the same PR**: the parts of `docs/architecture/*.md` and `docs/design.md` that
   describe what the ticket built.
