@@ -47,7 +47,7 @@ _Avoid_: Task, product, wish, entry, todo (as a noun for an item)
 
 **Description** — «Описание»:
 Optional plain text under an Item's name, of any length: details, links.
-_Avoid_: Note, comment, details (but an Idea's details are its own term, see Idea)
+_Avoid_: Note (but a Recipe's and a Link's note are their own terms, see Recipe and Link), comment, details (but an Idea's details are its own term, see Idea)
 
 **Done** — «Куплено» (shopping) / «Выполнено» (todo) / «Исполнено» (wish):
 The checked-off state of an Item, recorded together with who marked it done.
@@ -265,6 +265,52 @@ _Avoid_: Log, tick, completion, skip
 How many periods in a row, up to now, a Habit was done its N times. The current period does not break it until it is over; the first period that falls short ends it. A period the Habit was stopped on any day of counts neither way, and its first period (of its earliest Check-in or of its creation, whichever is earlier) counts only if it was done.
 _Avoid_: Chain, run, strength
 
+## Recipes
+
+Everything in this section belongs to the Family: both Members see, change and delete all of it.
+
+**Recipe** — «Рецепт»:
+A dish the Family saved, with everything but its name optional: a **cover** (its one photo), minutes, servings, Ingredients, steps, a source (a link, or text such as a book page), a **note** («Заметка»), the Make-ahead mark and estimates of kcal and protein per serving, always shown with ≈. For Recipes, note is the term, not an Item's Description.
+_Avoid_: Dish, meal, card
+
+**Ingredient** — «Ингредиент»:
+One thing a Recipe needs: a name as you would buy it («Лук»), and an optional amount, unit and remark («мелко нарезать»). Only the name ever reaches a Shopping list. Two names are the same when they differ only in case, ё/е or the spaces around them.
+_Avoid_: Product, component, item (an Item is what it becomes in a Shopping list)
+
+**Saved** — «Сохранённые»:
+Where every new Recipe lands and stays until a Member makes it a Favourite; the Family's backlog, not a promise to cook it. Those that are only a link are shown last, under «Не разобраны».
+_Avoid_: Backlog, inbox, to try, archive
+
+**Favourite** — «Избранные»:
+A Recipe a Member moved out of Saved because the Family likes it; the same for both Members, unlike a Pin. The same button moves it back to Saved.
+_Avoid_: Pin, star, rating, ours
+
+**Usually at home** — «Обычно есть дома»:
+The Ingredient names the Family seldom has to buy, left out when a Recipe goes to a Shopping list unless a Member ticks them. It starts with Defaults (salt, oil, common spices) and learns from both Members: unticking a name under «Купить» puts it here, ticking it here takes it out. It says nothing about what is at home now.
+_Avoid_: Pantry, stock, staples, inventory
+
+**Make-ahead** — «Заготовка»:
+A Member's mark on a Recipe that is worth cooking in advance and keeping for later; Recipes can be filtered by it.
+_Avoid_: Meal prep, freezer, batch cooking (a Batch is a Notification's)
+
+## Links
+
+**Link** — «Ссылка»:
+A web address a Member saved in a Folder, with a title and an optional **note** («Заметка») on why; the Member who saved it is its Creator. It has no "read" state. For Links, note is the term, not an Item's Description.
+_Avoid_: Bookmark, URL, post, Issue link (an Idea's), Invite
+
+**Folder** — «Папка»:
+A named collection of Links, never of Items. As a List does, it has an Owner, a Visibility, an icon with a colour, and each Member's own Pin and Mute; its Pin shows it first in «Ссылки», not on Home. Every Member starts with a Private one, «Моё», which they may delete.
+_Avoid_: List, collection, category, album, tag
+
+**Kept video** — —:
+The file of a Link's video held by the app itself, downloaded from the source or uploaded from a phone, so it plays without the source's app. It stays until a Member deletes it («Удалить видео») or its Link; a Link whose video couldn't be got is still a Link.
+_Avoid_: Archive, download, media, cached video, Document
+
+**Shortcut key** — —:
+The key with which the iOS Shortcut «В Семью» on one device saves Links as its Member. It can only name that Member's Folders, add a Link and upload a video; the Member creates and revokes it in Settings.
+_Avoid_: Token, API key, password, Assistant connection
+
 ## Assistants
 
 **Assistant** — «Ассистент»; shown by its own name («Claude», «ChatGPT»):
@@ -280,7 +326,7 @@ One change an Assistant made as a Member, recorded with which Assistant made it,
 _Avoid_: Log entry, audit record, activity
 
 **Assistant import** — «Импорт»:
-The Medical records an Assistant added to Medical cards in one go for a Member (an Illness's history, a folder of Documents). Only that Assistant can undo it, whole, within 7 days; Medical records changed since stay. It sends no Notifications.
+The Medical records or Recipes an Assistant added in one go for a Member (an Illness's history, a folder of Documents, a chat full of recipes). Only that Assistant can undo it, whole, within 7 days; what was changed since stays. It sends no Notifications.
 _Avoid_: Batch (that is a Notification's), bulk upload, migration
 
 ## Ideas
@@ -326,7 +372,7 @@ The screen, available to every Member, where a Member sets up their own profile,
 _Avoid_: Admin, admin panel, configuration
 
 **Defaults** — —:
-The Russian starter set (Shopping lists with Categories, Child fields) a fresh installation is seeded with.
+The Russian starter set (Shopping lists with Categories, Child fields, the names Usually at home) a fresh installation is seeded with.
 _Avoid_: Seed, fixtures, presets
 
 ## Notifications
@@ -383,4 +429,4 @@ _Avoid_: Merge, conflict resolution
 
 ## Future
 
-Links (R2), recipes (R3) and trips (R4) will add their own terms when designed; a trip's packing list reuses List and Item.
+Trips (R4) will add their own terms when designed; a trip's packing list reuses List and Item.

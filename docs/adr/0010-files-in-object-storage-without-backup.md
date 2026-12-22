@@ -1,7 +1,8 @@
 # 0010 — Files in object storage, encrypted by the server, not backed up
 
 - **Status:** Accepted; amended by [ADR-0014](0014-document-files-mirrored-to-b2.md) (the files
-  are now mirrored nightly to B2)
+  are now mirrored nightly to B2) and [ADR-0015](0015-videos-encrypted-in-chunks.md) (videos are
+  encrypted in chunks, in a bucket of their own)
 - **Date:** 2026-11-16
 
 ## Context
