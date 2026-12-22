@@ -394,7 +394,8 @@ besides right-click, and with the keyboard the only way. An untitled group can b
 list too: «Изменить» then sits alone at the right, where the header would be, and the `list` is
 named by `label` (the Unnamed category's Items). With `edit.inNavBar` the header has no button:
 the screen is that one list and its nav bar has the `EditButton` (`Page` `actions`), as Settings
-«Лекарства» (#223) and «Поля профиля» (#227).
+«Лекарства» (#223) and «Поля профиля» (#227). `edit="always"` keeps edit mode on with no button
+anywhere, for a list that is only there to be edited: the screen «Разделы» (#234).
 `action` (`{label, onClick}`) puts one more small text `Button` at the right of the header,
 before «Изменить»: «Очистить» on a Shopping list's «Куплено», which asks with an `ActionSheet`
 first, and «Скрыть» on a Todo list's «Выполнено» while it has Items, which acts at once (it
@@ -544,7 +545,11 @@ Auto-saved with `useAutoSaveChoice()` (spread `control`): a flip saves at once, 
 `Spinner` before the switch, and a failed save flips it back. Settings «Уведомления» is the first; a
 Shopping list's «Переносить купленное вниз» (#147) is another. `disabled` (#179) is a switch that
 depends on another one: the row is dimmed (40% opacity), the checkbox disabled (Tab skips it, a tap
-does nothing); the consent screen's «Запись» while «Чтение» is off.
+does nothing); the consent screen's «Запись» while «Чтение» is off. `leading` puts an `IconSquare`
+before the label, in a `ListRow`'s slot; `badge` a neutral `Badge` after it, which describes the
+switch («Скоро», «Пробуем»). With `sortable` (from a `SortableList`) the row is an item of an
+edit-mode list, its drag handle after the switch: a tap on the handle flips nothing. The screen
+«Разделы» (#234) has all three.
 
 ### SelectRow
 
@@ -751,16 +756,16 @@ pointer: 28×28 around 20px. Same on narrow and wide windows. Used by the List s
 
 ### SortableList
 
-The rows of an edit-mode list that can be reordered (Child fields, Categories, Life areas, a
-Medical card's Conditions, which can't be deleted there: no ⊖), on dnd-kit (used nowhere else):
-`items` in order, `itemId`, `itemTitle` (names the handle «Переместить «<title>»» and the
-announcements), `onMove(item, to)` with the index after the move, and a render function that gets
-each item and its `sortable` for an `EditableRow`. Goes inside a `GroupedSection` with `edit`,
-adding no element of its own. In edit mode each row has a grey ≡ drag handle at the right; out of
-edit mode nothing moves. The dragged row lifts (shadow) and stays inside the list; the others
-make room. After a drop the list shows the new order until the promise `onMove` returns settles;
-if `items` didn't change by then (the save failed), the rows go back and the screen shows the
-error in the footer.
+The rows of an edit-mode list that can be reordered (Child fields, Categories, Life areas, a Medical
+card's Conditions, which can't be deleted there: no ⊖; the Modules, `SwitchRow`s), on dnd-kit (used
+nowhere else): `items` in order, `itemId`, `itemTitle` (names the handle «Переместить «<title>»» and
+the announcements), `onMove(item, to)` with the index after the move, and a render function that
+gets each item and its `sortable` for an `EditableRow` or a `SwitchRow`. Goes inside a
+`GroupedSection` with `edit`, adding no element of its own. In edit mode each row has a grey ≡ drag
+handle at the right; out of edit mode nothing moves. The dragged row lifts (shadow) and stays inside
+the list; the others make room. After a drop the list shows the new order until the promise `onMove`
+returns settles; if `items` didn't change by then (the save failed), the rows go back and the screen
+shows the error in the footer.
 
 - Touch: drag the handle (44px target); the rest of the row still swipes and scrolls.
 - Fine pointer: drag the handle (28px wide) with the mouse.
@@ -953,14 +958,15 @@ cards sit on the page `background`.
 
 ### TileGrid and Tile
 
-A grouped cell of tiles, iOS home-screen style: one per module in «Разделы» on Home (ticket #215).
-`TileGrid` takes a `header` (as a `GroupedSection`'s; it names the section, a region, and its
-`list`) and `Tile`s as children, on one `cell` with rounded corners. **Each tile is a fixed 76px
-column** (the 52px square, and «Медкарта», the longest label, in one line under it), and as many go
-in a row as fit, from the left (an auto-fill grid of fixed columns), **12px apart on a row and 12px
-between rows** (from one row's labels to the next row's squares); the list's 8px padding all round.
-Four to a row at a 390px phone, all six in one row on a desktop. A tile is only its square and its
-label: no caption line under it, live or upcoming.
+A grouped cell of tiles, iOS home-screen style: one per Module the Member shows in «Разделы» on Home
+(tickets #215, #234). `TileGrid` takes a `header` (as a `GroupedSection`'s; it names the section, a
+region, and its `list`), an optional `action` (`{label, to, state}`: a small `Link` at the right of
+the header, where a `GroupedSection` has «Изменить») and `Tile`s as children, on one `cell` with
+rounded corners. **Each tile is a fixed 76px column** (the 52px square, and «Медкарта», the longest
+label, in one line under it), and as many go in a row as fit, from the left (an auto-fill grid of
+fixed columns), **12px apart on a row and 12px between rows** (from one row's labels to the next
+row's squares); the list's 8px padding all round. Four to a row at a 390px phone, all six in one row
+on a desktop. A tile is only its square and its label: no caption line under it, live or upcoming.
 
 A `Tile` is a `large` `IconSquare` (`icon`, `color`) with its `label` under it (`caption`, one
 line, cut with an ellipsis), centred in its column:

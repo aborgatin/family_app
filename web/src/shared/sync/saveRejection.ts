@@ -65,6 +65,8 @@ const REJECTION_KEYS = {
   'mute.not_found': 'sync.saveRejected',
   // Another Member's Pin: the pull never brings one, so the app never sends it.
   'pin.not_found': 'sync.saveRejected',
+  // Another Member's Module choice: the pull never brings one, so the app never sends it.
+  'module_choice.not_found': 'sync.saveRejected',
   // A row on another Member's Medical card: the pull never brings one, so the app sends none.
   'medical.not_found': 'sync.rejected.medicalNotFound',
   // A row of another Member's «Цели и сферы»: the pull never brings one, so the app sends none.

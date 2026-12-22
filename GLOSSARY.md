@@ -358,8 +358,16 @@ _Avoid_: Developer switch, developer role, admin, maintainer
 ## Home
 
 **Module** — «Раздел» (Home's tiles: «Разделы»):
-A part of the app with its own screens, reached from a tile on Home: Medical cards, Goals and Ideas today; Links, recipes and trips shown greyed (named «скоро» for screen readers) until they ship.
+A part of the app with its own screens, reached from a tile on Home: Medical cards, Goals and Ideas today; Links, recipes and trips shown greyed (named «скоро» for screen readers) until they ship. A Module is upcoming, a Trial Module or live. Each Member picks the tiles on their own Home by their Module choices.
 _Avoid_: Feature, section (in code), app
+
+**Trial Module** — «Пробуем»:
+A shipped Module still being tried out: every Member may turn it on, but it is off, with no tile at all, until they do. Once it is good it becomes live, and shows for everyone who never chose.
+_Avoid_: Beta, experiment, feature flag, hidden module
+
+**Module choice** — «Разделы» (the screen):
+A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay. Only the Member's own app changes it, never an Assistant.
+_Avoid_: Module setting, layout, home configuration
 
 ## Settings
 

@@ -37,6 +37,7 @@ export const SYNCED_TABLES = [
   'idea',
   'idea_comment',
   'pin',
+  'module_choice',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -162,6 +163,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   // a List the other Member makes Private leaves as a tombstone while its Pin stays, to show again
   // once it is Shared again (the server deletes the Pins of a deleted List itself).
   { pin: 'id, listId' },
+  // The Member's own Module choices (#234), one per Module, its id from the Member and the Module.
+  { module_choice: 'id' },
 ];
 
 interface Meta {
@@ -216,9 +219,19 @@ const TABLES_KEY = 'tables';
  * the rows the older app skipped.
  */
 export async function storedVersionCoversEveryTable(): Promise<boolean> {
-  const meta = await localStore.meta.get(TABLES_KEY);
-  const covered = Array.isArray(meta?.value) ? (meta.value as unknown[]) : [];
+  const covered = await coveredTables();
   return SYNCED_TABLES.every((table) => covered.includes(table));
+}
+
+/** Whether a pull has brought `table`'s rows: not on a new device, nor just after an update adds it. */
+export async function storedVersionCovers(table: SyncedTable): Promise<boolean> {
+  return (await coveredTables()).includes(table);
+}
+
+/** The tables the stored Version covers (`storeVersion`). */
+async function coveredTables(): Promise<unknown[]> {
+  const meta = await localStore.meta.get(TABLES_KEY);
+  return Array.isArray(meta?.value) ? (meta.value as unknown[]) : [];
 }
 
 /** The Member whose data the store holds (set when they log in on this device). */

@@ -1,4 +1,3 @@
 export { HomePage } from './HomePage';
-
-/** Path of Home («Семья»), the first screen. */
-export const HOME_PATH = '/';
+export { ModulesPage } from './ModulesPage';
+export { HOME_PATH, MODULES_PATH } from './homePaths';

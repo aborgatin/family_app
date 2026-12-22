@@ -6,6 +6,7 @@ import {
   applyLocally,
   localStore,
   storedVersion,
+  storedVersionCovers,
   type Operation,
   type Row,
   type SyncedTable,
@@ -53,6 +54,24 @@ export function usePulled(): boolean | undefined {
       subscription.unsubscribe();
     };
   }, []);
+  return pulled;
+}
+
+/**
+ * Whether a pull has brought `table`'s rows, kept up to date; `undefined` until the first read.
+ * Unlike `usePulled`, also `false` just after an update of the app adds the table, until the full
+ * pull that follows: for a screen whose writes depend on every row (an order).
+ */
+export function useTablePulled(table: SyncedTable): boolean | undefined {
+  const [pulled, setPulled] = useState<boolean>();
+  useEffect(() => {
+    const subscription = liveQuery(() => storedVersionCovers(table)).subscribe({
+      next: setPulled,
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [table]);
   return pulled;
 }
 

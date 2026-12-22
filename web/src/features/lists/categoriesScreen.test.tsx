@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, boris, categoryRow, itemRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { layOutRows } from '@/test/sortable';
 import { syncServer } from '@/test/syncServer';
 
 // The «Категории» screen of a Shopping list (spec #4, ticket #72): add, rename, reorder and delete
@@ -144,21 +145,7 @@ describe('The «Категории» screen', () => {
 });
 
 describe('Reordering on the «Категории» screen', () => {
-  // jsdom has no layout: lay the list out as a column of 44px rows, so dnd-kit can tell which
-  // row the dragged one is over and keep it inside the list.
-  beforeEach(() => {
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: Element,
-    ) {
-      const role = this.getAttribute('role');
-      if (role === 'list') {
-        return DOMRect.fromRect({ x: 0, y: 0, width: 390, height: this.children.length * 44 });
-      }
-      if (role !== 'listitem') return new DOMRect(); // jsdom's own answer
-      const top = [...(this.parentElement?.children ?? [])].indexOf(this) * 44;
-      return DOMRect.fromRect({ x: 0, y: top, width: 390, height: 44 });
-    });
-  });
+  beforeEach(layOutRows);
   afterEach(() => {
     vi.restoreAllMocks();
   });

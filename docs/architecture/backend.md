@@ -16,7 +16,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `mcp`, `command`, `webapp`), where their public API is listed, their internals
+  `goals`, `ideas`, `home`, `mcp`, `command`, `webapp`), where their public API is listed, their
+  internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -123,7 +124,7 @@ Each top-level sub-package is a Spring Modulith module; its root package is its 
 sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify()`. A module's
 public API is listed in its `package-info.java`: the Javadoc names every public top-level type of
 the root package, as `{@link X}` or `{@code X}`, or `ModulePublicApiTest` (ArchUnit) fails with the
-module and the type. `mcp` and `webapp` have none. The table lists what is internal.
+module and the type. `home`, `mcp` and `webapp` have none. The table lists what is internal.
 
 | Module          | Internal |
 | --------------- | -------- |
@@ -134,6 +135,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
+| `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
 | `command`       | `PasswordResetCommand` (package-private) |
@@ -145,18 +147,18 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
 `notifications → ideas` (its three events, `TextLimit`), `notifications → error`, `medical → sync`,
 `medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas
-→ sync`, `ideas → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals →
-error`, `goals → lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by
-`lists`, #158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`,
-for the month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest`
-checks both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp →
-lists` (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`,
-`IdeaStatus`, #197), `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members
-through `Operation.memberId()`, and `family` for the `FirstMemberRegistered`, `MemberJoined` and
-`ChildDeleted` events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee
-must be a Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version
-sequence and trigger are database objects from `V1`; `sync` only reads `version_seq` for the push
-answer (see [`sync.md`](sync.md)).
+→ sync`, `ideas → error`, `home → sync`, `home → error`, `goals → sync`, `goals → family`
+(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
+publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
+`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
+`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
+`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals` (`GoalsSwitch`,
+`GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and nothing → `mcp`
+(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
+`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
+and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
+when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
+only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
 on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
@@ -1139,6 +1141,15 @@ read only by the pull, no REST endpoints.
   (`IdeaCommentService`, a new comment, with the Discussion's participants), published inside the
   push operation after the write; `notifications.idea` sends the pushes (see `notifications`).
 
+### `home`
+
+What each Member's Home shows (#234). One syncable table, `module_choice` (`V44`): per Member and
+Module, `shown` and `position`, each `null` until the Member sets it (rules: sync.md "Module
+choices"). The Modules themselves, and whether one is upcoming, trial or live, are the web app's
+(`features/home/modules.ts`), so the server stores any code and gives `null` no meaning. Nothing
+else reads a choice: hiding a Module changes no Notification, Reminder or link. No Assistant tool
+reads or writes them. Tested by `home.ModuleChoicesSyncTest`.
+
 ### `mcp`
 
 The OAuth server for Assistants, the MCP server on `/mcp` and the Assistant actions log:
@@ -1287,26 +1298,28 @@ names no field), `item.due_time_without_due_date` (a time of day without a Due d
 (`params.assigneeId`: an Assignee who is no Member), `goal_list.repeat_not_allowed` (409,
 `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list`
 (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's
-Mute), for Pins `pin.not_found` (404, `params.pinId`: another Member's Pin, #214), and for Medical
-cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on another
-Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine that
-never existed; `params.documentId`: another Member's Document, or an upsert of a Document no upload
-created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has, ignoring
-case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or
-moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`,
-`params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId`, `params.checkInId` or
-`params.monthlyReviewId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a
-whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than
-the current or the previous one, ±1 day, in the installation's time zone; Monthly reviews use the
-same code for their month, as named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's
-target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than
-this, or next from 1 November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with
-another `progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a
-deleted one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone)
-being `value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period
-other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of
-a day after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author`
-(403: an Idea created for another Member, or changed or deleted by someone other than its author),
+Mute), for Pins `pin.not_found` (404, `params.pinId`: another Member's Pin, #214), for Module
+choices `module_choice.not_found` (404, `params.moduleChoiceId`: another Member's, #234), and for
+Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on
+another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine
+that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no
+upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has,
+ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added
+to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404,
+`params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`, `params.goalId`,
+`params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another Member's),
+`area_rating.value_out_of_range` (400: not a whole number from 1 to 10),
+`area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous
+one, ±1 day, in the installation's time zone; Monthly reviews use the same code for their month, as
+named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start),
+`goal.year_out_of_range` (400: a new or moved Goal for a year other than this, or next from 1
+November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another
+`progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a deleted
+one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone) being
+`value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period other
+than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day
+after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author` (403:
+an Idea created for another Member, or changed or deleted by someone other than its author),
 `idea.not_new` (409: an Idea created in another status, or changed or deleted once it is no longer
 `new`), `idea.title_blank` (400), `idea.too_long` (400: a title over 120 or details over 4000
 characters) and `idea.decline_needs_reason` (400: `declined` pushed as a status, #194). An operation
@@ -1476,6 +1489,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V41__idea_via_issue_url.sql`   | `idea.via`, `idea.issue_url`, `idea_comment.via` (nullable text): Ideas through an Assistant (#197) |
 | `V42__list_icon.sql`            | `list.icon`, `list.icon_color` (nullable codes of the List icon sets, checked in Java; `NULL`: the List kind's icon): List icons (#212) |
 | `V43__pin.sql`                  | `pin` (syncable; → `list`, Member → `member`; indexed by List): a Member's Pin of a List to Home; pins every Shared, non-deleted shopping list with no Child for every Member (#214) |
+| `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1526,7 +1540,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
    - `apply(operation)`: `return Outcome.deleteWins(operation, repository.findById(id),
      this::upsert, this::delete)` (the entity implements `sync.SyncedRecord`). It answers `IGNORED`
      for a deleted row and for deleting an unknown one (delete wins). A table with name-based ids
-     uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews).
+     uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews), unless its
+     rows are never deleted (Module choices).
      `delete(entity)`: `markDeleted()`, `saveAndFlush` → `APPLIED`. `upsert(operation, existing)`:
      merge the carried fields (`operation.has/text`) over the stored ones, validate everything
      (unknown id: every required field must be there), throw `FieldErrors`/`ApiException` to reject,
@@ -1550,8 +1565,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
    `ChildrenSyncTest`, `ChildFieldValuesSyncTest`, `lists.ListsSyncTest`,
    `lists.ChildListsSyncTest`, `lists.ItemsSyncTest`, `lists.CategoriesSyncTest`,
    `lists.ItemHistorySyncTest`, `lists.ItemDueDateSyncTest`, `lists.ItemRepeatSyncTest`,
-   `lists.ItemRepeatCopySyncTest`, `lists.ItemAssigneeSyncTest`, `lists.PinSyncTest` and
-   `notifications.MuteSyncTest` (a per-Member table) do.
+   `lists.ItemRepeatCopySyncTest`, `lists.ItemAssigneeSyncTest`, `lists.PinSyncTest`,
+   `notifications.MuteSyncTest` and `home.ModuleChoicesSyncTest` (per-Member tables) do.
 
 ## Testing
 

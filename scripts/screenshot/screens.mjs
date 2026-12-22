@@ -108,6 +108,28 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
+/** The Modules on the screen «Разделы» (#234). */
+const MODULES = ["Медкарта", "Цели", "Идеи", "Ссылки", "Рецепты", "Поездки"];
+/** A step on the screen «Разделы» that turns this Module's switch off. */
+const hideModule = (name) => async (page) => {
+  await page.getByRole("list", { name: "Разделы" }).getByText(name, { exact: true }).click();
+  await page.getByRole("switch", { name, checked: false }).waitFor();
+};
+/** A step on the screen «Разделы» that moves «Идеи» to the top with the keyboard. */
+const moveIdeasFirst = async (page) => {
+  await page.getByRole("button", { name: "Переместить «Идеи»" }).focus();
+  for (const key of ["Space", "ArrowUp", "ArrowUp", "Space"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+  }
+  await page.getByRole("listitem").first().getByRole("switch", { name: "Идеи" }).waitFor();
+};
+/** Steps from the screen «Разделы», opened by its address, back through Settings to Home. */
+const backToHome = [
+  { click: 'role=banner >> role=link[name="Настройки"]' },
+  { click: 'role=banner >> role=link[name="Семья"]' },
+  { waitFor: childCard("Соня") },
+];
 /** Home's tile «Цели» in «Разделы» (#215). */
 const GOALS_TILE = 'role=region[name="Разделы"] >> role=link[name="Цели"]';
 /**
@@ -581,6 +603,24 @@ export default {
       name: "home",
       path: "/",
       steps: [{ waitFor: "text=Дела по дому" }, { waitFor: childCard("Соня") }],
+    },
+    // Three Modules hidden and «Идеи» moved to the front (#234), then every one hidden: no «Разделы».
+    {
+      name: "home-modules-chosen",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [
+        ...["Ссылки", "Рецепты", "Поездки"].map(hideModule),
+        moveIdeasFirst,
+        ...backToHome,
+        { waitFor: 'role=region[name="Разделы"] >> role=link[name="Идеи"]' },
+      ],
+    },
+    {
+      name: "home-modules-hidden",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [...MODULES.map(hideModule), ...backToHome],
     },
     // «Идеи» counts Анна's Ideas awaiting her answer: two of Борис's questions (#215).
     {
@@ -2371,6 +2411,18 @@ export default {
       path: "/settings",
       steps: [{ waitFor: 'role=link[name=/^Уведомления/]' }, { waitFor: 'role=combobox[name="Тема"]' }],
     },
+    // «Разделы» (#234): a switch and a drag handle per Module; then two off and «Идеи» first.
+    {
+      name: "settings-modules",
+      path: "/settings/modules",
+      steps: [{ waitFor: 'role=switch[name="Поездки"]' }],
+    },
+    {
+      name: "settings-modules-chosen",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [...["Ссылки", "Поездки"].map(hideModule), moveIdeasFirst],
+    },
     // «Ассистенты» with Claude connected: its name as the row's value.
     {
       name: "settings-assistants-value",
@@ -2403,6 +2455,7 @@ export default {
           { id: "assistants", daysAgo: 12 },
           { id: "ideas", daysAgo: 0 },
           { id: "home-tabs-list-icons", daysAgo: 0 },
+          { id: "choose-modules", daysAgo: 0 },
         ),
         { waitFor: 'role=link[name=/Медкарта/]' },
       ],
