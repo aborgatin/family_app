@@ -148,13 +148,14 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
   and a short Russian `message` for the Member. `ToolErrors` declares every code the MCP server
   answers itself. The message is the tool's own (`ToolErrors.MESSAGES`) where the Assistant needs
   more than the app says (which tool gives the right id, what to ask the Member) or for the MCP
-  server's own codes; else the web app's (`WebErrorMessages`: the build copies `ru.json` and the
-  code → i18n key maps `errorMessages.ts` and `saveRejection.ts` from `web/` to `web-errors/`, as it
-  copies the Child color palette; `{{name}}` filled from the params); else, for a code the web shows
-  only generically or not at all, a general «Не получилось…». `whoami` (`Whoami`): the Member's
-  name, `today` (the installation's day, `TZ`), the family's Members and Children by name
-  (`family.members`, `family.children`), `goalsEnabled` and `medicalPermissions` (`["read"]` with
-  the token's `medical` scope, `["read", "write"]` with `medical_write` too, else `[]`).
+  server's own codes; else the web app's (`WebErrorMessages`: the build copies `ru.errors.json`
+  and the code → i18n key maps `errorMessages.ts` and `saveRejection.ts` from `web/` to
+  `web-errors/`, as it copies the Child color palette; `{{name}}` filled from the params); else, for
+  a code the web shows only generically or not at all, a general «Не получилось…». `whoami`
+  (`Whoami`): the Member's name, `today` (the installation's day, `TZ`), the family's Members and
+  Children by name (`family.members`, `family.children`), `goalsEnabled` and `medicalPermissions`
+  (`["read"]` with the token's `medical` scope, `["read", "write"]` with `medical_write` too, else
+  `[]`).
 - The read tools (#173), all `family` scope, read-only, each reading its Member with
   `Members.current()` and seeing what they see: `get_family` (`FamilyRead`: `adults` from
   `Members.all`, `children` from `Children.overview` with `fields [{id, name, value}]` and `url`;

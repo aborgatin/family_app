@@ -170,7 +170,7 @@ mkdir -p "$logs"
 backend_log="$logs/backend.log"
 web_log="$logs/web.log"
 
-if [[ ! -f "$root/web/node_modules/.package-lock.json" || "$root/web/package-lock.json" -nt "$root/web/node_modules/.package-lock.json" ]]; then
+if modules_stale "$root/web"; then
   echo "dev.sh: npm ci in web/"
   (cd "$root/web" && npm ci --silent)
 fi

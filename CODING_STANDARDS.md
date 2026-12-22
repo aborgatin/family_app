@@ -41,7 +41,7 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 | ESLint `no-restricted-syntax` (`design/colour-tokens-only`) | `/web/src` | colours written into code (hex, `rgb(…)`, `color-mix(…)`…) instead of a `theme.css` token (docs/design.md) |
 | Vitest `shared/ui/theme.test.ts` | `/web` | WCAG AA (4.5:1) for every text/background token pair, light and dark |
 | `scripts/check-migrations.sh` | Flyway migrations | changed/deleted migrations merged to `main`, new versions not above `main`'s highest (S5) |
-| `scripts/check-error-codes.sh` | `/backend` + `/web` | a server error code with no client message, a client message for a code the server no longer sends (I3) |
+| `scripts/check-error-codes.sh` | `/backend` + `/web` | a server error code with no client message, a client message for a code the server no longer sends, a mapped key with no text in `ru.errors.json` (I3) |
 | `scripts/check-shell.sh` | tracked `*.sh` | a pipe into `grep -q` or `head` in a script with `set -o pipefail` (fails at random when the reader exits early) |
 | ArchUnit `ClockTest` | `/backend` | a bare `Instant.now()`, `LocalDate.now()`… instead of the injected `Clock`; `Clock.system…()` outside the one `Clock` bean (`TimeConfig`); `ZoneId.systemDefault()` outside `InstallationTime` |
 | ArchUnit `ObjectMapperTest` | `/backend` | a `new ObjectMapper()` or `JsonMapper.builder()` outside a `@Configuration` class (take Boot's bean) |
@@ -109,7 +109,9 @@ concatenation.
 **I3 — Error codes are mapped, not echoed.** The client maps each API error code to an i18n key; an
 unknown code falls back to a generic message key. Displaying `error.code` or a server message raw is a
 finding. `scripts/check-error-codes.sh` (CI and `scripts/check.sh`) fails when a server code has no
-client mapping or the client maps a code the server no longer sends.
+client mapping, the client maps a code the server no longer sends, or a mapped key has no text in
+`ru.errors.json`, which the backend reads too (a text only the web can show, one with plural forms:
+`WEB_ONLY_KEYS` there).
 
 ## UI (ADR-0008)
 

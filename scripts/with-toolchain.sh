@@ -37,7 +37,7 @@ use_jdk21 || {
 
 web="$(cd "$scripts/../web" 2>/dev/null && pwd -P || true)"
 if [[ -n "$web" && "$(pwd -P)/" == "$web/"* ]] &&
-  [[ ! -f "$web/node_modules/.package-lock.json" || "$web/package-lock.json" -nt "$web/node_modules/.package-lock.json" ]]; then
+  modules_stale "$web"; then
   echo "with-toolchain.sh: web/node_modules missing or older than package-lock.json: npm ci" >&2
   (cd "$web" && npm ci >&2)
 fi

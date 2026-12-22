@@ -21,9 +21,9 @@ expect() { # expect <name> <want> <got>
   fi
 }
 
-parts() { # parts <ci.yml> <files, one per line>: the parts that run, as "backend web"
+parts() { # parts <ci.yml> <files, one per line>: the parts that run, as "backend web update_flow"
   local part out=""
-  for part in backend web; do
+  for part in backend web update_flow; do
     if part_changed "$1" "$part" "$2"; then out+="${out:+ }$part"; fi
   done
   echo "$out"
@@ -31,16 +31,21 @@ parts() { # parts <ci.yml> <files, one per line>: the parts that run, as "backen
 
 expect "a guard script needs neither" "" "$(parts "$ci" $'scripts/check-error-codes.sh\ndocs/design.md')"
 expect "a backend file" "backend" "$(parts "$ci" backend/src/main/java/app/A.java)"
-expect "a web file" "web" "$(parts "$ci" web/src/main.tsx)"
+expect "a web file" "web" "$(parts "$ci" web/src/features/lists/ListPage.tsx)"
+expect "a file of the update flow" "web update_flow" "$(parts "$ci" web/src/shared/pwa/appUpdates.ts)"
+expect "the update flow's own script" "update_flow" "$(parts "$ci" scripts/update-flow/flow.mjs)"
 expect "a web file the backend build reads" "backend web" "$(parts "$ci" web/src/shared/api/errorMessages.ts)"
+expect "the error texts, which the backend build reads" "backend web" \
+  "$(parts "$ci" web/src/shared/i18n/locales/ru.errors.json)"
+expect "the screens' texts" "web" "$(parts "$ci" web/src/shared/i18n/locales/ru.json)"
 expect "a backend file the web tests read" "backend web" "$(parts "$ci" backend/src/main/resources/announcements.json)"
-expect "one relevant file among others" "web" "$(parts "$ci" $'docs/design.md\nweb/index.html\nCLAUDE.md')"
-expect "ci.yml itself (the *workflow alias)" "backend web" "$(parts "$ci" .github/workflows/ci.yml)"
+expect "one relevant file among others" "web" "$(parts "$ci" $'docs/design.md\nweb/package.json\nCLAUDE.md')"
+expect "ci.yml itself (the *workflow alias)" "backend web update_flow" "$(parts "$ci" .github/workflows/ci.yml)"
 expect "a folder that only starts alike" "" "$(parts "$ci" website/index.html)"
 expect "nothing changed" "" "$(parts "$ci" "")"
 
 echo "jobs: {}" >"$tmp/no-filters.yml"
-expect "no filters found: everything runs" "backend web" "$(parts "$tmp/no-filters.yml" docs/design.md)"
+expect "no filters found: everything runs" "backend web update_flow" "$(parts "$tmp/no-filters.yml" docs/design.md)"
 
 repo="$tmp/repo"
 git init -q -b main "$repo"

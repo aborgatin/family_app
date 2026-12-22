@@ -1715,12 +1715,12 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `scripts/repeat-test.sh <path to the test class .java> [n]` red (some runs fail), fix, then n/n.
 - `scripts/check.sh` runs everything from any directory: the guards and the cheap web steps first
   (`format:check`, `lint`, `typecheck`), then `./gradlew spotlessCheck` and `build`, then the web
-  `test` and `build`, and ends with a summary of every step (`--keep-going`, `--image`, `--stack`:
-  its header). Formatting is checked, not applied: `scripts/quick-check.sh --fix` formats, and
-  without `--fix` runs the format checks, lint, typecheck and Error Prone in about 20 s.
-  From the web steps on, one `check.sh` runs at a time on a computer: others wait their turn and
-  say every minute which worktree they wait for (`scripts/lib/check-queue.sh`;
-  `CHECK_MAX_RUNS=2` lets two run).
+  `test` and `build` and `scripts/update-flow-test.sh`, and ends with a summary of every step
+  (`--keep-going`, `--image`, `--stack`: its header). Formatting is checked, not applied:
+  `scripts/quick-check.sh --fix` formats, and without `--fix` runs the fast guards, the format
+  checks, lint, typecheck and Error Prone in about 20 s. From the web steps on, one `check.sh` runs
+  at a time on a computer: others wait their turn and say every minute which worktree they wait for
+  (`scripts/lib/check-queue.sh`; `CHECK_MAX_RUNS=2` lets two run).
 
 ## Local development
 

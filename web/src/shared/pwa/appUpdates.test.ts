@@ -1,46 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RELOAD_WINDOW_MS, startAppUpdates, type AppUpdateEnvironment } from './appUpdates';
-
-/** A fake page: a document whose visibility the test sets, and a service worker container. */
-function fakePage({ controlled = true, visible = true } = {}) {
-  const doc = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState };
-  doc.visibilityState = visible ? 'visible' : 'hidden';
-  const update = vi.fn(() => Promise.resolve());
-  const container = new EventTarget() as EventTarget & {
-    controller: object | null;
-    getRegistration: () => Promise<{ update: typeof update } | undefined>;
-  };
-  container.controller = controlled ? {} : null;
-  container.getRegistration = vi.fn(() => Promise.resolve({ update }));
-  let time = 0;
-  const reload = vi.fn();
-  const env = {
-    document: doc,
-    serviceWorker: container,
-    reload,
-    now: () => time,
-  } as unknown as AppUpdateEnvironment;
-
-  return {
-    env,
-    reload,
-    update,
-    wait: (ms: number) => {
-      time += ms;
-    },
-    hide: () => {
-      doc.visibilityState = 'hidden';
-      doc.dispatchEvent(new Event('visibilitychange'));
-    },
-    show: () => {
-      doc.visibilityState = 'visible';
-      doc.dispatchEvent(new Event('visibilitychange'));
-    },
-    touch: () => doc.dispatchEvent(new Event('pointerdown')),
-    type: () => doc.dispatchEvent(new Event('keydown')),
-    newWorker: () => container.dispatchEvent(new Event('controllerchange')),
-  };
-}
+import { fakePage } from '@/test/updatingApp';
+import { RELOAD_WINDOW_MS, startAppUpdates } from './appUpdates';
 
 let stop: (() => void) | undefined;
 afterEach(() => stop?.());
@@ -69,7 +29,7 @@ describe('startAppUpdates', () => {
     page.hide();
     page.show();
     page.wait(2_000);
-    page.newWorker();
+    page.newWorkerTakesOver();
 
     expect(page.reload).toHaveBeenCalledTimes(1);
   });
@@ -79,7 +39,7 @@ describe('startAppUpdates', () => {
     stop = startAppUpdates(page.env);
 
     page.wait(1_000);
-    page.newWorker();
+    page.newWorkerTakesOver();
 
     expect(page.reload).toHaveBeenCalledTimes(1);
   });
@@ -94,7 +54,7 @@ describe('startAppUpdates', () => {
     page.hide();
     page.show();
     page[action]();
-    page.newWorker();
+    page.newWorkerTakesOver();
     expect(page.reload).not.toHaveBeenCalled();
 
     page.hide();
@@ -108,7 +68,7 @@ describe('startAppUpdates', () => {
     stop = startAppUpdates(page.env);
 
     page.wait(RELOAD_WINDOW_MS + 1);
-    page.newWorker();
+    page.newWorkerTakesOver();
     expect(page.reload).not.toHaveBeenCalled();
 
     page.hide();
@@ -121,7 +81,7 @@ describe('startAppUpdates', () => {
     stop = startAppUpdates(page.env);
 
     page.hide();
-    page.newWorker();
+    page.newWorkerTakesOver();
     expect(page.reload).not.toHaveBeenCalled();
 
     page.show();
@@ -132,7 +92,7 @@ describe('startAppUpdates', () => {
     const page = fakePage({ controlled: false });
     stop = startAppUpdates(page.env);
 
-    page.newWorker();
+    page.newWorkerTakesOver();
     page.hide();
     page.show();
 
@@ -143,8 +103,8 @@ describe('startAppUpdates', () => {
     const page = fakePage();
     stop = startAppUpdates(page.env);
 
-    page.newWorker();
-    page.newWorker();
+    page.newWorkerTakesOver();
+    page.newWorkerTakesOver();
     page.hide();
     page.show();
 
@@ -165,7 +125,7 @@ describe('startAppUpdates', () => {
     const page = fakePage();
     startAppUpdates(page.env)();
 
-    page.newWorker();
+    page.newWorkerTakesOver();
 
     expect(page.reload).not.toHaveBeenCalled();
   });

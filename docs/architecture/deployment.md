@@ -57,12 +57,14 @@ linux/arm64 (see `publish` in [CI/CD](#cicd)).
 
 `.github/workflows/ci.yml` runs on every pull request and on push to `main`. On a push to `main`
 every job runs. On a pull request a **changes** job (`dorny/paths-filter`) decides which of
-`backend`, `web`, `image` and `image-arm64` run, and each of them skips itself with `if:`:
+`backend`, `web`, `update-flow`, `image` and `image-arm64` run, and each of them skips itself with
+`if:`:
 
 | Job                    | Runs on a pull request when changed                               |
 | ---------------------- | ----------------------------------------------------------------- |
 | `backend`              | `backend/**` and the web files its build and tests read           |
 | `web`                  | `web/**`, the backend files its tests read, the scripts it runs   |
+| `update-flow`          | the web files that bring a new version to an installed app        |
 | `image`, `image-arm64` | `backend/**`, `web/**`, the Docker and `deploy/` files, its tests |
 
 The exact paths, each with its reason, are in the `filters` of `ci.yml`, whose own change runs every
@@ -72,20 +74,23 @@ job.
 required checks pending forever, while a skipped job counts as passed (#17). When a job starts
 reading a file outside its folder, add that path to its filter: `scripts/check-ci-filters.sh` fails
 on a web file the backend reads, or a backend file the web reads, that its filter lacks. The `if:`
-conditions fail open: if **changes** itself fails, `backend`, `web`, `image` and `image-arm64` run
-rather than skip, since a skipped required check would let the PR merge untested.
+conditions fail open: if **changes** itself fails, `backend`, `web`, `update-flow`, `image` and
+`image-arm64` run rather than skip, since a skipped required check would let the PR merge untested.
 
 - **migrations**: `scripts/check-migrations-test.sh` (the guard's self-test), then
   `scripts/check-migrations.sh` against the PR's target branch, or on push to `main` against the
   commit before the push (S5); then `scripts/check-error-codes-test.sh` and
-  `scripts/check-error-codes.sh` (every server error code has a client message, I3), the CI filter
-  guard (`scripts/check-ci-filters.sh`), the shell guard, and the self-tests of the agent hooks: the
-  one that refuses `pkill` and `killall` (`.claude/hooks/no-pattern-kill.sh`) and the one that says
-  when a session's branch is behind `main` (`.claude/hooks/behind-main.sh`). The job always runs,
-  since a new code can come from either folder.
+  `scripts/check-error-codes.sh` (every server error code has a client message, I3, its text in
+  `ru.errors.json`), the CI filter guard (`scripts/check-ci-filters.sh`), the shell guard, and the
+  self-tests of the agent hooks: the one that refuses `pkill` and `killall`
+  (`.claude/hooks/no-pattern-kill.sh`) and the one that says when a session's branch is behind
+  `main` (`.claude/hooks/behind-main.sh`). The job always runs, since a new code can come from
+  either folder.
 - **backend**: `spotlessCheck`, `compileJava compileTestJava` (Error Prone, `-Werror`), `test`
   (Testcontainers, Modulith).
 - **web**: `npm ci`, `format:check`, `lint`, `typecheck`, `test`, `build`.
+- **update-flow**: `scripts/update-flow-test.sh`, an installed app taking a new version in Google
+  Chrome ([`frontend.md`](frontend.md#testing) "The update flow in a real browser").
 - **image**: builds the linux/amd64 image (`load: true`, GitHub Actions cache), then
   `scripts/image-smoke-test.sh`, `scripts/deploy-stack-test.sh`, `scripts/backup-restore-test.sh`.
 - **image-arm64**: builds the linux/arm64 image natively on an ARM runner (`ubuntu-24.04-arm`) and
@@ -96,12 +101,13 @@ rather than skip, since a skipped required check would let the PR merge untested
   stage is built for arm64 here, under QEMU (see [Image](#image)).
 
 Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the
-backend build and the web tests and build in one command from any directory; `scripts/check.sh
---image` also builds the image and runs `scripts/image-smoke-test.sh`, and `--stack` the deploy
-stack and backup/restore tests too, as the `image` job does. It fails early when Docker is not
-running. `scripts/check.sh --changed` skips the web or backend steps by the same path filters as
-the `changes` job, read from `ci.yml`. A run stops itself at `CHECK_TIME_LIMIT` (20 minutes after
-its turn in the queue); a test script run by hand gets a limit from `scripts/with-time-limit.sh`.
+backend build, the web tests and build and the update-flow test in one command from any directory;
+`scripts/check.sh --image` also builds the image and runs `scripts/image-smoke-test.sh`, and
+`--stack` the deploy stack and backup/restore tests too, as the `image` job does. It fails early
+when Docker is not running. `scripts/check.sh --changed` skips the web, backend or update-flow steps
+by the same path filters as the `changes` job, read from `ci.yml`. A run stops itself at
+`CHECK_TIME_LIMIT` (20 minutes after its turn in the queue); a test script run by hand gets a limit
+from `scripts/with-time-limit.sh`.
 
 The deploy stack and backup/restore tests need the stack's fixed subnet (`172.28.14.0/24`,
 [Compose services](#compose-services)): only one such stack fits on a Docker. They fail at once,

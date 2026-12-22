@@ -27,6 +27,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       web: ${{ steps.filter.outputs.web }}
       image: ${{ steps.filter.outputs.image }}
+      update_flow: ${{ steps.filter.outputs.update_flow }}
     steps:
       # On pull requests the filter lists the changed files through the API (no checkout needed).
       - if: github.event_name == 'pull_request'
@@ -42,7 +43,7 @@ jobs:
               # build.gradle.kts copies the Child color palette from the web app.
               - web/src/shared/palette/**
               # ...and the web's error messages for the MCP tool errors (spec #167).
-              - web/src/shared/i18n/locales/ru.json
+              - web/src/shared/i18n/locales/ru.errors.json
               - web/src/shared/api/errorMessages.ts
               - web/src/shared/sync/saveRejection.ts
               # The Java ports of the Goals rules run the web's case files (spec #167).
@@ -76,6 +77,24 @@ jobs:
               - scripts/backup-restore-test.sh
               # Both stack tests check the stack's subnet is free with it.
               - scripts/lib/stack-subnet.sh
+            # What brings a new version to an installed app (scripts/update-flow-test.sh).
+            update_flow:
+              - *workflow
+              - web/src/shared/pwa/**
+              - web/src/serviceWorker/**
+              - web/src/shared/browser/**
+              - web/src/shared/deviceStorage/**
+              - web/src/app/routes.tsx
+              - web/src/app/UnknownAddressPage.tsx
+              - web/src/main.tsx
+              - web/index.html
+              - web/vite.config.ts
+              # A new Vite, vite-plugin-pwa or Workbox builds another worker.
+              - web/package-lock.json
+              - scripts/update-flow-test.sh
+              - scripts/update-flow/**
+              - scripts/screenshot/package-lock.json
+              - scripts/lib/toolchain.sh
 
   migrations:
     name: migrations
@@ -196,6 +215,24 @@ jobs:
         run: npm run test:next-year
       - name: Production build
         run: npm run build
+
+  # An installed app takes a new version, in the runner's own Google Chrome.
+  update-flow:
+    name: update-flow
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.update_flow != 'false') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            scripts/screenshot/package-lock.json
+      - name: Update flow in a real browser
+        run: scripts/update-flow-test.sh
 
   # Built and tested for linux/amd64 here; image-arm64 checks the linux/arm64 build (the VPS is
   # ARM64), and publish pushes both under one tag once both pass.
