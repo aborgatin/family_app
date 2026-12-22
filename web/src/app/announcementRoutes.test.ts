@@ -36,7 +36,9 @@ const entries = JSON.parse(readFileSync(CATALOG, 'utf8')) as CatalogEntry[];
 
 function isScreen(url: string): boolean {
   const { pathname } = new URL(url, 'https://family.invalid');
-  return matchRoutes(routes, pathname) !== null;
+  const match = matchRoutes(routes, pathname)?.at(-1);
+  // `*` answers every other address, with «Такой страницы нет» (#232): it is no screen.
+  return match !== undefined && match.route.path !== '*';
 }
 
 describe('the Announcement catalog', () => {
@@ -52,6 +54,12 @@ describe('the Announcement catalog', () => {
 
   it('may open «Что нового» (spec #219: the Update summary’s url)', () => {
     expect(isScreen('/whats-new')).toBe(true);
+  });
+});
+
+describe('an address no screen has', () => {
+  it('is not a screen, though the app answers it (`*`, #232)', () => {
+    expect(isScreen('/no-such-screen')).toBe(false);
   });
 });
 

@@ -1,1 +1,1 @@
-export { leavePage, postPage } from './leavePage';
+export { leavePage, postPage, reloadPage } from './leavePage';

@@ -43,6 +43,7 @@ afterEach(async () => {
   );
   // Device state outside the store too (a pending logout, the theme).
   localStorage.clear();
+  sessionStorage.clear();
   server.resetHandlers();
   syncServer.reset();
   network.goOnline();
