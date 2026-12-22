@@ -71,6 +71,8 @@ describe('«Списки»', () => {
     ]);
 
     renderApp('/lists');
+    // The screen first, on a wait of its own: on a busy computer it alone may take most of a second.
+    await listRows();
 
     await waitFor(async () => {
       expect(await listRows()).toEqual([
