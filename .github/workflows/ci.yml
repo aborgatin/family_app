@@ -47,6 +47,8 @@ jobs:
               - web/src/shared/sync/saveRejection.ts
               # The Java ports of the Goals rules run the web's case files (spec #167).
               - web/src/features/goals/cases/**
+              # The push payload contract: PushPayloadExamplesTest sends each example (#114).
+              - web/src/serviceWorker/fixtures/**
             web:
               - *workflow
               - web/**

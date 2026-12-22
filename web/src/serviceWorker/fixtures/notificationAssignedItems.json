@@ -1,0 +1,12 @@
+{
+  "type": "notification",
+  "actorName": "Борис",
+  "actorGrammaticalGender": "MASCULINE",
+  "listName": "Дом",
+  "listKind": "TODO",
+  "itemNames": [],
+  "addedCount": 0,
+  "assignedCount": 2,
+  "assignedItemName": null,
+  "url": "/lists/11111111-1111-4111-8111-111111111111"
+}

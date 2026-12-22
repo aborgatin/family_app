@@ -171,8 +171,9 @@ web/src/
                         CardGrid + Card, RadarWheel, GoalProgressBar, TitledSections,
                         auto-save hooks (autoSave.ts), useFooterLines(), useCopy(), useEditableList()
   serviceWorker/        the service worker, its own bundle (see PWA): sw.ts (entry), pushPayload
-                        (the payload contract), pushMessages (payload → text), notificationClick
-                        (tap → window and URL)
+                        (the payload types and guards), fixtures/ (the payload contract's examples,
+                        shared with the backend's tests), pushMessages (payload → text),
+                        notificationClick (tap → window and URL)
   test/                 renderApp, MSW server, fake sync server, EventSource stub, fixtures, setup
 ```
 
@@ -1767,9 +1768,13 @@ a Vite native-config-loader warning).
   title, body and URL; data that can't be read (no data, not JSON, an unknown `type`, missing
   fields) gives «Семья» (`app.name`) with no body, opening `/`. The notification keeps
   `{ url }` as its `data`.
-- **Payload contract** (`pushPayload.ts`, the one definition the worker and its tests share; the
-  backend's `PushPayloads` writes exactly this JSON): codes and parameters, never texts, with one
-  deliberate exception, the Announcement (below).
+- **Payload contract**: its single source is the example payloads in `serviceWorker/fixtures/*.json`
+  (#114), at least one per `type`, plus the cases the texts care about. `payloadExamples.test.ts`
+  reads each through `readPushMessage` and checks the text shown; the backend's
+  `PushPayloadExamplesTest` makes the server send each one, field for field, so either side drifting
+  fails its own test. To change the contract, change the example first, then both sides.
+  `pushPayload.ts` holds the worker's types and guards for it. The payload is codes and parameters,
+  never texts, with one deliberate exception, the Announcement (below).
   - `type: 'notification'` (title: the List name): `actorName`, `actorGrammaticalGender`
     (`MASCULINE` | `FEMININE`; always sent, though the worker still reads `null` as the neutral
     wording, defensively), `listName`, `listKind` (`SHOPPING` | `TODO` | `WISH`), `itemNames` (the

@@ -43,7 +43,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   the jar under `palette/` (the Child color palette and the Avatar set are defined once, in the web
   app; `ChildColorPalette`, `ChildAvatarSet`). `processTestResources` copies the Goals rules' case
   files, `web/src/features/goals/cases/*.json`, to `goals/cases/` on the test classpath (the Java
-  ports run them, `goals` below).
+  ports run them, `goals` below), and the push payload examples,
+  `web/src/serviceWorker/fixtures/*.json`, to `push/fixtures/` (`notifications` below).
 - AWS SDK for Java v2, only its `s3` module, for Document files in Cloudflare R2 (#135): the
   S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It comes with the
   JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty clients it would
@@ -662,13 +663,19 @@ Notifications (spec #189).
   `notifications.schedule.SchedulerConfig` runs it at second 0 of every minute (`@Scheduled(cron
   = "0 * * * * *")`), in the web app only (`@ConditionalOnWebApplication`, so no operator
   command runs it) and unless `notifications.scheduler.enabled` is `false` (the tests' setting).
+- **Push payload contract**: the example payloads in `web/src/serviceWorker/fixtures/*.json` are its
+  single source (#114; frontend.md "PWA"). `notifications.PushPayloadExamplesTest` has Members do
+  what sends each one and compares the whole JSON, so a field renamed, dropped or added in a payload
+  record fails there; the service worker's test reads the same files. A new payload type or optional
+  field gets an example file, a scenario in that test and its text in the web's
+  `payloadExamples.test.ts` (an example missing from either fails).
 - **Sending a Batch** (`notifications.batch.Batches`), everything decided at send time: nothing when
   the List is gone or Private (a Child list is Shared). Recipients are `ListSummary.seenBy` but the
   actor; `Pushes.sendTo` leaves out those whose switch is off. Additions are the added Items that
   still exist (open or Done), in the order added; a recipient's assignments are the Items recorded
   as assigned to them that still exist and still have them as Assignee. A recipient with neither
   gets nothing. One push per recipient and Batch; several due Batches are separate pushes. The
-  payload is the `notification` of the contract in `web/src/serviceWorker/pushPayload.ts`
+  payload is the `notification` of the contract in `web/src/serviceWorker/fixtures/`
   (frontend.md "PWA"): `actorName`, `actorGrammaticalGender` (`family.MemberSummary`; always sent,
   the column is `NOT NULL`), `listName`, `listKind`, `itemNames` (the first three,
   `Batches.NAMED_ITEMS`: the server alone decides how many are named), `addedCount`,
@@ -705,7 +712,7 @@ Notifications (spec #189).
   of the old ones; the release that introduced Announcements shipped an empty catalog for the same
   reason on existing ones. A row is never deleted: a second step, a restart or a rollback and
   redeploy never sends an entry again, and a failed push still counts as sent. The payload is the
-  `announcement` of the contract in `web/src/serviceWorker/pushPayload.ts`: `title`, `body` as
+  `announcement` of the contract in `web/src/serviceWorker/fixtures/`: `title`, `body` as
   written, `url` (`Announcements.HOME_URL`, `/`, when the entry has none), the one payload with
   texts (frontend.md "PWA"). Tested by `notifications.AnnouncementsTest`, which starts a second app
   on its database for the restart.
@@ -733,7 +740,7 @@ Notifications (spec #189).
   unless `lists.GoalListGoals.checkpointsRemind(goalId)`: its Goal is ACTIVE and its Member's Goals
   switch is on (`goals.GoalsOfGoalLists`); its window passes meanwhile, so it is not sent later,
   even once the Goal is ACTIVE again (`notifications.GoalListRemindersTest`). The payload is the
-  `reminder` of the contract in `web/src/serviceWorker/pushPayload.ts`: `itemName`, `listName`,
+  `reminder` of the contract in `web/src/serviceWorker/fixtures/`: `itemName`, `listName`,
   `dueDate` (`YYYY-MM-DD`), `dueTime` (`HH:mm` or `null`), `url` `/lists/:id/items/:itemId`. Tested
   by `notifications.RemindersTest`, which runs with `REMINDER_MORNING_TIME=08:30` (so the setting is
   seen to be read) and switches the JVM's default zone for one test (so `TZ` is).
@@ -772,7 +779,7 @@ Notifications (spec #189).
   sync push already succeeded). As with the step, a crash or stop before a queued push is sent loses
   it rather than sending it twice. Nothing is sent when the actor or the Child is gone by then
   (`family.Children.name`). The payload is the `dose` of the contract in
-  `web/src/serviceWorker/pushPayload.ts`: `actorName`, `actorGrammaticalGender`, `childName`, `url`
+  `web/src/serviceWorker/fixtures/`: `actorName`, `actorGrammaticalGender`, `childName`, `url`
   (`PushPayloads.childIllnessUrl`, `/children/:id/medical/illnesses/:illnessId`); never the Medicine
   or the amount. A dose logged offline notifies when its push reaches the server. Tested by
   `notifications.DoseNotificationTest`.
@@ -794,7 +801,7 @@ Notifications (spec #189).
   every participant, where the Idea's author gets `question` for a Question to the author and
   `decline` for a declining comment (one push, the reason as its text) instead of `comment`; a
   status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per recipient and
-  event. The payload is the `idea` of the contract in `web/src/serviceWorker/pushPayload.ts`:
+  event. The payload is the `idea` of the contract in `web/src/serviceWorker/fixtures/`:
   `event` (`new`, `comment`, `question`, `decline`, `status`), `actorName`,
   `actorGrammaticalGender`, `ideaTitle`, `text` (the comment, cut by the server at 120 code points
   with «…», `IdeaNotifications.cut`, measured by `ideas.TextLimit.fits`: a 4000-character comment
