@@ -157,12 +157,17 @@ tasks.withType<Test>().configureEach {
   usesService(worktreeLock)
   doFirst { worktreeLock.get().acquire() }
   useJUnitPlatform()
-  // ModulePublicApiTest reads their Javadoc, which is not in the class files: without this a change
-  // to it alone leaves the tests up to date.
+  // What a test reads from disk, not from the classpath: without this a change to it alone leaves
+  // the tests up to date. ModulePublicApiTest reads the Javadoc of the package-info files,
+  // GlossaryNamesTest the web's list of avoid-words.
   inputs
     .files(fileTree("src/main/java") { include("**/package-info.java") })
     .withPropertyName("packageInfos")
     .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+    .files("../web/eslint.config.js")
+    .withPropertyName("glossaryAvoidWords")
+    .withPathSensitivity(PathSensitivity.NONE)
   // Without it the JVM warns that class sharing is off once Mockito's agent attaches.
   jvmArgs("-Xshare:off")
   // A failing test prints its name, assertion and stack trace here, so nobody has to read
