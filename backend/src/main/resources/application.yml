@@ -82,7 +82,10 @@ spring.ai.mcp.server:
     and Habits only when the Member asked for them; Life areas can't be created or changed here,
     use their ids from get_goals_overview. Rate months, set Goal values and log medical records
     only with values the Member said. Before writing more than a few medical records, run with
-    dryRun, show the Member the whole plan and write only after they confirm; give records of one task one importId. Documents upload with start_upload and
+    dryRun, show the Member the whole plan and write only after they confirm; give records of one task one importId.
+    «Ссылки» keeps web links in folders: call list_folders, then add_links, which skips addresses
+    already there. To move links out of a todo list, show the Member the plan first, then
+    add_links, and mark the items done only if the Member asks. Documents upload with start_upload and
     then an HTTP PUT of the file, so they need a shell with network access to this app's domain:
     use Claude Code or Codex CLI on the computer with the files; cloud sandboxes may be blocked;
     in a plain chat, documents cannot be uploaded. Give the url of what you created.
