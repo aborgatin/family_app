@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { dayOf, dayParts } from '@/shared/dates';
 import { medicineKey } from '@/features/medical/useMedicines';
 import { network } from './network';
+import { NAME_ONLY } from './recipes';
 
 /*
  * A fake of the server's sync API (`POST /api/sync/push`, `GET /api/sync/pull`) for MSW, installed
@@ -342,6 +343,14 @@ class FakeSyncServer {
       this.write(operation.table, operation.id, { ...operation.fields, createdAt: now }, false);
       const declined = operation.fields?.declines === true ? { status: 'declined' } : {};
       this.write('idea', ideaId, { ...idea.fields, ...declined, lastActivityAt: now }, false);
+    } else if (operation.table === 'recipe' && current === undefined) {
+      // A new Recipe (#252): the server stamps when it was made; what it doesn't carry is none.
+      this.write(
+        operation.table,
+        operation.id,
+        { ...NAME_ONLY, ...operation.fields, createdAt: this.now() },
+        false,
+      );
     } else if (operation.table === 'idea' && current === undefined) {
       // A new Idea (#191): the server stamps when it was made, its last activity then too.
       const now = this.now();

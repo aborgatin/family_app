@@ -2,6 +2,7 @@ import type { ParseKeys } from 'i18next';
 import { GOALS_PATH } from '@/features/goals';
 import { IDEAS_PATH } from '@/features/ideas';
 import { MY_CARD_PATH } from '@/features/medical';
+import { RECIPES_PATH } from '@/features/recipes';
 import type { IconColor, IconName } from '@/shared/ui';
 
 /** A module of the app, as a tile in Home «Разделы» (spec #208 "«Разделы»"). */
@@ -31,7 +32,7 @@ export type Module = {
     }
 );
 
-/** The Modules in the app's own order: the live ones, then the upcoming ones. */
+/** The Modules in the app's own order: the live ones, then those to come and being tried out. */
 const CATALOG = [
   {
     id: 'medical',
@@ -70,8 +71,8 @@ const CATALOG = [
     label: 'home.modules.recipes',
     icon: 'chefHat',
     color: 'green',
-    state: 'upcoming',
-    soon: 'home.soon.recipes',
+    state: 'trial',
+    path: RECIPES_PATH,
   },
   {
     id: 'trips',

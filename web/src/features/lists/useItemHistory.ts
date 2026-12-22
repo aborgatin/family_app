@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
+import { sortableTime } from '@/shared/dates';
 import { deleteRow, useRows } from '@/shared/sync';
-import { compare, normalizedName, sortableTime } from './itemKeys';
+import { compare, normalizedName } from './itemKeys';
 import type { ItemHistoryName, List } from './listTypes';
 
 /** How many names autocomplete shows at most. */

@@ -51,6 +51,11 @@ interface EditableRowProps extends Omit<RowContentProps, 'title'> {
    * open (an active Invite). Not in edit mode, and not with `to`, `textTo` or `input`.
    */
   askOnTap?: boolean;
+  /**
+   * A tap on the row does this (opens the `Sheet` that edits it, an Ingredient's). Not in edit
+   * mode, and not with `to`, `textTo` or `input`.
+   */
+  onOpen?: () => void;
   /** Deletes, after the action sheet. */
   onDelete?: () => void;
   /**
@@ -141,6 +146,7 @@ export function EditableRow({
   textTo,
   confirm,
   askOnTap = false,
+  onOpen,
   onDelete,
   sortable,
   input,
@@ -171,6 +177,7 @@ export function EditableRow({
   const action = confirm?.action ?? t('ui.delete');
   const link = to !== undefined && !editing;
   const tapAsks = askOnTap && deletable && !editing && textTo === undefined && input === undefined;
+  const onTap = tapAsks ? ask : editing ? undefined : onOpen;
   const withSecondary = input !== undefined && secondary !== undefined && !editing;
   const captionLine = <Caption parts={caption} />;
 
@@ -307,11 +314,11 @@ export function EditableRow({
             <RouterLink to={to} className={`${ROW_LAYOUT} ${TAPPABLE} min-w-0 flex-1 px-4`}>
               {inside}
             </RouterLink>
-          ) : tapAsks ? (
+          ) : onTap !== undefined ? (
             <button
               type="button"
               aria-haspopup="dialog"
-              onClick={ask}
+              onClick={onTap}
               className={`${ROW_LAYOUT} ${TAPPABLE} min-w-0 flex-1 px-4 text-left`}
             >
               {inside}

@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
+import { sortableTime } from '@/shared/dates';
 import { deleteRow, upsertRow, useRows } from '@/shared/sync';
 import type { Item, List, ListKind, Repeat } from './listTypes';
-import { compare, normalizedName, sortableTime } from './itemKeys';
+import { compare, normalizedName } from './itemKeys';
 
 /**
  * One List's open and Done Items and the ways to change them: the only data access for Items. It reads the

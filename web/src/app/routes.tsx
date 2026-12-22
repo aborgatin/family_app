@@ -60,6 +60,14 @@ import {
 import { PASSWORD_PATH, PasswordPage } from '@/features/members';
 import { ANNOUNCEMENT_LIST_PATH, AnnouncementListPage } from '@/features/notifications';
 import {
+  RECIPE_EDIT_PATH,
+  RECIPE_PATH,
+  RecipeEditPage,
+  RecipePage,
+  RECIPES_PATH,
+  RecipesPage,
+} from '@/features/recipes';
+import {
   FamilyPage,
   NotificationsPage,
   ProfilePage,
@@ -133,6 +141,9 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
+          { path: RECIPES_PATH, element: <RecipesPage homePath={HOME_PATH} /> },
+          { path: RECIPE_PATH, element: <RecipePage /> },
+          { path: RECIPE_EDIT_PATH, element: <RecipeEditPage /> },
           { path: ANNOUNCEMENT_LIST_PATH, element: <AnnouncementListPage homePath={HOME_PATH} /> },
           {
             // A List's screens: their links pass on where the List was opened from.

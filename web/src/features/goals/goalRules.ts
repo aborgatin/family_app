@@ -105,15 +105,3 @@ export interface HabitCount {
 export function habitProgress({ counted, target }: HabitCount): number {
   return Math.min(100, (100 * counted) / target);
 }
-
-const DECIMAL = /^-?\d+(?:[.,]\d+)?$/;
-
-/**
- * A number as the Member types it: a decimal comma or point, spaces between digits allowed
- * («1 000,5»); `undefined` for anything else, a blank too.
- */
-export function parseDecimal(text: string): number | undefined {
-  const compact = text.trim().replace(/(?<=\d)[\s\u00a0\u202f]+(?=\d)/g, '');
-  if (!DECIMAL.test(compact)) return undefined;
-  return Number(compact.replace(',', '.'));
-}

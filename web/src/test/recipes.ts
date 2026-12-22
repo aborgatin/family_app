@@ -1,0 +1,65 @@
+import { screen, within } from '@testing-library/react';
+import { fixtureId } from './fixtures';
+
+/*
+ * The «Рецепты» fakes (spec #218): `recipe` rows as the pull sends them, and the rows on show.
+ */
+
+let recipes = 0;
+let entries = 0;
+
+/** What a Recipe with only a name has in its other fields, as the pull sends it. */
+export const NAME_ONLY = {
+  favourite: false,
+  minutes: null as number | null,
+  servings: null as number | null,
+  ingredients: [] as Record<string, unknown>[],
+  steps: [] as Record<string, unknown>[],
+  source: null as string | null,
+  note: null as string | null,
+  makeAhead: false,
+  kcal: null as number | null,
+  protein: null as number | null,
+};
+
+/**
+ * A Recipe as the pull sends it: only its name, in «Сохранённые», unless `fields` say otherwise;
+ * each made a minute after the one before.
+ */
+export function recipeRow(name: string, fields: Record<string, unknown> = {}) {
+  recipes += 1;
+  return {
+    id: fixtureId('4ec19e00', recipes),
+    name,
+    ...NAME_ONLY,
+    createdAt: new Date(Date.UTC(2026, 11, 1, 9, recipes)).toISOString(),
+    ...fields,
+  };
+}
+
+/** An Ingredient of a `recipeRow`: only its name unless `fields` say otherwise. */
+export function ingredient(name: string, fields: Record<string, unknown> = {}) {
+  entries += 1;
+  return {
+    id: fixtureId('19e60000', entries),
+    name,
+    amount: null as number | null,
+    unit: null as string | null,
+    remark: null as string | null,
+    ...fields,
+  };
+}
+
+/** A step of a `recipeRow`. */
+export function step(text: string) {
+  entries += 1;
+  return { id: fixtureId('57e90000', entries), text };
+}
+
+/** The texts of the links in the region `name` («Сохранённые», «Не разобраны»), top to bottom. */
+export async function recipeRows(name: string): Promise<(string | null)[]> {
+  const section = await screen.findByRole('region', { name });
+  return within(section)
+    .getAllByRole('link')
+    .map((row) => row.textContent);
+}

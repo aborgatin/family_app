@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
+import { parseDecimal } from '@/shared/numbers';
 import {
   GroupedSection,
   InputRow,
@@ -11,7 +12,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import { lifeAreaOptions, NO_AREA } from './goalLifeArea';
-import { newGoalYears, parseDecimal } from './goalRules';
+import { newGoalYears } from './goalRules';
 import { PROGRESS_KINDS, type NewGoal, type ProgressKind } from './useGoals';
 import type { Habit } from './useHabits';
 import type { LifeArea } from './useLifeAreas';

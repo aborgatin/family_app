@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from 'react';
+import { sortableTime } from '@/shared/dates';
 import { useRows, type RowWrite } from '@/shared/sync';
 import type { PageBack } from '@/shared/ui';
 import type { Item, List } from './listTypes';
-import { compare, sortableTime } from './itemKeys';
+import { compare } from './itemKeys';
 import { newItemId } from './useItems';
 import { newListId, useLists } from './useLists';
 

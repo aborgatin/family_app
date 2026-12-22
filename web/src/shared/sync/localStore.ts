@@ -38,6 +38,7 @@ export const SYNCED_TABLES = [
   'idea_comment',
   'pin',
   'module_choice',
+  'recipe',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -165,6 +166,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { pin: 'id, listId' },
   // The Member's own Module choices (#234), one per Module, its id from the Member and the Module.
   { module_choice: 'id' },
+  // The Family's Recipes (spec #218, #252), their Ingredients and steps inside.
+  { recipe: 'id' },
 ];
 
 interface Meta {

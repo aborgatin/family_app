@@ -9,7 +9,6 @@ import {
   newGoalYear,
   newGoalYears,
   numberProgress,
-  parseDecimal,
   stepsProgress,
   yearMarker,
 } from './goalRules';
@@ -99,24 +98,6 @@ describe('yearMarker', () => {
 describe('numberProgress', () => {
   it.each(progressCases.number)('$name', ({ start, target, current, percent }) => {
     expect(numberProgress({ start, target, current })).toBeCloseTo(percent, 9);
-  });
-});
-
-describe('parseDecimal', () => {
-  it('reads a decimal comma or point, and spaces between digits', () => {
-    expect(parseDecimal('85,5')).toBe(85.5);
-    expect(parseDecimal(' 85.5 ')).toBe(85.5);
-    expect(parseDecimal('-2')).toBe(-2);
-    expect(parseDecimal('1 000')).toBe(1000);
-    expect(parseDecimal('0')).toBe(0);
-  });
-
-  it('is undefined for anything else', () => {
-    expect(parseDecimal('')).toBeUndefined();
-    expect(parseDecimal('  ')).toBeUndefined();
-    expect(parseDecimal('abc')).toBeUndefined();
-    expect(parseDecimal('1,2,3')).toBeUndefined();
-    expect(parseDecimal('5 км')).toBeUndefined();
   });
 });
 

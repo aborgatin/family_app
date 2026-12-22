@@ -2,8 +2,9 @@ import { useCallback } from 'react';
 import { goalListWrite } from '@/features/lists';
 import { ApiError } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
+import { parseDecimal } from '@/shared/numbers';
 import { upsertRow, upsertRows, useSyncedRows, type RowWrite } from '@/shared/sync';
-import { parseDecimal, type GoalNumbers } from './goalRules';
+import type { GoalNumbers } from './goalRules';
 import { inCreationOrder, trimmedOrNone } from './goalsRows';
 
 /** The Goal status (GLOSSARY), in the order the hub lists them. */
