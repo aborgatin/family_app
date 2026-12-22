@@ -176,6 +176,7 @@ trap 'rm -rf "$work"' EXIT
 
 case "$1" in
   --documents)
+    [ -z "$from" ] || usage
     shift
     restore_documents "$@"
     ;;

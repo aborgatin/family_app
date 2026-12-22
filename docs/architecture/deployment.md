@@ -529,11 +529,12 @@ reads. Nothing in R2 is deleted, and the app keeps running.
 - As it was at a time: `--at <time>` (`"2026-12-20 03:00:00"` in UTC, or an age such as `3d`)
   reads the mirror as it was then, with the versions B2 has hidden since: a Document deleted in the
   app (gone from the B2 listing after the next run) or an object overwritten, for 30 days (the
-  lifecycle rule). For a Document deleted yesterday:
-  `deploy/restore.sh --documents --at 2d <document id>`. To see the hidden versions first:
-  `docker run --rm -v "$PWD/rclone.conf:/config/rclone/rclone.conf:ro" rclone/rclone:1.75.2 lsl
-  --b2-versions <BACKUP_DOCUMENTS_TARGET>/documents` (old versions carry `-vYYYY-MM-DD-HHMMSS-sss`
-  in their names).
+  lifecycle rule). Pick a time after the file was uploaded and before the night it was deleted,
+  e.g. for a Document deleted today that is older than two days:
+  `deploy/restore.sh --documents --at 2d <document id>`. To see the hidden versions first, in the
+  `deploy/` directory: `docker run --rm -v "$PWD/rclone.conf:/config/rclone/rclone.conf:ro"
+  rclone/rclone:1.75.2 lsl --b2-versions <BACKUP_DOCUMENTS_TARGET>/documents` (old versions carry
+  `-vYYYY-MM-DD-HHMMSS-sss` in their names).
 
 A Document deleted in the app is also marked deleted in the database. After restoring its file,
 bring the row back with `UPDATE document SET deleted = false WHERE id = '<document id>'` (its
@@ -564,11 +565,7 @@ now, add `, illness_event_id = NULL`. Then open it in the app.
    [Push keys](#push-keys-vapid) and `VAPID_SUBJECT`, and `DOCUMENTS_ENCRYPTION_KEY` from
    `openssl rand -base64 32`, saved in the password manager next to `BACKUP_PASSPHRASE`, and the
    `DOCUMENTS_S3_*` values of the R2 bucket of [Document files](#document-files)).
-6. Backup targets: a Backblaze B2 bucket (EU Central) with an application key for that bucket only,
-   and a Cloudflare R2 bucket with an API token for that bucket only. Fill `rclone.conf` from
-   `rclone.conf.example` (`chmod 600`), set `BACKUP_REMOTES` and `BACKUP_PASSPHRASE`, run
-   `deploy/backup.sh` once by hand, check `deploy/restore.sh --list`, then install the cron entry.
-7. Documents mirror (ADR-0014), before that first backup run:
+6. Documents mirror (ADR-0014); the backup in step 7 needs it, since every run copies them:
    - **B2 bucket**: in the same account (EU Central), a private bucket for Document files only, e.g.
      `family-documents-xxxx`. Lifecycle settings: *Keep prior versions for this number of days: 30*
      (the rule `{"fileNamePrefix": "", "daysFromHidingToDeleting": 30,
@@ -579,8 +576,12 @@ now, add `, illness_event_id = NULL`. Then open it in the app.
    - **R2 token, read only**: R2 → Manage API tokens → Create API token, **Object Read only**,
      applied to the Documents bucket only.
    - The `[b2-documents]` and `[r2-documents]` sections of `rclone.conf.example` in `rclone.conf`,
-     and `BACKUP_DOCUMENTS_SOURCE`, `BACKUP_DOCUMENTS_TARGET` in `.env`. Run `deploy/backup.sh` by
-     hand and check both buckets hold the same number of objects (`rclone size`).
+     and `BACKUP_DOCUMENTS_SOURCE`, `BACKUP_DOCUMENTS_TARGET` in `.env`.
+7. Backup targets: a Backblaze B2 bucket (EU Central) with an application key for that bucket only,
+   and a Cloudflare R2 bucket with an API token for that bucket only. Fill `rclone.conf` from
+   `rclone.conf.example` (`chmod 600`), set `BACKUP_REMOTES` and `BACKUP_PASSPHRASE`, run
+   `deploy/backup.sh` once by hand, check `deploy/restore.sh --list` and that both Documents
+   buckets hold the same number of objects (`rclone size`), then install the cron entry.
 8. First deploy: `docker compose pull && docker compose up -d`; check HTTPS, register the first
    Member at `/setup`, install the app on each phone, send the Invite to the second Member.
 9. Restore drill: restore last night's dump into a scratch database and one Document's file (see

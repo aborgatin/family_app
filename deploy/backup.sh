@@ -95,6 +95,7 @@ step() {
 
 # The dump, to every target in BACKUP_REMOTES; fails when the dump or any target failed.
 backup_database() {
+  local failed remote
   days="$(setting BACKUP_RETENTION_DAYS 90)"
   [[ "$days" =~ ^[0-9]+$ ]] || { log "BACKUP_RETENTION_DAYS must be a number (got '${days}')"; return 1; }
   remotes >"$work/remotes"

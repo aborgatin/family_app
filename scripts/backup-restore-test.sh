@@ -91,13 +91,16 @@ start_docstore() {
   docker run -d --name "$docstore_name" --network "$network" \
     -e MINIO_ROOT_USER="$docstore_user" -e MINIO_ROOT_PASSWORD="$docstore_password" \
     "$docstore_image" server /data >/dev/null
+  local ready=""
   for _ in $(seq 1 30); do
     if docstore_mc alias set local http://127.0.0.1:9000 "$docstore_user" "$docstore_password" \
       >/dev/null 2>&1; then
+      ready=yes
       break
     fi
     sleep 1
   done
+  [ -n "$ready" ] || fail "MinIO did not start"
   docstore_mc mb "local/$docs_bucket" >/dev/null || fail "could not create the Documents bucket"
   docker exec -i "$docstore_name" sh -c 'cat >/tmp/read.json' <<POLICY
 {"Version": "2012-10-17", "Statement": [
@@ -109,6 +112,11 @@ POLICY
     docstore_mc admin user add local docs-reader docs-reader-secret &&
     docstore_mc admin policy attach local documents-read --user docs-reader; } >/dev/null ||
     fail "could not create the read-only user of the Documents bucket"
+}
+
+# Deletes the Document's object from the bucket, as a lost object or a deleted Document leaves it.
+docstore_rm() {
+  docstore_mc rm "local/$docs_bucket/$key" >/dev/null || fail "could not delete $key from the bucket"
 }
 
 # The bucket's object $1, into the local file $2.
@@ -339,7 +347,7 @@ echo "ok   the database and Documents steps fail apart, each logged by name"
 # Restore: the object is lost from the bucket, the app shows the Document as unavailable; restoring
 # it from the target (one file, then the whole bucket) makes it open again, the same file.
 lose_object() {
-  docstore_mc rm "local/$docs_bucket/$key" >/dev/null || fail "could not delete $key from the bucket"
+  docstore_rm
   status="$(api file "$doc_id" opened.pdf)"
   [ "$status" != 200 ] || fail "the Document still opens without its object"
 }
@@ -367,7 +375,7 @@ echo "ok   restore --documents refuses a malformed id"
 
 # Mirror: an object gone from the bucket goes from the target on the next run (B2 hides it, and the
 # lifecycle rule deletes it 30 days later: bucket configuration, deployment.md).
-docstore_mc rm "local/$docs_bucket/$key" >/dev/null || fail "could not delete $key from the bucket"
+docstore_rm
 backup >"$work/docs-gone.log" 2>&1 || { cat "$work/docs-gone.log" >&2; fail "backup failed"; }
 if docker exec "$target_name" test -e "/home/backup/doc-copy/$key"; then
   fail "an object deleted from the bucket is still on the documents target"
