@@ -136,20 +136,6 @@ export function useItems(
     await upsertRow('item', item.id, { assigneeId });
   }, []);
 
-  /**
-   * Ticks the Item off, or back on (`done` false); the server records who did it and when. Until
-   * its copy arrives, the old done by / done at are cleared locally (never sent), so an Item ticked
-   * back on and off again goes on top, not where it was last done.
-   */
-  const setDone = useCallback(async (item: Item, done: boolean): Promise<void> => {
-    await upsertRow(
-      'item',
-      item.id,
-      { done },
-      { doneById: null, doneAt: null, ...(done && { doneHereAt: tickTime() }) },
-    );
-  }, []);
-
   /** Deletes the Item; resolves at once, offline too. */
   const remove = useCallback(async (item: Item): Promise<void> => {
     await deleteRow('item', item.id);
@@ -183,10 +169,24 @@ export function useItems(
     setDueTime,
     setRepeat,
     setAssignee,
-    setDone,
+    setDone: setItemDone,
     remove,
     hideDone,
   };
+}
+
+/**
+ * Ticks the Item off, or back on (`done` false); the server records who did it and when. Until
+ * its copy arrives, the old done by / done at are cleared locally (never sent), so an Item ticked
+ * back on and off again goes on top, not where it was last done.
+ */
+export async function setItemDone(item: Item, done: boolean): Promise<void> {
+  await upsertRow(
+    'item',
+    item.id,
+    { done },
+    { doneById: null, doneAt: null, ...(done && { doneHereAt: tickTime() }) },
+  );
 }
 
 /**
@@ -214,7 +214,7 @@ export function useOpenItemCounts(): ReadonlyMap<string, number> | undefined {
  * by day, on one day those with a time before those without, by time, then in the order added;
  * the ones without a Due date follow in the order added.
  */
-function inListOrder(items: readonly Item[], kind: ListKind): Item[] {
+export function inListOrder(items: readonly Item[], kind: ListKind): Item[] {
   return [...items].sort(
     (a, b) =>
       (kind === 'TODO' ? compare(dueKey(a), dueKey(b)) : 0) ||

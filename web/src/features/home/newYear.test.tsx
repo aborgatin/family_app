@@ -1,6 +1,7 @@
-import { act, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, invitesHandler, masha, membersHandler, sessionHandler } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import { moduleTiles } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -76,9 +77,7 @@ describe('Home at New Year', () => {
     expect(screen.getByText('До Нового года 1 день')).toBeInTheDocument();
 
     vi.setSystemTime(new Date(2027, 0, 1, 9, 0));
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    bringToForeground();
 
     expect(await screen.findByText('С Новым годом!')).toBeInTheDocument();
   });

@@ -93,6 +93,20 @@ export function checkInsThisPeriod(
   return countIn(checkIns, first, last);
 }
 
+/**
+ * Whether nothing is left to do for the Habit on `today`: it is checked in today, or already has
+ * its N Check-ins this week or month.
+ */
+export function doneForToday(
+  habit: Pick<StreakHabit, 'period' | 'timesPerPeriod'>,
+  checkIns: readonly string[],
+  today: string,
+): boolean {
+  return (
+    checkIns.includes(today) || checkInsThisPeriod(habit, checkIns, today) >= habit.timesPerPeriod
+  );
+}
+
 /** The days of the week `day` is in, Monday to Sunday: the week grid's. */
 export function weekOf(day: string): string[] {
   const monday = periodAround('WEEK', day).first;

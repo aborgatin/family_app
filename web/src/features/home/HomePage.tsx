@@ -9,11 +9,13 @@ import { Link, NewYear, openedFrom, Page, Sections, Tile, TileGrid } from '@/sha
 import { HOME_PATH, MODULES_PATH } from './homePaths';
 import type { ModuleId } from './modules';
 import { useDaysToNewYear } from './newYear';
+import { TodaySection } from './TodaySection';
 import { useModules } from './useModules';
 
 /**
  * Home («Семья»): the Children as cards, «Разделы» (a tile per Module this Member shows),
- * then «Закреплённые», the Lists this Member pinned. Settings (and logging out) behind the gear;
+ * «Сегодня» (`TodaySection`), then «Закреплённые», the Lists this Member pinned. Settings (and
+ * logging out) behind the gear;
  * the app's `tabBar` at the bottom. Around New Year it is dressed for it (`NewYear`), with the days
  * left, then the greeting, under the title.
  */
@@ -38,6 +40,7 @@ export function HomePage({ tabBar }: { tabBar: ReactNode }) {
         <Sections>
           <ChildrenCards />
           <ModuleTiles />
+          <TodaySection />
           <PinnedSection goalsEnabled={enabled} useGoalHome={useGoalHome} />
         </Sections>
       </NewYear>

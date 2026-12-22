@@ -369,6 +369,10 @@ _Avoid_: Beta, experiment, feature flag, hidden module
 A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay. Only the Member's own app changes it, never an Assistant.
 _Avoid_: Module setting, layout, home configuration
 
+**Today** — «Сегодня»:
+What needs this Member's attention today, on Home: the open todo items due today or overdue that are assigned to them or to nobody, from every List they see (a Goal list's only while its Goal is active), and, while the Goals switch is on, the Habits not done yet, last month if it has no Area rating in the first week of a month, and the nearest step of an active Goal, even one not due yet. Each Member has their own.
+_Avoid_: Agenda, dashboard, inbox, upcoming
+
 ## Settings
 
 **Settings** — «Настройки»:

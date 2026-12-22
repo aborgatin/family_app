@@ -21,7 +21,7 @@ import {
   type SectionMessage,
 } from '@/shared/ui';
 import { assigneeOf } from './assignees';
-import { dueDateText, isOverdue } from './dueDates';
+import { dueDateCaption } from './dueDates';
 import { listDoneEarlierPath, listItemPath } from './listPaths';
 import { KIND_TEXTS, type Category, type Item, type List } from './listTypes';
 import {
@@ -582,22 +582,17 @@ function itemCaption(
   t: TFunction,
 ): RowCaptionPart[] {
   if (list.kind !== 'TODO') return [];
-  const now = new Date();
-  const due = dueDateText(t, item, now);
+  const due = dueDateCaption(t, item, new Date());
   const assignee = assigneeOf(list, item, members)?.displayName;
   return [
-    // Overdue is red on an open Item only: a Done one is no longer late.
-    due !== undefined && {
-      text: due,
-      ...(!item.done && isOverdue(item, now) && { tone: 'destructive' as const }),
-    },
+    due,
     // A Done Item's Repeat has gone to its next occurrence (ADR-0009): one ticked here and not
     // pulled back yet still holds it, and the row leaves the mark out at once.
     due !== undefined && !item.done && item.repeat != null && { text: t('lists.repeat.mark') },
     assignee !== undefined && {
       text: due === undefined ? assignee : t('lists.assignee.afterDueDate', { name: assignee }),
     },
-  ].filter((part) => part !== false);
+  ].filter((part) => part !== undefined && part !== false);
 }
 
 /**

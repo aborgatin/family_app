@@ -9,7 +9,8 @@ import { newListId, useLists } from './useLists';
 /*
  * Goal lists (spec #151, ticket #158): every Goal's steps («Задачи»), a Private Todo list made with
  * the Goal and tied to it for good. The pull brings only the Member's own. They are left out of
- * Home and the Child page and shown only on their Goal page; their Items have no Repeat.
+ * «Списки» and the Child page and open as their Goal page; Home shows one pinned, and its due and
+ * nearest steps in «Сегодня». Their Items have no Repeat.
  */
 
 /** The name a Goal list is created with: required by the server, never shown in the app. */

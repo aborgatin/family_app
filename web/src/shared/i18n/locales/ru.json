@@ -27,6 +27,13 @@
       "recipes": "Рецепты появятся скоро",
       "trips": "Поездки появятся скоро"
     },
+    "today": {
+      "title": "Сегодня",
+      "more": "Ещё {{number}}",
+      "less": "Свернуть",
+      "habits": "Привычки: {{done}} из {{all}}",
+      "rate": "Оцените {{month}}"
+    },
     "newYear": {
       "daysLeft_one": "До Нового года {{count}} день",
       "daysLeft_few": "До Нового года {{count}} дня",
@@ -118,7 +125,8 @@
     "dueTime": "Время",
     "due": {
       "none": "Нет",
-      "dayAndTime": "{{day}}, {{time}}"
+      "dayAndTime": "{{day}}, {{time}}",
+      "inList": "· {{name}}"
     },
     "repeat": {
       "label": "Повтор",

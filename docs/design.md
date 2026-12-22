@@ -586,7 +586,7 @@ A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (se
 
 - `to`: opens another screen, chevron on the right (a link); `state` goes into the history entry
   (a List row on Home says it was opened from Home, so the List goes back there), else the
-  `LinkStateScope`'s (see Link);
+  `LinkStateScope`'s (see Link); with `toggle`, only the part beside that control is the link;
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
   accent text for a row that adds something («Добавить лекарство», «Добавить поле»);
 - `href`: opens a page outside the app in a new tab, accent text, no chevron (an Idea's «Issue
@@ -610,6 +610,19 @@ row's button, with its own name and press tint, as wide as a touch target (44px;
 pointer), showing an `Icon` (`icon`, in `secondary-label`); `state` goes into the history entry it
 opens, as for `to`. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document
 while a tap on the rest of the row opens the event's sheet.
+
+`toggle` (with `to`, instead of `leading`): a control of its own at the left end of the cell, in the
+leading slot (its 44px touch target overhangs the slot, so the text lines up with rows led by an
+`IconSquare`) but outside the row's link: a todo item's `DoneToggle` on Home («Сегодня», #209) ticks
+it, a tap anywhere else on the row opens the Item screen. `caption`: the small line under the title,
+as an `EditableRow`'s (below): «Вчера · Дом», the overdue Due date red.
+
+**Home «Сегодня»** (#209) is a `GroupedSection` between «Разделы» and «Закреплённые», not there with
+nothing to show. Its rows, top to bottom: up to five todo items (`toggle`, `caption`; one ticked
+there stays in its place, `muted`, until the Member leaves Home); «Ещё N», an `accent` button row
+that opens the rest in place and then reads «Свернуть», back to five; then links, «Привычки: 1 из 3»
+and «Оцените ноябрь», each led by an `IconSquare`; last the nearest Goal step, a row like the todo
+items'.
 
 ### LoadingRow
 
@@ -752,7 +765,8 @@ control); Done: a filled `accent-fill` circle with an `on-accent` check. A check
 (`role="checkbox"`, `aria-checked`) whose accessible name is the translated `label`, saying what
 it marks («Куплено «Молоко»»); `onChange(done)` gets the new state. Tap, click, Space or Enter
 toggles it; focus shows the accent outline. Touch: 44×44 target around a 22px circle; fine
-pointer: 28×28 around 20px. Same on narrow and wide windows. Used by the List screen's Items.
+pointer: 28×28 around 20px. Same on narrow and wide windows. Used by the List screen's Items and
+Home's «Сегодня» (a `ListRow`'s `toggle`).
 
 ### SortableList
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { RouterLink } from './linkState';
 import { ROW_FRAME } from './GroupedSection';
 import { Icon, type IconName } from './Icon';
@@ -85,6 +85,14 @@ export interface RowContentProps {
   badges?: ReactNode;
 }
 
+/** One part of a row's `caption`. */
+export interface RowCaptionPart {
+  /** Already translated. */
+  text: string;
+  /** Red: something that needs attention (overdue). */
+  tone?: 'destructive';
+}
+
 type ListRowProps = RowAction &
   RowContentProps & {
     disabled?: boolean;
@@ -94,6 +102,13 @@ type ListRowProps = RowAction &
      * translated), `icon` is what it shows, `state` goes into the history entry it opens.
      */
     accessory?: { to: string; label: string; icon: IconName; state?: unknown };
+    /**
+     * With `to`, instead of `leading`: a control of its own at the left end of the row, outside the
+     * row's link (a todo item's `DoneToggle`: it ticks, a tap on the rest opens the Item screen).
+     */
+    toggle?: ReactNode;
+    /** A small grey line under the title, as an `EditableRow`'s: its Due date, red once overdue. */
+    caption?: readonly RowCaptionPart[];
   };
 
 /**
@@ -114,6 +129,8 @@ export function ListRow({
   badges,
   disabled,
   accessory,
+  toggle,
+  caption = [],
   ...action
 }: ListRowProps) {
   const inside = (
@@ -136,11 +153,31 @@ export function ListRow({
             : 'label'
       }
       chevron={action.to !== undefined}
+      below={<Caption parts={caption} />}
     />
   );
 
   const ROW = `${ROW_FRAME} ${ROW_LAYOUT} ${leading === undefined ? '' : LEADING_INSET}`;
 
+  if (action.to !== undefined && toggle !== undefined) {
+    // Two controls side by side in one cell: the toggle, then the row's link.
+    return (
+      <div className={`${ROW_FRAME} flex items-stretch px-0! ${LEADING_INSET}`}>
+        {/* As wide as a leading picture, so the texts line up with rows that have one; the toggle's
+            larger touch target overhangs it evenly, above the link's edge. */}
+        <span className="relative z-10 ml-4 flex w-8 shrink-0 items-center justify-center pointer-fine:w-7">
+          {toggle}
+        </span>
+        <RouterLink
+          to={action.to}
+          state={action.state}
+          className={`${ROW_LAYOUT} ${TAPPABLE} min-w-0 flex-1 pr-4 pl-3`}
+        >
+          {inside}
+        </RouterLink>
+      </div>
+    );
+  }
   if (action.to !== undefined) {
     return (
       <RouterLink to={action.to} state={action.state} className={`${ROW} ${TAPPABLE}`}>
@@ -275,6 +312,26 @@ export function RowInside({
         </span>
       )}
     </>
+  );
+}
+
+/** The `caption` line: small and grey, its `destructive` parts red; nothing without parts. */
+export function Caption({ parts }: { parts: readonly RowCaptionPart[] }) {
+  if (parts.length === 0) return null;
+  return (
+    <span className="mt-0.5 block truncate text-footnote text-secondary-label">
+      {parts.map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 && ' '}
+          <span
+            data-tone={part.tone}
+            className={part.tone === 'destructive' ? 'text-destructive' : undefined}
+          >
+            {part.text}
+          </span>
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
