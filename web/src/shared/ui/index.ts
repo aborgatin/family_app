@@ -71,6 +71,7 @@ export { Toast } from './Toast';
 export { EditButton, type EditMode } from './EditButton';
 export { Card, CardGrid } from './CardGrid';
 export { Tile, TileGrid } from './TileGrid';
+export { NewYear } from './NewYear';
 export { CountBadge } from './CountBadge';
 export { PictureChoice } from './PictureChoice';
 export { ChildAvatar } from './ChildAvatar';

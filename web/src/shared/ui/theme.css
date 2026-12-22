@@ -65,6 +65,13 @@
   --color-icon-grey: #737378;
   --color-on-icon: #ffffff;
 
+  /* The New Year look (NewYear): decoration only. The pale edge shows the white (the
+     hat's fur, the snow on a tile) on a cell. */
+  --color-hat: #d9202e;
+  --color-new-year-white: #ffffff;
+  --color-new-year-edge: #b9c7d9;
+  --color-snow: #b4cbe6;
+
   --font-*: initial;
   --font-sans:
     -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
@@ -92,6 +99,20 @@
   @keyframes sheet-up {
     from {
       transform: translateY(100%);
+    }
+  }
+
+  /* A snowflake falling through the window, swaying (NewYear, which sets each one's duration). */
+  --animate-snow-fall: snow-fall 18s linear infinite;
+  @keyframes snow-fall {
+    from {
+      transform: translate(0, -2rem) rotate(0deg);
+    }
+    50% {
+      transform: translate(1.5rem, 50vh) rotate(90deg);
+    }
+    to {
+      transform: translate(0, calc(100vh + 2rem)) rotate(180deg);
     }
   }
 }
@@ -191,6 +212,7 @@
     --color-icon-pink: #e02d63;
     --color-icon-grey: #7c7c82;
     --color-on-icon: #ffffff;
+    --color-snow: #6b7f99;
     --child-tint-amount: 34%;
   }
 

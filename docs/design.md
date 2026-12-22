@@ -26,7 +26,7 @@ step with the headings).
   SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu,
   Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar,
   PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge,
-  RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+  NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
 
 ## Tokens
 
@@ -65,6 +65,10 @@ a new token here, with its light and dark values.
 | `child`            | the Child color  | the Child color  | a Child avatar's drawing (`ChildAvatar`)   |
 | `child-tint`       | Child color 22% on `cell` | Child color 34% on `cell` | the circle under it |
 | `child-face`       | Child color 38% on white | same           | the drawing's face                         |
+| `hat`              | `#D9202E`        | `#D9202E`        | the New Year hat (`NewYear`)               |
+| `new-year-white`   | `#FFFFFF`        | `#FFFFFF`        | the hat's fur, the snow on a `Tile`        |
+| `new-year-edge`    | `#B9C7D9`        | `#B9C7D9`        | the line around that white                 |
+| `snow`             | `#B4CBE6`        | `#6B7F99`        | the snowflakes (`NewYear`)                 |
 
 Contrast is WCAG AA (4.5:1 for text) in both themes, checked by `shared/ui/theme.test.ts` for every
 text/background pair; a new token that carries text or sits under it gets its pair there. The Child
@@ -979,6 +983,15 @@ A red circle with a white number, iOS app-badge style: how many things wait on t
 bare number. 20px tall, at least as wide, `caption` semibold with tabular digits, in `on-accent`
 on `destructive-fill` (a pair `theme.test.ts` checks at 4.5:1 in both themes), with a 2px `cell`
 ring that keeps it apart from what it overlaps.
+
+### NewYear
+
+The New Year look of a screen (Home, 15 December to 14 January): wraps its content, `on` or not.
+On, sparse snowflakes (`snow`) fall slowly over the window, behind the content, snow
+lies on the top edge of every `Tile` inside (under its `CountBadge`, clear of its picture), and
+every `card` `ChildAvatar` wears a red hat in the middle, on the drawing's head or over the initial.
+Off, or outside it, neither changes. Decorative: hidden from screen readers, and taps
+go through. With reduced motion there is no falling snow, the rest stays.
 
 ### RadarWheel
 

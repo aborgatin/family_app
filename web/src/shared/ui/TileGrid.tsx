@@ -6,6 +6,7 @@ import { GridSection } from './GridSection';
 import type { IconName } from './Icon';
 import { IconSquare, type IconColor } from './IconSquare';
 import { RouterLink } from './linkState';
+import { SnowCap } from './NewYear';
 import { Toast } from './Toast';
 
 /** Shows a message in the grid's `Toast`: what an upcoming Tile will be. */
@@ -87,7 +88,12 @@ export function Tile(props: TileProps) {
   const { t } = useTranslation();
   const showToast = useContext(ShowToast);
   const { label, icon, color } = props;
-  const square = <IconSquare icon={icon} color={color} large />;
+  const square = (
+    <span className="relative">
+      <IconSquare icon={icon} color={color} large />
+      <SnowCap />
+    </span>
+  );
   const name = <span className="max-w-full truncate px-0.5 text-caption">{label}</span>;
   if ('soon' in props) {
     const soon = t('ui.soon');
