@@ -64,8 +64,10 @@ interface GroupedSectionProps {
    * Makes the rows an edit-mode list (`EditableRow`s): «Изменить» / «Готово» in the header turns
    * edit mode on and off. An untitled group (`label`) shows the button alone, where a header would
    * be. `inNavBar`: the screen's nav bar has the button (`EditButton`), the header none.
+   * `'always'`: edit mode is always on, with no button, for a list that is only there to be
+   * edited (the screen «Разделы»).
    */
-  edit?: EditMode & { inNavBar?: boolean };
+  edit?: (EditMode & { inNavBar?: boolean }) | 'always';
   /**
    * A small text button at the right of the header, before «Изменить» (e.g. «Очистить»). Needs a
    * `header`. `expanded`: it shows or hides the group's rows (`aria-expanded`).
@@ -151,7 +153,7 @@ export function GroupedSection({
     invalid: (row) => texts.some((line) => isAbout(line, row) && line.tone === 'error'),
   };
 
-  const editInHeader = edit !== undefined && edit.inNavBar !== true;
+  const editInHeader = edit !== undefined && edit !== 'always' && edit.inNavBar !== true;
   return (
     <section
       aria-labelledby={header === undefined ? undefined : headerId}
@@ -191,7 +193,7 @@ export function GroupedSection({
       )}
       {(hasRows(children) || hasRows(after)) && (
         <div className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-4 overflow-hidden rounded-xl bg-cell">
-          <EditContext value={edit?.editing ?? false}>
+          <EditContext value={edit === 'always' || edit?.editing === true}>
             <SectionContext value={rows}>
               {edit === undefined
                 ? children

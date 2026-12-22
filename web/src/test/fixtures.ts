@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { nameBasedId } from '@/shared/sync';
 
 /** The `n`th id of a test's seeded rows of one kind, `<prefix>-0000-4000-8000-<n, 12 digits>`. */
 export function fixtureId(prefix: string, n: number): string {
@@ -33,6 +34,17 @@ export function listRow(
 /** The `n`th Pin row of a test as the pull sends it (only the Member's own ever arrive): `listId` pinned. */
 export function pinRow(n: number, listId: string) {
   return { id: fixtureId('919e0000', n), listId };
+}
+
+/**
+ * A Module choice of Anna's as the pull sends it (#234), under the id every device gives it: what
+ * `fields` leaves out she never set.
+ */
+export function moduleChoiceRow(
+  module: string,
+  fields: { shown?: boolean | null; position?: number | null },
+) {
+  return { id: nameBasedId(anna.id, module), module, shown: null, position: null, ...fields };
 }
 
 /** The `n`th Category row of a test as the pull sends it, in the List `listId` at `position`. */

@@ -37,6 +37,7 @@ export const SYNCED_TABLES = [
   'idea',
   'idea_comment',
   'pin',
+  'module_choice',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -162,6 +163,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   // a List the other Member makes Private leaves as a tombstone while its Pin stays, to show again
   // once it is Shared again (the server deletes the Pins of a deleted List itself).
   { pin: 'id, listId' },
+  // The Member's own Module choices (#234), one per Module, its id from the Member and the Module.
+  { module_choice: 'id' },
 ];
 
 interface Meta {

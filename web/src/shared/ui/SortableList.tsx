@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useEditing } from './GroupedSection';
 import { Icon } from './Icon';
 
-/** What a `SortableList` gives each row: pass it to the `EditableRow` as `sortable`. */
+/** What a `SortableList` gives each row: pass it to the `EditableRow` or `SwitchRow` as `sortable`. */
 export interface SortableRow {
   ref: (element: HTMLDivElement | null) => void;
   style: CSSProperties;
@@ -44,7 +44,7 @@ interface SortableListProps<T> {
    * then (the move failed), the rows go back.
    */
   onMove: (item: T, to: number) => Promise<unknown> | undefined;
-  /** Renders a row: an `EditableRow` with `sortable`. */
+  /** Renders a row: an `EditableRow` or a `SwitchRow` with `sortable`. */
   children: (item: T, sortable: SortableRow) => ReactNode;
 }
 

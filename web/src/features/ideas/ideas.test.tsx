@@ -7,13 +7,14 @@ import {
   invitesHandler,
   listRow,
   membersHandler,
+  moduleChoiceRow,
   pinRow,
   sessionHandler,
 } from '@/test/fixtures';
 import { FakeEventSource } from '@/test/eventSource';
 import { commentRow, ideaRow } from '@/test/ideas';
 import { upgradeStoreFrom } from '@/test/olderStore';
-import { moduleTile } from '@/test/home';
+import { moduleLabels, moduleTile } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -113,6 +114,22 @@ describe('The «Идеи» tile on Home', () => {
 
     const ideas = await moduleTile('Идеи, ждут вашего ответа: 2');
     expect(ideas).toHaveTextContent(/^Идеи2ждут вашего ответа: 2$/);
+  });
+
+  it('counts them on the tile the Member moved first too', async () => {
+    const gifts = ideaRow('Подарки');
+    syncServer.seed('idea', [gifts]);
+    syncServer.seed('idea_comment', [
+      commentRow(gifts.id, boris.id, 'Как именно?', { asksAuthor: true }),
+    ]);
+    syncServer.seed('module_choice', [moduleChoiceRow('ideas', { shown: true, position: 1 })]);
+
+    renderApp('/');
+
+    await moduleTile('Идеи, ждут вашего ответа: 1');
+    await waitFor(async () => {
+      expect((await moduleLabels())[0]).toMatch(/^Идеи1/);
+    });
   });
 });
 

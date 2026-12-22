@@ -2,7 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CountBadge } from './CountBadge';
 import { CONTROL_FOCUS } from './fieldFocus';
-import { GridSection } from './GridSection';
+import { GridSection, type GridAction } from './GridSection';
 import type { IconName } from './Icon';
 import { IconSquare, type IconColor } from './IconSquare';
 import { RouterLink } from './linkState';
@@ -15,6 +15,8 @@ const ShowToast = createContext<(message: string) => void>(() => undefined);
 interface TileGridProps {
   /** Already translated; shown in small capitals above the cell, and names it (a region). */
   header: string;
+  /** A small text link at the right of the header («Изменить»). */
+  action?: GridAction;
   /** The `Tile`s, in order. */
   children: ReactNode;
 }
@@ -23,11 +25,12 @@ interface TileGridProps {
  * A grouped cell of `Tile`s, as many to a row as fit (Home «Разделы»), headed like a
  * `GroupedSection`. It holds the `Toast` an upcoming Tile shows: one at a time, the latest tap's.
  */
-export function TileGrid({ header, children }: TileGridProps) {
+export function TileGrid({ header, action, children }: TileGridProps) {
   const [toast, setToast] = useState<string>();
   return (
     <GridSection
       header={header}
+      action={action}
       className={GRID}
       after={
         <Toast
