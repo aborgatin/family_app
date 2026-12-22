@@ -1,0 +1,74 @@
+{
+  "_about": "The one rule for comparing Ingredient names, and the id a name's row in usually_at_home has (sync.md \"Client UUIDs\"; ids as Python's uuid.uuid5 gives them). Run by the web's ingredientNames.test.ts and usuallyAtHome.test.ts and the server's ItemNamesTest and UsuallyAtHomeSyncTest.",
+  "same": [
+    {
+      "name": "case",
+      "one": "Лук",
+      "other": "лук"
+    },
+    {
+      "name": "spaces around",
+      "one": "  Лук ",
+      "other": "лук"
+    },
+    {
+      "name": "a no-break space around",
+      "one": " Лук ",
+      "other": "лук"
+    },
+    {
+      "name": "ё and е",
+      "one": "Свёкла",
+      "other": "свекла"
+    },
+    {
+      "name": "capital ё and е",
+      "one": "СВЁКЛА",
+      "other": "Свекла"
+    },
+    {
+      "name": "ё typed as е with a combining diaeresis",
+      "one": "Свёкла",
+      "other": "свекла"
+    }
+  ],
+  "different": [
+    {
+      "name": "a longer name",
+      "one": "Лук",
+      "other": "Лук-порей"
+    },
+    {
+      "name": "a part of a name",
+      "one": "Рис",
+      "other": "Ирис"
+    },
+    {
+      "name": "й, a letter of its own",
+      "one": "Чай",
+      "other": "Чаи"
+    },
+    {
+      "name": "spaces inside",
+      "one": "Лавровый лист",
+      "other": "Лавровый  лист"
+    },
+    {
+      "name": "a plural",
+      "one": "Яйцо",
+      "other": "Яйца"
+    }
+  ],
+  "usuallyAtHomeId": [
+    {
+      "name": "Соль",
+      "ingredient": "Соль",
+      "id": "a2a84f76-d093-5b3f-8e5a-971fa1316e33"
+    },
+    {
+      "name": " Чёрный перец ",
+      "ingredient": " Чёрный перец ",
+      "id": "12a43b15-88cb-5efa-addd-e02d15c79843"
+    }
+  ]
+}

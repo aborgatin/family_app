@@ -48,6 +48,8 @@ jobs:
               - web/src/shared/sync/saveRejection.ts
               # The Java ports of the Goals rules run the web's case files (spec #167).
               - web/src/features/goals/cases/**
+              # ItemNamesTest runs the web's cases of comparing Ingredient names (#255).
+              - web/src/shared/cases/**
               # The push payload contract: PushPayloadExamplesTest sends each example (#114).
               - web/src/serviceWorker/fixtures/**
               # GlossaryNamesTest reads the avoid-words from the web's lint config (N1).

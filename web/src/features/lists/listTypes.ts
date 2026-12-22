@@ -109,6 +109,11 @@ export interface Item {
    * arrives; never sent (the server sets done at itself).
    */
   doneHereAt?: number;
+  /**
+   * When this device last gave it its name or its Category, or opened it again (ms), kept only until
+   * the server's copy arrives; never sent (the server keeps the Category in the Item history).
+   */
+  placedHereAt?: number;
   /** The Creator's Member id. Set by the server: absent until the pull after adding the Item. */
   creatorId?: string;
   /** ISO-8601. Set by the server: absent until the pull after adding the Item. */
@@ -126,12 +131,15 @@ export interface Category {
 
 /**
  * One name of a Shopping list's Item history as the local store keeps it (the fields the sync
- * pull sends): its latest spelling and when it was last used. Written by the server only.
+ * pull sends): its latest spelling, the Category it last had and when it was last used. Written by
+ * the server only.
  */
 export interface ItemHistoryName {
   id: string;
   listId: string;
   name: string;
+  /** `null`: the Unnamed category; absent on a row pulled before it was kept (#255). */
+  categoryId?: string | null;
   /** ISO-8601. */
   lastUsedAt: string;
 }

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import io.github.aborgatin.familyapp.RuleCases;
+import io.github.aborgatin.familyapp.sync.NameBasedId;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +22,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 class GoalRuleCasesTest {
 
   static Stream<Arguments> yearMarker() {
-    return RuleCases.of("yearMarker.json", "yearMarker");
+    return RuleCases.of("goals/cases/yearMarker.json", "yearMarker");
   }
 
   @ParameterizedTest(name = "Year marker {0}")
@@ -31,7 +33,7 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> numberProgress() {
-    return RuleCases.of("progress.json", "number");
+    return RuleCases.of("goals/cases/progress.json", "number");
   }
 
   @ParameterizedTest(name = "Number progress {0}")
@@ -46,7 +48,7 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> stepsProgress() {
-    return RuleCases.of("progress.json", "steps");
+    return RuleCases.of("goals/cases/progress.json", "steps");
   }
 
   @ParameterizedTest(name = "By tasks progress {0}")
@@ -57,7 +59,7 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> checkInsIn() {
-    return RuleCases.of("progress.json", "checkInsIn");
+    return RuleCases.of("goals/cases/progress.json", "checkInsIn");
   }
 
   @ParameterizedTest(name = "From habit count {0}")
@@ -68,7 +70,7 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> habitProgress() {
-    return RuleCases.of("progress.json", "habit");
+    return RuleCases.of("goals/cases/progress.json", "habit");
   }
 
   @ParameterizedTest(name = "From habit progress {0}")
@@ -79,7 +81,7 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> streak() {
-    return RuleCases.of("streak.json", "streak");
+    return RuleCases.of("goals/cases/streak.json", "streak");
   }
 
   @ParameterizedTest(name = "Streak {0}")
@@ -107,7 +109,7 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> thisPeriod() {
-    return RuleCases.of("streak.json", "thisPeriod");
+    return RuleCases.of("goals/cases/streak.json", "thisPeriod");
   }
 
   @ParameterizedTest(name = "This period {0}")
@@ -122,18 +124,18 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> nameBasedId() {
-    return RuleCases.of("nameBasedId.json", "nameBasedId");
+    return RuleCases.of("goals/cases/nameBasedId.json", "nameBasedId");
   }
 
   @ParameterizedTest(name = "Name-based id {0}")
   @MethodSource
   void nameBasedId(String name, JsonNode c) {
-    assertThat(GoalRowIds.nameBased(uuid(c.path("namespace")), c.path("text").asText()))
+    assertThat(NameBasedId.of(uuid(c.path("namespace")), c.path("text").asText()))
         .isEqualTo(uuid(c.path("id")));
   }
 
   static Stream<Arguments> areaRatingId() {
-    return RuleCases.of("nameBasedId.json", "areaRatingId");
+    return RuleCases.of("goals/cases/nameBasedId.json", "areaRatingId");
   }
 
   @ParameterizedTest(name = "Area rating id {0}")
@@ -146,7 +148,7 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> checkInId() {
-    return RuleCases.of("nameBasedId.json", "checkInId");
+    return RuleCases.of("goals/cases/nameBasedId.json", "checkInId");
   }
 
   @ParameterizedTest(name = "Check-in id {0}")
@@ -157,7 +159,7 @@ class GoalRuleCasesTest {
   }
 
   static Stream<Arguments> monthlyReviewId() {
-    return RuleCases.of("nameBasedId.json", "monthlyReviewId");
+    return RuleCases.of("goals/cases/nameBasedId.json", "monthlyReviewId");
   }
 
   @ParameterizedTest(name = "Monthly review id {0}")
