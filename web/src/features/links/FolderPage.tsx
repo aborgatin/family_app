@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { Button, EmptyState, GroupedSection, NavMenu, Page } from '@/shared/ui';
+import { Button, EmptyState, GroupedSection, NavMenu, Page, Sections } from '@/shared/ui';
 import { LinkRow } from './LinkRow';
 import { LinksMissing } from './LinksMissing';
 import { folderSettingsPath, LINKS_PATH } from './linksPaths';
@@ -51,11 +51,13 @@ export function FolderPage() {
       {inFolder.length === 0 ? (
         <EmptyState>{t('links.folder.empty')}</EmptyState>
       ) : (
-        <GroupedSection label={t('links.title')}>
-          {inFolder.map((link) => (
-            <LinkRow key={link.id} link={link} />
-          ))}
-        </GroupedSection>
+        <Sections>
+          <GroupedSection label={t('links.title')}>
+            {inFolder.map((link) => (
+              <LinkRow key={link.id} link={link} />
+            ))}
+          </GroupedSection>
+        </Sections>
       )}
     </Page>
   );

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CONTROL_FOCUS } from './fieldFocus';
+import { CONTROL_FOCUS, FIELD_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
 
 interface SearchFieldProps {
@@ -46,7 +46,7 @@ export function SearchField({ label, value, onChange }: SearchFieldProps) {
           'block w-full min-w-0 appearance-none rounded-[10px] bg-fill pr-10 pl-9 text-body ' +
           'text-label placeholder:text-secondary-label pointer-coarse:min-h-11 ' +
           'pointer-fine:min-h-8 [&::-webkit-search-cancel-button]:hidden ' +
-          CONTROL_FOCUS
+          FIELD_FOCUS
         }
       />
       {value !== '' && (

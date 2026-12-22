@@ -108,8 +108,8 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
-/** The Modules on the screen «Главный экран» (#234). */
-const MODULES = ["Медкарта", "Цели", "Идеи", "Ссылки", "Рецепты", "Поездки"];
+/** The Modules on for a Member who never chose, on the screen «Главный экран» (#234): no trial one. */
+const MODULES = ["Медкарта", "Цели", "Идеи", "Рецепты", "Поездки"];
 /** The Home blocks on the screen «Главный экран» (#237). */
 const BLOCKS = ["Разделы", "Сегодня", "Закреплённые"];
 /** A step on the screen «Главный экран» that turns off this switch of its list «Блоки» or «Разделы». */
@@ -438,6 +438,64 @@ const STARTER_AREAS = [
   "Отдых и хобби",
   "Дом",
 ];
+/**
+ * Fills «Ссылки» (#262) by SQL, quicker than by hand and with Links of Борис's: Анна's «Моё» with
+ * one Link, her Shared «Кино» and «Рецепты» (empty), Борис's Shared «Поездки», «Кино» pinned; then
+ * opens «Ссылки».
+ */
+const fillLinks = async (page, { sql }) => {
+  await sql(`
+    INSERT INTO folder (id, name, visibility, owner_id, icon, icon_color, created_at)
+    SELECT f.id::uuid, f.name, 'SHARED', m.id, f.icon, f.color, now()
+    FROM (VALUES
+      ('f01de000-0000-4000-8000-000000000001', 'Кино', 'anna', 'star', 'red'),
+      ('f01de000-0000-4000-8000-000000000002', 'Рецепты', 'anna', NULL, NULL),
+      ('f01de000-0000-4000-8000-000000000003', 'Поездки', 'boris', 'plane', 'teal')
+    ) AS f (id, name, owner, icon, color)
+    JOIN member m ON m.email = f.owner || '@example.com';
+    INSERT INTO link (id, folder_id, creator_id, address, title, note, created_at)
+    SELECT l.id::uuid, coalesce(l.folder::uuid,
+        (SELECT id FROM folder WHERE starting AND owner_id = (SELECT id FROM member WHERE email = 'anna@example.com'))),
+      m.id, l.address, l.title, l.note, now() - l.days * interval '1 day'
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000001', 'f01de000-0000-4000-8000-000000000001', 'anna',
+        'https://www.youtube.com/watch?v=dune', 'Дюна: часть третья, трейлер', 'Посмотреть вместе на выходных', 1),
+      ('11c00000-0000-4000-8000-000000000002', 'f01de000-0000-4000-8000-000000000001', 'boris',
+        'https://www.instagram.com/reel/C1a2b3', NULL, 'Как снимали сцену в пустыне', 2),
+      ('11c00000-0000-4000-8000-000000000003', 'f01de000-0000-4000-8000-000000000001', 'boris',
+        'https://t.me/kino/1204', 'Афиша на январь', NULL, 3),
+      ('11c00000-0000-4000-8000-000000000004', 'f01de000-0000-4000-8000-000000000001', 'anna',
+        'https://kino.example.com/films/2026/zelyonaya-milya?from=share&utm_source=app', NULL, NULL, 4),
+      ('11c00000-0000-4000-8000-000000000005', 'f01de000-0000-4000-8000-000000000003', 'boris',
+        'https://trains.example.com/nice', 'Поезд в Ниццу', NULL, 5),
+      ('11c00000-0000-4000-8000-000000000006', NULL, 'anna',
+        'https://shop.example.com/scarf', 'Зелёный шарф', NULL, 6)
+    ) AS l (id, folder, creator, address, title, note, days)
+    JOIN member m ON m.email = l.creator || '@example.com';
+    INSERT INTO folder_pin (id, folder_id, member_id)
+    SELECT gen_random_uuid(), 'f01de000-0000-4000-8000-000000000001', id
+    FROM member WHERE email = 'anna@example.com';`);
+  await page.reload();
+  await page.waitForSelector("role=link[name=/^Поездки/]");
+};
+/** Steps on /links that fill it and open the Folder «Кино». */
+const cinemaFolder = [
+  fillLinks,
+  { click: "role=link[name=/^Кино/]" },
+  { waitFor: "role=link[name=/^Дюна/]" },
+];
+/** The «+» of «Ссылки» and of a Folder. */
+const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
+/** Steps on /links, as seeded, that delete Анна's only Folder, «Моё». */
+const noFolder = [
+  { click: "role=link[name=/^Моё/]" },
+  LIST_MENU,
+  { click: 'role=menuitem[name="Настройки"]' },
+  { click: 'role=button[name="Удалить папку"]' },
+  { click: 'role=dialog >> role=button[name="Удалить"]' },
+  { waitFor: "text=Папок пока нет" },
+];
+
 /** Scrolls to the end of «Взрослые»: its Invites, «Новая ссылка» and the footer. */
 const showInvites = toSection("Взрослые", 200);
 
@@ -629,7 +687,7 @@ export default {
 
     // Home
     // «Дети» with the seed's three Children (the odd last tile at the left), «Разделы» with the
-    // Goals switch off (#215: «Цели» shown all the same; «Ссылки», «Рецепты», «Поездки» greyed), then
+    // Goals switch off (#215: «Цели» shown all the same; «Рецепты», «Поездки» greyed), then
     // «Закреплённые»: Анна's pinned Lists by kind, then name, Маша's «Школа» among them (#214).
     {
       name: "home",
@@ -703,13 +761,13 @@ export default {
         },
       ],
     },
-    // Three Modules hidden and «Идеи» moved to the front (#234), then every one hidden: no «Разделы».
+    // Two Modules hidden and «Идеи» moved to the front (#234), then every one hidden: no «Разделы».
     {
       name: "home-modules-chosen",
       path: "/settings/modules",
       isolate: true,
       steps: [
-        ...["Ссылки", "Рецепты", "Поездки"].map(hideModule),
+        ...["Рецепты", "Поездки"].map(hideModule),
         moveIdeasFirst,
         ...backToHome,
         { waitFor: 'role=region[name="Разделы"] >> role=link[name="Идеи"]' },
@@ -2523,19 +2581,22 @@ export default {
       path: "/settings",
       steps: [{ waitFor: 'role=link[name=/^Уведомления/]' }, { waitFor: 'role=combobox[name="Тема"]' }],
     },
-    // «Главный экран» (#234, #237): a switch and a drag handle per Home block and per Module; then two
-    // Modules off and «Идеи» first; then «Закреплённые» first and «Разделы» off, its footer saying so;
+    // «Главный экран» (#234, #237): a switch and a drag handle per Home block and per Module, «Ссылки»
+    // off and marked «Пробуем» (#262); then two Modules off and «Идеи» first; then «Закреплённые» first and «Разделы» off, its footer saying so;
     // then every Module off, said under «Блоки».
     {
       name: "settings-modules",
       path: "/settings/modules",
-      steps: [{ waitFor: 'role=switch[name="Поездки"]' }],
+      steps: [
+        { waitFor: 'role=switch[name="Поездки"]' },
+        { waitFor: 'role=switch[name="Ссылки"][checked=false]' },
+      ],
     },
     {
       name: "settings-modules-chosen",
       path: "/settings/modules",
       isolate: true,
-      steps: [...["Ссылки", "Поездки"].map(hideModule), moveIdeasFirst],
+      steps: [...["Рецепты", "Поездки"].map(hideModule), moveIdeasFirst],
     },
     {
       name: "settings-blocks-chosen",
@@ -4096,6 +4157,234 @@ export default {
         borisIdea,
         { click: 'role=link[name=/^Тёмная тема/]' },
         { waitFor: 'role=heading[level=1][name="Тёмная тема по расписанию"]' },
+      ],
+    },
+    // «Ссылки» (#262), a trial Module: its tile on Home once «Главный экран» turns it on.
+    {
+      name: "home-links",
+      group: "Links",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [
+        { click: `role=list[name="Разделы"] >> text="Ссылки"` },
+        { waitFor: 'role=switch[name="Ссылки"][checked=true]' },
+        ...backToHome,
+        { waitFor: 'role=region[name="Разделы"] >> role=link[name="Ссылки"]' },
+      ],
+    },
+    // Folders pinned and not, one of Борис's among them.
+    {
+      name: "links",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+      ],
+    },
+    // Only «Моё», which every Member starts with.
+    {
+      name: "links-starting",
+      group: "Links",
+      path: "/links",
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+      ],
+    },
+    // No Folder at all: the offer to make one.
+    {
+      name: "links-none",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...noFolder,
+      ],
+    },
+    // The search: each Link found names its Folder.
+    {
+      name: "links-search",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        { fill: 'role=searchbox[name="Поиск"]', value: "example" },
+        { waitFor: "role=link[name=/Зелёный шарф/]" },
+      ],
+    },
+    // The search with nothing found.
+    {
+      name: "links-search-nothing",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        { fill: 'role=searchbox[name="Поиск"]', value: "самокат" },
+        { waitFor: "text=Ничего не нашлось" },
+      ],
+    },
+    // A Folder: a Link of each source; a title, a note or the address as its name.
+    {
+      name: "folder",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+      ],
+    },
+    // A Folder without Links.
+    {
+      name: "folder-empty",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        { click: "role=link[name=/^Рецепты/]" },
+        { waitFor: "text=В этой папке пока нет ссылок" },
+      ],
+    },
+    // A Folder's «⋯»: unpinning and «Настройки».
+    {
+      name: "folder-menu",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Открепить"]' },
+      ],
+    },
+    // «Настройки папки» for its Owner.
+    {
+      name: "folder-settings",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { click: 'role=menuitem[name="Настройки"]' },
+        { waitFor: 'role=button[name="Удалить папку"]' },
+      ],
+    },
+    // Deleting a Folder names how many Links go with it.
+    {
+      name: "folder-delete-confirm",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { click: 'role=menuitem[name="Настройки"]' },
+        { click: 'role=button[name="Удалить папку"]' },
+        { waitFor: "text=Удалить папку „Кино“ и 4 ссылки в ней?" },
+        { wait: 400 },
+      ],
+    },
+    // «Новая папка» with a name, a picked picture and «Личная».
+    {
+      name: "folder-new",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { click: 'role=button[name="Новая папка"]' },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Подарки" },
+        { click: 'role=dialog >> role=button[name="Иконка"]' },
+        { click: 'role=radio[name="Подарок"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=button[name="Готово"]' },
+        { click: 'role=dialog >> text="Личная"' },
+        { wait: 400 },
+      ],
+    },
+    // «Новая ссылка» filled in, «Моё» offered.
+    {
+      name: "link-new",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        NEW_LINK,
+        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "https://youtu.be/dune" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Дюна, трейлер" },
+        { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Посмотреть вместе" },
+        { wait: 400 },
+      ],
+    },
+    // Not a web address: refused under the fields.
+    {
+      name: "link-new-refused",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        NEW_LINK,
+        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "youtu.be/dune" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "text=Нужен адрес сайта" },
+        { wait: 400 },
+      ],
+    },
+    // With no Folder the sheet offers to make one.
+    {
+      name: "link-new-no-folder",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...noFolder,
+        NEW_LINK,
+        { waitFor: 'role=dialog >> role=button[name="Новая папка"]' },
+        { wait: 400 },
+      ],
+    },
+    // A Link with everything.
+    {
+      name: "link",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        { waitFor: 'role=combobox[name="Папка"]' },
+        { waitFor: "text=/^Добавила Анна/" },
+      ],
+    },
+    // A Link of only an address, a long one.
+    {
+      name: "link-address-only",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/zelyonaya/]" },
+        { waitFor: 'role=combobox[name="Папка"]' },
+      ],
+    },
+    // Анна's Link moved into «Моё», where its back goes now.
+    {
+      name: "link-moved",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        { select: 'role=combobox[name="Папка"]', value: "Моё" },
+        { waitFor: 'role=banner >> role=link[name="Моё"]' },
       ],
     },
     {
