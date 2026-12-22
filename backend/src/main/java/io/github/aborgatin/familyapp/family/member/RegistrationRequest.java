@@ -79,7 +79,7 @@ public record RegistrationRequest(
     String name = displayName == null ? "" : displayName.trim();
     if (name.isEmpty()) {
       errors.add(field, FieldErrors.REQUIRED);
-    } else if (name.codePointCount(0, name.length()) > MAX_DISPLAY_NAME_LENGTH) {
+    } else if (!FieldErrors.fits(name, MAX_DISPLAY_NAME_LENGTH)) {
       errors.add(field, FieldErrors.TOO_LONG);
     }
     return name;

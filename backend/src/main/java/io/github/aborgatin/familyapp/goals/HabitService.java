@@ -130,7 +130,7 @@ class HabitService implements SyncableTable {
             ? errors.requiredParsed("createdOn", operation.text("createdOn"), LocalDate::parse)
             : null;
     errors.throwIfAny();
-    if (!WholeNumbers.isWhole(times) || times < 1 || times > period.mostTimes) {
+    if (!FieldErrors.isWhole(times) || times < 1 || times > period.mostTimes) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "habit.target_out_of_range");
     }
     Habit.Details details =

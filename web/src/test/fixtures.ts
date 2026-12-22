@@ -189,3 +189,6 @@ export function sessionHandler(body: { bootstrapRequired: boolean; member: typeo
   });
   return { handler, calls };
 }
+
+/** An id the client made (S3): a random UUID. */
+export const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

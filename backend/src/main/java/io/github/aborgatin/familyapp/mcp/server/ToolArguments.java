@@ -181,7 +181,7 @@ final class ToolArguments {
       return Optional.empty();
     }
     if (value instanceof Number number
-        && number.doubleValue() == Math.rint(number.doubleValue())
+        && FieldErrors.isWhole(number.doubleValue())
         && number.doubleValue() >= min
         && number.doubleValue() <= max) {
       return Optional.of(number.intValue());
@@ -223,7 +223,7 @@ final class ToolArguments {
     List<Integer> pages = new ArrayList<>();
     for (Object page : list) {
       if (!(page instanceof Number number)
-          || number.doubleValue() != Math.rint(number.doubleValue())
+          || !FieldErrors.isWhole(number.doubleValue())
           || number.doubleValue() < 1
           || number.doubleValue() > Integer.MAX_VALUE
           || pages.contains(number.intValue())) {

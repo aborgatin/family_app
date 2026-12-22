@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAfter } from '@/test/dom';
 import {
+  UUID_V4,
   anna,
   boris,
   height,
@@ -23,8 +24,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 
 const NOT_SAVED = 'Не удалось сохранить';
 const OFFLINE = 'Нет связи с сервером';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
 const shoeSize: typeof weight = {
   id: '7a2d3d2f-0000-4000-8000-000000000003',
   name: 'Размер обуви',
@@ -323,7 +322,7 @@ describe('The «Новое поле» sheet', () => {
       expect(syncServer.operations('child_field')).toHaveLength(1);
     });
     const [added] = syncServer.operations('child_field');
-    expect(added?.id).toMatch(UUID);
+    expect(added?.id).toMatch(UUID_V4);
     expect(added?.op).toBe('upsert');
     expect(added?.fields).toEqual({
       name: 'Последний визит к врачу',

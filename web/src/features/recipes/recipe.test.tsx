@@ -1,14 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { liveUpdates } from '@/test/eventSource';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { backLink } from '@/test/navBar';
 import { ingredient, recipeRow, recipeRows, step } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { layOutRows } from '@/test/sortable';
-import { reconnect, syncServer } from '@/test/syncServer';
+import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 // A Recipe's own screen `/recipes/:id` and its form `/recipes/:id/edit` (spec #218, ticket #252):
 // what it shows, «В избранные», the servings stepper, filling it in, and deleting it.
@@ -134,7 +133,7 @@ describe('A Recipe', () => {
     await screen.findByRole('button', { name: 'В избранные' });
 
     syncServer.change('recipe', recipe.id, { favourite: true });
-    (await liveUpdates()).emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
+    await announceChanges();
 
     expect(await screen.findByRole('button', { name: 'Убрать из избранных' })).toBeInTheDocument();
   });
@@ -169,7 +168,7 @@ describe('The servings stepper', () => {
     await user.click(await screen.findByRole('button', { name: 'Больше порций' }));
 
     syncServer.change('recipe', recipe.id, { servings: 2 });
-    (await liveUpdates()).emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
+    await announceChanges();
 
     await waitFor(() => {
       expect(screen.getByRole('group', { name: 'Порции' })).toHaveTextContent('Порции2');
@@ -299,6 +298,43 @@ describe('A Recipe’s form', () => {
 
     expect(await screen.findByText('Недопустимое значение')).toBeInTheDocument();
     expect(syncServer.operations('recipe')).toEqual([]);
+  });
+
+  it.each([
+    ['ингредиент', 'Название', 100],
+    ['ингредиент', 'Единица', 20],
+    ['ингредиент', 'Уточнение', 200],
+    ['шаг', 'Что сделать', 4000],
+  ])('refuses a new %s with «%s» over %i characters', async (what, label, max) => {
+    const user = userEvent.setup();
+    open(recipeRow('Борщ'), '/edit');
+    await user.click(await screen.findByRole('button', { name: `Добавить ${what}` }));
+    const sheet = await screen.findByRole('dialog');
+    if (label !== 'Название' && what === 'ингредиент') {
+      await user.type(within(sheet).getByLabelText('Название'), 'Лук');
+    }
+    await user.click(within(sheet).getByLabelText(label));
+    await user.paste('щ'.repeat(max + 1));
+
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    expect(await within(sheet).findByText('Слишком длинно')).toBeInTheDocument();
+    expect(within(sheet).getByLabelText(label)).toBeInvalid();
+    expect(syncServer.operations('recipe')).toEqual([]);
+  });
+
+  it('takes a hundred Ingredients and no more', async () => {
+    const many = Array.from({ length: 99 }, (_, n) => ingredient(`Ингредиент ${String(n)}`));
+    const user = userEvent.setup();
+    open(recipeRow('Рагу', { ingredients: many }), '/edit');
+
+    await user.click(await screen.findByRole('button', { name: 'Добавить ингредиент' }));
+    const sheet = await screen.findByRole('dialog');
+    await user.type(within(sheet).getByLabelText('Название'), 'Соль{Enter}');
+
+    expect(await screen.findByText('Больше 100 добавить нельзя.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Добавить ингредиент' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Добавить шаг' })).toBeInTheDocument();
   });
 
   it('changes an Ingredient in its place, and sends nothing when nothing changed', async () => {

@@ -19,7 +19,7 @@ import { recipePath } from './recipesPaths';
 import { fits, NO_SEARCH } from './recipeSearch';
 import { readRecipesTab, storeRecipesTab, type RecipesTab } from './recipesTab';
 import { minutesText } from './recipeTexts';
-import { isOnlyLink, newRecipeId, useRecipes, type Recipe } from './useRecipes';
+import { isOnlyLink, newId, useRecipes, type Recipe } from './useRecipes';
 
 interface RecipesPageProps {
   /** Path of Home, where the screen goes back to. */
@@ -46,7 +46,7 @@ export function RecipesPage({ homePath }: RecipesPageProps) {
     storeRecipesTab(chosen);
   };
   const startAdding = () => {
-    setAddingId(newRecipeId());
+    setAddingId(newId());
   };
   const inTab =
     load.status === 'ready'

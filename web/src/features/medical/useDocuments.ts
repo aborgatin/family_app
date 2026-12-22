@@ -9,13 +9,14 @@ import {
 } from '@/shared/api';
 import { cachedFile, forgetFile, forgetFilesExcept, keepFile } from '@/shared/files';
 import { byId, deleteRow, flushOutbox, requestSync, upsertRow, useRows } from '@/shared/sync';
+import { trimmedOrNone } from '@/shared/text';
 import {
   documentFileUrl,
   documentIdOf,
   downloadDocumentFile,
   uploadDocument,
 } from './documentsApi';
-import { isOn, optionalText, type MedicalDocument, type Person } from './medicalTypes';
+import { isOn, type MedicalDocument, type Person } from './medicalTypes';
 
 /** The largest file a Document may have: 20 MB (the server's limit, checked here first). */
 export const DOCUMENT_MAX_SIZE = 20 * 1024 * 1024;
@@ -122,7 +123,7 @@ export function useDocuments(person: Person) {
       upsertRow('document', document.id, {
         title: details.title.trim(),
         date: details.date,
-        description: optionalText(details.description),
+        description: trimmedOrNone(details.description),
       }),
     [],
   );
@@ -147,7 +148,7 @@ function uploadForm(person: Person, id: string, file: File, details: DocumentDet
   }
   form.append('title', details.title.trim());
   form.append('date', details.date);
-  const description = optionalText(details.description);
+  const description = trimmedOrNone(details.description);
   if (description !== null) form.append('description', description);
   form.append('file', file);
   return form;

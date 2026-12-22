@@ -44,7 +44,7 @@ record ChildFieldValueRequest(
       if (!value.isEmpty()) {
         switch (type) {
           case TEXT -> {
-            if (value.codePointCount(0, value.length()) > MAX_TEXT_LENGTH) {
+            if (!FieldErrors.fits(value, MAX_TEXT_LENGTH)) {
               errors.add("value", FieldErrors.TOO_LONG);
             }
           }

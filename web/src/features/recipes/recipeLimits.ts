@@ -1,5 +1,6 @@
-import { ApiError, throwIfTooLong } from '@/shared/api';
+import { invalidValue, throwIfTooLong } from '@/shared/api';
 import { formatNumber, parseDecimal } from '@/shared/numbers';
+import { trimmedOrNone } from '@/shared/text';
 import type { Ingredient } from './useRecipes';
 
 // What the server takes of a Recipe (`recipes.RecipeFields`), checked here before anything is
@@ -37,7 +38,7 @@ export function wholeNumber(field: NumberField, text: string): number | null {
   const [least, most] = NUMBER_RANGE[field];
   const value = parseDecimal(text);
   if (value === undefined || !Number.isInteger(value) || value < least || value > most) {
-    throw invalid(field);
+    throw invalidValue(field);
   }
   return value;
 }
@@ -69,8 +70,8 @@ export function ingredientOf(
   before: Ingredient | undefined,
 ): Omit<Ingredient, 'id'> {
   const name = draft.name.trim();
-  const unit = textOrNone(draft.unit);
-  const remark = textOrNone(draft.remark);
+  const unit = trimmedOrNone(draft.unit);
+  const remark = trimmedOrNone(draft.remark);
   throwIfTooLong('name', name, INGREDIENT_NAME_MAX);
   throwIfTooLong('unit', unit ?? '', UNIT_MAX);
   throwIfTooLong('remark', remark ?? '', REMARK_MAX);
@@ -87,16 +88,6 @@ function amountText(ingredient: Ingredient | undefined): string {
 function amountOf(text: string): number | null {
   if (text.trim() === '') return null;
   const amount = parseDecimal(text);
-  if (amount === undefined || amount <= 0 || amount > AMOUNT_MAX) throw invalid('amount');
+  if (amount === undefined || amount <= 0 || amount > AMOUNT_MAX) throw invalidValue('amount');
   return amount;
-}
-
-/** Trimmed; blank is none. */
-export function textOrNone(text: string): string | null {
-  const trimmed = text.trim();
-  return trimmed === '' ? null : trimmed;
-}
-
-function invalid(field: string): ApiError {
-  return new ApiError(400, 'validation.failed', { errors: [{ field, code: 'value.invalid' }] });
 }

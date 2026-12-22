@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  UUID_V4,
   anna,
   boris,
   fixtureId,
@@ -19,8 +20,6 @@ import { syncServer } from '@/test/syncServer';
 // Medicines in Settings (spec #128, ticket #130; their own screen since #223): the Family's list
 // «Лекарства», built like Child fields, with «Изменить» in the nav bar. A name is unique ignoring
 // case; a deleted Medicine leaves the list.
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
@@ -137,7 +136,7 @@ describe('The «Новое лекарство» sheet', () => {
       expect(syncServer.operations('medicine')).toHaveLength(1);
     });
     const [added] = syncServer.operations('medicine');
-    expect(added?.id).toMatch(UUID);
+    expect(added?.id).toMatch(UUID_V4);
     expect(added?.fields).toEqual({ name: 'Ибупрофен 20 мг/мл' });
   });
 

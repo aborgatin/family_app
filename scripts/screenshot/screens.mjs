@@ -17,6 +17,7 @@ import {
   rowActions,
   section,
   shortenTimer,
+  sqlEscaped,
   toSection,
   today,
   updateInstalling,
@@ -293,7 +294,7 @@ const LAST_YEAR = lastYear();
  * last year's: the switcher offers it, and its Goals carry over to this year, on any day.
  */
 const toLastYear = (...names) => async (page, { sql }) => {
-  const quoted = names.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
+  const quoted = names.map((name) => `'${sqlEscaped(name)}'`).join(", ");
   await sql(`UPDATE goal SET year = ${lastYear()} WHERE name IN (${quoted});`);
   await page.reload();
   await page.waitForSelector('role=combobox[name="Год"]');
@@ -565,8 +566,8 @@ const RECIPES = [
  * the screen: only «Новый рецепт» and the form would make them on the screens.
  */
 const recipes = (rows) => async (page, { sql }) => {
-  const text = (value) => (value == null ? "NULL" : `'${value}'`);
-  const json = (value) => `'${JSON.stringify(value)}'::jsonb`;
+  const text = (value) => (value == null ? "NULL" : `'${sqlEscaped(value)}'`);
+  const json = (value) => `'${sqlEscaped(JSON.stringify(value))}'::jsonb`;
   const entryId = (row, at) => `00000000-0000-4000-8000-${String(row * 100 + at).padStart(12, "0")}`;
   const values = rows.map((row, index) => {
     const ingredients = (row.ingredients ?? []).map(([name, amount, unit, remark], at) => ({

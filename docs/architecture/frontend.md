@@ -111,6 +111,8 @@ web/src/
     palette/            Child color palette and Avatar set, read by the backend too
     dates/              days written YYYY-MM-DD: parsing, comparing, showing them
     numbers/            numbers with a decimal comma: parsing, showing them
+    text/               an optional text as saved: trimmed, blank as none
+    links/              http(s) links in what the Member typed
     clock/              now, a new value at midnight and on return to the foreground
     ui/                 the only place that draws (U1; docs/design.md): tokens, the kit's components,
                         auto-save hooks
@@ -1796,12 +1798,13 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 «Рецепты» (spec #218, ticket #252), `features/recipes`, a Trial Module:
 
-- **Data**: `useRecipes()` → `{load, add(id, name, source), setText, setNumber, setMakeAhead,
-  setFavourite, setIngredients, setSteps, remove}` on the local store and the Outbox
-  (`useSyncedRows('recipe', …)`), offline too. `load` is newest `createdAt` first, then id; until
-  the pull brings a new Recipe back its `createdAt` is this device's now and it is in «Сохранённые»
-  (`upsertRow`'s `local`). `setIngredients` and `setSteps` send the whole list, and nothing when it
-  is the same: a list is one field, so sending it needlessly would undo the other Member's change.
+- **Data**: `useRecipe(id)`, one Recipe with the ways to change it, over `useRecipes()` → `{load,
+  add(id, name, source), setText, setNumber, setMakeAhead, setFavourite, setIngredients, setSteps,
+  remove}` on the local store and the Outbox (`useSyncedRows('recipe', …)`), offline too. `load` is
+  newest `createdAt` first, then id; until the pull brings a new Recipe back its `createdAt` is this
+  device's now and it is in «Сохранённые» (`upsertRow`'s `local`). `setIngredients` and `setSteps`
+  send the whole list, and nothing when it is the same: a list is one field, so sending it
+  needlessly would undo the other Member's change.
 - **Limits** (`recipeLimits.ts`): what the server takes of each field (backend.md "`recipes`"),
   checked before saving and thrown as the `ApiError` it would answer, so the rows show the usual
   messages. An Ingredient's amount left as the sheet showed it stays exactly as stored.
@@ -1953,6 +1956,8 @@ helper a second test file needs moves here.
 | `network` (`@/test/network`) | a real loss of signal: every request fails, whatever handler would answer |
 | `FakeEventSource` (`@/test/eventSource`) | live updates: `latest().emit('changed', …)`, a dropped connection |
 | `reconnect()` (`@/test/syncServer`) | the connection is back after `goOffline()`: the app notices (`online` event) and sends what is waiting |
+| `announceChanges()` (`@/test/syncServer`) | the server announces its latest Version on that connection, as after the other Member's commit: the app pulls |
+| `UUID_V4` (`@/test/fixtures`) | an id the client made |
 | `liveUpdates()` (`@/test/eventSource`) | the live-update connection the app made, opened, to `emit` on |
 | `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`) | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |

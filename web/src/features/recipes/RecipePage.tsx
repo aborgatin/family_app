@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
+import { isLink, linkText } from '@/shared/links';
 import {
   CoverHeader,
   DefaultCover,
@@ -16,8 +17,8 @@ import { amountFor } from './amounts';
 import { NoRecipe } from './NoRecipe';
 import { NUMBER_RANGE } from './recipeLimits';
 import { RECIPES_PATH, recipeEditPath } from './recipesPaths';
-import { linkText, recipeByline } from './recipeTexts';
-import { isLink, isNameOnly, useRecipes, type Recipe } from './useRecipes';
+import { recipeByline } from './recipeTexts';
+import { isNameOnly, useRecipe, type Recipe } from './useRecipes';
 
 /**
  * A Recipe's screen (`/recipes/:recipeId`), back to the Recipes: its picture, «В избранные» (the
@@ -28,8 +29,7 @@ import { isLink, isNameOnly, useRecipes, type Recipe } from './useRecipes';
 export function RecipePage() {
   const { t } = useTranslation();
   const { recipeId } = useParams();
-  const { load, setFavourite } = useRecipes();
-  const recipe = load.status === 'ready' ? load.value.find(({ id }) => id === recipeId) : undefined;
+  const { load, recipe, setFavourite } = useRecipe(recipeId);
   if (recipe === undefined) return <NoRecipe loading={load.status === 'loading'} />;
 
   const { source, note, steps, ingredients } = recipe;

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { byId, upsertRow, useSyncedRows } from '@/shared/sync';
+import { trimmedOrNone } from '@/shared/text';
 
 /** Where an Idea is: «Новая», «Обсуждаем», «В работе», «Готово» or «Не будем». */
 export type IdeaStatus = 'new' | 'discussing' | 'in_progress' | 'done' | 'declined';
@@ -64,12 +65,6 @@ export function newIdeaId(): string {
   return crypto.randomUUID();
 }
 
-/** Trimmed; blank is none. */
-function detailsOrNone(details: string): string | null {
-  const trimmed = details.trim();
-  return trimmed === '' ? null : trimmed;
-}
-
 /**
  * Every Idea and every change to them: the Ideas' only data access. It reads the local store and
  * writes through the Outbox (S4), so it works the same offline. Any Member moves an Idea's status;
@@ -84,7 +79,7 @@ export function useIdeas() {
    * details none. Until the pull brings the server's copy, it was made now.
    */
   const add = useCallback(async (id: string, authorId: string, title: string, details: string) => {
-    const saved = detailsOrNone(details);
+    const saved = trimmedOrNone(details);
     const now = new Date().toISOString();
     await upsertRow(
       'idea',
@@ -107,7 +102,7 @@ export function useIdeas() {
   /** Sets the details, trimmed; blank clears them. Resolves with the details as saved. */
   const describe = useCallback(
     async (idea: Idea, details: string): Promise<string> => {
-      const saved = detailsOrNone(details);
+      const saved = trimmedOrNone(details);
       await save(idea.id, { details: saved });
       return saved ?? '';
     },

@@ -1,9 +1,11 @@
 import { useCallback } from 'react';
 import { throwIfTooLong } from '@/shared/api';
 import { sortableTime } from '@/shared/dates';
+import { isLink } from '@/shared/links';
 import { formatNumber } from '@/shared/numbers';
 import { byId, upsertRow, useSyncedRows } from '@/shared/sync';
-import { TEXT_MAX, textOrNone, wholeNumber, type NumberField } from './recipeLimits';
+import { trimmedOrNone } from '@/shared/text';
+import { TEXT_MAX, wholeNumber, type NumberField } from './recipeLimits';
 
 /** One thing a Recipe needs (GLOSSARY "Ingredient"); all but its name optional. */
 export interface Ingredient {
@@ -21,7 +23,7 @@ export interface RecipeStep {
 }
 
 /** What a Member writes of a Recipe; everything but the name may be missing. */
-export interface RecipeDetails {
+export interface RecipeContents {
   name: string;
   /** In «Избранные», for both Members; else in «Сохранённые». */
   favourite: boolean;
@@ -41,14 +43,14 @@ export interface RecipeDetails {
 }
 
 /** A Recipe (GLOSSARY): a dish the Family saved. */
-export interface Recipe extends RecipeDetails {
+export interface Recipe extends RecipeContents {
   id: string;
   /** Set by the server; until the pull brings it, the moment this device made the Recipe. */
   createdAt: string;
 }
 
 /** A Recipe just made here, until the pull brings the server's copy. */
-const NOTHING_YET: Omit<RecipeDetails, 'name'> = {
+const NOTHING_YET: Omit<RecipeContents, 'name'> = {
   favourite: false,
   minutes: null,
   servings: null,
@@ -64,14 +66,11 @@ const NOTHING_YET: Omit<RecipeDetails, 'name'> = {
 /** Newest first, ties broken by id. */
 function inOrder(recipes: Recipe[]): Recipe[] {
   const time = (recipe: Recipe) => sortableTime(recipe.createdAt);
-  return [...recipes].sort((a, b) => {
-    const [first, second] = [time(a), time(b)];
-    return first < second ? 1 : first > second ? -1 : byId(a, b);
-  });
+  return [...recipes].sort((a, b) => time(b).localeCompare(time(a)) || byId(a, b));
 }
 
 /** An id made on the device (S3): a new Recipe's, Ingredient's or step's. */
-export function newRecipeId(): string {
+export function newId(): string {
   return crypto.randomUUID();
 }
 
@@ -83,9 +82,9 @@ export function newRecipeId(): string {
 export function useRecipes() {
   const { load, save, remove: removeRow } = useSyncedRows<Recipe>('recipe', inOrder);
 
-  /** Saves a new Recipe, with an id from `newRecipeId()`, in «Сохранённые»; blank source: none. */
+  /** Saves a new Recipe, with an id from `newId()`, in «Сохранённые»; blank source: none. */
   const add = useCallback(async (id: string, name: string, source: string) => {
-    const from = textOrNone(source);
+    const from = trimmedOrNone(source);
     throwIfTooLong('name', name.trim(), TEXT_MAX.name);
     throwIfTooLong('source', from ?? '', TEXT_MAX.source);
     await upsertRow(
@@ -103,7 +102,7 @@ export function useRecipes() {
   /** Sets a text, trimmed; blank clears an optional one. Resolves with the text as saved. */
   const setText = useCallback(
     async (recipe: Recipe, field: keyof typeof TEXT_MAX, text: string): Promise<string> => {
-      const saved = textOrNone(text);
+      const saved = trimmedOrNone(text);
       throwIfTooLong(field, saved ?? '', TEXT_MAX[field]);
       await save(recipe.id, { [field]: saved });
       return saved ?? '';
@@ -166,6 +165,17 @@ export function useRecipes() {
   };
 }
 
+/**
+ * `useRecipes()` with the Recipe of this id picked out: `recipe` is `undefined` while `load` is
+ * `loading`, and when the Recipe is unknown or deleted.
+ */
+export function useRecipe(id: string | undefined) {
+  const recipes = useRecipes();
+  const { load } = recipes;
+  const recipe = load.status === 'ready' ? load.value.find((r) => r.id === id) : undefined;
+  return { ...recipes, recipe };
+}
+
 /** Whether both lists hold the same entries in the same order, whatever order their fields are in. */
 function sameEntries<T extends object>(some: readonly T[], others: readonly T[]): boolean {
   const text = (entries: readonly T[]) =>
@@ -175,13 +185,8 @@ function sameEntries<T extends object>(some: readonly T[], others: readonly T[])
   return text(some) === text(others);
 }
 
-/** Whether the source is a link to open, not text: an http(s) address and nothing else. */
-export function isLink(source: string): boolean {
-  return /^https?:\/\/[^\s/]+\S*$/i.test(source);
-}
-
 /** Whether everything but the name and the source is missing. */
-function hasNoDetails(recipe: Recipe): boolean {
+function hasOnlyNameAndSource(recipe: Recipe): boolean {
   return (
     recipe.minutes === null &&
     recipe.servings === null &&
@@ -196,10 +201,10 @@ function hasNoDetails(recipe: Recipe): boolean {
 
 /** Whether it has nothing but its name yet. */
 export function isNameOnly(recipe: Recipe): boolean {
-  return recipe.source === null && hasNoDetails(recipe);
+  return recipe.source === null && hasOnlyNameAndSource(recipe);
 }
 
 /** Whether it is nothing but a name and a link: shown last, under «Не разобраны». */
 export function isOnlyLink(recipe: Recipe): boolean {
-  return recipe.source !== null && isLink(recipe.source) && hasNoDetails(recipe);
+  return recipe.source !== null && isLink(recipe.source) && hasOnlyNameAndSource(recipe);
 }

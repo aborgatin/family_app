@@ -9,7 +9,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import { ENTRIES_MAX } from './recipeLimits';
-import { newRecipeId } from './useRecipes';
+import { newId } from './useRecipes';
 
 interface EntriesSectionProps<T extends { id: string }> {
   /** Already translated: «Ингредиенты», and the accent row that adds one. */
@@ -88,7 +88,7 @@ export function EntriesSection<T extends { id: string }>({
               accent
               title={addLabel}
               onClick={() => {
-                setOpenId(newRecipeId());
+                setOpenId(newId());
               }}
             />
           )

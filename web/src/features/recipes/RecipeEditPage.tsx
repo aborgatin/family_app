@@ -21,7 +21,7 @@ import { NoRecipe } from './NoRecipe';
 import type { NumberField, TEXT_MAX } from './recipeLimits';
 import { RECIPES_PATH, recipePath } from './recipesPaths';
 import { StepSheet } from './StepSheet';
-import { useRecipes, type Recipe } from './useRecipes';
+import { useRecipe, type Recipe, type useRecipes } from './useRecipes';
 
 type Recipes = ReturnType<typeof useRecipes>;
 
@@ -33,11 +33,9 @@ type Recipes = ReturnType<typeof useRecipes>;
 export function RecipeEditPage() {
   const { t } = useTranslation();
   const { recipeId } = useParams();
-  const recipes = useRecipes();
+  const { recipe, ...recipes } = useRecipe(recipeId);
   const navigate = useNavigate();
-  const { load } = recipes;
-  const recipe = load.status === 'ready' ? load.value.find(({ id }) => id === recipeId) : undefined;
-  if (recipe === undefined) return <NoRecipe loading={load.status === 'loading'} />;
+  if (recipe === undefined) return <NoRecipe loading={recipes.load.status === 'loading'} />;
 
   return (
     <Page

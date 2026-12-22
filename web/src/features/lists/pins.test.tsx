@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  UUID_V4,
   anna,
   boris,
   childListRow,
@@ -22,8 +23,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // Pins (spec #13 "Pin", ticket #214): a Member pins a List to Home from the List screen's «⋯» and
 // unpins it there; Home shows «Закреплённые», only this Member's pinned Lists. A Pin is a synced row
 // of its own, written through the Outbox, so it works offline. Anna is the Member on this device.
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 const pharmacy = listRow(2, 'Аптека', 'SHOPPING', { icon: 'pill', iconColor: 'pink' });
@@ -230,7 +229,7 @@ describe('«⋯» on the List screen', () => {
     });
     const [created] = syncServer.operations('pin');
     expect(created).toMatchObject({ table: 'pin', op: 'upsert', fields: { listId: chores.id } });
-    expect(created?.id).toMatch(UUID);
+    expect(created?.id).toMatch(UUID_V4);
     await openMoreMenu(user);
     expect(
       await screen.findByRole('menuitem', { name: 'Открепить от главной' }),

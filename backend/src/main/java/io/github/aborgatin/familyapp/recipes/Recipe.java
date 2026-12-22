@@ -35,7 +35,7 @@ class Recipe implements SyncedRecord {
   record Step(UUID id, String text) {}
 
   /** What a Member writes of a Recipe. */
-  record Details(
+  record Contents(
       String name,
       boolean favourite,
       @Nullable Integer minutes,
@@ -100,22 +100,22 @@ class Recipe implements SyncedRecord {
     this.createdAt = createdAt;
   }
 
-  void change(Details details) {
-    name = details.name();
-    favourite = details.favourite();
-    minutes = details.minutes();
-    servings = details.servings();
-    ingredients = List.copyOf(details.ingredients());
-    steps = List.copyOf(details.steps());
-    source = details.source();
-    note = details.note();
-    makeAhead = details.makeAhead();
-    kcal = details.kcal();
-    protein = details.protein();
+  void change(Contents contents) {
+    name = contents.name();
+    favourite = contents.favourite();
+    minutes = contents.minutes();
+    servings = contents.servings();
+    ingredients = List.copyOf(contents.ingredients());
+    steps = List.copyOf(contents.steps());
+    source = contents.source();
+    note = contents.note();
+    makeAhead = contents.makeAhead();
+    kcal = contents.kcal();
+    protein = contents.protein();
   }
 
-  Details details() {
-    return new Details(
+  Contents contents() {
+    return new Contents(
         name,
         favourite,
         minutes,

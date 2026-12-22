@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { dayOf, dayParts } from '@/shared/dates';
 import { medicineKey } from '@/features/medical/useMedicines';
+import { liveUpdates } from './eventSource';
 import { network } from './network';
 import { NAME_ONLY } from './recipes';
 
@@ -595,4 +596,13 @@ export const syncServer = new FakeSyncServer();
 export function reconnect() {
   syncServer.goOnline();
   window.dispatchEvent(new Event('online'));
+}
+
+/**
+ * The server announces its latest Version on the live-update connection, once the app has made it,
+ * as after a commit by the other Member: the app pulls.
+ */
+export async function announceChanges() {
+  const sse = await liveUpdates();
+  sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
 }

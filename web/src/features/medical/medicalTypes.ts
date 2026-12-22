@@ -7,12 +7,6 @@ export type Person = { memberId: string; childId?: never } | { childId: string; 
  */
 type OnCard = { [K in keyof Person]?: string | null };
 
-/** Text as saved: trimmed, and `null` when blank (an optional field left empty). */
-export function optionalText(text: string): string | null {
-  const trimmed = text.trim();
-  return trimmed === '' ? null : trimmed;
-}
-
 /** An Illness or Condition as the sync pull returns its fields (`illness`). */
 export interface Illness extends OnCard {
   id: string;

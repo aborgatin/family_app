@@ -15,8 +15,9 @@ import {
   TextAreaRow,
   useFooterLines,
 } from '@/shared/ui';
+import { trimmedOrNone } from '@/shared/text';
 import { illnessToJoin, takesEvent } from './illnessRules';
-import { optionalText, type Illness, type IllnessEvent } from './medicalTypes';
+import { type Illness, type IllnessEvent } from './medicalTypes';
 import {
   DOCUMENT_TYPES,
   documentFileError,
@@ -173,7 +174,7 @@ export function EventSheet({
       {
         date,
         time: time === '' ? null : time,
-        description: optionalText(description),
+        description: trimmedOrNone(description),
       },
     );
     if (file !== undefined) {

@@ -1,7 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, invitesHandler, membersHandler, sessionHandler } from '@/test/fixtures';
+import {
+  UUID_V4,
+  anna,
+  boris,
+  invitesHandler,
+  membersHandler,
+  sessionHandler,
+} from '@/test/fixtures';
 import { goalsProfileRow, goalsSwitchServer, lifeAreaRow, STARTER_AREAS } from '@/test/goals';
 import { pickFromMoreMenu } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
@@ -14,8 +21,6 @@ import { syncServer } from '@/test/syncServer';
 // Member renames, reorders, deletes and adds Life areas and gives each an Anchor («Подсказка»).
 
 const AREAS = 'Сферы';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
 const health = lifeAreaRow(1, 'Здоровье и спорт', { anchor: '8 — тренируюсь 3 раза в неделю' });
 const work = lifeAreaRow(2, 'Работа');
 const money = lifeAreaRow(3, 'Деньги');
@@ -203,7 +208,7 @@ describe('Adding a Life area', () => {
       expect(syncServer.operations('life_area')).toEqual([
         {
           table: 'life_area',
-          id: expect.stringMatching(UUID) as string,
+          id: expect.stringMatching(UUID_V4) as string,
           op: 'upsert',
           fields: { name: 'Творчество', anchor: '8 — рисую', position: 3 },
         },

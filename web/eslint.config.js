@@ -101,7 +101,7 @@ const glossaryNames = (entries) =>
 const GLOSSARY_NAMES = glossaryNames(GLOSSARY_AVOID);
 const GLOSSARY_NAMES_IN_TESTS = glossaryNames(GLOSSARY_AVOID.filter((e) => e.inTests !== false));
 /** The feature folders with an avoid-word for a term of their own (`termIn`). */
-const FOLDERS_WITH_TERMS = ['ideas', 'recipes'];
+const FOLDERS_WITH_TERMS = [...new Set(GLOSSARY_AVOID.flatMap((e) => e.termIn ?? []))];
 
 // U1's selectors (the block 'u1/features-only-shared-ui' below), repeated by the Ideas' block.
 const U1_SELECTORS = [

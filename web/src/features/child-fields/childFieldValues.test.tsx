@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
 import {
   anna,
   boris,
@@ -17,7 +16,7 @@ import {
 import { navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { reconnect, syncServer } from '@/test/syncServer';
+import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 import { upgradeStoreFrom } from '@/test/olderStore';
 
 // Child field values (spec #81, ticket #91; ADR-0007): «Профиль» on the Child page shows every
@@ -65,16 +64,6 @@ async function profile() {
 /** The entries the app pushed, in order, without their ids. */
 function pushedEntries() {
   return syncServer.operations('child_field_value').map(({ op, fields }) => ({ op, fields }));
-}
-
-/** The server announces its latest Version, as after a commit by the other Member. */
-async function announce() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
 }
 
 beforeEach(() => {
@@ -317,7 +306,7 @@ describe('The latest value', () => {
       entry(7, masha, shoeSize, '32'),
       entry(8, masha, lastVisit, '2026-10-03'),
     ]);
-    await announce();
+    await announceChanges();
 
     await waitFor(() => {
       expect(field).toHaveValue('32');
@@ -341,33 +330,33 @@ describe('Child fields changed on the other Member’s device', () => {
     await within(await profile()).findByRole('textbox', { name: 'Рост' });
 
     syncServer.seed('child_field', [shoeSize]);
-    await announce();
+    await announceChanges();
     await waitFor(async () => {
       expect(await fieldLabels()).toEqual(['Вес', 'Рост', 'Размер обуви']);
     });
 
     syncServer.change('child_field', shoeSize.id, { name: 'Обувь' });
-    await announce();
+    await announceChanges();
     await waitFor(async () => {
       expect(await fieldLabels()).toEqual(['Вес', 'Рост', 'Обувь']);
     });
 
     syncServer.change('child_field', height.id, { position: 0.5 });
-    await announce();
+    await announceChanges();
     await waitFor(async () => {
       expect(await fieldLabels()).toEqual(['Рост', 'Вес', 'Обувь']);
     });
     expect(screen.getByRole('textbox', { name: 'Рост' })).toHaveValue('120 см');
 
     syncServer.change('child_field', weight.id, 'deleted');
-    await announce();
+    await announceChanges();
     await waitFor(async () => {
       expect(await fieldLabels()).toEqual(['Рост', 'Обувь']);
     });
 
     syncServer.change('child_field', height.id, 'deleted');
     syncServer.change('child_field', shoeSize.id, 'deleted');
-    await announce();
+    await announceChanges();
     expect(
       await within(await profile()).findByText(
         'Полей профиля нет. Добавьте их в Настройках, в разделе «Взрослые и дети».',

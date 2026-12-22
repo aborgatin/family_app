@@ -2,7 +2,8 @@ import { useCallback } from 'react';
 import { useSession } from '@/features/auth';
 import { throwIfTooLong } from '@/shared/api';
 import { useSyncedRows } from '@/shared/sync';
-import { inIdOrder, monthlyReviewId, trimmedOrNone } from './goalsRows';
+import { trimmedOrNone } from '@/shared/text';
+import { inIdOrder, monthlyReviewId } from './goalsRows';
 
 /** The three answers of a Monthly review, as the sync API names them. */
 export const REVIEW_ANSWERS = ['worked', 'didnt', 'focus'] as const;

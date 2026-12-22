@@ -44,9 +44,9 @@ class RecipeService implements SyncableTable {
   }
 
   private Outcome upsert(Operation operation, Optional<Recipe> existing) {
-    Recipe.Details details = new RecipeFields(operation, existing.map(Recipe::details)).read();
+    Recipe.Contents contents = new RecipeFields(operation, existing.map(Recipe::contents)).read();
     Recipe recipe = existing.orElseGet(() -> new Recipe(operation.id(), clock.instant()));
-    recipe.change(details);
+    recipe.change(contents);
     recipes.saveAndFlush(recipe);
     return Outcome.APPLIED;
   }
@@ -63,19 +63,19 @@ class RecipeService implements SyncableTable {
     return SyncRow.changes(
         recipes.findByVersionGreaterThan(version),
         (recipe, fields) -> {
-          Recipe.Details details = recipe.details();
-          fields.put("name", details.name());
-          fields.put("favourite", details.favourite());
-          fields.put("minutes", details.minutes());
-          fields.put("servings", details.servings());
+          Recipe.Contents contents = recipe.contents();
+          fields.put("name", contents.name());
+          fields.put("favourite", contents.favourite());
+          fields.put("minutes", contents.minutes());
+          fields.put("servings", contents.servings());
           fields.put(
-              "ingredients", details.ingredients().stream().map(RecipeService::written).toList());
-          fields.put("steps", details.steps().stream().map(RecipeService::written).toList());
-          fields.put("source", details.source());
-          fields.put("note", details.note());
-          fields.put("makeAhead", details.makeAhead());
-          fields.put("kcal", details.kcal());
-          fields.put("protein", details.protein());
+              "ingredients", contents.ingredients().stream().map(RecipeService::written).toList());
+          fields.put("steps", contents.steps().stream().map(RecipeService::written).toList());
+          fields.put("source", contents.source());
+          fields.put("note", contents.note());
+          fields.put("makeAhead", contents.makeAhead());
+          fields.put("kcal", contents.kcal());
+          fields.put("protein", contents.protein());
           fields.put("createdAt", recipe.createdAt().toString());
         });
   }

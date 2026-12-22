@@ -39,57 +39,58 @@ final class RecipeFields {
   static final int AMOUNT_MAX = 1_000_000;
 
   private final Operation operation;
-  private final Optional<Recipe.Details> kept;
+  private final Optional<Recipe.Contents> kept;
   private final FieldErrors errors = new FieldErrors();
 
-  RecipeFields(Operation operation, Optional<Recipe.Details> kept) {
+  RecipeFields(Operation operation, Optional<Recipe.Contents> kept) {
     this.operation = operation;
     this.kept = kept;
   }
 
-  Recipe.Details read() {
-    String name = field("name", () -> text("name", NAME_MAX), Recipe.Details::name, null);
+  Recipe.Contents read() {
+    String name = field("name", () -> text("name", NAME_MAX), Recipe.Contents::name, null);
     if (name == null && !errors.has("name")) {
       errors.add("name", FieldErrors.REQUIRED);
     }
-    Recipe.Details details =
-        new Recipe.Details(
+    Recipe.Contents contents =
+        new Recipe.Contents(
             name,
-            field("favourite", () -> flag("favourite"), Recipe.Details::favourite, false),
-            field("minutes", () -> whole("minutes", 1, MINUTES_MAX), Recipe.Details::minutes, null),
+            field("favourite", () -> flag("favourite"), Recipe.Contents::favourite, false),
+            field(
+                "minutes", () -> whole("minutes", 1, MINUTES_MAX), Recipe.Contents::minutes, null),
             field(
                 "servings",
                 () -> whole("servings", 1, SERVINGS_MAX),
-                Recipe.Details::servings,
+                Recipe.Contents::servings,
                 null),
             field(
                 "ingredients",
                 () -> entries("ingredients", RecipeFields::ingredient),
-                Recipe.Details::ingredients,
+                Recipe.Contents::ingredients,
                 List.of()),
             field(
                 "steps",
                 () -> entries("steps", RecipeFields::step),
-                Recipe.Details::steps,
+                Recipe.Contents::steps,
                 List.of()),
-            field("source", () -> text("source", SOURCE_MAX), Recipe.Details::source, null),
-            field("note", () -> text("note", NOTE_MAX), Recipe.Details::note, null),
-            field("makeAhead", () -> flag("makeAhead"), Recipe.Details::makeAhead, false),
-            field("kcal", () -> whole("kcal", 0, KCAL_MAX), Recipe.Details::kcal, null),
+            field("source", () -> text("source", SOURCE_MAX), Recipe.Contents::source, null),
+            field("note", () -> text("note", NOTE_MAX), Recipe.Contents::note, null),
+            field("makeAhead", () -> flag("makeAhead"), Recipe.Contents::makeAhead, false),
+            field("kcal", () -> whole("kcal", 0, KCAL_MAX), Recipe.Contents::kcal, null),
             field(
-                "protein", () -> whole("protein", 0, PROTEIN_MAX), Recipe.Details::protein, null));
-    if (kept.isEmpty() && details.favourite()) {
+                "protein", () -> whole("protein", 0, PROTEIN_MAX), Recipe.Contents::protein, null));
+    if (kept.isEmpty() && contents.favourite()) {
       // Every new Recipe lands in «Сохранённые».
       errors.add("favourite", FieldErrors.VALUE_INVALID);
     }
     errors.throwIfAny();
-    return details;
+    return contents;
   }
 
   /** The field as carried, else as kept, else (a new Recipe) {@code none}. */
   @Nullable
   private <T> T field(
-      String name, Supplier<T> read, Function<Recipe.Details, T> keep, @Nullable T none) {
+      String name, Supplier<T> read, Function<Recipe.Contents, T> keep, @Nullable T none) {
     return operation.has(name) ? read.get() : kept.map(keep).orElse(none);
   }
 
@@ -97,7 +98,7 @@ final class RecipeFields {
   @Nullable
   private String text(String field, int max) {
     String text = operation.trimmedText(field);
-    if (text != null && !fits(text, max)) {
+    if (text != null && !FieldErrors.fits(text, max)) {
       errors.add(field, FieldErrors.TOO_LONG);
     }
     return text;
@@ -114,7 +115,7 @@ final class RecipeFields {
     if (number == null) {
       return null;
     }
-    if (number != Math.rint(number) || number < min || number > max) {
+    if (!FieldErrors.isWhole(number) || number < min || number > max) {
       errors.add(field, FieldErrors.VALUE_INVALID);
     }
     return number.intValue();
@@ -156,11 +157,11 @@ final class RecipeFields {
     boolean valid =
         id != null
             && name != null
-            && fits(name, INGREDIENT_NAME_MAX)
+            && FieldErrors.fits(name, INGREDIENT_NAME_MAX)
             && isText(entry.get("unit"))
-            && (unit == null || fits(unit, UNIT_MAX))
+            && (unit == null || FieldErrors.fits(unit, UNIT_MAX))
             && isText(entry.get("remark"))
-            && (remark == null || fits(remark, REMARK_MAX))
+            && (remark == null || FieldErrors.fits(remark, REMARK_MAX))
             && (amount == null
                 || (amount instanceof Number number
                     && number.doubleValue() > 0
@@ -175,7 +176,9 @@ final class RecipeFields {
   private static Recipe.Step step(Map<?, ?> entry) {
     UUID id = id(entry);
     String text = entryText(entry, "text");
-    return id != null && text != null && fits(text, STEP_MAX) ? new Recipe.Step(id, text) : null;
+    return id != null && text != null && FieldErrors.fits(text, STEP_MAX)
+        ? new Recipe.Step(id, text)
+        : null;
   }
 
   @Nullable
@@ -191,9 +194,5 @@ final class RecipeFields {
 
   private static boolean isText(@Nullable Object value) {
     return value == null || value instanceof String;
-  }
-
-  private static boolean fits(String text, int max) {
-    return text.codePointCount(0, text.length()) <= max;
   }
 }

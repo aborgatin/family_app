@@ -22,7 +22,8 @@ import org.springframework.lang.Nullable;
  * name ({@link #choice}, {@link #requiredChoice}), an id ({@link #uuid}, {@link #requiredUuid}), a
  * {@code YYYY-MM-DD} day ({@link #date}), a JSON boolean ({@link #requiredBoolean}), anything else
  * with a parser ({@link #parsed}, {@link #requiredParsed}). Each returns {@code null} for a missing
- * value or a failure it added. Text is stored {@link #trimmed}.
+ * value or a failure it added. Text is stored {@link #trimmed} and measured by {@link #fits}; a
+ * number is checked to be whole by {@link #isWhole}.
  */
 public final class FieldErrors {
 
@@ -99,6 +100,19 @@ public final class FieldErrors {
   @Nullable
   public static String trimmed(@Nullable String text) {
     return text == null || text.isBlank() ? null : text.strip();
+  }
+
+  /**
+   * Whether {@code text} is at most {@code max} characters as the Member sees them: code points, so
+   * an emoji is one.
+   */
+  public static boolean fits(String text, int max) {
+    return text.codePointCount(0, text.length()) <= max;
+  }
+
+  /** Whether a JSON number has no fraction (1.0 is whole, 1.5 is not). */
+  public static boolean isWhole(double value) {
+    return value == Math.rint(value);
   }
 
   /**

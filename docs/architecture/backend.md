@@ -146,7 +146,7 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
 `sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
-`notifications → ideas` (its three events, `TextLimit`), `notifications → error`, `medical → sync`,
+`notifications → ideas` (its three events), `notifications → error`, `medical → sync`,
 `medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas
 → sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `home → sync`, `home → error`, `goals
 → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
@@ -281,9 +281,10 @@ Shared patterns inside `family`:
   `ChildFieldRequest.validate()` and `ChildRequest.validate(palette)` (a bean the check needs is
   passed in) return the normalized values or throw. Services call it before taking `FamilyLock`.
   Shared values are read one way, by `FieldErrors` (see Errors): an enum, a UUID, a
-  `YYYY-MM-DD` day; optional text by `FieldErrors.trimmed` (trimmed, blank as `null`; a push
-  operation's through `Operation.trimmedText`). An `HH:MM` time of day is `sync.TimeOfDay`
-  (`parse`, read through `FieldErrors.parsed`, and `format`, which pulls write it with).
+  `YYYY-MM-DD` day; a text's length by `FieldErrors.fits` (code points); optional text by
+  `FieldErrors.trimmed` (trimmed, blank as `null`; a push operation's through
+  `Operation.trimmedText`). An `HH:MM` time of day is `sync.TimeOfDay` (`parse`, read through
+  `FieldErrors.parsed`, and `format`, which pulls write it with).
 
 ### `sync`
 
@@ -802,7 +803,7 @@ Notifications (spec #189).
   `decline` for a declining comment (one push, the reason as its text) instead of `comment`; a
   status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per recipient and
   event. The payload is an `idea`: its `text`, the comment, is cut at 120 code points with «…»
-  (`IdeaNotifications.cut`, measured by `ideas.TextLimit.fits`), since a 4000-character comment
+  (`IdeaNotifications.cut`, measured by `FieldErrors.fits`), since a 4000-character comment
   would not fit a push's 4 KB. Tested by `notifications.IdeaNotificationsTest` (three Members, who
   gets each push and who does not).
 
@@ -928,7 +929,7 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   Member's row, deleted or not, else `goals.not_found` with the parent's id; `deleted(id)`, whether
   a child row deleted with it stays deleted (an Area rating rated again, a Check-in checked in
   again: `ignored`). `CarriedOrKept` picks each field an upsert of a Goal or Habit writes (the
-  operation's when it carries it or the row is new, else the kept one); `WholeNumbers.isWhole` is
+  operation's when it carries it or the row is new, else the kept one); `FieldErrors.isWhole` is
   the whole-number check of a rating, a year and a count; `YearMonthConverter` stores a month
   (`area_rating.month`, `monthly_review.month`) as `YYYY-MM` text while entities and repositories
   use `YearMonth`.

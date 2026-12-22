@@ -1,21 +1,18 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { liveUpdates } from '@/test/eventSource';
-import { anna, moduleChoiceRow, sessionHandler } from '@/test/fixtures';
+import { UUID_V4, anna, moduleChoiceRow, sessionHandler } from '@/test/fixtures';
 import { moduleLabels, moduleTile } from '@/test/home';
 import { findNavBarButton } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { ingredient, recipeRow, recipeRows, step } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { reconnect, syncServer } from '@/test/syncServer';
+import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 // Recipes «Рецепты» (spec #218, ticket #252): a trial Module with two tabs, «Сохранённые», where
 // every new Recipe lands, and «Избранные», and adding one by hand. A Recipe's own screen and its
 // form are in recipe.test.tsx, search and filters in recipeSearch.test.tsx.
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 beforeEach(() => {
   localStorage.clear();
@@ -131,7 +128,7 @@ describe('«Новый рецепт»', () => {
       expect(syncServer.operations('recipe')).toEqual([
         {
           table: 'recipe',
-          id: expect.stringMatching(UUID) as string,
+          id: expect.stringMatching(UUID_V4) as string,
           op: 'upsert',
           fields: { name: 'Сырники' },
         },
@@ -185,7 +182,7 @@ describe('«Избранные»', () => {
     ).toBeInTheDocument();
 
     syncServer.change('recipe', plov.id, { favourite: true });
-    (await liveUpdates()).emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
+    await announceChanges();
 
     const grid = await screen.findByRole('list', { name: 'Избранные' });
     const card = within(grid).getByRole('link', { name: 'Плов 60 мин' });

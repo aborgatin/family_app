@@ -12,9 +12,3 @@ export function recipeByline(t: TFunction, recipe: Recipe): string | undefined {
   const byline = parts.filter((part) => part !== undefined).join(' · ');
   return byline === '' ? undefined : byline;
 }
-
-/** A link as it reads: the site and the page, «example.com/borsch». */
-export function linkText(link: string): string {
-  const [address = link] = link.replace(/^https?:\/\/(www\.)?/i, '').split(/[?#]/);
-  return address.replace(/\/$/, '');
-}

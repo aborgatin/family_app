@@ -70,7 +70,19 @@ a new token here, with its light and dark values.
 | `new-year-white`   | `#FFFFFF`        | `#FFFFFF`        | the hat's fur, the snow on a `Tile`        |
 | `new-year-edge`    | `#B9C7D9`        | `#B9C7D9`        | the line around that white                 |
 | `snow`             | `#B4CBE6`        | `#6B7F99`        | the snowflakes (`NewYear`)                 |
-| `cover-*`          | in `theme.css`   | in `theme.css`   | a Recipe's default picture (`DefaultCover`): grounds, plate, food; decoration only |
+| `cover-warm` | `#FFE3C2` to `#F9BD8E` | `#6B4327` to `#3D2415` | `DefaultCover`, decoration only: its warm ground (`-end`: where the gradient ends) |
+| `cover-blue` | `#D6E8FA` to `#A3C8EC` | `#2D4A68` to `#18293C` | its blue ground (and `-end`) |
+| `cover-green` | `#DCEFD0` to `#A9D2A0` | `#38553A` to `#1D301F` | its green ground (and `-end`) |
+| `cover-shadow` | `rgb(60 40 20 / 0.14)` | `rgb(0 0 0 / 0.3)` | under the plate |
+| `cover-plate` | `#FFFFFF` | `#ECE6DC` | the plate |
+| `cover-plate-well` | `#F3EFE8` | `#DDD5C8` | its middle |
+| `cover-cutlery` | `#FFFFFF` | `#CFC8BC` | the fork and knife |
+| `cover-tomato` | `#C8402F` | `#B23A2B` | soup, tomatoes |
+| `cover-tomato-light` | `#DF5A44` | `#C94F3B` | their lighter part |
+| `cover-cream` | `#FFFAF0` | `#FAF3E6` | sour cream, egg white, seeds |
+| `cover-yolk` | `#FFB52E` | `#F0A526` | the yolks |
+| `cover-leaf` | `#4F9A4A` | `#44873F` | leaves |
+| `cover-leaf-light` | `#83BD63` | `#73AA56` | lighter leaves |
 
 Contrast is WCAG AA (4.5:1 for text) in both themes, checked by `shared/ui/theme.test.ts` for every
 text/background pair; a new token that carries text or sits under it gets its pair there. The Child
