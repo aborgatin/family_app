@@ -168,7 +168,7 @@ web/src/
                         SegmentedControl, SwitchRow, SelectRow, ColorChoice, Swatch, ListRow, EditButton,
                         LoadingRow, EditableRow, AddRow, SuggestionRows, SortableList (dnd-kit), SwipeToDelete,
                         RowContextMenu, Initials, ChildAvatar, PictureChoice, ActionSheet, ConfirmRow, Sheet (Radix), Spinner, Toast,
-                        CardGrid + Card, RadarWheel, GoalProgressBar, TitledSections,
+                        CardGrid + Card, NewYear, RadarWheel, GoalProgressBar, TitledSections,
                         auto-save hooks (autoSave.ts), useFooterLines(), useCopy(), useEditableList()
   serviceWorker/        the service worker, its own bundle (see PWA): sw.ts (entry), pushPayload
                         (the payload types and guards), fixtures/ (the payload contract's examples,
@@ -1108,6 +1108,13 @@ the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas
 `useAwaitingIdeasCount()`, see [Ideas](#ideas)). Upcoming: «Ссылки» indigo, «Рецепты» green,
 «Поездки» teal, each greyed and named «…, скоро» (no visible caption), a tap showing «Рецепты
 появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`.
+
+**New Year**: from 15 December to 14 January, every year by the device's calendar, Home wraps its
+content in the kit's `NewYear` (falling snow, snow on the tiles, hats on the Children) and its
+`Page` has a `subtitle`: «До Нового года 9 дней», from 1 January «С Новым годом!». The dates are in
+`features/home/newYear.ts` (`useDaysToNewYear()`, which also updates at midnight and on return to
+the foreground). Test: `home/newYear.test.tsx`.
+
 `ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
 `CardGrid` above the pinned Lists: a `Card` per Child in the Children
 order (oldest first), led by their `ChildAvatarOf` (the `ChildAvatar` from the stored codes:

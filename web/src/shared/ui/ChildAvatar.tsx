@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { ChildAvatarCode } from '@/shared/palette';
+import { NewYearHat } from './NewYear';
 
 interface ChildAvatarProps {
   /** The Child's name: its first letter shows when there is no Child avatar. */
@@ -21,9 +22,18 @@ const SIZES = {
 /**
  * A Child's round avatar circle (ticket #124): their Child avatar drawn in their Child color on a soft
  * tint of it (`child-tint`), or without one the initial in `label`. Decorative: the name is always
- * next to it or names the control it is in.
+ * next to it or names the control it is in. In a `NewYear` that is on, a `card` wears a hat.
  */
-export function ChildAvatar({ name, color, avatar, size }: ChildAvatarProps) {
+export function ChildAvatar(props: ChildAvatarProps) {
+  return (
+    <span className={`relative shrink-0 ${props.size === 'fill' ? 'size-full' : ''}`}>
+      <Circle {...props} />
+      {props.size === 'card' && <NewYearHat />}
+    </span>
+  );
+}
+
+function Circle({ name, color, avatar, size }: ChildAvatarProps) {
   const style = { '--child-color': color ?? 'var(--color-secondary-label)' } as CSSProperties;
   const frame = `flex shrink-0 overflow-hidden rounded-full bg-child-tint ${SIZES[size]}`;
   if (avatar === undefined) {
