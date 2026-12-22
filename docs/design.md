@@ -542,11 +542,11 @@ Auto-saved with `useAutoSaveChoice()` (spread `control`): a flip saves at once, 
 `Spinner` before the switch, and a failed save flips it back. Settings «Уведомления» is the first; a
 Shopping list's «Переносить купленное вниз» (#147) is another. `disabled` (#179) is a switch that
 depends on another one: the row is dimmed (40% opacity), the checkbox disabled (Tab skips it, a tap
-does nothing); the consent screen's «Запись» while «Чтение» is off.
-`leading` puts an `IconSquare` before the label, in a `ListRow`'s slot; `badge` a neutral `Badge`
-after it, which describes the switch («Пробуем»). With `sortable` (from a `SortableList`) the row is
-an item of an edit-mode list, its drag handle after the switch: a tap on the handle flips nothing.
-The screen «Разделы» (#234) has all three.
+does nothing); the consent screen's «Запись» while «Чтение» is off. `leading` puts an `IconSquare`
+before the label, in a `ListRow`'s slot; `badge` a neutral `Badge` after it, which describes the
+switch («Скоро», «Пробуем»). With `sortable` (from a `SortableList`) the row is an item of an
+edit-mode list, its drag handle after the switch: a tap on the handle flips nothing. The screen
+«Разделы» (#234) has all three.
 
 ### SelectRow
 

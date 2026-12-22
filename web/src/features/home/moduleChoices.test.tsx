@@ -186,6 +186,18 @@ describe('The screen «Разделы»', () => {
     expect(app.location()).toBe('/settings');
   });
 
+  it('marks the upcoming Modules «Скоро», and only those', async () => {
+    renderApp(PATH);
+
+    for (const name of ['Ссылки', 'Рецепты', 'Поездки']) {
+      expect(await screen.findByRole('switch', { name })).toHaveAccessibleDescription('Скоро');
+    }
+    for (const name of ['Медкарта', 'Цели', 'Идеи']) {
+      expect(screen.getByRole('switch', { name })).not.toHaveAccessibleDescription();
+    }
+    expect(screen.getAllByText('Скоро')).toHaveLength(3);
+  });
+
   it('hides a Module, sending only that, and shows it again', async () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);

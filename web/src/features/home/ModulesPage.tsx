@@ -23,8 +23,8 @@ import { useModules, type ChosenModule } from './useModules';
 
 /**
  * The screen «Разделы» (`MODULES_PATH`, #234): every Module with a switch, whether this Member's
- * Home shows it, and a drag handle, its place there; a trial one is marked «Пробуем». Opened from
- * «Изменить» on Home, back goes there; otherwise to Settings. The rows come once a pull has brought
+ * Home shows it, and a drag handle, its place there; an upcoming one is marked «Скоро», a trial one
+ * «Пробуем». Opened from «Изменить» on Home, back goes there; otherwise to Settings. The rows come once a pull has brought
  * the choices made on other devices, at once on any device that has synced, offline too.
  */
 export function ModulesPage() {
@@ -101,7 +101,7 @@ function ModuleRow({ module, sortable, setShown, onFailure }: ModuleRowProps) {
     <SwitchRow
       label={t(module.label)}
       leading={<IconSquare icon={module.icon} color={module.color} />}
-      {...(module.state === 'trial' && { badge: t('home.trial') })}
+      {...(module.state !== 'live' && { badge: t(`home.state.${module.state}`) })}
       sortable={sortable}
       {...toggle.control}
     />

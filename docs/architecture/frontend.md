@@ -1124,7 +1124,8 @@ opens the screen below. With every Module hidden «Разделы» is not on Ho
 **The screen «Разделы»** (`ModulesPage`, `MODULES_PATH`, #234), from «Изменить» on Home (back goes
 there, `openedFrom`) or Settings: one list, always in edit mode (`edit="always"`), of every Module
 as a `SwitchRow` with its icon, whether Home shows it, and a drag handle in a `SortableList`,
-upcoming ones too. Hiding takes only the tile away; the footer says so. `useModules()` is the only
+upcoming ones too. An upcoming Module's row has a «Скоро» `Badge`, a trial one's «Пробуем»
+(`home.state.*`). Hiding takes only the tile away; the footer says so. `useModules()` is the only
 data access: `modules` (every Module with `shown` and `position`, in the Member's order), `setShown`
 and `move`, over the synced table `module_choice` through the Outbox, so offline too. The rules:
 
