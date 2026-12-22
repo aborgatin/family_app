@@ -57,6 +57,10 @@ table adds it here.
 | `idea`        | `V39__idea.sql`                 | client (`newIdeaId()`); every Member's, pulled by every Member; created `new` by its author, who alone fixes or deletes it while it is `new` (#191); any Member moves its `status`, each move its `lastActivityAt` (#194) | #189  |
 | `pin`         | `V43__pin.sql`                  | client (`crypto.randomUUID()`); the starting Pins by the server: the migration, bootstrap and Invite acceptance (#214) | #208  |
 | `module_choice` | `V44__module_choice.sql`      | client: UUID v5 of the Module (`ideas`) or Home block (`block:today`, #237) in the Member's id (`nameBasedId`), so one row per Member and Module or block on every device; `shown` and `position` set apart, each `null` until the Member sets it (#234) | #234  |
+| `folder`      | `V45__links.sql`                | client (`newFolderId()`); a Member's starting Folder «Моё» by the server: the migration, bootstrap and Invite acceptance (#262) | #235  |
+| `link`        | `V45__links.sql`                | client (`newLinkId()`); seen as its Folder is (#262) | #235  |
+| `folder_pin`  | `V45__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
+| `last_folder` | `V45__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
@@ -349,6 +353,34 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   choices** (#237) are rows of the same table by the same rules, their `module` a block's code:
   `block:modules`, `block:today` or `block:pinned`. The server doesn't tell them apart, and an app
   from before them ignores them.
+- **Folders** (`folder`, ticket #262; owned by `links`): an upsert of an unknown id carries `name`
+  (trimmed, required, at most 100) and `visibility` (`PRIVATE` | `SHARED`); the pushing Member
+  becomes the Owner. Any Member who sees the Folder changes `name`, `icon` and `iconColor` (codes of
+  the shared icon set, `null` for the default; `folder.icon_invalid`, `folder.icon_color_invalid`);
+  only the Owner changes `visibility` or deletes it (`folder.owner_only`). Another Member's Private
+  Folder is `folder.not_found` and pulled as a tombstone. A change of Visibility gives the Folder's
+  Links new Versions, so the other Member's device gets them, or their tombstones. A delete
+  soft-deletes its Links and everyone's Pins of it. The pull also sends `ownerId`, `createdAt` and
+  `starting` (the «Моё» the server made, whatever it is called now), which no push sets.
+- **Links** (`link`, ticket #262; owned by `links`): an upsert of an unknown id carries `folderId`
+  and `address` (http or https, else `link.address_invalid`; trimmed, at most 4000),
+  and may carry `title` (at most 300) and `note` (at most 4000), blank for none; the pushing Member
+  becomes the Creator (`creatorId`), `createdAt` is the server's clock. Any Member who sees the
+  Folder edits, moves and deletes its Links. Saving into a deleted Folder is `ignored`. A new
+  `folderId` **moves** the Link: to a Folder the Member doesn't see, or a deleted one, it is
+  `folder.not_found` (never `ignored`, which would make the device drop a Link that is alive);
+  another Member's Link from a Shared Folder into a Private one is `link.creator_only_to_private`,
+  as its Creator would lose it. A Link in a Folder the Member doesn't see is `folder.not_found` and
+  pulled as a tombstone.
+- **Folder Pins** (`folder_pin`, ticket #262; owned by `links`): as Pins of Lists (above), with
+  `folderId` for `listId`: any Folder the Member sees; it never changes; pinning a deleted Folder is
+  `ignored`; another Member's is `folder_pin.not_found` (`params.folderPinId`); kept while the other
+  Member's Folder is Private, gone with a deleted one; pulled by its own Member only. No starting
+  Pins.
+- **The Folder used last** (`last_folder`, ticket #262; owned by `links`): pull-only, a push is
+  `sync.read_only`. One row per Member, `folderId`, pulled by its own Member only: the server sets
+  it in the operation that creates a Link from the Member's own device, never for a write through an
+  Assistant (`via`), an edit or a move. It may name a Folder that is gone or hidden since.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`medical.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
@@ -553,11 +585,12 @@ auth.required` without one) tells open apps when to pull:
   lists (which take their Items in turn; #90), and the Child field values of a Child and of a Child
   field (#91), a Child's Illnesses and Documents, an Illness's events and an event's Document (#129,
   #133, #134), a Life area's Area ratings (#156), a Goal's Goal list (#158) and a Habit's Check-ins
-  (#160). So a tombstoned List (deleted, or made Private by its Owner) takes its local Items,
-  Categories and Item history, and the engine names no table. A Category is not a parent: its
-  tombstone leaves its Items, which then show in the Unnamed category. Nor is a List the parent of
-  its Pins (#214): a List made Private by the other Member leaves as a tombstone and the Pin stays,
-  to show again once the List is Shared again; a deleted List's Pins come as their own tombstones.
+  (#160), and a Folder's Links (#262). So a tombstoned List (deleted, or made Private by its Owner)
+  takes its local Items, Categories and Item history, and the engine names no table. A Category is
+  not a parent: its tombstone leaves its Items, which then show in the Unnamed category. Nor is a
+  List the parent of its Pins (#214): a List made Private by the other Member leaves as a tombstone
+  and the Pin stays, to show again once the List is Shared again; a deleted List's Pins come as
+  their own tombstones. A Folder and its Pins are the same (#262).
 - **Ignored operation** (delete wins): dropped from the Outbox, and the local row is removed with
   its dependents: the record is deleted on the server, and a pull may not send its tombstone
   again (it was already pulled, or a full pull left it out).
@@ -572,9 +605,12 @@ auth.required` without one) tells open apps when to pull:
   `child_field.value_type_immutable`, `sync.read_only`, `item.list_not_todo`,
   `item.due_time_without_due_date`, `item.repeat_without_due_date`, `item.assignee_on_private_list`,
   `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
-  `illness.condition_takes_notes_only`; anything else plain, including `child.not_found`,
+  `illness.condition_takes_notes_only`, `folder.not_found`, `folder.owner_only`,
+  `folder.icon_invalid`, `folder.icon_color_invalid`, `link.address_invalid`,
+  `link.creator_only_to_private`; anything else plain, including `child.not_found`,
   `child_field.not_found`, `category.list_not_shopping`, `item.category_not_found`,
-  `mute.not_found`, `pin.not_found` and `module_choice.not_found`, which the app never sends), until
+  `mute.not_found`, `pin.not_found`, `folder_pin.not_found` and `module_choice.not_found`, which the
+  app never sends), until
   closed or the Member's next change; and the next pull is a full one (`since=0`, replacing every
   local row and re-applying the Outbox as above), which restores the server's copy even of a row the
   pull since N would not send again.
