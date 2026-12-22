@@ -13,7 +13,6 @@ import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.MedicalOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
-import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.sync.Write;
@@ -44,7 +43,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * The push payload contract (ticket #114): for each example the service worker's tests read, {@code
  * web/src/serviceWorker/fixtures/*.json} (the build copies them to {@code push/fixtures/} on the
  * test classpath), what Members do makes the server send exactly that JSON. An example without a
- * scenario here fails. Members act through the sync push; pushes are observed on the fake gateway.
+ * scenario here fails. Members act through the sync push, their Assistant through {@link Writes};
+ * pushes are observed on the fake gateway.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -94,10 +94,10 @@ class PushPayloadExamplesTest {
     annaId = UUID.fromString(SyncRequests.memberId(anna));
     borisId = UUID.fromString(SyncRequests.memberId(boris));
     for (Browser device : new Browser[] {anna, boris}) {
-      PushDevices.switchNotifications(device, true);
+      PushSubscriptionsTest.switchNotifications(device, true);
     }
-    PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
-    PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
+    PushSubscriptionsTest.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
+    PushSubscriptionsTest.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
     step.run(); // an existing installation: a step has run before
   }
 
@@ -119,17 +119,17 @@ class PushPayloadExamplesTest {
       case "notificationOneItem" -> {
         shoppingList();
         pushApplied(boris, add(ITEM, LIST, "Молоко"));
-        yield batchSentToAnna();
+        yield sendBatchToAnna();
       }
       case "notificationThreeItems" -> {
         shoppingList();
         addAsBoris("Молоко", "Хлеб", "Сыр");
-        yield batchSentToAnna();
+        yield sendBatchToAnna();
       }
       case "notificationMoreItemsThanNames" -> {
         shoppingList();
         addAsBoris("Молоко", "Хлеб", "Сыр", "Масло", "Яйца", "Чай", "Сахар");
-        yield batchSentToAnna();
+        yield sendBatchToAnna();
       }
       case "notificationThroughAssistant" -> {
         shoppingList();
@@ -137,36 +137,36 @@ class PushPayloadExamplesTest {
             borisId,
             "Claude",
             List.of(BatchesTest.addition(LIST, "Молоко"), BatchesTest.addition(LIST, "Хлеб")));
-        yield batchSentToAnna();
+        yield sendBatchToAnna();
       }
       case "notificationAssignedItem" -> {
         todoList();
         pushApplied(anna, add(ITEM, LIST, "Купить подарок"));
         pushApplied(boris, BatchesTest.assign(ITEM, annaId));
-        yield batchSentToAnna();
+        yield sendBatchToAnna();
       }
       case "notificationAssignedItems" -> {
         todoList();
         UUID call = UUID.randomUUID();
         pushApplied(anna, add(ITEM, LIST, "Купить подарок"), add(call, LIST, "Позвонить маме"));
         pushApplied(boris, BatchesTest.assign(ITEM, annaId), BatchesTest.assign(call, annaId));
-        yield batchSentToAnna();
+        yield sendBatchToAnna();
       }
       case "notificationAddedAndAssigned" -> {
         todoList();
         addAsBoris("Позвонить маме", "Забрать посылку");
         pushApplied(boris, add(ITEM, LIST, "Купить подарок"), BatchesTest.assign(ITEM, annaId));
-        yield batchSentToAnna();
+        yield sendBatchToAnna();
       }
       case "reminder" -> {
         todoList();
         dueToday("10:00");
-        yield stepSendsToAnna(Duration.ofHours(2));
+        yield runStepForAnna(Duration.ofHours(2));
       }
       case "reminderWithoutTime" -> {
         todoList();
         dueToday(null);
-        yield stepSendsToAnna(Duration.ofHours(1)); // 09:00, the default morning time
+        yield runStepForAnna(Duration.ofHours(1)); // 09:00, the default morning time
       }
       case "monthReminder" -> {
         MonthReminderTest.switchGoals(anna, true);
@@ -175,12 +175,12 @@ class PushPayloadExamplesTest {
             SyncRequests.upsert(
                 "life_area", UUID.randomUUID(), "{\"name\":\"Спорт\",\"position\":1}"));
         later(Duration.ofDays(16)); // 1 December, 08:00
-        yield stepSendsToAnna(Duration.ofHours(1));
+        yield runStepForAnna(Duration.ofHours(1));
       }
       case "announcement" -> {
         AnnouncementsTest.announce(
             "Новое: медицинские карты", "Прививки и визиты к врачу", "/children");
-        yield stepSendsToAnna(Duration.ofMinutes(1));
+        yield runStepForAnna(Duration.ofMinutes(1));
       }
       case "dose" -> {
         illnessAndMedicine();
@@ -316,12 +316,13 @@ class PushPayloadExamplesTest {
     pushApplied(anna, IdeaNotificationsTest.idea(IDEA, annaId.toString(), "Подарки"));
   }
 
-  /** The Batch's 2 quiet minutes pass and the step sends it. */
-  String batchSentToAnna() {
-    return stepSendsToAnna(Duration.ofMinutes(2));
+  /** The Batch's 2 quiet minutes pass and the step sends it; returns Anna's phone. */
+  String sendBatchToAnna() {
+    return runStepForAnna(Duration.ofMinutes(2));
   }
 
-  String stepSendsToAnna(Duration afterwards) {
+  /** Runs the step this much later, which sends Anna the push; returns her phone. */
+  String runStepForAnna(Duration afterwards) {
     later(afterwards);
     return ANNA_PHONE;
   }
