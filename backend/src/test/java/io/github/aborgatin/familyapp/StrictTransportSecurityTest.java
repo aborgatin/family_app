@@ -16,7 +16,7 @@ import org.springframework.http.ResponseEntity;
 /**
  * {@code Strict-Transport-Security} comes from Caddy alone (#182; deployment.md, Caddy): the app
  * adds none, so a response carries the header once. Requests arrive as from Caddy over HTTPS, the
- * case in which Spring Security would add it, to each of the four security chains.
+ * case in which Spring Security would add it, to each of the five security chains.
  */
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
@@ -34,6 +34,7 @@ class StrictTransportSecurityTest {
           "/", // the web bundle's chain
           "/.well-known/oauth-authorization-server", // the OAuth server's
           "/mcp", // the MCP endpoint's
+          "/api/shortcut/folders", // the iOS Shortcut's
           "/api/auth/session" // the API's
         }) {
       HttpHeaders headers = new HttpHeaders();

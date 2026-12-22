@@ -1,6 +1,8 @@
 package io.github.aborgatin.familyapp.links.shortcut;
 
 import io.github.aborgatin.familyapp.error.FieldErrors;
+import io.github.aborgatin.familyapp.family.Members;
+import io.github.aborgatin.familyapp.family.PasswordResetCompleted;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -11,7 +13,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
@@ -29,11 +33,13 @@ class ShortcutKeys {
   private static final int MAX_NAME = 100;
 
   private final JdbcTemplate jdbc;
+  private final Members members;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
 
-  ShortcutKeys(JdbcTemplate jdbc, Clock clock) {
+  ShortcutKeys(JdbcTemplate jdbc, Members members, Clock clock) {
     this.jdbc = jdbc;
+    this.members = members;
     this.clock = clock;
   }
 
@@ -98,6 +104,41 @@ class ShortcutKeys {
   @Transactional
   void revoke(UUID id, UUID memberId) {
     jdbc.update("DELETE FROM shortcut_key WHERE id = ? AND member_id = ?", id, memberId);
+  }
+
+  /** Whose a key is. */
+  record Holder(UUID keyId, UUID memberId) {}
+
+  /** The key's Member, or empty when it is wrong or revoked, or its Member is gone. */
+  @Transactional(readOnly = true)
+  Optional<Holder> holder(String key) {
+    return jdbc
+        .query(
+            "SELECT id, member_id FROM shortcut_key WHERE key_hash = ?",
+            (row, i) ->
+                new Holder(row.getObject("id", UUID.class), row.getObject("member_id", UUID.class)),
+            (Object) hash(key))
+        .stream()
+        .findFirst()
+        .filter(holder -> members.byId(holder.memberId()).isPresent());
+  }
+
+  /** The key was used now. */
+  @Transactional
+  void used(UUID keyId) {
+    jdbc.update(
+        "UPDATE shortcut_key SET last_used_at = ? WHERE id = ?",
+        Timestamp.from(clock.instant()),
+        keyId);
+  }
+
+  /**
+   * A Password reset ends the Member's keys, as it ends their sessions and Assistant connections:
+   * in the reset's own transaction, where the event is published.
+   */
+  @EventListener
+  void passwordReset(PasswordResetCompleted reset) {
+    jdbc.update("DELETE FROM shortcut_key WHERE member_id = ?", reset.memberId());
   }
 
   private static byte[] hash(String key) {
