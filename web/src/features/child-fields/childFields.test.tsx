@@ -15,6 +15,7 @@ import { bringToForeground } from '@/test/foreground';
 import { backLink, navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { layOutRows } from '@/test/sortable';
 import { reconnect, syncServer } from '@/test/syncServer';
 
 // Child fields live in the local store and reach the server through the Outbox (spec #3, ticket
@@ -433,21 +434,7 @@ describe('The «Новое поле» sheet', () => {
 });
 
 describe('Reordering Child fields', () => {
-  // jsdom has no layout: lay the list out as a column of 44px rows, so dnd-kit can tell which
-  // row the dragged one is over and keep it inside the list.
-  beforeEach(() => {
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: Element,
-    ) {
-      const role = this.getAttribute('role');
-      if (role === 'list') {
-        return DOMRect.fromRect({ x: 0, y: 0, width: 390, height: this.children.length * 44 });
-      }
-      if (role !== 'listitem') return new DOMRect(); // jsdom's own answer
-      const top = [...(this.parentElement?.children ?? [])].indexOf(this) * 44;
-      return DOMRect.fromRect({ x: 0, y: top, width: 390, height: 44 });
-    });
-  });
+  beforeEach(layOutRows);
   afterEach(() => {
     vi.restoreAllMocks();
   });

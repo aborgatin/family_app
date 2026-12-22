@@ -12,6 +12,7 @@ import {
 } from '@/test/medical';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { layOutRows } from '@/test/sortable';
 import { syncServer } from '@/test/syncServer';
 
 // Ended, and Diagnoses/observations (spec #128, ticket #132): «Завершить» and «Возобновить», the
@@ -175,20 +176,7 @@ describe('«Диагнозы/наблюдения» on the card', () => {
 });
 
 describe('Reordering Conditions', () => {
-  // jsdom has no layout: lay the list out as a column of 44px rows, as the Child fields tests do.
-  beforeEach(() => {
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: Element,
-    ) {
-      const role = this.getAttribute('role');
-      if (role === 'list') {
-        return DOMRect.fromRect({ x: 0, y: 0, width: 390, height: this.children.length * 44 });
-      }
-      if (role !== 'listitem') return new DOMRect();
-      const top = [...(this.parentElement?.children ?? [])].indexOf(this) * 44;
-      return DOMRect.fromRect({ x: 0, y: top, width: 390, height: 44 });
-    });
-  });
+  beforeEach(layOutRows);
   afterEach(() => {
     vi.restoreAllMocks();
   });

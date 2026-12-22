@@ -31,6 +31,11 @@ export async function pinnedRows(): Promise<string[]> {
     .map((row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`);
 }
 
+/** The tiles' labels in Home «Разделы», in order, once it shows. */
+export async function moduleLabels(): Promise<(string | null)[]> {
+  return (await moduleTiles()).map((tile) => tile.textContent);
+}
+
 /** Home «Сегодня», or `null` while it isn't there. */
 export function todaySection(): HTMLElement | null {
   return screen.queryByRole('region', { name: 'Сегодня' });

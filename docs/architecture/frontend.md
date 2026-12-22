@@ -30,7 +30,8 @@ step with the headings).
   Notifications and this device's push subscription, Assistants, theme, Members, Invites, Children,
   Child fields, Medicines
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards, «Разделы» and
-  «Сегодня» on Home, the Child page, Child lists and fields
+  «Сегодня» on Home, the screen «Разделы» (Module choices), Trial Modules, the Child page, Child
+  lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home (a tile) and the Child page, the card, the
   Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file
   cache), «Лекарства» in Settings
@@ -89,7 +90,8 @@ web/src/
                         useConnectedAssistantNames (its row's value), AssistantActionsPage (the
                         log, ACTIONS_PATH)
     home/               HomePage: Page «Семья» with «Дети» (cards), «Разделы», «Сегодня» (TodaySection), then
-                        «Закреплённые», gear → Settings; HOME_PATH
+                        «Закреплённые», gear → Settings; HOME_PATH; modules.ts (the Modules), ModulesPage
+                        (the screen «Разделы», MODULES_PATH), useModules() (Module choices)
     lists/              ListsSection («Списки» on the Child page), PinnedSection («Закреплённые» on
                         Home) and usePins.ts (Pins: usePinnedListIds, usePin, the «⋯» entry
                         usePinMenuItem / useGoalPinMenuItem), NewListSheet (useNewListSheet),
@@ -234,6 +236,7 @@ frame around every screen.
 | `/settings/family/fields` | `ChildFieldsPage` («Поля профиля») | logged in        |
 | `/settings/children/:id` | `ChildSettingsPage` | logged in                      |
 | `/settings/medicines`    | `MedicinesPage`     | logged in                      |
+| `/settings/modules`      | `ModulesPage`       | logged in                      |
 | `/children/:id`          | `ChildPage`         | logged in                      |
 | `/medical`               | `MedicalCardPage` (the Member's own) | logged in     |
 | `/children/:id/medical`  | `MedicalCardPage` (the Child's) | logged in          |
@@ -412,14 +415,15 @@ code that touches IndexedDB or the sync API:
   `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
   Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
   #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
-  its List, #214). A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the
-  server, marked `deleted: true` (sync.md, Client). A row holds the fields the pull sent and
-  `version`, the Version it was pulled with (none on a row created here until the pull brings it
-  back). Also there: `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose
-  data it holds, and the owner copy the app starts from offline). Internal to the folder, except
-  `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold
-  start" above). `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table
-  added later is wiped without changes there.
+  its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234). A row of
+  `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
+  (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
+  with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
+  and `meta` (the stored Version, the owner: the Member whose data it holds, and the owner copy the
+  app starts from offline). Internal to the folder, except `claimLocalStore(memberId)` (below) and
+  `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold start" above). `wipeLocalStore()` clears
+  every table Dexie knows (`localStore.tables`), so a table added later is wiped without changes
+  there.
 - `nameBasedId.ts`: `nameBasedId(namespace, name)`, the UUID v5 of `name` in a namespace UUID
   (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
   device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
@@ -451,6 +455,8 @@ code that touches IndexedDB or the sync API:
 - `rows.ts`, what features use:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
+  - `useTablePulled(table)`: the same for one table: also `false` just after an update of the app
+    adds it, until the full pull (the screen «Разделы», #234);
   - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
     unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
@@ -939,17 +945,18 @@ Everything visual is specified in [`design.md`](../design.md). In short:
 
 ## Settings
 
-`/settings` (`SettingsPage`, spec #222) is a short table of contents, back to «Семья», that fits
-one phone screen; each row but «Тема» opens a screen of its own, and a value on the right only ever
+`/settings` (`SettingsPage`, spec #222) is a short table of contents, back to «Семья», that fits one
+phone screen; each row but «Тема» opens a screen of its own, and a value on the right only ever
 shows a state, never a count. Top to bottom: the profile card (a `ListRow` with a large `Initials`,
-the Member's name and «Имя, пароль, выход», to «Профиль»); an untitled group of «Уведомления»
-(value «Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too), «Ассистенты»
-(value the connected Assistants' names, «Claude, ChatGPT», from `useConnectedAssistantNames()` of
+the Member's name and «Имя, пароль, выход», to «Профиль»); an untitled group of «Уведомления» (value
+«Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too), «Ассистенты» (value
+the connected Assistants' names, «Claude, ChatGPT», from `useConnectedAssistantNames()` of
 `features/assistants`, which loads `GET /api/assistants`; no value while loading, offline, failed or
-with none) and «Тема» (`ThemeRow`, a `SelectRow`); «Общее для семьи» with «Взрослые и дети» and
-«Лекарства»; and last the group with the one row «Что нового» (`AnnouncementListSection` from
-`features/notifications`, opening `/whats-new`, see "Data access"). Every row starts with an
-`IconSquare`: bell red, sparkles teal, sunMoon indigo, shared blue, pill pink, gift orange.
+with none), «Разделы» (the screen that picks Home's tiles, below) and «Тема» (`ThemeRow`, a
+`SelectRow`); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with the
+one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening `/whats-new`,
+see "Data access"). Every row starts with an `IconSquare`: bell red, sparkles teal, home green,
+sunMoon indigo, shared blue, pill pink, gift orange.
 
 | Screen | Route | Built by | Back to |
 | --- | --- | --- | --- |
@@ -961,10 +968,12 @@ with none) and «Тема» (`ThemeRow`, a `SelectRow`); «Общее для с�
 | «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, the «Поля профиля» row, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
 | «Поля профиля» | `/settings/family/fields` | `ChildFieldsPage` (`child-fields`) | «Взрослые и дети» |
 | a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | the Child page from its «Изменить», else «Взрослые и дети» |
+| «Разделы» | `/settings/modules` | `ModulesPage` (`home`) | Home from its «Изменить», else «Настройки» |
 | «Лекарства» | `/settings/medicines` | `MedicinesPage` (`medical`), «Изменить» in the nav bar | «Настройки» |
 
-`app/routes.tsx` passes the paths a feature can't import (`homePath`, `settingsPath`, `profilePath`,
-`familyPath`), since `settings` imports the features whose sections it shows. «Профиль»: «Имя» (an
+`app/routes.tsx` passes the paths a feature can't import (`homePath`, `modulesPath`, `settingsPath`,
+`profilePath`, `familyPath`), since `settings` imports the features whose sections it shows and
+`home` imports `settings`. «Профиль»: «Имя» (an
 auto-saved `InputRow`) and «Пол» (an auto-saved `SegmentedControl`), each change `PATCH`ing only its
 own field and updating the session; then «Изменить пароль ›»; then the red «Выйти» row
 (`LogoutSection`, a `ConfirmRow`, its footer «Вы вошли как anna@example.com»; after logging out the
@@ -1122,14 +1131,49 @@ unknown id shows «Такого ребёнка нет: возможно, его 
 Home (`HomePage`) is `Sections` of `ChildrenCards`, «Разделы», `TodaySection` («Сегодня») and
 `PinnedSection` («Закреплённые», see [Data access](#data-access)).
 
-«Разделы» (spec #208, ticket #215) is a `TileGrid` of `MODULES` (`features/home/modules.ts`): each
-module's id, label key, icon, colour and either its `path` (live) or its `soon` toast key
-(upcoming); shipping a module gives it a `path`. Live, in order: «Медкарта» red (`/medical`, see
-[Medical cards](#medical-cards)), «Цели» orange (`/goals`, always shown: with the Goals switch off
+«Разделы» (spec #208, tickets #215, #234) is a `TileGrid` of the Modules this Member shows, in their
+order. `MODULES` (`features/home/modules.ts`) has each Module's id, label key, icon, colour and
+`state`: `upcoming` with its `soon` toast key, or `trial` or `live` with its `path`. For a Member
+who never chose, live, in order: «Медкарта» red (`/medical`, see
+[Medical cards](#medical-cards)), «Цели» orange (`/goals`, whatever the Goals switch: with it off
 the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
 `useAwaitingIdeasCount()`, see [Ideas](#ideas)). Upcoming: «Ссылки» indigo, «Рецепты» green,
 «Поездки» teal, each greyed and named «…, скоро» (no visible caption), a tap showing «Рецепты
-появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`.
+появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`. «Изменить» at the right of the header
+opens the screen below. With every Module hidden «Разделы» is not on Home at all, header and
+«Изменить» included; Settings is the way back.
+
+**The screen «Разделы»** (`ModulesPage`, `MODULES_PATH`, #234), from «Изменить» on Home (back goes
+there, `openedFrom`) or Settings: one list, always in edit mode (`edit="always"`), of every Module
+as a `SwitchRow` with its icon, whether Home shows it, and a drag handle in a `SortableList`,
+upcoming ones too. An upcoming Module's row has a «Скоро» `Badge`, a trial one's «Пробуем»
+(`home.state.*`). Hiding takes only the tile away; the footer says so. `useModules()` is the only
+data access: `modules` (every Module with `shown` and `position`, in the Member's order), `setShown`
+and `move`, over the synced table `module_choice` through the Outbox, so offline too. The rules:
+
+- `shown` is the Member's choice, else the Module's default: on, a Trial Module off. A choice is
+  stored only by its switch; a move stores places only.
+- The first move gives every Module a place, a later one changes only the moved one's
+  (`positionAfterMove`). A Module without a place (added to the app since) comes after those with
+  one, in the app's order; two in one place (two devices offline) are in the app's order, and
+  the next move sets them apart.
+- A choice of a Module this app doesn't know is ignored.
+- Until a pull has brought the choices (a new login, an app just updated from before them), Home
+  shows the defaults and this screen a `LoadingRow` (`pulled`, from `useTablePulled`): a first move
+  places every Module, so it would replace the order set on another device.
+
+**Trial Modules** («Пробуем»; the first will be Recipes, #218, and Links, #235). Ship a Module being
+tried out with `state: 'trial'`: no tile until the Member turns it on, and a «Пробуем» `Badge` on
+its row of the screen «Разделы», which both Members see. Making it `'live'` is the whole
+switch-over: it shows for everyone who never chose, and stays hidden for a Member who turned it off.
+Its `id` never changes, as the choices name it. While it is a trial it:
+
+- adds no entry to the Announcement catalog (the entry comes in the release that makes it live);
+- sends no Notifications to a Member who has it off. The server doesn't know which Modules are
+  trials, so the sender must be told: only a stored `shown` of `true` counts as on;
+- shows a Member who has it off nothing on shared screens (Home, the Child page, a List).
+
+Tests: `home/moduleChoices.test.tsx`, which puts Modules of its own in place of `MODULES`.
 
 **New Year**: from 15 December to 14 January, every year by the device's calendar, Home wraps its
 content in the kit's `NewYear` (falling snow, snow on the tiles, hats on the Children) and its
@@ -1918,9 +1962,10 @@ helper a second test file needs moves here.
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
-| `childListRow`, `pinRow` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed |
+| `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module choice, under the id every device gives it |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
-| `moduleTiles()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
+| `layOutRows()` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList` |
+| `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
@@ -1996,7 +2041,8 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   `upgradeStoreFrom(version, async (older) => { … })` (`@/test/olderStore`: the first `version`
   entries of `STORE_SCHEMA`, seeded, then the current store opened over it); `lists/mute.test.tsx`
   (#111) the same for a version 7 store from before Mutes, and `lists/pins.test.tsx` (#214) for a
-  version 18 store from before Pins. The fake server doesn't filter by
+  version 18 store from before Pins, and `home/moduleChoices.test.tsx` (#234) for a version 19 one
+  from before Module choices. The fake server doesn't filter by
   Visibility or check the Child list rules (backend concerns), but deleting a Child there deletes
   its Child lists and their Items, deleting a List its Mutes and Pins, and making a List Private
   there removes the Assignee from all its Items, as on the real server; `change(table, id,

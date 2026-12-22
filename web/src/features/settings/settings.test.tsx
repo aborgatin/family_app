@@ -62,11 +62,12 @@ describe('Settings', () => {
 
     await screen.findByRole('link', { name: /Анна/ });
     const links = rowLinks();
-    expect(links).toHaveLength(6);
+    expect(links).toHaveLength(7);
     [
       /^Анна/,
       /^Уведомления/,
       /^Ассистенты/,
+      /^Разделы$/,
       /^Взрослые и дети$/,
       /^Лекарства$/,
       /^Что нового$/,
@@ -74,10 +75,10 @@ describe('Settings', () => {
       expect(links[index]).toHaveAccessibleName(name);
     });
     const theme = screen.getByRole('combobox', { name: 'Тема' });
-    expect(isAfter(theme, links[2] as HTMLElement)).toBe(true);
-    expect(isAfter(links[3] as HTMLElement, theme)).toBe(true);
+    expect(isAfter(theme, links[3] as HTMLElement)).toBe(true);
+    expect(isAfter(links[4] as HTMLElement, theme)).toBe(true);
     const shared = screen.getByRole('region', { name: 'Общее для семьи' });
-    expect(within(shared).getAllByRole('link')).toEqual([links[3], links[4]]);
+    expect(within(shared).getAllByRole('link')).toEqual([links[4], links[5]]);
     expect(screen.getByRole('link', { name: /Анна/ })).toHaveTextContent('Имя, пароль, выход');
     for (const gone of ['Цели и сферы', 'Идеи', 'Предложить идею', 'Выйти']) {
       expect(screen.queryByText(gone)).not.toBeInTheDocument();
@@ -88,6 +89,7 @@ describe('Settings', () => {
     [/Анна/, '/settings/profile', 'Профиль'],
     [/^Уведомления/, '/settings/notifications', 'Уведомления'],
     ['Ассистенты', '/settings/assistants', 'Ассистенты'],
+    ['Разделы', '/settings/modules', 'Разделы'],
     ['Взрослые и дети', '/settings/family', 'Взрослые и дети'],
     ['Лекарства', '/settings/medicines', 'Лекарства'],
   ])('«%s» opens its screen, which goes back to «Настройки»', async (row, path, title) => {
