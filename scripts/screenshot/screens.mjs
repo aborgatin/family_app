@@ -4248,7 +4248,7 @@ export default {
         { waitFor: "text=В этой папке пока нет ссылок" },
       ],
     },
-    // A Folder's «⋯»: unpinning and «Настройки».
+    // A Shared Folder's «⋯»: unpinning, «Без уведомлений» and «Настройки».
     {
       name: "folder-menu",
       group: "Links",
@@ -4258,7 +4258,22 @@ export default {
       steps: [
         ...cinemaFolder,
         LIST_MENU,
-        { waitFor: 'role=menuitem[name="Открепить"]' },
+        { waitFor: 'role=menuitem[name="Без уведомлений"]' },
+      ],
+    },
+    // The same Folder Muted (#264): its «⋯» offers «Включить уведомления».
+    {
+      name: "folder-muted",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { click: 'role=menuitem[name="Без уведомлений"]' },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Включить уведомления"]' },
       ],
     },
     // «Настройки папки» for its Owner.

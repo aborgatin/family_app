@@ -3,8 +3,8 @@ import { anna, fixtureId } from './fixtures';
 import { listIconOf, visibilityBadgeOf } from './listIcon';
 
 /*
- * The «Ссылки» fakes (spec #235): `folder`, `link`, `folder_pin` and `last_folder` rows as the pull
- * sends them, and what the screens show.
+ * The «Ссылки» fakes (spec #235): `folder`, `link`, `folder_pin`, `folder_mute` and `last_folder`
+ * rows as the pull sends them, and what the screens show.
  */
 
 /**
@@ -53,6 +53,11 @@ export function linkRow(
 /** The `n`th Pin of a Folder (only the Member's own ever arrive). */
 export function folderPinRow(n: number, folderId: string) {
   return { id: fixtureId('f919e000', n), folderId };
+}
+
+/** The `n`th Mute of a Folder (only the Member's own ever arrive). */
+export function folderMuteRow(n: number, folderId: string) {
+  return { id: fixtureId('f30e7000', n), folderId };
 }
 
 /** The Folder Anna used last, as the server knows it. */

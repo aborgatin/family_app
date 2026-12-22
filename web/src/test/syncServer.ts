@@ -68,7 +68,7 @@ type Rejecter = (
  * deleted Habit takes its Check-ins (`goals.HabitService`, #160), after turning the Goals counting
  * it into Number Goals (`countManually`, #161); a deleted Idea takes its comments
  * (`ideas.IdeaService`, #192); a deleted Folder takes its Links and Pins (`links.FolderService`,
- * #262).
+ * #262), and its Mutes (`links.FolderUnshared`, #264).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -89,6 +89,7 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
   { parent: 'folder', table: 'link', key: 'folderId' },
   { parent: 'folder', table: 'folder_pin', key: 'folderId' },
+  { parent: 'folder', table: 'folder_mute', key: 'folderId' },
 ];
 
 /**
