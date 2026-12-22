@@ -1978,9 +1978,9 @@ helper a second test file needs moves here.
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
-| `layOutRows()` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList` |
+| `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
 | `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
-| `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `moveHomeChoice(user, name, keys)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's move with the keyboard |
+| `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |

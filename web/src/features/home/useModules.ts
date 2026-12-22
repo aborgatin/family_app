@@ -8,6 +8,7 @@ import { useHomeChoices } from './useHomeChoices';
  * a trial.
  */
 export function useModules() {
+  // Read on each render, not once: the tests put Modules of their own in its place.
   const catalog = MODULES;
   return useHomeChoices(
     useMemo(

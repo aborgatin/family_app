@@ -113,11 +113,7 @@ export async function homeChoiceRows(name: string): Promise<string[]> {
     });
 }
 
-/**
- * Moves a row of «Главный экран» with the keyboard: `keys` between picking its handle up and
- * putting it down.
- */
-export async function moveHomeChoice(user: UserEvent, name: string, keys: string): Promise<void> {
-  (await screen.findByRole('button', { name: `Переместить «${name}»` })).focus();
-  await user.keyboard(`[Space]${keys}[Space]`);
+/** The switch of a Home block or a Module on «Главный экран», by its name, once it shows. */
+export function homeChoiceSwitch(name: string): Promise<HTMLElement> {
+  return screen.findByRole('switch', { name });
 }

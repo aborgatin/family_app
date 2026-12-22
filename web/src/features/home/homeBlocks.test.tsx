@@ -15,14 +15,15 @@ import {
   expectHomeBlocks,
   expectToday,
   homeChoiceRows,
+  homeChoiceSwitch,
   moduleLabels,
-  moveHomeChoice,
   pinnedRows,
 } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { layOutRows } from '@/test/sortable';
+import { layOutRows, moveRow } from '@/test/sortable';
 import { reconnect, syncServer } from '@/test/syncServer';
+import { MODULES } from './modules';
 
 // Home blocks (ticket #237): a Member chooses on «Главный экран» (Settings) which of «Разделы»,
 // «Сегодня» and «Закреплённые» their Home shows and in what order; «Дети» always stays on top.
@@ -32,11 +33,6 @@ const PATH = '/settings/modules';
 const ALL = ['Дети', 'Разделы', 'Сегодня', 'Закреплённые'];
 
 const chores = listRow(1, 'Дом', 'TODO');
-
-/** The switch of a Home block or a Module: «Разделы» is a block, no Module has its name. */
-function toggle(name: string): Promise<HTMLElement> {
-  return screen.findByRole('switch', { name });
-}
 
 /** Waits until «Главный экран» lists the blocks so, each «name on» or «name off». */
 async function expectBlockRows(rows: string[]) {
@@ -132,7 +128,8 @@ describe('The blocks on the screen «Главный экран»', () => {
     await expectPinned();
     await app.router.navigate(PATH);
 
-    for (const name of ['Разделы', 'Сегодня', 'Закреплённые']) await user.click(await toggle(name));
+    for (const name of ['Разделы', 'Сегодня', 'Закреплённые'])
+      await user.click(await homeChoiceSwitch(name));
 
     await waitFor(() => {
       expect(syncServer.operations('module_choice')).toEqual(
@@ -151,7 +148,8 @@ describe('The blocks on the screen «Главный экран»', () => {
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
     await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
     await expectBlockRows(['Разделы off', 'Сегодня off', 'Закреплённые off']);
-    for (const name of ['Разделы', 'Сегодня', 'Закреплённые']) await user.click(await toggle(name));
+    for (const name of ['Разделы', 'Сегодня', 'Закреплённые'])
+      await user.click(await homeChoiceSwitch(name));
     await app.router.navigate('/');
 
     await expectHomeBlocks(ALL);
@@ -173,7 +171,7 @@ describe('The blocks on the screen «Главный экран»', () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);
 
-    await moveHomeChoice(user, 'Закреплённые', '[ArrowUp][ArrowUp]');
+    await moveRow(user, 'Закреплённые', '[ArrowUp][ArrowUp]');
 
     await expectBlockRows(['Закреплённые on', 'Разделы on', 'Сегодня on']);
     await waitFor(() => {
@@ -192,11 +190,11 @@ describe('The blocks on the screen «Главный экран»', () => {
   it('change offline, and send the changes when the server is back', async () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);
-    await toggle('Сегодня');
+    await homeChoiceSwitch('Сегодня');
     syncServer.goOffline();
 
-    await user.click(await toggle('Сегодня'));
-    await moveHomeChoice(user, 'Закреплённые', '[ArrowUp][ArrowUp]');
+    await user.click(await homeChoiceSwitch('Сегодня'));
+    await moveRow(user, 'Закреплённые', '[ArrowUp][ArrowUp]');
     await app.router.navigate('/');
 
     await expectHomeBlocks(['Дети', 'Закреплённые', 'Разделы']);
@@ -234,28 +232,26 @@ describe('Why «Разделы» isn’t on Home', () => {
   it('is said at the block while every Module is hidden, which its switch doesn’t change', async () => {
     syncServer.seed(
       'module_choice',
-      ['medical', 'goals', 'ideas', 'links', 'recipes', 'trips'].map((id) =>
-        moduleChoiceRow(id, { shown: false }),
-      ),
+      MODULES.map(({ id }) => moduleChoiceRow(id, { shown: false })),
     );
     const user = userEvent.setup();
     const app = renderApp(PATH);
     await waitFor(async () => {
-      expect(await toggle('Разделы')).toHaveAccessibleDescription(ALL_OFF);
+      expect(await homeChoiceSwitch('Разделы')).toHaveAccessibleDescription(ALL_OFF);
     });
 
-    await user.click(await toggle('Разделы'));
+    await user.click(await homeChoiceSwitch('Разделы'));
     await waitFor(() => {
       expect(screen.queryByText(ALL_OFF)).not.toBeInTheDocument();
     });
-    await user.click(await toggle('Разделы'));
+    await user.click(await homeChoiceSwitch('Разделы'));
     expect(await screen.findByText(ALL_OFF)).toBeInTheDocument();
-    expect(await toggle('Идеи')).not.toBeChecked();
+    expect(await homeChoiceSwitch('Идеи')).not.toBeChecked();
     await app.router.navigate('/');
     await expectHomeBlocks(['Дети', 'Сегодня', 'Закреплённые']);
 
     await app.router.navigate(PATH);
-    await user.click(await toggle('Идеи'));
+    await user.click(await homeChoiceSwitch('Идеи'));
     await waitFor(() => {
       expect(screen.queryByText(ALL_OFF)).not.toBeInTheDocument();
     });
@@ -266,12 +262,12 @@ describe('Why «Разделы» isn’t on Home', () => {
   it('is said at the Modules while the block is hidden', async () => {
     const user = userEvent.setup();
     renderApp(PATH);
-    await toggle('Разделы');
+    await homeChoiceSwitch('Разделы');
     expect(screen.queryByText(BLOCK_OFF)).not.toBeInTheDocument();
 
-    await user.click(await toggle('Разделы'));
+    await user.click(await homeChoiceSwitch('Разделы'));
 
     expect(await screen.findByText(BLOCK_OFF)).toBeInTheDocument();
-    expect(await toggle('Идеи')).toBeChecked();
+    expect(await homeChoiceSwitch('Идеи')).toBeChecked();
   });
 });

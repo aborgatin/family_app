@@ -2,12 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, masha, moduleChoiceRow, sessionHandler } from '@/test/fixtures';
-import { homeChoiceRows, moduleLabels, moduleTile, moveHomeChoice } from '@/test/home';
+import { homeChoiceRows, homeChoiceSwitch, moduleLabels, moduleTile } from '@/test/home';
 import { backLink } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { layOutRows } from '@/test/sortable';
+import { layOutRows, moveRow } from '@/test/sortable';
 import { reconnect, syncServer } from '@/test/syncServer';
 import type { Module } from './modules';
 
@@ -57,10 +57,6 @@ function withRecipes(state: 'trial' | 'live') {
       path: '/ideas',
     },
   ];
-}
-
-function toggle(name: string): Promise<HTMLElement> {
-  return screen.findByRole('switch', { name });
 }
 
 /** The Modules on «Главный экран», in order, each «name on» or «name off». */
@@ -122,7 +118,7 @@ describe('Home «Разделы»', () => {
 
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
     await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
-    await user.click(await toggle('Идеи'));
+    await user.click(await homeChoiceSwitch('Идеи'));
     await app.router.navigate('/');
 
     await showing(['Идеи']);
@@ -190,7 +186,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);
 
-    await user.click(await toggle('Цели'));
+    await user.click(await homeChoiceSwitch('Цели'));
 
     const { id } = moduleChoiceRow('goals', {});
     await waitFor(() => {
@@ -203,9 +199,9 @@ describe('The Modules on the screen «Главный экран»', () => {
 
     await app.router.navigate(PATH);
     await waitFor(async () => {
-      expect(await toggle('Цели')).not.toBeChecked();
+      expect(await homeChoiceSwitch('Цели')).not.toBeChecked();
     });
-    await user.click(await toggle('Цели'));
+    await user.click(await homeChoiceSwitch('Цели'));
     await waitFor(() => {
       expect(syncServer.operations('module_choice')[1]).toEqual({
         table: 'module_choice',
@@ -222,7 +218,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);
 
-    await moveHomeChoice(user, 'Идеи', '[ArrowUp][ArrowUp]');
+    await moveRow(user, 'Идеи', '[ArrowUp][ArrowUp]');
 
     const moved = ['Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Рецепты', 'Поездки'];
     await waitFor(async () => {
@@ -250,7 +246,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     await showing(['Поездки', ...TODAY.slice(0, 5)]);
     await app.router.navigate(PATH);
 
-    await moveHomeChoice(user, 'Цели', '[ArrowDown]');
+    await moveRow(user, 'Цели', '[ArrowDown]');
 
     await waitFor(() => {
       expect(syncServer.operations('module_choice')).toEqual([
@@ -275,7 +271,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     await showing(['Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Рецепты', 'Поездки']);
     await app.router.navigate(PATH);
 
-    await moveHomeChoice(user, 'Ссылки', '[ArrowUp]');
+    await moveRow(user, 'Ссылки', '[ArrowUp]');
     await app.router.navigate('/');
 
     await showing(['Идеи', 'Медкарта', 'Ссылки', 'Цели', 'Рецепты', 'Поездки']);
@@ -312,7 +308,7 @@ describe('The Modules on the screen «Главный экран»', () => {
       expect(screen.queryByRole('switch')).not.toBeInTheDocument();
 
       release();
-      await moveHomeChoice(user, 'Рецепты', '[ArrowUp]');
+      await moveRow(user, 'Рецепты', '[ArrowUp]');
       await app.router.navigate('/');
       await showing(['Рецепты', 'Поездки', 'Медкарта', 'Цели', 'Идеи', 'Ссылки']);
     },
@@ -321,11 +317,11 @@ describe('The Modules on the screen «Главный экран»', () => {
   it('works offline, and sends the changes when the server is back', async () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);
-    await toggle('Поездки');
+    await homeChoiceSwitch('Поездки');
     syncServer.goOffline();
 
-    await user.click(await toggle('Поездки'));
-    await moveHomeChoice(user, 'Цели', '[ArrowUp]');
+    await user.click(await homeChoiceSwitch('Поездки'));
+    await moveRow(user, 'Цели', '[ArrowUp]');
     await app.router.navigate('/');
 
     const chosen = ['Цели', 'Медкарта', 'Идеи', 'Ссылки', 'Рецепты'];
@@ -364,10 +360,10 @@ describe('A trial Module', () => {
     await showing(['Медкарта', 'Идеи']);
 
     await app.router.navigate(PATH);
-    const recipes = await toggle('Рецепты');
+    const recipes = await homeChoiceSwitch('Рецепты');
     expect(recipes).not.toBeChecked();
     expect(recipes).toHaveAccessibleDescription('Пробуем');
-    expect(await toggle('Идеи')).not.toHaveAccessibleDescription();
+    expect(await homeChoiceSwitch('Идеи')).not.toHaveAccessibleDescription();
     await user.click(recipes);
     await app.router.navigate('/');
 
@@ -379,7 +375,7 @@ describe('A trial Module', () => {
     withRecipes('trial');
     const user = userEvent.setup();
     const app = renderApp(PATH);
-    await moveHomeChoice(user, 'Идеи', '[ArrowUp][ArrowUp]');
+    await moveRow(user, 'Идеи', '[ArrowUp][ArrowUp]');
     await waitFor(async () => {
       expect(await rows()).toEqual(['Идеи on', 'Медкарта on', 'Рецепты off']);
     });
@@ -395,11 +391,11 @@ describe('A trial Module', () => {
     withRecipes('trial');
     const user = userEvent.setup();
     const app = renderApp(PATH);
-    await user.click(await toggle('Рецепты'));
+    await user.click(await homeChoiceSwitch('Рецепты'));
     await waitFor(() => {
       expect(syncServer.operations('module_choice')).toHaveLength(1);
     });
-    await user.click(await toggle('Рецепты'));
+    await user.click(await homeChoiceSwitch('Рецепты'));
     await waitFor(() => {
       expect(syncServer.operations('module_choice')).toHaveLength(2);
     });
@@ -424,7 +420,7 @@ describe('A Module added after the Member set an order', () => {
     await showing(['Идеи', 'Медкарта', 'Рецепты']);
 
     await app.router.navigate(PATH);
-    await moveHomeChoice(user, 'Рецепты', '[ArrowUp][ArrowUp]');
+    await moveRow(user, 'Рецепты', '[ArrowUp][ArrowUp]');
     await app.router.navigate('/');
 
     await showing(['Рецепты', 'Идеи', 'Медкарта']);

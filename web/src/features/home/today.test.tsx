@@ -12,7 +12,14 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { bringToForeground } from '@/test/foreground';
-import { expectNoToday, expectToday, leaveHomeAndReturn, tickToday, todayRows } from '@/test/home';
+import {
+  expectHomeBlocks,
+  expectNoToday,
+  expectToday,
+  leaveHomeAndReturn,
+  tickToday,
+  todayRows,
+} from '@/test/home';
 import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -251,15 +258,13 @@ describe('More than five todo items', () => {
 });
 
 describe('The section «Сегодня»', () => {
-  it('is between «Разделы» and «Закреплённые»', async () => {
+  it('is between «Разделы» and «Закреплённые» by default', async () => {
     syncServer.seed('list', [chores]);
     syncServer.seed('item', [itemRow(1, chores.id, 'Дело', { dueDate: '2026-11-10' })]);
     renderApp('/');
     await expectToday(['○ ДелоСегодня · Дом']);
 
-    expect(
-      screen.getAllByRole('heading', { level: 2 }).map((header) => header.textContent),
-    ).toEqual(['Разделы', 'Сегодня', 'Закреплённые']);
+    await expectHomeBlocks(['Разделы', 'Сегодня', 'Закреплённые']);
   });
 
   it('shows an item of a Private list whatever Assignee it still has', async () => {

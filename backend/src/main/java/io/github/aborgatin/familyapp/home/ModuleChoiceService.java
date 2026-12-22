@@ -13,11 +13,17 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-/** The {@code module_choice} table of the sync push and pull (ticket #234). */
+/**
+ * The {@code module_choice} table of the sync push and pull (ticket #234): Module choices, and Home
+ * block choices (ticket #237), a block's code in the Module's place, which it doesn't tell apart.
+ */
 @Service
 class ModuleChoiceService implements SyncableTable {
 
-  /** Far longer than any Module's id: only keeps a broken client from storing a text. */
+  /**
+   * Far longer than any Module's id or Home block's code: only keeps a broken client from storing a
+   * text.
+   */
   private static final int MAX_MODULE_LENGTH = 50;
 
   private final ModuleChoiceRepository choices;
