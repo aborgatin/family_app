@@ -21,6 +21,13 @@
       "links": "Ссылки появятся скоро",
       "recipes": "Рецепты появятся скоро",
       "trips": "Поездки появятся скоро"
+    },
+    "newYear": {
+      "daysLeft_one": "До Нового года {{count}} день",
+      "daysLeft_few": "До Нового года {{count}} дня",
+      "daysLeft_many": "До Нового года {{count}} дней",
+      "daysLeft_other": "До Нового года {{count}} дня",
+      "greeting": "С Новым годом!"
     }
   },
   "sync": {
