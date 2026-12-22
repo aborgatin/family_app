@@ -3,6 +3,7 @@
 #
 #   scripts/check.sh               # guards, web checks, backend build + tests, web tests + build
 #   scripts/check.sh --keep-going  # after a failed step, run the later ones anyway
+#   scripts/check.sh --changed     # skips the web or backend steps when CI would skip them, too
 #   scripts/check.sh --image       # also builds the Docker image and runs scripts/image-smoke-test.sh
 #   scripts/check.sh --stack       # --image, then also scripts/deploy-stack-test.sh on that image
 #
@@ -10,8 +11,8 @@
 #   1. guards, each after its self-test: scripts/check-migrations.sh against origin/main,
 #      check-error-codes.sh (I3, the mcp registry), check-shell.sh (pipes under pipefail),
 #      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
-#      clicks), and the screenshot-test.sh, dev-test.sh, check-queue.sh, with-toolchain.sh,
-#      lib-source.sh and .claude/hooks/no-pattern-kill.sh and behind-main.sh self-tests;
+#      clicks), and the screenshot-test.sh, dev-test.sh, check-queue.sh, changed-parts.sh,
+#      with-toolchain.sh, lib-source.sh and .claude/hooks/no-pattern-kill.sh and behind-main.sh self-tests;
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
 #      `format:check`, `lint`, `typecheck`;
 #   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
@@ -21,6 +22,10 @@
 # Formatting is checked, not applied, as CI does: an unformatted file fails its step, which names
 # the command that formats it (scripts/quick-check.sh --fix runs both). It ends with a summary of
 # every step: passed, failed, or skipped after a failure (unless --keep-going).
+#
+# --changed compares the branch (uncommitted files too) with origin/main, using the path filters of
+# ci.yml (scripts/lib/changed-parts.sh): the guards always run, a part that is not needed shows as
+# n/a. A branch that needs neither part needs no Docker and doesn't queue.
 #
 # One run per worktree: check.sh holds .check.lock at the repo root while it runs. A second check.sh
 # in the same worktree waits for it; a `gradlew test` there fails at once, naming it (the lock in
@@ -42,17 +47,19 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [--keep-going] [--image | --stack]" >&2
+  echo "usage: $0 [--keep-going] [--changed] [--image | --stack]" >&2
   exit 2
 }
 image=false
 stack=false
 keep_going=false
+changed=false
 for arg in "$@"; do
   case "$arg" in
     --image) image=true ;;
     --stack) image=true stack=true ;;
     --keep-going) keep_going=true ;;
+    --changed) changed=true ;;
     *) usage ;;
   esac
 done
@@ -64,8 +71,19 @@ die() {
   exit 1
 }
 
+# --- what to run ----------------------------------------------------------------------------------
+run_backend=true
+run_web=true
+if $changed; then
+  source "$root/scripts/lib/changed-parts.sh"
+  files="$(changed_files "$root")" || die "--changed: no merge base with origin/main (git fetch origin main)."
+  ci="$root/.github/workflows/ci.yml"
+  part_changed "$ci" backend "$files" || run_backend=false
+  part_changed "$ci" web "$files" || run_web=false
+fi
+
 # --- preconditions: fail before spending minutes on a build ---------------------------------------
-docker info >/dev/null 2>&1 ||
+{ ! $run_backend && ! $image; } || docker info >/dev/null 2>&1 ||
   die "Docker is not running (backend tests and --image need it). Start Docker Desktop / the daemon and retry."
 
 source "$root/scripts/lib/toolchain.sh"
@@ -157,6 +175,13 @@ step() {
   fi
 }
 
+# not_needed <name>: a part --changed leaves out, for the summary.
+not_needed() {
+  names+=("$1: nothing it reads changed")
+  hints+=("")
+  results+=(n/a)
+}
+
 # self_test <script>: runs a guard's self-test, printing only its failures.
 self_test() { "$root/$1" | { grep -v '^ok ' || true; }; }
 
@@ -197,29 +222,42 @@ step "screenshot guard (real clicks)" "" guard_screens
 step "screenshot script self-test (dates, gallery, layout)" "" "$root/scripts/screenshot-test.sh"
 step "dev.sh new-migration gate self-test" "" self_test scripts/dev-test.sh
 step "check queue self-test" "" self_test scripts/check-queue-test.sh
+step "changed parts self-test" "" self_test scripts/changed-parts-test.sh
 step "toolchain wrapper self-test" "" self_test scripts/with-toolchain-test.sh
 step "lib-source.sh self-test" "" self_test scripts/lib-source-test.sh
 
 # The heavy steps start here. After a failed guard they are skipped, so there is nothing to wait for.
-if ! $failed || $keep_going; then enter_check_queue "$root"; fi
-
-if [[ ! -f "$root/web/node_modules/.package-lock.json" || "$root/web/package-lock.json" -nt "$root/web/node_modules/.package-lock.json" ]]; then
-  step "web: npm ci" "" web npm ci
+if { $run_web || $run_backend || $image; } && { ! $failed || $keep_going; }; then
+  enter_check_queue "$root"
 fi
-step "repeat-test.sh self-test" "" self_test scripts/repeat-test-test.sh
-step "web: format:check" "format with: cd web && npm run format" web npm run format:check
-step "web: lint" "" web npm run lint
-step "web: typecheck" "" web npm run typecheck
 
-warn_busy_docker
-step "backend: spotlessCheck" "format with: cd backend && ../scripts/with-toolchain.sh ./gradlew spotlessApply" \
-  backend ./gradlew spotlessCheck
-step "backend: build (Error Prone, tests)" \
-  "a test that fails here but passes alone may be load from other worktrees: rerun it with --tests" \
-  backend ./gradlew build
+if $run_web; then
+  if [[ ! -f "$root/web/node_modules/.package-lock.json" || "$root/web/package-lock.json" -nt "$root/web/node_modules/.package-lock.json" ]]; then
+    step "web: npm ci" "" web npm ci
+  fi
+  step "repeat-test.sh self-test" "" self_test scripts/repeat-test-test.sh
+  step "web: format:check" "format with: cd web && npm run format" web npm run format:check
+  step "web: lint" "" web npm run lint
+  step "web: typecheck" "" web npm run typecheck
+else
+  not_needed "web"
+fi
 
-step "web: test" "" web npm run test
-step "web: build" "" web npm run build
+if $run_backend; then
+  warn_busy_docker
+  step "backend: spotlessCheck" "format with: cd backend && ../scripts/with-toolchain.sh ./gradlew spotlessApply" \
+    backend ./gradlew spotlessCheck
+  step "backend: build (Error Prone, tests)" \
+    "a test that fails here but passes alone may be load from other worktrees: rerun it with --tests" \
+    backend ./gradlew build
+else
+  not_needed "backend"
+fi
+
+if $run_web; then
+  step "web: test" "" web npm run test
+  step "web: build" "" web npm run build
+fi
 
 if $image; then
   # One tag per worktree, so two worktrees' runs don't replace each other's image.

@@ -98,6 +98,8 @@ if [[ -n "$unmapped" ]]; then
   echo "  Add each to ERROR_KEYS / FIELD_ERROR_KEYS (shared/api/errorMessages.ts) or" >&2
   echo "  REJECTION_KEYS (shared/sync/saveRejection.ts) with an i18n key, or to SERVER_ONLY in" >&2
   echo "  $0 with the reason the generic message is right." >&2
+  echo "  Not a code? A field name given to a FieldErrors method: add the method to \$call in" >&2
+  echo "  dotted_literals. Another literal in the mcp module: add it to MCP_NOT_CODES." >&2
   failures=1
 fi
 
