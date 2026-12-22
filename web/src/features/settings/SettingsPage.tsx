@@ -14,17 +14,17 @@ import { ThemeRow } from './ThemeRow';
 interface SettingsPageProps {
   /** Path of Home, where the screen goes back to. */
   homePath: string;
-  /** Path of the screen «Разделы» (`features/home`, which imports this feature). */
-  modulesPath: string;
+  /** Path of the screen «Главный экран» (`features/home`, which imports this feature). */
+  homeChoicesPath: string;
 }
 
 /**
  * The Settings screen (`/settings`), «Настройки», a short table of contents (spec #222): the
- * profile card; «Уведомления», «Ассистенты», «Разделы» and «Тема»; «Общее для семьи» («Взрослые и дети»,
- * «Лекарства»); then «Что нового». Each row but «Тема» opens its own screen; a value on the right
+ * profile card; «Уведомления», «Ассистенты», «Главный экран» and «Тема»; «Общее для семьи»
+ * («Взрослые и дети», «Лекарства»); then «Что нового». Each row but «Тема» opens its own screen; a value on the right
  * only ever shows a state, never a count.
  */
-export function SettingsPage({ homePath, modulesPath }: SettingsPageProps) {
+export function SettingsPage({ homePath, homeChoicesPath }: SettingsPageProps) {
   const { t } = useTranslation();
   const member = useSession().session.member;
   const assistants = useConnectedAssistantNames();
@@ -60,8 +60,8 @@ export function SettingsPage({ homePath, modulesPath }: SettingsPageProps) {
           />
           <ListRow
             leading={<IconSquare icon="home" color="green" />}
-            title={t('home.sections')}
-            to={modulesPath}
+            title={t('home.choices.title')}
+            to={homeChoicesPath}
           />
           <ThemeRow />
         </GroupedSection>

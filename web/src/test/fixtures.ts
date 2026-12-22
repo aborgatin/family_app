@@ -47,6 +47,11 @@ export function moduleChoiceRow(
   return { id: nameBasedId(anna.id, module), module, shown: null, position: null, ...fields };
 }
 
+/** Anna's choice about a Home block (#237): a Module choice row, its code `block:` and the block's id. */
+export function homeBlockRow(block: string, fields: Parameters<typeof moduleChoiceRow>[1]) {
+  return moduleChoiceRow(`block:${block}`, fields);
+}
+
 /** The `n`th Category row of a test as the pull sends it, in the List `listId` at `position`. */
 export function categoryRow(n: number, listId: string, name: string, position: number) {
   return { id: fixtureId('ca7e0000', n), listId, name, position };

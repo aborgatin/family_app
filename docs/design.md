@@ -395,7 +395,8 @@ list too: «Изменить» then sits alone at the right, where the header wo
 named by `label` (the Unnamed category's Items). With `edit.inNavBar` the header has no button:
 the screen is that one list and its nav bar has the `EditButton` (`Page` `actions`), as Settings
 «Лекарства» (#223) and «Поля профиля» (#227). `edit="always"` keeps edit mode on with no button
-anywhere, for a list that is only there to be edited: the screen «Разделы» (#234).
+anywhere, for a list that is only there to be edited: the two lists of the
+screen «Главный экран» (#234, #237).
 `action` (`{label, onClick}`) puts one more small text `Button` at the right of the header,
 before «Изменить»: «Очистить» on a Shopping list's «Куплено», which asks with an `ActionSheet`
 first, and «Скрыть» on a Todo list's «Выполнено» while it has Items, which acts at once (it
@@ -548,8 +549,8 @@ depends on another one: the row is dimmed (40% opacity), the checkbox disabled (
 does nothing); the consent screen's «Запись» while «Чтение» is off. `leading` puts an `IconSquare`
 before the label, in a `ListRow`'s slot; `badge` a neutral `Badge` after it, which describes the
 switch («Скоро», «Пробуем»). With `sortable` (from a `SortableList`) the row is an item of an
-edit-mode list, its drag handle after the switch: a tap on the handle flips nothing. The screen
-«Разделы» (#234) has all three.
+edit-mode list, its drag handle after the switch: a tap on the handle flips nothing. A Module's row
+on the screen «Главный экран» (#234) has all three; a Home block's (#237) is only `sortable`.
 
 ### SelectRow
 
@@ -617,12 +618,12 @@ leading slot (its 44px touch target overhangs the slot, so the text lines up wit
 it, a tap anywhere else on the row opens the Item screen. `caption`: the small line under the title,
 as an `EditableRow`'s (below): «Вчера · Дом», the overdue Due date red.
 
-**Home «Сегодня»** (#209) is a `GroupedSection` between «Разделы» and «Закреплённые», not there with
-nothing to show. Its rows, top to bottom: up to five todo items (`toggle`, `caption`; one ticked
-there stays in its place, `muted`, until the Member leaves Home); «Ещё N», an `accent` button row
-that opens the rest in place and then reads «Свернуть», back to five; then links, «Привычки: 1 из 3»
-and «Оцените ноябрь», each led by an `IconSquare`; last the nearest Goal step, a row like the todo
-items'.
+**Home «Сегодня»** (#209) is a `GroupedSection`, by default between «Разделы» and «Закреплённые»
+(each Member orders and hides the three, #237), not there with nothing to show. Its rows, top to
+bottom: up to five todo items (`toggle`, `caption`; one ticked there stays in its place, `muted`,
+until the Member leaves Home); «Ещё N», an `accent` button row that opens the rest in place and then
+reads «Свернуть», back to five; then links, «Привычки: 1 из 3» and «Оцените ноябрь», each led by an
+`IconSquare`; last the nearest Goal step, a row like the todo items'.
 
 ### LoadingRow
 

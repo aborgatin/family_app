@@ -18,7 +18,7 @@ import {
 } from '@/features/auth';
 import { CHILD_FIELDS_SETTINGS_PATH, ChildFieldsPage } from '@/features/child-fields';
 import { CHILD_PATH, CHILD_SETTINGS_PATH, ChildPage, ChildSettingsPage } from '@/features/children';
-import { HOME_PATH, HomePage, MODULES_PATH, ModulesPage } from '@/features/home';
+import { HOME_PATH, HomePage, HOME_CHOICES_PATH, HomeChoicesPage } from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
 import {
   CategoriesPage,
@@ -164,9 +164,9 @@ export const routes: RouteObject[] = [
           { path: INVITE_PATH, element: <InvitePage /> },
           {
             path: SETTINGS_PATH,
-            element: <SettingsPage homePath={HOME_PATH} modulesPath={MODULES_PATH} />,
+            element: <SettingsPage homePath={HOME_PATH} homeChoicesPath={HOME_CHOICES_PATH} />,
           },
-          { path: MODULES_PATH, element: <ModulesPage /> },
+          { path: HOME_CHOICES_PATH, element: <HomeChoicesPage /> },
           { path: SETTINGS_PROFILE_PATH, element: <ProfilePage /> },
           { path: PASSWORD_PATH, element: <PasswordPage profilePath={SETTINGS_PROFILE_PATH} /> },
           { path: SETTINGS_NOTIFICATIONS_PATH, element: <NotificationsPage /> },

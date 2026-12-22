@@ -36,6 +36,15 @@ export async function moduleLabels(): Promise<(string | null)[]> {
   return (await moduleTiles()).map((tile) => tile.textContent);
 }
 
+/** Waits until Home shows exactly these blocks, by their headers, top to bottom, «Дети» included. */
+export async function expectHomeBlocks(headers: string[]): Promise<void> {
+  await waitFor(() => {
+    expect(
+      screen.queryAllByRole('heading', { level: 2 }).map((header) => header.textContent),
+    ).toEqual(headers);
+  });
+}
+
 /** Home «Сегодня», or `null` while it isn't there. */
 export function todaySection(): HTMLElement | null {
   return screen.queryByRole('region', { name: 'Сегодня' });
@@ -89,4 +98,22 @@ export async function expectNoToday(pinned: string): Promise<void> {
   await waitFor(() => {
     expect(todaySection()).toBeNull();
   });
+}
+
+/** The rows of the list `name` («Блоки», «Разделы») on «Главный экран», in order, each «name on» or «name off». */
+export async function homeChoiceRows(name: string): Promise<string[]> {
+  await screen.findByRole('heading', { level: 1, name: 'Главный экран' });
+  const list = await screen.findByRole('list', { name });
+  return within(list)
+    .getAllByRole('listitem')
+    .map((row) => {
+      const handle = within(row).getByRole('button').getAttribute('aria-label') ?? '';
+      const { checked } = within(row).getByRole<HTMLInputElement>('switch');
+      return `${/«(.*)»/.exec(handle)?.[1] ?? ''} ${checked ? 'on' : 'off'}`;
+    });
+}
+
+/** The switch of a Home block or a Module on «Главный экран», by its name, once it shows. */
+export function homeChoiceSwitch(name: string): Promise<HTMLElement> {
+  return screen.findByRole('switch', { name });
 }

@@ -1,3 +1,3 @@
 export { HomePage } from './HomePage';
-export { ModulesPage } from './ModulesPage';
-export { HOME_PATH, MODULES_PATH } from './homePaths';
+export { HomeChoicesPage } from './HomeChoicesPage';
+export { HOME_PATH, HOME_CHOICES_PATH } from './homePaths';

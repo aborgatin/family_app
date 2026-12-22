@@ -365,7 +365,15 @@ _Avoid_: Feature, section (in code), app
 A shipped Module still being tried out: every Member may turn it on, but it is off, with no tile at all, until they do. Once it is good it becomes live, and shows for everyone who never chose.
 _Avoid_: Beta, experiment, feature flag, hidden module
 
-**Module choice** — «Разделы» (the screen):
+**Home block** — «Блок»:
+One of the parts of Home below the Children that a Member arranges on the screen «Главный экран»: the Modules («Разделы»), Today («Сегодня») and the pinned Lists («Закреплённые»). «Дети» is not one: it always stays on top.
+_Avoid_: Section, widget, panel
+
+**Home block choice** — «Блоки» (on the screen «Главный экран»):
+A Member's own choice about one Home block: whether their Home shows it, and its place among the others, each stored only once the Member sets it, as a Module choice is. Hiding a block takes it off Home only: its Pins, due dates, Reminders and Module choices stay, and come back with it.
+_Avoid_: Layout, home configuration
+
+**Module choice** — «Разделы» (on the screen «Главный экран»):
 A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay. Only the Member's own app changes it, never an Assistant.
 _Avoid_: Module setting, layout, home configuration
 

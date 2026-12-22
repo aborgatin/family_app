@@ -65,7 +65,7 @@ interface GroupedSectionProps {
    * edit mode on and off. An untitled group (`label`) shows the button alone, where a header would
    * be. `inNavBar`: the screen's nav bar has the button (`EditButton`), the header none.
    * `'always'`: edit mode is always on, with no button, for a list that is only there to be
-   * edited (the screen «Разделы»).
+   * edited (the screen «Главный экран»).
    */
   edit?: (EditMode & { inNavBar?: boolean }) | 'always';
   /**
