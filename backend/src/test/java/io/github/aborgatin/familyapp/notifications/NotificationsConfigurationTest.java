@@ -12,11 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.Banner;
 import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * The notifications settings (spec #104, Configuration): the VAPID variables are required, so the
@@ -28,7 +28,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @Import(PostgresTestcontainer.class)
 class NotificationsConfigurationTest {
 
-  @Autowired PostgreSQLContainer<?> postgres;
+  @Autowired JdbcConnectionDetails postgres;
   @Autowired NotificationsProperties properties;
 
   @Test

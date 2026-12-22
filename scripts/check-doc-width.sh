@@ -21,7 +21,8 @@ else
   cd "$(cd "$(dirname "$0")/.." && pwd)"
   files=()
   while IFS= read -r f; do
-    for pattern in "${ALLOWED[@]}"; do
+    # ${…+…}: macOS's bash 3.2 calls an empty array unbound under `set -u`.
+    for pattern in ${ALLOWED[@]+"${ALLOWED[@]}"}; do
       # shellcheck disable=SC2053 # the pattern is a glob on purpose
       [[ "$f" == $pattern ]] && continue 2
     done

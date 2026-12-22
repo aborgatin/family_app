@@ -8,23 +8,17 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * A fresh installation comes with the Default Child fields «Вес» and «Рост» (both {@code TEXT}, in
  * that order), and once a Member removes or renames one, it stays that way across app restarts
  * (spec #5 stories 46 and 53; ADR-0007). Uses its own, really fresh database.
  */
-@Testcontainers
 class ChildFieldDefaultsTest {
 
-  @Container
-  static final PostgreSQLContainer<?> postgres =
-      new PostgreSQLContainer<>(DockerImageName.parse("postgres:18"));
+  static final JdbcConnectionDetails postgres = PostgresTestcontainer.newDatabase();
 
   @Test
   void defaultsComeOnceAndNeverComeBackAfterAMemberChangesThem() throws Exception {
