@@ -12,7 +12,8 @@ interface StatusScreenProps {
 
 /**
  * A whole window with only a message, centred both ways: while the app starts, before any screen
- * can be shown (the session is loading, or couldn't be loaded). No title, no nav bar.
+ * can be shown (the session is loading, or couldn't be loaded), or in place of a screen that can't
+ * be (an unknown address, a screen that threw). No title, no nav bar.
  */
 export function StatusScreen({ role, children, action }: StatusScreenProps) {
   return (

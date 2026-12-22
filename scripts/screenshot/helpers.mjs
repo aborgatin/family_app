@@ -232,6 +232,26 @@ export const pushDevice = ({ permission, subscribed = false, switchOn = false })
   }
 `;
 
+/**
+ * Init script: an installed app whose check for an update finds a new version that keeps
+ * installing and never takes over (service workers are blocked in these runs).
+ */
+export const updateInstalling = `
+  const registration = { installing: {}, waiting: null, update: () => Promise.resolve() };
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {
+    ready: new Promise(() => {}),
+    register: () => new Promise(() => {}),
+    getRegistration: () => Promise.resolve(registration),
+    controller: {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  } });
+`;
+
+/** Init script: a timer of `ms` ends after a second (a state that comes only after a long wait). */
+export const shortenTimer = (ms) =>
+  `const t = window.setTimeout; window.setTimeout = (f, d, ...a) => t(f, d === ${ms} ? 1000 : d, ...a);`;
+
 /** Init script: PUTs whose path starts with `prefix` wait `ms` before going out (a slow save). */
 export const slowPut = (prefix, ms) => async (page) => {
   await page.route(

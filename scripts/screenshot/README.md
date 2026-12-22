@@ -132,7 +132,8 @@ or update its route there, so the next change shoots it too. A route has:
   without Child fields), `pushDevice({permission, subscribed, switchOn})` (a fake Push API in
   each state, for Settings «Уведомления»; `switchOn` also in Анна's saves, for «Новые идеи»), `answerFetch(part, body)` (a request that answers `200`
   with `body` as JSON: `answerFetch('/api/announcements', [])` for «Что нового» with none),
-  `failClipboard` and `failFetch(part)` (a request that fails like a lost network: a section's
+  `updateInstalling` (an installed app whose new version never arrives), `shortenTimer(ms)` (a wait
+  of `ms` ends after a second), `failClipboard` and `failFetch(part)` (a request that fails like a lost network: a section's
   error state).
 - `fullPage`: default `true`; `false` shoots the viewport only (sheets, dialogs, scrolled states).
 - `steps`, run in order: `{click: sel}`, `{tap: sel}`, `{fill: sel, value}`, `{select: sel, value}` (a native `<select>`, by the option's label), `{press: 'Enter'}`,
