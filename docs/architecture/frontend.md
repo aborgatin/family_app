@@ -898,11 +898,14 @@ the Member's name and «Имя, пароль, выход», to «Профиль�
 «Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too), «Ассистенты» (value
 the connected Assistants' names, «Claude, ChatGPT», from `useConnectedAssistantNames()` of
 `features/assistants`, which loads `GET /api/assistants`; no value while loading, offline, failed or
-with none), «Главный экран» (what Home shows and in what order, below) and «Тема» (`ThemeRow`, a
-`SelectRow`); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with the
-one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening `/whats-new`,
-see "Data access"). Every row starts with an `IconSquare`: bell red, sparkles teal, home green,
-sunMoon indigo, shared blue, pill pink, gift orange.
+with none), «Команда «В Семью»» (#266: only while «Ссылки» is on, `useModuleShown` of
+`features/home` passed in by `app/routes.tsx`, or while the Member has a Shortcut key,
+`useHasShortcutKey()` of `features/links`), «Главный экран» (what Home shows and in what order,
+below) and «Тема» (`ThemeRow`, a `SelectRow`); «Общее для семьи» with «Взрослые и дети» and
+«Лекарства»; and last the group with the one row «Что нового» (`AnnouncementListSection` from
+`features/notifications`, opening `/whats-new`, see "Data access"). Every row starts with an
+`IconSquare`: bell red, sparkles teal, link indigo, home green, sunMoon indigo, shared blue, pill
+pink, gift orange.
 
 | Screen | Route | Built by | Back to |
 | --- | --- | --- | --- |
@@ -911,6 +914,7 @@ sunMoon indigo, shared blue, pill pink, gift orange.
 | «Уведомления» | `/settings/notifications` | `NotificationsPage` (`settings`): `NotificationsSection` (`notifications`), `NewIdeasSection` (`ideas`) | «Настройки» |
 | «Ассистенты» | `/settings/assistants` | `AssistantsPage` (`assistants`) | «Настройки» |
 | «Действия ассистентов» | `/settings/assistants/actions` | `AssistantActionsPage` (`assistants`) | «Ассистенты» |
+| «Команда «В Семью»» | `/settings/shortcut` | `ShortcutKeysPage` (`links`) | «Настройки» |
 | «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, the «Поля профиля» row, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
 | «Поля профиля» | `/settings/family/fields` | `ChildFieldsPage` (`child-fields`) | «Взрослые и дети» |
 | a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | the Child page from its «Изменить», else «Взрослые и дети» |
@@ -1017,6 +1021,14 @@ next page while the server says `more`. Empty: `EmptyState` «Ассистент
 without the server, the failure footer with «Повторить». Both the section's and the log's moments
 are `dayAndTime` (`@/shared/dates`) in their own message (`assistants.settings.lastCall`,
 `assistants.actions.at`).
+
+«Команда «В Семью»» (`ShortcutKeysPage`, `SHORTCUT_SETTINGS_PATH`, `features/links`, #266), online
+only like «Ассистенты»: «Ключи», the Member's Shortcut keys from `GET /api/shortcut-keys`, one per
+phone, each with «Создан 12 дек. · использован вчера в 12:05» or «· ещё не использован»; a tap (a
+swipe, a right-click) asks «Отозвать ключ „iPhone“?», and the last row is «Новый ключ». Its sheet
+asks for «Устройство»; the key it creates shows in a group «Новый ключ» above the list, with
+«Скопировать» and «Ключ виден только сейчас…», until the screen is left: it is only in the screen's
+state, never stored. Building the Shortcut: [`shortcut.md`](../shortcut.md).
 
 The password screen `/settings/password` (`PasswordPage`, `PASSWORD_PATH` from `features/members`)
 is a `Page` «Изменить пароль», back to «Профиль»: «Текущий пароль» and «Новый пароль» as

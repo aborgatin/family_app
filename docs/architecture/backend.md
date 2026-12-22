@@ -135,7 +135,7 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266) |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
@@ -151,18 +151,19 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 error`, `medical → sync`, `medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`),
 `medical → error`, `ideas → sync`, `ideas → error`, `links → sync`,
 `links → error`, `links → icon`, `links → lists` (`Visibility`), `links → family` (`Members`,
-`FirstMemberRegistered`, `MemberJoined`), `home → sync`, `home → error`, `goals → sync`,
-`goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
-`GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
-(it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
-`lists → goals` or `notifications → goals` (`ModularityTest` checks both directions); `mcp → family`
-(`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals`
-(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and
-nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
-`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
-(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
-allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
-from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+`FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home → sync`, `home → error`,
+`goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it
+implements `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals →
+notifications` (it implements `UnratedMonths`, owned by `notifications`, for the month
+Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest` checks both
+directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists`
+(`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`,
+`IdeaStatus`, #197), `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members
+through `Operation.memberId()`, and `family` for the `FirstMemberRegistered`, `MemberJoined` and
+`ChildDeleted` events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee
+must be a Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version
+sequence and trigger are database objects from `V1`; `sync` only reads `version_seq` for the push
+answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
 that scope on purpose, because none of them belongs to the Family domain and each is shared or
@@ -1155,8 +1156,8 @@ read only by the pull, no REST endpoints.
 
 Links «Ссылки» (spec #235, #262): Folders, the Links in them, each Member's Pins of Folders and the
 Folder each used last. Written only by the push and read only by the pull (rules: sync.md "Folders",
-"Links", "Folder Pins"), no REST endpoints. It copies the patterns of `lists`, not its tables;
-`Visibility` is the one type it takes from there.
+"Links", "Folder Pins"); its only REST endpoints are the iOS Shortcut's and its keys' (below). It
+copies the patterns of `lists`, not its tables; `Visibility` is the one type it takes from there.
 
 - `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title and
   note), `FolderPinService` (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written
@@ -1192,6 +1193,31 @@ Folder each used last. Written only by the push and read only by the pull (rules
     else its address.
 - Another module writes a Link through `sync.Writes`, as an Assistant does, so that every rule and
   event above holds. A write with a `via` leaves the Member's last used Folder alone.
+- **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
+  [`shortcut.md`](../shortcut.md)):
+  - `ShortcutKeys`: a key per phone, 32 random bytes in base64url, answered once by `POST
+    /api/shortcut-keys`; `shortcut_key` keeps its SHA-256. Settings lists and revokes only the
+    signed-in Member's own (another's id does nothing, as an unknown one). Revoking deletes the
+    row, and every call looks the key up, so it stops at once; a Password reset deletes all the
+    Member's.
+  - `ShortcutSecurityConfig`: the chain of `/api/shortcut/**` (Security, below). **What a key can do
+    is what is under that path**; another use (a video file, #267) is a handler there, with its own
+    texts in `ShortcutMessages`.
+  - `GET /api/shortcut/folders`: `{folders, message}`, a label for each Folder the Member sees,
+    `Links.folderToOfferFirst` first. `FolderLabels`: the name; for Folders of one name «Кино ·
+    личная» / «Кино · общая», then the start of the id. `409 shortcut.no_folders` with none.
+  - `POST /api/shortcut/links` `{shared, folder, note?}` → `201 {message}`. `SharedAddress` finds
+    the address in what the share sheet gave; `folder` is a label, matched against the labels as
+    they are now, so one that no longer names a Folder is `404 shortcut.folder_gone`, never another
+    Folder. Written through `sync.Writes` with no `via`: the Member's own Link, its Folder the last
+    used, `LinkAdded` as for the app's.
+  - Every answer has a Russian `message` (`ShortcutMessages`; CODING_STANDARDS I1): `ShortcutErrors`
+    adds it to each error body under the path, whichever handler failed.
+  - Limits, in memory (`CallLimit`): 30 calls a minute per key, 20 wrong keys a minute per client
+    IP (over it, `429` before the key is looked up), with `Retry-After`.
+  - Tests: `links.ShortcutKeysTest`, `links.ShortcutFoldersTest`, `links.ShortcutSaveTest`,
+    `links.ShortcutAccessTest` (every other endpoint of the app answers a key as it does nobody),
+    `mcp.AssistantTokenOnShortcutTest`; their phone is `links.ShortcutPhone`.
 - Tested by `links.FoldersSyncTest`, `links.LinksSyncTest`, `links.FolderPinsSyncTest`,
   `links.StartingFolderMigrationTest` (V45 on a database with Members), `links.LinkEventsTest` and
   `links.LinksQueryTest`.
@@ -1277,6 +1303,8 @@ there):
 | `POST /api/documents`                                          | multipart: `id`, `memberId` or `childId`, `illnessEventId`?, `replaces`? (the id of the Document that event carries, which the new one replaces), `title`, `date`, `description`?, `file` (≤ 20 MB; PDF, JPEG, PNG, HEIC/HEIF by content) → `201` the Document (its pulled fields and `version`), also for a retry of the same `id` |
 | `GET /api/documents/{id}/file`                                 | the decrypted file with its stored `Content-Type`, `Content-Disposition: attachment` (the title and extension), `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
 | `PUT /api/goals/switch`                                        | `{enabled}` → `{enabled}`: the Member's Goals switch, idempotent; the `goals_profile` row comes through the pull |
+| `GET/POST /api/shortcut-keys`, `DELETE /api/shortcut-keys/{id}` | the Member's Shortcut keys `[{id, name, createdAt, lastUsedAt}]`, newest first / create from `{name}` (`201`, the only answer with `key`) / revoke (`204`, idempotent) |
+| `GET /api/shortcut/folders`, `POST /api/shortcut/links` (a Shortcut key, no session) | the iOS Shortcut's (`links` above) |
 | `GET /api/sync/events`                                         | SSE: `changed` `{version}` on connect and after each syncable commit; heartbeats   |
 | `GET /api/password-resets/by-token/{token}` (public)           | `{expiresAt}` or the reset's state error                                           |
 | `POST /api/password-resets/by-token/{token}/complete` (public) | `200 Member`; ends all the Member's sessions (same transaction), then logs in      |
@@ -1420,17 +1448,30 @@ the Family's list: `log_dose` naming none of them, or several, #179) and `medica
 #180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
 (#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
 
+The iOS Shortcut's codes (`links.shortcut.ShortcutMessages`, #266) carry a Russian `message` too and
+are `SERVER_ONLY`: `shortcut_key.invalid` (401: no key, a wrong or a revoked one),
+`shortcut.rate_limited` (429), `shortcut.no_folders` (409), `shortcut.folder_gone` (404) and
+`shortcut.several_addresses` (400).
+
 A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 [`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
 
 ## Security, sessions, CSRF
 
-Four chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
-(`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`) and
-the API chain. None of them sends `Strict-Transport-Security`: Caddy sets it (deployment.md,
-Caddy), and Spring's own, added to any request that arrives as HTTPS through the proxy, made it
-twice (#182). A new chain turns it off too (`StrictTransportSecurityTest`). The OAuth server's and
-`/mcp`'s chains: [`backend-mcp.md`](backend-mcp.md#security-chains).
+Five chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
+(`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`), the
+iOS Shortcut's (`links.shortcut.ShortcutSecurityConfig`, `+3`) and the API chain. None of them sends
+`Strict-Transport-Security`: Caddy sets it (deployment.md, Caddy), and Spring's own, added to any
+request that arrives as HTTPS through the proxy, made it twice (#182). A new chain turns it off too
+(`StrictTransportSecurityTest`). The OAuth server's and `/mcp`'s chains:
+[`backend-mcp.md`](backend-mcp.md#security-chains).
+
+The iOS Shortcut's chain (#266) matches `/api/shortcut/**` (not `/api/shortcut-keys`, which is the
+API chain's) and takes only a Shortcut key, `Authorization: Bearer <key>` (`ShortcutKeyFilter`):
+stateless, so a session is nobody there, and without CSRF, as no cookie counts. An Assistant's token
+is a wrong key. The principal is named by the Member id, as a session's. Without a valid key: `401
+shortcut_key.invalid` with `WWW-Authenticate: Bearer`. No other chain reads a Shortcut key, so
+everywhere else, `/mcp` included, its holder is not logged in. The key is never logged.
 
 `family.auth.SecurityConfig` holds the API chain (no matcher, no `@Order`, so it runs last):
 
@@ -1466,11 +1507,12 @@ twice (#182). A new chain turns it off too (`StrictTransportSecurityTest`). The 
   that as `principal_name`, so `FindByIndexNameSessionRepository.findByPrincipalName(memberId)`
   finds all of a Member's sessions. `PasswordResetCompletion` sets the new password, uses up the
   link and deletes them all in one transaction, publishing `family.PasswordResetCompleted` in it
-  (the `mcp` module revokes the Member's Assistant connections there), so a failure changes nothing;
-  then `PasswordResetController` logs in on the current device. For that, Spring Session's JDBC
-  writes join a surrounding transaction (`SessionTransactionConfig` defines
-  `springSessionTransactionOperations` with `PROPAGATION_REQUIRED`; Spring Session's default is
-  `REQUIRES_NEW`). Writes made outside a transaction, as in the session filter, still get their own.
+  (the `mcp` module revokes the Member's Assistant connections there, `links` their Shortcut keys),
+  so a failure changes nothing; then `PasswordResetController` logs in on the current device. For
+  that, Spring Session's JDBC writes join a surrounding transaction (`SessionTransactionConfig`
+  defines `springSessionTransactionOperations` with `PROPAGATION_REQUIRED`; Spring Session's default
+  is `REQUIRES_NEW`). Writes made outside a transaction, as in the session filter, still get their
+  own.
 - Logout invalidates this device's session only. Changing the password in Settings leaves sessions
   alone.
 
@@ -1554,6 +1596,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V43__pin.sql`                  | `pin` (syncable; → `list`, Member → `member`; indexed by List): a Member's Pin of a List to Home; pins every Shared, non-deleted shopping list with no Child for every Member (#214) |
 | `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
 | `V45__links.sql`                | `folder` (syncable; Owner → `member`; icon codes nullable, checked in Java), `link` (syncable; → `folder`, Creator → `member`; indexed by Folder), `folder_pin` (syncable; → `folder`, Member → `member`; indexed by Folder), `last_folder` (syncable, pull-only; one row per Member); the starting Folder «Моё» of every Member there (#262) |
+| `V46__shortcut_key.sql`         | `shortcut_key` (Member → `member` cascading; `name`, `key_hash` unique, `created_at`, `last_used_at`): Shortcut keys (#266) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1574,8 +1617,9 @@ Migrations are in `backend/src/main/resources/db/migration`:
 - Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
   `pending_batch`, `pending_batch_item`, `scheduler_step`, `announcement_sent`, the `oauth2_*`
-  tables, `assistant_client`, `assistant_call`, `assistant_action`) have no sync columns
-  and may be hard-deleted. `token_hash` columns are `BYTEA` with a 32-byte check.
+  tables, `assistant_client`, `assistant_call`, `assistant_action`, `shortcut_key`) have no sync
+  columns and may be hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a 32-byte
+  check.
 
 ## Adding a syncable table
 

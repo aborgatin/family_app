@@ -308,7 +308,7 @@ The file of a Link's video held by the app itself, downloaded from the source or
 _Avoid_: Archive, download, media, cached video, Document
 
 **Shortcut key** — —:
-The key with which the iOS Shortcut «В Семью» on one device saves Links as its Member. It can only name that Member's Folders, add a Link and upload a video; the Member creates and revokes it in Settings.
+The key with which the iOS Shortcut «В Семью» on one device saves Links as its Member. It can only name that Member's Folders, add a Link and upload a video; the Member creates and revokes it in Settings, and a Password reset ends them all.
 _Avoid_: Token, API key, password, Assistant connection
 
 ## Assistants

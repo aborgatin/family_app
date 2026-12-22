@@ -98,7 +98,9 @@ log stores the Russian sentence each write tool makes («Добавил 12 то�
 Illness an Assistant's dose or Temperature starts («Болезнь 19 декабря 2026», as the web app names
 it; `Summaries.newIllnessName`), the name «Задачи» of the Goal list `create_goal` creates (as the
 web's `goalListWrite` names it; `GoalWrites.GOAL_LIST_NAME`), and its tool descriptions and
-`instructions` are English prose for the model (`backend-mcp.md`).
+`instructions` are English prose for the model (`backend-mcp.md`). The iOS Shortcut can't map codes
+either: every answer under `/api/shortcut/` adds a short Russian `message` it shows as it is (spec
+#235, `links.shortcut.ShortcutMessages`).
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
 placeholders, `aria-label`, `title`, toasts, empty states) goes through the i18n function with a key
@@ -148,7 +150,7 @@ an outbox operation; it never calls a mutating REST endpoint directly. Reads ren
 store, refreshed by the sync pull (triggered by SSE).
 _Exception_: auth, Invites, Member account changes and push subscriptions (bootstrap, login, logout,
 creating/revoking/accepting an Invite, display name, password, the Notifications switch, the Goals switch, the New Ideas switch, this
-device's push subscription, disconnecting an Assistant in Settings «Ассистенты») call their REST endpoints directly and are online-only by design,
+device's push subscription, disconnecting an Assistant in Settings «Ассистенты», creating and revoking a Shortcut key) call their REST endpoints directly and are online-only by design,
 because they need the server's answer immediately. So does a Document upload (`POST
 /api/documents`): its file never goes through sync, and the row arrives with the next pull. Logout alone also works offline: the device logs
 out at once and tells the server when it can (pending logout, `frontend.md`).
