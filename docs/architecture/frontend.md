@@ -28,8 +28,8 @@ step with the headings).
 - [Settings](#settings): the Settings table of contents and its screens: profile, password,
   Notifications and this device's push subscription, Assistants, theme, Members, Invites, Children,
   Child fields, Medicines
-- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards and «Разделы» on
-  Home, the Child page, Child lists and fields
+- [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards, «Разделы» and
+  «Сегодня» on Home, the Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home (a tile) and the Child page, the card, the
   Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file
   cache), «Лекарства» in Settings
@@ -86,7 +86,8 @@ web/src/
                         AssistantsPage (Settings «Ассистенты», ASSISTANTS_SETTINGS_PATH) and
                         useConnectedAssistantNames (its row's value), AssistantActionsPage (the
                         log, ACTIONS_PATH)
-    home/               HomePage: Page «Семья» with «Дети» (cards), then «Закреплённые», gear → Settings; HOME_PATH
+    home/               HomePage: Page «Семья» with «Дети» (cards), «Разделы», «Сегодня» (TodaySection), then
+                        «Закреплённые», gear → Settings; HOME_PATH
     lists/              ListsSection («Списки» on the Child page), PinnedSection («Закреплённые» on
                         Home) and usePins.ts (Pins: usePinnedListIds, usePin, the «⋯» entry
                         usePinMenuItem / useGoalPinMenuItem), NewListSheet (useNewListSheet),
@@ -99,6 +100,7 @@ web/src/
                         passing the origin on to their links),
                         GoalListSection and useGoalLists (Goal lists: goalListWrite,
                         useGoalSteps, the GoalHome type the app fills from goals),
+                        useDueItems and DueItemRow (the todo items of Home «Сегодня»),
                         CategoriesPage («Категории» of a Shopping list), ItemPage (the Item screen),
                         DoneEarlierPage («Выполненные ранее» of a Todo list),
                         listPaths (LIST_PATH, LIST_SETTINGS_PATH, LIST_CATEGORIES_PATH,
@@ -137,7 +139,8 @@ web/src/
                         reviewMonth (the months' pure rules), goalsPaths, HabitsPage
                         (`/goals/habits`), HabitsToday (the hub), NewHabitSheet, useHabits(),
                         useCheckIns(), habitRules (the Streak and the Check-in id, pure),
-                        habitTexts, useGoalCounts() (what each Goal's progress is counted from)
+                        habitTexts, useGoalCounts() (what each Goal's progress is counted from),
+                        useGoalsToday() (what Goals ask of the Member today, for Home «Сегодня»)
     ideas/              NewIdeasSection (Settings «Уведомления»), IdeasPage (`/ideas`), NewIdeaSheet (useNewIdeaSheet), IdeaPage
                         (`/ideas/:ideaId`), useIdeas(), useIdeaComments(), useAwaitingIdeasCount() (the
                         «Идеи» tile's count), ideaTexts («Анна · вчера»), ideasPaths
@@ -160,6 +163,7 @@ web/src/
     dates/              days written YYYY-MM-DD: dayParts(day), localDay(day) (also for tests),
                         daysFromToday(day, now), shortDay(date, now) («15 нояб.»), longDay(date,
                         year) («2 декабря 2026»), localMoment(day, time), dayOf(date), timeOf(date)
+    clock/              useNow(): now, a new value at midnight and on return to the foreground
     ui/                 the only place that draws (U1; docs/design.md): theme.css (tokens),
                         AppShell, Page (nav bar), TabBar, CenteredPage, StatusScreen, Button, Link, Icon
                         (lucide), EmptyState, OfflineIndicator, Form, Sections, GroupedSection,
@@ -251,9 +255,9 @@ name, Shared and Private lists together, each List icon with its Visibility badg
 people, `ListLinkRow` `showVisibility`, as in «Закреплённые»; the row's name says «Личный» / «Общий»
 for VoiceOver); «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in the
 nav bar opens the new List sheet for the chosen kind. **Back from a List** (`useListBack`): a row of
-Home's «Закреплённые» puts `OPENED_FROM_HOME` in the history state, and the List screen then goes
-back to «Семья», a Child list's too (#214); without it (opened from «Списки», a push message, a
-typed URL) it goes back to «Списки». A List's screens (the List, its settings and «Категории», an
+Home's «Закреплённые» or «Сегодня» (an Item's) puts `OPENED_FROM_HOME` in the history state, and the
+List screen then goes back to «Семья», a Child list's too (#214); without it (opened from «Списки»,
+a push message, a typed URL) it goes back to «Списки». A List's screens (the List, its settings and «Категории», an
 Item, «Выполненные ранее») sit under one layout route, `ListScreens`, a `LinkStateScope` (design.md
 "Link") of the origin (`useListOrigin`) that `covers` `/lists/…`: every link and back button among
 them passes it on, so the List still goes back to «Семья» after an inner screen, and a new link
@@ -1097,8 +1101,8 @@ unknown id shows «Такого ребёнка нет: возможно, его 
 
 ## Home «Дети» and the Child page
 
-Home (`HomePage`) is `Sections` of `ChildrenCards`, «Разделы» and `PinnedSection` («Закреплённые»,
-see [Data access](#data-access)).
+Home (`HomePage`) is `Sections` of `ChildrenCards`, «Разделы», `TodaySection` («Сегодня») and
+`PinnedSection` («Закреплённые», see [Data access](#data-access)).
 
 «Разделы» (spec #208, ticket #215) is a `TileGrid` of `MODULES` (`features/home/modules.ts`): each
 module's id, label key, icon, colour and either its `path` (live) or its `soon` toast key
@@ -1112,8 +1116,30 @@ the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas
 **New Year**: from 15 December to 14 January, every year by the device's calendar, Home wraps its
 content in the kit's `NewYear` (falling snow, snow on the tiles, hats on the Children) and its
 `Page` has a `subtitle`: «До Нового года 9 дней», from 1 January «С Новым годом!». The dates are in
-`features/home/newYear.ts` (`useDaysToNewYear()`, which also updates at midnight and on return to
-the foreground). Test: `home/newYear.test.tsx`.
+`features/home/newYear.ts` (`useDaysToNewYear()`, over `useNow()`). Test: `home/newYear.test.tsx`.
+
+**«Сегодня»** (`TodaySection`, #209): what needs this Member's attention today, all from the local
+store. It puts together two hooks and renders nothing until both have read what they need, or with
+nothing to show. "Today" is `useNow()`'s day (`@/shared/clock`), so it moves on at midnight and on
+return to the foreground.
+
+- `useDueItems({memberId, today, activeGoals})` (`features/lists`) → `{items: {due, nextStep},
+  setDone}`. `due`: the open todo items with a Due date up to `today`, assigned to the Member or to
+  nobody (on a Private list the Assignee is ignored, as in its rows), from every Todo list, Child
+  lists included, in a Todo list's order (`inListOrder`), so the oldest overdue one is first. A Goal
+  list counts only while its Goal is in `activeGoals`, and goes by the Goal's name (`listName`).
+  `nextStep`: the earliest step of those Goals due after `today`, so never one of `due`.
+- `setDone` writes what the List's toggle writes (`setItemDone`), and remembers the item until the
+  screen closes or the day changes: a ticked one stays in its place, ticked, and can be unticked.
+- `DueItemRow` shows one: the toggle, the text, «Вчера · Дом» (red while overdue); a tap opens the
+  Item screen with `OPENED_FROM_HOME`, so its List goes back to Home.
+- `useGoalsToday(now)` (`features/goals`) → `{activeGoals, habits: {done, all}, toRate}`, all empty
+  while the Goals switch is off. A Habit is done for today (`doneForToday`) when checked in today or
+  when its week or month already has its N Check-ins; `toRate` is `monthToRate`.
+
+The rows: `due`, five at most, then «Ещё N», which opens the rest in place; «Привычки: 1 из 3» to
+the hub, until all are done; «Оцените ноябрь» to that Monthly review; `nextStep`. Tests:
+`home/today.test.tsx`, `home/todayGoals.test.tsx`.
 
 `ChildrenCards` (`features/children`, tickets #89, #124) reads `useChildren()` and shows «Дети» as a
 `CardGrid` above the pinned Lists: a `Card` per Child in the Children
@@ -1380,7 +1406,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   and off with its «⋯» «Выключить цели» (below).
 - **Home**: the «Цели» tile in «Разделы» opens `/goals`, whatever the switch (ticket #215; the
   row «Цели и сферы» with its «Оцените ноябрь» or nearest-checkpoint subtitle, #159 and #163, went
-  with the module rows).
+  with the module rows). Both, and the Habits left today, are rows of Home «Сегодня»
+  (`useGoalsToday()`, #209; see [Home](#home-дети-and-the-child-page)).
 - **Hub** `GoalsHubPage` (`/goals`, `GOALS_PATH`, back «Семья»): titled «Цели и сферы», with a
   `NavMenu` «⋯» («Ещё») in the nav bar with «Сферы» (`GOALS_AREAS_PATH`), «Все итоги»
   (`GOALS_REVIEWS_PATH`, #162) and the action «Выключить цели» (#224): the `ActionSheet`
@@ -1866,6 +1893,7 @@ helper a second test file needs moves here.
 | `childListRow`, `pinRow` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
 | `moduleTiles()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
+| `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `isAfter(later, earlier)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document |

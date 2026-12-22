@@ -163,8 +163,10 @@ export function ListRow({
     // Two controls side by side in one cell: the toggle, then the row's link.
     return (
       <div className={`${ROW_FRAME} flex items-stretch px-0! ${LEADING_INSET}`}>
-        <span className="flex shrink-0 items-center pl-4">
-          <span className={LEADING_SLOT}>{toggle}</span>
+        {/* As wide as a leading picture, so the texts line up with rows that have one; the toggle's
+            larger touch target overhangs it evenly, above the link's edge. */}
+        <span className="relative z-10 ml-4 flex w-8 shrink-0 items-center justify-center pointer-fine:w-7">
+          {toggle}
         </span>
         <RouterLink
           to={action.to}
@@ -235,9 +237,6 @@ export function ListRow({
   return <div className={ROW}>{inside}</div>;
 }
 
-/** What is before a row's text, centred in a slot as wide as an `Initials`. */
-const LEADING_SLOT = 'flex min-w-8 shrink-0 justify-center pointer-fine:min-w-7';
-
 /** Inside a row's frame: the leading slot, the text, the value and trailing marks in a line. */
 export const ROW_LAYOUT = 'flex items-center gap-3 text-body text-label no-underline';
 
@@ -281,7 +280,10 @@ export function RowInside({
   return (
     <>
       {leading !== undefined && (
-        <span data-row-leading className={LEADING_SLOT}>
+        <span
+          data-row-leading
+          className="flex min-w-8 shrink-0 justify-center pointer-fine:min-w-7"
+        >
           {leading}
         </span>
       )}

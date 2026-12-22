@@ -5,7 +5,7 @@ import { GOALS_PATH, reviewPath, useGoalsToday } from '@/features/goals';
 import { DueItemRow, useDueItems } from '@/features/lists';
 import { useNow } from '@/shared/clock';
 import { dayOf, monthName } from '@/shared/dates';
-import { GroupedSection, ListRow } from '@/shared/ui';
+import { GroupedSection, IconSquare, ListRow } from '@/shared/ui';
 
 /** The most todo items shown before «Ещё N». */
 const MOST_ITEMS = 5;
@@ -57,10 +57,17 @@ export function TodaySection() {
           }}
         />
       )}
-      {habitsLeft && <ListRow to={GOALS_PATH} title={t('home.today.habits', habits)} />}
+      {habitsLeft && (
+        <ListRow
+          to={GOALS_PATH}
+          leading={<IconSquare icon="target" color="orange" />}
+          title={t('home.today.habits', habits)}
+        />
+      )}
       {toRate !== undefined && (
         <ListRow
           to={reviewPath(toRate)}
+          leading={<IconSquare icon="star" color="orange" />}
           title={t('home.today.rate', { month: monthName(toRate) })}
         />
       )}

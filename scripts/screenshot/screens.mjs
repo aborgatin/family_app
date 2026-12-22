@@ -102,7 +102,7 @@ const openDoneItem = (listName, text) => [
 ];
 /** Steps from Home to the «Выполненные ранее» screen of «Дела по дому». */
 const doneEarlier = [
-  { click: "role=link[name=/Дела по дому/]" },
+  { click: "role=link[name=/^Дела по дому/]" },
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
@@ -343,6 +343,30 @@ const dueStep = (text, days) => [
   { click: "role=banner >> role=link" },
   { waitFor: 'role=region[name="Задачи"]' },
 ];
+/**
+ * Steps from «Списки» to Home with six todo items due (#209): the seed's two overdue ones and four
+ * due today, added to the Private «Ремонт».
+ */
+const RENOVATION = ["Купить краску", "Вызвать электрика", "Заказать плитку", "Купить билеты"];
+const sixDue = [
+  { click: "role=link[name=/Ремонт/]" },
+  { waitFor: "text=Задач пока нет" },
+  ...RENOVATION.flatMap((text) => [
+    { fill: 'role=textbox[name="Новая задача"]', value: text },
+    { press: "Enter" },
+    { waitFor: `role=checkbox[name="Выполнено «${text}»"]` },
+  ]),
+  ...RENOVATION.flatMap((text) => dueStep(text, 0)),
+  { click: 'role=banner >> role=link[name="Списки"]' },
+  { click: 'role=link[name="Главная"]' },
+];
+/** Steps on a Goal's page back to Home, through the hub. */
+const goalToHome = [
+  { click: 'role=banner >> role=link[name="Цели и сферы"]' },
+  { waitFor: 'role=button[name="+ Новая цель"]' },
+  { click: 'role=banner >> role=link[name="Семья"]' },
+  { waitFor: "text=Супермаркет" },
+];
 /** Opens the Goal with this name from the hub. */
 const openGoal = (name) => [
   { click: `role=link[name=/${name}/]` },
@@ -579,6 +603,72 @@ export default {
       name: "home",
       path: "/",
       steps: [{ waitFor: "text=Дела по дому" }, { waitFor: childCard("Соня") }],
+    },
+    // «Сегодня» (#209) with every kind of row, in a month's first week: the overdue todo items of the
+    // seed and a Goal's step due today, one ticked there; the Habits, «Оцените ноябрь» and the
+    // nearest Goal step.
+    {
+      name: "home-today",
+      path: "/",
+      date: "2026-12-03",
+      isolate: true,
+      steps: [
+        ...goalsWithHabits,
+        ...habitsToHub,
+        ...newGoal({ name: "Полумарафон", area: "Здоровье и спорт" }),
+        ...openGoal("Полумарафон"),
+        ...addSteps(["Купить кроссовки", "Записаться на забег"]),
+        ...dueStep("Купить кроссовки", 0),
+        ...dueStep("Записаться на забег", 17),
+        ...goalToHome,
+        ...tickSteps(["Купить кроссовки"]),
+        { waitFor: `${section("Сегодня")} >> text=Оцените ноябрь` },
+      ],
+    },
+    // Six todo items due: five and «Ещё 1», then opened in place.
+    {
+      name: "home-today-more",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      isolate: true,
+      steps: [
+        ...sixDue,
+        { waitFor: `${section("Сегодня")} >> role=button[name="Ещё 1"]` },
+      ],
+    },
+    {
+      name: "home-today-more-open",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      isolate: true,
+      steps: [
+        ...sixDue,
+        { click: `${section("Сегодня")} >> role=button[name="Ещё 1"]` },
+        { waitFor: `${section("Сегодня")} >> role=link[name=/Купить билеты/]` },
+      ],
+    },
+    // Nothing for today: both overdue items ticked, and Home opened again, without «Сегодня».
+    {
+      name: "home-today-none",
+      path: "/",
+      isolate: true,
+      steps: [
+        { waitFor: section("Сегодня") },
+        async (page) => {
+          const toggles = page.locator(`${section("Сегодня")} >> role=checkbox`);
+          for (let i = 0; i < (await toggles.count()); i += 1) {
+            await toggles.nth(i).click({ timeout: 10_000 });
+            await page.waitForTimeout(300);
+          }
+        },
+        { click: 'role=link[name="Списки"]' },
+        { waitFor: "text=Гипермаркет" },
+        { click: 'role=link[name="Главная"]' },
+        { waitFor: "text=Дела по дому" },
+        async (page) => {
+          await page.locator(section("Сегодня")).waitFor({ state: "detached", timeout: 10_000 });
+        },
+      ],
     },
     // «Идеи» counts Анна's Ideas awaiting her answer: two of Борис's questions (#215).
     {
@@ -1646,7 +1736,7 @@ export default {
       name: "list-todo",
       path: "/",
       steps: [
-        { click: "role=link[name=/Дела по дому/]" },
+        { click: "role=link[name=/^Дела по дому/]" },
         { waitFor: 'role=textbox[name^="Задача"]' },
         { waitFor: 'role=link[name="Выполненные ранее"]' },
       ],
@@ -1659,7 +1749,7 @@ export default {
       path: "/",
       isolate: true,
       steps: [
-        { click: "role=link[name=/Дела по дому/]" },
+        { click: "role=link[name=/^Дела по дому/]" },
         { waitFor: 'role=link[name="Выполненные ранее"]' },
         { click: 'role=checkbox[name="Выполнено «Оплатить садик»"]' },
         {
@@ -1681,7 +1771,7 @@ export default {
       isolate: true,
       offline: "afterLoad",
       steps: [
-        { click: "role=link[name=/Дела по дому/]" },
+        { click: "role=link[name=/^Дела по дому/]" },
         { waitFor: 'role=link[name="Выполненные ранее"]' },
         { click: 'role=checkbox[name="Выполнено «Оплатить садик»"]' },
         {
@@ -1697,7 +1787,7 @@ export default {
       path: "/",
       isolate: true,
       steps: [
-        { click: "role=link[name=/Дела по дому/]" },
+        { click: "role=link[name=/^Дела по дому/]" },
         {
           click: 'role=region[name="Выполнено"] >> role=button[name="Скрыть"]',
         },
@@ -1719,7 +1809,7 @@ export default {
       isolate: true,
       offline: "afterLoad",
       steps: [
-        { click: "role=link[name=/Дела по дому/]" },
+        { click: "role=link[name=/^Дела по дому/]" },
         {
           click: 'role=region[name="Выполнено"] >> role=button[name="Скрыть"]',
         },
@@ -1737,7 +1827,7 @@ export default {
       path: "/",
       isolate: true,
       steps: [
-        { click: "role=link[name=/Дела по дому/]" },
+        { click: "role=link[name=/^Дела по дому/]" },
         {
           click: 'role=region[name="Выполнено"] >> role=button[name="Скрыть"]',
         },
@@ -1892,7 +1982,7 @@ export default {
       path: "/",
       fullPage: false,
       steps: [
-        { click: "role=link[name=/Дела по дому/]" },
+        { click: "role=link[name=/^Дела по дому/]" },
         { click: "text=Детская стоматология" },
         {
           waitFor:

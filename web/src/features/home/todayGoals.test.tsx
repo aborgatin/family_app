@@ -11,7 +11,7 @@ import {
   habitRow,
   lifeAreaRow,
 } from '@/test/goals';
-import { expectToday, pinnedSection, tickToday, todaySection } from '@/test/home';
+import { expectToday, pinnedSection, tickToday, todayRows, todaySection } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -230,6 +230,39 @@ describe('The month to rate', () => {
     vi.setSystemTime(new Date(2026, 11, 8, 12, 0));
     renderApp('/');
     await expectNoToday();
+  });
+});
+
+describe('Opening the app', () => {
+  it('shows the section at once as it is, no row flashing while the local store is read', async () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 12, 0));
+    const water = habitRow(1, 'Вода');
+    syncServer.seed('area_rating', [areaRatingRow(health, '2026-11', 7)]);
+    syncServer.seed('habit', [water, habitRow(2, 'Бег')]);
+    syncServer.seed('check_in', [checkInRow(water, '2026-12-03')]);
+    syncServer.seed('item', [
+      itemRow(1, steps.id, 'Купить кроссовки', { dueDate: '2026-12-03' }),
+      itemRow(2, steps.id, 'Записаться на забег', { dueDate: '2026-12-20' }),
+    ]);
+    const rows = [
+      '○ Купить кроссовкиСегодня · Марафон',
+      'Привычки: 1 из 2',
+      '○ Записаться на забег20 дек. · Марафон',
+    ];
+    const first = renderApp('/');
+    await expectToday(rows);
+    first.unmount();
+
+    const seen = new Set<string>();
+    const observer = new MutationObserver(() => {
+      if (todaySection() !== null) seen.add(todayRows().join('\n'));
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    renderApp('/');
+    await expectToday(rows);
+    observer.disconnect();
+
+    expect([...seen]).toEqual([rows.join('\n')]);
   });
 });
 

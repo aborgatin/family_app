@@ -315,6 +315,10 @@ _Avoid_: Developer switch, developer role, admin, maintainer
 A part of the app with its own screens, reached from a tile on Home: Medical cards, Goals and Ideas today; Links, recipes and trips shown greyed (named «скоро» for screen readers) until they ship.
 _Avoid_: Feature, section (in code), app
 
+**Today** — «Сегодня»:
+What needs this Member's attention today, on Home: the open todo items due today or overdue that are assigned to them or to nobody, from every List they see (a Goal list's only while its Goal is active), and, while the Goals switch is on, the Habits not done yet, last month if it has no Area rating in the first week of a month, and the nearest step of an active Goal, even one not due yet. Each Member has their own.
+_Avoid_: Agenda, dashboard, inbox, upcoming
+
 ## Settings
 
 **Settings** — «Настройки»:

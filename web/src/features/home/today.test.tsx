@@ -240,6 +240,16 @@ describe('The section «Сегодня»', () => {
     ).toEqual(['Разделы', 'Сегодня', 'Закреплённые']);
   });
 
+  it('shows an item of a Private list whatever Assignee it still has', async () => {
+    // Made Private a moment ago: the server hasn't taken the Assignee off yet.
+    syncServer.seed('list', [own]);
+    syncServer.seed('item', [
+      itemRow(1, own.id, 'Личное', { dueDate: '2026-11-10', assigneeId: boris.id }),
+    ]);
+    renderApp('/');
+    await expectToday(['○ ЛичноеСегодня · Моё']);
+  });
+
   it('is not there with nothing to show', async () => {
     syncServer.seed('list', [chores]);
     syncServer.seed('pin', [pinRow(1, chores.id)]);
