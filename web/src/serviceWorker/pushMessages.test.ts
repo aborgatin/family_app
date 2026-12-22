@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NotificationPayload, ReminderPayload } from './pushPayload';
+import type { LinksPayload, NotificationPayload, ReminderPayload } from './pushPayload';
 import { readPushMessage } from './pushMessages';
 
 // The text a push shows, built by the service worker from the payload's codes and parameters with
@@ -498,5 +498,57 @@ describe('the push data as it arrives', () => {
     ],
   ])('that can’t be read (%s) still shows a «Семья» notification opening /', (_, data) => {
     expect(readPushMessage(data, NOW)).toEqual(GENERIC);
+  });
+});
+
+describe('a Notification about Links', () => {
+  // Ticket #264: the Folder and how many Links in the title, their rows' names under it.
+  const links = (fields: Partial<LinksPayload>) =>
+    readPushMessage(
+      JSON.stringify({
+        type: 'links',
+        actorName: 'Даша',
+        actorGrammaticalGender: 'FEMININE',
+        folderName: 'Кино',
+        linkNames: ['А', 'Б', 'В'],
+        addedCount: 3,
+        url: '/links/folders/f1',
+        ...fields,
+      }),
+      NOW,
+    );
+
+  it('counts the Links in the title and names them all', () => {
+    expect(links({})).toEqual({
+      title: 'Даша добавила 3 ссылки в «Кино»',
+      body: 'А, Б, В',
+      url: '/links/folders/f1',
+    });
+  });
+
+  it.each([
+    [1, 'ссылку'],
+    [21, '21 ссылку'],
+    [4, '4 ссылки'],
+    [5, '5 ссылок'],
+  ])('uses the plural form for %i', (addedCount, counted) => {
+    expect(links({ addedCount }).title).toBe(`Даша добавила ${counted} в «Кино»`);
+  });
+
+  it('follows the actor’s Grammatical gender, neutral when it isn’t set', () => {
+    expect(links({ actorName: 'Боря', actorGrammaticalGender: 'MASCULINE' }).title).toBe(
+      'Боря добавил 3 ссылки в «Кино»',
+    );
+    expect(links({ actorName: 'Саша', actorGrammaticalGender: null }).title).toBe(
+      'Саша добавил(а) 3 ссылки в «Кино»',
+    );
+  });
+
+  it.each([
+    ['folderName', { folderName: undefined }],
+    ['linkNames', { linkNames: undefined }],
+    ['addedCount', { addedCount: -1 }],
+  ])('is «Семья» without a proper %s', (_, fields) => {
+    expect(links(fields as Partial<LinksPayload>)).toEqual({ title: 'Семья', body: '', url: '/' });
   });
 });

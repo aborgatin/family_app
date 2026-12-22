@@ -7,7 +7,6 @@ import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.ideas.IdeaCommented;
 import io.github.aborgatin.familyapp.ideas.IdeaProposed;
 import io.github.aborgatin.familyapp.ideas.IdeaStatusChanged;
-import io.github.aborgatin.familyapp.ideas.TextLimit;
 import io.github.aborgatin.familyapp.notifications.PushMessage;
 import io.github.aborgatin.familyapp.notifications.Pushes;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
@@ -91,9 +90,6 @@ class IdeaNotifications {
     }
   }
 
-  /** The most characters of a comment a push carries; a longer one is cut there, with «…». */
-  static final int TEXT_MAX = 120;
-
   private final Members members;
   private final PushPayloads payloads;
   private final Pushes pushes;
@@ -141,7 +137,7 @@ class IdeaNotifications {
     }
     Event toAuthor =
         comment.declines() ? Event.DECLINE : comment.asksAuthor() ? Event.QUESTION : Event.COMMENT;
-    String text = cut(comment.text());
+    String text = PushPayloads.cut(comment.text());
     for (UUID participant : comment.participants()) {
       Event event = participant.equals(comment.ideaAuthorId()) ? toAuthor : Event.COMMENT;
       send(
@@ -152,17 +148,6 @@ class IdeaNotifications {
                       event, actor.get(), comment.ideaTitle(), comment.via(), comment.ideaId())
                   .withText(text)));
     }
-  }
-
-  /**
-   * The first {@link #TEXT_MAX} characters (code points, as the Member sees them) and «…» when
-   * there are more: a push's payload has a size limit, and a lock screen shows a few lines anyway.
-   */
-  static String cut(String text) {
-    if (TextLimit.fits(text, TEXT_MAX)) {
-      return text;
-    }
-    return text.substring(0, text.offsetByCodePoints(0, TEXT_MAX)) + "…";
   }
 
   /** A move to another status: to the Idea's author, unless the author made it. */
