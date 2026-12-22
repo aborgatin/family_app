@@ -26,7 +26,8 @@ step with the headings).
 The MCP server's settings are fixed in `application.yml` under `spring.ai.mcp.server` (spec #167
 "Transport"): `protocol: STATELESS` (endpoint `/mcp`, JSON answers, no sessions), the name
 `family-app`, resources, prompts and completions off, and `instructions`, the server instructions
-sent at initialize (the spec's text, word for word). The profile `dev` (`scripts/dev.sh`) also lets
+sent at initialize (the spec's text, and since #265 a part on Links; kept under 2 KB, past which
+Claude Code cuts them). The profile `dev` (`scripts/dev.sh`) also lets
 MCP Inspector register ([OAuth server](#oauth-server)).
 
 ## OAuth server
@@ -356,6 +357,33 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       «Подарки»», a move with a link «…, добавил ссылку на issue».
     - Each write answers the Idea as `get_idea`; log target `idea:<id>`. Tested by
       `mcp.McpIdeasToolsTest` (as two Members, with the `FakePushGateway`).
+  - The Links tools (#265, spec #235; `LinkReads` on `links.Links`, `LinkWrites`), `family` scope,
+    so on every connection, also while the Member has «Ссылки» off (that hides only its tile).
+    A Folder answers `{id, name, visibility, pinned, links, url}` (`links`: how many), a Link
+    `{id, title, note, address, creator {id, name}, added {date, time}, url}` without the keys of
+    `title`, `note` and `address` it doesn't have. URLs: `/links/folders/<id>`, `/links/<id>`. A
+    Folder the Member doesn't see is `folder.not_found`, a Link `link.not_found` (404,
+    `params.linkId`, an MCP-only code); both messages are in `ToolErrors`.
+    - `list_folders()`: `folders` in the order of «Ссылки». `get_folder(folderId)`: `folder` and
+      all its `links`, newest first. `search_links(text, limit?=30)`: `links` by title, note and
+      address, newest first, each with `folder {id, name}`.
+    - `create_folder(name, visibility?=private)`: a Folder the Member sees with that name
+      (`Names.same`), whatever its Visibility, answers `existing: true` and nothing is written.
+    - `add_links(folderId, links[1–50])`, each `{address, title?, note?}`: an address already in
+      the Folder, or twice in the call, is skipped, compared trimmed but with its letter case.
+      Answers `folder`, `added` and `skipped`, both `[{id, address, url}]` (a skipped one with the
+      id of the Link that is there). A bad address is the table's `link.address_invalid` with
+      `params.address`, a missing one or a text over its limit `validation.failed` on
+      `links[2].address`; nothing is written then. The Member's last used Folder stays as it is.
+    - `update_link(linkId, title?, note?, address?, folderId?)`: only the fields carried, `null`
+      clears `title` and `note`, another `folderId` moves it by the table's rules
+      (`link.creator_only_to_private`). What the Link already has is left out of the write, so a
+      call that changes nothing writes and logs nothing. Answers `link` with its `folder`.
+    - Log targets `folder:<id>` (`create_folder`, `add_links`) and `link:<id>`; the summaries
+      «Создал папку «Кино»», «Добавил 12 ссылок в «Кино», 2 пропустил», «Добавил ссылку «Дюна» в
+      «Кино»», «Изменил ссылку «Дюна»», «Перенёс ссылку «Дюна» в «Кино»», «Изменил ссылку «Дюна» и
+      перенёс в «Кино»», a Link named as its row was before the change (`SavedLink.shownName`).
+      Tested by `mcp.McpLinksToolsTest`.
   - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
     filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
     `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.
@@ -457,8 +485,9 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     assistant, importId, tool, summary, url)` updates the import's one row (`import:<importId>`, new
     time, tool, summary and url) or inserts it (#179); `target` is `list:<id>`, `item:<id>`,
     `child:<id>`, `goal:<id>`, `habit:<id>`, `month:<YYYY-MM>`, `illness:<id>`,
-    `illness_event:<id>`, `document:<id>`, `import:<importId>`, `import_undo:<importId>`; `prune()`
-    deletes rows older than 180 days by the `Clock`.
+    `illness_event:<id>`, `document:<id>`, `idea:<id>`, `folder:<id>`, `link:<id>`,
+    `import:<importId>`, `import_undo:<importId>`; `prune()` deletes rows older than 180 days by the
+    `Clock`.
   - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
     Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
     url}], more}`.

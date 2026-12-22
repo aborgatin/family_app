@@ -117,6 +117,10 @@ const REJECTION_KEYS = {
   'link.creator_only_to_private': 'sync.rejected.linkCreatorOnlyToPrivate',
   // Another Member's Pin: the pull never brings one, so the app never sends it.
   'folder_pin.not_found': 'sync.saveRejected',
+  // «Без уведомлений» picked while the Owner was making the Folder Private on another device (#264).
+  'folder_mute.private_folder': 'sync.rejected.folderMutePrivateFolder',
+  // Another Member's Mute: the pull never brings one, so the app never sends it.
+  'folder_mute.not_found': 'sync.saveRejected',
   // The Composer offers «Вопрос к автору» only to other Members: from another client.
   'idea.question_from_author': 'sync.rejected.ideaQuestionFromAuthor',
 } as const satisfies Readonly<Record<string, ErrorMessage['key']>>;

@@ -254,6 +254,36 @@ final class Summaries {
     return linked ? moved + ", добавил ссылку на issue" : moved;
   }
 
+  /** {@code create_folder}: «Создал папку «Кино»». */
+  static String folderCreated(String folderName) {
+    return "Создал папку «%s»".formatted(folderName);
+  }
+
+  /**
+   * {@code add_links}: one Link by its name, several by their count: «Добавил 12 ссылок в «Кино», 2
+   * пропустил».
+   */
+  static String linksAdded(String firstName, int count, int skipped, String folderName) {
+    String what =
+        count == 1
+            ? "ссылку «%s»".formatted(firstName)
+            : count + " " + plural(count, "ссылку", "ссылки", "ссылок");
+    String summary = "Добавил %s в «%s»".formatted(what, folderName);
+    return skipped == 0 ? summary : summary + ", %d пропустил".formatted(skipped);
+  }
+
+  /**
+   * {@code update_link}: «Изменил ссылку «Дюна»», moved to {@code movedTo} ({@code null}: not
+   * moved) «Перенёс ссылку «Дюна» в «Кино»», or both «Изменил ссылку «Дюна» и перенёс в «Кино»».
+   */
+  static String linkUpdated(String linkName, @Nullable String movedTo, boolean alsoChanged) {
+    if (movedTo == null) {
+      return "Изменил ссылку «%s»".formatted(linkName);
+    }
+    return (alsoChanged ? "Изменил ссылку «%s» и перенёс в «%s»" : "Перенёс ссылку «%s» в «%s»")
+        .formatted(linkName, movedTo);
+  }
+
   /** The Idea status as the app names it. */
   private static String statusName(IdeaStatus status) {
     return switch (status) {

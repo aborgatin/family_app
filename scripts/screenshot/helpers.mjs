@@ -62,16 +62,16 @@ export const connectAssistants =
 
 /**
  * A step logging Анна's Assistant actions straight in the database (only an Assistant's tool call
- * writes one), then reloading. `actions` are `{assistant, ago, summary, list}` or `{assistant, ago,
- * summary, child}`: the Assistant's code, minutes before the run's now, the sentence, and the seed's
- * List by name the row opens, or the seed's Child by name whose Medical card it opens (an Assistant
- * import, #179). For an `isolate` route.
+ * writes one), then reloading. `actions` are `{assistant, ago, summary, list}`, or with `child` or
+ * `path` for `list`: the Assistant's code, minutes before the run's now, the sentence, and the seed's
+ * List by name the row opens, the seed's Child by name whose Medical card it opens (an Assistant
+ * import, #179), or the app's path it opens (a Folder or a Link, #265). For an `isolate` route.
  */
 export const logAssistantActions =
   (...actions) =>
   async (page, { sql }) => {
     const now = today().getTime();
-    const statements = actions.map(({ assistant, ago, summary, list, child }) => {
+    const statements = actions.map(({ assistant, ago, summary, list, child, path }) => {
       const at = `'${new Date(now - ago * 60_000).toISOString()}'`;
       const text = summary.replaceAll("'", "''");
       if (child !== undefined) {
@@ -82,6 +82,14 @@ export const logAssistantActions =
           'import:shot-' || c.id, 'https://family.example.com/children/' || c.id || '/medical'
         FROM member m, child c
         WHERE m.email = 'anna@example.com' AND c.name = '${name}' AND NOT c.deleted;`;
+      }
+      if (path !== undefined) {
+        return `
+        INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
+        SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'add_links', '${text}',
+          'path:${path}', 'https://family.example.com${path}'
+        FROM member m
+        WHERE m.email = 'anna@example.com';`;
       }
       const name = list.replaceAll("'", "''");
       return `

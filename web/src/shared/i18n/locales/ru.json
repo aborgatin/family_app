@@ -425,6 +425,17 @@
       "WISH_many": "{{count}} желаний",
       "WISH_other": "{{count}} желания"
     },
+    "links": {
+      "added": "{{actor}} добавил(а) {{links}} в «{{folder}}»",
+      "added_masculine": "{{actor}} добавил {{links}} в «{{folder}}»",
+      "added_feminine": "{{actor}} добавила {{links}} в «{{folder}}»",
+      "one": "ссылку",
+      "count_one": "{{count}} ссылку",
+      "count_few": "{{count}} ссылки",
+      "count_many": "{{count}} ссылок",
+      "count_other": "{{count}} ссылки",
+      "more": "{{names}}…"
+    },
     "idea": {
       "new": "{{actor}} предложил(а) идею",
       "new_masculine": "{{actor}} предложил идею",
@@ -982,6 +993,8 @@
       "notFound": "Такой папки нет",
       "pin": "Закрепить",
       "unpin": "Открепить",
+      "mute": "Без уведомлений",
+      "unmute": "Включить уведомления",
       "settingsEntry": "Настройки",
       "settings": "Настройки папки",
       "delete": "Удалить папку",

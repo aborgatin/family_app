@@ -36,4 +36,15 @@ public final class LinkOperations {
   public static String folderPin(UUID id, UUID folderId) {
     return SyncRequests.upsert("folder_pin", id, "{\"folderId\":\"%s\"}".formatted(folderId));
   }
+
+  /** Mutes the Folder for the pushing Member: a new row of the {@code folder_mute} table (#264). */
+  public static String folderMute(UUID id, UUID folderId) {
+    return SyncRequests.upsert("folder_mute", id, "{\"folderId\":\"%s\"}".formatted(folderId));
+  }
+
+  /** The pushing Member turns the Module «Ссылки» on or off on their Home (a new choice). */
+  public static String linksShown(boolean shown) {
+    return SyncRequests.upsert(
+        "module_choice", UUID.randomUUID(), "{\"module\":\"links\",\"shown\":%s}".formatted(shown));
+  }
 }

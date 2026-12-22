@@ -353,7 +353,8 @@ code that touches IndexedDB or the sync API:
   #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
   its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234;
   version 21 adds `folder`, `link`, indexed by `folderId`, a dependent table of its Folder,
-  `folder_pin`, not one, and `last_folder`, #262). A row of
+  `folder_pin`, not one, and `last_folder`, #262); version 22 adds `folder_mute`, indexed by
+  `folderId`, a dependent table of its Folder (#264). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -1140,7 +1141,10 @@ Its `id` never changes, as the choices name it. While it is a trial it:
 
 - adds no entry to the Announcement catalog (the entry comes in the release that makes it live);
 - sends no Notifications to a Member who has it off. The server doesn't know which Modules are
-  trials, so the sender must be told: only a stored `shown` of `true` counts as on;
+  trials, so the sender must be told: only a stored `shown` of `true` counts as on
+  (`home.ModuleChoices.turnedOn`; for Links in `notifications.batch.LinkBatches`). **Making the
+  Module live must change that sender too**, or Members who never chose would see it and get no
+  Notifications;
 - shows a Member who has it off nothing on shared screens (Home, the Child page, a List).
 
 Tests: `home/homeBlocks.test.tsx` for the blocks, and `home/moduleChoices.test.tsx`, which puts
@@ -1812,11 +1816,12 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 - **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove}` on the local store
   and the Outbox, offline too; `folders` is `useFolders()` → `{load, create, change, remove,
-  setPinned}`. `load` stays `loading` until a pull has brought the Folders (`useTablePulled`), so a
-  device just updated doesn't say there are none. Folders come pinned first, then by name; Links
-  newest first, each with its `folder`; one whose Folder isn't here is left out. `add` keeps
-  `creatorId`, `createdAt` and `savedHereInto` as local fields until the server's copy replaces
-  them.
+  setPinned, setMuted}`, each Folder with `pinned` and `muted` (the Member's own `folder_pin` and
+  `folder_mute` rows). `load` stays `loading` until a pull has brought the Folders
+  (`useTablePulled`), so a device just updated doesn't say there are none. Folders come pinned
+  first, then by name; Links newest first, each with its `folder`; one whose Folder isn't here is
+  left out. `add` keeps `creatorId`, `createdAt` and `savedHereInto` as local fields until the
+  server's copy replaces them.
 - **The Folder offered** for a new Link (`offered`): the one last saved into, on this device while
   the server doesn't know yet (`savedHereInto`), else `last_folder`; if it is gone, the Member's
   starting Folder, else the first shown. `links.Links.folderToOfferFirst` is the same rule on the
@@ -1829,7 +1834,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
   text is in the address (`?q=`), so back from a Link finds it again. With no Folder, an
   `EmptyState` offers to make one.
-- **A Folder** (`FolderPage`): its Links; «+», and in «⋯» its Pin and «Настройки папки»
+- **A Folder** (`FolderPage`): its Links; «+», and in «⋯» its Pin, on a Shared one
+  «Без уведомлений» (its Mute; «Включить уведомления» once Muted, #264), and «Настройки папки»
   (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
   Owner; the question counts the Links that go with it).
 - **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title, note and address each
@@ -1837,7 +1843,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   (`memberByline`). One that is gone, or moved out of sight, says so (`LinksMissing`).
 - **«Новая ссылка»** (`useNewLinkSheet`): only the address is required. Without any Folder its row
   «Новая папка» makes one, and the Link goes into it.
-- Tested by `links/links.test.tsx`, `links/folders.test.tsx` and `links/linkAddress.test.ts`.
+- Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx` and
+  `links/linkAddress.test.ts`.
 
 ## PWA
 
@@ -1898,6 +1905,9 @@ a Vite native-config-loader warning).
     shows «Семья» opening `/` for it, so the release is not installed on a 1st (deployment.md
     "Adding an Announcement to a release").
   - `idea` (spec #189): the server cuts `text` at 120 characters with «…».
+  - `links` (ticket #264): Links added to a Shared Folder. `linkNames` are what the first three rows
+    are called, cut the same way; the title counts them («Даша добавила 3 ссылки в «Кино»»,
+    «ссылку» for one), the body names them, ending with «…» when there are more.
 - **Push texts** come from the `push.*` keys of `ru.json` through the worker's own i18next instance
   (the app's `@/shared/i18n` also loads react-i18next). Added Items are named in quotes when
   `itemNames` holds them all (1–3); more are counted with the names sent («7 товаров: Молоко, Хлеб,
@@ -2007,7 +2017,7 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   per-field Last write wins, delete wins, tombstones; a deleted row takes the rows that belong to
   it, in `CASCADES`, as the server does: a Child its Child lists, Child field values, Illnesses and
   Documents, a Child field its Child field values, a List its Items, Categories, Item history, Pins
-  and Mutes, a Folder its Links and Pins, an Illness its Illness events, a Life area its Area
+  and Mutes, a Folder its Links, Pins and Mutes, an Illness its Illness events, a Life area its Area
   ratings; and a deleted Life area leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId`
   cleared); a deleted Habit first turns the FROM_HABIT Goals counting it into Number Goals
   (`countManually`, #161); a Child field value is stamped with `recordedAt`, never changes once

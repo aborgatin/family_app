@@ -824,12 +824,14 @@ copy says it worked in a section footer, `useCopy()`). The menu opens under the 
 its right edge, in `cell` with a hairline border, rows in `body`, the highlighted one `accent` with
 white text. With no entries the button is there but disabled. The Goals hub has «Сферы», «Все итоги»
 and the action «Выключить цели» (#224); an Idea has «Скопировать ссылку» (#193); the List screen has
-«Закрепить на главной» (or «Открепить от главной») and «Настройки», and a Goal page with a Goal list
-the first of them (#214). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes
-and the focus goes back to the button. Touch: 44px button and rows; fine pointer: compact. Built on
-Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries leaves it out, `actions={has
-? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry that may be missing goes in as
-`...(item === undefined ? [] : [item])` (the List screen's pin entry).
+«Закрепить на главной» (or «Открепить от главной») and «Настройки», a Folder its Pin, «Без
+уведомлений» (or «Включить уведомления», on a Shared one) and «Настройки» (#262, #264), and a Goal
+page with a Goal list the first of them (#214). Tap, click, Enter or Space opens it; arrows move,
+Enter opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine
+pointer: compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries
+leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry
+that may be missing goes in as `...(item === undefined ? [] : [item])` (the List screen's pin
+entry).
 
 ### RowContextMenu
 

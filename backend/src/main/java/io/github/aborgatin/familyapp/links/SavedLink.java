@@ -19,6 +19,12 @@ public record SavedLink(
     Instant createdAt,
     List<UUID> seenBy) {
 
+  /** The longest address, title and note a Link takes, in code points. */
+  public static final int MAX_ADDRESS = 4000;
+
+  public static final int MAX_TITLE = 300;
+  public static final int MAX_NOTE = 4000;
+
   /** What the Link's row is called: its title, without one its note, without a note its address. */
   public String shownName() {
     if (title != null) {

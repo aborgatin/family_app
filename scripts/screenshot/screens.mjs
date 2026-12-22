@@ -2801,6 +2801,48 @@ export default {
         { waitFor: "text=Отмена импорта: удалено 45, оставлено 2" },
       ],
     },
+    // Links (#265): several added, one by its address alone, one moved, a Folder created; a row
+    // opens the Folder.
+    {
+      name: "assistant-actions-links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        logAssistantActions(
+          {
+            assistant: "CLAUDE",
+            ago: 3,
+            summary: "Добавил 12 ссылок в «Кино», 2 пропустил",
+            path: "/links/folders/f01de000-0000-4000-8000-000000000001",
+          },
+          {
+            assistant: "CLAUDE",
+            ago: 8,
+            summary:
+              "Добавил ссылку «https://kino.example.com/films/2026/zelyonaya-milya?from=share&utm_source=app» в «Кино»",
+            path: "/links/folders/f01de000-0000-4000-8000-000000000001",
+          },
+          {
+            assistant: "CHATGPT",
+            ago: 60,
+            summary: "Перенёс ссылку «Афиша на январь» в «Кино»",
+            path: "/links/11c00000-0000-4000-8000-000000000003",
+          },
+          {
+            assistant: "CLAUDE",
+            ago: 26 * 60,
+            summary: "Создал папку «Рецепты»",
+            path: "/links/folders/f01de000-0000-4000-8000-000000000002",
+          },
+        ),
+        (page) => page.goto(new URL("/settings/assistants/actions", page.url()).href),
+        { click: "role=link[name=/12 ссылок/]" },
+        { waitFor: 'role=heading[level=1][name="Кино"]' },
+        (page) => page.goBack(),
+        { waitFor: "role=link[name=/12 ссылок/]" },
+      ],
+    },
     {
       name: "assistant-actions-empty",
       path: "/settings/assistants/actions",
@@ -4328,7 +4370,7 @@ export default {
         { waitFor: "text=В этой папке пока нет ссылок" },
       ],
     },
-    // A Folder's «⋯»: unpinning and «Настройки».
+    // A Shared Folder's «⋯»: unpinning, «Без уведомлений» and «Настройки».
     {
       name: "folder-menu",
       group: "Links",
@@ -4338,7 +4380,22 @@ export default {
       steps: [
         ...cinemaFolder,
         LIST_MENU,
-        { waitFor: 'role=menuitem[name="Открепить"]' },
+        { waitFor: 'role=menuitem[name="Без уведомлений"]' },
+      ],
+    },
+    // The same Folder Muted (#264): its «⋯» offers «Включить уведомления».
+    {
+      name: "folder-muted",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { click: 'role=menuitem[name="Без уведомлений"]' },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Включить уведомления"]' },
       ],
     },
     // «Настройки папки» for its Owner.
