@@ -106,6 +106,7 @@ cat >"$tree/backend/src/main/java/app/SubscriptionRequest.java" <<'EOF'
 class SubscriptionRequest {
   void check(FieldErrors errors) {
     byte[] point = errors.requiredParsed("device.point", point, BASE64_URL::decode);
+    String name = errors.optionalText("device.label", label, 100);
     errors.add(
         "device.secret", FieldErrors.REQUIRED);
     new FieldErrors().add("device.name", FieldErrors.REQUIRED).add("device.kind", FieldErrors.REQUIRED);

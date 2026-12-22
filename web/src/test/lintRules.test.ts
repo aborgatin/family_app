@@ -180,3 +180,20 @@ describe('n1: "author" is the Ideas’ own term (GLOSSARY "Idea", N1’s excepti
     ).toHaveLength(1);
   });
 });
+
+describe('n1: "note" is the Links’ own term (GLOSSARY "Link", N1’s exception)', () => {
+  const RULE = 'no-restricted-syntax';
+  const named = `export const note = 'x';\n`;
+
+  it('rejects it elsewhere, the Ideas too, and allows it in the Links', async () => {
+    expect(await messages(named, FEATURE_FILE, RULE)).toHaveLength(1);
+    expect(await messages(named, 'src/features/ideas/useIdeas.ts', RULE)).toHaveLength(1);
+    expect(await messages(named, 'src/features/links/useLinks.ts', RULE)).toEqual([]);
+    expect(await messages(named, 'src/features/links/links.test.tsx', RULE)).toEqual([]);
+  });
+
+  it('still rejects an Idea’s "author" there', async () => {
+    const idea = `export const authorId = 'x';\n`;
+    expect(await messages(idea, 'src/features/links/useLinks.ts', RULE)).toHaveLength(1);
+  });
+});

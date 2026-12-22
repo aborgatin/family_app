@@ -14,6 +14,8 @@ export {
   type SectionLink,
   type SectionMessage,
 } from './GroupedSection';
+export { SearchField } from './SearchField';
+export { SourcePicture, type LinkSourceKind } from './SourcePicture';
 export { InputRow } from './InputRow';
 export { TextAreaRow } from './TextAreaRow';
 export { SegmentedControl } from './SegmentedControl';
@@ -24,6 +26,7 @@ export { ListRow, type RowCaptionPart } from './ListRow';
 export { LoadingRow } from './LoadingRow';
 export { Initials } from './Initials';
 export { IconChoice, type IconPick } from './IconChoice';
+export { iconColor, iconPicture, type IconPicture } from './iconSet';
 export { LinkStateScope, openedFrom, openedFromBack, useScopedNavigate } from './linkState';
 export {
   IconSquare,

@@ -16,8 +16,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `home`, `mcp`, `command`, `webapp`), where their public API is listed, their
-  internals
+  `goals`, `ideas`, `links`, `home`, `mcp`, `command`, `webapp`), where their public API is listed,
+  their internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -135,37 +135,45 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`) |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
 | `command`       | `PasswordResetCommand` (package-private) |
 | `webapp`        | `WebBundleConfig` |
+| `icon`          | none |
 | `time`          | none |
 
-Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
-`sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
-`notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
-`notifications → ideas` (its three events, `TextLimit`), `notifications → error`, `medical → sync`,
-`medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas
-→ sync`, `ideas → error`, `home → sync`, `home → error`, `goals → sync`, `goals → family`
-(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
-publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
-`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
-`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
-`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals` (`GoalsSwitch`,
-`GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and nothing → `mcp`
-(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
-`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
-and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
-when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
-only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → icon`,
+`icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications → family`,
+`notifications → lists`, `notifications → sync` (the `mute` table), `notifications → medical`
+(`MedicineDoseLogged`), `notifications → ideas` (its three events, `TextLimit`), `notifications →
+error`, `medical → sync`, `medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`),
+`medical → error`, `ideas → sync`, `ideas → error`, `links → sync`,
+`links → error`, `links → icon`, `links → lists` (`Visibility`), `links → family` (`Members`,
+`FirstMemberRegistered`, `MemberJoined`), `home → sync`, `home → error`, `goals → sync`,
+`goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
+`GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
+(it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
+`lists → goals` or `notifications → goals` (`ModularityTest` checks both directions); `mcp → family`
+(`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals`
+(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and
+nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
+`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
+(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
+allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
+from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
-Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
-on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
+Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
+that scope on purpose, because none of them belongs to the Family domain and each is shared or
+stands apart:
 
 - `error`: the `{code, params}` error shape (I1) and its single MVC mapping. Every module throws
   `ApiException` and `FieldErrors`; keeping them in `family` would make each later module depend on
   `family` just to report an error.
+- `icon`: `IconSet`, the pictures and colours the icon of a List or a Folder is chosen from
+  (`picture` / `color` check a pushed code and throw the caller's error code). Neither feature owns
+  it (#262).
 - `command`: operator commands start the application without a web server and call other modules
   through their public API only, as an outside caller would. A separate module lets Modulith check
   that it never reaches into `family`'s internals.
@@ -250,12 +258,14 @@ Shared patterns inside `family`:
   first Member, inside the bootstrap transaction (which holds `FamilyLock`); Invite acceptance
   never does. Listeners are plain synchronous `@EventListener`s, so what they write commits or
   rolls back with the Member: `lists.list.ShoppingListDefaults` creates the Default Shopping lists
-  and pins them for the Member (see `lists` below and "Defaults" under Flyway).
+  and pins them for the Member (see `lists` below and "Defaults" under Flyway), and
+  `links.StartingFolders` their Folder «Моё» (#262).
 - **`MemberJoined(memberId)`** (public, #214): `InviteService.accept` publishes it after saving the
   Member and using up the Invite, inside the registration transaction (which holds `FamilyLock`);
   bootstrap never does. Listeners are plain synchronous `@EventListener`s, so what they write
   commits or rolls back with the Member: `lists.list.PinService` pins the Shared shopping lists with
-  no Child for the new Member (their starting Pins).
+  no Child for the new Member (their starting Pins), and `links.StartingFolders` creates their
+  Folder «Моё» (#262).
 - **`Children`** (public): `known(id)` (a Child with this id was ever created, deleted or not) and
   `present(id)` (created and not deleted), for another module's rows that are about a Child, and
   `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with
@@ -420,9 +430,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   (409 `list.keep_bought_not_shopping`, `params.listId`, the pattern of
   `category.list_not_shopping`). Any Member who sees the List may change it; no event is published.
 - List icon (#212; `list.icon` and `list.icon_color`, nullable, `V42`): an upsert may carry `icon`
-  and `iconColor`, each a code from `ListIcons` (the pictures and the nine icon colours, the same
-  codes as the web app's `listIconSets.ts`) or `null` (back to the List kind's icon); each is kept
-  as it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
+  and `iconColor`, each a code from `icon.IconSet` (the pictures and the nine icon colours, the same
+  codes as the web app's `shared/ui/iconSet.ts`) or `null` (back to the List kind's icon); each is
+  kept as it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
   `list.icon_invalid` / `list.icon_color_invalid` with `params.field` (`icon` / `iconColor`); a
   value that is not text is `validation.failed`. Any Member who sees the List may change it, as its
   name. `ShoppingListDefaults` gives Аптека `pill` / `pink`.
@@ -1141,6 +1151,51 @@ read only by the pull, no REST endpoints.
   (`IdeaCommentService`, a new comment, with the Discussion's participants), published inside the
   push operation after the write; `notifications.idea` sends the pushes (see `notifications`).
 
+### `links`
+
+Links «Ссылки» (spec #235, #262): Folders, the Links in them, each Member's Pins of Folders and the
+Folder each used last. Written only by the push and read only by the pull (rules: sync.md "Folders",
+"Links", "Folder Pins"), no REST endpoints. It copies the patterns of `lists`, not its tables;
+`Visibility` is the one type it takes from there.
+
+- `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title and
+  note), `FolderPinService` (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written
+  by `LinkService` with the Link). `VisibleFolders.find` is the one place of "unknown, or another
+  Member's Private one: `folder.not_found`".
+- `StartingFolders`: the Private Folder «Моё» (`starting: true`) for a new Member, on
+  `family.FirstMemberRegistered` and `family.MemberJoined`; the Members already there got theirs
+  from `V45`. Deleted, it is never made again.
+- **Events** (public), published inside the push operation after the write, so a listener is a plain
+  synchronous `@EventListener` that runs in its transaction and rolls back with it; one that needs
+  the network must do that part after the commit:
+  - `LinkAdded(folderId, linkId, byMemberId, via)`: a Link became newly seen in a Folder, by a
+    create or a move out of a Private Folder. `byMemberId` is who did it (for a move, not always the
+    Creator), `via` the Assistant they did it through, or `null`. **Published for a Private Folder
+    too**, as `lists.ItemAdded` is: a listener that tells other Members checks
+    `Links.folder(folderId)` (`isPrivate()`, `seenBy()`). Never for an edit, a move out of a Shared
+    Folder, an operation pushed again, one refused or ignored, or a quiet write
+    (`Operation.quiet()`).
+  - `FolderUnshared(folderId)`: a Shared Folder was made Private or deleted (as
+    `lists.ListUnshared`). Never for a Private Folder.
+- **`Links`** (public), the read for other modules, as of the caller's transaction. Deleted Folders
+  and Links are left out everywhere.
+  - Without a Member, for a sender that decides itself who may know: `folder(id)` → `FolderSummary`
+    (name, Visibility, Owner, `seenBy`), `folderDeleted(id)`, `links(ids)` → `SavedLink`s by id,
+    wherever they are now, each with `seenBy`.
+  - For a Member (A1: another Member's Private Folder and its Links are unknown):
+    `foldersSeenBy(memberId)` → `SeenFolder`s (pinned, Link count) in the order of «Ссылки»;
+    `folderToOfferFirst(memberId)`, the Folder they last saved a Link into themselves, else their
+    starting one, else the first they see; `contents(folderId, memberId)`, the Folder with its Links
+    newest first, or `folder.not_found`; `link(linkId, memberId)`; `search(memberId, text)` over
+    title, note and address, ignoring case and ё/е, as the web's search does.
+  - `SavedLink.shownName()`: what a Link is called in a list or a push: its title, else its note,
+    else its address.
+- Another module writes a Link through `sync.Writes`, as an Assistant does, so that every rule and
+  event above holds. A write with a `via` leaves the Member's last used Folder alone.
+- Tested by `links.FoldersSyncTest`, `links.LinksSyncTest`, `links.FolderPinsSyncTest`,
+  `links.StartingFolderMigrationTest` (V45 on a database with Members), `links.LinkEventsTest` and
+  `links.LinksQueryTest`.
+
 ### `home`
 
 What each Member's Home shows (#234). One syncable table, `module_choice` (`V44`): per Member and
@@ -1301,7 +1356,13 @@ names no field), `item.due_time_without_due_date` (a time of day without a Due d
 `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list`
 (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's
 Mute), for Pins `pin.not_found` (404, `params.pinId`: another Member's Pin, #214), for Module
-choices `module_choice.not_found` (404, `params.moduleChoiceId`: another Member's, #234), and for
+choices `module_choice.not_found` (404, `params.moduleChoiceId`: another Member's, #234), for Links
+(#262) `folder.not_found` (404, `params.folderId`: an unknown Folder, another Member's Private one,
+or a deleted one a Link is moved to), `folder.owner_only` (403: Visibility and deleting),
+`folder.icon_invalid` and `folder.icon_color_invalid` (`params.field`), `folder_pin.not_found` (404,
+`params.folderPinId`: another Member's), `link.creator_only_to_private` (403, `params.linkId`,
+`params.folderId`: another Member's Link moved from a Shared Folder into a Private one) and
+`link.address_invalid` (400: not an http or https address), and for
 Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on
 another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine
 that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no
@@ -1492,6 +1553,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V42__list_icon.sql`            | `list.icon`, `list.icon_color` (nullable codes of the List icon sets, checked in Java; `NULL`: the List kind's icon): List icons (#212) |
 | `V43__pin.sql`                  | `pin` (syncable; → `list`, Member → `member`; indexed by List): a Member's Pin of a List to Home; pins every Shared, non-deleted shopping list with no Child for every Member (#214) |
 | `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
+| `V45__links.sql`                | `folder` (syncable; Owner → `member`; icon codes nullable, checked in Java), `link` (syncable; → `folder`, Creator → `member`; indexed by Folder), `folder_pin` (syncable; → `folder`, Member → `member`; indexed by Folder), `last_folder` (syncable, pull-only; one row per Member); the starting Folder «Моё» of every Member there (#262) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1505,7 +1567,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
   Member's registration (`family.FirstMemberRegistered` → `lists.list.ShoppingListDefaults`), not
   a migration, which is just as once-only; installations from before them get no backfill. The
   starting Pins (#214) of the Members already there come from `V43`, which creates `pin`; a later
-  Member's from registration (`MemberJoined`, `FirstMemberRegistered`). Russian
+  Member's from registration (`MemberJoined`, `FirstMemberRegistered`); the starting Folders (#262)
+  likewise, from `V45`. Russian
   strings are allowed there (I1, "seed data"). Default rows get Versions from the trigger like any
   write.
 - Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
@@ -1595,6 +1658,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `FreshInstallation` | `@BeforeEach` of a test that needs an empty Family, or adds Members by JDBC |
   | `SyncRequests` | any sync test: push/pull operations, read a pulled change, the two usual devices |
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
+  | `LinkOperations` | a test that pushes Folders, Links or Folder Pins (`links`, and the modules that read it) |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
   | `HttpDevice` | a real port: restarts, SSE streams |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
@@ -1625,7 +1689,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `fields(device, table, id)` (as a first pull returns them), `changes(device, table)` (every
     change of the table in a first pull), `version(result)`,
     `memberId(device)` (the logged-in Member's id), and the two devices most sync tests start
-    from: `bootstrapAnna(mvc)`, `loginBoris(mvc, jdbc)`.
+    from: `bootstrapAnna(mvc)`, `loginBoris(mvc, jdbc)` (Boris added by JDBC, so without what
+    registration gives a Member); `joinByInvite(mvc, inviter)`, a Member who registered by an
+    Invite.
   - `FakePushGateway`: `@Import(FakePushGateway.Config.class)` puts it in place of the real
     gateway (`@Primary`). `pushes()` (subscription, payload, TTL, urgency), `endpoints()`,
     `answer(endpoint, GONE | FAILED)`, `reset()` (call it in `@BeforeEach`: the context is shared);
@@ -1641,6 +1707,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests), `pin(id, listId)` (a
     Pin of the List, #214).
+  - `LinkOperations`: the same for `links`: `folder(id, name, visibility)`, `folderVisibility(id,
+    visibility)`, `link(id, folderId, address)`, `move(id, folderId)`, `folderPin(id, folderId)`.
   - `medical.InMemoryFileStore` (package `medical`, as `FileStore` is package-private):
     `@Import(InMemoryFileStore.Config.class)` puts it in place of the configured store
     (`@Primary`); `keys()`, `object(key)`, `lose(key)`, `failDeletes()`, `reset()` (call it in

@@ -60,8 +60,8 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 
 ## Modules and boundaries
 
-**M1 — One backend module per feature.** Each feature (`family`, `lists`, `notifications`, later
-`links`, `recipes`, `trips`) is a top-level package under the application package, which Spring
+**M1 — One backend module per feature.** Each feature (`family`, `lists`, `notifications`,
+`links`, later `recipes`, `trips`) is a top-level package under the application package, which Spring
 Modulith treats as a module. The module's root package holds its public API (services, events, DTOs
 other modules may use); everything else lives in sub-packages and is internal. New code goes into
 the module that owns the concept, not into a shared `util`/`common` dumping ground.
@@ -218,5 +218,6 @@ or a comment's author, an Idea's details), not avoid-words: in the `ideas` modul
 `notifications.idea` reads them, the Ideas tools in `mcp.server` (`IdeaReads`, `IdeaWrites`, their
 `Tools` definitions and `Summaries`; their answers and arguments: `author`, `details`,
 `ask_author`), and `web/src/features/ideas`; the lint allows `author` in that
-folder only (`n1/ideas-say-author`, tested in `web/src/test/lintRules.test.ts`). Anywhere else
-they still are findings.
+folder only (`n1/ideas-own-term`, tested in `web/src/test/lintRules.test.ts`). Anywhere else
+they still are findings. In the same way a Link's `note` is the canonical term
+(GLOSSARY "Link") in the `links` module and `web/src/features/links` (`n1/links-own-term`).

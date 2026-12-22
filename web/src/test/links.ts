@@ -1,0 +1,87 @@
+import { screen, within } from '@testing-library/react';
+import { anna, fixtureId } from './fixtures';
+import { listIconOf, visibilityBadgeOf } from './listIcon';
+
+/*
+ * The «Ссылки» fakes (spec #235): `folder`, `link`, `folder_pin` and `last_folder` rows as the pull
+ * sends them, and what the screens show.
+ */
+
+/**
+ * The `n`th Folder of a test: a Shared one of Anna's without an icon of its own, unless `fields`
+ * say otherwise.
+ */
+export function folderRow(n: number, name: string, fields: Record<string, unknown> = {}) {
+  return {
+    id: fixtureId('f01de000', n),
+    name,
+    visibility: 'SHARED',
+    ownerId: anna.id,
+    starting: false,
+    icon: null as string | null,
+    iconColor: null as string | null,
+    createdAt: '2026-12-01T10:00:00Z',
+    ...fields,
+  };
+}
+
+/** Anna's Private Folder «Моё», which the server made for her. */
+export const annasFolder = folderRow(99, 'Моё', { visibility: 'PRIVATE', starting: true });
+
+/**
+ * The `n`th Link of a test, saved by Anna on the `n`th of December, address only unless `fields`
+ * add more.
+ */
+export function linkRow(
+  n: number,
+  folderId: string,
+  address: string,
+  fields: Record<string, unknown> = {},
+) {
+  return {
+    id: fixtureId('11c00000', n),
+    folderId,
+    address,
+    title: null as string | null,
+    note: null as string | null,
+    creatorId: anna.id,
+    createdAt: `2026-12-${String(n).padStart(2, '0')}T10:00:00Z`,
+    ...fields,
+  };
+}
+
+/** The `n`th Pin of a Folder (only the Member's own ever arrive). */
+export function folderPinRow(n: number, folderId: string) {
+  return { id: fixtureId('f919e000', n), folderId };
+}
+
+/** The Folder Anna used last, as the server knows it. */
+export function lastFolderRow(folderId: string) {
+  return { id: fixtureId('1a57f000', 1), folderId };
+}
+
+/**
+ * The rows of the section `name`, top to bottom, as «icon+badge · text»: the icon's picture and
+ * colour, the Visibility badge, then the name, the Visibility VoiceOver reads and the Link count.
+ */
+export function folderRows(name: string): string[] {
+  return within(screen.getByRole('region', { name }))
+    .queryAllByRole('link')
+    .map((row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`);
+}
+
+/**
+ * The Link rows of the section `name`, top to bottom, as «source · title | second line»; none while
+ * it isn't there.
+ */
+export function linkRows(name: string): string[] {
+  const section = screen.queryByRole('region', { name });
+  if (section === null) return [];
+  return within(section)
+    .queryAllByRole('link')
+    .map((row) => {
+      const source = row.querySelector<HTMLElement>('[data-source]')?.dataset.source ?? 'none';
+      const lines = [...row.querySelectorAll('.truncate')].map((line) => line.textContent);
+      return `${source} · ${lines.join(' | ')}`;
+    });
+}

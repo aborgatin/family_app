@@ -21,6 +21,16 @@ import { CHILD_PATH, CHILD_SETTINGS_PATH, ChildPage, ChildSettingsPage } from '@
 import { HOME_PATH, HomePage, HOME_CHOICES_PATH, HomeChoicesPage } from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
 import {
+  FOLDER_PATH,
+  FOLDER_SETTINGS_PATH,
+  FolderPage,
+  FolderSettingsPage,
+  LINK_PATH,
+  LinkPage,
+  LINKS_PATH,
+  LinksPage,
+} from '@/features/links';
+import {
   CategoriesPage,
   DoneEarlierPage,
   ItemPage,
@@ -133,6 +143,10 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
+          { path: LINKS_PATH, element: <LinksPage homePath={HOME_PATH} /> },
+          { path: FOLDER_PATH, element: <FolderPage /> },
+          { path: FOLDER_SETTINGS_PATH, element: <FolderSettingsPage /> },
+          { path: LINK_PATH, element: <LinkPage /> },
           { path: ANNOUNCEMENT_LIST_PATH, element: <AnnouncementListPage homePath={HOME_PATH} /> },
           {
             // A List's screens: their links pass on where the List was opened from.

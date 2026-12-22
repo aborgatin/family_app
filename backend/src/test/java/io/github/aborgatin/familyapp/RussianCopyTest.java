@@ -29,6 +29,8 @@ class RussianCopyTest {
       Map.of(
           "java/io/github/aborgatin/familyapp/goals/LifeAreaService.java",
           "seed data: the default Life areas a Member starts with",
+          "java/io/github/aborgatin/familyapp/links/StartingFolders.java",
+          "seed data: the name of the Folder a Member starts with",
           "java/io/github/aborgatin/familyapp/lists/list/ShoppingListDefaults.java",
           "seed data: the Default Shopping lists and their Categories",
           "java/io/github/aborgatin/familyapp/mcp/server/",

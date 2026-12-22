@@ -24,7 +24,7 @@ interface InputRowProps {
   onRevert?: () => void;
   /** Shows the spinner at the right of the row while saving. */
   busy?: boolean;
-  type?: 'text' | 'email' | 'password';
+  type?: 'text' | 'email' | 'password' | 'url';
   autoComplete?: string;
   /** Already translated; an example of what to type, shown while the field is empty. */
   placeholder?: string;

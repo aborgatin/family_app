@@ -155,14 +155,7 @@ describe('The blocks on the screen «Главный экран»', () => {
     await expectHomeBlocks(ALL);
     await expectToday(today);
     await expectPinned();
-    expect(await moduleLabels()).toEqual([
-      'Медкарта',
-      'Цели',
-      'Идеи',
-      'Ссылки',
-      'Рецепты',
-      'Поездки',
-    ]);
+    expect(await moduleLabels()).toEqual(['Медкарта', 'Цели', 'Идеи', 'Рецепты', 'Поездки']);
     expect(syncServer.operations('pin')).toEqual([]);
     expect(syncServer.operations('item')).toEqual([]);
   });

@@ -129,4 +129,27 @@ public final class SyncRequests {
         .andExpect(status().isOk());
     return boris;
   }
+
+  /** Boris accepts an Invite from {@code inviter} on a new device and is logged in there. */
+  public static Browser joinByInvite(MockMvc mvc, Browser inviter) throws Exception {
+    String created =
+        inviter
+            .post("/api/invites")
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String url = JsonPath.read(created, "$.url");
+    Browser boris = new Browser(mvc);
+    boris.openApp();
+    boris
+        .postJson(
+            "/api/invites/by-token/" + url.substring(url.lastIndexOf('/') + 1) + "/accept",
+            """
+            {"email":"boris@example.com","password":"boris-pass","displayName":"Борис",
+             "grammaticalGender":"MASCULINE"}
+            """)
+        .andExpect(status().isCreated());
+    return boris;
+  }
 }

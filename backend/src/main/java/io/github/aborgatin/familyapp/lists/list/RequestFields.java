@@ -19,13 +19,7 @@ final class RequestFields {
 
   /** The name trimmed: {@code required} when blank, {@code too_long} over 100 code points. */
   static String name(String field, @Nullable String value, FieldErrors errors) {
-    String trimmed = value == null ? "" : value.trim();
-    if (trimmed.isEmpty()) {
-      errors.add(field, FieldErrors.REQUIRED);
-    } else if (trimmed.codePointCount(0, trimmed.length()) > MAX_NAME_LENGTH) {
-      errors.add(field, FieldErrors.TOO_LONG);
-    }
-    return trimmed;
+    return errors.requiredText(field, value, MAX_NAME_LENGTH);
   }
 
   /** An ordering key: {@code required} when missing, {@code value.invalid} when not finite. */

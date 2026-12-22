@@ -49,6 +49,7 @@ assistant_upload.gone  the 410 of an Assistant's used or expired upload URL (cur
 # Codes only the client produces (no server literal). Same format.
 CLIENT_ONLY="
 network.unavailable  the client's own code for a request that never reached the server
+address.invalid      a Link's address refused in its field before it is saved (features/links/linkAddress.ts); the server's is link.address_invalid
 "
 
 # Dotted literals in the mcp module outside ToolErrors.java that are not error codes. The client-message
@@ -74,7 +75,7 @@ dotted_literals() {
     s/\@(?:ConditionalOnProperty|ConfigurationProperties)\s*\((?:[^()"]|"[^"]*")*\)//g;
     my $errors = join "|", "FieldErrors", "new\\s+FieldErrors\\s*\\(\\s*\\)",
       /\bFieldErrors\s+(\w+)\s*[=;,)]/g;
-    my $call = qr/\s*\.\s*(?:add|has|of|choice|uuid|date|parsed|required[A-Z]\w*)\s*\(/;
+    my $call = qr/\s*\.\s*(?:add|has|of|choice|uuid|date|parsed|required[A-Z]\w*|optionalText)\s*\(/;
     1 while s/(\b(?:$errors)(?:$call[^()]*\))*$call\s*)"[^".]*\.[^"]*"/$1""/g;
     print "$ARGV\t$1\n" while /"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"/g' {} + |
     grep -vE '\.(html|js|css|json|sql|txt|png|svg|ico)$' || true

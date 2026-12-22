@@ -59,8 +59,8 @@ jobs:
               - backend/src/main/resources/announcements.json
               # ...and the Update summary's url (ANNOUNCEMENT_LIST_URL) against its routes.
               - backend/src/main/java/io/github/aborgatin/familyapp/notifications/announcement/Announcements.java
-              # listIconSets.test.ts checks the web's List icon sets against the backend's.
-              - backend/src/main/java/io/github/aborgatin/familyapp/lists/list/ListIcons.java
+              # iconSet.test.ts checks the web's icon set against the backend's.
+              - backend/src/main/java/io/github/aborgatin/familyapp/icon/IconSet.java
               # The web job runs the repeat-test.sh self-test.
               - scripts/repeat-test.sh
               - scripts/repeat-test-test.sh

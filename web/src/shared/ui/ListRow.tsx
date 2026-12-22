@@ -75,6 +75,11 @@ export interface RowContentProps {
    * texts and the hairlines between rows line up.
    */
   leading?: ReactNode;
+  /**
+   * Instead of `leading`: a 48px square picture (a Link's `SourcePicture`), the texts and the
+   * hairlines starting after it.
+   */
+  picture?: ReactNode;
   /** Right-aligned value in secondary colour (before the chevron, if any). */
   value?: ReactNode;
   /** Shows the spinner on the right. */
@@ -123,6 +128,7 @@ export function ListRow({
   wrapSubtitle,
   wrapTitle,
   leading,
+  picture,
   value,
   busy = false,
   muted,
@@ -141,6 +147,7 @@ export function ListRow({
       wrapSubtitle={wrapSubtitle}
       wrapTitle={wrapTitle}
       leading={leading}
+      picture={picture}
       value={value}
       busy={busy}
       muted={muted}
@@ -157,7 +164,8 @@ export function ListRow({
     />
   );
 
-  const ROW = `${ROW_FRAME} ${ROW_LAYOUT} ${leading === undefined ? '' : LEADING_INSET}`;
+  const inset = picture !== undefined ? PICTURE_INSET : leading !== undefined ? LEADING_INSET : '';
+  const ROW = `${ROW_FRAME} ${ROW_LAYOUT} ${inset}`;
 
   if (action.to !== undefined && toggle !== undefined) {
     // Two controls side by side in one cell: the toggle, then the row's link.
@@ -200,9 +208,7 @@ export function ListRow({
   if (action.onClick !== undefined && accessory !== undefined) {
     // Two controls side by side in one cell: the row's button, then the accessory's link.
     return (
-      <div
-        className={`${ROW_FRAME} flex items-stretch ${leading === undefined ? '' : LEADING_INSET}`}
-      >
+      <div className={`${ROW_FRAME} flex items-stretch ${inset}`}>
         <button
           type="button"
           disabled={disabled}
@@ -246,6 +252,9 @@ export const ROW_LAYOUT = 'flex items-center gap-3 text-body text-label no-under
  */
 export const LEADING_INSET = '[--separator-inset:3.75rem] pointer-fine:[--separator-inset:3.5rem]';
 
+/** The same with a `picture`: past its 48px and the gap. */
+const PICTURE_INSET = '[--separator-inset:4.75rem]';
+
 export const TAPPABLE =
   'cursor-pointer select-none transition-colors duration-100 hover:bg-cell-pressed/50 ' +
   'active:bg-cell-pressed focus-visible:outline-2 focus-visible:-outline-offset-2 ' +
@@ -261,6 +270,7 @@ export function RowInside({
   wrapSubtitle,
   wrapTitle = false,
   leading,
+  picture,
   value,
   busy = false,
   muted = false,
@@ -279,6 +289,7 @@ export function RowInside({
 }) {
   return (
     <>
+      {picture !== undefined && <span className="flex shrink-0 py-1.5">{picture}</span>}
       {leading !== undefined && (
         <span
           data-row-leading

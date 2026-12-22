@@ -41,6 +41,8 @@ step with the headings).
 - [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
+- [Links](#links): «Ссылки»: Folders and Links data, the Folder offered first, the screens `/links`,
+  a Folder, its settings and a Link, the sheet «Новая ссылка», the search
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
@@ -93,6 +95,7 @@ web/src/
     medical/            Medical cards: Illnesses, Conditions, Medicines, Documents
     goals/              Goals, Habits, Life areas, Monthly reviews, the Goals switch
     ideas/              Ideas and their Discussion
+    links/              Links «Ссылки»: the Folders, the Links in them, the search
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, the texts
@@ -181,6 +184,10 @@ frame around every screen.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
+| `/links`                 | `LinksPage` «Ссылки» (`?q=`: the search) | logged in |
+| `/links/folders/:folderId` | `FolderPage` (an unknown Folder says so) | logged in |
+| `/links/folders/:folderId/settings` | `FolderSettingsPage` «Настройки папки» | logged in |
+| `/links/:linkId`         | `LinkPage` (an unknown Link says so) | logged in |
 | `/whats-new`             | `AnnouncementListPage` «Что нового» (the Announcement list; back to «Семья») | logged in |
 | `*` (any other address)  | `UnknownAddressPage` (updates the app, or «Такой страницы нет») | logged in |
 
@@ -344,7 +351,9 @@ code that touches IndexedDB or the sync API:
   `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
   Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
   #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
-  its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234). A row of
+  its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234;
+  version 21 adds `folder`, `link`, indexed by `folderId`, a dependent table of its Folder,
+  `folder_pin`, not one, and `last_folder`, #262). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -489,7 +498,7 @@ The synced hooks:
   `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the List's origin goes along,
   `ListScreens`), a `Page` «Настройки списка» back to the List (the back button shows its
   name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's
-  `IconSquare` as its value, opening `IconChoice` with `useListIconPictures()`; each pick is
+  `IconSquare` as its value, opening `IconChoice`; each pick is
   `save(id, {icon})` or `save(id, {iconColor})` at once, only the field picked, so the other stays
   `null` (the kind's) if it was, offline too, by either Member) and Visibility «Личный» /
   «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
@@ -523,9 +532,9 @@ The synced hooks:
   kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO `listChecks` on `blue`, Желания `gift`
   on `pink`; grey `listChecks` with no kind yet) while it is `null`, absent, or a code this build
   doesn't know. The pictures are
-  `LIST_ICON_PICTURES` (`lists/listIconSets.ts`: 30 codes, each its `Icon` name, the same as the
-  backend's `ListIcons`; names in `lists.icon.pictures`), the colours `ICON_COLORS`;
-  `listIconSets.test.ts` reads `ListIcons.java` and fails when either set differs. `NewListSheet`
+  `ICON_PICTURES` (`shared/ui/iconSet.ts`, shared with Folders: 30 codes, each its `Icon` name, the
+  same as the backend's `IconSet`; names in `ui.iconPictures`), the colours `ICON_COLORS`;
+  `iconSet.test.ts` reads `IconSet.java` and fails when either set differs. `NewListSheet`
   has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing the icon the List
   will have, the kind's (grey `listChecks` while no kind is chosen) until the Member picks a picture
   or colour in `IconChoice`; only what was picked goes into the create, as `icon` and/or
@@ -1077,11 +1086,12 @@ order. `MODULES` (`features/home/modules.ts`) has each Module's id, label key, i
 who never chose, live, in order: «Медкарта» red (`/medical`, see
 [Medical cards](#medical-cards)), «Цели» orange (`/goals`, whatever the Goals switch: with it off
 the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
-`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Upcoming: «Ссылки» indigo, «Рецепты» green,
-«Поездки» teal, each greyed and named «…, скоро» (no visible caption), a tap showing «Рецепты
-появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`. «Изменить» at the right of the header
-opens the screen below. With every Module hidden «Разделы» is not on Home at all, header and
-«Изменить» included, whatever the block's own switch; Settings is the way back.
+`useAwaitingIdeasCount()`, see [Ideas](#ideas)). A Trial Module: «Ссылки» indigo (`/links`, see
+[Links](#links)). Upcoming: «Рецепты» green, «Поездки» teal, each greyed and named «…, скоро» (no
+visible caption), a tap showing «Рецепты появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`.
+«Изменить» at the right of the header opens the screen below. With every Module hidden «Разделы» is
+not on Home at all, header and «Изменить» included, whatever the block's own switch; Settings is the
+way back.
 
 **The screen «Главный экран»** (`HomeChoicesPage`, `HOME_CHOICES_PATH`, #234, #237), from
 «Изменить» on Home (back goes there, `openedFrom`) or Settings. Its path is `/settings/modules`,
@@ -1110,9 +1120,9 @@ two lists never mix. The rules, the same for both:
   shows the defaults and this screen a `LoadingRow` in each list (`pulled`, from `useTablePulled`):
   a first move places every row, so it would replace the order set on another device.
 
-**Trial Modules** («Пробуем»; the first will be Recipes, #218, and Links, #235). Ship a Module being
-tried out with `state: 'trial'`: no tile until the Member turns it on, and a «Пробуем» `Badge` on
-its row of the screen «Главный экран», which both Members see. Making it `'live'` is the whole
+**Trial Modules** («Пробуем»; the first is Links, #235; Recipes, #218, will be one). Ship a Module
+being tried out with `state: 'trial'`: no tile until the Member turns it on, and a «Пробуем» `Badge`
+on its row of the screen «Главный экран», which both Members see. Making it `'live'` is the whole
 switch-over: it shows for everyone who never chose, and stays hidden for a Member who turned it off.
 Its `id` never changes, as the choices name it. While it is a trial it:
 
@@ -1783,6 +1793,40 @@ the cards the Member may see (their own and the Children's); the client still fi
   failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list
   and from Settings, neither offline).
 
+## Links
+
+«Ссылки» (spec #235, ticket #262), `features/links`; a Trial Module on Home
+([Trial Modules](#home-дети-and-the-child-page)).
+
+- **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove}` on the local store
+  and the Outbox, offline too; `folders` is `useFolders()` → `{load, create, change, remove,
+  setPinned}`. `load` stays `loading` until a pull has brought the Folders (`useTablePulled`), so a
+  device just updated doesn't say there are none. Folders come pinned first, then by name; Links
+  newest first, each with its `folder`; one whose Folder isn't here is left out. `add` keeps
+  `creatorId`, `createdAt` and `savedHereInto` as local fields until the server's copy replaces
+  them.
+- **The Folder offered** for a new Link (`offered`): the one last saved into, on this device while
+  the server doesn't know yet (`savedHereInto`), else `last_folder`; if it is gone, the Member's
+  starting Folder, else the first shown. `links.Links.folderToOfferFirst` is the same rule on the
+  server. A Folder's own «+» offers that Folder instead.
+- **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`, `linkSource`: Instagram,
+  YouTube, Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's
+  never from a Shared Folder into a Private one), `findLinks` (title, note, address, ignoring case
+  and ё/е), `shownName` (title, else note, else address).
+- **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
+  «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
+  text is in the address (`?q=`), so back from a Link finds it again. With no Folder, an
+  `EmptyState` offers to make one.
+- **A Folder** (`FolderPage`): its Links; «+», and in «⋯» its Pin and «Настройки папки»
+  (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
+  Owner; the question counts the Links that go with it).
+- **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title, note and address each
+  auto-saved; «Папка» moves it, and back then leads to the new Folder; who added it
+  (`memberByline`). One that is gone, or moved out of sight, says so (`LinksMissing`).
+- **«Новая ссылка»** (`useNewLinkSheet`): only the address is required. Without any Folder its row
+  «Новая папка» makes one, and the Link goes into it.
+- Tested by `links/links.test.tsx`, `links/folders.test.tsx` and `links/linkAddress.test.ts`.
+
 ## PWA
 
 All PWA configuration is in `web/vite.config.ts` (a second TS config file imported from it triggers
@@ -1920,6 +1964,7 @@ helper a second test file needs moves here.
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
+| `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| second line» |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `isAfter(later, earlier)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document |
@@ -1950,15 +1995,16 @@ fails only sometimes, with `scripts/repeat-test.sh <file> [n]`.
   per-field Last write wins, delete wins, tombstones; a deleted row takes the rows that belong to
   it, in `CASCADES`, as the server does: a Child its Child lists, Child field values, Illnesses and
   Documents, a Child field its Child field values, a List its Items, Categories, Item history, Pins
-  and Mutes, an Illness its Illness events, a Life area its Area ratings; and a deleted Life area
-  leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId` cleared); a deleted Habit first
-  turns the FROM_HABIT Goals counting it into Number Goals (`countManually`, #161); a Child field
-  value is stamped with `recordedAt`, never changes once recorded, and is `ignored` for a deleted or
-  unknown Child or Child field; a List made Private loses its Items' Assignees; a repeating Item
-  turned Done (created Done or changed), pushed or by `change`, loses its Repeat to a new open Item,
-  its next occurrence, counted as the server does from the device's date, #87; a Medicine's name is
-  unique ignoring case, `medicine.duplicate` on rename while a new one with a taken name is kept
-  deleted and `ignored`, and a deleted one stays a row with `deleted: true`, never a tombstone,
+  and Mutes, a Folder its Links and Pins, an Illness its Illness events, a Life area its Area
+  ratings; and a deleted Life area leaves its Goals in «Без сферы» (`DETACHES`: their `lifeAreaId`
+  cleared); a deleted Habit first turns the FROM_HABIT Goals counting it into Number Goals
+  (`countManually`, #161); a Child field value is stamped with `recordedAt`, never changes once
+  recorded, and is `ignored` for a deleted or unknown Child or Child field; a List made Private
+  loses its Items' Assignees; a repeating Item turned Done (created Done or changed), pushed or by
+  `change`, loses its Repeat to a new open Item, its next occurrence, counted as the server does
+  from the device's date, #87; a Medicine's name is unique ignoring case, `medicine.duplicate` on
+  rename while a new one with a taken name is kept deleted and `ignored`, and a deleted one stays a
+  row with `deleted: true`, never a tombstone,
   #130): `seed(table, rows)`, `change(table, id, fields | 'deleted')` (the other Member's change),
   `row(table, id)` (the server's copy), `operations(table)` / `pushes` (with `csrf`) / `pulls`,
   `goOffline()` / `goOnline()` (MSW network error), `rejectWhen(op => …)`, `holdPulls()` (returns

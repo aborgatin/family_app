@@ -26,7 +26,8 @@ step with the headings).
   SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu,
   Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar,
   PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge,
-  NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+  NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner, SearchField,
+  SourcePicture
 
 ## Tokens
 
@@ -490,7 +491,7 @@ fine pointer.
 ### InputRow
 
 A text field as a row of a `GroupedSection`: `label` inline at the left (wrapping when it would take
-more than half the row), the field filling the rest (`type` text, email or password;
+more than half the row), the field filling the rest (`type` text, email, password or url;
 `autoComplete`). Its `name` links it to footer messages. Touch: 44px row, the caret is the only
 focus sign, as on iOS. Fine pointer: 36px row, and the focused field gets the accent outline. Enter
 submits the surrounding `Form`, unless the row auto-saves: with `onCommit` (from
@@ -611,6 +612,9 @@ row's button, with its own name and press tint, as wide as a touch target (44px;
 pointer), showing an `Icon` (`icon`, in `secondary-label`); `state` goes into the history entry it
 opens, as for `to`. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document
 while a tap on the rest of the row opens the event's sheet.
+
+`picture` (instead of `leading`): a 48px picture at the left end of the row (a Link's
+`SourcePicture`), the hairline starting at the text beside it.
 
 `toggle` (with `to`, instead of `leading`): a control of its own at the left end of the cell, in the
 leading slot (its 44px touch target overhangs the slot, so the text lines up with rows led by an
@@ -911,10 +915,10 @@ right of «Название» in «Новый список»; a 44px target on t
 The sheet «Иконка» that picks an icon square's picture and colour (a List icon, ticket #212): a
 `Sheet` titled «Иконка», one `GroupedSection` with the `ColorChoice` «Цвет» of the nine icon colours
 (named «Красный» … «Серый», drawn in their `icon-*` token), then the «Значок» `PictureChoice`
-(`shape="square"`): the `pictures` (`{value, label}`, an `Icon` name each) as `IconSquare`s in the
-chosen colour, six to a row, the current one ringed in `accent` (offset 2px). Picking saves at once
-(auto-save; `onChange` gets only what was picked, `{icon}` or `{color}`, so a List saves only
-that field and the other can stay its kind's), so «Готово»,
+(`shape="square"`): the fixed pictures (`iconSet.ts`, the same for Lists and Folders) as
+`IconSquare`s in the chosen colour, six to a row, the current one ringed in `accent` (offset 2px).
+Picking saves at once (auto-save; `onChange` gets only what was picked, `{icon}` or `{color}`, so a
+List saves only that field and the other can stay its kind's), so «Готово»,
 «Отмена» and Esc only close it. Both are radios in a `radiogroup` named by its label: Tab reaches
 it, the arrows move the focus, Space, Enter or a click picks. Touch: 44px targets; fine pointer:
 36px. Opened from «Настройки списка» («Иконка», each pick a List upsert) and from «Новый список»
@@ -991,7 +995,7 @@ line, cut with an ellipsis), centred in its column:
   given only above 0; the link is then named «Идеи, ждут вашего ответа: 2» (the label, a comma, the
   badge's `label`).
 - **Upcoming** (`soon`, the already translated toast text): a button at 45% opacity, nothing
-  under the label, but named «Ссылки, скоро» so a screen reader says it. A tap shows
+  under the label, but named «Рецепты, скоро» so a screen reader says it. A tap shows
   `soon` in the grid's own `Toast` (`info`), one at a time, the latest tap's; ⓧ closes it, and it
   goes with the screen.
 - Keyboard: Tab reaches each tile in order (accent outline, offset 2px), Enter opens or shows it.
@@ -1078,3 +1082,19 @@ turn Goals off («Нужен интернет, чтобы выключить ц�
 
 «Сохраняем…» at the right of a row while it saves; rows show it through `busy`, which the
 auto-save hooks set only after ~400 ms.
+
+### SearchField
+
+An iOS search field above a screen's groups («Ссылки»): a grey rounded field (`fill`) with a
+magnifier, its `label` («Поиск») as the placeholder and the name. The screen searches as the Member
+types, nothing is submitted: Enter only puts the phone's keyboard away. With text there is a ⓧ that
+empties it and keeps the focus; Esc empties it too. Touch: 44px, the caret is the focus sign; fine
+pointer: 32px, the accent outline.
+
+### SourcePicture
+
+The 48px picture of a Link's row (`ListRow` `picture`): its source's icon, white on a coloured
+rounded square, `instagram` pink, `youtube` red, `telegram` blue (our own simple drawings, as lucide
+has no brand icons), or `web`, a globe on grey, for any other site. The size of a small picture, so
+a page's own picture can take its place without moving the text. Decorative: the row names the
+source.

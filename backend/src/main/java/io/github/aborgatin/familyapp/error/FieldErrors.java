@@ -20,9 +20,10 @@ import org.springframework.lang.Nullable;
  *
  * <p>It also reads the values requests share, each the one way to read it: an enum by its exact
  * name ({@link #choice}, {@link #requiredChoice}), an id ({@link #uuid}, {@link #requiredUuid}), a
- * {@code YYYY-MM-DD} day ({@link #date}), a JSON boolean ({@link #requiredBoolean}), anything else
- * with a parser ({@link #parsed}, {@link #requiredParsed}). Each returns {@code null} for a missing
- * value or a failure it added. Text is stored {@link #trimmed}.
+ * {@code YYYY-MM-DD} day ({@link #date}), a JSON boolean ({@link #requiredBoolean}), a name or a
+ * longer text within its limit ({@link #requiredText}, {@link #optionalText}), anything else with a
+ * parser ({@link #parsed}, {@link #requiredParsed}). Each returns {@code null} for a missing value
+ * or a failure it added. Text is stored {@link #trimmed}.
  */
 public final class FieldErrors {
 
@@ -93,6 +94,33 @@ public final class FieldErrors {
   @Nullable
   public LocalDate date(String field, @Nullable String value) {
     return parsed(field, value, LocalDate::parse);
+  }
+
+  /**
+   * Text that must be there (a name), trimmed: {@code required} when blank, {@code too_long} over
+   * {@code max} code points.
+   */
+  public String requiredText(String field, @Nullable String value, int max) {
+    String text = trimmed(value);
+    if (text == null) {
+      add(field, REQUIRED);
+      return "";
+    }
+    return withinLimit(field, text, max);
+  }
+
+  /** Text that may be missing, {@link #trimmed}: {@code too_long} over {@code max} code points. */
+  @Nullable
+  public String optionalText(String field, @Nullable String value, int max) {
+    String text = trimmed(value);
+    return text == null ? null : withinLimit(field, text, max);
+  }
+
+  private String withinLimit(String field, String text, int max) {
+    if (text.codePointCount(0, text.length()) > max) {
+      add(field, TOO_LONG);
+    }
+    return text;
   }
 
   /** Text as stored: trimmed, and {@code null} when it is {@code null} or blank. */

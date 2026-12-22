@@ -16,7 +16,7 @@ import type { Module } from './modules';
 // the Member sets it. Anna is the Member on this device.
 
 const PATH = '/settings/modules';
-const TODAY = ['Медкарта', 'Цели', 'Идеи', 'Ссылки', 'Рецепты', 'Поездки'];
+const TODAY = ['Медкарта', 'Цели', 'Идеи', 'Рецепты', 'Поездки'];
 
 /** The Modules of the app for one test, instead of the real catalog. */
 const catalog = vi.hoisted(() => ({ modules: undefined as readonly Module[] | undefined }));
@@ -96,7 +96,7 @@ describe('Home «Разделы»', () => {
     renderApp('/');
 
     // Those without a place come after, in the app's order.
-    await showing(['Идеи', 'Цели', 'Ссылки', 'Рецепты']);
+    await showing(['Идеи', 'Цели', 'Рецепты']);
   });
 
   it('is not there at all with every Module hidden, and comes back with one', async () => {
@@ -173,13 +173,13 @@ describe('The Modules on the screen «Главный экран»', () => {
   it('marks the upcoming Modules «Скоро», and only those', async () => {
     renderApp(PATH);
 
-    for (const name of ['Ссылки', 'Рецепты', 'Поездки']) {
+    for (const name of ['Рецепты', 'Поездки']) {
       expect(await screen.findByRole('switch', { name })).toHaveAccessibleDescription('Скоро');
     }
     for (const name of ['Медкарта', 'Цели', 'Идеи']) {
       expect(screen.getByRole('switch', { name })).not.toHaveAccessibleDescription();
     }
-    expect(screen.getAllByText('Скоро')).toHaveLength(3);
+    expect(screen.getAllByText('Скоро')).toHaveLength(2);
   });
 
   it('hides a Module, sending only that, and shows it again', async () => {
@@ -220,9 +220,16 @@ describe('The Modules on the screen «Главный экран»', () => {
 
     await moveRow(user, 'Идеи', '[ArrowUp][ArrowUp]');
 
-    const moved = ['Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Рецепты', 'Поездки'];
+    const moved = ['Идеи', 'Медкарта', 'Цели', 'Рецепты', 'Поездки'];
     await waitFor(async () => {
-      expect(await rows()).toEqual(moved.map((name) => `${name} on`));
+      expect(await rows()).toEqual([
+        'Идеи on',
+        'Медкарта on',
+        'Цели on',
+        'Ссылки off',
+        'Рецепты on',
+        'Поездки on',
+      ]);
     });
     await waitFor(() => {
       expect(syncServer.rows('module_choice')).toHaveLength(6);
@@ -243,7 +250,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     );
     const user = userEvent.setup();
     const app = renderApp('/');
-    await showing(['Поездки', ...TODAY.slice(0, 5)]);
+    await showing(['Поездки', ...TODAY.slice(0, 4)]);
     await app.router.navigate(PATH);
 
     await moveRow(user, 'Цели', '[ArrowDown]');
@@ -268,13 +275,14 @@ describe('The Modules on the screen «Главный экран»', () => {
     ]);
     const user = userEvent.setup();
     const app = renderApp('/');
-    await showing(['Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Рецепты', 'Поездки']);
+    await showing(['Идеи', 'Медкарта', 'Цели', 'Рецепты', 'Поездки']);
     await app.router.navigate(PATH);
 
-    await moveRow(user, 'Ссылки', '[ArrowUp]');
+    // Past «Ссылки», a trial one Home doesn't show, then between the two.
+    await moveRow(user, 'Рецепты', '[ArrowUp][ArrowUp]');
     await app.router.navigate('/');
 
-    await showing(['Идеи', 'Медкарта', 'Ссылки', 'Цели', 'Рецепты', 'Поездки']);
+    await showing(['Идеи', 'Медкарта', 'Рецепты', 'Цели', 'Поездки']);
   });
 
   it.each([
@@ -310,7 +318,7 @@ describe('The Modules on the screen «Главный экран»', () => {
       release();
       await moveRow(user, 'Рецепты', '[ArrowUp]');
       await app.router.navigate('/');
-      await showing(['Рецепты', 'Поездки', 'Медкарта', 'Цели', 'Идеи', 'Ссылки']);
+      await showing(['Рецепты', 'Поездки', 'Медкарта', 'Цели', 'Идеи']);
     },
   );
 
@@ -324,7 +332,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     await moveRow(user, 'Цели', '[ArrowUp]');
     await app.router.navigate('/');
 
-    const chosen = ['Цели', 'Медкарта', 'Идеи', 'Ссылки', 'Рецепты'];
+    const chosen = ['Цели', 'Медкарта', 'Идеи', 'Рецепты'];
     await showing(chosen);
     expect(syncServer.operations('module_choice')).toEqual([]);
 
@@ -348,7 +356,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     syncServer.seed('module_choice', [moduleChoiceRow('trips', { position: 1 })]);
     reconnect();
 
-    await showing(['Поездки', 'Медкарта', 'Идеи', 'Ссылки', 'Рецепты']);
+    await showing(['Поездки', 'Медкарта', 'Идеи', 'Рецепты']);
   });
 });
 
