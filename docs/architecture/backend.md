@@ -1674,7 +1674,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `GlossaryNamesTest` (N1: a class, field or method named with a GLOSSARY avoid-word, the list read
   from the web's `GLOSSARY_AVOID` in `web/eslint.config.js`; its `ALLOWED` names the exceptions),
   `RussianCopyTest` (I1: Cyrillic in a Java string literal, or anywhere in another `src/main` file,
-  outside its `ALLOWED` files).
+  outside its `ALLOWED` files), `ModulePublicApiTest` (a module's `package-info.java` names every
+  public type of its root package; see [Modules](#modules)).
 - Other: `ModularityTest` (Modulith verify), `WebBundleServingTest` (RANDOM_PORT +
   `TestRestTemplate`; test bundle in `src/test/resources/static/`), `ForwardedHeadersTest`
   (`TRUSTED_PROXIES=127\.0\.0\.1` + `X-Forwarded-For`), `PasswordResetCommandTest` (runs the command

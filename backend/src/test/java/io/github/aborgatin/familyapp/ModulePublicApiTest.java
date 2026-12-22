@@ -62,7 +62,7 @@ class ModulePublicApiTest {
     return new ArchCondition<>("be named in their module's package-info.java") {
       @Override
       public void check(JavaClass type, ConditionEvents events) {
-        if (!isNamed(type, packageInfo(type.getPackageName()))) {
+        if (!isNamed(type, packageInfoText(type.getPackageName()))) {
           events.add(
               SimpleConditionEvent.violated(
                   type,
@@ -76,20 +76,20 @@ class ModulePublicApiTest {
   }
 
   /**
-   * Whether the Javadoc has the type in a tag, by its simple or full name: {@code {@code X}},
+   * Whether the package-info has the type in a tag, by its simple or full name: {@code {@code X}},
    * {@code {@link X}}, {@code {@link X#member}} or {@code {@link X label}}.
    */
-  private static boolean isNamed(JavaClass type, String javadoc) {
+  private static boolean isNamed(JavaClass type, String packageInfo) {
     String name =
         "(?:%s\\.)?%s"
             .formatted(Pattern.quote(type.getPackageName()), Pattern.quote(type.getSimpleName()));
     return Pattern.compile("\\{@(?:code\\s+%1$s\\s*}|link\\s+%1$s[\\s#}])".formatted(name))
-        .matcher(javadoc)
+        .matcher(packageInfo)
         .find();
   }
 
-  /** The package's Javadoc without the {@code *} its lines start with; empty without the file. */
-  private static String packageInfo(String packageName) {
+  /** The package-info file without the {@code *} its Javadoc lines start with; empty if missing. */
+  private static String packageInfoText(String packageName) {
     Path file = SOURCES.resolve(packageName.replace('.', '/')).resolve("package-info.java");
     try {
       return Files.exists(file) ? Files.readString(file).replaceAll("(?m)^\\s*\\*(?!/)", "") : "";
