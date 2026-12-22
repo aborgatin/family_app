@@ -354,7 +354,7 @@ code that touches IndexedDB or the sync API:
   Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
   #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
   its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234; version 21
-  adds `recipe`, the Family's Recipes, #252). A row of
+  adds `recipe`, the Family's Recipes, #252; version 22 adds `usually_at_home`, #255). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -1808,8 +1808,10 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Limits** (`recipeLimits.ts`): what the server takes of each field (backend.md "`recipes`"),
   checked before saving and thrown as the `ApiError` it would answer, so the rows show the usual
   messages. An Ingredient's amount left as the sheet showed it stays exactly as stored.
-- **Comparing Ingredient names** (`ingredientNames.ts`): `ingredientKey(name)` ignores case, spaces
-  around and ё/е. It is the only rule: use it wherever two Ingredient names are compared.
+- **Comparing Ingredient names** (`@/shared/ingredientNames`, as `lists` uses it too):
+  `ingredientKey(name)` ignores case, spaces around and ё/е. It is the only rule: use it wherever
+  two Ingredient names are compared. The server's `ItemNames.key` runs the same cases
+  (`shared/cases/ingredientNames.json`).
 - **The list** `RecipesPage` (`/recipes`, back to «Семья»): a `SegmentedControl` «Сохранённые» /
   «Избранные», kept on the device (`recipesTab.ts`). «Сохранённые» are `ListRow`s with the minutes;
   those with nothing but a name and an http(s) link (`isOnlyLink`) are last under «Не разобраны».
@@ -1825,12 +1827,29 @@ the cards the Member may see (their own and the Children's); the client still fi
   never what is stored. Grams and millilitres go to whole numbers, kilograms and litres to
   hundredths, anything else to halves, never to zero; at the stored servings the amounts are as
   stored. No servings, no stepper; servings without Ingredients are a plain row.
+- **«В покупки»** `ToShoppingSheet` (#255), offered with at least one Ingredient, over
+  `useToShopping(recipe)`: each name once, in «Купить» or «Обычно есть дома» (collapsed), and the
+  Shopping list, the one a Recipe last went to from this device (`recipeShoppingList.ts`, kept on
+  adding), else the first by name. A name open on the List is a plain row «уже в списке»; what the
+  Member ticked stays when the List changes. «Добавить» makes one batch (`upsertRows`): the names
+  whose group changed, then the Items. A `Toast` on the Recipe confirms it.
+  - `useUsuallyAtHome()` reads and writes `usually_at_home`; `undefined` (the sheet says
+    «Загрузка…») until `useTablePulled`, since without the Defaults everything looks like something
+    to buy (S8).
+  - `useShoppingProducts()` (`features/lists`) → `{lists, isOpen(listId, name), writes(listId,
+    names)}`: all a Recipe needs of the Shopping lists. `writes` skips open names, opens a bought
+    one again, and gives each the Category the name last had in the List: the Item history's
+    `categoryId`, or, later than that, the Item this device last added, renamed, moved or opened
+    again and hasn't pulled back (`placedHereAt`, never sent). A Category that is gone is none. An
+    Item changed and deleted before the device is back online is forgotten until the server's
+    history arrives.
 - **Its form** `RecipeEditPage`: fields auto-saved one by one; `EntriesSection` for the Ingredients
   and the steps alike (a sheet to add or change, «Изменить» to reorder and remove, after asking);
   «Удалить рецепт» asks, leaves for `/recipes`, then deletes.
 - Tested by `recipes.test.tsx` (the Module, the tabs, adding, offline, the store upgrade),
   `recipe.test.tsx` (the screen, the stepper, the form, deleting, two devices),
-  `recipeSearch.test.tsx`, `amounts.test.ts` and `ingredientNames.test.ts`.
+  `toShopping.test.tsx` (the sheet, what it learns, the Category, offline),
+  `recipeSearch.test.tsx`, `amounts.test.ts` and `usuallyAtHome.test.ts`.
 
 ## PWA
 

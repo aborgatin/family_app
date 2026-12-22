@@ -58,6 +58,7 @@ table adds it here.
 | `pin`         | `V43__pin.sql`                  | client (`crypto.randomUUID()`); the starting Pins by the server: the migration, bootstrap and Invite acceptance (#214) | #208  |
 | `module_choice` | `V44__module_choice.sql`      | client: UUID v5 of the Module (`ideas`) or Home block (`block:today`, #237) in the Member's id (`nameBasedId`), so one row per Member and Module or block on every device; `shown` and `position` set apart, each `null` until the Member sets it (#234) | #234  |
 | `recipe`      | `V45__recipe.sql`               | client (`newRecipeId()`); the Family's, pulled, changed and deleted by every Member; `ingredients` and `steps` are one field each, the last write of a list winning whole; `createdAt` by the server (#252) | #218  |
+| `usually_at_home` | `V47__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
@@ -278,12 +279,15 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   delete a row (a Member removing a mistyped name), and every upsert is `sync.read_only`. Rules
   of the delete: a row of another Member's Private List is `list.not_found`; deleting a deleted or
   unknown row is `ignored`. The server keeps it inside the Item operation, for Shopping lists only:
-  one row per List and name trimmed and lower-cased, upserted (latest spelling, `lastUsedAt` now)
-  when an Item is created, when its `text` changes, and when it goes from Done back to open. A
-  removed (soft-deleted) row is **revived** by that upsert (not deleted, new Version) rather than
-  a second row inserted: the one place where a later use beats an earlier delete, so a removed name
-  comes back the next time anyone uses it. Deleting Items never removes it; deleting the List
-  does. The pull sends `listId`, `name`, `lastUsedAt`.
+  one row per List and name (compared without case, ё/е and the spaces around, `lists.ItemNames`),
+  upserted (latest spelling, the Item's Category, `lastUsedAt` now) when an Item is created, when
+  its `text` changes, and when it goes from Done back to open. A removed (soft-deleted) row is
+  **revived** by that upsert (not deleted, new Version) rather than a second row inserted: the one
+  place where a later use beats an earlier delete, so a removed name comes back the next time anyone
+  uses it. Deleting Items never removes it; deleting the List does. Moving an Item to another
+  Category changes only its name's `categoryId`, unless the name was removed, and deleting a
+  Category clears it (#255). The pull sends `listId`, `name`, `categoryId` (`null`: the Unnamed
+  category) and `lastUsedAt`.
 - **Categories** (`category`, ticket #70): an upsert carries `listId` (create only; another one
   later is `validation.failed`, `listId` `value.invalid`), `name` (1–100 code points after trim,
   duplicates allowed) and `position` (a number). Rules: `category.list_not_shopping`
@@ -337,6 +341,12 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   by the server: `V43` pins every Shared, non-deleted shopping list with no Child for every Member;
   Invite acceptance pins those for the new Member (`family.MemberJoined`); bootstrap pins
   Супермаркет and Аптека for the first Member.
+- **Usually at home** (`usually_at_home`, ticket #255; owned by `recipes`): `name` (an Ingredient
+  name's key) and `atHome`; no row means it is bought. Every Member pulls and changes every row. An
+  upsert of an unknown id needs both fields; of a known one it sets `atHome`, the last one winning.
+  The id is the name's own, so a `name` that isn't the id's is `validation.failed`
+  (`value.invalid`), and two devices teaching it one name offline write one row. A delete is
+  `sync.read_only`.
 - **Module choices** (`module_choice`, ticket #234; owned by `home`): whether the Member's Home
   shows one Module, and its place. An upsert of an unknown id carries `module` (required, at most 50
   characters): any code, as the Modules are the web app's (`features/home/modules.ts`), and the app
