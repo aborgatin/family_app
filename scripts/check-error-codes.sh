@@ -45,6 +45,7 @@ assistant_upload.gone  the 410 of an Assistant's used or expired upload URL (cur
 # Codes only the client produces (no server literal). Same format.
 CLIENT_ONLY="
 network.unavailable  the client's own code for a request that never reached the server
+address.invalid      a Link's address refused in its field before it is saved (features/links/linkAddress.ts); the server's is link.address_invalid
 "
 
 # Dotted literals in the mcp module outside ToolErrors.java that are not error codes. The client-message
