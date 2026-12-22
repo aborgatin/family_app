@@ -8,6 +8,7 @@ import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import java.time.Duration;
@@ -56,8 +57,8 @@ class GoalListRemindersTest {
     today = LocalDate.now(clock.getZone());
     clock.set(at("07:00"));
     anna = SyncRequests.bootstrapAnna(mvc);
-    PushSubscriptionsTest.switchNotifications(anna, true);
-    PushSubscriptionsTest.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
+    PushDevices.switchNotifications(anna, true);
+    PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
     switchGoals(true);
     pushApplied(
         anna,

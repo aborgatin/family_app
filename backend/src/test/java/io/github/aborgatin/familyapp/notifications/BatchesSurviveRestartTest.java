@@ -7,6 +7,7 @@ import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.HttpDevice;
 import io.github.aborgatin.familyapp.ListOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.TestClock;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -42,9 +43,7 @@ class BatchesSurviveRestartTest {
            "grammaticalGender":"FEMININE"}
           """);
       ok(anna.send("PATCH", "/api/members/me", "{\"notificationsEnabled\":true}"));
-      ok(
-          anna.send(
-              "POST", "/api/push/subscriptions", PushSubscriptionsTest.subscription(ANNA_PHONE)));
+      ok(anna.send("POST", "/api/push/subscriptions", PushDevices.subscription(ANNA_PHONE)));
       UUID home = UUID.randomUUID();
       ok(push(anna, ListOperations.list(home, "Дом", "TODO", "SHARED")));
 

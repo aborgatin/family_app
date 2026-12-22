@@ -14,6 +14,7 @@ import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
@@ -68,10 +69,10 @@ class DoseNotificationTest {
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
     for (Browser device : new Browser[] {anna, boris}) {
-      PushSubscriptionsTest.switchNotifications(device, true);
+      PushDevices.switchNotifications(device, true);
     }
-    PushSubscriptionsTest.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
-    PushSubscriptionsTest.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
     pushApplied(
         anna,
         SyncRequests.upsert("child", masha, "{\"name\":\"Маша\",\"color\":\"coral\"}"),
@@ -192,7 +193,7 @@ class DoseNotificationTest {
 
   @Test
   void theNotificationsSwitchOffSilencesIt() throws Exception {
-    PushSubscriptionsTest.switchNotifications(anna, false);
+    PushDevices.switchNotifications(anna, false);
 
     pushApplied(boris, dose(UUID.randomUUID(), cold, ibuprofen, "5 мл", null));
 

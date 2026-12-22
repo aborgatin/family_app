@@ -9,7 +9,8 @@
 #
 # Steps, cheapest first so a slip fails in seconds, not after the backend build:
 #   1. guards, each after its self-test: scripts/check-migrations.sh against origin/main,
-#      check-error-codes.sh (I3, the mcp registry), check-shell.sh (pipes under pipefail),
+#      check-error-codes.sh (I3, the mcp registry), check-ci-filters.sh (files a job reads from the
+#      other folder), check-shell.sh (pipes under pipefail),
 #      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
 #      clicks), and the screenshot-test.sh, dev-test.sh, check-queue.sh, changed-parts.sh,
 #      with-toolchain.sh, lib-source.sh and .claude/hooks/no-pattern-kill.sh and behind-main.sh self-tests;
@@ -187,6 +188,7 @@ self_test() { "$root/$1" | { grep -v '^ok ' || true; }; }
 
 guard_migrations() { cd "$root" && scripts/check-migrations.sh; }
 guard_error_codes() { self_test scripts/check-error-codes-test.sh && "$root/scripts/check-error-codes.sh"; }
+guard_ci_filters() { self_test scripts/check-ci-filters-test.sh && "$root/scripts/check-ci-filters.sh"; }
 guard_shell() {
   self_test scripts/check-shell-test.sh
   "$root/scripts/check-shell.sh"
@@ -215,6 +217,7 @@ warn_busy_docker() {
 
 step "migration guard" "" guard_migrations
 step "error-code guard" "" guard_error_codes
+step "CI filter guard" "" guard_ci_filters
 step "shell guard" "" guard_shell
 step "doc index guard" "" guard_doc_index
 step "doc width guard" "" guard_doc_width

@@ -13,12 +13,15 @@ import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.MedicalOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.sync.Write;
 import io.github.aborgatin.familyapp.sync.Writes;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -94,10 +97,10 @@ class PushPayloadExamplesTest {
     annaId = UUID.fromString(SyncRequests.memberId(anna));
     borisId = UUID.fromString(SyncRequests.memberId(boris));
     for (Browser device : new Browser[] {anna, boris}) {
-      PushSubscriptionsTest.switchNotifications(device, true);
+      PushDevices.switchNotifications(device, true);
     }
-    PushSubscriptionsTest.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
-    PushSubscriptionsTest.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
     step.run(); // an existing installation: a step has run before
   }
 
@@ -129,6 +132,11 @@ class PushPayloadExamplesTest {
       case "notificationMoreItemsThanNames" -> {
         shoppingList();
         addAsBoris("Молоко", "Хлеб", "Сыр", "Масло", "Яйца", "Чай", "Сахар");
+        yield sendBatchToAnna();
+      }
+      case "notificationWishes" -> {
+        pushApplied(anna, list(LIST, "Мечты", "WISH", "SHARED"));
+        addAsBoris("Книга", "Лампа", "Плед", "Кружка", "Пазл");
         yield sendBatchToAnna();
       }
       case "notificationThroughAssistant" -> {
@@ -236,7 +244,23 @@ class PushPayloadExamplesTest {
         pushApplied(boris, IdeaNotificationsTest.comment(IDEA, "Уже есть в Списках", false, true));
         yield ANNA_PHONE;
       }
-      case "ideaStatus" -> {
+      case "ideaStatusNew" -> {
+        annasIdea();
+        pushApplied(anna, IdeaNotificationsTest.move(IDEA, "discussing")); // her own: no push
+        pushApplied(boris, IdeaNotificationsTest.move(IDEA, "new"));
+        yield ANNA_PHONE;
+      }
+      case "ideaStatusDiscussing" -> {
+        annasIdea();
+        pushApplied(boris, IdeaNotificationsTest.move(IDEA, "discussing"));
+        yield ANNA_PHONE;
+      }
+      case "ideaStatusDone" -> {
+        annasIdea();
+        pushApplied(boris, IdeaNotificationsTest.move(IDEA, "done"));
+        yield ANNA_PHONE;
+      }
+      case "ideaStatusInProgress" -> {
         annasIdea();
         pushApplied(boris, IdeaNotificationsTest.move(IDEA, "in_progress"));
         yield ANNA_PHONE;
@@ -256,7 +280,7 @@ class PushPayloadExamplesTest {
   // --- the examples ---
 
   /** The names of the example files, without {@code .json}. */
-  static Stream<String> examples() throws Exception {
+  static Stream<String> examples() {
     URL folder = PushPayloadExamplesTest.class.getResource("/push/fixtures");
     if (folder == null) {
       throw new IllegalStateException("no push payload examples on the test classpath");
@@ -267,13 +291,17 @@ class PushPayloadExamplesTest {
           .sorted()
           .toList()
           .stream();
+    } catch (IOException | URISyntaxException e) {
+      throw new IllegalStateException(e);
     }
   }
 
-  static JsonNode example(String name) throws IOException {
+  static JsonNode example(String name) {
     try (InputStream in =
         PushPayloadExamplesTest.class.getResourceAsStream("/push/fixtures/" + name + ".json")) {
       return FakePushGateway.json(new String(in.readAllBytes(), UTF_8));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
   }
 

@@ -36,6 +36,11 @@ const SHOWN: Record<string, PushMessage> = {
     body: 'Борис добавил 7 товаров: Молоко, Хлеб, Сыр…',
     url: LIST,
   },
+  notificationWishes: {
+    title: 'Мечты',
+    body: 'Борис добавил 5 желаний: Книга, Лампа, Плед…',
+    url: LIST,
+  },
   notificationThroughAssistant: {
     title: 'Продукты',
     body: 'Борис через Claude добавил «Молоко», «Хлеб»',
@@ -74,7 +79,10 @@ const SHOWN: Record<string, PushMessage> = {
   ideaComment: { title: 'Анна написала в «Подарки»', body: 'Давай обсудим', url: IDEA },
   ideaQuestion: { title: 'Борис спрашивает про «Подарки»', body: 'Кому подарки?', url: IDEA },
   ideaDecline: { title: 'Борис отказался от «Подарки»', body: 'Уже есть в Списках', url: IDEA },
-  ideaStatus: { title: 'Борис перевёл идею в «В работе»', body: 'Подарки', url: IDEA },
+  ideaStatusNew: { title: 'Борис перевёл идею в «Новая»', body: 'Подарки', url: IDEA },
+  ideaStatusDiscussing: { title: 'Борис перевёл идею в «Обсуждаем»', body: 'Подарки', url: IDEA },
+  ideaStatusInProgress: { title: 'Борис перевёл идею в «В работе»', body: 'Подарки', url: IDEA },
+  ideaStatusDone: { title: 'Борис перевёл идею в «Готово»', body: 'Подарки', url: IDEA },
   ideaThroughAssistant: {
     title: 'Борис через Claude перевёл идею в «В работе»',
     body: 'Подарки',

@@ -59,26 +59,30 @@ linux/arm64 (see `publish` in [CI/CD](#cicd)).
 every job runs. On a pull request a **changes** job (`dorny/paths-filter`) decides which of
 `backend`, `web`, `image` and `image-arm64` run, and each of them skips itself with `if:`:
 
-| Job                    | Runs on a pull request when changed                                                                                                                                              |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend`              | `backend/**`, `web/src/shared/palette/**` (the backend build copies the Child color palette), `web/src/features/goals/cases/**` (the Java ports of the Goals rules run them), `web/src/serviceWorker/fixtures/**` (a backend test sends each push payload example), or `ci.yml`                                                                        |
-| `web`                  | `web/**`, `backend/src/main/resources/announcements.json` (the catalog route test reads it), or `ci.yml`                                                                         |
-| `image`, `image-arm64` | `backend/**`, `web/**`, `Dockerfile`, `.dockerignore`, `deploy/**`, `scripts/image-smoke-test.sh`, `scripts/deploy-stack-test.sh`, `scripts/backup-restore-test.sh`, or `ci.yml` |
+| Job                    | Runs on a pull request when changed                               |
+| ---------------------- | ----------------------------------------------------------------- |
+| `backend`              | `backend/**` and the web files its build and tests read           |
+| `web`                  | `web/**`, the backend files its tests read, the scripts it runs   |
+| `image`, `image-arm64` | `backend/**`, `web/**`, the Docker and `deploy/` files, its tests |
+
+The exact paths, each with its reason, are in the `filters` of `ci.yml`, whose own change runs every
+job.
 
 `migrations` always runs. Never filter with workflow-level `paths:`: a skipped workflow leaves
 required checks pending forever, while a skipped job counts as passed (#17). When a job starts
-reading a file outside its folder, add that path to its filter. The `if:` conditions fail open: if
-**changes** itself fails, `backend`, `web`, `image` and `image-arm64` run rather than skip, since a
-skipped required check would let the PR merge untested.
+reading a file outside its folder, add that path to its filter: `scripts/check-ci-filters.sh` fails
+on a web file the backend reads, or a backend file the web reads, that its filter lacks. The `if:`
+conditions fail open: if **changes** itself fails, `backend`, `web`, `image` and `image-arm64` run
+rather than skip, since a skipped required check would let the PR merge untested.
 
 - **migrations**: `scripts/check-migrations-test.sh` (the guard's self-test), then
   `scripts/check-migrations.sh` against the PR's target branch, or on push to `main` against the
   commit before the push (S5); then `scripts/check-error-codes-test.sh` and
-  `scripts/check-error-codes.sh` (every server error code has a client message, I3), the shell
-  guard, and the self-tests of the agent hooks: the one that refuses `pkill` and `killall`
-  (`.claude/hooks/no-pattern-kill.sh`) and the one that says when a session's branch is behind
-  `main` (`.claude/hooks/behind-main.sh`). The job always runs, since a new code can come from
-  either folder.
+  `scripts/check-error-codes.sh` (every server error code has a client message, I3), the CI filter
+  guard (`scripts/check-ci-filters.sh`), the shell guard, and the self-tests of the agent hooks: the
+  one that refuses `pkill` and `killall` (`.claude/hooks/no-pattern-kill.sh`) and the one that says
+  when a session's branch is behind `main` (`.claude/hooks/behind-main.sh`). The job always runs,
+  since a new code can come from either folder.
 - **backend**: `spotlessCheck`, `compileJava compileTestJava` (Error Prone, `-Werror`), `test`
   (Testcontainers, Modulith).
 - **web**: `npm ci`, `format:check`, `lint`, `typecheck`, `test`, `build`.

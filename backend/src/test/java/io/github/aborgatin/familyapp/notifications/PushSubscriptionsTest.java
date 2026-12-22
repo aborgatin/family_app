@@ -1,5 +1,8 @@
 package io.github.aborgatin.familyapp.notifications;
 
+import static io.github.aborgatin.familyapp.PushDevices.subscribe;
+import static io.github.aborgatin.familyapp.PushDevices.subscription;
+import static io.github.aborgatin.familyapp.PushDevices.switchNotifications;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -286,19 +289,6 @@ class PushSubscriptionsTest {
   }
 
   // --- helpers ---
-
-  static String subscription(String endpoint) {
-    return PushDevices.subscription(endpoint);
-  }
-
-  static org.springframework.test.web.servlet.ResultActions subscribe(
-      Browser device, String endpoint) throws Exception {
-    return PushDevices.subscribe(device, endpoint);
-  }
-
-  static void switchNotifications(Browser device, boolean on) throws Exception {
-    PushDevices.switchNotifications(device, on);
-  }
 
   void send(UUID memberId) {
     pushes.sendTo(memberId, "{}", Duration.ofHours(24), Urgency.NORMAL);

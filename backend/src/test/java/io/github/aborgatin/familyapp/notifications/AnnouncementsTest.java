@@ -12,6 +12,7 @@ import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.HttpDevice;
 import io.github.aborgatin.familyapp.ListOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import java.time.Duration;
@@ -74,10 +75,10 @@ class AnnouncementsTest {
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
     for (Browser device : new Browser[] {anna, boris}) {
-      PushSubscriptionsTest.switchNotifications(device, true);
+      PushDevices.switchNotifications(device, true);
     }
-    PushSubscriptionsTest.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
-    PushSubscriptionsTest.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
     clock.set(clock.instant().truncatedTo(ChronoUnit.MINUTES));
     nextStep(); // an existing installation: a step has run before
     gateway.reset();
@@ -112,7 +113,7 @@ class AnnouncementsTest {
 
   @Test
   void aMemberWithTheSwitchOffGetsNoUpdateSummary() throws Exception {
-    PushSubscriptionsTest.switchNotifications(anna, false);
+    PushDevices.switchNotifications(anna, false);
     announce("Первое", "Первое", "/");
     announce("Второе", "Второе", "/");
 
@@ -158,14 +159,14 @@ class AnnouncementsTest {
 
   @Test
   void aMemberWithTheSwitchOffGetsNothingNorAfterTurningItOn() throws Exception {
-    PushSubscriptionsTest.switchNotifications(anna, false);
+    PushDevices.switchNotifications(anna, false);
     announce("Новое", "Только Борису", "/");
 
     nextStep();
     assertThat(gateway.endpoints()).containsExactly(BORIS_PHONE);
 
     gateway.reset();
-    PushSubscriptionsTest.switchNotifications(anna, true);
+    PushDevices.switchNotifications(anna, true);
     nextStep();
     assertThat(gateway.pushes()).isEmpty();
   }

@@ -1775,55 +1775,27 @@ a Vite native-config-loader warning).
   fails its own test. To change the contract, change the example first, then both sides.
   `pushPayload.ts` holds the worker's types and guards for it. The payload is codes and parameters,
   never texts, with one deliberate exception, the Announcement (below).
-  - `type: 'notification'` (title: the List name): `actorName`, `actorGrammaticalGender`
-    (`MASCULINE` | `FEMININE`; always sent, though the worker still reads `null` as the neutral
-    wording, defensively), `listName`, `listKind` (`SHOPPING` | `TODO` | `WISH`), `itemNames` (the
-    first three added Items' names in order, fewer when fewer were added: the server decides how
-    many are named), `addedCount`, `assignedCount` (Items assigned to the recipient),
-    `assignedItemName` (when exactly one was assigned, else `null`), `via` (spec #167, ticket
-    #175: the Assistant the Batch came through, `Claude`; absent for changes made in the app, so
-    their text is unchanged), `url` (the List's screen, `/lists/:id`). With `via` the worker writes
-    «через <Assistant>» after the name (`push.via`), the verb still in the Member's Grammatical
-    gender: «Саша через Claude добавил «Молоко», «Хлеб»», «… назначил вам «…»». A worker older
-    than `via` ignores it (the parser lets unknown fields through), so the field needed no release
-    of its own first; a `via` that isn't text makes the payload unreadable, like any other field.
-  - `type: 'reminder'` (title: the Item name): `itemName`, `listName`, `dueDate` (`YYYY-MM-DD`),
-    `dueTime` (`HH:mm` or `null`), `url` (the Item's screen, `/lists/:id/items/:itemId`).
-  - `type: 'announcement'` (spec #120, «Что нового»): `title`, `body`, `url` (always sent; `/`
-    when the catalog entry names no screen). The Update summary (spec #219) is this type too, with
-    server-written text and `url` `/whats-new`, so it needed no worker change. The worker shows
-    `title` and `body` exactly as they come, with nothing added (iOS already shows «Семья» above
-    it), and a tap follows the same `notificationclick` path. This consciously breaks spec #104's
-    "codes, not texts": an Announcement is hand-written text with nothing to compose, and finished
-    text keeps it readable by any worker that knows the type, whatever the text says. A missing or
-    wrong-typed field gives «Семья», as for the other types.
-  - `type: 'dose'` (spec #128, ticket #136; title «Медкарта», `medical.title`): `actorName`,
-    `actorGrammaticalGender` (as in a `notification`), `childName`, `url` (the Illness,
-    `/children/:id/medical/illnesses/:illnessId`), and `via` for a dose an Assistant logged (#179;
-    absent otherwise). The body is `push.dose`, «Даша записала приём лекарства: Миша» («записал» for
-    `MASCULINE`, «записал(а)» for `null`); with `via` «Даша через Claude записала…» (`push.via`, as
-    in a `notification`; an older worker ignores the field). There is no Medicine name or amount in
-    the payload, so a lock screen shows nothing medical.
-  - `type: 'monthReminder'` (spec #151, ticket #163; title «Итоги месяца», `goals.review.open`):
-    `month` (`YYYY-MM`, the month just ended), `url` (its review, `/goals/reviews/YYYY-MM`). The
-    body is `push.monthReminder`, «Пора оценить ноябрь», the month by `monthName` (a month's
-    accusative is its nominative). A `month` not written `YYYY-MM` gives «Семья». The spec had the
-    server send the text as `{title, body, url}`, needing no new kind; the worker writes it instead
-    (CODING_STANDARDS I1: no Russian in the backend). A worker from before #163 shows «Семья»
-    opening `/` for it, so the release is not installed on a 1st (deployment.md "Adding an
-    Announcement to a release").
-  - `type: 'idea'` (spec #189 "Notifications", ticket #196): `event` (`new`, `comment`,
-    `question`, `decline`, `status`), `actorName`, `actorGrammaticalGender` (as in a
-    `notification`), `ideaTitle`, `text` (the comment, question or reason, for those three events;
-    the server cuts it at 120 characters with «…»), `status` (`new`, `discussing`, `in_progress`,
-    `done`, for `status`), `via` (absent unless an Assistant acted, from #197), `url` (the Idea,
-    `/ideas/:id`). Title / body: `push.idea.new` «Анна предложила идею» / the title;
-    `push.idea.comment` «Борис написал в «Подарки»» / the text; `push.idea.question` «… спрашивает
-    про «…»» / the text; `push.idea.decline` «… отказался от «…»» / the reason;
-    `push.idea.status` «… перевёл идею в «В работе»» (the status's name, `ideas.status.*`) / the
-    title. Verbs by the actor's Grammatical gender as i18n `context` («предложил(а)»,
-    «отказался(-ась)» for `null`); with `via` «Борис через Claude написал…» (`push.via`). An event
-    without its `text`, or a `status` event without a known `status`, gives «Семья».
+  What the examples don't show:
+  - Any type: a missing or wrong-typed field gives «Семья»; a field the worker doesn't know is
+    ignored, so a new optional field needs no release of its own first. `actorGrammaticalGender` is
+    always sent, though the worker still reads `null` as the neutral wording («добавил(а)»).
+  - `via` (spec #167): the Assistant a change came through, absent for changes made in the app. The
+    worker writes «через <Assistant>» after the name (`push.via`), the verb still in the Member's
+    Grammatical gender.
+  - `notification`: `itemNames` are the first three added Items in order, and the server decides how
+    many are named; `assignedCount` counts the Items assigned to the recipient.
+  - `announcement` (spec #120, «Что нового»; the Update summary, spec #219, is this type too): the
+    worker shows `title` and `body` exactly as they come, with nothing added (iOS already shows
+    «Семья» above it). This consciously breaks spec #104's "codes, not texts": an Announcement is
+    hand-written text with nothing to compose, and finished text keeps it readable by any worker
+    that knows the type, whatever the text says.
+  - `dose` (spec #128): no Medicine name or amount in the payload, so a lock screen shows nothing
+    medical.
+  - `monthReminder` (spec #151, #163): the worker writes the text from `month`, where the spec had
+    the server send it (CODING_STANDARDS I1: no Russian in the backend). A worker from before #163
+    shows «Семья» opening `/` for it, so the release is not installed on a 1st (deployment.md
+    "Adding an Announcement to a release").
+  - `idea` (spec #189): the server cuts `text` at 120 characters with «…».
 - **Push texts** come from the `push.*` keys of `ru.json` through the worker's own i18next instance
   (the app's `@/shared/i18n` also loads react-i18next). Added Items are named in quotes when
   `itemNames` holds them all (1–3); more are counted with the names sent («7 товаров: Молоко, Хлеб,
