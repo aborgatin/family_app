@@ -14,6 +14,13 @@ DOCUMENTS_S3_BUCKET: tests-documents
 DOCUMENTS_S3_ACCESS_KEY_ID: tests-only
 DOCUMENTS_S3_SECRET_ACCESS_KEY: tests-only
 
+# Every cached test context has its own pool on the run's one PostgreSQL (PostgresTestcontainer):
+# open connections as a test needs them, up to the usual 10, not 10 per context from the start.
+spring:
+  datasource:
+    hikari:
+      minimum-idle: 1
+
 # Tests call the scheduler step themselves, with a TestClock; SchedulerScheduleTest checks the
 # schedule production runs.
 notifications:
