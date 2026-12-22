@@ -12,9 +12,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * A browser on one device talking to a really running app over HTTP: keeps its cookies across app
@@ -32,7 +32,7 @@ public final class HttpDevice {
    * too (such as {@code FakePushGateway.Config}, {@code TestClock.Config}).
    */
   public static ConfigurableApplicationContext startApp(
-      PostgreSQLContainer<?> postgres, Class<?>... testConfigurations) {
+      JdbcConnectionDetails postgres, Class<?>... testConfigurations) {
     return new SpringApplicationBuilder(FamilyAppApplication.class)
         .sources(testConfigurations)
         .properties(

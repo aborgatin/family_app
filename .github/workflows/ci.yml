@@ -113,6 +113,8 @@ jobs:
         run: scripts/screenshot-test.sh
       - name: dev.sh new-migration gate self-test
         run: scripts/dev-test.sh
+      - name: Check queue self-test
+        run: scripts/check-queue-test.sh
 
   backend:
     name: backend

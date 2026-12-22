@@ -15,12 +15,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.Banner;
 import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.testcontainers.containers.MinIOContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * The documents settings (spec #128, Configuration): {@code DOCUMENTS_ENCRYPTION_KEY} is required
@@ -34,7 +34,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @Import(PostgresTestcontainer.class)
 class DocumentsConfigurationTest {
 
-  @Autowired PostgreSQLContainer<?> postgres;
+  @Autowired JdbcConnectionDetails postgres;
 
   @Test
   void theAppDoesNotStartWithoutAnEncryptionKey() {

@@ -24,6 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -33,7 +34,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * Announcements («Что нового», spec #120; ticket #121): an entry the operator adds to the catalog
@@ -62,7 +62,7 @@ class AnnouncementsTest {
   @Autowired FakePushGateway gateway;
   @Autowired TestClock clock;
   @Autowired SchedulerStep step;
-  @Autowired PostgreSQLContainer<?> postgres;
+  @Autowired JdbcConnectionDetails postgres;
 
   Browser anna;
   Browser boris;
