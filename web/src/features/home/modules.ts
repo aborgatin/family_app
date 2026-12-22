@@ -16,7 +16,7 @@ export type Module = {
   | {
       /**
        * `live`: on every Member's Home unless they hide it. `trial`: being tried out, off until a
-       * Member turns it on, marked «Пробуем» on the screen «Разделы»; making it `live` shows it to
+       * Member turns it on, marked «Пробуем» on the screen «Главный экран»; making it `live` shows it to
        * everyone who never chose. The rules for a trial Module: frontend.md "Trial Modules".
        */
       state: 'live' | 'trial';

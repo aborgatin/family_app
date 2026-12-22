@@ -185,7 +185,7 @@ cat >"$tree/web/src/shared/i18n/locales/ru.errors.json" <<'EOF'
   "sync": { "rejected": { "listOwnerOnly": "Только владелец" } }
 }
 EOF
-expect pass "a mapped key with plural forms" "$tree"
+expect fail "a mapped key with only plural forms, which the backend does not read" "$tree"
 
 tree="$(new_tree mcp-registry)"
 mkdir -p "$tree/backend/src/main/java/app/mcp/server" "$tree/backend/src/main/java/app/mcp/oauth"

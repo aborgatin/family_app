@@ -21,8 +21,7 @@ source "$dir/../lib/toolchain.sh"
 use_node22 || { echo "screenshot.sh: Node 22+ not found (brew install node@22)." >&2; exit 1; }
 use_jdk21 || { echo "screenshot.sh: JDK 21 not found: set JAVA_HOME or brew install openjdk@21." >&2; exit 1; }
 
-lock="$dir/node_modules/.package-lock.json"
-if [[ ! -f "$lock" || "$dir/package-lock.json" -nt "$lock" ]]; then
+if modules_stale "$dir"; then
   (cd "$dir" && npm ci --silent)
 fi
 

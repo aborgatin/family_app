@@ -57,6 +57,11 @@ MCP_NOT_CODES="
 errors.generic       the web's generic i18n key, which WebErrorMessages skips
 "
 
+# Mapped keys the backend finds no text for: only the web shows them. Same format, with the key.
+WEB_ONLY_KEYS="
+errors.authTooManyAttempts  plural forms (_one, _few…), which WebErrorMessages doesn't read; the login, never an Assistant's
+"
+
 codes_of() { awk 'NF { print $1 }' <<<"$1" | sort -u; }
 
 # Dotted literals as `file<TAB>code`, minus file names ("index.html") and minus the Spring property
@@ -93,12 +98,12 @@ client_entries() {
 
 client_codes() { client_entries | cut -f1 | sort -u; }
 
-# The dotted key of every text in the error texts file; plural forms (`key_one`…) as `key`.
+# The dotted key of every text in the error texts file.
 text_keys() {
   perl -MJSON::PP -0777 -ne '
     sub walk { my ($at, $node) = @_;
       if (ref $node) { walk($at eq "" ? $_ : "$at.$_", $node->{$_}) for keys %$node }
-      else { print $at =~ s/_(?:one|few|many|other)$//r, "\n" } }
+      else { print "$at\n" } }
     walk("", decode_json($_))' "$texts" | sort -u
 }
 
@@ -126,11 +131,13 @@ if [[ -n "$stale" ]]; then
   failures=1
 fi
 
-untold="$(comm -23 <(client_entries | cut -f2 | sort -u) <(text_keys))"
-if [[ -n "$untold" ]]; then
+keys_without_text="$(comm -23 <(client_entries | cut -f2 | sort -u) <(text_keys) |
+  comm -23 - <(codes_of "$WEB_ONLY_KEYS"))"
+if [[ -n "$keys_without_text" ]]; then
   echo "check-error-codes: the web client's maps name keys with no text in ${texts#"$root"/}:" >&2
-  sed 's/^/  /' <<<"$untold" >&2
-  echo "  Put the text there, not in ru.json: the backend reads it for the Assistants." >&2
+  sed 's/^/  /' <<<"$keys_without_text" >&2
+  echo "  Put the text there, not in ru.json: the backend reads it for the Assistants. Only plural forms, on a" >&2
+  echo "  screen only the web has? Add the key to WEB_ONLY_KEYS in $0 with the reason." >&2
   failures=1
 fi
 

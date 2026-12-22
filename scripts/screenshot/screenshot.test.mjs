@@ -94,4 +94,7 @@ test('layoutProblems: fixed elements covering each other', () => {
   ]);
   const touching = { ...toast, y: 728 };
   assert.deepEqual(layoutProblems({ viewportWidth: 390, scrollWidth: 390, fixed: [tabBar, touching] }), []);
+  // dnd-kit's live regions for screen readers, one per sortable list, at the same place.
+  const hidden = { name: 'div[role=status]', x: 0, y: 0, w: 1, h: 1 };
+  assert.deepEqual(layoutProblems({ viewportWidth: 390, scrollWidth: 390, fixed: [hidden, hidden, banner] }), []);
 });

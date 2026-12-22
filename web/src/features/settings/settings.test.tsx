@@ -67,7 +67,7 @@ describe('Settings', () => {
       /^Анна/,
       /^Уведомления/,
       /^Ассистенты/,
-      /^Разделы$/,
+      /^Главный экран$/,
       /^Взрослые и дети$/,
       /^Лекарства$/,
       /^Что нового$/,
@@ -89,7 +89,7 @@ describe('Settings', () => {
     [/Анна/, '/settings/profile', 'Профиль'],
     [/^Уведомления/, '/settings/notifications', 'Уведомления'],
     ['Ассистенты', '/settings/assistants', 'Ассистенты'],
-    ['Разделы', '/settings/modules', 'Разделы'],
+    ['Главный экран', '/settings/modules', 'Главный экран'],
     ['Взрослые и дети', '/settings/family', 'Взрослые и дети'],
     ['Лекарства', '/settings/medicines', 'Лекарства'],
   ])('«%s» opens its screen, which goes back to «Настройки»', async (row, path, title) => {

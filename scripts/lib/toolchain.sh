@@ -1,5 +1,5 @@
 # Finds the toolchain the scripts need, sourced by check.sh, dev.sh, screenshot.sh, with-toolchain.sh
-# and repeat-test.sh (Node only).
+# repeat-test.sh and update-flow-test.sh (Node only).
 # Each function puts the tool on PATH / JAVA_HOME (exported) and returns non-zero when not found.
 
 node_major() { "$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
@@ -40,4 +40,15 @@ use_jdk21() {
     fi
   done
   command -v java >/dev/null && [[ "$(java_major java)" == 21 ]]
+}
+
+# modules_stale <folder>: whether its node_modules are missing or older than its package-lock.json.
+modules_stale() {
+  local installed="$1/node_modules/.package-lock.json"
+  [[ ! -f "$installed" || "$1/package-lock.json" -nt "$installed" ]]
+}
+
+# Whether Google Chrome is where Playwright looks for it.
+has_chrome() {
+  [[ -d "/Applications/Google Chrome.app" ]] || command -v google-chrome >/dev/null
 }

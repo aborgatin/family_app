@@ -56,7 +56,7 @@ table adds it here.
 | `monthly_review` | `V32__monthly_review.sql`    | client: UUID v5 of the month in the Member's id (`nameBasedId`), so one row per Member and month on every device; its three answers saved one by one (#162) | R1.4  |
 | `idea`        | `V39__idea.sql`                 | client (`newIdeaId()`); every Member's, pulled by every Member; created `new` by its author, who alone fixes or deletes it while it is `new` (#191); any Member moves its `status`, each move its `lastActivityAt` (#194) | #189  |
 | `pin`         | `V43__pin.sql`                  | client (`crypto.randomUUID()`); the starting Pins by the server: the migration, bootstrap and Invite acceptance (#214) | #208  |
-| `module_choice` | `V44__module_choice.sql`      | client: UUID v5 of the Module (`ideas`) in the Member's id (`nameBasedId`), so one row per Member and Module on every device; `shown` and `position` set apart, each `null` until the Member sets it (#234) | #234  |
+| `module_choice` | `V44__module_choice.sql`      | client: UUID v5 of the Module (`ideas`) or Home block (`block:today`, #237) in the Member's id (`nameBasedId`), so one row per Member and Module or block on every device; `shown` and `position` set apart, each `null` until the Member sets it (#234) | #234  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
@@ -96,14 +96,15 @@ that exists at most once per something takes a name-based id instead, the UUID v
 namespace UUID (`nameBasedId(namespace, name)` from `@/shared/sync`, RFC 9562, synchronous): an Area
 rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's is the day
 (`YYYY-MM-DD`) in its Habit's id (`checkInId`, #160); a Monthly review's is the month in its
-Member's id (#162); a Module choice's is the Module in its Member's id (#234). Two devices writing
-it offline push the same id, so they write one row and the last write wins, with no second row to
-resolve. Such a row is not delete-wins: an upsert of its deleted id restores it (an Area rating
-rated again after «—», a day checked in again after unchecking it, a month answered again), unless
-its parent is deleted. Delete-wins would make the row unwritable for good once deleted, since the
-same id is the only one it can have; its tables apply operations through `Outcome.upsertRestores`
-instead of `Outcome.deleteWins` (backend.md "`sync`"). A Module choice is never deleted, so the
-question doesn't arise.
+Member's id (#162); a Module choice's is the Module in its Member's id (#234), a Home block
+choice's the block's code (`block:today`, #237). Two devices writing it offline push the same id, so
+they write one row and the last write wins, with no second row to resolve. Such a row is not
+delete-wins: an upsert of its deleted id restores it (an Area rating rated again after «—», a day
+checked in again after unchecking it, a month answered again), unless its parent is deleted.
+Delete-wins would make the row unwritable for good once deleted, since the same id is the only one
+it can have; its tables apply operations through `Outcome.upsertRestores` instead of
+`Outcome.deleteWins` (backend.md "`sync`"). A Module choice is never deleted, so the question
+doesn't arise.
 
 **Ordering keys.** `child_field.position` is `DOUBLE PRECISION`. A move is one upsert carrying only
 the moved field's `position` (midpoint between its new neighbours, computed by the client in
@@ -344,7 +345,10 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   for a Member who only reordered. A second row of a Module the Member already has one for, under
   another id, is `ignored`. The Member is the pushing one, never a field; another Member's row is
   `module_choice.not_found` (`params.moduleChoiceId`). A delete is `sync.read_only`: the app sets a
-  choice again instead. The pull sends the three fields **to its own Member only**.
+  choice again instead. The pull sends the three fields **to its own Member only**. **Home block
+  choices** (#237) are rows of the same table by the same rules, their `module` a block's code:
+  `block:modules`, `block:today` or `block:pinned`. The server doesn't tell them apart, and an app
+  from before them ignores them.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`medical.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
@@ -433,13 +437,14 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   and a first sync leaves it out. Made Shared again, it is a new Version and arrives with its
   fields. Operations on it are rejected with `list.not_found`, as if it
   didn't exist.
-- **Per-Member rows.** A Mute, a Pin and a Module choice (#234) is pulled only by its own Member;
-  the other Member's pull leaves it out entirely (no tombstone either). So is every row of the
-  `goals` module (`goals_profile`, `life_area`, `area_rating`, `goal`, `habit`, `check_in`,
-  `monthly_review`, spec #151), by one rule (`goals.Owner`); an operation on another Member's is
-  `goals.not_found`. So is a Goal list with its Items, Categories and Item history (#158), unlike an
-  ordinary Private List, whose changes the other Member pulls as tombstones; the rule lives in
-  `lists` (`ListEntity.leftOutFor`), and an operation on it by the other Member is `list.not_found`.
+- **Per-Member rows.** A Mute, a Pin and a Module or Home block choice (#234, #237) is pulled only
+  by its own Member; the other Member's pull leaves it out entirely (no tombstone either). So is
+  every row of the `goals` module (`goals_profile`, `life_area`, `area_rating`, `goal`, `habit`,
+  `check_in`, `monthly_review`, spec #151), by one rule (`goals.Owner`); an operation on another
+  Member's is `goals.not_found`. So is a Goal list with its Items, Categories and Item history
+  (#158), unlike an ordinary Private List, whose changes the other Member pulls as tombstones; the
+  rule lives in `lists` (`ListEntity.leftOutFor`), and an operation on it by the other Member is
+  `list.not_found`.
 - **Visibility change.** Changing a List's Visibility gives all its Items a new Version (an UPDATE
   that changes nothing; the trigger still runs), and its Categories and Item history too, so the
   next pull sends them again: with their fields to a Member who may now see the List (a List

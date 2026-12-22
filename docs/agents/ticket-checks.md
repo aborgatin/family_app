@@ -16,13 +16,14 @@ How to run things, so the worktree guard lets every call through:
   seen failing first (T2). A test that passed on its first run is mutation-checked: break the code
   it covers, see it fail, restore.
 - **Every new or changed web test file passes `scripts/repeat-test.sh <file>`** (10 runs): a race
-  shows up here, not at the merger.
+  shows up here, not at the merger. It ends with the names of the failed tests and the file that
+  keeps their output.
 - **`scripts/check.sh --changed` is green** on the branch after merging the integration branch tip
-  (it skips the web or backend steps when the branch touches nothing they read, as CI does). Run it
-  in the foreground with the Bash tool's longest timeout (600000 ms): a background run stops the
-  agent and wakes the orchestrator for nothing. Its heavy steps wait while another worktree's check
-  runs ("waiting for its turn"): it isn't stuck. Past the tool's timeout the run goes on in the
-  background and you are told when it ends: wait for that, never start a second one.
+  (it skips the web, backend or update-flow steps when the branch touches nothing they read, as CI
+  does). Run it in the foreground with the Bash tool's longest timeout (600000 ms): a background run
+  stops the agent and wakes the orchestrator for nothing. Its heavy steps wait while another
+  worktree's check runs ("waiting for its turn"): it isn't stuck. Past the tool's timeout the run
+  goes on in the background and you are told when it ends: wait for that, never start a second one.
 - **Time limits.** Usual times, measured on this Mac: `scripts/quick-check.sh` 30 s,
   `scripts/update-flow-test.sh` 30 s, `scripts/backup-restore-test.sh` 1.5 min, `scripts/check.sh
   --stack` (everything) about 10 min after its turn, plus however long it waits in the queue (17.5
@@ -30,10 +31,11 @@ How to run things, so the worktree guard lets every call through:
   turn). Run a test script by hand through `scripts/with-time-limit.sh` with about three times its
   usual time (`scripts/with-time-limit.sh 5m scripts/backup-restore-test.sh <tag>`): it stops the
   command and all it started. A run stopped at its limit hangs or is short of memory: read what it
-  printed last before running it again.
+  printed last before running it again. Wait for a PR's CI (about 7 min) the same way:
+  `scripts/with-time-limit.sh 15m gh pr checks <n> --watch` (macOS has no `timeout`).
 - **Every new server error code has a client message** (I3; the guard in `check.sh` enforces it).
 - **Docs in the same PR**: the parts of `docs/architecture/*.md` and `docs/design.md` that
-  describe what the ticket built.
+  describe what the ticket built. `scripts/quick-check.sh --fix` wraps their lines.
 - **Public contracts by exact match**: a test of public metadata (an OAuth or `/.well-known`
   document) or of response headers compares the whole value: every key, every header and how many
   times it is sent.

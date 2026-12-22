@@ -41,7 +41,7 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 | ESLint `no-restricted-syntax` (`design/colour-tokens-only`) | `/web/src` | colours written into code (hex, `rgb(…)`, `color-mix(…)`…) instead of a `theme.css` token (docs/design.md) |
 | Vitest `shared/ui/theme.test.ts` | `/web` | WCAG AA (4.5:1) for every text/background token pair, light and dark |
 | `scripts/check-migrations.sh` | Flyway migrations | changed/deleted migrations merged to `main`, new versions not above `main`'s highest (S5) |
-| `scripts/check-error-codes.sh` | `/backend` + `/web` | a server error code with no client message, a client message for a code the server no longer sends (I3) |
+| `scripts/check-error-codes.sh` | `/backend` + `/web` | a server error code with no client message, a client message for a code the server no longer sends, a mapped key with no text in `ru.errors.json` (I3) |
 | `scripts/check-shell.sh` | tracked `*.sh` | a pipe into `grep -q` or `head` in a script with `set -o pipefail` (fails at random when the reader exits early) |
 | ArchUnit `ClockTest` | `/backend` | a bare `Instant.now()`, `LocalDate.now()`… instead of the injected `Clock`; `Clock.system…()` outside the one `Clock` bean (`TimeConfig`); `ZoneId.systemDefault()` outside `InstallationTime` |
 | ArchUnit `ObjectMapperTest` | `/backend` | a `new ObjectMapper()` or `JsonMapper.builder()` outside a `@Configuration` class (take Boot's bean) |
@@ -55,6 +55,7 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 | ESLint `reuse/dates-from-shared-dates` | `/web/src` | a `YYYY-MM-DD` day parsed by hand (`split('-').map(Number)`, a `\d{4}-` pattern in a regex literal or a `RegExp` string) outside `@/shared/dates` |
 | eslint-plugin-testing-library (async rules) | `/web` tests | an un-awaited async query or util, `waitFor` around a `getBy`, side effects or several assertions in `waitFor` |
 | ESLint `reuse/store-versions-in-older-store` | `/web` tests | a test declaring the local store's versions instead of `upgradeStoreFrom` (`@/test/olderStore`) |
+| ESLint `reuse/list-layout-from-sortable` | `/web` tests | a test faking `getBoundingClientRect` instead of `layOutRows` (`@/test/sortable`) |
 | ESLint `@typescript-eslint/no-restricted-imports` (`data-access/components-use-hooks`) | `/web/src` `.tsx` | components importing `@/shared/sync` writers or internals, or Dexie (frontend.md "Data access") |
 
 ## Modules and boundaries
@@ -108,7 +109,9 @@ concatenation.
 **I3 — Error codes are mapped, not echoed.** The client maps each API error code to an i18n key; an
 unknown code falls back to a generic message key. Displaying `error.code` or a server message raw is a
 finding. `scripts/check-error-codes.sh` (CI and `scripts/check.sh`) fails when a server code has no
-client mapping or the client maps a code the server no longer sends.
+client mapping, the client maps a code the server no longer sends, or a mapped key has no text in
+`ru.errors.json`, which the backend reads too (a text only the web can show, one with plural forms:
+`WEB_ONLY_KEYS` there).
 
 ## UI (ADR-0008)
 
@@ -162,6 +165,13 @@ other per-family values come from the database (seeded on first start), never fr
 enums. List kinds, visibility values and repeat rules are code. One exception: the name «Задачи» of
 the Goal list an Assistant's `create_goal` creates is a constant (`GoalWrites.GOAL_LIST_NAME`), as
 the web's `goalListWrite` names it and the app never shows it (I1).
+
+**S8 — A write worked out from missing rows waits for the pull.** On a new login, and just after an
+update adds a table, the local store has no rows although the server may have them. A write that
+reads "no rows" as "never chosen" (a default, the first placing of every entry, a "first" row) is
+offered only once `useTablePulled(table)` is `true`: made earlier, it replaces what the Member set
+on another device. A write of one field the Member just set doesn't depend on other rows and needs
+no wait.
 
 ## Security
 

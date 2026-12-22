@@ -100,6 +100,7 @@ fi
 source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
 use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
+! $run_update_flow || has_chrome || die "Google Chrome not found (the update-flow test runs in it)."
 source "$root/scripts/lib/check-queue.sh"
 source "$root/scripts/lib/time-limit.sh"
 time_limit="${CHECK_TIME_LIMIT:-20}"
@@ -255,7 +256,7 @@ if { $run_web || $run_backend || $run_update_flow || $image; } && { ! $failed ||
 fi
 
 if $run_web; then
-  if [[ ! -f "$root/web/node_modules/.package-lock.json" || "$root/web/package-lock.json" -nt "$root/web/node_modules/.package-lock.json" ]]; then
+  if modules_stale "$root/web"; then
     step "web: npm ci" "" web npm ci
   fi
   step "repeat-test.sh self-test" "" self_test scripts/repeat-test-test.sh

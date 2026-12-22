@@ -30,8 +30,8 @@ step with the headings).
   Notifications and this device's push subscription, Assistants, theme, Members, Invites, Children,
   Child fields, Medicines
 - [Home «Дети» and the Child page](#home-дети-and-the-child-page): Child cards, «Разделы» and
-  «Сегодня» on Home, the screen «Разделы» (Module choices), Trial Modules, the Child page, Child
-  lists and fields
+  «Сегодня» on Home, the screen «Главный экран» (Home block and Module choices), Trial Modules, the
+  Child page, Child lists and fields
 - [Medical cards](#medical-cards): «Медкарта» on Home (a tile) and the Child page, the card, the
   Illness screen, the Temperature and dose sheets and their rules, Documents (upload, viewer, file
   cache), «Лекарства» in Settings
@@ -62,9 +62,9 @@ Scripts (`web/package.json`): `dev`, `build` (does not typecheck), `typecheck` (
 `lint` (`--max-warnings 0`), `format` / `format:check`, `test` (`vitest run`), `test:next-year` (the
 clock a year ahead, see Testing). CI job `web` runs `npm ci`, `format:check`, `lint`, `typecheck`,
 `test`, `test:next-year`, `build`. `scripts/check.sh` runs all but `test:next-year`, cheapest first:
-`format` (writing in place), `lint`, `typecheck` before the backend build, `test` and `build` after;
-and finds Node 22 by itself, including Homebrew's keg-only `node@22` in
-`/opt/homebrew/opt/node@22/bin`. Run one script or test file the same way with
+`format` (writing in place), `lint`, `typecheck` before the backend build, `test`, `build` and
+`scripts/update-flow-test.sh` (see Testing) after; and finds Node 22 by itself, including Homebrew's
+keg-only `node@22` in `/opt/homebrew/opt/node@22/bin`. Run one script or test file the same way with
 `scripts/with-toolchain.sh`, from `web/`: `../scripts/with-toolchain.sh npm run typecheck`,
 `../scripts/with-toolchain.sh npx vitest run src/features/lists`.
 
@@ -83,7 +83,7 @@ web/src/
     auth/               session, guard, setup (bootstrap), login, logout, Invite acceptance, password
                         reset, «Пол» (GrammaticalGender), the login on to an Assistant's authorization
     assistants/         the consent screen, Settings «Ассистенты» and the log of their actions
-    home/               Home, its Modules and the screen «Разделы»
+    home/               Home: its blocks and Modules, and the screen «Главный экран» that arranges them
     lists/              Lists, Items, Categories, Item history, Pins, Mutes, Goal lists
     settings/           the table of contents, «Тема», and the pages made of other features' sections
     members/            the Members: «Взрослые», Invites, the Member's own profile and password
@@ -115,7 +115,7 @@ web/src/
   test/                 shared test helpers (see Testing)
 ```
 
-What a folder exports is in its `index.ts`.
+What a folder of `features/` or `shared/` exports is in its `index.ts`.
 
 - Each feature's public surface is its `index.ts`. Other code imports a feature only as
   `@/features/<name>`, never `@/features/<name>/<file>`.
@@ -165,7 +165,7 @@ frame around every screen.
 | `/settings/family/fields` | `ChildFieldsPage` («Поля профиля») | logged in        |
 | `/settings/children/:id` | `ChildSettingsPage` | logged in                      |
 | `/settings/medicines`    | `MedicinesPage`     | logged in                      |
-| `/settings/modules`      | `ModulesPage`       | logged in                      |
+| `/settings/modules`      | `HomeChoicesPage` («Главный экран») | logged in      |
 | `/children/:id`          | `ChildPage`         | logged in                      |
 | `/medical`               | `MedicalCardPage` (the Member's own) | logged in     |
 | `/children/:id/medical`  | `MedicalCardPage` (the Child's) | logged in          |
@@ -385,7 +385,7 @@ code that touches IndexedDB or the sync API:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
   - `useTablePulled(table)`: the same for one table: also `false` just after an update of the app
-    adds it, until the full pull (the screen «Разделы», #234);
+    adds it, until the full pull (the screen «Главный экран», #234);
   - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
     unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
@@ -430,6 +430,11 @@ with it. A Pin is indexed by its List but is not in `DEPENDENT_TABLES`: a List t
 makes Private leaves as a tombstone while the Member's Pin of it stays, to show again once it is
 Shared again (the server deletes a deleted List's Pins itself). The backend side is in
 [`backend.md`](backend.md#adding-a-syncable-table).
+
+If the feature writes something worked out from missing rows (a default, the first order), it waits
+for `useTablePulled(table)` (CODING_STANDARDS S8). Test it with the rows on the server and the pull
+held (`syncServer.holdPulls()`), both on a new login and in an app just updated from before the
+table (`upgradeStoreFrom`): `home/moduleChoices.test.tsx` "waits for the first pull".
 
 ## Data access
 
@@ -884,7 +889,7 @@ the Member's name and «Имя, пароль, выход», to «Профиль�
 «Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too), «Ассистенты» (value
 the connected Assistants' names, «Claude, ChatGPT», from `useConnectedAssistantNames()` of
 `features/assistants`, which loads `GET /api/assistants`; no value while loading, offline, failed or
-with none), «Разделы» (the screen that picks Home's tiles, below) and «Тема» (`ThemeRow`, a
+with none), «Главный экран» (what Home shows and in what order, below) and «Тема» (`ThemeRow`, a
 `SelectRow`); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with the
 one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening `/whats-new`,
 see "Data access"). Every row starts with an `IconSquare`: bell red, sparkles teal, home green,
@@ -900,12 +905,12 @@ sunMoon indigo, shared blue, pill pink, gift orange.
 | «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, the «Поля профиля» row, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
 | «Поля профиля» | `/settings/family/fields` | `ChildFieldsPage` (`child-fields`) | «Взрослые и дети» |
 | a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | the Child page from its «Изменить», else «Взрослые и дети» |
-| «Разделы» | `/settings/modules` | `ModulesPage` (`home`) | Home from its «Изменить», else «Настройки» |
+| «Главный экран» | `/settings/modules` | `HomeChoicesPage` (`home`) | Home from its «Изменить», else «Настройки» |
 | «Лекарства» | `/settings/medicines` | `MedicinesPage` (`medical`), «Изменить» in the nav bar | «Настройки» |
 
-`app/routes.tsx` passes the paths a feature can't import (`homePath`, `modulesPath`, `settingsPath`,
-`profilePath`, `familyPath`), since `settings` imports the features whose sections it shows and
-`home` imports `settings`. «Профиль»: «Имя» (an
+`app/routes.tsx` passes the paths a feature can't import (`homePath`, `homeChoicesPath`,
+`settingsPath`, `profilePath`, `familyPath`), since `settings` imports the features whose sections
+it shows and `home` imports `settings`. «Профиль»: «Имя» (an
 auto-saved `InputRow`) and «Пол» (an auto-saved `SegmentedControl`), each change `PATCH`ing only its
 own field and updating the session; then «Изменить пароль ›»; then the red «Выйти» row
 (`LogoutSection`, a `ConfirmRow`, its footer «Вы вошли как anna@example.com»; after logging out the
@@ -1060,8 +1065,11 @@ unknown id shows «Такого ребёнка нет: возможно, его 
 
 ## Home «Дети» and the Child page
 
-Home (`HomePage`) is `Sections` of `ChildrenCards`, «Разделы», `TodaySection` («Сегодня») and
-`PinnedSection` («Закреплённые», see [Data access](#data-access)).
+Home (`HomePage`) is `Sections` of `ChildrenCards`, always on top, and the **Home blocks** (#237)
+this Member shows, in their order: by default «Разделы», `TodaySection` («Сегодня») and
+`PinnedSection` («Закреплённые», see [Data access](#data-access)). With all three hidden Home is
+«Дети» and the gear; Settings is the way back. No block shows until the first local read, so a
+hidden one never flashes.
 
 «Разделы» (spec #208, tickets #215, #234) is a `TileGrid` of the Modules this Member shows, in their
 order. `MODULES` (`features/home/modules.ts`) has each Module's id, label key, icon, colour and
@@ -1073,30 +1081,38 @@ the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas
 «Поездки» teal, each greyed and named «…, скоро» (no visible caption), a tap showing «Рецепты
 появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`. «Изменить» at the right of the header
 opens the screen below. With every Module hidden «Разделы» is not on Home at all, header and
-«Изменить» included; Settings is the way back.
+«Изменить» included, whatever the block's own switch; Settings is the way back.
 
-**The screen «Разделы»** (`ModulesPage`, `MODULES_PATH`, #234), from «Изменить» on Home (back goes
-there, `openedFrom`) or Settings: one list, always in edit mode (`edit="always"`), of every Module
-as a `SwitchRow` with its icon, whether Home shows it, and a drag handle in a `SortableList`,
+**The screen «Главный экран»** (`HomeChoicesPage`, `HOME_CHOICES_PATH`, #234, #237), from
+«Изменить» on Home (back goes there, `openedFrom`) or Settings. Its path is `/settings/modules`,
+from when it had only the Modules: a sent Announcement links to it. Two lists, always in edit mode
+(`edit="always"`), of `SwitchRow`s, each with a switch, whether Home shows it, and a drag handle in
+a `SortableList`: «Блоки», the three Home blocks, then «Разделы», every Module with its icon,
 upcoming ones too. An upcoming Module's row has a «Скоро» `Badge`, a trial one's «Пробуем»
-(`home.state.*`). Hiding takes only the tile away; the footer says so. `useModules()` is the only
-data access: `modules` (every Module with `shown` and `position`, in the Member's order), `setShown`
-and `move`, over the synced table `module_choice` through the Outbox, so offline too. The rules:
+(`home.state.*`). Hiding takes a block or a tile off Home only; the footers say so. They also say
+why «Разделы» isn't on Home: under «Блоки» while its switch is on but every Module is hidden (it
+turns no Module on), under «Разделы» while the block is off.
 
-- `shown` is the Member's choice, else the Module's default: on, a Trial Module off. A choice is
-  stored only by its switch; a move stores places only.
-- The first move gives every Module a place, a later one changes only the moved one's
-  (`positionAfterMove`). A Module without a place (added to the app since) comes after those with
-  one, in the app's order; two in one place (two devices offline) are in the app's order, and
-  the next move sets them apart.
-- A choice of a Module this app doesn't know is ignored.
+`useHomeBlocks()` and `useModules()` are the only data access, both `useHomeChoices(all)` over a
+catalog of their own: `items` (every one with `shown` and `position`, in the Member's order),
+`setShown` and `move`, over the synced table `module_choice` through the Outbox, so offline too. A
+Module's choice is stored under its id, a block's under `block:` and its id (`block:today`), so the
+two lists never mix. The rules, the same for both:
+
+- `shown` is the Member's choice, else the default: on, a Trial Module off. A choice is stored only
+  by its switch; a move stores places only.
+- The first move gives every row of its list a place, a later one changes only the moved one's
+  (`positionAfterMove`). A Module or block without a place (added to the app since) comes after
+  those with one, in the app's order; two in one place (two devices offline) are in the app's order,
+  and the next move sets them apart.
+- A choice of a Module or block this app doesn't know is ignored.
 - Until a pull has brought the choices (a new login, an app just updated from before them), Home
-  shows the defaults and this screen a `LoadingRow` (`pulled`, from `useTablePulled`): a first move
-  places every Module, so it would replace the order set on another device.
+  shows the defaults and this screen a `LoadingRow` in each list (`pulled`, from `useTablePulled`):
+  a first move places every row, so it would replace the order set on another device.
 
 **Trial Modules** («Пробуем»; the first will be Recipes, #218, and Links, #235). Ship a Module being
 tried out with `state: 'trial'`: no tile until the Member turns it on, and a «Пробуем» `Badge` on
-its row of the screen «Разделы», which both Members see. Making it `'live'` is the whole
+its row of the screen «Главный экран», which both Members see. Making it `'live'` is the whole
 switch-over: it shows for everyone who never chose, and stays hidden for a Member who turned it off.
 Its `id` never changes, as the choices name it. While it is a trial it:
 
@@ -1105,7 +1121,8 @@ Its `id` never changes, as the choices name it. While it is a trial it:
   trials, so the sender must be told: only a stored `shown` of `true` counts as on;
 - shows a Member who has it off nothing on shared screens (Home, the Child page, a List).
 
-Tests: `home/moduleChoices.test.tsx`, which puts Modules of its own in place of `MODULES`.
+Tests: `home/homeBlocks.test.tsx` for the blocks, and `home/moduleChoices.test.tsx`, which puts
+Modules of its own in place of `MODULES`.
 
 **New Year**: from 15 December to 14 January, every year by the device's calendar, Home wraps its
 content in the kit's `NewYear` (falling snow, snow on the tiles, hats on the Children) and its
@@ -1895,10 +1912,11 @@ helper a second test file needs moves here.
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
-| `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module choice, under the id every device gives it |
+| `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
-| `layOutRows()` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList` |
+| `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
 | `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
+| `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |

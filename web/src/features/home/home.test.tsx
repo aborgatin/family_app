@@ -5,7 +5,7 @@ import { anna, invitesHandler, masha, membersHandler, sessionHandler } from '@/t
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
-import { moduleTile, moduleTiles } from '@/test/home';
+import { expectHomeBlocks, moduleTile, moduleTiles } from '@/test/home';
 
 describe('Home', () => {
   it('shows the large title «Семья», then «Дети», «Разделы» and «Закреплённые», and no module rows', async () => {
@@ -17,9 +17,7 @@ describe('Home', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Семья' })).toBeInTheDocument();
     await screen.findByRole('region', { name: 'Дети' });
     await screen.findByRole('region', { name: 'Закреплённые' });
-    expect(
-      screen.getAllByRole('heading', { level: 2 }).map((header) => header.textContent),
-    ).toEqual(['Дети', 'Разделы', 'Закреплённые']);
+    await expectHomeBlocks(['Дети', 'Разделы', 'Закреплённые']);
     for (const row of ['Медкарта', 'Цели и сферы', 'Идеи']) {
       expect(screen.queryByRole('region', { name: row })).not.toBeInTheDocument();
     }

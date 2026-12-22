@@ -1145,9 +1145,11 @@ read only by the pull, no REST endpoints.
 
 What each Member's Home shows (#234). One syncable table, `module_choice` (`V44`): per Member and
 Module, `shown` and `position`, each `null` until the Member sets it (rules: sync.md "Module
-choices"). The Modules themselves, and whether one is upcoming, trial or live, are the web app's
-(`features/home/modules.ts`), so the server stores any code and gives `null` no meaning. Nothing
-else reads a choice: hiding a Module changes no Notification, Reminder or link. No Assistant tool
+choices"). A choice about a Home block (#237) is a row here too, its `module` the block's code
+(`block:today`). The Modules themselves, whether one is upcoming, trial or live, and the blocks are
+the web app's (`features/home/modules.ts`, `homeBlocks.ts`), so the server stores any code and
+gives `null` no meaning. Nothing else reads a choice: hiding a Module or a block changes no
+Notification, Reminder or link. No Assistant tool
 reads or writes them. Tested by `home.ModuleChoicesSyncTest`.
 
 ### `mcp`

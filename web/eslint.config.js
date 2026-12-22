@@ -170,6 +170,10 @@ const reuse = {
       "CallExpression[callee.property.name='stores'][callee.object.callee.property.name='version']",
       'Build an older local store with `upgradeStoreFrom(version, seed)` from `@/test/olderStore`, not by declaring its versions in the test.',
     ),
+    'list-layout-from-sortable': syntaxRule(
+      "CallExpression[callee.property.name='spyOn'] > Literal.arguments[value='getBoundingClientRect']",
+      'Lay lists out with `layOutRows` from `@/test/sortable`; add another layout there.',
+    ),
   },
 };
 
@@ -283,6 +287,13 @@ export default defineConfig([
     ignores: ['src/test/olderStore.ts'],
     plugins: { reuse },
     rules: { 'reuse/store-versions-in-older-store': 'error' },
+  },
+  {
+    name: 'reuse/list-layout-from-sortable',
+    files: TEST_FILES,
+    ignores: ['src/test/sortable.ts'],
+    plugins: { reuse },
+    rules: { 'reuse/list-layout-from-sortable': 'error' },
   },
 
   // no-restricted-syntax blocks replace each other per file, like no-restricted-imports, so each

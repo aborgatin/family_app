@@ -8,18 +8,18 @@
 #
 # Builds the web app twice (the new version has one more route), serves both from a local server and
 # runs the scenarios of scripts/update-flow/flow.mjs side by side: about half a minute. Runs in CI
-# (job `update-flow`) and in scripts/check.sh, on a branch only when a file of the `update_flow` path
-# filter of ci.yml changed. Needs Node 22+ and Google Chrome; no Docker, no backend. Uses the
+# (job `update-flow`) and in scripts/check.sh; on a pull request, and with `check.sh --changed`, only
+# when a file of the `update_flow` path filter of ci.yml changed. Needs Node 22+ and Google Chrome; no Docker, no backend. Uses the
 # Playwright of scripts/screenshot.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 source "$root/scripts/lib/toolchain.sh"
 use_node22 || { echo "update-flow-test.sh: Node 22+ not found (brew install node@22)." >&2; exit 1; }
+has_chrome || { echo "update-flow-test.sh: Google Chrome not found." >&2; exit 1; }
 
 for dir in web scripts/screenshot; do
-  lock="$root/$dir/node_modules/.package-lock.json"
-  if [[ ! -f "$lock" || "$root/$dir/package-lock.json" -nt "$lock" ]]; then
+  if modules_stale "$root/$dir"; then
     (cd "$root/$dir" && npm ci --silent)
   fi
 done

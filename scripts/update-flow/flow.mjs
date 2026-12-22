@@ -11,9 +11,9 @@ const { chromium } = createRequire(new URL('../screenshot/package.json', import.
   'playwright',
 );
 const [builds] = process.argv.slice(2);
-const texts = JSON.parse(
-  fs.readFileSync(new URL('../../web/src/shared/i18n/locales/ru.json', import.meta.url), 'utf8'),
-).unknownAddress;
+
+/** The request that makes the other tab take the new version (`takeOverDuringLoad`). */
+const TAKE_OVER_PATH = '/api/update-flow/take-over';
 
 const TYPES = {
   '.js': 'text/javascript',
@@ -35,14 +35,34 @@ const SESSION = {
   },
 };
 
-/** A server of the web app: `version` is the build it has, `stalled` leaves its files unanswered. */
+/**
+ * A server of the web app: `version` is the build it has, `stalled` leaves its files unanswered,
+ * `unreachable` drops every connection (Playwright's `setOffline` doesn't reach the service worker),
+ * `takeOver` runs on a request to TAKE_OVER_PATH before its answer.
+ */
 async function startServer() {
-  const state = { version: 'old', stalled: false };
+  const state = {
+    version: 'old',
+    stalled: false,
+    unreachable: false,
+    takeOver: undefined,
+  };
   const server = http.createServer((request, response) => {
+    if (state.unreachable) {
+      request.socket.destroy();
+      return;
+    }
     const { pathname } = new URL(request.url, 'http://localhost');
     if (pathname === '/api/auth/session') {
       response.setHeader('content-type', 'application/json');
       response.end(JSON.stringify(SESSION));
+      return;
+    }
+    if (pathname === TAKE_OVER_PATH) {
+      state.takeOver().then(
+        () => response.end(),
+        () => response.writeHead(500).end(),
+      );
       return;
     }
     if (pathname.startsWith('/api')) {
@@ -74,27 +94,60 @@ async function startServer() {
 }
 
 /**
- * The new worker takes over while the page is loading, before main.tsx listens for it: the page's
- * main thread is busy while another tab installs the new version, and the event is lost.
+ * The new worker takes over while the page is loading, just before the app listens for it: there the
+ * page waits, in a synchronous request, until another tab has seen the new worker take over, and the
+ * event is lost.
  */
-async function takeOverDuringLoad({ context, page, url }) {
+async function takeOverDuringLoad({ state, context, page, url }) {
   const other = await context.newPage();
   await other.goto(`${url}/manifest.webmanifest`);
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem('update-flow.raced')) return;
-    sessionStorage.setItem('update-flow.raced', '1');
-    navigator.serviceWorker.addEventListener('controllerchange', (event) => {
-      event.stopImmediatePropagation();
-    });
-    const end = Date.now() + 4000;
-    while (Date.now() < end);
-  });
-  setTimeout(() => {
-    void other.evaluate(async () => {
+  state.takeOver = () =>
+    other.evaluate(async () => {
+      const takenOver = new Promise((resolve) => {
+        navigator.serviceWorker.addEventListener('controllerchange', resolve, {
+          once: true,
+        });
+      });
       const registration = await navigator.serviceWorker.getRegistration('/');
       await registration.update();
+      await takenOver;
     });
-  }, 500);
+  await page.addInitScript((takeOverPath) => {
+    if (sessionStorage.getItem('update-flow.taken-over')) return;
+    const workers = navigator.serviceWorker;
+    const listen = workers.addEventListener.bind(workers);
+    workers.addEventListener = (type, ...rest) => {
+      if (type === 'controllerchange' && !sessionStorage.getItem('update-flow.taken-over')) {
+        sessionStorage.setItem('update-flow.taken-over', '1');
+        listen(type, (event) => event.stopImmediatePropagation());
+        const request = new XMLHttpRequest();
+        request.open('POST', takeOverPath, false);
+        request.send();
+      }
+      listen(type, ...rest);
+    };
+  }, TAKE_OVER_PATH);
+}
+
+/**
+ * Reports each screen the page shows to `window.sawScreen`, by its structure: the texts may change
+ * without the flow changing.
+ */
+function watchScreens(newScreenText) {
+  let last;
+  const look = () => {
+    const alert = document.querySelector('main [role="alert"]')?.closest('main');
+    let screen;
+    if (document.body?.innerText.trim() === newScreenText) screen = 'new screen';
+    else if (alert?.querySelector('a[href="/"]')) screen = 'no such page';
+    else if (alert?.querySelector('button')) screen = 'not updated';
+    if (screen !== undefined && screen !== last) void window.sawScreen(screen);
+    last = screen;
+  };
+  new MutationObserver(look).observe(document, {
+    childList: true,
+    subtree: true,
+  });
 }
 
 const UNKNOWN = '/no-such-screen';
@@ -102,34 +155,40 @@ const newVersion = ({ state }) => {
   state.version = 'new';
 };
 
-/** `shows`: the text it ends on; `loads`: how often the page loads, 2 when it reloads once. */
+/**
+ * `shows`: the only screen it shows besides «Обновляем приложение…»; `loads`: how often the page
+ * loads, 2 when it reloads once.
+ */
 const SCENARIOS = [
   {
     name: 'the new version has the screen: one reload, query and hash kept',
     change: newVersion,
     address: `${NEW_SCREEN.path}?tab=2#end`,
-    shows: NEW_SCREEN.text,
+    shows: 'new screen',
     loads: 2,
   },
   {
     name: 'the new version lacks the screen too: one reload, no loop',
     change: newVersion,
     address: UNKNOWN,
-    shows: texts.notFound,
+    shows: 'no such page',
     loads: 2,
   },
   {
     name: 'no new version',
     change: () => {},
     address: UNKNOWN,
-    shows: texts.notFound,
+    shows: 'no such page',
     loads: 1,
   },
   {
-    name: 'offline',
-    change: ({ context }) => context.setOffline(true),
-    address: UNKNOWN,
-    shows: texts.notFound,
+    name: 'offline, though there is a new version',
+    change: ({ state }) => {
+      state.version = 'new';
+      state.unreachable = true;
+    },
+    address: NEW_SCREEN.path,
+    shows: 'no such page',
     loads: 1,
   },
   {
@@ -139,7 +198,7 @@ const SCENARIOS = [
       state.stalled = true;
     },
     address: NEW_SCREEN.path,
-    shows: texts.late,
+    shows: 'not updated',
     loads: 1,
   },
   {
@@ -149,7 +208,7 @@ const SCENARIOS = [
       await takeOverDuringLoad(app);
     },
     address: NEW_SCREEN.path,
-    shows: NEW_SCREEN.text,
+    shows: 'new screen',
     loads: 2,
   },
 ];
@@ -166,17 +225,25 @@ async function run(browser, { change, address, shows, loads: expectedLoads }) {
 
     let loads = 0;
     page.on('domcontentloaded', () => loads++);
+    const screens = [];
+    let sawExpected;
+    const expected = new Promise((resolve) => {
+      sawExpected = resolve;
+    });
+    await page.exposeFunction('sawScreen', (screen) => {
+      screens.push(screen);
+      if (screen === shows) sawExpected();
+    });
+    await page.addInitScript(watchScreens, NEW_SCREEN.text);
     await page.goto(url + address);
-    const text = page.getByText(shows);
     // Longer than takeUpdate waits for a new version (UPDATE_WAIT_MS, 15 s).
-    await text.waitFor({ timeout: 25_000 }).catch(() => {});
+    await Promise.race([expected, page.waitForTimeout(25_000)]);
     // Time for a reload too many.
     await page.waitForTimeout(3000);
 
     const problems = [];
-    if (!(await text.isVisible())) {
-      const seen = (await page.locator('body').innerText()).trim().replaceAll('\n', ' · ');
-      problems.push(`doesn't show «${shows}» but «${seen}»`);
+    if (screens.join() !== shows) {
+      problems.push(`shows ${screens.join(', then ') || 'no screen'}, not just ${shows}`);
     }
     if (loads !== expectedLoads) problems.push(`loaded ${loads} times, not ${expectedLoads}`);
     if (page.url() !== url + address) problems.push(`is at ${page.url().slice(url.length)}`);
@@ -187,9 +254,6 @@ async function run(browser, { change, address, shows, loads: expectedLoads }) {
   }
 }
 
-for (const name of ['notFound', 'late']) {
-  if (!texts[name]) throw new Error(`ru.json has no text unknownAddress.${name}`);
-}
 const browser = await chromium.launch({ channel: 'chrome' });
 let failures = 0;
 await Promise.all(
