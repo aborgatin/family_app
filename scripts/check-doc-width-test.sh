@@ -40,6 +40,30 @@ expect pass fenced $'```\n'"$(words 30)"$'\n```'
 expect pass long-url "- https://example.com/$x100 and more"
 expect fail url-after-words "$(words 3) https://example.com/$x100"
 
+# expect_fix <name> <doc body> <fixed body>: --fix writes the fixed body.
+expect_fix() {
+  local name="fix-$1" file="$tmp/fix-$1.md"
+  printf '%s\n' "$2" >"$file"
+  "$guard" --fix "$file" >/dev/null 2>&1 || true
+  if [[ "$(cat "$file")" == "$3" ]]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: got"
+    cat "$file"
+    failures=$((failures + 1))
+  fi
+}
+
+expect_fix leaves-short-lines $'Short\nlines  \nstay.' $'Short\nlines  \nstay.'
+expect_fix pushes-into-the-next-line "$(words 17)"$'\nnext\nlast' "$(words 16)"$'\nСлово next\nlast'
+expect_fix indents-a-list-item "  - $(words 17)"$'\n  - next' "  - $(words 16)"$'\n    Слово\n  - next'
+expect_fix keeps-a-quote "> $(words 17)"$'\n> next' "> $(words 16)"$'\n> Слово next'
+expect_fix stops-at-a-blank-line "$(words 17)"$'\n\nnext' "$(words 16)"$'\nСлово\n\nnext'
+expect_fix stops-at-a-fence "$(words 17)"$'\n```\ncode\n```' "$(words 16)"$'\nСлово\n```\ncode\n```'
+expect_fix keeps-a-hard-break "$(words 17)  "$'\nnext' "$(words 16)"$'\nСлово  \nnext'
+expect_fix starts-no-line-with-a-marker "$(words 16) word - x" "$(words 16)"$'\nword - x'
+expect_fix leaves-tables-and-fences "| $(words 30) |"$'\n\n```\n'"$(words 30)"$'\n```' "| $(words 30) |"$'\n\n```\n'"$(words 30)"$'\n```'
+
 if [[ $failures -gt 0 ]]; then
   echo "check-doc-width-test: $failures case(s) failed" >&2
   exit 1

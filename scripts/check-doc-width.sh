@@ -8,12 +8,23 @@
 #
 #   scripts/check-doc-width.sh            # every docs/**/*.md
 #   scripts/check-doc-width.sh <file>...  # just these files (the self-test uses this)
+#   scripts/check-doc-width.sh --fix [<file>...]  # wraps the long lines first, then checks
+#
+# --fix moves the words past column 100 to the next line of the same paragraph and goes on only
+# while that makes the next one too long, so the diff stays small. scripts/quick-check.sh --fix
+# runs it.
 #
 # Self-test: scripts/check-doc-width-test.sh
 set -euo pipefail
 
 # Files not checked yet, as glob patterns from the repo root, each with the reason.
 ALLOWED=()
+
+fix=false
+if [[ "${1:-}" == --fix ]]; then
+  fix=true
+  shift
+fi
 
 if [[ $# -gt 0 ]]; then
   files=("$@")
@@ -28,6 +39,50 @@ else
     done
     files+=("$f")
   done < <(find docs -name '*.md' | sort)
+fi
+
+wrap() { # wrap <file>
+  perl -CSD -Mutf8 -e '
+    my $file = shift;
+    open(my $in, "<", $file) or die "$file: $!\n";
+    my @lines = <$in>;
+    close $in;
+    chomp @lines;
+    # What starts a block of its own, so it is not joined to the line above, nor made by a wrap.
+    my $block = qr/(?:[-*+]|\d+[.)])(?:\s|$)|[#|<>]|```|~~~|\[[^\]]+\]:|[-=*_]+\s*$/;
+    my ($fence, $changed);
+    for (my $i = 0; $i < @lines; $i++) {
+      my $line = $lines[$i];
+      if ($line =~ /^\s*(```|~~~)/) { $fence = !$fence; next }
+      next if $fence || length($line) <= 100 || $line =~ /^\s*(\||#|<|\[[^\]]+\]:)/;
+      my ($quote, $marker) = $line =~ /^((?:\s*>\s?)*\s*)((?:(?:[-*+]|\d+[.)])\s+)?)/;
+      my $indent = $quote . " " x length $marker;
+      my $break = 101;
+      while (($break = rindex($line, " ", $break - 1)) >= length $indent) {
+        last if substr($line, $break + 1) !~ /^\s*(?:$block|$)/;
+      }
+      next if $break < length $indent;    # nowhere to wrap: the check reports it
+      my $rest = substr($line, $break + 1);
+      ($lines[$i] = substr($line, 0, $break)) =~ s/\s+$//;
+      $changed = 1;
+      my $next = $lines[$i + 1] // "";
+      my ($nextQuote, $text) = $next =~ /^((?:\s*>\s?)*\s*)(.*)$/;
+      my $sameQuote = ($quote =~ tr/>//) == ($nextQuote =~ tr/>//);
+      if ($text eq "" || !$sameQuote || $text =~ /^$block/ || $rest =~ /(?:  |\\)$/) {
+        splice @lines, $i + 1, 0, "$indent$rest";
+      } else {
+        $lines[$i + 1] = "$nextQuote$rest $text";
+      }
+    }
+    if ($changed) {
+      open(my $out, ">", $file) or die "$file: $!\n";
+      print $out "$_\n" for @lines;
+    }
+  ' "$1"
+}
+
+if $fix; then
+  for f in "${files[@]}"; do wrap "$f"; done
 fi
 
 found=0
@@ -49,6 +104,6 @@ for f in "${files[@]}"; do
 done
 
 if [[ $found -eq 1 ]]; then
-  echo "check-doc-width: wrap these lines at 100 characters (a list item's next lines indented to its text)" >&2
+  echo "check-doc-width: wrap these lines at 100 characters (a list item's next lines indented to its text), or run scripts/check-doc-width.sh --fix" >&2
   exit 1
 fi
