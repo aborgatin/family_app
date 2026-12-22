@@ -11,6 +11,7 @@ import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.ListOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import java.time.Duration;
@@ -67,10 +68,10 @@ class RemindersTest {
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
     for (Browser device : new Browser[] {anna, boris}) {
-      PushSubscriptionsTest.switchNotifications(device, true);
+      PushDevices.switchNotifications(device, true);
     }
-    PushSubscriptionsTest.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
-    PushSubscriptionsTest.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
     pushApplied(anna, list(home, "Дом", "TODO", "SHARED"));
     step.run(); // the previous step, at 07:00
   }
@@ -153,7 +154,7 @@ class RemindersTest {
 
   @Test
   void aMemberWithTheSwitchOffGetsNoReminders() throws Exception {
-    PushSubscriptionsTest.switchNotifications(anna, false);
+    PushDevices.switchNotifications(anna, false);
     due(home, "Починить кран", today, "10:00");
 
     stepAt(at(today, "10:00"));

@@ -664,25 +664,24 @@ Notifications (spec #189).
   = "0 * * * * *")`), in the web app only (`@ConditionalOnWebApplication`, so no operator
   command runs it) and unless `notifications.scheduler.enabled` is `false` (the tests' setting).
 - **Push payload contract**: the example payloads in `web/src/serviceWorker/fixtures/*.json` are its
-  single source (#114; frontend.md "PWA"). `notifications.PushPayloadExamplesTest` has Members do
-  what sends each one and compares the whole JSON, so a field renamed, dropped or added in a payload
-  record fails there; the service worker's test reads the same files. A new payload type or optional
-  field gets an example file, a scenario in that test and its text in the web's
-  `payloadExamples.test.ts` (an example missing from either fails).
+  single source, fields and values (#114); what isn't visible in them is in frontend.md "PWA".
+  `notifications.PushPayloadExamplesTest` has Members do what sends each one and compares the whole
+  JSON, so a field renamed, dropped or added in a payload record fails there; the service worker's
+  test reads the same files. A new payload type, optional field or code value gets an example file,
+  a scenario in that test and its text in the web's `payloadExamples.test.ts` (an example missing
+  from either fails). `PushPayloadExamplesCoverageTest` fails for a `<Type>Payload` record, a List
+  kind or an Idea status without an example. Each payload is a record whose constant `type` is a
+  `@JsonProperty` method and whose optional fields are `@JsonInclude(NON_NULL)`;
+  `notifications.push.PushPayloads` writes it as JSON and builds the screen URLs.
 - **Sending a Batch** (`notifications.batch.Batches`), everything decided at send time: nothing when
   the List is gone or Private (a Child list is Shared). Recipients are `ListSummary.seenBy` but the
   actor; `Pushes.sendTo` leaves out those whose switch is off. Additions are the added Items that
   still exist (open or Done), in the order added; a recipient's assignments are the Items recorded
   as assigned to them that still exist and still have them as Assignee. A recipient with neither
   gets nothing. One push per recipient and Batch; several due Batches are separate pushes. The
-  payload is the `notification` of the contract in `web/src/serviceWorker/fixtures/`
-  (frontend.md "PWA"): `actorName`, `actorGrammaticalGender` (`family.MemberSummary`; always sent,
-  the column is `NOT NULL`), `listName`, `listKind`, `itemNames` (the first three,
-  `Batches.NAMED_ITEMS`: the server alone decides how many are named), `addedCount`,
-  `assignedCount`, `assignedItemName` (when exactly one), `via` (the Batch's Assistant; left out,
-  `@JsonInclude(NON_NULL)`, when none), `url` `/lists/:id`. Each payload is a record whose constant
-  `type` is a `@JsonProperty` method; `notifications.push.PushPayloads` writes it as JSON for both
-  Notifications and Reminders, and builds both screen URLs (`listUrl`, `itemUrl`). Tested by
+  payload is a `notification`: `itemNames` holds the first three (`Batches.NAMED_ITEMS`: the server
+  alone decides how many are named), `assignedItemName` a name only when exactly one Item is
+  assigned, `via` the Batch's Assistant. Tested by
   `notifications.BatchesTest`, `BatchesSurviveRestartTest` and `SchedulerScheduleTest`; `via` end to
   end, an Assistant's `add_items` over `/mcp`, by `mcp.McpNotificationsTest`. A recipient who Muted
   the List (`notifications.mute.Mutes.mutedBy`, a live Mute at send time) gets no additions, only
@@ -711,11 +710,10 @@ Notifications (spec #189).
   recorded and nothing is sent, and a new installation gets none
   of the old ones; the release that introduced Announcements shipped an empty catalog for the same
   reason on existing ones. A row is never deleted: a second step, a restart or a rollback and
-  redeploy never sends an entry again, and a failed push still counts as sent. The payload is the
-  `announcement` of the contract in `web/src/serviceWorker/fixtures/`: `title`, `body` as
-  written, `url` (`Announcements.HOME_URL`, `/`, when the entry has none), the one payload with
-  texts (frontend.md "PWA"). Tested by `notifications.AnnouncementsTest`, which starts a second app
-  on its database for the restart.
+  redeploy never sends an entry again, and a failed push still counts as sent. The payload is an
+  `announcement`, the one with texts, as written (frontend.md "PWA"); its `url` is
+  `Announcements.HOME_URL`, `/`, when the entry has none. Tested by
+  `notifications.AnnouncementsTest`, which starts a second app on its database for the restart.
   The Announcement list's read API (spec #219, ticket #220), `AnnouncementsController`
   (`GET /api/announcements`, `@ConditionalOnWebApplication`): the catalog entries with an
   `announcement_sent` row (`SentAnnouncements.arrivals()`), in catalog order, each
@@ -739,11 +737,9 @@ Notifications (spec #189).
   is off. Mute does not apply. An Item of a Goal list (spec #151, #159) is left out by `dueBetween`
   unless `lists.GoalListGoals.checkpointsRemind(goalId)`: its Goal is ACTIVE and its Member's Goals
   switch is on (`goals.GoalsOfGoalLists`); its window passes meanwhile, so it is not sent later,
-  even once the Goal is ACTIVE again (`notifications.GoalListRemindersTest`). The payload is the
-  `reminder` of the contract in `web/src/serviceWorker/fixtures/`: `itemName`, `listName`,
-  `dueDate` (`YYYY-MM-DD`), `dueTime` (`HH:mm` or `null`), `url` `/lists/:id/items/:itemId`. Tested
-  by `notifications.RemindersTest`, which runs with `REMINDER_MORNING_TIME=08:30` (so the setting is
-  seen to be read) and switches the JVM's default zone for one test (so `TZ` is).
+  even once the Goal is ACTIVE again (`notifications.GoalListRemindersTest`). The payload is a
+  `reminder`. Tested by `notifications.RemindersTest`, which runs with `REMINDER_MORNING_TIME=08:30`
+  (so the setting is seen to be read) and switches the JVM's default zone for one test (so `TZ` is).
 - **The month Reminder** (spec #151, #163; also `Reminders`): its moment is the 1st of every month
   at `REMINDER_MORNING_TIME` in the installation's `TZ`, and it is sent when that moment falls in
   the step's window, the same window as above: so once a month, caught up for 24 hours after
@@ -778,10 +774,8 @@ Notifications (spec #189).
   (`NORMAL`, 24 h) per recipient and dose; a push that throws is logged and costs only itself (the
   sync push already succeeded). As with the step, a crash or stop before a queued push is sent loses
   it rather than sending it twice. Nothing is sent when the actor or the Child is gone by then
-  (`family.Children.name`). The payload is the `dose` of the contract in
-  `web/src/serviceWorker/fixtures/`: `actorName`, `actorGrammaticalGender`, `childName`, `url`
-  (`PushPayloads.childIllnessUrl`, `/children/:id/medical/illnesses/:illnessId`); never the Medicine
-  or the amount. A dose logged offline notifies when its push reaches the server. Tested by
+  (`family.Children.name`). The payload is a `dose`, which never carries the Medicine or the amount.
+  A dose logged offline notifies when its push reaches the server. Tested by
   `notifications.DoseNotificationTest`.
 - **Idea Notifications** (spec #189 "Notifications", ticket #196;
   `notifications.idea.IdeaNotifications`): `ideas` publishes three events inside the push operation.
@@ -801,13 +795,10 @@ Notifications (spec #189).
   every participant, where the Idea's author gets `question` for a Question to the author and
   `decline` for a declining comment (one push, the reason as its text) instead of `comment`; a
   status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per recipient and
-  event. The payload is the `idea` of the contract in `web/src/serviceWorker/fixtures/`:
-  `event` (`new`, `comment`, `question`, `decline`, `status`), `actorName`,
-  `actorGrammaticalGender`, `ideaTitle`, `text` (the comment, cut by the server at 120 code points
-  with «…», `IdeaNotifications.cut`, measured by `ideas.TextLimit.fits`: a 4000-character comment
-  would not fit a push's 4 KB; left out for `new` and `status`), `status` (the wire name, for
-  `status` only), `via` (left out when `null`), `url` (`PushPayloads.ideaUrl`, `/ideas/:id`). Tested
-  by `notifications.IdeaNotificationsTest` (three Members, who gets each push and who does not).
+  event. The payload is an `idea`: its `text`, the comment, is cut at 120 code points with «…»
+  (`IdeaNotifications.cut`, measured by `ideas.TextLimit.fits`), since a 4000-character comment
+  would not fit a push's 4 KB. Tested by `notifications.IdeaNotificationsTest` (three Members, who
+  gets each push and who does not).
 
 ### `medical`
 
@@ -1590,7 +1581,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
-  | `PushDevices` | a test outside `notifications` that needs a device subscribed and Notifications on |
+  | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `medical.InMemoryFileStore` | a test that uploads Documents: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `medical.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
@@ -1625,8 +1616,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `sentBefore()` waits for a marker push to prove that nothing else was sent.
     See `notifications.PushSubscriptionsTest`.
   - `PushDevices`: `subscribe(device, endpoint)` (a browser subscription with real keys,
-    `subscription(endpoint)` as JSON), `switchNotifications(device, on)`; `notifications` tests
-    reach them through `PushSubscriptionsTest`'s statics, `mcp.McpNotificationsTest` directly.
+    `subscription(endpoint)` as JSON), `switchNotifications(device, on)`.
   - `ListOperations`: the Lists' operations most `lists.*SyncTest`s push, statically imported:
     `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests), `pin(id, listId)` (a

@@ -9,6 +9,7 @@ import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import java.time.Duration;
@@ -58,8 +59,8 @@ class MonthReminderTest {
     gateway.reset();
     clock.set(at(FIRST, "07:00"));
     anna = SyncRequests.bootstrapAnna(mvc);
-    PushSubscriptionsTest.switchNotifications(anna, true);
-    PushSubscriptionsTest.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
+    PushDevices.switchNotifications(anna, true);
+    PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
     switchGoals(anna, true);
     pushApplied(
         anna, SyncRequests.upsert("life_area", sport, "{\"name\":\"Спорт\",\"position\":1}"));
@@ -110,7 +111,7 @@ class MonthReminderTest {
 
   @Test
   void aMemberWithTheNotificationsSwitchOffIsNotReminded() throws Exception {
-    PushSubscriptionsTest.switchNotifications(anna, false);
+    PushDevices.switchNotifications(anna, false);
 
     runEveryMinuteUntil(at(FIRST, "10:00"));
 
@@ -120,8 +121,8 @@ class MonthReminderTest {
   @Test
   void aMemberWhoNeverTurnedGoalsOnIsNotReminded() throws Exception {
     Browser boris = SyncRequests.loginBoris(mvc, jdbc);
-    PushSubscriptionsTest.switchNotifications(boris, true);
-    PushSubscriptionsTest.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
+    PushDevices.switchNotifications(boris, true);
+    PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
 
     runEveryMinuteUntil(at(FIRST, "10:00"));
 

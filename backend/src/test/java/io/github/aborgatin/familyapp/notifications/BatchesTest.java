@@ -15,6 +15,7 @@ import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.ListOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.lists.ItemAssigned;
@@ -78,10 +79,10 @@ class BatchesTest {
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
     for (Browser device : new Browser[] {anna, boris}) {
-      PushSubscriptionsTest.switchNotifications(device, true);
+      PushDevices.switchNotifications(device, true);
     }
-    PushSubscriptionsTest.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
-    PushSubscriptionsTest.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(anna, ANNA_PHONE).andExpect(status().isNoContent());
+    PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
     pushApplied(anna, list(home, "Дом", "TODO", "SHARED"));
     step.run(); // nothing is pending yet
   }
@@ -319,7 +320,7 @@ class BatchesTest {
 
   @Test
   void aMemberWithTheSwitchOffGetsNothing() throws Exception {
-    PushSubscriptionsTest.switchNotifications(anna, false);
+    PushDevices.switchNotifications(anna, false);
 
     pushApplied(boris, add(UUID.randomUUID(), home, "Починить кран"));
     later(Duration.ofMinutes(2));
@@ -366,7 +367,7 @@ class BatchesTest {
     annaTablet
         .postJson("/api/auth/login", "{\"email\":\"anna@example.com\",\"password\":\"secret123\"}")
         .andExpect(status().isOk());
-    PushSubscriptionsTest.subscribe(annaTablet, tablet).andExpect(status().isNoContent());
+    PushDevices.subscribe(annaTablet, tablet).andExpect(status().isNoContent());
     gateway.answer(tablet, PushResult.GONE);
     gateway.answer(ANNA_PHONE, PushResult.FAILED);
 
