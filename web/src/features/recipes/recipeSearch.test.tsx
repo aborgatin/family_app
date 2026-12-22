@@ -84,6 +84,10 @@ describe('Search', () => {
     await user.click(screen.getByRole('button', { name: 'Очистить «Поиск»' }));
 
     await finding(['Борщ', 'Омлет', 'Котлеты', 'Тефтели', 'Щи']);
+    await search(user, 'борщ');
+    await finding(['Борщ']);
+    await user.keyboard('{Escape}');
+    await finding(['Борщ', 'Омлет', 'Котлеты', 'Тефтели', 'Щи']);
   });
 
   it('lets go of the search when a new Recipe is added, so it is in sight', async () => {

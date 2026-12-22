@@ -108,13 +108,16 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
-/** The Modules on the screen «Разделы» (#234). */
-const MODULES = ["Медкарта", "Цели", "Идеи", "Ссылки", "Рецепты", "Поездки"];
-/** A step on the screen «Разделы» that turns this Module's switch off. */
-const hideModule = (name) => async (page) => {
+/** The Modules on the screen «Разделы» that are on until a Member hides them (#234). */
+const MODULES = ["Медкарта", "Цели", "Идеи", "Ссылки", "Поездки"];
+/** A step on the screen «Разделы» that flips this Module's switch to `checked`. */
+const switchModule = (checked) => (name) => async (page) => {
   await page.getByRole("list", { name: "Разделы" }).getByText(name, { exact: true }).click();
-  await page.getByRole("switch", { name, checked: false }).waitFor();
+  await page.getByRole("switch", { name, checked }).waitFor();
 };
+const hideModule = switchModule(false);
+/** «Рецепты», a trial Module, is off until this (#252). */
+const showModule = switchModule(true);
 /** A step on the screen «Разделы» that moves «Идеи» to the top with the keyboard. */
 const moveIdeasFirst = async (page) => {
   await page.getByRole("button", { name: "Переместить «Идеи»" }).focus();
@@ -513,6 +516,85 @@ const openIdea = (title) => [
   { click: `role=link[name=/^${title}/]` },
   { waitFor: 'role=group[name="Статус"]' },
 ];
+/** A Recipe with every field (#252). */
+const BORSCH = {
+  name: "Борщ",
+  minutes: 90,
+  servings: 4,
+  ingredients: [
+    ["Говядина", 500, "г", "на кости"],
+    ["Свёкла", 2, "шт", "натереть на крупной тёрке"],
+    ["Капуста", 300, "г"],
+    ["Лук", 1, "шт", "мелко нарезать"],
+    ["Томатная паста", 2, "ст. л."],
+    ["Соль", null, null, "по вкусу"],
+  ],
+  steps: [
+    "Залить мясо холодной водой, довести до кипения, снять пену и варить час на слабом огне.",
+    "Обжарить лук и свёклу с томатной пастой.",
+    "Добавить капусту, через 10 минут зажарку. Варить ещё 15 минут и дать настояться.",
+  ],
+  source: "https://example.com/recipes/borsch",
+  note: "На второй день вкуснее. Для детей без перца.",
+  makeAhead: true,
+  kcal: 320,
+  protein: 24,
+};
+const RECIPES = [
+  BORSCH,
+  { name: "Гранола", source: "https://example.com/granola" },
+  { name: "Плов", minutes: 80, favourite: true },
+  { name: "Блины на молоке", minutes: 30, favourite: true, makeAhead: true },
+  { name: "Сырники", minutes: 25, favourite: true },
+  { name: "Паста с креветками в сливочно-чесночном соусе", minutes: 20, favourite: true },
+  { name: "Салат с тунцом", favourite: true },
+  { name: "Том-ям, как в отпуске", source: "https://example.com/tom-yam" },
+  { name: "Котлеты из индейки", minutes: 40, makeAhead: true },
+  { name: "Бабушкин пирог с яблоками" },
+  { name: "Овощное рагу с нутом, которое получилось с первого раза", minutes: 30 },
+  { name: "Шарлотка", minutes: 50 },
+];
+/**
+ * A step that writes these Recipes by SQL, each a minute newer than the one before, then reloads
+ * the screen: only «Новый рецепт» and the form would make them on the screens.
+ */
+const recipes = (rows) => async (page, { sql }) => {
+  const text = (value) => (value == null ? "NULL" : `'${value}'`);
+  const json = (value) => `'${JSON.stringify(value)}'::jsonb`;
+  const entryId = (row, at) => `00000000-0000-4000-8000-${String(row * 100 + at).padStart(12, "0")}`;
+  const values = rows.map((row, index) => {
+    const ingredients = (row.ingredients ?? []).map(([name, amount, unit, remark], at) => ({
+      id: entryId(index, at),
+      name,
+      amount: amount ?? null,
+      unit: unit ?? null,
+      remark: remark ?? null,
+    }));
+    const steps = (row.steps ?? []).map((step, at) => ({ id: entryId(index, 50 + at), text: step }));
+    return `('4ec19e00-0000-4000-8000-${String(index).padStart(12, "0")}', ${text(row.name)},
+      ${row.favourite === true}, ${row.minutes ?? "NULL"}, ${row.servings ?? "NULL"},
+      ${json(ingredients)}, ${json(steps)}, ${text(row.source)}, ${text(row.note)},
+      ${row.makeAhead === true}, ${row.kcal ?? "NULL"}, ${row.protein ?? "NULL"},
+      now() - interval '${rows.length - index} minutes')`;
+  });
+  await sql(`INSERT INTO recipe (id, name, favourite, minutes, servings, ingredients, steps, source,
+      note, make_ahead, kcal, protein, created_at) VALUES ${values.join(",")};`);
+  await page.reload();
+  await page.waitForSelector("role=searchbox");
+};
+/** Steps on /recipes, with none yet, that fill it with `RECIPES`. */
+const allRecipes = [{ waitFor: "text=Сюда попадает всё, что вы сохраняете." }, recipes(RECIPES)];
+/** Steps from /recipes to the Recipe with this name. */
+const openRecipe = (name) => [
+  { click: `role=link[name=/^${name}/]` },
+  { waitFor: `role=heading[level=1][name="${name}"]` },
+];
+/** Steps from /recipes to the form of the Recipe with this name. */
+const editRecipe = (name) => [
+  ...openRecipe(name),
+  { click: 'role=banner >> role=link[name="Изменить"]' },
+  { waitFor: 'role=heading[level=1][name="Изменить рецепт"]' },
+];
 
 export default {
   routes: [
@@ -622,7 +704,7 @@ export default {
 
     // Home
     // «Дети» with the seed's three Children (the odd last tile at the left), «Разделы» with the
-    // Goals switch off (#215: «Цели» shown all the same; «Ссылки», «Рецепты», «Поездки» greyed), then
+    // Goals switch off (#215: «Цели» shown all the same; «Ссылки», «Поездки» greyed), then
     // «Закреплённые»: Анна's pinned Lists by kind, then name, Маша's «Школа» among them (#214).
     {
       name: "home",
@@ -696,13 +778,13 @@ export default {
         },
       ],
     },
-    // Three Modules hidden and «Идеи» moved to the front (#234), then every one hidden: no «Разделы».
+    // Two Modules hidden and «Идеи» moved to the front (#234), then every one hidden: no «Разделы».
     {
       name: "home-modules-chosen",
       path: "/settings/modules",
       isolate: true,
       steps: [
-        ...["Ссылки", "Рецепты", "Поездки"].map(hideModule),
+        ...["Ссылки", "Поездки"].map(hideModule),
         moveIdeasFirst,
         ...backToHome,
         { waitFor: 'role=region[name="Разделы"] >> role=link[name="Идеи"]' },
@@ -713,6 +795,17 @@ export default {
       path: "/settings/modules",
       isolate: true,
       steps: [...MODULES.map(hideModule), ...backToHome],
+    },
+    // «Рецепты» turned on (#252): its tile in its place among the others.
+    {
+      name: "home-recipes",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [
+        showModule("Рецепты"),
+        ...backToHome,
+        { waitFor: 'role=region[name="Разделы"] >> role=link[name="Рецепты"]' },
+      ],
     },
     // «Идеи» counts Анна's Ideas awaiting her answer: two of Борис's questions (#215).
     {
@@ -728,15 +821,15 @@ export default {
         { waitFor: 'role=link[name="Идеи, ждут вашего ответа: 2"]' },
       ],
     },
-    // A greyed tile's tap: «Рецепты появятся скоро» in a toast above the tab bar (#215).
+    // A greyed tile's tap: «Поездки появятся скоро» in a toast above the tab bar (#215).
     {
       name: "home-soon-toast",
       path: "/",
       fullPage: false,
       steps: [
         { waitFor: "text=Дела по дому" },
-        { click: 'role=button[name="Рецепты, скоро"]' },
-        { waitFor: "role=alert >> text=Рецепты появятся скоро" },
+        { click: 'role=button[name="Поездки, скоро"]' },
+        { waitFor: "role=alert >> text=Поездки появятся скоро" },
       ],
     },
     // A List's «⋯» (#214): «Открепить от главной» on a pinned one, then «Настройки».
@@ -2503,7 +2596,8 @@ export default {
       path: "/settings",
       steps: [{ waitFor: 'role=link[name=/^Уведомления/]' }, { waitFor: 'role=combobox[name="Тема"]' }],
     },
-    // «Разделы» (#234): a switch and a drag handle per Module; then two off and «Идеи» first.
+    // «Разделы» (#234): a switch and a drag handle per Module; «Рецепты» «Пробуем»
+    // and off (#252); then two off and «Идеи» first.
     {
       name: "settings-modules",
       path: "/settings/modules",
@@ -4062,6 +4156,149 @@ export default {
         borisIdea,
         { click: 'role=link[name=/^Тёмная тема/]' },
         { waitFor: 'role=heading[level=1][name="Тёмная тема по расписанию"]' },
+      ],
+    },
+    // Recipes «Рецепты» (#252): both tabs, empty, filled, nothing found and filtered.
+    {
+      name: "recipes-empty",
+      group: "Recipes",
+      path: "/recipes",
+      steps: [{ waitFor: "text=Сюда попадает всё, что вы сохраняете." }],
+    },
+    {
+      name: "recipes-saved",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, { waitFor: section("Не разобраны") }],
+    },
+    {
+      name: "recipes-favourites-empty",
+      group: "Recipes",
+      path: "/recipes",
+      steps: [
+        { click: "text=Избранные" },
+        { waitFor: "text=Здесь будут рецепты, которые вам понравились." },
+      ],
+    },
+    {
+      name: "recipes-favourites",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        { click: "text=Избранные" },
+        { waitFor: 'role=list[name="Избранные"] >> role=link[name=/^Плов/]' },
+      ],
+    },
+    {
+      name: "recipes-filtered",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        { fill: 'role=searchbox[name="Поиск"]', value: "нут" },
+        { click: 'role=button[name="До 30 мин"]' },
+        { waitFor: 'role=button[name="До 30 мин"][pressed=true]' },
+        { waitFor: "role=link[name=/^Овощное рагу/]" },
+      ],
+    },
+    {
+      name: "recipes-nothing-found",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        { fill: 'role=searchbox[name="Поиск"]', value: "пицца" },
+        { waitFor: "text=Ничего не нашлось" },
+      ],
+    },
+    {
+      name: "recipes-new",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      steps: [
+        { click: 'role=banner >> role=button[name="Новый рецепт"]' },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Шакшука" },
+        { wait: 400 },
+      ],
+    },
+    // A Recipe: with everything, for five servings instead of four, with only a name, none (#252).
+    {
+      name: "recipe",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, ...openRecipe("Борщ")],
+    },
+    {
+      name: "recipe-servings",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...openRecipe("Борщ"),
+        { click: 'role=button[name="Больше порций"]' },
+        { waitFor: "text=625" },
+      ],
+    },
+    {
+      name: "recipe-name-only",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, ...openRecipe("Бабушкин пирог с яблоками")],
+    },
+    {
+      name: "recipe-unknown",
+      group: "Recipes",
+      path: "/recipes/4ec19e00-0000-4000-8000-999999999999",
+      steps: [{ waitFor: "text=Такого рецепта нет" }],
+    },
+    // Its form: filled, with only a name, reordering the Ingredients, and one's sheet (#252).
+    {
+      name: "recipe-edit",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, ...editRecipe("Борщ")],
+    },
+    {
+      name: "recipe-edit-name-only",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, ...editRecipe("Бабушкин пирог с яблоками")],
+    },
+    {
+      name: "recipe-edit-order",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...editRecipe("Борщ"),
+        editIn("Ингредиенты"),
+        { waitFor: 'role=button[name="Переместить «Лук»"]' },
+      ],
+    },
+    {
+      name: "recipe-edit-ingredient",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...editRecipe("Борщ"),
+        { click: "role=button[name=/^Лук/]" },
+        { waitFor: 'role=dialog[name="Ингредиент"]' },
+        { wait: 400 },
       ],
     },
     {

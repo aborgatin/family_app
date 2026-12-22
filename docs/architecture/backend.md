@@ -16,8 +16,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `home`, `mcp`, `command`, `webapp`), where their public API is listed, their
-  internals
+  `goals`, `ideas`, `recipes`, `home`, `mcp`, `command`, `webapp`), where their public API is
+  listed, their internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -135,6 +135,7 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeFields` (what a push may set, checked), `RecipeService` (`recipe`) |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
@@ -147,18 +148,18 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
 `notifications → ideas` (its three events, `TextLimit`), `notifications → error`, `medical → sync`,
 `medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas
-→ sync`, `ideas → error`, `home → sync`, `home → error`, `goals → sync`, `goals → family`
-(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
-publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
-`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
-`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
-`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals` (`GoalsSwitch`,
-`GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and nothing → `mcp`
-(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
-`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
-and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
-when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
-only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `home → sync`, `home → error`, `goals
+→ sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
+`GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
+(it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
+`lists → goals` or `notifications → goals` (`ModularityTest` checks both directions); `mcp → family`
+(`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals`
+(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and
+nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
+`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
+(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
+allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
+from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
 on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
@@ -1141,6 +1142,24 @@ read only by the pull, no REST endpoints.
   (`IdeaCommentService`, a new comment, with the Discussion's participants), published inside the
   push operation after the write; `notifications.idea` sends the pushes (see `notifications`).
 
+### `recipes`
+
+Recipes «Рецепты» (spec #218), the Family's: every Member pulls, changes and deletes all of them,
+written only by the push and read only by the pull.
+
+- `recipe` (`RecipeService`, #252), pulled as `name`, `favourite`, `minutes`, `servings`,
+  `ingredients`, `steps`, `source`, `note`, `makeAhead`, `kcal`, `protein`, `createdAt`. A create
+  needs only `name`; the server sets `createdAt` from the `Clock`, and `favourite: true` is refused:
+  every new Recipe lands in «Сохранённые». Fields merge one by one, delete wins.
+- `ingredients` (`{id, name, amount, unit, remark}`) and `steps` (`{id, text}`) are JSON columns,
+  each one field: its last write wins as a whole, order included. The ids are the client's, unique
+  in their list; a push replaces the whole list.
+- `RecipeFields` checks what a push sets; anything wrong is `validation.failed` with a field error
+  (`required`, `too_long`, `value.invalid`), so the module has no error codes of its own. Texts are
+  trimmed, blank is none. The limits are its constants; the web holds the same in
+  `features/recipes/recipeLimits.ts`.
+- Tested by `recipes.RecipesSyncTest`.
+
 ### `home`
 
 What each Member's Home shows (#234). One syncable table, `module_choice` (`V44`): per Member and
@@ -1490,6 +1509,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V42__list_icon.sql`            | `list.icon`, `list.icon_color` (nullable codes of the List icon sets, checked in Java; `NULL`: the List kind's icon): List icons (#212) |
 | `V43__pin.sql`                  | `pin` (syncable; → `list`, Member → `member`; indexed by List): a Member's Pin of a List to Home; pins every Shared, non-deleted shopping list with no Child for every Member (#214) |
 | `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
+| `V45__recipe.sql`               | `recipe` (syncable; `name`, `favourite`, `minutes`, `servings`, `ingredients` and `steps` (JSON lists), `source`, `note`, `make_ahead`, `kcal`, `protein`, `created_at`; all but the name optional): the Family's Recipes (#252) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

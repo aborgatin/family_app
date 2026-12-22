@@ -28,7 +28,8 @@ export function collectLayout() {
       return;
     }
     const r = el.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1 || r.width * r.height >= 0.9 * screen) return;
+    // 1×1px is text for screen readers only (dnd-kit's live region, one per SortableList).
+    if (r.width <= 1 || r.height <= 1 || r.width * r.height >= 0.9 * screen) return;
     const role = el.getAttribute('role');
     const label = el.getAttribute('aria-label');
     const name = el.tagName.toLowerCase() + (role ? `[role=${role}]` : '') + (label ? `[aria-label=${label}]` : '');

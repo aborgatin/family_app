@@ -26,7 +26,8 @@ step with the headings).
   SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu,
   Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar,
   PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge,
-  NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner
+  NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField, FilterChips,
+  PictureGrid and PictureCard, CoverHeader, DefaultCover, StepperRow, TextRow, Toast, Spinner
 
 ## Tokens
 
@@ -69,6 +70,7 @@ a new token here, with its light and dark values.
 | `new-year-white`   | `#FFFFFF`        | `#FFFFFF`        | the hat's fur, the snow on a `Tile`        |
 | `new-year-edge`    | `#B9C7D9`        | `#B9C7D9`        | the line around that white                 |
 | `snow`             | `#B4CBE6`        | `#6B7F99`        | the snowflakes (`NewYear`)                 |
+| `cover-*`          | in `theme.css`   | in `theme.css`   | a Recipe's default picture (`DefaultCover`): grounds, plate, food; decoration only |
 
 Contrast is WCAG AA (4.5:1 for text) in both themes, checked by `shared/ui/theme.test.ts` for every
 text/background pair; a new token that carries text or sits under it gets its pair there. The Child
@@ -645,6 +647,8 @@ string: it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow
 `confirm.action` names the sheet's red button, the swipe and the right-click entry when the
 action isn't «Удалить» (an Invite's «Отозвать», #226). `askOnTap` makes a tap on the row ask too,
 for a row with nothing else to open (an active Invite under «Взрослые»); not in edit mode.
+`onOpen` makes the tap open the `Sheet` that edits the row instead (a Recipe's Ingredient, #252);
+not in edit mode either.
 
 Without `confirm` and `onDelete` the row can't be deleted: no ⊖ (its place stays empty, so the
 title lines up with the other rows), no swipe and no right-click menu; in a `SortableList` it can
@@ -1058,6 +1062,56 @@ seven columns fit a phone.
 Several `GroupedSection`s under one title, as part of a `Sections` page (the hub's «Цели 2026»
 over its Life area groups): the title in `title3` semibold `label`, 16px in, 12px above the
 first group; the groups spaced as `Sections` spaces them. A region named by the title.
+
+### SearchField
+
+An iOS search field above the list it narrows as the Member types (`label`, `value`, `onChange`):
+rounded, on `fill`, a magnifier at the left and, while there is text, a ⊗ («Очистить «Поиск»») that
+empties it, as Esc does. Enter only puts the touch keyboard away. `filters` takes a `FilterChips`,
+12px under it; together they are a `search` landmark. Not shown over a list with nothing in it.
+
+### FilterChips
+
+The row of filters over a list, usually in a `SearchField` («До 30 мин», «Заготовка»): pills in
+`subhead`, `label` on `fill` while off, `on-accent` on `accent-fill` while on. Each is on its own,
+any number at once, and wraps to a second line when they don't fit. 32px tall on touch with a 44px
+target, 28px with a fine pointer. A group named by `label` of toggle buttons (`aria-pressed`): Tab
+reaches each, Space or Enter flips it. For one choice out of several use `SegmentedControl`.
+
+### PictureGrid and PictureCard
+
+Large pictures two to a row at every width, for things picked by their looks (the Recipes in
+«Избранные»): 12px between columns, 20px between rows, a `list` named by `label`. A `PictureCard` is
+a link (`to`): `picture` fills a square with 16px corners and a `swatch-edge` hairline, under it the
+`title` (`body`, semibold, up to two lines) and an optional `subtitle` (`subhead`,
+`secondary-label`, one line), both on the page `background`. Dimmed while pressed and on hover; Tab
+reaches it, with the accent outline.
+
+### CoverHeader
+
+The picture a screen is about, first in its `Sections`: `picture` across the whole column, 16:10 on
+a narrow window and 2:1 on a wide one, with a `PictureCard`'s corners and hairline. The title stays
+in the `Page`'s large title above it, never on the picture.
+
+### DefaultCover
+
+The picture of a Recipe without a cover, for a `PictureCard` or a `CoverHeader`: a plate from above
+between a fork and a knife, on a warm, blue or green gradient, with a soup, fried eggs or a salad.
+`seed` (the Recipe's id) picks one of the three, the same on every device. An SVG in the `cover-*`
+tokens, deeper in dark, hidden from screen readers.
+
+### StepperRow
+
+A small whole number changed one at a time, as a row of a `GroupedSection` («Порции»): the label at
+the left, − the number + at the right, the buttons round on `fill` with an accent sign, 44px targets
+on touch. − stops at `min`, + at `max`. A group named by `label`; `lessLabel` and `moreLabel` name
+the buttons, and the new number is read out.
+
+### TextRow
+
+Text to read as a row of a `GroupedSection`: whole, selectable, with its line breaks, its http(s)
+addresses links as in `TextAreaRow` (a Recipe's «Заметка»). `number` puts its place in the list
+before it, semibold in `secondary-label` (a Recipe's steps).
 
 ### Toast
 

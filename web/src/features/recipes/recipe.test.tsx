@@ -162,6 +162,21 @@ describe('The servings stepper', () => {
     expect(syncServer.operations('recipe')).toEqual([]);
   });
 
+  it('starts over when the other Member changes the servings', async () => {
+    const recipe = recipeRow('Омлет', { servings: 4, ingredients: [beef] });
+    const user = userEvent.setup();
+    open(recipe);
+    await user.click(await screen.findByRole('button', { name: 'Больше порций' }));
+
+    syncServer.change('recipe', recipe.id, { servings: 2 });
+    (await liveUpdates()).emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Порции' })).toHaveTextContent('Порции2');
+    });
+    expect(screen.getByRole('region', { name: 'Ингредиенты' })).toHaveTextContent('500 г');
+  });
+
   it('is not there without servings', async () => {
     open(recipeRow('Омлет', { ingredients: [beef] }));
 
@@ -304,6 +319,20 @@ describe('A Recipe’s form', () => {
 
     await saved(recipe.id, { ingredients: [{ ...onion, amount: 3 }, beef, salt] });
     expect(syncServer.operations('recipe')).toHaveLength(1);
+  });
+
+  it('keeps an amount finer than it shows when only the name changes', async () => {
+    const third = ingredient('Молоко', { amount: 0.33333, unit: 'л' });
+    const recipe = recipeRow('Блины', { ingredients: [third] });
+    const user = userEvent.setup();
+    open(recipe, '/edit');
+
+    await user.click(await screen.findByRole('button', { name: /^Молоко/ }));
+    expect(await screen.findByLabelText('Количество')).toHaveValue('0,333');
+    const sheet = screen.getByRole('dialog', { name: 'Ингредиент' });
+    await user.type(within(sheet).getByLabelText('Название'), ' 3,2%{Enter}');
+
+    await saved(recipe.id, { ingredients: [{ ...third, name: 'Молоко 3,2%' }] });
   });
 
   it('reorders the Ingredients with the keyboard, and removes one after asking', async () => {
