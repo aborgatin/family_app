@@ -124,7 +124,7 @@ Each top-level sub-package is a Spring Modulith module; its root package is its 
 sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify()`. A module's
 public API is listed in its `package-info.java`: the Javadoc names every public top-level type of
 the root package, as `{@link X}` or `{@code X}`, or `ModulePublicApiTest` (ArchUnit) fails with the
-module and the type. `home`, `mcp` and `webapp` have none. The table lists what is internal.
+module and the type. `mcp` and `webapp` have none. The table lists what is internal.
 
 | Module          | Internal |
 | --------------- | -------- |
@@ -136,7 +136,7 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
 | `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`) |
-| `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
+| `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`), `ModuleChoiceQueries` (`ModuleChoices`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
 | `command`       | `PasswordResetCommand` (package-private) |
@@ -146,13 +146,14 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → icon`,
 `icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications → family`,
-`notifications → lists`, `notifications → sync` (the `mute` table), `notifications → medical`
-(`MedicineDoseLogged`), `notifications → ideas` (its three events, `TextLimit`), `notifications →
-error`, `medical → sync`, `medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`),
-`medical → error`, `ideas → sync`, `ideas → error`, `links → sync`,
-`links → error`, `links → icon`, `links → lists` (`Visibility`), `links → family` (`Members`,
-`FirstMemberRegistered`, `MemberJoined`), `home → sync`, `home → error`, `goals → sync`,
-`goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
+`notifications → lists`, `notifications → sync` (the `mute` and `folder_mute` tables),
+`notifications → links` (`LinkAdded`, `FolderUnshared`, `Links`), `notifications → home`
+(`ModuleChoices`), `notifications → medical` (`MedicineDoseLogged`), `notifications → ideas` (its
+three events, `TextLimit`), `notifications → error`, `medical → sync`, `medical → family`
+(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas → sync`, `ideas →
+error`, `links → sync`, `links → error`, `links → icon`, `links → lists` (`Visibility`), `links →
+family` (`Members`, `FirstMemberRegistered`, `MemberJoined`), `home → sync`, `home → error`, `goals
+→ sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements
 `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
 (it implements `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never
 `lists → goals` or `notifications → goals` (`ModularityTest` checks both directions); `mcp → family`
@@ -612,7 +613,7 @@ Item history is in the same package: `ItemHistoryEntity` (`list_id`, `normalized
 Push messages (spec #104). Ticket #107 built the module's base: the Notifications switch's effect,
 push subscriptions and the push gateway. #109 added Batches and the scheduler step, #110 Reminders,
 #111 Mute, #121 Announcements (spec #120), #136 the dose Notification (spec #128), #196 Idea
-Notifications (spec #189).
+Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (spec #235).
 
 - **`Pushes.sendTo(memberId, payload, ttl, urgency)`** (public) is the one way out: if the
   Member's Notifications switch is on (`family.Members.notificationsEnabled`), it sends the payload
@@ -708,6 +709,24 @@ Notifications (spec #189).
   by its own Member). It listens for `lists.ListUnshared` and soft-deletes the List's Mutes in
   that push operation. `Mutes` (a bean) answers `Batches`. Tested by `notifications.MuteSyncTest`
   and `BatchesTest`.
+- **Notifications about Links** (`notifications.batch.LinkBatches`, V46, ticket #264): a Batch per
+  (actor, Folder), kept like a List's in tables of its own (`PendingLinkBatches`:
+  `pending_link_batch`, `pending_link_batch_link`), with the same pauses (`PendingBatches.QUIET`,
+  `LONGEST`) and `via`, taken by the same scheduler step after the Lists' Batches. It listens for
+  `links.LinkAdded`, which already says what counts as added, and records a Private Folder's Links
+  too: everything else is decided at send time through `links.Links`. Nothing goes out when the
+  Folder is gone or Private; Links deleted or moved out by then are left out, and so are the
+  recipient's own (another Member may move one in). A Member gets nothing when they Muted the Folder
+  (`Mutes.folderMutedBy`) or have «Ссылки» off. **«Ссылки» is a Trial Module, so only a stored
+  choice of "shown" counts as on** (`home.ModuleChoices.turnedOn`): making it live in the web app
+  must also change this rule here, as a live Module is on for a Member who never chose. The payload
+  is a `links`: `linkNames` the first three (`Batches.NAMED_ITEMS`) as their rows are called
+  (`SavedLink.shownName`), each on one line and cut at 120 characters (`PushPayloads.cut`), and
+  `addedCount`. Nothing is sent for an edit, a preview or a video. Tested by
+  `notifications.LinkNotificationsTest`.
+- **Mute of a Folder** (`folder_mute`, V46, ticket #264): `FolderMute`, `FolderMuteRepository` and
+  `FolderMuteService` in `notifications.mute`, as a List's Mute, with `links.FolderUnshared` for
+  `ListUnshared`. Tested by `notifications.FolderMuteSyncTest`.
 - **Announcements** («Что нового», spec #120, ticket #121; `notifications.announcement`): the
   catalog is `AnnouncementCatalog` (public, the test seam): the entries `{id, title, body, url?}`
   in sending order. The real bean, `ResourceAnnouncementCatalog`, reads
@@ -811,7 +830,7 @@ Notifications (spec #189).
   `decline` for a declining comment (one push, the reason as its text) instead of `comment`; a
   status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per recipient and
   event. The payload is an `idea`: its `text`, the comment, is cut at 120 code points with «…»
-  (`IdeaNotifications.cut`, measured by `ideas.TextLimit.fits`), since a 4000-character comment
+  (`PushPayloads.cut`, measured by `ideas.TextLimit.fits`), since a 4000-character comment
   would not fit a push's 4 KB. Tested by `notifications.IdeaNotificationsTest` (three Members, who
   gets each push and who does not).
 
@@ -1203,9 +1222,13 @@ Module, `shown` and `position`, each `null` until the Member sets it (rules: syn
 choices"). A choice about a Home block (#237) is a row here too, its `module` the block's code
 (`block:today`). The Modules themselves, whether one is upcoming, trial or live, and the blocks are
 the web app's (`features/home/modules.ts`, `homeBlocks.ts`), so the server stores any code and
-gives `null` no meaning. Nothing else reads a choice: hiding a Module or a block changes no
-Notification, Reminder or link. No Assistant tool
-reads or writes them. Tested by `home.ModuleChoicesSyncTest`.
+gives `null` no meaning. Hiding a Module or a block changes no Notification, Reminder or link, with
+one exception: a Trial Module sends none to a Member who hasn't turned it on. **`ModuleChoices`**
+(public, #264) answers that: `turnedOn(memberId, module)` is true only for a stored `shown` of true.
+The server doesn't know which Modules are trials, so the caller must; a live Module's sender must
+not ask it. No Assistant tool
+reads or writes them. Tested by `home.ModuleChoicesSyncTest` and, for
+`ModuleChoices`, `notifications.LinkNotificationsTest`.
 
 ### `mcp`
 
@@ -1360,18 +1383,19 @@ choices `module_choice.not_found` (404, `params.moduleChoiceId`: another Member'
 (#262) `folder.not_found` (404, `params.folderId`: an unknown Folder, another Member's Private one,
 or a deleted one a Link is moved to), `folder.owner_only` (403: Visibility and deleting),
 `folder.icon_invalid` and `folder.icon_color_invalid` (`params.field`), `folder_pin.not_found` (404,
-`params.folderPinId`: another Member's), `link.creator_only_to_private` (403, `params.linkId`,
-`params.folderId`: another Member's Link moved from a Shared Folder into a Private one) and
-`link.address_invalid` (400: not an http or https address), and for
-Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on
-another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine
-that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no
-upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has,
-ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added
-to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404,
-`params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`, `params.goalId`,
-`params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another Member's),
-`area_rating.value_out_of_range` (400: not a whole number from 1 to 10),
+`params.folderPinId`: another Member's), `folder_mute.private_folder` (400, `params.folderId`:
+Muting a Private Folder), `folder_mute.not_found` (404, `params.folderMuteId`: another Member's),
+`link.creator_only_to_private` (403, `params.linkId`, `params.folderId`: another Member's Link moved
+from a Shared Folder into a Private one) and `link.address_invalid` (400: not an http or https
+address), and for Medical cards `medical.not_found` (404, `params.illnessId` or
+`params.illnessEventId`: a row on another Member's card, or an Illness that never existed;
+`params.medicineId`: a dose of a Medicine that never existed; `params.documentId`: another Member's
+Document, or an upsert of a Document no upload created), `medicine.duplicate` (409: a Medicine
+renamed to a name the list already has, ignoring case) and `illness.condition_takes_notes_only`
+(409: a Medicine dose or Temperature added to, or moved into, a Condition), and for «Цели и сферы»
+`goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`,
+`params.goalId`, `params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another
+Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10),
 `area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous
 one, ±1 day, in the installation's time zone; Monthly reviews use the same code for their month, as
 named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start),
@@ -1554,6 +1578,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V43__pin.sql`                  | `pin` (syncable; → `list`, Member → `member`; indexed by List): a Member's Pin of a List to Home; pins every Shared, non-deleted shopping list with no Child for every Member (#214) |
 | `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
 | `V45__links.sql`                | `folder` (syncable; Owner → `member`; icon codes nullable, checked in Java), `link` (syncable; → `folder`, Creator → `member`; indexed by Folder), `folder_pin` (syncable; → `folder`, Member → `member`; indexed by Folder), `last_folder` (syncable, pull-only; one row per Member); the starting Folder «Моё» of every Member there (#262) |
+| `V46__link_notifications.sql`   | `pending_link_batch` (key actor → `member`, Folder → `folder`; first and last change, `via`), `pending_link_batch_link` (→ `pending_link_batch` cascading, → `link`; `position` for the order), `folder_mute` (syncable; → `folder`, Member → `member`; indexed by Folder) (#264) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1573,9 +1598,10 @@ Migrations are in `backend/src/main/resources/db/migration`:
   write.
 - Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
-  `pending_batch`, `pending_batch_item`, `scheduler_step`, `announcement_sent`, the `oauth2_*`
-  tables, `assistant_client`, `assistant_call`, `assistant_action`) have no sync columns
-  and may be hard-deleted. `token_hash` columns are `BYTEA` with a 32-byte check.
+  `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
+  `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
+  `assistant_call`, `assistant_action`) have no sync columns and may be hard-deleted. `token_hash`
+  columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
 
@@ -1708,7 +1734,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests), `pin(id, listId)` (a
     Pin of the List, #214).
   - `LinkOperations`: the same for `links`: `folder(id, name, visibility)`, `folderVisibility(id,
-    visibility)`, `link(id, folderId, address)`, `move(id, folderId)`, `folderPin(id, folderId)`.
+    visibility)`, `link(id, folderId, address)`, `move(id, folderId)`, `folderPin(id, folderId)`,
+    `folderMute(id, folderId)`, `linksShown(shown)` (the Member turns «Ссылки» on or off).
   - `medical.InMemoryFileStore` (package `medical`, as `FileStore` is package-private):
     `@Import(InMemoryFileStore.Config.class)` puts it in place of the configured store
     (`@Primary`); `keys()`, `object(key)`, `lose(key)`, `failDeletes()`, `reset()` (call it in
