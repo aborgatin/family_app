@@ -115,6 +115,8 @@ jobs:
         run: scripts/dev-test.sh
       - name: Check queue self-test
         run: scripts/check-queue-test.sh
+      - name: check.sh --changed reads the path filters above (self-test)
+        run: scripts/changed-parts-test.sh
 
   backend:
     name: backend

@@ -93,7 +93,8 @@ skipped required check would let the PR merge untested.
 Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the
 backend build and the web tests and build in one command from any directory; `scripts/check.sh
 --image` also builds the image and runs `scripts/image-smoke-test.sh`. It fails early when Docker is
-not running.
+not running. `scripts/check.sh --changed` skips the web or backend steps by the same path filters as
+the `changes` job, read from `ci.yml`.
 
 Image tags: `ghcr.io/aborgatin/family_app:<full commit SHA>` and `:latest`; the image's
 `org.opencontainers.image.revision` label holds the same SHA. Deploy is manual; CI
