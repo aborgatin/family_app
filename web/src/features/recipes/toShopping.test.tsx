@@ -162,15 +162,6 @@ describe('The sheet «В покупки»', () => {
     expect(within(sheet).getByRole('button', { name: 'Добавить' })).toBeDisabled();
   });
 
-  it('has nothing to add once everything is unticked', async () => {
-    syncServer.seed('list', [groceries]);
-    const { user } = await start();
-
-    await user.click(await tick('Лук'));
-    await user.click(await tick('Говядина'));
-
-    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
-  });
 });
 
 describe('The Shopping list the Ingredients go to', () => {
@@ -444,6 +435,47 @@ describe('«Обычно есть дома»', () => {
 
     expect(names('Купить')).toEqual(['✓ Лук', '✓ Говядина']);
     expect(syncServer.operations('usually_at_home')).toEqual([]);
+  });
+
+  it('learns with nothing to add too, and says nothing was added', async () => {
+    const { user } = await start();
+    await user.click(await tick('Лук'));
+    await user.click(await tick('Говядина'));
+
+    await user.click(screen.getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(syncServer.row('usually_at_home', atHomeRow('Лук').id)).toEqual(atHomeRow('Лук'));
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(syncServer.operations('item')).toEqual([]);
+    expect(syncServer.operations('item_recipe')).toEqual([]);
+    await openSheet(user);
+    expect(names('Купить')).toEqual([]);
+    // Nothing is changed yet, so there is nothing to remember either.
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
+  });
+
+  it('learns with all the rest on the List already, sending only that', async () => {
+    const onList = item('Лук');
+    syncServer.seed('item', [onList]);
+    syncServer.seed('item_recipe', [itemRecipeRow(onList.id, borsch.id)]);
+    const { user } = await start();
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeEnabled();
+    await user.click(await tick('Говядина'));
+
+    await user.click(screen.getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.pushes.flatMap(({ operations }) => operations)).toMatchObject([
+        { table: 'usually_at_home', fields: { name: 'говядина', atHome: true } },
+      ]);
+    });
+    await user.click(await screen.findByRole('button', { name: 'В покупки' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows what the other Member taught it', async () => {

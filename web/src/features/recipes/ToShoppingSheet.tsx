@@ -16,16 +16,17 @@ import { useToShopping, type AddedToShopping, type SheetIngredient } from './use
 
 interface ToShoppingSheetProps {
   recipe: Recipe;
-  /** After the Ingredients are on the List: at once, offline too. */
+  /** After the Ingredients are on the List: at once, offline too; not when none went there. */
   onAdded: (added: AddedToShopping) => void;
-  /** Closes the sheet: after «Отмена», Esc, or once added. */
+  /** Closes the sheet: after «Отмена», Esc, or once done. */
   onClose: () => void;
 }
 
 /**
  * «В покупки» (ticket #255): the Shopping list, then the Recipe's names only, no amounts: «Купить»,
  * ticked, and «Обычно есть дома», collapsed and unticked. A name already open on the List says so
- * instead of having a tick. «Добавить» remembers which group each name was left in.
+ * instead of having a tick. «Добавить» remembers which group each name was left in; with nothing to
+ * add it is «Готово», and only remembers.
  */
 export function ToShoppingSheet({ recipe, onAdded, onClose }: ToShoppingSheetProps) {
   const { t } = useTranslation();
@@ -33,10 +34,10 @@ export function ToShoppingSheet({ recipe, onAdded, onClose }: ToShoppingSheetPro
   const [showAtHome, setShowAtHome] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  async function add() {
+  async function finish() {
     setBusy(true);
     try {
-      const added = await shopping?.add();
+      const added = await shopping?.finish();
       if (added !== undefined) onAdded(added);
       onClose();
     } finally {
@@ -126,10 +127,10 @@ export function ToShoppingSheet({ recipe, onAdded, onClose }: ToShoppingSheetPro
         if (!open) onClose();
       }}
       title={t('recipes.shopping.title')}
-      doneLabel={t('recipes.shopping.add')}
-      doneDisabled={shopping?.canAdd !== true}
+      doneLabel={shopping?.does === 'remember' ? t('ui.done') : t('recipes.shopping.add')}
+      doneDisabled={shopping?.does === undefined}
       busy={busy}
-      onDone={() => void add()}
+      onDone={() => void finish()}
     >
       {content()}
     </Sheet>
