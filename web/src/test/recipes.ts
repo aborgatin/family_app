@@ -54,6 +54,11 @@ export function ingredient(name: string, fields: Record<string, unknown> = {}) {
   };
 }
 
+/** The Ingredients of the tests' «Борщ», one with everything, one without a remark, one without an amount. */
+export const onion = ingredient('Лук', { amount: 2, unit: 'шт', remark: 'мелко нарезать' });
+export const beef = ingredient('Говядина', { amount: 500, unit: 'г' });
+export const salt = ingredient('Соль', { remark: 'по вкусу' });
+
 /**
  * What the Family knows of one name's place in «В покупки», as the pull sends it: its id is the
  * name's own (`ingredientNames.json`), so give one the app makes itself (`usuallyAtHomeId`).

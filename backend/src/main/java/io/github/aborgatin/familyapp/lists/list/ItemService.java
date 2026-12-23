@@ -40,7 +40,7 @@ class ItemService implements SyncableTable {
   private final ItemRepository items;
   private final CategoryRepository categories;
   private final VisibleLists visibleLists;
-  private final ItemRecipeRepository recipes;
+  private final ItemRecipeRepository links;
   private final ItemHistoryService history;
   private final Members members;
   private final ApplicationEventPublisher events;
@@ -49,7 +49,7 @@ class ItemService implements SyncableTable {
       ItemRepository items,
       CategoryRepository categories,
       VisibleLists visibleLists,
-      ItemRecipeRepository recipes,
+      ItemRecipeRepository links,
       ItemHistoryService history,
       Members members,
       ApplicationEventPublisher events,
@@ -58,7 +58,7 @@ class ItemService implements SyncableTable {
     this.items = items;
     this.categories = categories;
     this.visibleLists = visibleLists;
-    this.recipes = recipes;
+    this.links = links;
     this.history = history;
     this.members = members;
     this.events = events;
@@ -91,7 +91,8 @@ class ItemService implements SyncableTable {
             .map(item -> visibleLists.find(item.listId(), operation.memberId()));
     if (existing.isPresent() && existing.get().takenBack() && !list.orElseThrow().deleted()) {
       ItemEntity item = existing.get();
-      if (staysTakenBack(operation, item)) {
+      settleTakenBack(operation, item);
+      if (item.takenBack()) {
         change(operation, item, list.orElseThrow());
         return Outcome.IGNORED;
       }
@@ -105,10 +106,10 @@ class ItemService implements SyncableTable {
   }
 
   /**
-   * Whether the taken back Item stays so after this operation. If not, it is on its List again or,
-   * by a Member's delete, deleted for good.
+   * Puts the taken back Item on its List again when the operation shows a reason for it, or deletes
+   * it for good by a Member's delete; else it stays taken back.
    */
-  private boolean staysTakenBack(Operation operation, ItemEntity item) {
+  private void settleTakenBack(Operation operation, ItemEntity item) {
     if (operation.type() == Operation.Type.DELETE) {
       item.markDeleted();
       items.saveAndFlush(item);
@@ -118,7 +119,6 @@ class ItemService implements SyncableTable {
       bringBack(item);
       item.type(true);
     }
-    return item.takenBack();
   }
 
   /** The Item is back on its List, in its Category unless that was deleted meanwhile. */
@@ -215,9 +215,9 @@ class ItemService implements SyncableTable {
    */
   private void addedAgain(ItemEntity item, boolean opened) {
     if (opened) {
-      recipes.markDeletedOfItem(item.id());
+      links.markDeletedOfItem(item.id());
     } else {
-      recipes.bumpVersionsOfItem(item.id());
+      links.bumpVersionsOfItem(item.id());
     }
   }
 
@@ -256,7 +256,7 @@ class ItemService implements SyncableTable {
   private Outcome delete(ItemEntity item) {
     item.markDeleted();
     items.saveAndFlush(item);
-    recipes.markDeletedOfItem(item.id());
+    links.markDeletedOfItem(item.id());
     return Outcome.APPLIED;
   }
 

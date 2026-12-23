@@ -711,7 +711,7 @@ class Tools {
                       "maxLength",
                       RecipeFields.INGREDIENT_NAME_MAX,
                       "description",
-                      "The product as you would buy it, and nothing else: «Лук», not «2 луковицы,"
+                      "The name as you would buy it, and nothing else: «Лук», not «2 луковицы,"
                           + " мелко нарезать». Only this name reaches a shopping list."),
                   "amount",
                   Map.of(
@@ -782,7 +782,7 @@ class Tools {
 
   @Bean
   List<SyncToolSpecification> recipeTools(
-      RecipeReads reads, RecipeWrites writes, AssistantUploads uploads, ImportUndo undo) {
+      RecipeReads reads, RecipeWrites writes, AssistantUploads uploads) {
     return List.of(
         tool(
             define(
@@ -936,7 +936,13 @@ class Tools {
                                 + " that import: always give it then, or undo_import takes the"
                                 + " cover for a later change and keeps the recipe.")),
                     List.of("recipeId", "mimeType", "size"))),
-            uploads::startCover),
+            uploads::startCover));
+  }
+
+  /** The undo of an Assistant import, of Recipes and Medical records alike. */
+  @Bean
+  List<SyncToolSpecification> importTools(ImportUndo undo) {
+    return List.of(
         tool(
             define(
                 Scopes.FAMILY,

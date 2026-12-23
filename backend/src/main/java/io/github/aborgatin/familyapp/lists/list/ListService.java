@@ -38,7 +38,7 @@ class ListService implements SyncableTable {
   private final ItemRepository items;
   private final CategoryRepository categories;
   private final ItemHistoryRepository history;
-  private final ItemRecipeRepository recipes;
+  private final ItemRecipeRepository links;
   private final Children children;
   private final GoalListGoals goals;
   private final PinService pins;
@@ -49,7 +49,7 @@ class ListService implements SyncableTable {
       ItemRepository items,
       CategoryRepository categories,
       ItemHistoryRepository history,
-      ItemRecipeRepository recipes,
+      ItemRecipeRepository links,
       Children children,
       GoalListGoals goals,
       PinService pins,
@@ -61,7 +61,7 @@ class ListService implements SyncableTable {
     this.items = items;
     this.categories = categories;
     this.history = history;
-    this.recipes = recipes;
+    this.links = links;
     this.children = children;
     this.goals = goals;
     this.pins = pins;
@@ -192,7 +192,7 @@ class ListService implements SyncableTable {
       items.bumpVersionsInList(list.id());
       categories.bumpVersionsInList(list.id());
       history.bumpVersionsInList(list.id());
-      recipes.bumpVersionsInList(list.id());
+      links.bumpVersionsInList(list.id());
     }
     return Outcome.APPLIED;
   }
@@ -370,7 +370,7 @@ class ListService implements SyncableTable {
     items.markDeletedInList(list.id());
     categories.markDeletedInList(list.id());
     history.markDeletedInList(list.id());
-    recipes.markDeletedInList(list.id());
+    links.markDeletedInList(list.id());
     pins.listDeleted(list.id());
     if (list.visibility() == Visibility.SHARED) {
       unshared(list);

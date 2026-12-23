@@ -25,9 +25,12 @@ public final class RecipeOperations {
 
   /** Sets whether the Family usually has the Ingredient of this name at home (#255). */
   public static String usuallyAtHome(String name, boolean atHome) {
+    return usuallyAtHome(usuallyAtHomeId(name), name, atHome);
+  }
+
+  /** As {@link #usuallyAtHome(String, boolean)}, under this id. */
+  public static String usuallyAtHome(UUID id, String name, boolean atHome) {
     return SyncRequests.upsert(
-        "usually_at_home",
-        usuallyAtHomeId(name),
-        "{\"name\":\"%s\",\"atHome\":%s}".formatted(name, atHome));
+        "usually_at_home", id, "{\"name\":\"%s\",\"atHome\":%s}".formatted(name, atHome));
   }
 }

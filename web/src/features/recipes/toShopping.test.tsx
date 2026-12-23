@@ -12,7 +12,7 @@ import {
 import toShoppingCases from '@/shared/cases/toShopping.json';
 import { ingredientKey } from '@/shared/ingredientNames';
 import { upgradeStoreFrom } from '@/test/olderStore';
-import { atHomeRow, ingredient, itemRecipeRow, recipeRow } from '@/test/recipes';
+import { atHomeRow, beef, ingredient, itemRecipeRow, onion, recipeRow, salt } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
@@ -25,9 +25,6 @@ const market = listRow(2, 'Рынок', 'SHOPPING');
 const secret = listRow(3, 'Подарки', 'SHOPPING', { visibility: 'PRIVATE' });
 const chores = listRow(4, 'Дела', 'TODO');
 
-const onion = ingredient('Лук', { amount: 2, unit: 'шт', remark: 'мелко нарезать' });
-const beef = ingredient('Говядина', { amount: 500, unit: 'г' });
-const salt = ingredient('Соль', { remark: 'по вкусу' });
 const borsch = recipeRow('Борщ', { ingredients: [onion, beef, salt] });
 
 let rows = 0;

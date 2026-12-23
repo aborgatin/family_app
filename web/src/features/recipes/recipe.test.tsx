@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { backLink } from '@/test/navBar';
-import { ingredient, recipeRow, recipeRows, step } from '@/test/recipes';
+import { beef, ingredient, onion, recipeRow, recipeRows, salt, step } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { layOutRows } from '@/test/sortable';
@@ -19,9 +19,6 @@ beforeEach(() => {
   layOutRows();
 });
 
-const onion = ingredient('Лук', { amount: 2, unit: 'шт', remark: 'мелко нарезать' });
-const beef = ingredient('Говядина', { amount: 500, unit: 'г' });
-const salt = ingredient('Соль', { remark: 'по вкусу' });
 const boil = step('Сварить бульон.\nСнять пену.');
 const serve = step('Подать.');
 

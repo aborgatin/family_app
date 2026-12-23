@@ -49,7 +49,7 @@ public class Recipes {
       boolean hasCover,
       Instant createdAt) {}
 
-  /** One thing a Recipe needs: the product to buy, the rest optional. */
+  /** One thing a Recipe needs: its name as you would buy it, the rest optional. */
   public record IngredientView(
       String name, @Nullable Double amount, @Nullable String unit, @Nullable String remark) {}
 

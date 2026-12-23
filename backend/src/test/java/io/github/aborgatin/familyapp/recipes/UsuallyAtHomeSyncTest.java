@@ -112,10 +112,7 @@ class UsuallyAtHomeSyncTest {
     // Any other id is refused (aRowUnderAnotherIdThanItsNamesIsRefused).
     SyncRequests.pushApplied(
         anna,
-        SyncRequests.upsert(
-            TABLE,
-            UUID.fromString(c.path("id").asText()),
-            fieldsOf(c.path("ingredient").asText(), true)));
+        usuallyAtHome(UUID.fromString(c.path("id").asText()), c.path("ingredient").asText(), true));
   }
 
   @Test
@@ -125,7 +122,7 @@ class UsuallyAtHomeSyncTest {
 
     SyncRequests.push(
             anna,
-            SyncRequests.upsert(TABLE, UUID.randomUUID(), fieldsOf(name, false)),
+            usuallyAtHome(UUID.randomUUID(), name, false),
             SyncRequests.upsert(TABLE, known, "{\"name\":\"другое\"}"))
         .andExpect(jsonPath("$.results[*].code", contains(FAILED, FAILED)))
         .andExpect(
@@ -168,8 +165,4 @@ class UsuallyAtHomeSyncTest {
   }
 
   static final String FAILED = "validation.failed";
-
-  private static String fieldsOf(String name, boolean atHome) {
-    return "{\"name\":\"%s\",\"atHome\":%s}".formatted(name, atHome);
-  }
 }
