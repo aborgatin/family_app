@@ -10,10 +10,12 @@ import java.io.InputStream;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.Semaphore;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -35,8 +37,11 @@ public class KeptVideos {
 
   private static final Logger log = LoggerFactory.getLogger(KeptVideos.class);
 
-  /** Uploads at once: each holds some 12 MB, the store's part and two chunks. */
+  /** Uploads at once: each holds some 20 MB, the store's part twice and two chunks. */
   static final int MAX_UPLOADS = 3;
+
+  /** Of them one Member's, their phones' too: however slow, they never keep out the others. */
+  static final int MAX_UPLOADS_OF_ONE = MAX_UPLOADS - 1;
 
   /** How long one upload may take: the largest file in a fifth of it over a slow line. */
   static final Duration UPLOAD_LIMIT = Duration.ofHours(3);
@@ -53,7 +58,9 @@ public class KeptVideos {
   private final TransactionTemplate transaction;
   private final Clock clock;
   private final long maxBytes;
-  private final Semaphore uploads = new Semaphore(MAX_UPLOADS);
+
+  /** Whose uploads are running, each Member as many times as they have some. */
+  private final List<UUID> uploading = new ArrayList<>();
 
   KeptVideos(
       LinkService linkService,
@@ -96,13 +103,14 @@ public class KeptVideos {
    */
   public void saveAsLink(UUID memberId, InputStream file, Supplier<NewVideoLink> link)
       throws IOException {
-    store(file, video -> linkService.saveVideo(link.get(), memberId, video));
+    store(memberId, file, video -> linkService.saveVideo(link.get(), memberId, video));
   }
 
   /** Puts the file on a Link the Member sees that has no video. */
   void addTo(UUID linkId, UUID memberId, InputStream file) throws IOException {
     transaction.executeWithoutResult(status -> linkService.withoutVideo(linkId, memberId));
     store(
+        memberId,
         file,
         video -> {
           linkService.addVideo(linkId, memberId, video);
@@ -113,12 +121,11 @@ public class KeptVideos {
   /**
    * The one way a video comes into the app: checks and encrypts the file as it arrives, then has
    * {@code use} give it to a Link, in a transaction under the lock. When {@code use} doesn't want
-   * it ({@code false}) or anything fails, the video is deleted.
+   * it ({@code false}) or anything fails, the video is deleted. {@code link.video_busy} when too
+   * many files arrive already, of this Member's or of all.
    */
-  void store(InputStream file, Predicate<KeptVideo> use) throws IOException {
-    if (!uploads.tryAcquire()) {
-      throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "link.video_busy");
-    }
+  void store(UUID memberId, InputStream file, Predicate<KeptVideo> use) throws IOException {
+    begin(memberId);
     try {
       UUID videoId = UUID.randomUUID();
       Instant deadline = clock.instant().plus(UPLOAD_LIMIT);
@@ -146,7 +153,23 @@ public class KeptVideos {
         }
       }
     } finally {
-      uploads.release();
+      end(memberId);
+    }
+  }
+
+  private void begin(UUID memberId) {
+    synchronized (uploading) {
+      if (uploading.size() == MAX_UPLOADS
+          || Collections.frequency(uploading, memberId) == MAX_UPLOADS_OF_ONE) {
+        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "link.video_busy");
+      }
+      uploading.add(memberId);
+    }
+  }
+
+  private void end(UUID memberId) {
+    synchronized (uploading) {
+      uploading.remove(memberId);
     }
   }
 

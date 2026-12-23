@@ -18,6 +18,7 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryLargeFileStore;
 import io.github.aborgatin.familyapp.files.InMemoryLargeFileStore.Read;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +63,18 @@ class LinkVideosTest {
 
   private static final String VIDEOS = "/api/links/videos";
   private static final int CHUNK = 1024 * 1024;
+
+  /** Every header of a video played whole; the cookie is the session's, as on any answer. */
+  private static final List<String> HEADERS =
+      List.of(
+          "Content-Type",
+          "Content-Length",
+          "Accept-Ranges",
+          "Cache-Control",
+          "X-Content-Type-Options",
+          "X-XSS-Protection",
+          "X-Frame-Options",
+          "Set-Cookie");
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -260,6 +274,19 @@ class LinkVideosTest {
         .andExpect(status().isBadRequest());
   }
 
+  /** As every other write of a session. */
+  @Test
+  void anUploadNeedsTheCsrfToken() throws Exception {
+    mvc.perform(
+            MockMvcRequestBuilders.post(VIDEOS)
+                .cookie(new Cookie("SESSION", anna.cookie("SESSION")))
+                .contentType(VideoFiles.FORM)
+                .content(VideoFiles.form(Map.of("linkId", film.toString()), VideoFiles.H264)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("auth.csrf_invalid"));
+    assertThat(files.keys()).isEmpty();
+  }
+
   @Test
   void anotherMembersPrivateFolderAndItsLinksAreUnknown() throws Exception {
     UUID secret = UUID.randomUUID();
@@ -340,7 +367,7 @@ class LinkVideosTest {
     assertThat(response.getHeaders("Accept-Ranges")).containsExactly("bytes");
     assertThat(response.getHeaders("Cache-Control")).containsExactly("no-store");
     assertThat(response.getHeaders("X-Content-Type-Options")).containsExactly("nosniff");
-    assertThat(response.getHeader("Content-Range")).isNull();
+    assertThat(response.getHeaderNames()).containsExactlyInAnyOrderElementsOf(HEADERS);
   }
 
   @ParameterizedTest
@@ -369,6 +396,8 @@ class LinkVideosTest {
     assertThat(response.getHeaders("Content-Length")).containsExactly("" + (to - from + 1));
     assertThat(response.getHeaders("Accept-Ranges")).containsExactly("bytes");
     assertThat(response.getHeaders("Cache-Control")).containsExactly("no-store");
+    assertThat(response.getHeaderNames())
+        .containsExactlyInAnyOrderElementsOf(and(HEADERS, "Content-Range"));
     assertThat(files.reads()).extracting(Read::from).hasSize(lastChunk - firstChunk + 1);
     assertThat(files.reads().get(0).from()).isEqualTo(firstChunk * (CHUNK + 28L));
   }
@@ -603,6 +632,10 @@ class LinkVideosTest {
         .send(HttpMethod.GET, VIDEOS + "/" + videoId, "Range", range)
         .andReturn()
         .getResponse();
+  }
+
+  private static List<String> and(List<String> names, String more) {
+    return Stream.concat(names.stream(), Stream.of(more)).toList();
   }
 
   private static String withoutVideo(UUID linkId) {

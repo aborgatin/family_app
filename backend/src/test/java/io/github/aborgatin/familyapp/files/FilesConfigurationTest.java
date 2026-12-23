@@ -97,7 +97,9 @@ class FilesConfigurationTest {
 
   @Test
   void aFolderKeepsTheVideosEncrypted(@TempDir Path folder) throws Exception {
-    byte[] file = "ftypmp42 Утренник".getBytes(StandardCharsets.UTF_8);
+    byte[] start = "ftypmp42 Утренник".getBytes(StandardCharsets.UTF_8);
+    byte[] file = Arrays.copyOf(start, LargeEncryptedFiles.CHUNK_BYTES + 10);
+    file[file.length - 1] = 7;
     try (ConfigurableApplicationContext app =
         start("--VIDEOS_FOLDER=" + folder, "--VIDEOS_S3_ENDPOINT=")) {
       LargeEncryptedFiles files = app.getBean(LargeEncryptedFiles.class);
@@ -107,8 +109,8 @@ class FilesConfigurationTest {
       try (InputStream read = files.open("links/a", stored, 0, file.length).orElseThrow()) {
         assertThat(read.readAllBytes()).isEqualTo(file);
       }
-      try (InputStream end = files.open("links/a", stored, 5, 3).orElseThrow()) {
-        assertThat(end.readAllBytes()).isEqualTo(Arrays.copyOfRange(file, 5, 8));
+      try (InputStream end = files.open("links/a", stored, file.length - 3, 3).orElseThrow()) {
+        assertThat(end.readAllBytes()).isEqualTo(new byte[] {0, 0, 7});
       }
       try (Stream<Path> kept = Files.walk(folder)) {
         assertThat(kept.filter(Files::isRegularFile).toList())

@@ -1281,8 +1281,9 @@ is the one type it takes from there.
     transaction under the `SyncLock`. No transaction or lock is open while the file arrives, so what
     it is for is checked before and again after: a Link or Folder deleted, moved or made Private
     meanwhile counts as it is then, and of two uploads onto one Link the first to finish stays. At
-    most 3 at once (each holds some 12 MB), 3 hours each. #268's downloads go through it too.
-  - `CheckedVideo`: MP4 or MOV (`ftyp`) whose video tracks are all `avc1` (H.264) or `hvc1` (HEVC as
+    most 3 at once (each holds some 20 MB), 2 of one Member's, so a slow or stuck phone never keeps
+    out the others; 3 hours each. #268's downloads go through it too.
+  - `CheckedVideo`: MP4 or MOV (`ftyp`) with a video track in `avc1` (H.264) or `hvc1` (HEVC as
     Apple writes it; an iPhone doesn't play `hev1`), kept as it is. `VideoTracks` reads the boxes
     from the stream, wherever `moov` is.
   - `VideoForm` reads `multipart/form-data` as it arrives, with Tomcat's streaming reader, not
@@ -1564,7 +1565,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
 | 413    | `link.video_too_large`                            | the video is over `VIDEOS_MAX_SIZE` (`params.maxBytes`) |
 | 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |
-| 503    | `link.video_busy`                                 | three videos are being uploaded already |
+| 503    | `link.video_busy`                                 | three videos are being uploaded already, or two of this Member's |
 | 404    | `link.picture_not_found`                          | `GET /api/links/pictures/{id}`: no Link the Member sees has it, or its object is gone (`params.pictureId`) |
 | 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB or 60 megapixels                                   |
 | 415    | `recipe.cover_unsupported_type`                   | a cover's photo that is not a readable JPEG or PNG by its content             |

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -161,16 +162,34 @@ class LinkVideosOverHttpTest {
         .doesNotContain(video.toString());
   }
 
+  /** The app sends one; a stranger's could go on for ever, holding a place among the uploads. */
+  @Test
+  void aSecondFileIsRefusedWithoutBeingRead() throws Exception {
+    byte[] two =
+        VideoFiles.joined(
+            VideoFiles.fields(fields(video)),
+            VideoFiles.filePart(VideoFiles.H264),
+            VideoFiles.filePart(VideoFiles.H264),
+            VideoFiles.end());
+
+    HttpResponse<String> response = send(anna, two);
+
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(400);
+    LockWaits.waitUntil(() -> unused() == 0);
+    assertThat(files.keys()).isEmpty();
+  }
+
   /** Each upload holds memory: a fourth at once is asked to come later, and then taken. */
   @Test
-  void onlySoManyUploadsRunAtOnce() throws Exception {
+  void onlySoManyUploadsRunAtOnceAndOneMembersLeaveRoomForAnothers() throws Exception {
+    HttpDevice boris = boris();
     CountDownLatch go = new CountDownLatch(1);
     CountDownLatch running = new CountDownLatch(KeptVideos.MAX_UPLOADS);
     files.whileWriting(
         () -> {
           running.countDown();
           try {
-            go.await();
+            go.await(30, TimeUnit.SECONDS); // One too many taken would wait for ever.
           } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
           }
@@ -178,13 +197,20 @@ class LinkVideosOverHttpTest {
     List<Thread> uploads = new ArrayList<>();
     List<Integer> answers = new CopyOnWriteArrayList<>();
     for (int i = 0; i < KeptVideos.MAX_UPLOADS; i++) {
+      if (i == KeptVideos.MAX_UPLOADS_OF_ONE) {
+        LockWaits.waitUntil(() -> running.getCount() == 1);
+        HttpResponse<String> annasNext = upload(VideoFiles.H264);
+        assertThat(annasNext.statusCode()).isEqualTo(503);
+        assertThat(JsonPath.<String>read(annasNext.body(), "$.code")).isEqualTo("link.video_busy");
+      }
+      HttpDevice device = i < KeptVideos.MAX_UPLOADS_OF_ONE ? anna : boris;
       byte[] body = VideoFiles.form(fields(UUID.randomUUID()), VideoFiles.H264);
       uploads.add(
           Thread.ofVirtual()
               .start(
                   () -> {
                     try {
-                      answers.add(send(body).statusCode());
+                      answers.add(send(device, body).statusCode());
                     } catch (IOException | InterruptedException e) {
                       answers.add(0);
                     }
@@ -192,7 +218,7 @@ class LinkVideosOverHttpTest {
     }
     running.await();
 
-    HttpResponse<String> fourth = upload(VideoFiles.H264);
+    HttpResponse<String> fourth = send(boris, form(VideoFiles.H264));
 
     assertThat(fourth.statusCode()).isEqualTo(503);
     assertThat(JsonPath.<String>read(fourth.body(), "$.code")).isEqualTo("link.video_busy");
@@ -230,7 +256,7 @@ class LinkVideosOverHttpTest {
   }
 
   private HttpResponse<String> upload(byte[] file) throws Exception {
-    return send(form(file));
+    return send(anna, form(file));
   }
 
   private byte[] form(byte[] file) {
@@ -241,8 +267,19 @@ class LinkVideosOverHttpTest {
     return Map.of("linkId", linkId.toString(), "folderId", folder.toString());
   }
 
-  private HttpResponse<String> send(byte[] body) throws IOException, InterruptedException {
-    return anna.send("POST", VIDEOS, VideoFiles.FORM, BodyPublishers.ofByteArray(body));
+  private HttpDevice boris() throws Exception {
+    FreshInstallation.addMember(jdbc, "boris@example.com", "boris-pass", "Борис", "MASCULINE");
+    HttpDevice boris = new HttpDevice().at(app);
+    boris.send("GET", "/api/auth/session", null);
+    boris.send(
+        "POST", "/api/auth/login", "{\"email\":\"boris@example.com\",\"password\":\"boris-pass\"}");
+    boris.send("GET", "/api/auth/session", null);
+    return boris;
+  }
+
+  private static HttpResponse<String> send(HttpDevice device, byte[] body)
+      throws IOException, InterruptedException {
+    return device.send("POST", VIDEOS, VideoFiles.FORM, BodyPublishers.ofByteArray(body));
   }
 
   private static List<Path> filesIn(Path folder) {

@@ -19,9 +19,9 @@ import org.springframework.lang.Nullable;
 
 /**
  * The {@code multipart/form-data} of a video's upload, read as it arrives: text fields and one
- * {@code file}. Spring's own reading holds a whole file in memory (and stops at the Documents' 20
- * MB), so this uses the streaming reader of the Tomcat the app runs in, and nothing here may ask
- * the request for its parameters or parts, which would read it that way.
+ * {@code file}, no second one. Spring's own reading holds a whole file in memory (and stops at the
+ * Documents' 20 MB), so this uses the streaming reader of the Tomcat the app runs in, and nothing
+ * here may ask the request for its parameters or parts, which would read it that way.
  */
 public final class VideoForm {
 
@@ -36,6 +36,7 @@ public final class VideoForm {
   private final FileItemIterator parts;
   private final Map<String, String> fields = new HashMap<>();
   private final InputStream file;
+  private int fieldsRead;
   private boolean restRead;
 
   private VideoForm(FileItemIterator parts) throws IOException {
@@ -76,8 +77,12 @@ public final class VideoForm {
         throw refused;
       }
     } catch (IOException e) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
+      throw invalid();
     }
+  }
+
+  private static ApiException invalid() {
+    return new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
   }
 
   /** The field's text, or {@code null}; those sent after the file only once that is read. */
@@ -112,8 +117,8 @@ public final class VideoForm {
   private void readRest() throws IOException {
     if (!restRead) {
       restRead = true;
-      while (readFieldsUpToFile() != null) {
-        // A second file: passed over.
+      if (readFieldsUpToFile() != null) {
+        throw invalid(); // Reading a second file through could take for ever.
       }
     }
   }
@@ -126,8 +131,9 @@ public final class VideoForm {
         return part.openStream();
       }
       byte[] text = part.openStream().readNBytes(MAX_FIELD_BYTES + 1);
-      if (text.length > MAX_FIELD_BYTES || fields.size() == MAX_FIELDS) {
-        throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
+      fieldsRead++;
+      if (text.length > MAX_FIELD_BYTES || fieldsRead > MAX_FIELDS) {
+        throw invalid();
       }
       fields.put(part.getFieldName(), new String(text, StandardCharsets.UTF_8));
     }
