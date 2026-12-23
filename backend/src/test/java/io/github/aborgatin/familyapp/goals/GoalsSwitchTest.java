@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.goals;
 
+import static io.github.aborgatin.familyapp.SyncRequests.fieldsOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -144,10 +145,5 @@ class GoalsSwitchTest {
 
   static UUID idOf(Map<String, Object> change) {
     return UUID.fromString((String) change.get("id"));
-  }
-
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
-  static Map<String, Object> fieldsOf(Map<String, Object> change) {
-    return (Map<String, Object>) change.get("fields");
   }
 }

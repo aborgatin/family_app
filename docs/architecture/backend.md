@@ -1734,6 +1734,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
   | `HttpDevice` | a real port: restarts, SSE streams |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
+  | `MigrationSchema` | a migration that fills rows: run it in a schema of its own, on rows written before it |
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
@@ -1758,7 +1759,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     scheduler step's last run time back to `NULL`, as on a new database).
   - `SyncRequests`: `upsert(table, id, fieldsJson)`, `delete(table, id)`, `push(device, ops…)`,
     `pull(device, since)`, `change(device, since, table, id)` (the pulled change or `null`),
-    `fields(device, table, id)` (as a first pull returns them), `changes(device, table)` (every
+    `fields(device, table, id)` (as a first pull returns them), `fieldsOf(change)`, `changes(device, table)` (every
     change of the table in a first pull), `version(result)`,
     `memberId(device)` (the logged-in Member's id), and the two devices most sync tests start
     from: `bootstrapAnna(mvc)`, `loginBoris(mvc, jdbc)` (Boris added by JDBC, so without what

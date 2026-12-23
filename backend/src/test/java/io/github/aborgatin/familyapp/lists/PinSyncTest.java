@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.lists;
 
 import static io.github.aborgatin.familyapp.ListOperations.list;
 import static io.github.aborgatin.familyapp.ListOperations.pin;
+import static io.github.aborgatin.familyapp.SyncRequests.fieldsOf;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -244,10 +245,5 @@ class PinSyncTest {
                     .findFirst()
                     .orElseThrow())
         .toList();
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Map<String, Object> fieldsOf(Map<String, Object> change) {
-    return (Map<String, Object>) change.get("fields");
   }
 }

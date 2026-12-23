@@ -174,6 +174,11 @@ final class McpClients implements AutoCloseable {
     return text(result);
   }
 
+  /** Calls the tool and returns its error's code. */
+  static String code(McpSyncClient client, String tool, Map<String, Object> arguments) {
+    return JsonPath.read(error(client, tool, arguments), "$.code");
+  }
+
   static String text(McpSchema.CallToolResult result) {
     return ((McpSchema.TextContent) result.content().get(0)).text();
   }

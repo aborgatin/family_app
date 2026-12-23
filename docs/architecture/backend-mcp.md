@@ -504,7 +504,7 @@ pair, the authorize URL with `resource`, the code exchange and refresh forms), a
 consent screen as the web app does (`consent`), and `connect`s a logged-in Member to tokens.
 `McpServerTest` (`RANDOM_PORT`) calls `/mcp` through the MCP Java SDK's client
 (`HttpClientStreamableHttpTransport` with the bearer header), and posts raw requests for the 401s.
-`mcp.McpClients` wraps that client (`claudeOf`, `call`, `error`); the SDK's client drops
+`mcp.McpClients` wraps that client (`assistantOf`, `call`, `error`, `code`); the SDK's client drops
 arguments that are `null`, so a tool call that sends one goes through `McpClients.callRaw` (a
 plain JSON-RPC POST with `claudeTokenOf`'s token). Tests of the actions log call
 `AssistantActions.prune()` directly with `TestClock`.

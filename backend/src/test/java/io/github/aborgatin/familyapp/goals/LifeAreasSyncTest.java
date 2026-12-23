@@ -76,7 +76,7 @@ class LifeAreasSyncTest {
     assertThat(areas).allSatisfy(area -> assertThat(area.get("anchor")).isNull());
     String annaId = SyncRequests.memberId(anna);
     assertThat(areas).allSatisfy(area -> assertThat(area.get("memberId")).isEqualTo(annaId));
-    assertThat(GoalsSwitchTest.fieldsOf(GoalsSwitchTest.profiles(anna).get(0)))
+    assertThat(SyncRequests.fieldsOf(GoalsSwitchTest.profiles(anna).get(0)))
         .containsEntry("areasSeeded", true);
   }
 

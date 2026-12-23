@@ -83,10 +83,15 @@ public final class SyncRequests {
 
   /** The fields of the row as a first pull (since 0) returns them; {@code null} when absent. */
   @Nullable
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
   public static Map<String, Object> fields(Browser device, String table, UUID id) throws Exception {
     Map<String, Object> change = change(device, 0, table, id);
-    return change == null ? null : (Map<String, Object>) change.get("fields");
+    return change == null ? null : fieldsOf(change);
+  }
+
+  /** The fields of a pulled change; none for a tombstone. */
+  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
+  public static Map<String, Object> fieldsOf(Map<String, Object> change) {
+    return (Map<String, Object>) change.getOrDefault("fields", Map.of());
   }
 
   /** The id of the Member logged in on the device. */

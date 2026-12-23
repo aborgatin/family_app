@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links;
 import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.folderVisibility;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
+import static io.github.aborgatin.familyapp.SyncRequests.fieldsOf;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -236,13 +237,8 @@ class FoldersSyncTest {
   /** The fields of the starting Folders a first pull brings the Member. */
   private static List<Map<String, Object>> startingFolders(Browser device) throws Exception {
     return SyncRequests.changes(device, "folder").stream()
-        .map(FoldersSyncTest::fieldsOf)
+        .map(SyncRequests::fieldsOf)
         .filter(fields -> Boolean.TRUE.equals(fields.get("starting")))
         .toList();
-  }
-
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
-  private static Map<String, Object> fieldsOf(Map<String, Object> change) {
-    return (Map<String, Object>) change.getOrDefault("fields", Map.of());
   }
 }

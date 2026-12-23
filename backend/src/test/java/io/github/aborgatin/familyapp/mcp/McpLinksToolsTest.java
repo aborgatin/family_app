@@ -5,6 +5,7 @@ import static io.github.aborgatin.familyapp.LinkOperations.folderPin;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
+import static io.github.aborgatin.familyapp.mcp.McpClients.code;
 import static io.github.aborgatin.familyapp.mcp.McpClients.error;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -170,10 +171,6 @@ class McpLinksToolsTest {
 
   private static List<String> found(McpSyncClient client, String text) {
     return JsonPath.read(call(client, "search_links", Map.of("text", text)), "$.links[*].id");
-  }
-
-  private static String code(McpSyncClient client, String tool, Map<String, Object> arguments) {
-    return JsonPath.read(error(client, tool, arguments), "$.code");
   }
 
   private static Map<String, Object> links(UUID folderId, String... addresses) {

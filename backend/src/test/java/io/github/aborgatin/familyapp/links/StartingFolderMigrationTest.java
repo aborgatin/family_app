@@ -3,10 +3,10 @@ package io.github.aborgatin.familyapp.links;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.aborgatin.familyapp.MigrationSchema;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import java.util.UUID;
 import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,20 +28,28 @@ class StartingFolderMigrationTest {
   @Autowired DataSource dataSource;
   @Autowired JdbcTemplate jdbc;
 
+  MigrationSchema schema;
+
   @BeforeEach
+  void freshSchema() {
+    schema = new MigrationSchema(dataSource, jdbc, SCHEMA);
+    schema.drop();
+  }
+
   @AfterEach
   void dropSchema() {
-    jdbc.execute("DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+    schema.drop();
   }
 
   @Test
   void everyMemberAlreadyThereGetsAPrivateFolderOfTheirOwn() {
-    migrateTo("44");
-    UUID anna = member("anna@example.com", false);
-    UUID boris = member("boris@example.com", false);
-    member("gone@example.com", true);
+    schema.migrateTo("44");
+    UUID anna = schema.member("anna@example.com");
+    UUID boris = schema.member("boris@example.com");
+    UUID gone = schema.member("gone@example.com");
+    jdbc.update("UPDATE " + SCHEMA + ".member SET deleted = true WHERE id = ?", gone);
 
-    migrateTo("45");
+    schema.migrateTo("45");
 
     assertThat(
             jdbc.queryForList(
@@ -55,30 +63,5 @@ class StartingFolderMigrationTest {
         .containsExactlyInAnyOrder(
             tuple(anna, "Моё", "PRIVATE", true, false),
             tuple(boris, "Моё", "PRIVATE", true, false));
-  }
-
-  private void migrateTo(String version) {
-    Flyway.configure()
-        .dataSource(dataSource)
-        .schemas(SCHEMA)
-        .locations("classpath:db/migration")
-        .target(version)
-        .load()
-        .migrate();
-  }
-
-  private UUID member(String email, boolean deleted) {
-    UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO "
-            + SCHEMA
-            + ".member (id, family_id, email, password_hash, display_name, grammatical_gender,"
-            + " deleted) VALUES (?, (SELECT id FROM "
-            + SCHEMA
-            + ".family), ?, 'x', 'Имя', 'FEMININE', ?)",
-        id,
-        email,
-        deleted);
-    return id;
   }
 }

@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.mcp;
 
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
+import static io.github.aborgatin.familyapp.mcp.McpClients.code;
 import static io.github.aborgatin.familyapp.mcp.McpClients.error;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -460,11 +461,6 @@ class McpIdeasToolsTest {
         local.toLocalDate().toString(),
         "time",
         "%02d:%02d".formatted(local.getHour(), local.getMinute()));
-  }
-
-  /** The error code of the tool's call, which must be an error. */
-  private static String code(McpSyncClient client, String tool, Map<String, Object> arguments) {
-    return JsonPath.read(error(client, tool, arguments), "$.code");
   }
 
   /** {@code set_idea_status}'s {@code validation.failed}: its one field and code. */

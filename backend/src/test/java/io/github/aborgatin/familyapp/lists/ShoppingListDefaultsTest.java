@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
@@ -83,7 +82,7 @@ class ShoppingListDefaultsTest {
     Browser anna = SyncRequests.bootstrapAnna(mvc);
     String annasPull = firstPull(anna);
 
-    Browser boris = joinThroughAnInvite(anna);
+    Browser boris = SyncRequests.joinByInvite(mvc, anna);
 
     String borisPull = firstPull(boris);
     assertThat(changes(borisPull, "list"))
@@ -122,29 +121,6 @@ class ShoppingListDefaultsTest {
     assertThat(changes(after, "category"))
         .extracting(c -> field(c, "name"))
         .containsExactlyInAnyOrder("Продукты", "Бытовая химия");
-  }
-
-  /** Anna invites Boris, who registers through the link; returns his logged-in device. */
-  private Browser joinThroughAnInvite(Browser anna) throws Exception {
-    String url =
-        JsonPath.read(
-            anna.post("/api/invites")
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString(),
-            "$.url");
-    Browser boris = new Browser(mvc);
-    boris.openApp();
-    boris
-        .postJson(
-            "/api/invites/by-token/" + url.substring(url.lastIndexOf('/') + 1) + "/accept",
-            """
-            {"email":"boris@example.com","password":"boris-pass","displayName":"Борис",
-             "grammaticalGender":"MASCULINE"}
-            """)
-        .andExpect(status().isCreated());
-    return boris;
   }
 
   private static String firstPull(Browser device) throws Exception {

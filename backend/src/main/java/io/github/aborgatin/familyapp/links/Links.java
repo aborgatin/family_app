@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import io.github.aborgatin.familyapp.error.ApiException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,14 @@ public interface Links {
 
   /** The Folder with who sees it, or empty when it is unknown or deleted. */
   Optional<FolderSummary> folder(UUID folderId);
+
+  /**
+   * {@code folder.not_found}, for a Folder that is unknown or that the Member doesn't see: what a
+   * module answers when its own row names such a Folder.
+   */
+  static ApiException folderNotFound(UUID folderId) {
+    return Folder.notFound(folderId);
+  }
 
   /** Whether the Folder existed and was deleted (a deleted Folder stays deleted). */
   boolean folderDeleted(UUID folderId);

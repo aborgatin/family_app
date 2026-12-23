@@ -65,8 +65,7 @@ class FolderMuteService implements SyncableTable {
       return Outcome.IGNORED;
     }
     if (folder.isEmpty() || !folder.get().seenBy().contains(operation.memberId())) {
-      throw new ApiException(
-          HttpStatus.NOT_FOUND, "folder.not_found", Map.of("folderId", folderId.toString()));
+      throw Links.folderNotFound(folderId);
     }
     if (folder.get().isPrivate()) {
       throw new ApiException(
