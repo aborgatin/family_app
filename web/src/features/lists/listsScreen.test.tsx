@@ -473,9 +473,9 @@ describe('A toast on the tab screens', () => {
     renderApp('/');
     const section = await screen.findByRole('region', { name: 'Разделы' });
 
-    await user.click(within(section).getByRole('button', { name: 'Рецепты, скоро' }));
+    await user.click(within(section).getByRole('button', { name: 'Поездки, скоро' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Рецепты появятся скоро');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Поездки появятся скоро');
     expect(await aboveTabBar()).toBe(true);
   });
 });

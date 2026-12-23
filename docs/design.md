@@ -1025,7 +1025,7 @@ line, cut with an ellipsis), centred in its column:
   given only above 0; the link is then named «Идеи, ждут вашего ответа: 2» (the label, a comma, the
   badge's `label`).
 - **Upcoming** (`soon`, the already translated toast text): a button at 45% opacity, nothing
-  under the label, but named «Рецепты, скоро» so a screen reader says it. A tap shows
+  under the label, but named «Поездки, скоро» so a screen reader says it. A tap shows
   `soon` in the grid's own `Toast` (`info`), one at a time, the latest tap's; ⓧ closes it, and it
   goes with the screen.
 - Keyboard: Tab reaches each tile in order (accent outline, offset 2px), Enter opens or shows it.

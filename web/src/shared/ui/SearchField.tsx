@@ -14,8 +14,8 @@ interface SearchFieldProps {
 
 /**
  * An iOS search field over the list it narrows as the Member types: a magnifier, the text, and a ⊗
- * that empties it while there is some and keeps the focus (Esc empties it too). Goes above the list, on the page background,
- * with its `filters` in a row under it.
+ * that empties it while there is some and keeps the focus (Esc empties it too). Goes above the
+ * list, on the page background, with its `filters` in a row under it.
  */
 export function SearchField({ label, value, onChange, filters }: SearchFieldProps) {
   const { t } = useTranslation();
