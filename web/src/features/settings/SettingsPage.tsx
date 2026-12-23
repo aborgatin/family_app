@@ -24,9 +24,9 @@ interface SettingsPageProps {
 /**
  * The Settings screen (`/settings`), «Настройки», a short table of contents (spec #222): the
  * profile card; «Уведомления», «Ассистенты», «Команда «В Семью»» (while «Ссылки» is on, or while the
- * Member has a Shortcut key, so that a lost phone's can be revoked), «Главный экран» and «Тема»; «Общее для семьи»
- * («Взрослые и дети», «Лекарства»); then «Что нового». Each row but «Тема» opens its own screen; a value on the right
- * only ever shows a state, never a count.
+ * Member has a Shortcut key, so that a lost phone's can be revoked), «Главный экран» and «Тема»;
+ * «Общее для семьи» («Взрослые и дети», «Лекарства»); then «Что нового». Each row but «Тема» opens
+ * its own screen; a value on the right only ever shows a state, never a count.
  */
 export function SettingsPage({ homePath, homeChoicesPath, useModuleShown }: SettingsPageProps) {
   const { t } = useTranslation();

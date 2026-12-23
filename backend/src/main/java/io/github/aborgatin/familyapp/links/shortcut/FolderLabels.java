@@ -15,7 +15,7 @@ import java.util.UUID;
  * name, the name with the Visibility («Кино · личная»); if that still isn't enough, with the start
  * of its id too («Кино · общая · 3f2a»), then all of it. So no two are the same, also when a Folder
  * is really called what another would be shown as. A label holds nothing that depends on the other
- * Folders' order, so one that is gone by the time it comes back names no other Folder.
+ * Folders' order, so it never comes to name another Folder because the order changed.
  */
 final class FolderLabels {
 

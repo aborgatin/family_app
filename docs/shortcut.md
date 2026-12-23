@@ -9,6 +9,9 @@ In the steps `<address>` stands for the installation's own address and `<key>` f
 Neither belongs in this file, an Issue or a screenshot. The actions have the names of the English
 Shortcuts app.
 
+These steps were written without an iPhone. What only a phone can confirm is marked **(try: …)**;
+#270 tries each and corrects the step.
+
 ## What the server answers
 
 Every answer is JSON with a `message`, a short Russian text to show as it is, errors included. The
@@ -30,12 +33,14 @@ new Shortcut named «В Семью»:
 
 1. **What it accepts.** In the Shortcut's details turn on *Show in Share Sheet*. In the first
    block, *Receive … from Share Sheet*, leave only *URLs* and *Text*; *If there's no input*: *Stop
-   and Respond*, with «Откройте «Поделиться» в другом приложении».
+   and Respond*, with «Откройте «Поделиться» в другом приложении». **(try: Safari, YouTube and
+   Instagram all offer «В Семью» with only these two)**
 2. *Text*: `<key>`, nothing else, no spaces or line breaks around it. Rename its result to `Key`.
 3. *Text*: the variable *Shortcut Input*. It turns whatever was shared into text. Rename its result
-   to `Shared`.
+   to `Shared`. **(try: an app that gives both a text and an address)**
 4. **The Folders.** *Get Contents of URL*: `<address>/api/shortcut/folders`, method *GET*, one
-   header `Authorization` with `Bearer `, a space, then the variable `Key`.
+   header `Authorization` with the word `Bearer`, one space, then the variable `Key`. **(try: with a
+   revoked key, the server's `401` still reaches step 6 as an answer, not as an error of iOS)**
 5. *Get Dictionary Value*: *Value* for `folders` in *Contents of URL*. Rename its result to
    `Folders`.
 6. *If* `Folders` *does not have any value*:
@@ -43,13 +48,18 @@ new Shortcut named «В Семью»:
    - *Show Alert* with that value, *Show Cancel Button* off;
    - *Stop This Shortcut*;
    - *End If* (remove *Otherwise*).
+
+   **(try: airplane mode, where iOS should show its own error. While the app restarts, the answer
+   may have no `message`, and the alert would be empty)**
 7. **The choice.** *Choose from List*: `Folders`, prompt «Куда сохранить?», *Select Multiple* off.
-   The first is the Folder used last.
+   The first is the Folder used last. **(try: with one Folder only)**
 8. **The note.** *Ask for Input*: *Text*, prompt «Заметка (можно пропустить)», the default answer
    empty. *Done* with nothing typed skips it; *Cancel* stops the Shortcut and saves nothing.
+   **(try: both)**
 9. **Saving.** *Get Contents of URL*: `<address>/api/shortcut/links`, method *POST*, the same
    header as in step 4, *Request Body*: *JSON* with three *Text* fields: `shared` = `Shared`,
-   `folder` = *Chosen Item*, `note` = *Provided Input*.
+   `folder` = *Chosen Item* (step 7's result), `note` = step 8's result **(try: its name, *Provided
+   Input* or *Ask for Input*, depends on the iOS version)**.
 10. **The text at the end.** *Get Dictionary Value*: *Value* for `message` in *Contents of URL*
     (step 9's), then *Show Notification* with it (*Show Alert*, if notifications of Shortcuts are
     off).
@@ -64,13 +74,16 @@ the chosen text back as it came.
 
 Each phone has a key of its own, so that a lost one is revoked alone.
 
-1. On the first phone, in the Shortcut's details, *Setup*: add an import question for the *Text* of
-   step 2, «Ключ этого телефона», with an empty default answer. **Check that the default is empty**:
-   otherwise the first phone's key goes along with the Shortcut.
-2. Share the Shortcut to the other phone only (AirDrop, or its iCloud link: whoever has the link
-   sees `<address>`).
-3. On the second phone, its Member makes a key in their own «Семья» and pastes it when the import
-   asks.
+1. On the first phone, duplicate the Shortcut and **delete the key from the *Text* of step 2 in the
+   copy**. Share only the copy: a Shortcut is shared with the texts in it, so the original would
+   give the first phone's key away.
+2. In the copy's details, *Setup*: add an import question for that *Text*, «Ключ этого телефона»,
+   with an empty default answer. **(try: the question is asked on import, also over AirDrop; if not,
+   the key is pasted into step 2 by hand)**
+3. Share the copy to the other phone only (AirDrop, or its iCloud link: whoever has the link sees
+   `<address>`), then delete it.
+4. On the second phone, its Member makes a key in their own «Семья», pastes it when the import asks,
+   and names the Shortcut «В Семью».
 
 ## When it stops working
 

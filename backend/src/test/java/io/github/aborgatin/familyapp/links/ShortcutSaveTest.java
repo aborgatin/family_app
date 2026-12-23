@@ -117,7 +117,7 @@ class ShortcutSaveTest {
 
   @Test
   void theAddressIsFoundOnALineOfItsOwn() throws Exception {
-    phone.save("Дюна\nтрейлер\nhttps://example.com/dune\n", "Моё").andExpect(status().isCreated());
+    phone.save("Дюна\nhttps://example.com/dune\nтрейлер\n", "Моё").andExpect(status().isCreated());
 
     assertThat(saved(anna)).containsEntry("address", "https://example.com/dune");
   }
