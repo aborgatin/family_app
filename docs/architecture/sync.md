@@ -560,7 +560,11 @@ auth.required` without one) tells open apps when to pull:
   when an Item was ticked off on this device, which orders it among the Done Items until the
   server's `doneAt` arrives (no client timestamp is ever sent), and when «Скрыть» was pressed
   here (a List's `doneHiddenHereAt`, until its `doneHiddenAt` arrives; #93). Each press carries a
-  new `hideDone` id, so `upsertRow` sends every press. A new
+  new `hideDone` id, so `upsertRow` sends every press. `records` is what the server will record by
+  itself with the upsert in the Member's one row of another table (`ONE_ROW_TABLES`: `last_folder`,
+  with a new Link): written to that local row and kept with the operation, never pushed, and applied
+  again after a pull while it is pending, also once the operation's own row is deleted. A row the
+  device made up before the server's first one gives way to it (their ids differ). A new
   List field (`doneHiddenAt`, #93; `keepBoughtInPlace`, #147; `icon`, `iconColor`, #212) needs no
   store version either.
 - **Sync engine** (`engine.ts`): pushes the Outbox in order (batches of 100), drops what the server
@@ -599,7 +603,8 @@ auth.required` without one) tells open apps when to pull:
   their own tombstones. A Folder and its Pins are the same (#262).
 - **Ignored operation** (delete wins): dropped from the Outbox, and the local row is removed with
   its dependents: the record is deleted on the server, and a pull may not send its tombstone
-  again (it was already pulled, or a full pull left it out).
+  again (it was already pulled, or a full pull left it out). One with `records` also makes the next
+  pull a full one: the server recorded nothing, so its own copy of that row comes back.
 - **Rows kept when deleted** (`KEPT_WHEN_DELETED` in `localStore.ts`: `medicine`): a delete here,
   and an `ignored` operation on one, keep the local row marked `deleted: true` instead of removing
   it, as the server's pull sends it, so a deleted Medicine's name stays on past doses offline too.

@@ -17,7 +17,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import { illnessToJoin, takesEvent } from './illnessRules';
-import { type Illness, type IllnessEvent } from './medicalTypes';
+import type { Illness, IllnessEvent } from './medicalTypes';
 import {
   DOCUMENT_TYPES,
   documentFileError,

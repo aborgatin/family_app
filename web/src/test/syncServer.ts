@@ -112,6 +112,12 @@ const RESTORED_WITH: readonly { parent: string; table: string; key: string }[] =
   { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
 ];
 
+/**
+ * The id the server gives the Member's `last_folder` row with their first Link: above any id a
+ * device makes up, so a made-up row left beside it is always read first and shows in a test.
+ */
+const FIRST_LAST_FOLDER_ID = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+
 /** The rejection used when `rejectWhen`'s predicate just answers `true`. */
 const VALIDATION_FAILED = { code: 'validation.failed', params: { errors: [] } };
 
@@ -367,7 +373,7 @@ class FakeSyncServer {
         { ...operation.fields, creatorId: anna.id, createdAt: now },
         false,
       );
-      const last = this.rows('last_folder')[0]?.id ?? crypto.randomUUID();
+      const last = this.rows('last_folder')[0]?.id ?? FIRST_LAST_FOLDER_ID;
       this.write('last_folder', last, { folderId }, false);
     } else if (operation.table === 'idea' && current === undefined) {
       // A new Idea (#191): the server stamps when it was made, its last activity then too.

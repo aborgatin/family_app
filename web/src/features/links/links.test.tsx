@@ -405,6 +405,22 @@ describe('The Folder offered, kept offline', () => {
     });
     expect(offered(await openSheet(user))).toBe('Кино');
   });
+
+  it('is the server’s again when the server rejects the Link', async () => {
+    const user = userEvent.setup();
+    renderApp('/links');
+    await screen.findByRole('link', { name: /Моё/ });
+    syncServer.goOffline();
+    await saveInto(user, 'Еда', soup);
+    syncServer.rejectWhen(({ table }) => table === 'link');
+    syncServer.seed('folder', [folderRow(3, 'Новая')]);
+
+    reconnect();
+
+    // The pull after the rejection has landed.
+    await screen.findByRole('link', { name: /Новая/ });
+    expect(offered(await openSheet(user))).toBe('Кино');
+  });
 });
 
 describe('«Новая ссылка» while a pull comes', () => {
