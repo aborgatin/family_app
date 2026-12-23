@@ -16,12 +16,12 @@ import java.util.Random;
  * form they are uploaded in. As an iPhone writes them, both have their {@code moov}, which says
  * what they are, at the end.
  */
-final class VideoFiles {
+public final class VideoFiles {
 
-  static final String FORM = "multipart/form-data; boundary=video-form";
+  public static final String FORM = "multipart/form-data; boundary=video-form";
 
   /** MP4, H.264, 10 seconds, 15 KB. */
-  static final byte[] H264 = resource("h264.mp4");
+  public static final byte[] H264 = resource("h264.mp4");
 
   /** MOV, HEVC, 2 seconds. */
   static final byte[] HEVC = resource("hevc.mov");
@@ -45,7 +45,7 @@ final class VideoFiles {
   }
 
   /** The body of an upload: the text fields, then the {@code file}; {@link #FORM} is its type. */
-  static byte[] form(Map<String, String> fields, byte[] file) {
+  public static byte[] form(Map<String, String> fields, byte[] file) {
     return joined(fields(fields), filePart(file), end());
   }
 

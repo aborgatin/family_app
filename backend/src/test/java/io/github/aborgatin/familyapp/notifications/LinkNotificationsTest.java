@@ -19,6 +19,8 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
+import io.github.aborgatin.familyapp.files.InMemoryLargeFileStore;
+import io.github.aborgatin.familyapp.links.VideoFiles;
 import io.github.aborgatin.familyapp.sync.Write;
 import io.github.aborgatin.familyapp.sync.Writes;
 import java.time.Duration;
@@ -43,7 +45,12 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({PostgresTestcontainer.class, TestClock.Config.class, FakePushGateway.Config.class})
+@Import({
+  PostgresTestcontainer.class,
+  TestClock.Config.class,
+  InMemoryLargeFileStore.Config.class,
+  FakePushGateway.Config.class
+})
 class LinkNotificationsTest {
 
   static final String ANNA_PHONE = "https://web.push.apple.com/anna-phone";
@@ -113,6 +120,24 @@ class LinkNotificationsTest {
 
     later(Duration.ofMinutes(10));
     assertThat(gateway.pushes()).hasSize(1);
+  }
+
+  /** A video from the phone (#267) is a Link like any other, by its name. */
+  @Test
+  void aVideoSavedAsALinkIsNamedToo() throws Exception {
+    boris
+        .postBytes(
+            "/api/links/videos",
+            VideoFiles.FORM,
+            VideoFiles.form(
+                Map.of("linkId", UUID.randomUUID().toString(), "folderId", cinema.toString()),
+                VideoFiles.H264))
+        .andExpect(status().isCreated());
+
+    later(Duration.ofMinutes(2));
+
+    assertThat(gateway.endpoints()).containsExactly(ANNA_PHONE);
+    assertThat(payload(0).get("linkNames")).isEqualTo(json("[\"Видео\"]"));
   }
 
   @Test

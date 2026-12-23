@@ -1,9 +1,13 @@
 package io.github.aborgatin.familyapp.links.shortcut;
 
 import io.github.aborgatin.familyapp.family.Members;
+import io.github.aborgatin.familyapp.links.video.VideoForm;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,5 +53,26 @@ class ShortcutController {
   Saved save(@RequestBody NewLink link) {
     links.save(members.current().id(), link.shared(), link.folder(), link.note());
     return new Saved(ShortcutMessages.saved(link.folder()));
+  }
+
+  /**
+   * A video from Photos: a form ({@code multipart/form-data}, read as it arrives) with {@code
+   * folder} and {@code note} as in {@link NewLink}, and the {@code file}.
+   */
+  @PostMapping(
+      path = ShortcutSecurityConfig.PATH + "videos",
+      consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @ResponseStatus(HttpStatus.CREATED)
+  Saved saveVideo(HttpServletRequest request) {
+    UUID memberId = members.current().id();
+    String[] folder = new String[1];
+    VideoForm.read(
+        request,
+        links.maxVideoBytes(),
+        form -> {
+          links.saveVideo(memberId, form);
+          folder[0] = form.field("folder");
+        });
+    return new Saved(ShortcutMessages.saved(folder[0]));
   }
 }
