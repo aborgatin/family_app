@@ -64,9 +64,7 @@ export function shownTitle(link: Pick<LinkRow, 'title' | 'pageTitle'>): string |
 }
 
 /** What a Link's row is called: the title shown, else its note, else its address. */
-export function shownName(
-  link: Pick<LinkRow, 'title' | 'pageTitle' | 'note' | 'address'>,
-): string {
+export function shownName(link: Pick<LinkRow, 'title' | 'pageTitle' | 'note' | 'address'>): string {
   return shownTitle(link) ?? link.note ?? link.address;
 }
 
@@ -119,7 +117,9 @@ function searched(text: string): string {
 export function findLinks(links: readonly Link[], text: string): Link[] {
   const wanted = searched(text.trim());
   return links.filter((link) =>
-    [shownTitle(link), link.note, link.address].some((field) => field !== null && searched(field).includes(wanted)),
+    [shownTitle(link), link.note, link.address].some(
+      (field) => field !== null && searched(field).includes(wanted),
+    ),
   );
 }
 

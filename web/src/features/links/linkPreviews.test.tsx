@@ -43,7 +43,7 @@ describe('A Link’s preview', () => {
     const room = frame(before);
 
     syncServer.change('link', bare.id, { pageTitle: 'Дюна — Кино', pictureId: 'a1' });
-    announceChanges();
+    await announceChanges();
 
     const after = await row(/Дюна — Кино/);
     expect(linkRows('Ссылки')).toEqual(['web · Дюна — Кино | example.com']);

@@ -449,13 +449,13 @@ production.
 
 ## Document files
 
-Documents on Medical cards are files (PDFs, photos), and a Recipe can have a cover (a small photo,
-ADR-0016). Their contents live in a Cloudflare R2 bucket
-of their own, not in PostgreSQL and not in a backup bucket; the database keeps each file's metadata
-and object key (ADR-0010). Documents are under `documents/`, covers under `recipe-covers/`: one
-bucket, one key, one backup, nothing to set up for covers. The app encrypts every file before
-uploading it (AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`), so the bucket only ever holds
-ciphertext.
+Documents on Medical cards are files (PDFs, photos), a Recipe can have a cover (a small photo,
+ADR-0016), and a saved Link the small picture of its page. Their contents live in a Cloudflare R2
+bucket of their own, not in PostgreSQL and not in a backup bucket; the database keeps each file's
+metadata and object key (ADR-0010). Documents are under `documents/`, covers under `recipe-covers/`,
+Links' pictures under `link-pictures/`: one bucket, one key, one backup, nothing to set up for the
+last two. The app encrypts every file before uploading it (AES-256-GCM with
+`DOCUMENTS_ENCRYPTION_KEY`), so the bucket only ever holds ciphertext.
 
 Set up once, before the first deploy that needs it, in the Cloudflare dashboard:
 
@@ -512,7 +512,7 @@ readable. Without the passphrase no dump can be restored, so keep it, with `.env
    [Document files](#document-files), read with an Object Read token) to `BACKUP_DOCUMENTS_TARGET`
    (a B2 bucket of its own). Objects are copied as they are, same keys and bytes: the app encrypted
    them already, so there is no crypt layer here. It covers the whole
-   bucket, Recipes' covers too. A run with no new files transfers nothing. An
+   bucket, Recipes' covers and Links' pictures too. A run with no new files transfers nothing. An
    object gone from R2 is deleted in the target, which B2 (`hard_delete = false`, its default) turns
    into *hiding* it; an overwritten one keeps its old version. The bucket's lifecycle rule deletes
    hidden versions 30 days after hiding, and the B2 key has no `deleteFiles`, so nothing else can

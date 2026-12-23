@@ -515,7 +515,8 @@ focus sign, as on iOS. Fine pointer: 36px row, and the focused field gets the ac
 submits the surrounding `Form`, unless the row auto-saves: with `onCommit` (from
 `useAutoSaveText()`), leaving the field or Enter saves, Esc (`onRevert`) puts the saved value back,
 and `busy` shows the `Spinner` at the right of the row. `placeholder` shows an example of what to
-type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/мл», «например, 5 мл»); the
+type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/мл», «например, 5 мл»), or
+what holds until something is typed (a Link's title from its page); the
 label stays the field's name. `inputMode` `decimal` asks touch keyboards for digits and a decimal
 separator (a Goal's numbers); the text stays as typed, a decimal comma included. `labelHidden`:
 under a group header that already names the field («Коротко» on «Новая идея»), the label names it
@@ -1137,7 +1138,8 @@ lines between the rows start at the text.
 
 What fills a Link's `RowPicture`: its source's icon, white on `instagram` pink, `youtube` red,
 `telegram` blue (our own simple drawings, as lucide has no brand icons), or `web`, a globe on grey,
-for any other site. A page's own picture can take its place without moving the text. Decorative: the
+for any other site. With `picture`, the page's own covers the icon once it is loaded, cut to the
+square, without moving the text; until then, and when it can't be, the icon shows. Decorative: the
 row names the source.
 
 ### CoverPicture

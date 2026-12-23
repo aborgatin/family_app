@@ -21,7 +21,14 @@ import { linkSource } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
-import { foldersFor, shownTitle, useLinks, type Link, type LinkDetails, type Links } from './useLinks';
+import {
+  foldersFor,
+  shownTitle,
+  useLinks,
+  type Link,
+  type LinkDetails,
+  type Links,
+} from './useLinks';
 
 /**
  * A Link's own screen (`/links/:linkId`), titled with its title or its page's, back to its Folder (to the search

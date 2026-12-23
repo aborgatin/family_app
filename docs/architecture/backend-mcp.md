@@ -363,7 +363,8 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     so on every connection, also while the Member has «Ссылки» off (that hides only its tile).
     A Folder answers `{id, name, visibility, pinned, links, url}` (`links`: how many), a Link
     `{id, title, note, address, creator {id, name}, added {date, time}, url}` without the keys of
-    `title`, `note` and `address` it doesn't have. URLs: `/links/folders/<id>`, `/links/<id>`. A
+    `title`, `note` and `address` it doesn't have; `title` is the title shown, the page's (#263)
+    without one of the Member's. URLs: `/links/folders/<id>`, `/links/<id>`. A
     Folder the Member doesn't see is `folder.not_found`, a Link `link.not_found` (404,
     `params.linkId`, an MCP-only code); both messages are in `ToolErrors`.
     - `list_folders()`: `folders` in the order of «Ссылки». `get_folder(folderId)`: `folder` and

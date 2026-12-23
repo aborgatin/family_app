@@ -300,7 +300,7 @@ _Avoid_: Meal prep, freezer, batch cooking (a Batch is a Notification's)
 ## Links
 
 **Link** — «Ссылка»:
-A web address a Member saved in a Folder, with a title and an optional **note** («Заметка») on why; the Member who saved it is its Creator. It has no "read" state. For Links, note is the term, not an Item's Description.
+A web address a Member saved in a Folder, with a title (its page's, until a Member writes one) and an optional **note** («Заметка») on why; the Member who saved it is its Creator. It has no "read" state. For Links, note is the term, not an Item's Description.
 _Avoid_: Bookmark, URL, post, Issue link (an Idea's), Invite
 
 **Folder** — «Папка»:
