@@ -1,7 +1,10 @@
 // How Items and Item history names are compared and sorted; shared by `useItems()` and
 // `useItemHistory()`.
 
-/** A name as the Item history keys it, and as adding compares Items: trimmed and lower-cased. */
+/**
+ * A name as adding by hand and its suggestions compare it: trimmed and lower-cased. A Recipe's
+ * Ingredients and the server's Item history compare by `ingredientKey`, which takes ё for е too.
+ */
 export function normalizedName(name: string): string {
   return name.trim().toLowerCase();
 }

@@ -204,6 +204,7 @@ tasks.processResources {
 tasks.processTestResources {
   from("../web/src/features/goals/cases") { into("goals/cases") }
   from("../web/src/serviceWorker/fixtures") { into("push/fixtures") }
+  from("../web/src/shared/cases") { into("shared/cases") }
 }
 
 spotless {

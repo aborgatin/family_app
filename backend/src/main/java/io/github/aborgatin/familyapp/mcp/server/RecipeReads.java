@@ -1,12 +1,11 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.error.ApiException;
+import io.github.aborgatin.familyapp.lists.ItemNames;
 import io.github.aborgatin.familyapp.recipes.Recipes;
 import io.github.aborgatin.familyapp.recipes.Recipes.IngredientView;
 import io.github.aborgatin.familyapp.recipes.Recipes.RecipeView;
-import java.text.Normalizer;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -115,18 +114,10 @@ class RecipeReads {
     return answer;
   }
 
-  /** Whether the Recipe's name, or an Ingredient's, contains the text, by {@link #key}. */
+  /** Whether the Recipe's name, or an Ingredient's, contains the text, by {@link ItemNames#key}. */
   private static boolean contains(RecipeView recipe, String text) {
     return Stream.concat(
             Stream.of(recipe.name()), recipe.ingredients().stream().map(IngredientView::name))
-        .anyMatch(name -> key(name).contains(key(text)));
-  }
-
-  /** The web app's {@code ingredientKey}: no case, no spaces around, ё as е. */
-  private static String key(String name) {
-    return Normalizer.normalize(name, Normalizer.Form.NFC)
-        .strip()
-        .toLowerCase(Locale.ROOT)
-        .replace('ё', 'е');
+        .anyMatch(name -> ItemNames.key(name).contains(ItemNames.key(text)));
   }
 }

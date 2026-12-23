@@ -81,12 +81,17 @@ public final class SyncRequests {
     return JsonPath.read(body, "$.changes[?(@.table=='" + table + "')]");
   }
 
+  /** The fields a pulled change carries. */
+  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
+  public static Map<String, Object> fieldsOf(Map<String, Object> change) {
+    return (Map<String, Object>) change.get("fields");
+  }
+
   /** The fields of the row as a first pull (since 0) returns them; {@code null} when absent. */
   @Nullable
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
   public static Map<String, Object> fields(Browser device, String table, UUID id) throws Exception {
     Map<String, Object> change = change(device, 0, table, id);
-    return change == null ? null : (Map<String, Object>) change.get("fields");
+    return change == null ? null : fieldsOf(change);
   }
 
   /** The id of the Member logged in on the device. */

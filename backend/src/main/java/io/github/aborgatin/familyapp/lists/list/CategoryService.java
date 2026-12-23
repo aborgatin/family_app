@@ -24,11 +24,17 @@ class CategoryService implements SyncableTable {
 
   private final CategoryRepository categories;
   private final ItemRepository items;
+  private final ItemHistoryService history;
   private final VisibleLists visibleLists;
 
-  CategoryService(CategoryRepository categories, ItemRepository items, VisibleLists visibleLists) {
+  CategoryService(
+      CategoryRepository categories,
+      ItemRepository items,
+      ItemHistoryService history,
+      VisibleLists visibleLists) {
     this.categories = categories;
     this.items = items;
+    this.history = history;
     this.visibleLists = visibleLists;
   }
 
@@ -87,11 +93,15 @@ class CategoryService implements SyncableTable {
     return Outcome.APPLIED;
   }
 
-  /** Deletes the Category and moves its Items, Done ones included, to the Unnamed category. */
+  /**
+   * Deletes the Category and moves its Items, Done ones included, to the Unnamed category; the Item
+   * history forgets it too.
+   */
   private Outcome delete(CategoryEntity category) {
     category.markDeleted();
     categories.saveAndFlush(category);
     items.moveToUnnamedCategory(category.id());
+    history.categoryDeleted(category.id());
     return Outcome.APPLIED;
   }
 

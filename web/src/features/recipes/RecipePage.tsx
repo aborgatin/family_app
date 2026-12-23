@@ -11,6 +11,7 @@ import {
   Sections,
   StepperRow,
   TextRow,
+  Toast,
 } from '@/shared/ui';
 import { amountFor } from './amounts';
 import { NoRecipe } from './NoRecipe';
@@ -18,18 +19,23 @@ import { RecipeCover } from './RecipeCover';
 import { NUMBER_RANGE } from './recipeLimits';
 import { RECIPES_PATH, recipeEditPath } from './recipesPaths';
 import { recipeByline } from './recipeTexts';
+import { ToShoppingSheet } from './ToShoppingSheet';
 import { isNameOnly, useRecipe, type Recipe } from './useRecipes';
+import type { AddedToShopping } from './useToShopping';
 
 /**
  * A Recipe's screen (`/recipes/:recipeId`), back to the Recipes: its picture, «В избранные» (the
- * same button takes it back out), then what it has of the Ingredients, the steps, the note, the
- * source and the estimates per serving; what it doesn't have isn't shown. «Изменить» opens its
- * form. An unknown Recipe, or one deleted while the screen is open, says so.
+ * same button takes it back out) and «В покупки» (`ToShoppingSheet`), then what it has of the
+ * Ingredients, the steps, the note, the source and the estimates per serving; what it doesn't have
+ * isn't shown. «Изменить» opens its form. An unknown Recipe, or one deleted while the screen is
+ * open, says so.
  */
 export function RecipePage() {
   const { t } = useTranslation();
   const { recipeId } = useParams();
   const { load, recipe, setFavourite } = useRecipe(recipeId);
+  const [toShopping, setToShopping] = useState(false);
+  const [added, setAdded] = useState<AddedToShopping>();
   if (recipe === undefined) return <NoRecipe loading={load.status === 'loading'} />;
 
   const { source, note, steps, ingredients } = recipe;
@@ -41,6 +47,22 @@ export function RecipePage() {
       back={{ to: RECIPES_PATH, title: t('recipes.title') }}
       actions={<Link to={recipeEditPath(recipe.id)}>{t('recipes.edit')}</Link>}
     >
+      {toShopping && (
+        <ToShoppingSheet
+          recipe={recipe}
+          onAdded={setAdded}
+          onClose={() => {
+            setToShopping(false);
+          }}
+        />
+      )}
+      <Toast
+        tone="info"
+        message={added === undefined ? undefined : t('recipes.shopping.added', { ...added })}
+        onClose={() => {
+          setAdded(undefined);
+        }}
+      />
       <Sections>
         <CoverHeader picture={<RecipeCover recipe={recipe} />} />
         <GroupedSection>
@@ -49,6 +71,16 @@ export function RecipePage() {
             title={t(recipe.favourite ? 'recipes.fromFavourites' : 'recipes.toFavourites')}
             onClick={() => void setFavourite(recipe, !recipe.favourite)}
           />
+          {ingredients.length > 0 && (
+            <ListRow
+              accent
+              title={t('recipes.shopping.title')}
+              onClick={() => {
+                setAdded(undefined);
+                setToShopping(true);
+              }}
+            />
+          )}
         </GroupedSection>
         {isNameOnly(recipe) && (
           <GroupedSection messages={[{ text: t('recipes.nameOnly') }]}>

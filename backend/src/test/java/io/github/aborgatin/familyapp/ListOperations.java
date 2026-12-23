@@ -25,6 +25,14 @@ public final class ListOperations {
         "item", id, "{\"listId\":\"%s\",\"text\":\"%s\"}".formatted(listId, text));
   }
 
+  /** Creates a Category of the List at this position. */
+  public static String category(UUID id, UUID listId, String name, double position) {
+    return SyncRequests.upsert(
+        "category",
+        id,
+        "{\"listId\":\"%s\",\"name\":\"%s\",\"position\":%s}".formatted(listId, name, position));
+  }
+
   /** Marks the Item Done, or open again. */
   public static String done(UUID id, boolean done) {
     return SyncRequests.upsert("item", id, "{\"done\":%s}".formatted(done));

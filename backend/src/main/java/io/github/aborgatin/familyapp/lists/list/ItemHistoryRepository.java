@@ -24,6 +24,11 @@ interface ItemHistoryRepository extends Repository<ItemHistoryEntity, UUID> {
   /** Every row written after this Version, deleted ones included (the sync pull). */
   List<ItemHistoryEntity> findByVersionGreaterThan(long version);
 
+  /** The names that last had this Category have none any more: it was deleted. */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("UPDATE ItemHistoryEntity h SET h.categoryId = NULL WHERE h.categoryId = :categoryId")
+  void forgetCategory(@Param("categoryId") UUID categoryId);
+
   /** Soft-deletes the List's history (S2), as {@code ItemRepository.markDeletedInList}. */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query(

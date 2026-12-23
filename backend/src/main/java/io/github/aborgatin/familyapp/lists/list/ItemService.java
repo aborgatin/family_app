@@ -110,7 +110,7 @@ class ItemService implements SyncableTable {
     item.assignTo(assigneeId);
     item.markDone(done, operation.memberId(), now);
     save(item, done, now);
-    history.used(list, item.text(), now);
+    history.used(list, item.text(), item.categoryId(), now);
     events.publishEvent(new ItemAdded(listId, item.id(), operation.memberId(), operation.via()));
     assigned(item, null, operation);
     return Outcome.APPLIED;
@@ -131,6 +131,7 @@ class ItemService implements SyncableTable {
     UUID assigneeId = assigneeId(operation, item.assigneeId(), list);
     // The history keeps a name when it is given (a new text) or used again (Done → open).
     boolean nameUsed = !details.text().equals(item.text()) || (item.done() && !done);
+    boolean moved = !Objects.equals(categoryId, item.categoryId());
     boolean turnsDone = done && !item.done();
     UUID previousAssigneeId = item.assigneeId();
     Instant now = clock.instant();
@@ -143,7 +144,9 @@ class ItemService implements SyncableTable {
     // Turning Done true again (the other device's tick) is no turn, so it adds no second copy.
     save(item, turnsDone, now);
     if (nameUsed) {
-      history.used(list, item.text(), now);
+      history.used(list, item.text(), item.categoryId(), now);
+    } else if (moved) {
+      history.moved(list, item.text(), item.categoryId());
     }
     assigned(item, previousAssigneeId, operation);
     return Outcome.APPLIED;

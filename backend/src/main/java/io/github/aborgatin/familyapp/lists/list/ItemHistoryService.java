@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.lists.list;
 
 import io.github.aborgatin.familyapp.error.ApiException;
+import io.github.aborgatin.familyapp.lists.ItemNames;
 import io.github.aborgatin.familyapp.lists.ListKind;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
@@ -8,16 +9,19 @@ import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
  * The {@code item_history} table (spec #4; ticket #74): the names ever added to a Shopping list,
- * for autocomplete. The server keeps it as Items are written ({@link #used}); the push may only
- * delete a row (a mistyped name, ticket #78), never upsert one ({@code sync.read_only}). Seen and
- * deleted by the Members who may see its List (A1).
+ * for autocomplete, each with the Category it last had there, where a Recipe's Ingredient lands
+ * (#255). The server keeps it as Items are written ({@link #used}); the push may only delete a row
+ * (a mistyped name, ticket #78), never upsert one ({@code sync.read_only}). Seen and deleted by the
+ * Members who may see its List (A1).
  */
 @Service
 class ItemHistoryService implements SyncableTable {
@@ -58,23 +62,43 @@ class ItemHistoryService implements SyncableTable {
 
   /**
    * An Item of this List was given this name (created, renamed or set open again): upserts the
-   * name's row with its latest spelling and {@code at}, reviving it if a Member removed it. Only
-   * Shopping lists keep a history.
+   * name's row with its latest spelling, the Item's Category and {@code at}, reviving it if a
+   * Member removed it. Only Shopping lists keep a history.
    */
-  void used(ListEntity list, String name, Instant at) {
+  void used(ListEntity list, String name, @Nullable UUID categoryId, Instant at) {
     if (list.kind() != ListKind.SHOPPING) {
       return;
     }
     ItemHistoryEntity row =
         history
-            .findByListIdAndNormalizedName(list.id(), ItemHistoryEntity.normalize(name))
+            .findByListIdAndNormalizedName(list.id(), ItemNames.key(name))
             .map(
                 found -> {
-                  found.used(name, at);
+                  found.used(name, categoryId, at);
                   return found;
                 })
-            .orElseGet(() -> new ItemHistoryEntity(list.id(), name, at));
+            .orElseGet(() -> new ItemHistoryEntity(list.id(), name, categoryId, at));
     history.saveAndFlush(row);
+  }
+
+  /**
+   * An Item of this List was moved to another Category: its name has that one now. A name a Member
+   * removed stays removed.
+   */
+  void moved(ListEntity list, String name, @Nullable UUID categoryId) {
+    history
+        .findByListIdAndNormalizedName(list.id(), ItemNames.key(name))
+        .filter(row -> !row.deleted())
+        .ifPresent(
+            row -> {
+              row.moveTo(categoryId);
+              history.saveAndFlush(row);
+            });
+  }
+
+  /** The Category was deleted: the names that last had it have none. */
+  void categoryDeleted(UUID categoryId) {
+    history.forgetCategory(categoryId);
   }
 
   /**
@@ -92,6 +116,7 @@ class ItemHistoryService implements SyncableTable {
         (row, fields) -> {
           fields.put("listId", row.listId().toString());
           fields.put("name", row.name());
+          fields.put("categoryId", Objects.toString(row.categoryId(), null));
           fields.put("lastUsedAt", row.lastUsedAt().toString());
         });
   }
