@@ -45,11 +45,11 @@ class GuardTest(unittest.TestCase):
                 self.assertIn("not a public address", done.stderr)
 
     def test_no_program_is_given_an_address(self):
-        done = guarded("import subprocess\nsubprocess.run(['echo', '-i', 'http://10.0.0.1/a.m3u8'])")
+        done = guarded("import subprocess\nsubprocess.run(['ffmpeg', '-i', 'http://10.0.0.1/a.m3u8'])")
         self.assertIn("no other program fetches addresses", done.stderr)
         self.assertEqual("", done.stdout)
-        done = guarded("import subprocess\nsubprocess.run(['echo', '-i', 'file:video.f1.mp4'])")
-        self.assertEqual((0, "-i file:video.f1.mp4\n"), (done.returncode, done.stdout))
+        done = guarded("import subprocess\nsubprocess.run(['ffmpeg', '-i', 'file:video.f1.mp4'])")
+        self.assertIn("No such file", done.stderr)
 
     def test_the_real_yt_dlp_starts_under_it(self):
         command = [sys.executable, "-m", "family_downloader.guarded"]

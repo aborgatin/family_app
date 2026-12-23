@@ -205,7 +205,78 @@ class JobsTest(unittest.TestCase):
                 self.assertEqual(["FAILED"], self.app.results)
         self.assertEqual([], inside.asked)
 
+    def test_a_file_that_names_others_of_this_computer_brings_none_of_them(self):
+        trap = {"vcodec": "avc1.4d401f", "width": 320, "height": 180}
+        sound = self.site.split()[1]
+        for formats in (
+            [self.site.format(name, acodec="none", **trap), sound] if apart
+            else [self.site.format(name, acodec="mp4a.40.2", **trap)]
+            for name in ("trap.mp4", "dash.mp4")
+            for apart in (True, False)
+        ):
+            with self.subTest([f["format_id"] for f in formats]):
+                self.app.said.clear()
+                self.app.kept = None
+                self.run_job(self.site.video("film", *formats))
+                self.assertEqual(["FAILED"], self.app.results)
+                self.assertIsNone(self.app.kept)
+
+    def test_it_starts_no_program_but_ffmpeg_whatever_else_the_computer_has(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tool = Path(folder) / "phantomjs"
+            tool.write_text(f"#!/bin/sh\ntouch {folder}/started\n")
+            tool.chmod(0o755)
+            code = (
+                "from family_downloader import guarded; guarded.install()\n"
+                "import subprocess, sys\n"
+                "subprocess.run(['ffmpeg', '-version'], check=True, stdout=subprocess.DEVNULL)\n"
+                "subprocess.run([sys.argv[1], 'page.js'])"
+            )
+            ran = subprocess.run(
+                [sys.executable, "-c", code, str(tool)], capture_output=True, text=True
+            )
+            self.assertIn("no other program", ran.stderr)
+            self.assertFalse((Path(folder) / "started").exists())
+
+    def test_a_page_that_never_ends_does_not_fill_the_memory(self):
+        code = (
+            "from family_downloader import guarded; guarded.limit_memory(200)\n"
+            "import time\n"
+            "kept = []\n"
+            "while len(kept) < 1000: kept.append(b'x' * 1_000_000); time.sleep(0.005)"
+        )
+        ran = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(1, ran.returncode)
+        self.assertIn("ERROR: too much memory", ran.stderr)
+
+    def test_it_takes_nothing_from_a_set_up_of_yt_dlp_on_the_computer(self):
+        """At home it runs as a person who may have one, with cookies and a proxy in it (#269)."""
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home)
+        for folder in (home / ".config" / "yt-dlp", home / "yt-dlp"):
+            folder.mkdir(parents=True)
+            (folder / "config").write_text("--simulate\n")
+        for name, value in (("HOME", home), ("XDG_CONFIG_HOME", home), ("ALL_PROXY", "http://a.example")):
+            before = os.environ.get(name)
+            os.environ[name] = str(value)
+            self.addCleanup(
+                lambda name=name, before=before: os.environ.pop(name)
+                if before is None
+                else os.environ.update({name: before})
+            )
+        self.run_job(self.site.video("film", *self.site.split()))
+        self.assertKept({"h264", "aac"})
+
     # The app
+
+    def test_the_log_says_once_that_the_app_answers(self):
+        running = threading.Thread(target=self.downloader().run, daemon=True)
+        running.start()
+        self.wait_for(lambda: "The app answers, and takes the key" in self.lines)
+        time.sleep(0.3)
+        self.stop.set()
+        running.join(10)
+        self.assertEqual(1, sum("The app answers" in line for line in self.lines))
 
     def test_an_upload_is_tried_again_while_the_app_restarts(self):
         self.app.instead["video"] = [502, 503]

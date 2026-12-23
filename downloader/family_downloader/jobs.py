@@ -37,6 +37,14 @@ COMMON = (
     "--no-mtime",
 )
 
+# What a file here may be, for ffmpeg: never a list of other files (HLS, DASH), which could name the
+# computer's own.
+READABLE = ("-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,mpegts,aac")
+
+# The steps of yt-dlp that have ffmpeg read a file; an option for all of them it doesn't have.
+_READING = ("Merger", "VideoRemuxer", "FixupM3u8", "FixupM4a", "FixupStretched")
+_READING += ("FixupTimestamp", "FixupDuration", "FixupDuplicateMoov")
+
 # yt-dlp has no code for "there is no video here"; each site says it in words of its own. A site that
 # has one and doesn't give it is a refusal, also when it says "No video found. … logged-in".
 _NO_VIDEO = re.compile(
@@ -69,13 +77,13 @@ class Downloader:
         """Until `stop` is set. Whatever goes wrong with one job, the next is taken."""
         self._clear()  # What a crash left.
         log.info("Started with yt-dlp %s", versions.in_use(self._settings.data))
-        said = None
+        said: str | None = ""  # Why the app gave no answer the last time, if it didn't.
         while not self._stop.is_set():
             job = None
             try:
                 job = self._app.take()
                 if said is not None:
-                    log.info("The app answers again")
+                    log.info("The app answers again" if said else "The app answers, and takes the key")
                     said = None
             except AppUnavailable as e:
                 if str(e) != said:  # Once, not every few seconds of a night.
@@ -263,6 +271,7 @@ class _Running:
                 "--format=bv*+ba/b/bv*",
                 "--merge-output-format=mp4",
                 "--remux-video=mp4",
+                *(f"--postprocessor-args={s}+ffmpeg_i:{' '.join(READABLE)}" for s in _READING),
                 "--output=video.%(ext)s",
                 f"--load-info-json={asked}",
             ],
@@ -279,7 +288,7 @@ class _Running:
         """The file holds what the source said, or didn't say: H.264, AAC, 720p, not too long."""
         try:
             said = processes.run(
-                ["ffprobe", "-v", "error", "-print_format", "json"]
+                ["ffprobe", "-v", "error", *READABLE, "-print_format", "json"]
                 + ["-show_entries", "format=duration:stream=codec_type,codec_name,width,height"]
                 + [f"file:{file}"],
                 self._work,

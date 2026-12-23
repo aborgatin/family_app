@@ -37,6 +37,15 @@ class Media:
             ffmpeg(*picture, *large, str(folder / "1080.mp4"))
             hls = ["-c", "copy", "-hls_time", "1", "-hls_playlist_type", "vod"]
             ffmpeg("-i", str(folder / "both.mp4"), *hls, str(folder / "list.m3u8"))
+            # Files of this computer's own that a "video" from a site names, for ffmpeg to put in.
+            trap = f"#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nfile://{folder}/both.mp4\n#EXT-X-ENDLIST\n"
+            (folder / "trap.mp4").write_text(trap)
+            (folder / "dash.mp4").write_text(
+                '<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" '
+                'mediaPresentationDuration="PT2S" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011">'
+                '<Period><AdaptationSet mimeType="video/mp4"><Representation id="1" bandwidth="1">'
+                f"<BaseURL>file://{folder}/both.mp4</BaseURL></Representation></AdaptationSet></Period></MPD>"
+            )
             cls._made = folder
         return cls._made
 

@@ -78,6 +78,7 @@ _REASONS = (
     (r"rate.?limit|too many requests|HTTP Error 429", "too many requests"),
     (r"HTTP Error (\d{3})\b", "it answered {}"),
     (r"timed? ?out|connection|resolve|network", "no connection to it"),
+    (r"too much memory", "it takes too much memory"),
     (r"\bDRM\b", "it is protected"),
     (r"unavailable|not available|not exist|not found|removed|deleted", "it isn't there"),
 )

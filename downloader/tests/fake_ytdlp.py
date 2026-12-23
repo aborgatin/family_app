@@ -12,6 +12,7 @@ from family_downloader import guarded
 def main() -> None:
     port = int(sys.argv[1])
     guarded.install(allowed={("127.0.0.1", port)})
+    guarded.limit_memory()
     import yt_dlp
     from yt_dlp.extractor import import_extractors
     from yt_dlp.extractor.common import InfoExtractor
