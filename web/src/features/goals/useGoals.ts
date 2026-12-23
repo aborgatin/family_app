@@ -3,8 +3,9 @@ import { goalListWrite } from '@/features/lists';
 import { ApiError } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
 import { upsertRow, upsertRows, useSyncedRows, type RowWrite } from '@/shared/sync';
+import { trimmedOrNone } from '@/shared/text';
 import { parseDecimal, type GoalNumbers } from './goalRules';
-import { inCreationOrder, trimmedOrNone } from './goalsRows';
+import { inCreationOrder } from './goalsRows';
 
 /** The Goal status (GLOSSARY), in the order the hub lists them. */
 export const GOAL_STATUSES = ['ACTIVE', 'PAUSED', 'ACHIEVED', 'DROPPED'] as const;

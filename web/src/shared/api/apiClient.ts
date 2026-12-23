@@ -1,3 +1,4 @@
+import { isTooLong } from '@/shared/text';
 import { reportServerReachable } from './serverReachable';
 
 /** Client-side code for a request that never got an answer (offline, server unreachable). */
@@ -35,7 +36,7 @@ export class ApiError extends Error {
  * server would answer (`validation.failed`), so the field shows «Слишком длинно» offline too.
  */
 export function throwIfTooLong(field: string, text: string, max: number): void {
-  if (Array.from(text).length > max) {
+  if (isTooLong(text, max)) {
     throw new ApiError(400, 'validation.failed', { errors: [{ field, code: 'too_long' }] });
   }
 }

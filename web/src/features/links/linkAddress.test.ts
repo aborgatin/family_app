@@ -31,6 +31,9 @@ describe('A Link’s address', () => {
     expect(addressProblem('  ')).toBe('required');
     expect(addressProblem(`https://example.com/${'a'.repeat(3980)}`)).toBeUndefined();
     expect(addressProblem(`https://example.com/${'a'.repeat(3981)}`)).toBe('too_long');
+    // Counted as the server does: an emoji is one character.
+    expect(addressProblem(`https://example.com/${'🎬'.repeat(3980)}`)).toBeUndefined();
+    expect(addressProblem(`https://example.com/${'🎬'.repeat(3981)}`)).toBe('too_long');
   });
 });
 

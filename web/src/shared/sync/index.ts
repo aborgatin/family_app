@@ -13,6 +13,7 @@ export {
   upsertRows,
   writeRows,
   deleteRow,
+  setMarked,
   type LocalLoad,
   type RowDelete,
   type RowWrite,

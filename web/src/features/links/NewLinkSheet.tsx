@@ -55,6 +55,8 @@ interface NewLinkSheetProps {
 /**
  * «Новая ссылка»: «Адрес», the only thing it needs, «Название» and «Заметка», and the «Папка» it
  * goes into: the Folder on show, else the one used last (`Links.offered`), which leads the choice.
+ * It stays as it was when the sheet opened: a pull meanwhile doesn't switch it, and once it is gone
+ * the Member chooses another themselves, so a private Link never goes into a Shared Folder unseen.
  * With no Folder at all the row «Новая папка» makes one, and the Link goes into it. Saved with
  * «Готово», offline too.
  */
@@ -62,18 +64,23 @@ function NewLinkSheet({ id, links, folderId, onClose }: NewLinkSheetProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const [details, setDetails] = useState<LinkDetails>({ address: '', title: '', note: '' });
-  const [chosen, setChosen] = useState(folderId);
+  /** The Folder offered, once known: its id, or `null` without any Folder. */
+  const [offeredId, setOfferedId] = useState<string | null | undefined>(folderId);
+  if (offeredId === undefined && links.offered !== undefined) {
+    setOfferedId(links.offered?.id ?? null);
+  }
+  const [chosen, setChosen] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<keyof LinkDetails>>({});
   const [folderMissing, setFolderMissing] = useState(false);
-  const newFolder = useNewFolderSheet((made) => {
-    setChosen(made);
+
+  function choose(id: string) {
+    setChosen(id);
     setFolderMissing(false);
-  });
+  }
+  const newFolder = useNewFolderSheet(choose);
   const { load } = links.folders;
   const folders = load.status === 'ready' ? load.value : [];
-  // A Folder chosen here may be gone meanwhile: the offered one takes its place.
-  const folder = folderOf(load, chosen) ?? links.offered;
-  const offered = links.offered;
+  const folder = folderOf(load, chosen ?? offeredId ?? undefined);
 
   function field(name: keyof LinkDetails) {
     return {
@@ -127,18 +134,26 @@ function NewLinkSheet({ id, links, folderId, onClose }: NewLinkSheetProps) {
         </GroupedSection>
         <GroupedSection
           label={t('links.folder.label')}
-          messages={[folderMissing && { text: t('links.folder.needed'), tone: 'error' }]}
+          messages={[
+            folderMissing && {
+              text: t(folders.length > 0 ? 'links.folder.choose' : 'links.folder.needed'),
+              tone: 'error',
+              row: 'folder',
+              announce: true,
+            },
+          ]}
         >
-          {folder !== undefined ? (
+          {folders.length > 0 && offeredId !== undefined ? (
             <SelectRow
               label={t('links.folder.label')}
               name="folder"
               options={[
-                ...folders.filter(({ id }) => id === offered?.id),
-                ...folders.filter(({ id }) => id !== offered?.id),
+                ...(folder === undefined ? [{ id: '', name: t('links.folder.choose') }] : []),
+                ...folders.filter(({ id }) => id === offeredId),
+                ...folders.filter(({ id }) => id !== offeredId),
               ].map(({ id: value, name: label }) => ({ value, label }))}
-              value={folder.id}
-              onChange={setChosen}
+              value={folder?.id ?? ''}
+              onChange={choose}
             />
           ) : (
             load.status === 'ready' && (

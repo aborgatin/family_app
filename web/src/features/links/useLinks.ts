@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 import { byId, deleteRow, upsertRow, useRows, type LocalLoad } from '@/shared/sync';
+import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { addressProblem } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
 
@@ -18,11 +19,8 @@ interface LinkRow {
   creatorId: string;
   /** ISO-8601: the server's moment, this device's until its copy arrives. */
   createdAt: string;
-  /**
-   * The Folder this device saved the Link into, only until the server's copy arrives: which Folder
-   * was used last while the server doesn't know yet (`folderToOffer`).
-   */
-  savedHereInto?: string;
+  /** The Version the pull sent it with; none on a Link saved here until the pull brings it. */
+  version?: number;
 }
 
 /** A Link the Member sees, with its Folder. */
@@ -47,8 +45,8 @@ export function detailProblems(
   const problem = address === undefined ? undefined : addressProblem(address);
   return {
     ...(problem !== undefined && { address: problem }),
-    ...(title.trim().length > MAX_TITLE && { title: 'too_long' }),
-    ...(note.trim().length > MAX_NOTE && { note: 'too_long' }),
+    ...(isTooLong(title.trim(), MAX_TITLE) && { title: 'too_long' }),
+    ...(isTooLong(note.trim(), MAX_NOTE) && { note: 'too_long' }),
   };
 }
 
@@ -65,7 +63,7 @@ export function shownName(link: Pick<LinkRow, 'title' | 'note' | 'address'>): st
 /** Newest first; those the server hasn't seen yet before the others, whatever this device's clock. */
 function newestFirst(a: LinkRow, b: LinkRow): number {
   return (
-    Number(b.savedHereInto !== undefined) - Number(a.savedHereInto !== undefined) ||
+    Number(b.version === undefined) - Number(a.version === undefined) ||
     Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
     byId(a, b)
   );
@@ -73,21 +71,19 @@ function newestFirst(a: LinkRow, b: LinkRow): number {
 
 /**
  * The Folder to offer first for a new Link: the one this Member last saved a Link into themselves
- * (on this device while the server doesn't know it yet, else as the server says); if they don't see
- * it any more, their own «Моё», else the first Folder shown. `undefined` without any Folder.
+ * (`lastFolderId`); if they don't see it any more, their own «Моё», else the first Folder shown.
+ * `null` without any Folder.
  */
 function folderToOffer(
   folders: readonly ShownFolder[],
-  links: readonly LinkRow[],
   lastFolderId: string | undefined,
   memberId: string | undefined,
-): ShownFolder | undefined {
-  const [savedHere] = links.filter((link) => link.savedHereInto !== undefined).sort(newestFirst);
-  const last = savedHere?.savedHereInto ?? lastFolderId;
+): ShownFolder | null {
   return (
-    folders.find(({ id }) => id === last) ??
+    folders.find(({ id }) => id === lastFolderId) ??
     folders.find(({ starting, ownerId }) => starting === true && ownerId === memberId) ??
-    folders[0]
+    folders[0] ??
+    null
   );
 }
 
@@ -117,12 +113,6 @@ export function findLinks(links: readonly Link[], text: string): Link[] {
   );
 }
 
-/** `null` for a blank text: the Link has none. */
-function textOrNone(text: string): string | null {
-  const trimmed = text.trim();
-  return trimmed === '' ? null : trimmed;
-}
-
 /**
  * Every Link the Member sees, newest first, each with its Folder, the Folders themselves
  * (`useFolders`), and the ways to change Links: the only data access for them. It reads the local
@@ -147,22 +137,32 @@ export function useLinks() {
     };
   }, [rows, foldersLoad]);
 
+  /** `undefined` until the Folders and the last one are read. */
   const offered = useMemo(
     () =>
-      foldersLoad.status === 'ready'
-        ? folderToOffer(foldersLoad.value, rows ?? [], lastFolders?.[0]?.folderId, memberId)
+      foldersLoad.status === 'ready' && lastFolders !== undefined
+        ? folderToOffer(foldersLoad.value, lastFolders[0]?.folderId, memberId)
         : undefined,
-    [foldersLoad, rows, lastFolders, memberId],
+    [foldersLoad, lastFolders, memberId],
   );
 
-  /** Saves a new Link, its `details` without a problem (`detailProblems`), into the Folder. */
+  /**
+   * Saves a new Link, its `details` without a problem (`detailProblems`), into the Folder, which is
+   * then the one used last, as the server will record: also once the Link is deleted.
+   */
   const add = useCallback(
     (id: string, folderId: string, { address, title, note }: LinkDetails) =>
       upsertRow(
         'link',
         id,
-        { folderId, address: address.trim(), title: textOrNone(title), note: textOrNone(note) },
-        { creatorId: memberId, createdAt: new Date().toISOString(), savedHereInto: folderId },
+        {
+          folderId,
+          address: address.trim(),
+          title: trimmedOrNone(title),
+          note: trimmedOrNone(note),
+        },
+        { creatorId: memberId, createdAt: new Date().toISOString() },
+        { table: 'last_folder', fields: { folderId } },
       ),
     [memberId],
   );
@@ -177,7 +177,7 @@ export function useLinks() {
       if (code !== undefined) {
         throw new ApiError(400, 'validation.failed', { errors: [{ field, code }] });
       }
-      const value = field === 'address' ? typed.trim() : textOrNone(typed);
+      const value = field === 'address' ? typed.trim() : trimmedOrNone(typed);
       await upsertRow('link', id, { [field]: value });
       return value ?? '';
     },

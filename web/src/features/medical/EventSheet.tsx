@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type ErrorMessage, type FieldMessages } from '@/shared/api';
 import { dayOf, localDay, longDay, timeOf } from '@/shared/dates';
+import { trimmedOrNone } from '@/shared/text';
 import {
   ActionSheet,
   ConfirmRow,
@@ -16,7 +17,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import { illnessToJoin, takesEvent } from './illnessRules';
-import { optionalText, type Illness, type IllnessEvent } from './medicalTypes';
+import { type Illness, type IllnessEvent } from './medicalTypes';
 import {
   DOCUMENT_TYPES,
   documentFileError,
@@ -173,7 +174,7 @@ export function EventSheet({
       {
         date,
         time: time === '' ? null : time,
-        description: optionalText(description),
+        description: trimmedOrNone(description),
       },
     );
     if (file !== undefined) {

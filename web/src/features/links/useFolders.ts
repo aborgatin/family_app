@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
 import type { Visibility } from '@/features/lists';
-import { byId, deleteRow, upsertRow, useRows, useTablePulled, type LocalLoad } from '@/shared/sync';
+import {
+  byId,
+  deleteRow,
+  setMarked,
+  upsertRow,
+  useRows,
+  useTablePulled,
+  type LocalLoad,
+} from '@/shared/sync';
 
 /** A Folder as the local store keeps it (the fields the sync pull sends). */
 export interface Folder {
@@ -37,16 +45,9 @@ interface FolderMark {
   folderId: string;
 }
 
-/** Marks the Folder unless it is; unmarking deletes every mark of it (two devices make two). */
-async function setMarked(
-  table: 'folder_pin' | 'folder_mute',
-  marks: readonly FolderMark[] | undefined,
-  folderId: string,
-  value: boolean,
-) {
-  const own = (marks ?? []).filter((mark) => mark.folderId === folderId);
-  if (!value) for (const mark of own) await deleteRow(table, mark.id);
-  else if (own.length === 0) await upsertRow(table, crypto.randomUUID(), { folderId });
+/** The Member's marks of this Folder. */
+function marksOf(marks: readonly FolderMark[] | undefined, folderId: string): FolderMark[] {
+  return (marks ?? []).filter((mark) => mark.folderId === folderId);
 }
 
 /** Names compare the Russian way («ё» with «е»), as Lists' do. */
@@ -105,12 +106,14 @@ export function useFolders() {
   /** Deletes the Folder; the server deletes its Links with it. */
   const remove = useCallback((id: string) => deleteRow('folder', id), []);
   const setPinned = useCallback(
-    (folderId: string, value: boolean) => setMarked('folder_pin', pins, folderId, value),
+    (folderId: string, value: boolean) =>
+      setMarked('folder_pin', marksOf(pins, folderId), { folderId }, value),
     [pins],
   );
   /** Mutes a Shared Folder («Без уведомлений»), or lets its Notifications come again. */
   const setMuted = useCallback(
-    (folderId: string, value: boolean) => setMarked('folder_mute', mutes, folderId, value),
+    (folderId: string, value: boolean) =>
+      setMarked('folder_mute', marksOf(mutes, folderId), { folderId }, value),
     [mutes],
   );
 

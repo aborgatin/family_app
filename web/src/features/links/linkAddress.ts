@@ -1,3 +1,4 @@
+import { isTooLong } from '@/shared/text';
 import type { LinkSourceKind } from '@/shared/ui';
 
 const MAX_ADDRESS = 4000;
@@ -15,7 +16,7 @@ export function addressProblem(
   const address = typed.trim();
   if (address === '') return 'required';
   if (!ADDRESS.test(address)) return 'address.invalid';
-  return address.length > MAX_ADDRESS ? 'too_long' : undefined;
+  return isTooLong(address, MAX_ADDRESS) ? 'too_long' : undefined;
 }
 
 /** The sites with an icon of their own, by the end of their host. */

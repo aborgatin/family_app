@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { deleteRow, upsertRow, useRows } from '@/shared/sync';
+import { setMarked, useRows } from '@/shared/sync';
 
 /** A Mute row on the local store: the pull brings only the Member's own. */
 interface Mute {
@@ -21,12 +21,7 @@ export function useMute(
   const mutes = useMemo(() => rows?.filter((row) => row.listId === listId), [rows, listId]);
   const setMuted = useCallback(
     async (value: boolean) => {
-      if (mutes === undefined) return;
-      if (value) {
-        if (mutes.length === 0) await upsertRow('mute', crypto.randomUUID(), { listId });
-        return;
-      }
-      for (const mute of mutes) await deleteRow('mute', mute.id);
+      if (mutes !== undefined) await setMarked('mute', mutes, { listId }, value);
     },
     [listId, mutes],
   );

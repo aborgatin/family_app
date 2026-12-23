@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, moduleChoiceRow, sessionHandler } from '@/test/fixtures';
@@ -53,12 +53,12 @@ function withKeys(...keys: ShortcutKeyFixture[]) {
 const keysGroup = () => screen.findByRole('region', { name: 'Ключи' });
 
 /** Opens «Новый ключ» and returns its sheet. */
-async function newKeySheet(user: ReturnType<typeof userEvent.setup>) {
+async function newKeySheet(user: UserEvent) {
   await user.click(within(await keysGroup()).getByRole('button', { name: 'Новый ключ' }));
   return screen.findByRole('dialog', { name: 'Новый ключ' });
 }
 
-async function createKey(user: ReturnType<typeof userEvent.setup>, name: string) {
+async function createKey(user: UserEvent, name: string) {
   const sheet = await newKeySheet(user);
   await user.type(within(sheet).getByRole('textbox', { name: 'Устройство' }), name);
   await user.click(within(sheet).getByRole('button', { name: 'Готово' }));

@@ -74,6 +74,12 @@ export interface Operation {
    */
   local?: Record<string, unknown>;
   /**
+   * What the server will record by itself with this operation, in the Member's one row of `table`
+   * (`ONE_ROW_TABLES`): written to that local row with the operation, never sent, and again after
+   * a pull while the operation is pending. It outlives the operation's own row.
+   */
+  records?: { table: SyncedTable; fields: Record<string, unknown> };
+  /**
    * Set on an upsert written when the device had no row with this id: it creates the row. A full
    * pull, which leaves deleted rows out, re-applies pending upserts of a row it didn't send only
    * when one of them creates it (an unsent new row), never onto a row the server deleted or hid.
@@ -114,6 +120,12 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
  * the local row the same way until the pull brings the server's copy.
  */
 const KEPT_WHEN_DELETED: readonly SyncedTable[] = ['medicine'];
+
+/**
+ * Tables with one row per Member, its id the server's: a row this device made up before the first
+ * one arrived gives way to it.
+ */
+export const ONE_ROW_TABLES: readonly SyncedTable[] = ['last_folder'];
 
 /**
  * The store's schema, one entry per Dexie version (the first is version 1), each with the tables
@@ -339,4 +351,18 @@ export async function applyLocally(operation: Operation): Promise<void> {
   }
   const existing = await rows.get(operation.id);
   await rows.put({ ...existing, ...operation.fields, ...operation.local, id: operation.id });
+}
+
+/**
+ * Writes what the server will record with the operation (`Operation.records`); `id` is the row's
+ * until the server's arrives. Call it only with something to write: awaiting nothing ends a Dexie
+ * transaction.
+ */
+export async function applyRecords(
+  id: string,
+  records: NonNullable<Operation['records']>,
+): Promise<void> {
+  const rows = localStore.rows(records.table);
+  const existing = await rows.toCollection().first();
+  await rows.put({ id, ...existing, ...records.fields });
 }

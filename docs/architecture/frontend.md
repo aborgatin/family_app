@@ -109,6 +109,8 @@ web/src/
     pwa/                taking a new version (see PWA, Updates)
     files/              opened Document files kept on the device (Cache Storage)
     palette/            Child color palette and Avatar set, read by the backend too
+    text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
+                        (`isTooLong`)
     dates/              days written YYYY-MM-DD: parsing, comparing, showing them
     clock/              now, a new value at midnight and on return to the foreground
     ui/                 the only place that draws (U1; docs/design.md): tokens, the kit's components,
@@ -402,17 +404,22 @@ code that touches IndexedDB or the sync API:
     table on the local store; `load` is a `LocalLoad` (`loading` until the first read, then
     `ready` with the rows sorted by `inOrder`; it never fails); `save` is `upsertRow`, `remove`
     `deleteRow`. `useChildren`, `useChildFields` and `useLists` are built on it;
-  - `upsertRow(table, id, fields, local?)`: create (all required fields) or set the given fields, of
-    which only those that differ from the local row are written and sent (read in the same
-    transaction; nothing differs, nothing written), so a screen passes just the changed field and a
-    change the other Member made meanwhile stays; `local` fields go only into the local row and the
-    Outbox entry, never to the server, until the server's copy replaces them (an Item's
-    `doneHereAt`); `upsertRows(writes)`: several upserts (each a `RowWrite`, with its own `local`
-    fields) in one transaction, so their Outbox operations go together and in order (a new Illness,
-    then its first event; a new Goal, then its Goal list); `writeRows(writes)`: the same with
-    deletes among them (a `RowDelete`, `{table, id, delete: true}`: a Habit's delete, then the unit
-    of each Goal it turns into a Number one); `deleteRow(table, id)`. Both write the row and the
-    Outbox in one transaction and resolve at once, online or not;
+  - `upsertRow(table, id, fields, local?, records?)`: create (all required fields) or set the given
+    fields, of which only those that differ from the local row are written and sent (read in the
+    same transaction; nothing differs, nothing written), so a screen passes just the changed field
+    and a change the other Member made meanwhile stays; `local` fields go only into the local row
+    and the Outbox entry, never to the server, until the server's copy replaces them (an Item's
+    `doneHereAt`); `records` (`{table, fields}`) is what the server will record by itself with it in
+    the Member's one row of another table (`ONE_ROW_TABLES`: `last_folder`), written to that local
+    row, never sent, and again after a pull while the operation is pending; `upsertRows(writes)`:
+    several upserts (each a `RowWrite`, with its own `local` fields) in one transaction, so their
+    Outbox operations go together and in order (a new Illness, then its first event; a new Goal,
+    then its Goal list); `writeRows(writes)`: the same with deletes among them (a `RowDelete`,
+    `{table, id, delete: true}`: a Habit's delete, then the unit of each Goal it turns into a Number
+    one); `deleteRow(table, id)`. Both write the row and the Outbox in one transaction and resolve
+    at once, online or not;
+  - `setMarked(table, marks, fields, value)`: a Member's mark of something (a Pin, a Mute) on or
+    off: adds a row unless `marks` has one, or deletes them all;
   - `useSaveRejection()` → `{message, dismiss}`: the message about the last operation the server
     rejected (`saveRejection.ts`, I3: `list.not_found`, `list.owner_only`, `list.kind_immutable`,
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
@@ -1411,7 +1418,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   read the card's rows one way (`useDocumentRows`, over `useRows('document')`) and delete one way
   (`removeDocument`: `deleteRow`, then `forgetFile`); `uploadFailureMessages(error, fields)` is what
   both `DocumentSheet` and `EventSheet` show for a failed upload («Нужен интернет…» offline, else
-  the server's message). Optional text is saved through `optionalText` (`medicalTypes`: trimmed,
+  the server's message). Optional text is saved through `trimmedOrNone` (`@/shared/text`: trimmed,
   blank as `null`). `documentFileError(file)` is the check both sheets make before uploading (over
   20 MB). `IllnessMissing` is the unknown-Illness screen both the Illness screen and its Documents
   show.
@@ -1465,8 +1472,7 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Rows** (`goalsRows.ts`): the name-based ids, each built in one place, `areaRatingId(lifeAreaId,
   month)`, `checkInId(habitId, day)` and `monthlyReviewId(memberId, month)` (sync.md "Client
   UUIDs"); `inIdOrder` (Area ratings, Check-ins, Monthly reviews) and `inCreationOrder` (Goals,
-  Habits: `createdAt`, then id), the orders the hooks give `useSyncedRows`; `trimmedOrNone(text)`,
-  a text field as saved (trimmed, blank `null`).
+  Habits: `createdAt`, then id), the orders the hooks give `useSyncedRows`.
 - **Life areas** `useLifeAreas()` → `{load, add, rename, anchorTo, move, remove}` over `life_area`
   (`useSyncedRows`, by position then id); each write sends only what it changes. The starter set
   comes from the server with the first switch-on.
@@ -1820,12 +1826,13 @@ the cards the Member may see (their own and the Children's); the client still fi
   `folder_mute` rows). `load` stays `loading` until a pull has brought the Folders
   (`useTablePulled`), so a device just updated doesn't say there are none. Folders come pinned
   first, then by name; Links newest first, each with its `folder`; one whose Folder isn't here is
-  left out. `add` keeps `creatorId`, `createdAt` and `savedHereInto` as local fields until the
-  server's copy replaces them.
-- **The Folder offered** for a new Link (`offered`): the one last saved into, on this device while
-  the server doesn't know yet (`savedHereInto`), else `last_folder`; if it is gone, the Member's
-  starting Folder, else the first shown. `links.Links.folderToOfferFirst` is the same rule on the
-  server. A Folder's own «+» offers that Folder instead.
+  left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy
+  replaces them; until then (a row without a `version`) the Link is above the others.
+- **The Folder offered** for a new Link (`offered`): the one last saved into, `last_folder`; if it
+  is gone, the Member's starting Folder, else the first shown; `null` without any, `undefined` until
+  read. `add` writes the local `last_folder` row itself (`upsertRow`'s `records`), so it holds
+  offline and once that Link is deleted, as on the server. `links.Links.folderToOfferFirst` is the
+  same rule on the server. A Folder's own «+» offers that Folder instead.
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`, `linkSource`: Instagram,
   YouTube, Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's
   never from a Shared Folder into a Private one), `findLinks` (title, note, address, ignoring case
@@ -1841,8 +1848,10 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title, note and address each
   auto-saved; «Папка» moves it, and back then leads to the new Folder; who added it
   (`memberByline`). One that is gone, or moved out of sight, says so (`LinksMissing`).
-- **«Новая ссылка»** (`useNewLinkSheet`): only the address is required. Without any Folder its row
-  «Новая папка» makes one, and the Link goes into it.
+- **«Новая ссылка»** (`useNewLinkSheet`): only the address is required. The Folder offered is
+  the one from when it opened: a pull meanwhile doesn't switch it, and if it goes, «Папка» says
+  «Выберите папку» and «Готово» waits for a choice, so a private Link never lands in a Shared Folder
+  unseen. Without any Folder its row «Новая папка» makes one, and the Link goes into it.
 - Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx` and
   `links/linkAddress.test.ts`.
 

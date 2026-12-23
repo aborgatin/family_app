@@ -4,6 +4,7 @@ import { requestSync } from './engine';
 import { dismissSaveRejection } from './saveRejection';
 import {
   applyLocally,
+  applyRecords,
   localStore,
   storedVersion,
   storedVersionCovers,
@@ -111,15 +112,25 @@ export function useSyncedRows<T extends { id: string }>(
  * local row are sent (Last write wins per field, so a change from the other Member that a pull
  * brought stays). Nothing differs → nothing is written. `local` fields go only into the local row,
  * until the server's copy replaces it: they are never sent (e.g. when an Item was ticked off here,
- * which the server records itself).
+ * which the server records itself). `records`: what the server will record with it in the Member's
+ * one row of another table (`Operation.records`).
  */
 export async function upsertRow(
   table: SyncedTable,
   id: string,
   fields: Record<string, unknown>,
   local?: Record<string, unknown>,
+  records?: Operation['records'],
 ): Promise<void> {
-  await write(table, id, (existing) => upsertOperation(table, id, fields, existing, local));
+  await write(
+    table,
+    id,
+    (existing) => {
+      const operation = upsertOperation(table, id, fields, existing, local);
+      return operation && records ? { ...operation, records } : operation;
+    },
+    records?.table,
+  );
 }
 
 /** The upsert that sets `fields` on the local row: only those that differ (`undefined`: none). */
@@ -195,6 +206,21 @@ export async function deleteRow(table: SyncedTable, id: string): Promise<void> {
 }
 
 /**
+ * Marks something for the Member (a Pin, a Mute): a row of `table` with `fields` while it is on.
+ * `marks` are the rows it has now: marking adds one unless there is one, unmarking deletes them all
+ * (two devices marking offline make two).
+ */
+export async function setMarked(
+  table: SyncedTable,
+  marks: readonly { id: string }[],
+  fields: Record<string, unknown>,
+  value: boolean,
+): Promise<void> {
+  if (!value) for (const { id } of marks) await deleteRow(table, id);
+  else if (marks.length === 0) await upsertRow(table, crypto.randomUUID(), fields);
+}
+
+/**
  * Writes the operation `operationFor` makes from the local row (`undefined`: nothing to write) to
  * the local row and the Outbox, in one transaction, then asks the engine to sync.
  */
@@ -202,12 +228,13 @@ async function write(
   table: SyncedTable,
   id: string,
   operationFor: (existing: Row | undefined) => Operation | undefined,
+  recordsTable: SyncedTable = table,
 ) {
   // The Member is making the next change: «Не удалось сохранить» about an earlier one goes.
   dismissSaveRejection();
   const written = await localStore.transaction(
     'rw',
-    [localStore.rows(table), localStore.outbox],
+    [localStore.rows(table), localStore.rows(recordsTable), localStore.outbox],
     () => writeIn(table, id, operationFor),
   );
   if (written) requestSync();
@@ -223,6 +250,7 @@ async function writeIn(
   const operation = operationFor(existing);
   if (operation === undefined) return false;
   await applyLocally(operation);
+  if (operation.records !== undefined) await applyRecords(operation.id, operation.records);
   // An upsert with no local row creates it (`Operation.creates`).
   const creates = operation.op === 'upsert' && existing === undefined;
   await localStore.outbox.add(creates ? { ...operation, creates } : operation);

@@ -1,8 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { annasFolder, folderRow, lastFolderRow, linkRow, linkRows } from '@/test/links';
+import { liveUpdates } from '@/test/eventSource';
 import { backLink, navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -38,6 +40,18 @@ async function openSheet(user: UserEvent): Promise<HTMLElement> {
 function offered(sheet: HTMLElement): string | undefined {
   return within(sheet).getByRole<HTMLSelectElement>('combobox', { name: 'Папка' })
     .selectedOptions[0]?.textContent;
+}
+
+/** Another device or Member changed something: the app pulls it now. */
+async function pullNow() {
+  (await liveUpdates()).emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
+}
+
+/** Deletes the Link on show. */
+async function deleteLink(user: UserEvent) {
+  await user.click(await screen.findByRole('button', { name: 'Удалить ссылку' }));
+  const question = await screen.findByRole('dialog', { name: 'Удалить эту ссылку?' });
+  await user.click(within(question).getByRole('button', { name: 'Удалить' }));
 }
 
 async function saveInto(user: UserEvent, folder: string, address: string) {
@@ -154,6 +168,32 @@ describe('«Новая ссылка»', () => {
     expect(syncServer.operations('link')).toEqual([]);
   });
 
+  it('counts an emoji as one character, as the server does', async () => {
+    syncServer.seed('folder', [annasFolder]);
+    const user = userEvent.setup();
+    renderApp('/links');
+    const sheet = await openSheet(user);
+    await user.type(within(sheet).getByRole('textbox', { name: 'Адрес' }), 'https://example.com');
+    const title = within(sheet).getByRole('textbox', { name: 'Название' });
+    await user.click(title);
+    await user.paste('🎬'.repeat(301));
+    const note = within(sheet).getByRole('textbox', { name: 'Заметка' });
+    await user.click(note);
+    await user.paste('🎬'.repeat(4000));
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+    expect(title).toBeInvalid();
+    expect(note).toBeValid();
+
+    await user.clear(title);
+    await user.click(title);
+    await user.paste('🎬'.repeat(300));
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.rows('link')).toMatchObject([{ title: '🎬'.repeat(300) }]);
+    });
+  });
+
   it('with no Folder at all offers to make one, and saves into it', async () => {
     const user = userEvent.setup();
     renderApp('/links');
@@ -246,6 +286,171 @@ describe('The Folder offered first', () => {
     second.unmount();
     renderApp('/links');
     expect(offered(await openSheet(user))).toBe('Еда');
+  });
+});
+
+describe('The Folder offered, kept offline', () => {
+  const soup = 'https://example.com/soup';
+
+  beforeEach(() => {
+    syncServer.seed('folder', [annasFolder, cinema, food]);
+    syncServer.seed('last_folder', [lastFolderRow(cinema.id)]);
+  });
+
+  /** Saves a Link into «Еда» and deletes it again. */
+  async function saveAndDelete(user: UserEvent, app: ReturnType<typeof renderApp>) {
+    await saveInto(user, 'Еда', soup);
+    await app.router.navigate(folderPath(food));
+    await user.click(await screen.findByRole('link', { name: /soup/ }));
+    await deleteLink(user);
+    await screen.findByText('В этой папке пока нет ссылок');
+  }
+
+  it('is still the last one once that Link is deleted, after a restart and the sync too', async () => {
+    const user = userEvent.setup();
+    const first = renderApp('/links');
+    await screen.findByRole('link', { name: /Моё/ });
+    syncServer.goOffline();
+    await saveAndDelete(user, first);
+    first.unmount();
+
+    const second = renderApp('/links', { offline: true });
+    expect(offered(await openSheet(user))).toBe('Еда');
+    await user.click(screen.getByRole('button', { name: 'Отмена' }));
+
+    reconnect();
+    await waitFor(() => {
+      expect(syncServer.rows('last_folder')).toMatchObject([{ folderId: food.id }]);
+    });
+    second.unmount();
+    renderApp('/links');
+    expect(offered(await openSheet(user))).toBe('Еда');
+  });
+
+  it('is the last one when the connection goes before the pull', async () => {
+    const user = userEvent.setup();
+    const first = renderApp('/links');
+    await screen.findByRole('link', { name: /Моё/ });
+    syncServer.goOffline();
+    await saveAndDelete(user, first);
+    server.use(http.get('/api/sync/pull', () => HttpResponse.error()));
+    reconnect();
+    await waitFor(() => {
+      expect(syncServer.operations('link')).toHaveLength(2);
+    });
+    first.unmount();
+    syncServer.goOffline();
+
+    renderApp('/links', { offline: true });
+    expect(offered(await openSheet(user))).toBe('Еда');
+  });
+
+  it('is the unsent one when a pull brings an older one', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/links');
+    await screen.findByRole('link', { name: /Моё/ });
+    const release = syncServer.holdPulls();
+    const pulls = syncServer.pulls.length;
+    await saveInto(user, 'Моё', 'https://example.com/first');
+    // Its pull is on the way when the next Link is saved, and the connection goes.
+    await waitFor(() => {
+      expect(syncServer.pulls.length).toBeGreaterThan(pulls);
+    });
+    await saveAndDelete(user, app);
+    syncServer.goOffline();
+    syncServer.seed('folder', [folderRow(3, 'Новая')]);
+    release();
+    await app.router.navigate('/links');
+    await screen.findByRole('link', { name: /Новая/ });
+
+    expect(syncServer.operations('link')).toHaveLength(1);
+    expect(offered(await openSheet(user))).toBe('Еда');
+  });
+
+  it('gives way to the server’s first one, and then follows it', async () => {
+    syncServer.change('last_folder', lastFolderRow(cinema.id).id, 'deleted');
+    const user = userEvent.setup();
+    renderApp('/links');
+    await screen.findByRole('link', { name: /Моё/ });
+    syncServer.goOffline();
+    await saveInto(user, 'Еда', soup);
+    reconnect();
+    await waitFor(() => {
+      expect(syncServer.rows('last_folder')).toMatchObject([{ folderId: food.id }]);
+    });
+
+    const [last] = syncServer.rows('last_folder');
+    syncServer.change('last_folder', last?.id ?? '', { folderId: cinema.id });
+    syncServer.seed('folder', [folderRow(3, 'Новая')]);
+    await pullNow();
+    await screen.findByRole('link', { name: /Новая/ });
+
+    expect(offered(await openSheet(user))).toBe('Кино');
+  });
+
+  it('is the server’s again when the Folder was deleted before the Link arrived', async () => {
+    const user = userEvent.setup();
+    renderApp('/links');
+    await screen.findByRole('link', { name: /Моё/ });
+    syncServer.goOffline();
+    await saveInto(user, 'Еда', soup);
+    // The sheet has closed and shows the Folders again.
+    await screen.findByRole('link', { name: /Еда/ });
+    syncServer.change('folder', food.id, 'deleted');
+
+    reconnect();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /Еда/ })).not.toBeInTheDocument();
+    });
+    expect(offered(await openSheet(user))).toBe('Кино');
+  });
+});
+
+describe('«Новая ссылка» while a pull comes', () => {
+  it('keeps the Folder it opened with when another one was used on another device', async () => {
+    syncServer.seed('folder', [annasFolder, cinema]);
+    const user = userEvent.setup();
+    renderApp('/links');
+    const sheet = await openSheet(user);
+    expect(offered(sheet)).toBe('Моё');
+
+    syncServer.seed('last_folder', [lastFolderRow(cinema.id)]);
+    syncServer.seed('folder', [food]);
+    await pullNow();
+    await within(sheet).findByRole('option', { name: 'Еда' });
+
+    expect(offered(sheet)).toBe('Моё');
+    await user.type(within(sheet).getByRole('textbox', { name: 'Адрес' }), 'https://example.com');
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+    await waitFor(() => {
+      expect(syncServer.rows('link')).toMatchObject([{ folderId: annasFolder.id }]);
+    });
+  });
+
+  it('asks for a Folder when the one it opened with is gone', async () => {
+    syncServer.seed('folder', [annasFolder, cinema]);
+    const user = userEvent.setup();
+    renderApp('/links');
+    const sheet = await openSheet(user);
+    await user.type(within(sheet).getByRole('textbox', { name: 'Адрес' }), 'https://example.com');
+
+    syncServer.change('folder', annasFolder.id, 'deleted');
+    await pullNow();
+
+    await waitFor(() => {
+      expect(offered(sheet)).toBe('Выберите папку');
+    });
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Выберите папку');
+    expect(syncServer.operations('link')).toEqual([]);
+
+    await user.selectOptions(within(sheet).getByRole('combobox', { name: 'Папка' }), 'Кино');
+    expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+    await waitFor(() => {
+      expect(syncServer.rows('link')).toMatchObject([{ folderId: cinema.id }]);
+    });
   });
 });
 

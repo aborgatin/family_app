@@ -32,9 +32,3 @@ export function inCreationOrder<T extends { id: string; createdAt: string }>(row
     a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : byId(a, b),
   );
 }
-
-/** The text as saved: trimmed, blank being none (`null`). */
-export function trimmedOrNone(text: string): string | null {
-  const trimmed = text.trim();
-  return trimmed === '' ? null : trimmed;
-}

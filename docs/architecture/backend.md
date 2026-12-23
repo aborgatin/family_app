@@ -1759,8 +1759,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     scheduler step's last run time back to `NULL`, as on a new database).
   - `SyncRequests`: `upsert(table, id, fieldsJson)`, `delete(table, id)`, `push(device, ops…)`,
     `pull(device, since)`, `change(device, since, table, id)` (the pulled change or `null`),
-    `fields(device, table, id)` (as a first pull returns them), `fieldsOf(change)`, `changes(device, table)` (every
-    change of the table in a first pull), `version(result)`,
+    `fields(device, table, id)` (as a first pull returns them), `fieldsOf(change)`, `changes(device,
+    table)` (every change of the table in a first pull), `version(result)`,
     `memberId(device)` (the logged-in Member's id), and the two devices most sync tests start
     from: `bootstrapAnna(mvc)`, `loginBoris(mvc, jdbc)` (Boris added by JDBC, so without what
     registration gives a Member); `joinByInvite(mvc, inviter)`, a Member who registered by an
