@@ -9,6 +9,7 @@ import {
   GroupedSection,
   InputRow,
   ListRow,
+  NavMenu,
   openedFromBack,
   Page,
   Sections,
@@ -20,6 +21,8 @@ import {
 import { linkSource } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { VideoFields, VideoSection } from './LinkVideo';
+import { canAskForVideo, useAskForVideo } from './useDownloads';
+import { VideoDownload } from './VideoDownload';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
 import {
@@ -33,7 +36,8 @@ import {
 
 /**
  * A Link's own screen (`/links/:linkId`), titled with its title or its page's, back to its Folder (to the search
- * when opened from there): its kept video, to play; «Открыть», which opens the source in a new tab,
+ * when opened from there): its kept video, to play, or what the server says of getting it
+ * (`VideoDownload`; «Скачать» in «⋯» while it never tried); «Открыть», which opens the source in a new tab,
  * naming it; «Название», «Заметка» and «Адрес», each saved on its own; «Папка», which moves it; who
  * added it; «Добавить видео» or what is kept; «Удалить ссылку», after asking. A video from the phone
  * has no address: «Источник» says so instead of «Открыть». A Link that goes while open says so. Data
@@ -43,23 +47,42 @@ export function LinkPage() {
   const { t } = useTranslation();
   const { linkId } = useParams();
   const links = useLinks();
-  const navigate = useNavigate();
-  const from = openedFromBack(useLocation().state);
   const { load } = links;
   const link = load.status === 'ready' ? load.value.find(({ id }) => id === linkId) : undefined;
   if (link === undefined) {
     return <LinksMissing loading={load.status === 'loading'} text={t('links.notFound')} />;
   }
+  return <OpenLink key={link.id} link={link} links={links} />;
+}
+
+function OpenLink({ link, links }: { link: Link; links: Links }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const from = openedFromBack(useLocation().state);
+  const asking = useAskForVideo(link, links.askForVideo);
 
   const back = from ?? { to: folderPath(link.folderId), title: link.folder.name };
   const source = linkSource(link.address);
   const picture = <LinkPicture link={link} />;
   return (
-    <Page title={shownTitle(link, t) ?? t('links.link')} back={back}>
+    <Page
+      title={shownTitle(link, t) ?? t('links.link')}
+      back={back}
+      actions={
+        links.downloads &&
+        canAskForVideo(link) && (
+          <NavMenu
+            label={t('ui.more')}
+            items={[{ label: t('links.video.download'), onSelect: () => void asking.ask() }]}
+          />
+        )
+      }
+    >
       <Sections>
         {typeof link.videoId === 'string' && (
           <VideoSection key={link.videoId} link={link} videoId={link.videoId} />
         )}
+        <VideoDownload link={link} asking={asking} />
         <GroupedSection>
           {link.address === null ? (
             <ListRow title={t('links.source')} value={t('links.fromPhone')} leading={picture} />
@@ -72,9 +95,9 @@ export function LinkPage() {
             />
           )}
         </GroupedSection>
-        <LinkFields key={link.id} link={link} change={links.change} />
-        <FolderSection key={`folder-${link.id}`} link={link} links={links} />
-        <VideoFields key={`video-${link.id}`} link={link} links={links} />
+        <LinkFields link={link} change={links.change} />
+        <FolderSection link={link} links={links} />
+        <VideoFields link={link} links={links} />
         <GroupedSection>
           <ConfirmRow
             title={t('links.delete')}

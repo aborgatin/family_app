@@ -102,7 +102,7 @@ export function videosServer({ maxBytes = 1024 * MEGABYTE } = {}) {
   vi.stubGlobal('XMLHttpRequest', FakeRequest);
 
   server.use(
-    http.get('/api/links/videos', () => HttpResponse.json({ maxBytes })),
+    http.get('/api/links/videos', () => HttpResponse.json({ maxBytes, downloads: false })),
     http.get('/api/links/videos/:videoId', ({ params, request }) => {
       reads.push(`${String(params.videoId)} ${request.headers.get('Range') ?? 'whole'}`);
       return failure === undefined
@@ -118,6 +118,33 @@ export function videosServer({ maxBytes = 1024 * MEGABYTE } = {}) {
       failure = { status: 404, code: 'link.video_not_found' };
     },
   };
+}
+
+/**
+ * The app with a downloader set up (#268), `on: false` without its key: `asked` are the Links whose
+ * video a Member asked for, each being looked for since, `addresses` what the server had them at.
+ */
+export function downloaderServer({ on = true } = {}) {
+  const asked: string[] = [];
+  const addresses: unknown[] = [];
+  server.use(
+    http.get('/api/links/videos', () =>
+      HttpResponse.json({ maxBytes: 500 * MEGABYTE, downloads: on }),
+    ),
+    http.post<never, { linkId: string }>('/api/links/videos/downloads', async ({ request }) => {
+      if (!on) {
+        return HttpResponse.json({ code: 'link.downloads_off', params: {} }, { status: 409 });
+      }
+      const { linkId } = await request.json();
+      const row = syncServer.row('link', linkId);
+      asked.push(linkId);
+      addresses.push(row?.address);
+      const long = row?.videoState === 'LONG';
+      syncServer.change('link', linkId, { videoState: long ? 'DOWNLOADING' : 'CHECKING' });
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return { asked, addresses };
 }
 
 function take(fields: Record<string, string>, videoId: string) {
