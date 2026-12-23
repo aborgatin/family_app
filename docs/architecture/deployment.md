@@ -469,7 +469,7 @@ Set up once, before the first deploy that needs it, in the Cloudflare dashboard:
    `DOCUMENTS_S3_SECRET_ACCESS_KEY`, and `DOCUMENTS_ENCRYPTION_KEY` from `openssl rand -base64 32`.
 
 The app does not start with one of them blank (the message names it), and Compose refuses an `.env`
-without them. The app logs `Document files are stored in the bucket <name> at <endpoint>` at
+without them. The app logs `Files are stored in the bucket <name> at <endpoint>` at
 startup. `DOCUMENTS_FOLDER` is for local runs only: it would make the app keep the files in a folder
 inside the container, lost on the next deploy. The compose file never passes it to the app, so a
 `DOCUMENTS_FOLDER` line in `.env` has no effect; do not add it to the compose file

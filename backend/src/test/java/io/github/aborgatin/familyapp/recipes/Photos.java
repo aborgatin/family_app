@@ -11,6 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
 import javax.imageio.ImageIO;
 
 /** Made-up pictures for the cover tests, as files, and what is seen in a file. */
@@ -66,9 +68,16 @@ final class Photos {
 
   /** The JPEG with an EXIF segment: how the camera was held, and where the photo was taken. */
   static byte[] withExif(byte[] jpeg, int orientation, String place) {
+    byte[] start = "Exif\0\0".getBytes(StandardCharsets.US_ASCII);
+    byte[] exif = exif(orientation, place);
+    return withSegment(
+        jpeg, 0xE1, ByteBuffer.allocate(6 + exif.length).put(start).put(exif).array());
+  }
+
+  /** What an EXIF segment of a JPEG, or an {@code eXIf} chunk of a PNG, holds. */
+  static byte[] exif(int orientation, String place) {
     byte[] text = place.getBytes(StandardCharsets.US_ASCII);
-    ByteBuffer exif = ByteBuffer.allocate(6 + 8 + 2 + 2 * 12 + 4 + text.length + 1);
-    exif.put("Exif\0\0".getBytes(StandardCharsets.US_ASCII));
+    ByteBuffer exif = ByteBuffer.allocate(8 + 2 + 2 * 12 + 4 + text.length + 1);
     exif.put("MM".getBytes(StandardCharsets.US_ASCII)).putShort((short) 42).putInt(8);
     exif.putShort((short) 2);
     // ImageDescription, a text after the directory; then Orientation, one short.
@@ -76,7 +85,39 @@ final class Photos {
     exif.putShort((short) 0x0112).putShort((short) 3).putInt(1);
     exif.putShort((short) orientation).putShort((short) 0);
     exif.putInt(0).put(text);
-    return withSegment(jpeg, 0xE1, exif.array());
+    return exif.array();
+  }
+
+  /** The PNG with one more chunk, right after its header. */
+  static byte[] withChunk(byte[] png, String type, byte[] content) {
+    int after = 8 + 4 + 4 + 13 + 4;
+    byte[] name = type.getBytes(StandardCharsets.US_ASCII);
+    CRC32 crc = new CRC32();
+    crc.update(name);
+    crc.update(content);
+    return ByteBuffer.allocate(png.length + 12 + content.length)
+        .put(png, 0, after)
+        .putInt(content.length)
+        .put(name)
+        .put(content)
+        .putInt((int) crc.getValue())
+        .put(png, after, png.length - after)
+        .array();
+  }
+
+  /** A compressed text ({@code zTXt}) of 1 GB of zeros, about 1 MB as it is in the file. */
+  static byte[] enormousText() {
+    ByteArrayOutputStream chunk = new ByteArrayOutputStream();
+    chunk.writeBytes("Comment\0\0".getBytes(StandardCharsets.US_ASCII));
+    byte[] zeros = new byte[1024 * 1024];
+    try (DeflaterOutputStream text = new DeflaterOutputStream(chunk)) {
+      for (int megabytes = 0; megabytes < 1024; megabytes++) {
+        text.write(zeros);
+      }
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    }
+    return chunk.toByteArray();
   }
 
   /** The JPEG with this colour profile (ICC). */

@@ -23,11 +23,11 @@ class FilesConfig {
   FileStore fileStore(FilesProperties properties) {
     Optional<Path> folder = properties.folderPath();
     if (folder.isPresent()) {
-      log.info("Document files are stored in the folder {}", folder.get());
+      log.info("Files are stored in the folder {}", folder.get());
       return new FolderFileStore(folder.get());
     }
     S3FileStore store = new S3FileStore(properties.bucket());
-    log.info("Document files are stored in the bucket {}", store);
+    log.info("Files are stored in the bucket {}", store);
     return store;
   }
 }

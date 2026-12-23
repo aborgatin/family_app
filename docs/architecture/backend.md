@@ -1161,13 +1161,15 @@ Written only by the push and read only by the pull, but for the pictures of cove
   - `CoverImage` makes the photo small: JPEG or PNG by its content
     (`recipe.cover_unsupported_type`), at most 20 MB and 60 megapixels (`recipe.cover_too_large`),
     turned the right way up by its EXIF, at most 1280 pixels long and 400 KB, a JPEG with no
-    metadata. Only that is stored. One photo is decoded at a time, since a large one takes a few
-    hundred MB of memory.
+    metadata. Only that is stored. One photo is decoded at a time, since a large one takes 50 to
+    450 MB of memory (`CoverImage`). Of the file's metadata only the EXIF is read: a PNG's
+    compressed texts could unpack to gigabytes.
   - An object never changes: it is stored under `recipe-covers/<new id>` (`files`), then the row's
     `coverId` names it, as a new Version for every device. The server makes the id, so a push may
     only clear `coverId` (or repeat the current one).
   - Replacing, removing and deleting the Recipe delete the object after the commit
-    (`deleteOnceUnused`), only when no Recipe names it by then.
+    (`deleteOnceUnused`), only when no Recipe names it by then. An upload that fails deletes its new
+    object, unless the Recipe already names it (it failed after the commit).
 - Tested by `recipes.RecipesSyncTest`, `recipes.RecipeCoversTest` (pictures made by `Photos`) and
   `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the multipart limit).
 
@@ -1270,6 +1272,8 @@ there):
 | `GET /api/sync/pull?since=N`                                   | `{changes, version}`; see [`sync.md`](sync.md)                                     |
 | `POST /api/documents`                                          | multipart: `id`, `memberId` or `childId`, `illnessEventId`?, `replaces`? (the id of the Document that event carries, which the new one replaces), `title`, `date`, `description`?, `file` (≤ 20 MB; PDF, JPEG, PNG, HEIC/HEIF by content) → `201` the Document (its pulled fields and `version`), also for a retry of the same `id` |
 | `GET /api/documents/{id}/file`                                 | the decrypted file with its stored `Content-Type`, `Content-Disposition: attachment` (the title and extension), `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
+| `POST /api/recipes/{id}/cover`                                 | multipart: `file` (≤ 20 MB and 60 megapixels; JPEG or PNG by content) → `201 {coverId}`; the Recipe naming it comes through the pull |
+| `GET /api/recipes/covers/{coverId}`                            | the cover, `image/jpeg`, `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
 | `PUT /api/goals/switch`                                        | `{enabled}` → `{enabled}`: the Member's Goals switch, idempotent; the `goals_profile` row comes through the pull |
 | `GET /api/sync/events`                                         | SSE: `changed` `{version}` on connect and after each syncable commit; heartbeats   |
 | `GET /api/password-resets/by-token/{token}` (public)           | `{expiresAt}` or the reset's state error                                           |

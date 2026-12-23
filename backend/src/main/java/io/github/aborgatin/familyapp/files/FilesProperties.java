@@ -13,8 +13,8 @@ import org.springframework.lang.Nullable;
  * base64, the app does not start, and the message names the variable. So are the bucket's settings
  * unless a folder keeps the files.
  *
- * @param encryptionKey {@code DOCUMENTS_ENCRYPTION_KEY}: the AES-256 key Document files are
- *     encrypted with, 32 bytes in base64
+ * @param encryptionKey {@code DOCUMENTS_ENCRYPTION_KEY}: the AES-256 key stored files are encrypted
+ *     with, 32 bytes in base64
  * @param folder {@code DOCUMENTS_FOLDER}: when set, files are stored in this folder (local
  *     development, {@code scripts/dev.sh}); otherwise in the bucket of {@code s3}
  * @param s3 {@code DOCUMENTS_S3_*}: the S3-compatible bucket files are stored in (production,
@@ -76,7 +76,7 @@ record FilesProperties(String encryptionKey, @Nullable String folder, @Nullable 
   private static String required(String variable, @Nullable String value) {
     if (value == null || value.isBlank()) {
       throw new IllegalArgumentException(
-          variable + " is required (the bucket Document files are stored in).");
+          variable + " is required (the bucket files are stored in).");
     }
     return value.strip();
   }

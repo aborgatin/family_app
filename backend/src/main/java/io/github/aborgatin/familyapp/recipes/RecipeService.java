@@ -49,7 +49,7 @@ class RecipeService implements SyncableTable {
   private Outcome upsert(Operation operation, Optional<Recipe> existing) {
     Recipe.Contents contents = new RecipeFields(operation, existing.map(Recipe::contents)).read();
     Recipe recipe = existing.orElseGet(() -> new Recipe(operation.id(), clock.instant()));
-    UUID coverId = recipe.contents().coverId();
+    UUID coverId = recipe.coverId();
     if (contents.coverId() == null) {
       covers.deleteOnceUnused(coverId);
     }
@@ -59,7 +59,7 @@ class RecipeService implements SyncableTable {
   }
 
   private Outcome delete(Recipe recipe) {
-    covers.deleteOnceUnused(recipe.contents().coverId());
+    covers.deleteOnceUnused(recipe.coverId());
     recipe.markDeleted();
     recipes.saveAndFlush(recipe);
     return Outcome.APPLIED;

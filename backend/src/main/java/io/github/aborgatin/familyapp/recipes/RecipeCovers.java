@@ -61,12 +61,15 @@ class RecipeCovers {
             lock.lock();
             // Read again: changed, or deleted, while the picture was being stored.
             Recipe recipe = present(recipeId);
-            deleteOnceUnused(recipe.contents().coverId());
+            deleteOnceUnused(recipe.coverId());
             recipe.changeCover(coverId);
             recipes.saveAndFlush(recipe);
           });
     } catch (RuntimeException e) {
-      files.delete(objectKey(coverId));
+      // Not what failed after the commit: the Recipe names the new cover then.
+      if (!isNamed(coverId)) {
+        files.delete(objectKey(coverId));
+      }
       throw e;
     }
     return coverId;

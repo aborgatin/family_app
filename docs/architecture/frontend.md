@@ -1394,7 +1394,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   `useEventDocuments(person)` → `{of(eventId), ofEvents(events) (newest first), attach(id, eventId,
   file, date), removeOfEvents(events)}`. `useDocumentCount`, `useDocuments` and `useEventDocuments`
   read the card's rows one way (`useDocumentRows`, over `useRows('document')`) and delete one way
-  (`removeDocument`: `deleteRow`, then `forgetFile`); `uploadFailureMessages(error, fields)` is what
+  (`removeDocument`: `deleteRow`, then
+  `openedDocuments.forget`); `uploadFailureMessages(error, fields)` is what
   both `DocumentSheet` and `EventSheet` show for a failed upload («Нужен интернет…» offline, else
   the server's message). Optional text is saved through `optionalText` (`medicalTypes`: trimmed,
   blank as `null`). `documentFileError(file)` is the check both sheets make before uploading (over
@@ -1829,10 +1830,11 @@ the cards the Member may see (their own and the Children's); the client still fi
   and the steps alike (a sheet to add or change, «Изменить» to reorder and remove, after asking);
   «Удалить рецепт» asks, leaves for `/recipes`, then deletes.
 - **Covers** (#253, ADR-0016): the Recipe's `coverId` comes through sync, the picture doesn't.
-  - `CoverKeeper`, a child of `AuthGuard` in `routes.tsx`, runs while a Member is logged in, on any
-    screen and with the Module off too. `keepCovers()` fetches the covers Recipes name and the
-    device hasn't got, one at a time, one on show first, and forgets those no Recipe names. A fetch
-    that failed is tried again once the server is reachable, and after 5 s doubling to 5 min.
+  - `CoverKeeper` (over `useCoverIds()`), a child of `AuthGuard` in `routes.tsx`, runs while a
+    Member is logged in, on any screen and with the Module off too. `keepCovers()` fetches the
+    covers Recipes name and the device hasn't got, one at a time, one on show first, and forgets
+    those no Recipe names. A fetch that failed is tried again once the server is reachable, and
+    after 5 s doubling to 5 min.
   - `recipeCovers` (`@/shared/files`, a `KeptFiles`) is their own cache, `family-app-recipe-covers`,
     beside `openedDocuments`: what one forgets never touches the other. A picture whose download
     ends after a logout isn't kept.

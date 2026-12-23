@@ -1,8 +1,17 @@
 package io.github.aborgatin.familyapp.recipes;
 
-import com.drew.imaging.ImageMetadataReader;
+import com.drew.imaging.FileType;
+import com.drew.imaging.FileTypeDetector;
 import com.drew.imaging.ImageProcessingException;
+import com.drew.imaging.jpeg.JpegMetadataReader;
+import com.drew.imaging.png.PngChunk;
+import com.drew.imaging.png.PngChunkReader;
+import com.drew.imaging.png.PngChunkType;
+import com.drew.lang.ByteArrayReader;
+import com.drew.lang.SequentialByteArrayReader;
+import com.drew.metadata.Metadata;
 import com.drew.metadata.exif.ExifIFD0Directory;
+import com.drew.metadata.exif.ExifReader;
 import io.github.aborgatin.familyapp.error.ApiException;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -14,6 +23,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
@@ -48,7 +58,11 @@ final class CoverImage {
   /** What ImageIO reads that a Member may upload, as it names the formats. */
   private static final Set<String> FORMATS = Set.of("jpeg", "png");
 
-  /** Pictures read at a time over the whole server: a large one takes ~50 MB meanwhile. */
+  /**
+   * Pictures read at a time over the whole server. Memory it takes meanwhile, measured: ~50 MB for
+   * a photo of 60 megapixels (~250 MB for a progressive one, outside the heap), at worst ~450 MB,
+   * for a PNG of 16 bits a colour just too small to be read by every nth pixel.
+   */
   private static final Semaphore reading = new Semaphore(1);
 
   private CoverImage() {}
@@ -107,12 +121,24 @@ final class CoverImage {
     }
   }
 
-  /** How the camera was held, as EXIF numbers it; 1, upright, when the file doesn't say. */
+  /**
+   * How the camera was held, as EXIF numbers it; 1, upright, when the file doesn't say. Reads EXIF
+   * alone: a PNG's compressed texts, unpacked, could fill the memory.
+   */
   private static int orientation(byte[] file) {
     try {
-      ExifIFD0Directory exif =
-          ImageMetadataReader.readMetadata(new ByteArrayInputStream(file))
-              .getFirstDirectoryOfType(ExifIFD0Directory.class);
+      Metadata metadata = new Metadata();
+      ExifReader reader = new ExifReader();
+      if (FileTypeDetector.detectFileType(new ByteArrayInputStream(file)) == FileType.Jpeg) {
+        JpegMetadataReader.process(metadata, new ByteArrayInputStream(file), List.of(reader));
+      } else {
+        for (PngChunk chunk :
+            new PngChunkReader()
+                .extract(new SequentialByteArrayReader(file), Set.of(PngChunkType.eXIf))) {
+          reader.extract(new ByteArrayReader(chunk.getBytes()), metadata);
+        }
+      }
+      ExifIFD0Directory exif = metadata.getFirstDirectoryOfType(ExifIFD0Directory.class);
       Integer orientation =
           exif == null ? null : exif.getInteger(ExifIFD0Directory.TAG_ORIENTATION);
       return orientation == null ? 1 : orientation;

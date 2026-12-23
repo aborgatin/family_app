@@ -1,9 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { throwIfTooLong } from '@/shared/api';
 import { sortableTime } from '@/shared/dates';
 import { isLink } from '@/shared/links';
 import { formatNumber } from '@/shared/numbers';
-import { byId, flushOutbox, requestSync, upsertRow, useSyncedRows } from '@/shared/sync';
+import { byId, flushOutbox, requestSync, upsertRow, useRows, useSyncedRows } from '@/shared/sync';
 import { trimmedOrNone } from '@/shared/text';
 import { uploadCover } from './coversApi';
 import { TEXT_MAX, wholeNumber, type NumberField } from './recipeLimits';
@@ -192,6 +192,20 @@ export function useRecipe(id: string | undefined) {
   const { load } = recipes;
   const recipe = load.status === 'ready' ? load.value.find((r) => r.id === id) : undefined;
   return { ...recipes, recipe };
+}
+
+/**
+ * The ids of the covers Recipes name, sorted; `undefined` until read. The same array until they
+ * change, whatever else of a Recipe does.
+ */
+export function useCoverIds(): readonly string[] | undefined {
+  const recipes = useRows('recipe') as unknown as Recipe[] | undefined;
+  // As one text, which is equal while the ids are.
+  const text = recipes
+    ?.flatMap(({ coverId }) => coverId ?? [])
+    .sort()
+    .join(' ');
+  return useMemo(() => (text === '' ? [] : text?.split(' ')), [text]);
 }
 
 /** Whether both lists hold the same entries in the same order, whatever order their fields are in. */

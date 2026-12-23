@@ -121,6 +121,11 @@ class Recipe implements SyncedRecord {
     coverId = contents.coverId();
   }
 
+  @Nullable
+  UUID coverId() {
+    return coverId;
+  }
+
   void changeCover(UUID newCoverId) {
     coverId = newCoverId;
   }

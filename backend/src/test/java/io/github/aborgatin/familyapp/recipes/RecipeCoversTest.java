@@ -1,10 +1,12 @@
 package io.github.aborgatin.familyapp.recipes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zaxxer.hikari.HikariDataSource;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
@@ -55,6 +57,7 @@ class RecipeCoversTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired InMemoryFileStore files;
+  @Autowired HikariDataSource pool;
 
   Browser anna;
   Browser boris;
@@ -89,6 +92,14 @@ class RecipeCoversTest {
 
   MockHttpServletResponse read(Browser device, String coverId) throws Exception {
     return device.get("/api/recipes/covers/" + coverId).andReturn().getResponse();
+  }
+
+  int statusOf(String coverId) {
+    try {
+      return read(boris, coverId).getStatus();
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** The picture devices get once the file was uploaded as the cover. */
@@ -170,6 +181,25 @@ class RecipeCoversTest {
     assertThat(Photos.quartersOf(picture))
         .containsExactly(topLeft, topRight, bottomLeft, bottomRight);
     assertThat(picture.getWidth()).isEqualTo(orientation < 5 ? 60 : 40);
+  }
+
+  @Test
+  void aPngIsTurnedTheRightWayUpToo() throws Exception {
+    byte[] png = Photos.encoded(Photos.quarters(60, 40, BufferedImage.TYPE_INT_RGB), "png");
+
+    BufferedImage picture = shown(Photos.withChunk(png, "eXIf", Photos.exif(6, PLACE)));
+
+    assertThat(Photos.quartersOf(picture)).containsExactly("blue", "red", "white", "green");
+  }
+
+  /** Unpacked, the text would take more memory than the server has. */
+  @Test
+  void anEnormousTextInsideASmallPngIsNeverUnpacked() throws Exception {
+    byte[] png = Photos.encoded(Photos.quarters(60, 40, BufferedImage.TYPE_INT_RGB), "png");
+
+    BufferedImage picture = shown(Photos.withChunk(png, "zTXt", Photos.enormousText()));
+
+    assertThat(Photos.quartersOf(picture)).containsExactly("red", "green", "blue", "white");
   }
 
   @Test
@@ -259,7 +289,7 @@ class RecipeCoversTest {
   @Test
   void anUploadWithoutAFileIsRefused() throws Exception {
     anna.postForm("/api/recipes/" + borsch + "/cover", Map.of())
-        .andExpect(status().is4xxClientError());
+        .andExpect(status().isUnsupportedMediaType());
     anna.postMultipart(
             "/api/recipes/" + borsch + "/cover",
             Map.of(),
@@ -281,19 +311,10 @@ class RecipeCoversTest {
   @EnumSource
   void aCoverNoLongerARecipesIsDeletedOnceThatIsCommitted(Gone how) throws Exception {
     String coverId = cover(Photos.jpeg(60, 40));
-    List<Boolean> stillNamed = new ArrayList<>();
-    // Asked on another connection, which sees only what is committed.
+    List<Integer> readMeanwhile = new ArrayList<>();
+    // A request of its own, on its own connection, sees only what is committed.
     files.whileDeleting(
-        () ->
-            stillNamed.add(
-                CompletableFuture.supplyAsync(
-                        () ->
-                            jdbc.queryForObject(
-                                "SELECT count(*) > 0 FROM recipe WHERE cover_id = ?::uuid"
-                                    + " AND NOT deleted",
-                                Boolean.class,
-                                coverId))
-                    .join()));
+        () -> readMeanwhile.add(CompletableFuture.supplyAsync(() -> statusOf(coverId)).join()));
 
     List<String> left =
         switch (how) {
@@ -310,7 +331,7 @@ class RecipeCoversTest {
         };
 
     assertThat(files.keys()).containsExactlyElementsOf(left);
-    assertThat(stillNamed).containsExactly(false);
+    assertThat(readMeanwhile).containsExactly(404);
     anna.get("/api/recipes/covers/" + coverId)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("recipe.cover_not_found"))
@@ -401,6 +422,50 @@ class RecipeCoversTest {
         .andExpect(jsonPath("$.code").value("recipe.not_found"));
 
     assertThat(files.keys()).isEmpty();
+  }
+
+  @Test
+  void ofTwoUploadsAtOnceOnlyTheLastCoverIsLeft() throws Exception {
+    List<String> other = new ArrayList<>();
+    files.whilePutting(
+        () -> {
+          files.whilePutting(() -> {});
+          try {
+            other.add(cover(Photos.jpeg(40, 60)));
+          } catch (Exception e) {
+            throw new IllegalStateException(e);
+          }
+        });
+
+    String coverId = cover(Photos.jpeg(60, 40));
+
+    assertThat(other).hasSize(1).doesNotContain(coverId);
+    assertThat(coverIdOnDevices()).isEqualTo(coverId);
+    assertThat(files.keys()).containsExactly("recipe-covers/" + coverId);
+  }
+
+  /** The new cover is committed when the check of whether the old one can go fails. */
+  @Test
+  void aFailureAfterTheCommitDoesNotTakeTheNewPictureAway() throws Exception {
+    cover(Photos.jpeg(60, 40));
+    // Runs as the transaction commits: from then on this connection finds no table.
+    jdbc.execute(
+        "CREATE FUNCTION lose_tables() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN"
+            + " PERFORM set_config('search_path', 'nowhere', false); RETURN NULL; END $$");
+    try {
+      jdbc.execute(
+          "CREATE CONSTRAINT TRIGGER lose_tables AFTER UPDATE ON recipe"
+              + " DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION lose_tables()");
+      assertThatThrownBy(() -> upload(anna, borsch, Photos.jpeg(40, 60)))
+          .hasStackTraceContaining("does not exist");
+    } finally {
+      pool.getHikariPoolMXBean().softEvictConnections();
+      jdbc.execute("DROP FUNCTION lose_tables() CASCADE");
+    }
+
+    MockHttpServletResponse kept = read(boris, String.valueOf(coverIdOnDevices()));
+    assertThat(kept.getStatus()).isEqualTo(200);
+    assertThat(Photos.read(kept.getContentAsByteArray()).getWidth()).isEqualTo(40);
   }
 
   @Test

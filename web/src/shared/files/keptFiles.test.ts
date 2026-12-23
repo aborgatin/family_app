@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeCaches } from '@/test/cacheStorage';
+import { COVER_CACHE } from '@/test/covers';
 import { clearKeptFiles, openedDocuments, recipeCovers } from '@/shared/files';
 
 // Files kept on the device (ADR-0016): what the screens can't show happening. The rest is in
@@ -33,7 +34,7 @@ describe('Files kept on the device', () => {
   });
 
   it('says when there is no room for a file', async () => {
-    const cache = await fakeCaches.open('family-app-recipe-covers');
+    const cache = await fakeCaches.open(COVER_CACHE);
     vi.spyOn(cache, 'put').mockRejectedValue(new DOMException('', 'QuotaExceededError'));
 
     const fits = await recipeCovers.fetch(URL_OF_COVER, () =>
