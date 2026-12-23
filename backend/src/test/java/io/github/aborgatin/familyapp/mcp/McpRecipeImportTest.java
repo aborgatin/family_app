@@ -300,6 +300,21 @@ class McpRecipeImportTest {
     assertThat(names()).containsExactly("Плов");
   }
 
+  @Test
+  void aRecipeOfTheImportPastSevenDaysIsKeptWhileALaterOneIsUndone() throws Exception {
+    imported("Борщ");
+    clock.set(clock.instant().plus(Duration.ofDays(4)));
+    imported("Плов");
+    clock.set(clock.instant().plus(Duration.ofDays(4)));
+
+    String undone = undone();
+
+    assertThat(JsonPath.<Integer>read(undone, "$.deleted")).isEqualTo(1);
+    assertThat(JsonPath.<List<String>>read(undone, "$.kept[*].name")).containsExactly("Борщ");
+    assertThat(JsonPath.<List<String>>read(undone, "$.kept[*].reason")).containsExactly("expired");
+    assertThat(names()).containsExactly("Борщ");
+  }
+
   /** Anna's Illness in this import, by her Claude while it may write Medical cards. */
   void illnessImported(McpSyncClient withMedical, String importId) {
     call(

@@ -22,6 +22,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
@@ -111,10 +112,11 @@ class McpRecipeCoverUploadTest {
     String used = uploadUrl(photo.length);
     String late = uploadUrl(photo.length);
     put(used, photo);
+    HttpResponse<String> again = put(used, photo);
     clock.set(clock.instant().plus(Duration.ofMinutes(10)));
+    HttpResponse<String> tooLate = put(late, photo);
 
-    for (String url : new String[] {used, late}) {
-      HttpResponse<String> gone = put(url, photo);
+    for (HttpResponse<String> gone : List.of(again, tooLate)) {
       assertThat(gone.statusCode()).isEqualTo(410);
       assertThat(JsonPath.<String>read(gone.body(), "$.code")).isEqualTo("assistant_upload.gone");
     }
