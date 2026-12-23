@@ -23,7 +23,7 @@ interface ToShoppingSheetProps {
 }
 
 /**
- * «В покупки» (ticket #255): the Shopping list, then the Recipe's names only, no amounts: «Купить»,
+ * «В покупки» (ticket #255): the Shopping list (asked for the first time), then the Recipe's names only, no amounts: «Купить»,
  * ticked, and «Обычно есть дома», collapsed and unticked. A name already open on the List says so
  * instead of having a tick. «Добавить» remembers which group each name was left in; with nothing to
  * add it is «Готово», and only remembers.
@@ -74,17 +74,24 @@ export function ToShoppingSheet({ recipe, onAdded, onClose }: ToShoppingSheetPro
       );
     }
     const { lists, list, chooseList, ingredients } = shopping;
-    if (list === undefined) return <EmptyState>{t('recipes.shopping.noList')}</EmptyState>;
+    if (lists.length === 0) return <EmptyState>{t('recipes.shopping.noList')}</EmptyState>;
     const toBuy = ingredients.filter(({ atHome }) => !atHome);
     const atHome = ingredients.filter((ingredient) => ingredient.atHome);
     return (
       <Sections>
-        <GroupedSection>
+        <GroupedSection
+          messages={list === undefined ? [{ text: t('recipes.shopping.chooseList') }] : []}
+        >
           <SelectRow
             label={t('recipes.shopping.list')}
             name="list"
-            options={lists.map(({ id, name }) => ({ value: id, label: name }))}
-            value={list.id}
+            options={[
+              ...(list === undefined
+                ? [{ value: '', label: t('recipes.shopping.noneChosen') }]
+                : []),
+              ...lists.map(({ id, name }) => ({ value: id, label: name })),
+            ]}
+            value={list?.id ?? ''}
             onChange={chooseList}
           />
         </GroupedSection>

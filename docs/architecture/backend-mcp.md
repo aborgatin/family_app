@@ -476,7 +476,7 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     `recipe.cover_too_large`), a Recipe that is there (`recipe.not_found`, at the PUT too). The PUT
     hands the bytes to `recipes.RecipeCovers.set`, the app's own upload, and answers `201 {recipeId,
     coverId, url}`; the log is written in the transaction that gives the Recipe its cover. Outside
-    an import: «Загрузил обложку рецепта «Борщ»». In one (`importId`; the Recipe must be one that
+    an import: «Загрузил фото рецепта «Борщ»». In one (`importId`; the Recipe must be one that
     import made, else `validation.failed` on `importId`), the import's row stays the only one, and
     the Recipe's recorded Version moves on with the cover, but only when it was still as the import
     left it (`AssistantImports.moveOn`), so a change made before the cover came isn't lost sight of.

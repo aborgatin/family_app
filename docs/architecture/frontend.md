@@ -1847,8 +1847,9 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **«В покупки»** `ToShoppingSheet` (#255), offered with at least one Ingredient, over
   `useToShopping(recipe)`: each name once, in «Купить» or «Обычно есть дома» (collapsed), and the
   Shopping list, the one a Recipe last went to from this device (`recipeShoppingList.ts`, kept on
-  adding), else the first by name. A name open on the List is a plain row «уже в списке»; what the
-  Member ticked stays when the List changes. «Добавить» makes one batch (`writeRows`): the names
+  adding), else the only one, else none: the Member chooses («Не выбран»), and until then «Добавить»
+  is disabled while anything is ticked. A name open on the List is a plain row «уже в списке»; what
+  the Member ticked stays when the List changes. «Добавить» makes one batch (`writeRows`): the names
   whose group changed, then the Items, each with its link to the Recipe; a name under «Купить» that
   is open there already gets only the link. A `Toast` on the Recipe confirms it. With nothing to add
   or link but a changed choice, the button is «Готово»: it only remembers the choice, with no

@@ -34,7 +34,8 @@ export function useToShopping(recipe: Recipe) {
   return useMemo(() => {
     if (shopping === undefined || usuallyAtHome === undefined) return undefined;
     const { lists } = shopping;
-    const list = lists.find(({ id }) => id === chosenId) ?? lists[0];
+    const list =
+      lists.find(({ id }) => id === chosenId) ?? (lists.length === 1 ? lists[0] : undefined);
     const ingredients = distinctNames(recipe).map(([key, name]): SheetIngredient => {
       const atHome = usuallyAtHome.has(name);
       return {
@@ -54,7 +55,7 @@ export function useToShopping(recipe: Recipe) {
       (toAdd.length > 0 || taken.some(({ name }) => !shopping.isLinked(list.id, name, recipe.id)));
     return {
       lists,
-      /** `undefined` only when the Member sees no Shopping list. */
+      /** `undefined` with no Shopping list, or several and none chosen yet: never a guess. */
       list,
       chooseList: setChosenId,
       ingredients,
@@ -63,10 +64,11 @@ export function useToShopping(recipe: Recipe) {
       },
       /**
        * What `finish` does: `add` also when all of it is open there already, but not for this
-       * Recipe (its chip is missing); `remember` when only a choice changed; else `undefined`.
+       * Recipe (its chip is missing); `remember` when only a choice changed; else `undefined`, also
+       * while something ticked has no List to go to.
        */
       does:
-        list === undefined
+        lists.length === 0 || (list === undefined && taken.length > 0)
           ? undefined
           : adds
             ? ('add' as const)
@@ -79,9 +81,8 @@ export function useToShopping(recipe: Recipe) {
        * with `undefined` when it only remembered.
        */
       finish: async () => {
-        if (list === undefined) return undefined;
         const choicesMade = learned.map(({ name, ticked }) => usuallyAtHome.write(name, !ticked));
-        if (!adds) {
+        if (list === undefined || !adds) {
           await writeRows(choicesMade);
           return undefined;
         }

@@ -101,8 +101,7 @@ class McpRecipeCoverUploadTest {
                 call(claude, "get_recipe", arguments("recipeId", borsch.toString())), "$.hasCover"))
         .isTrue();
     anna.get("/api/assistants/actions")
-        .andExpect(
-            jsonPath("$.actions[*].summary").value(contains("Загрузил обложку рецепта «Борщ»")))
+        .andExpect(jsonPath("$.actions[*].summary").value(contains("Загрузил фото рецепта «Борщ»")))
         .andExpect(
             jsonPath("$.actions[*].url").value(contains("https://localhost/recipes/" + borsch)));
   }

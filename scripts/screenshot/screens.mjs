@@ -667,6 +667,9 @@ const toShopping = (name) => [
   { click: 'role=button[name="В покупки"]' },
   { waitFor: 'role=dialog[name="В покупки"]' },
 ];
+/** A step on the sheet «В покупки» that chooses Супермаркет: with several Lists none is, at first. */
+const toGroceries = (page) =>
+  page.getByRole("combobox", { name: "Список" }).selectOption({ label: "Супермаркет" });
 /** A step that puts these names on Супермаркет by SQL and loads the screen again. */
 const onGroceries = (names) => async (page, { sql }) => {
   for (const name of names) {
@@ -2947,7 +2950,7 @@ export default {
           {
             assistant: "CLAUDE",
             ago: 2,
-            summary: "Загрузил обложку рецепта «Борщ»",
+            summary: "Загрузил фото рецепта «Борщ»",
             path: `/recipes/${recipeId(0)}`,
           },
           {
@@ -4525,8 +4528,8 @@ export default {
       path: "/recipes/4ec19e00-0000-4000-8000-999999999999",
       steps: [{ waitFor: "text=Такого рецепта нет" }],
     },
-    // «В покупки» (#255): the sheet, «Обычно есть дома» open with a product already on the List, no
-    // Shopping list at all, and the toast after adding.
+    // «В покупки» (#255): the sheet with no List chosen yet, «Обычно есть дома» open with a product
+    // already on the List, no Shopping list at all, and the toast after adding.
     {
       name: "recipe-to-shopping",
       group: "Recipes",
@@ -4550,7 +4553,7 @@ export default {
         ...allRecipes,
         onGroceries(["капуста", "лук"]),
         ...toShopping("Борщ"),
-        (page) => page.getByRole("combobox", { name: "Список" }).selectOption({ label: "Супермаркет" }),
+        toGroceries,
         { waitFor: "text=уже в списке" },
         { click: 'role=dialog >> role=button[name="Показать"]' },
         { waitFor: 'role=checkbox[name="Соль"]' },
@@ -4603,6 +4606,7 @@ export default {
       steps: [
         ...allRecipes,
         ...toShopping("Борщ"),
+        toGroceries,
         { click: 'role=dialog >> role=button[name="Добавить"]' },
         { waitFor: "role=alert" },
         { wait: 400 },

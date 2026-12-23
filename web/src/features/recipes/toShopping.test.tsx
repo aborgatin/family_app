@@ -161,22 +161,27 @@ describe('The sheet «В покупки»', () => {
 });
 
 describe('The Shopping list the Ingredients go to', () => {
-  it('is the first by name, then the one a Recipe last went to, a Private one too', async () => {
+  it('is asked for first, then is the one a Recipe last went to, a Private one too', async () => {
     syncServer.seed('list', [groceries, market, secret, chores]);
-    const { user, app } = await start();
+    const { user, app, sheet } = await start();
     const chooser = await screen.findByRole('combobox', { name: 'Список' });
-    expect(chooser).toHaveDisplayValue('Подарки');
+    expect(chooser).toHaveDisplayValue('Не выбран');
+    expect(within(sheet).getByText('Выберите, куда добавить продукты.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
+
+    await user.selectOptions(chooser, 'Рынок');
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeEnabled();
+    expect(within(sheet).queryByText('Выберите, куда добавить продукты.')).not.toBeInTheDocument();
     expect(
       within(chooser)
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Подарки', 'Рынок', 'Супермаркет']);
 
-    await user.selectOptions(chooser, 'Рынок');
     await user.click(screen.getByRole('button', { name: 'Отмена' }));
     await openSheet(user);
     // Only adding chooses it for next time.
-    expect(screen.getByRole('combobox', { name: 'Список' })).toHaveDisplayValue('Подарки');
+    expect(screen.getByRole('combobox', { name: 'Список' })).toHaveDisplayValue('Не выбран');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Список' }), 'Рынок');
     await add(user);
     expect((await pushedItems(2)).map((fields) => fields?.listId)).toEqual([market.id, market.id]);
@@ -188,8 +193,33 @@ describe('The Shopping list the Ingredients go to', () => {
     syncServer.change('list', market.id, 'deleted');
     await announceChanges();
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Список' })).toHaveDisplayValue('Подарки');
+      expect(screen.getByRole('combobox', { name: 'Список' })).toHaveDisplayValue('Не выбран');
     });
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
+  });
+
+  it('is not asked for when there is only one', async () => {
+    syncServer.seed('list', [groceries, chores]);
+    await start();
+
+    expect(screen.getByRole('combobox', { name: 'Список' })).toHaveDisplayValue('Супермаркет');
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeEnabled();
+  });
+
+  it('is not needed to remember that all of it is usually at home', async () => {
+    syncServer.seed('list', [groceries, market]);
+    const { user } = await start();
+    await user.click(await tick('Лук'));
+    // The beef would still go somewhere.
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
+    await user.click(await tick('Говядина'));
+
+    await user.click(screen.getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.row('usually_at_home', atHomeRow('Лук').id)).toEqual(atHomeRow('Лук'));
+    });
+    expect(syncServer.operations('item')).toEqual([]);
   });
 
   it('gets no name twice: the sheet shows what is open on it, and follows the List', async () => {
@@ -201,6 +231,7 @@ describe('The Shopping list the Ingredients go to', () => {
       item('Говядина', { listId: groceries.id }),
     ]);
     const { user, sheet } = await start();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Список' }), 'Рынок');
 
     // Рынок: the onion is open there, the beef was bought.
     expect(names('Купить')).toEqual(['✓ Говядина']);

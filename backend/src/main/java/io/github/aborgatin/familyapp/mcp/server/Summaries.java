@@ -288,9 +288,9 @@ final class Summaries {
     return skipped == 0 ? summary : summary + ", %d пропустил".formatted(skipped);
   }
 
-  /** A Recipe's cover uploaded outside an import: «Загрузил обложку рецепта «Борщ»». */
+  /** A Recipe's cover uploaded outside an import: «Загрузил фото рецепта «Борщ»». */
   static String coverUploaded(String recipeName) {
-    return "Загрузил обложку рецепта «%s»".formatted(recipeName);
+    return "Загрузил фото рецепта «%s»".formatted(recipeName);
   }
 
   /** The Idea status as the app names it. */
