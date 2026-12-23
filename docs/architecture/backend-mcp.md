@@ -470,14 +470,14 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
   (`params.importId`), whoever else has an import of that id. A connection without `medical_write`
   (`ToolScopes.granted`, checked in the tool) neither undoes nor learns of an import's Medical
   records: an import of only those is `assistant_import.not_found` too, and of a mixed one only the
-  Recipes are undone, counted and answered; the rest stays the import's. When every record is older than 7 days
-  (by the `Clock`) it is `assistant_import.expired` (409). Otherwise each record is read through
-  `MedicalCards.records`, or `Recipes` for a Recipe (its cover goes with it, by `recipes`' own
-  rule): one deleted meanwhile is forgotten; one whose Version differs from the recorded one is kept
-  (`changed`), one past 7 days too (`expired`); of the rest, one that holds a record that stays (an
-  Illness or Condition with another event, a note with another Document: `holds_other_records`) or a
-  Document on a note that stays (`on_kept_record`) is kept, until nothing more moves. The rest are
-  deleted in one quiet push (`Write.delete`: Documents, then events, Illnesses and Recipes), so
+  Recipes are undone, counted and answered; the rest stays the import's. When every record is older
+  than 7 days (by the `Clock`) it is `assistant_import.expired` (409). Otherwise each record is read
+  through `MedicalCards.records`, or `Recipes` for a Recipe (its cover goes with it, by `recipes`'
+  own rule): one deleted meanwhile is forgotten; one whose Version differs from the recorded one is
+  kept (`changed`), one past 7 days too (`expired`); of the rest, one that holds a record that stays
+  (an Illness or Condition with another event, a note with another Document: `holds_other_records`)
+  or a Document on a note that stays (`on_kept_record`) is kept, until nothing more moves. The rest
+  are deleted in one quiet push (`Write.delete`: Documents, then events, Illnesses and Recipes), so
   devices get the tombstones and `changed`, and a deleted Document's file goes after the commit, by
   `medical`'s own rule. The deleted and the gone records are forgotten from the import. One log row,
   target `import_undo:<importId>` (apart from the import's own row): «Отмена импорта: удалено 45,

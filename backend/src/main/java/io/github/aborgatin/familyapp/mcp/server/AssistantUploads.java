@@ -11,7 +11,6 @@ import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
 import io.github.aborgatin.familyapp.medical.MedicalCards;
 import io.github.aborgatin.familyapp.recipes.RecipeCovers;
-import io.github.aborgatin.familyapp.recipes.Recipes;
 import io.github.aborgatin.familyapp.time.InstallationTime;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -29,8 +30,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -75,7 +76,7 @@ public class AssistantUploads {
   private final Children children;
   private final MedicalCards cards;
   private final DocumentUploads documents;
-  private final Recipes recipes;
+  private final RecipeReads recipes;
   private final RecipeCovers covers;
   private final AssistantWrites writes;
   private final AssistantsIssuer issuer;
@@ -90,7 +91,7 @@ public class AssistantUploads {
       Children children,
       MedicalCards cards,
       DocumentUploads documents,
-      Recipes recipes,
+      RecipeReads recipes,
       RecipeCovers covers,
       AssistantWrites writes,
       AssistantsIssuer issuer,
@@ -129,21 +130,20 @@ public class AssistantUploads {
     String importId = arguments.importId("importId");
     UUID memberId = members.current().id();
     cards.history(memberId, childId); // the card is one the Member sees
-    if (!DocumentUploads.ASSISTANT_TYPES.contains(mimeType)) {
-      throw new ApiException(
-          HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-          ToolErrors.DOCUMENT_UNSUPPORTED_TYPE,
-          Map.of("mimeType", mimeType));
-    }
-    if (size > documents.maxSize()) {
-      throw new ApiException(
-          HttpStatus.PAYLOAD_TOO_LARGE,
-          ToolErrors.DOCUMENT_TOO_LARGE,
-          Map.of("maxSize", documents.maxSize()));
-    }
+    check(
+        mimeType,
+        DocumentUploads.ASSISTANT_TYPES,
+        ToolErrors.DOCUMENT_UNSUPPORTED_TYPE,
+        size,
+        documents.maxSize(),
+        ToolErrors.DOCUMENT_TOO_LARGE);
     return url(
         new Started(
-            memberId, CallingAssistant.current().code(), importId, childId, null, fileName, size),
+            memberId,
+            CallingAssistant.current().code(),
+            importId,
+            new Card(childId, fileName),
+            size),
         mimeType);
   }
 
@@ -160,31 +160,38 @@ public class AssistantUploads {
     long size = size(arguments);
     String importId = arguments.importId("importId");
     UUID memberId = members.current().id();
-    if (recipes.byId(recipeId).isEmpty()) {
-      throw new ApiException(
-          HttpStatus.NOT_FOUND,
-          ToolErrors.RECIPE_NOT_FOUND,
-          Map.of("recipeId", recipeId.toString()));
-    }
+    recipes.view(recipeId); // it is there
     if (importId != null && !writes.importedRecipes(memberId, importId).contains(recipeId)) {
       throw ToolArguments.failed("importId", FieldErrors.VALUE_INVALID, Map.of());
     }
-    if (!RecipeCovers.TYPES.contains(mimeType)) {
-      throw new ApiException(
-          HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-          ToolErrors.COVER_UNSUPPORTED_TYPE,
-          Map.of("mimeType", mimeType));
-    }
-    if (size > covers.maxSize()) {
-      throw new ApiException(
-          HttpStatus.PAYLOAD_TOO_LARGE,
-          ToolErrors.COVER_TOO_LARGE,
-          Map.of("maxSize", covers.maxSize()));
-    }
+    check(
+        mimeType,
+        RecipeCovers.TYPES,
+        ToolErrors.COVER_UNSUPPORTED_TYPE,
+        size,
+        covers.maxSize(),
+        ToolErrors.COVER_TOO_LARGE);
     return url(
         new Started(
-            memberId, CallingAssistant.current().code(), importId, null, recipeId, null, size),
+            memberId, CallingAssistant.current().code(), importId, new Cover(recipeId), size),
         mimeType);
+  }
+
+  /** The declared type is one of {@code types}, and the size at most {@code maxSize}. */
+  private static void check(
+      String mimeType,
+      Set<String> types,
+      String unsupportedType,
+      long size,
+      long maxSize,
+      String tooLarge) {
+    if (!types.contains(mimeType)) {
+      throw new ApiException(
+          HttpStatus.UNSUPPORTED_MEDIA_TYPE, unsupportedType, Map.of("mimeType", mimeType));
+    }
+    if (size > maxSize) {
+      throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, tooLarge, Map.of("maxSize", maxSize));
+    }
   }
 
   private static long size(ToolArguments arguments) {
@@ -201,6 +208,8 @@ public class AssistantUploads {
     random.nextBytes(secret);
     String token = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
     Instant expiresAt = clock.instant().plus(VALID_FOR);
+    Card card = started.target() instanceof Card to ? to : null;
+    Cover cover = started.target() instanceof Cover of ? of : null;
     jdbc.update(
         """
         INSERT INTO assistant_upload (token_hash, member_id, assistant, import_id, child_id,
@@ -211,9 +220,9 @@ public class AssistantUploads {
         started.memberId(),
         started.assistant(),
         started.importId(),
-        started.childId(),
-        started.recipeId(),
-        started.fileName(),
+        card == null ? null : card.childId(),
+        cover == null ? null : cover.recipeId(),
+        card == null ? null : card.fileName(),
         mimeType,
         started.declaredSize(),
         Timestamp.from(expiresAt));
@@ -252,17 +261,21 @@ public class AssistantUploads {
         "DELETE FROM assistant_upload WHERE expires_at <= ?", Timestamp.from(clock.instant()));
   }
 
-  /**
-   * What an upload URL is bound to: a card and the file's name ({@code start_upload}), or the
-   * Recipe {@code recipeId} ({@code start_cover_upload}).
-   */
+  /** What the file becomes. */
+  private sealed interface UploadTarget permits Card, Cover {}
+
+  /** A Document on this card ({@code null}: the Member's own), named so ({@code start_upload}). */
+  private record Card(@Nullable UUID childId, String fileName) implements UploadTarget {}
+
+  /** The cover of this Recipe ({@code start_cover_upload}). */
+  private record Cover(UUID recipeId) implements UploadTarget {}
+
+  /** What an upload URL is bound to. */
   private record Started(
       UUID memberId,
       String assistant,
       @Nullable String importId,
-      @Nullable UUID childId,
-      @Nullable UUID recipeId,
-      @Nullable String fileName,
+      UploadTarget target,
       long declaredSize) {}
 
   /**
@@ -272,9 +285,10 @@ public class AssistantUploads {
   Map<String, Object> receive(String token, InputStream body) {
     Started started =
         transaction.execute(status -> useUp(token).orElseThrow(AssistantUploads::gone));
-    return started.recipeId() == null
-        ? document(token, started, body)
-        : cover(started, started.recipeId(), body);
+    return switch (started.target()) {
+      case Card card -> document(token, started, card, body);
+      case Cover cover -> cover(started, cover.recipeId(), body);
+    };
   }
 
   /**
@@ -319,21 +333,21 @@ public class AssistantUploads {
    * its extension; in an import, the Document is one of its records and the import's log row counts
    * it, else it is a log row of its own.
    */
-  private Map<String, Object> document(String token, Started started, InputStream body) {
+  private Map<String, Object> document(String token, Started started, Card card, InputStream body) {
     long limit = Math.min(started.declaredSize(), documents.maxSize());
     byte[] file = read(body, limit, ToolErrors.DOCUMENT_TOO_LARGE);
-    String title = titleOf(Objects.requireNonNull(started.fileName()));
+    String title = titleOf(card.fileName());
     UUID id = UUID.randomUUID();
     DocumentUploads.Uploaded uploaded =
         documents.upload(
             started.memberId(),
-            started.childId(),
+            card.childId(),
             id,
             title,
             InstallationTime.now(clock).toLocalDate(),
             file);
-    String url = urls.document(started.childId(), id);
-    transaction.executeWithoutResult(status -> logged(token, started, uploaded, title, url));
+    String url = urls.document(card.childId(), id);
+    transaction.executeWithoutResult(status -> logged(token, started, card, uploaded, title, url));
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("documentId", id.toString());
     answer.put("title", title);
@@ -357,9 +371,7 @@ public class AssistantUploads {
                     row.getObject("member_id", UUID.class),
                     row.getString("assistant"),
                     row.getString("import_id"),
-                    row.getObject("child_id", UUID.class),
-                    row.getObject("recipe_id", UUID.class),
-                    row.getString("file_name"),
+                    target(row),
                     row.getLong("declared_size")),
             now,
             hash(token),
@@ -368,8 +380,20 @@ public class AssistantUploads {
         .findFirst();
   }
 
+  private static UploadTarget target(ResultSet row) throws SQLException {
+    UUID recipeId = row.getObject("recipe_id", UUID.class);
+    return recipeId == null
+        ? new Card(row.getObject("child_id", UUID.class), row.getString("file_name"))
+        : new Cover(recipeId);
+  }
+
   private void logged(
-      String token, Started started, DocumentUploads.Uploaded uploaded, String title, String url) {
+      String token,
+      Started started,
+      Card card,
+      DocumentUploads.Uploaded uploaded,
+      String title,
+      String url) {
     jdbc.update(
         "UPDATE assistant_upload SET document_id = ? WHERE token_hash = ?",
         uploaded.id(),
@@ -386,7 +410,7 @@ public class AssistantUploads {
           started.memberId(),
           started.assistant(),
           "start_upload",
-          Summaries.uploaded(title, childName(started.childId())),
+          Summaries.uploaded(title, childName(card.childId())),
           Target.document(uploaded.id()),
           url);
     }

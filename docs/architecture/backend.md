@@ -1693,10 +1693,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `putJson`, `patchJson`, `delete`, `deleteJson`, `postMultipart(path, fields, file)` (a
     `FormData` upload). Login-limit counters live for the whole cached context, so
     tests that fail logins use unique emails.
-  - `FreshInstallation`: `reset(jdbc)` in `@BeforeEach` truncates sessions, `child` and `member`
-    (both cascading: Invites, resets, Lists, Items, Categories, Item history and Child field values)
-    but keeps `child_field` Defaults; `removeChildFields(jdbc)` (with their values);
-    `addMember(jdbc, email, password, name, gender)`; `neverRanTheSchedulerStep(jdbc)` (the
+  - `FreshInstallation`: `reset(jdbc)` in `@BeforeEach` truncates sessions, `child`, `medicine`,
+    `recipe` and `member` (both cascading: Invites, resets, Lists, Items, Categories, Item history
+    and Child field values) but keeps `child_field` Defaults; `removeChildFields(jdbc)` (with their
+    values); `addMember(jdbc, email, password, name, gender)`; `neverRanTheSchedulerStep(jdbc)` (the
     scheduler step's last run time back to `NULL`, as on a new database).
   - `SyncRequests`: `upsert(table, id, fieldsJson)`, `delete(table, id)`, `push(device, ops…)`,
     `pull(device, since)`, `change(device, since, table, id)` (the pulled change or `null`),

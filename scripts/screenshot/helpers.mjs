@@ -65,21 +65,21 @@ export const connectAssistants =
 
 /**
  * A step logging Анна's Assistant actions straight in the database (only an Assistant's tool call
- * writes one), then reloading. `actions` are `{assistant, ago, summary, list}` or `{assistant, ago,
- * summary, child}` or `{assistant, ago, summary, recipes}`: the Assistant's code, minutes before the run's now, the sentence, and the seed's
- * List by name the row opens, or the seed's Child by name whose Medical card it opens (an Assistant
- * import, #179), or `recipes`, the path it opens (`/recipes`, an import of Recipes, or a Recipe's own,
- * #254). For an `isolate` route.
+ * writes one), then reloading. `actions` are `{assistant, ago, summary}` (the Assistant's code,
+ * minutes before the run's now, the sentence) and what the row opens, one of: `list`, the seed's List
+ * by name; `child`, the seed's Child by name, whose Medical card it is (an Assistant import, #179);
+ * `path`, the app's path (`/recipes`, an import of Recipes, or a Recipe's own, #254). For an
+ * `isolate` route.
  */
 export const logAssistantActions =
   (...actions) =>
   async (page, { sql }) => {
     const now = today().getTime();
-    const statements = actions.map(({ assistant, ago, summary, list, child, recipes }) => {
+    const statements = actions.map(({ assistant, ago, summary, list, child, path }) => {
       const at = `'${new Date(now - ago * 60_000).toISOString()}'`;
       const text = sqlEscaped(summary);
-      if (recipes !== undefined) {
-        const url = sqlEscaped(`https://family.example.com${recipes}`);
+      if (path !== undefined) {
+        const url = sqlEscaped(`https://family.example.com${path}`);
         return `
         INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
         SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'create_recipe', '${text}',

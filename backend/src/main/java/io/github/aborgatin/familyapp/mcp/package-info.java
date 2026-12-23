@@ -8,7 +8,8 @@
  * ({@code Members}, {@code Children}, {@code PasswordResetCompleted}), {@code mcp → lists} ({@code
  * Lists}, {@code ItemNames}), {@code mcp → goals} ({@code GoalsSwitch}), {@code mcp → ideas}
  * ({@code Ideas}), {@code mcp → medical} ({@code MedicalCards}), {@code mcp → recipes} ({@code
- * Recipes}, {@code RecipeCovers}), {@code mcp → sync} ({@code Writes}, {@code SyncLock}).
+ * Recipes}, {@code RecipeCovers}, {@code RecipeFields}), {@code mcp → sync} ({@code Writes}, {@code
+ * SyncLock}).
  */
 @ApplicationModule(displayName = "Assistants (MCP)")
 package io.github.aborgatin.familyapp.mcp;

@@ -98,13 +98,10 @@ final class ToolArguments {
    * longer or not an array of objects.
    */
   List<ToolArguments> objects(String name, int max) {
-    Object value = arguments.get(name);
-    if (value == null || (value instanceof List<?> empty && empty.isEmpty())) {
+    if (isNone(name)) {
       throw failed(field(name), FieldErrors.REQUIRED);
     }
-    if (!(value instanceof List<?> list) || list.size() > max) {
-      throw failed(field(name), FieldErrors.VALUE_INVALID);
-    }
+    List<?> list = list(name, max);
     List<ToolArguments> objects = new ArrayList<>();
     for (int i = 0; i < list.size(); i++) {
       if (!(list.get(i) instanceof Map<?, ?> object)) {
@@ -130,9 +127,7 @@ final class ToolArguments {
     if (isNone(name)) {
       return List.of();
     }
-    if (!(arguments.get(name) instanceof List<?> list) || list.size() > max) {
-      throw failed(field(name), FieldErrors.VALUE_INVALID);
-    }
+    List<?> list = list(name, max);
     List<String> texts = new ArrayList<>();
     for (int i = 0; i < list.size(); i++) {
       String entry = name + "[" + i + "]";
@@ -146,6 +141,14 @@ final class ToolArguments {
       texts.add(trimmed);
     }
     return texts;
+  }
+
+  /** The array; {@code value.invalid} when it is longer than {@code max}, or no array. */
+  private List<?> list(String name, int max) {
+    if (!(arguments.get(name) instanceof List<?> list) || list.size() > max) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+    return list;
   }
 
   private boolean isNone(String name) {

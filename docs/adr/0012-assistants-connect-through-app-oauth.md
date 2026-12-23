@@ -32,8 +32,8 @@ sync push the devices use.
   `offline_access`. Medical permissions are given only on the consent screen; changing them means
   disconnecting and connecting again.
 - Every MCP write goes through a public `sync.Writes` over the sync push, so validation, Visibility,
-  Notifications, Reminders and live updates are the app's own. Only a Document file's bytes take
-  the app's upload path.
+  Notifications, Reminders and live updates are the app's own. Only the bytes of a file, a
+  Document's or a Recipe's cover's (#254), take the app's upload path.
 - MCP never deletes, except `undo_import`: an Assistant undoing its own Assistant import within 7
   days, keeping records changed since.
 

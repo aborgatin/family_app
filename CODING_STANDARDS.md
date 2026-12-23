@@ -220,4 +220,5 @@ or a comment's author, an Idea's details), not avoid-words: in the `ideas` modul
 `ask_author`), and `web/src/features/ideas`; the lint allows `author` in that
 folder only (`termIn` in `GLOSSARY_AVOID`, tested in `web/src/test/lintRules.test.ts`). Anywhere
 else they still are findings. Likewise `note` for a Recipe (GLOSSARY "Recipe": its note
-«Заметка»), in the `recipes` module and `web/src/features/recipes` only.
+«Заметка»), in the `recipes` module, the Recipes tools in `mcp.server` (`RecipeReads`,
+`RecipeWrites`, their `Tools` definitions) and `web/src/features/recipes` only.
