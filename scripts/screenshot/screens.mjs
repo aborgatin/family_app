@@ -4487,6 +4487,29 @@ export default {
         { wait: 400 },
       ],
     },
+    // The Folder offered goes while the sheet is open: another one has to be chosen.
+    {
+      name: "link-new-folder-gone",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        fillLinks,
+        NEW_LINK,
+        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "https://youtu.be/dune" },
+        async (page, { sql }) => {
+          await sql("UPDATE folder SET deleted = true WHERE starting;");
+          // The connection back, the app pulls.
+          await page.context().setOffline(true);
+          await page.context().setOffline(false);
+          await page.locator("option", { hasText: "Выберите папку" }).waitFor({ state: "attached" });
+        },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> role=alert" },
+        { wait: 400 },
+      ],
+    },
     // A Link with everything.
     {
       name: "link",
