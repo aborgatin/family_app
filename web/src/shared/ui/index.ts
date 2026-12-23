@@ -18,6 +18,7 @@ export { InputRow } from './InputRow';
 export { TextAreaRow } from './TextAreaRow';
 export { SegmentedControl } from './SegmentedControl';
 export { SwitchRow } from './SwitchRow';
+export { CheckRow } from './CheckRow';
 export { SelectRow } from './SelectRow';
 export { Sections } from './Sections';
 export { ListRow, type RowCaptionPart } from './ListRow';

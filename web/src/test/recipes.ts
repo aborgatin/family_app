@@ -1,4 +1,6 @@
 import { screen, within } from '@testing-library/react';
+import { usuallyAtHomeId } from '@/features/recipes/useUsuallyAtHome';
+import { ingredientKey } from '@/shared/ingredientNames';
 import { fixtureId } from './fixtures';
 
 /*
@@ -49,6 +51,14 @@ export function ingredient(name: string, fields: Record<string, unknown> = {}) {
     remark: null as string | null,
     ...fields,
   };
+}
+
+/**
+ * What the Family knows of one name's place in «В покупки», as the pull sends it: its id is the
+ * name's own (`ingredientNames.json`), so give one the app makes itself (`usuallyAtHomeId`).
+ */
+export function atHomeRow(name: string, atHome = true) {
+  return { id: usuallyAtHomeId(name), name: ingredientKey(name), atHome };
 }
 
 /** A step of a `recipeRow`. */

@@ -22,13 +22,13 @@ step with the headings).
 - [Components](#components): one `###` per `shared/ui` component: AppShell, TabBar, Page, Button,
   EditButton, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form,
   GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow,
-  TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow,
-  SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu,
-  Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar,
-  PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge,
-  NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField, FilterChips,
-  PictureGrid and PictureCard, RowPicture, CoverPicture, CoverHeader, DefaultCover, StepperRow,
-  TextRow, Toast, Spinner
+  TextAreaRow, SegmentedControl, SwitchRow, CheckRow, SelectRow, ListRow, LoadingRow, EditableRow,
+  AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu,
+  RowContextMenu, Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice,
+  ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
+  CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
+  FilterChips, PictureGrid and PictureCard, RowPicture, CoverPicture, CoverHeader, DefaultCover,
+  StepperRow, TextRow, Toast, Spinner
 
 ## Tokens
 
@@ -568,6 +568,15 @@ before the label, in a `ListRow`'s slot; `badge` a neutral `Badge` after it, whi
 switch («Скоро», «Пробуем»). With `sortable` (from a `SortableList`) the row is an item of an
 edit-mode list, its drag handle after the switch: a tap on the handle flips nothing. A Module's row
 on the screen «Главный экран» (#234) has all three; a Home block's (#237) is only `sortable`.
+
+### CheckRow
+
+One of several things to pick in a sheet, as a row of a `GroupedSection` (the products in «В
+покупки», #255): the circle of a `DoneToggle` in the leading slot, then `label`, wrapped in full. A
+checkbox named by the label: a tap anywhere on the row ticks it, Tab reaches it, Space ticks it;
+focus shows the accent outline around the circle. Touch: at least 44px tall; fine pointer: 36px.
+Beside such rows, one with nothing to pick is a `ListRow`: `muted`, a grey `check` as `leading` and
+the reason as `value` («уже в списке»).
 
 ### SelectRow
 
@@ -1149,12 +1158,14 @@ above the bottom of the window in the 640px column (16px margins on a phone, abo
 indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
 the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
 Announced as an `alert`; it disables nothing. On the tab screens it floats above the `TabBar`
-instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Three uses:
+instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Four uses:
 «Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
 (`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
 `info`, what an upcoming `Tile` will be, placed by its `TileGrid`; and the Goals hub's failure to
 turn Goals off («Нужен интернет, чтобы выключить цели», #224), placed by the hub, since the
-`ActionSheet` that asked has closed and the hub has no footer. No other screen places one.
+`ActionSheet` that asked has closed and the hub has no footer; and `info`, what «В
+покупки» added to which List, placed by the Recipe, since the List is another screen (#255). No
+other screen places one.
 
 ### Spinner
 

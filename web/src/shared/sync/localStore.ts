@@ -39,6 +39,7 @@ export const SYNCED_TABLES = [
   'pin',
   'module_choice',
   'recipe',
+  'usually_at_home',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -169,6 +170,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { module_choice: 'id' },
   // The Family's Recipes (spec #218, #252), their Ingredients and steps inside.
   { recipe: 'id' },
+  // Which Ingredient names the Family usually has at home (#255), one per name, its id the name's.
+  { usually_at_home: 'id' },
 ];
 
 interface Meta {

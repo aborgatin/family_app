@@ -74,16 +74,21 @@ export function useItems(
             categoryId: categoryId ?? null,
             ...(description !== undefined && { description }),
           },
-          { doneById: null, doneAt: null },
+          { doneById: null, doneAt: null, placedHereAt: tickTime() },
         );
         return undefined;
       }
-      await upsertRow('item', newItemId(), {
-        listId,
-        text,
-        ...(categoryId !== undefined && { categoryId }),
-        ...(description !== undefined && { description }),
-      });
+      await upsertRow(
+        'item',
+        newItemId(),
+        {
+          listId,
+          text,
+          ...(categoryId !== undefined && { categoryId }),
+          ...(description !== undefined && { description }),
+        },
+        { placedHereAt: tickTime() },
+      );
       return undefined;
     },
     [rows, listId, kind],
@@ -91,7 +96,7 @@ export function useItems(
 
   /** Changes the Item's text, sending only the text; resolves with it as saved. */
   const rename = useCallback(async (item: Item, text: string): Promise<string> => {
-    await upsertRow('item', item.id, { text });
+    await upsertRow('item', item.id, { text }, { placedHereAt: tickTime() });
     return text;
   }, []);
 
@@ -107,7 +112,7 @@ export function useItems(
 
   /** Moves the Item to this Category (`null`: the Unnamed category), sending only `categoryId`. */
   const move = useCallback(async (item: Item, categoryId: string | null): Promise<void> => {
-    await upsertRow('item', item.id, { categoryId });
+    await upsertRow('item', item.id, { categoryId }, { placedHereAt: tickTime() });
   }, []);
 
   /**
@@ -186,7 +191,11 @@ export async function setItemDone(item: Item, done: boolean): Promise<void> {
     'item',
     item.id,
     { done },
-    { doneById: null, doneAt: null, ...(done && { doneHereAt: tickTime() }) },
+    {
+      doneById: null,
+      doneAt: null,
+      ...(done ? { doneHereAt: tickTime() } : { placedHereAt: tickTime() }),
+    },
   );
 }
 
@@ -290,14 +299,19 @@ function hidden(
 }
 
 /**
- * The List's Item named `text` (both trimmed and lower-cased) to add again: an open one if there
- * is one, else the most recently created Done one (one not pulled back yet is newer than every
- * pulled one).
+ * The List's Item named `text` (both by their `keyOf`: trimmed and lower-cased) to add again: an
+ * open one if there is one, else the most recently created Done one (one not pulled back yet is
+ * newer than every pulled one).
  */
-function sameNamed(rows: Item[], listId: string, text: string): Item | undefined {
-  const name = normalizedName(text);
+export function sameNamed(
+  rows: readonly Item[],
+  listId: string,
+  text: string,
+  keyOf: (name: string) => string = normalizedName,
+): Item | undefined {
+  const name = keyOf(text);
   const named = rows
-    .filter((item) => item.listId === listId && normalizedName(item.text) === name)
+    .filter((item) => item.listId === listId && keyOf(item.text) === name)
     .sort(
       (a, b) =>
         compare(sortableTime(b.createdAt), sortableTime(a.createdAt)) || compare(b.id, a.id),
@@ -308,7 +322,7 @@ function sameNamed(rows: Item[], listId: string, text: string): Item | undefined
 let lastTickTime = 0;
 
 /** Now in ms, at least a millisecond after the last tick, so two quick ticks keep their order. */
-function tickTime(): number {
+export function tickTime(): number {
   lastTickTime = Math.max(Date.now(), lastTickTime + 1);
   return lastTickTime;
 }

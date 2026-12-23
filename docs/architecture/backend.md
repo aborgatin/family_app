@@ -474,6 +474,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   (List, Assignee, day, time); `deleted(listId)`: whether the List existed and was deleted (a
   Mute of it is then ignored). `ListKind` and `Visibility` are the module's public enums.
   Tested by `lists.ListsQueryTest`.
+- `ItemNames.key(name)`: the one rule for comparing names of Items and Ingredients (#255: case, ё/е
+  and spaces around ignored), the web's `ingredientKey`. `mcp`'s `add_items` keeps its own, which
+  ignores case and spaces only.
 - Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
   (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
   `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
@@ -568,7 +571,7 @@ Items are in the same package (an Item belongs to its List): `ItemEntity` (`list
   upsert not carrying the field leaves the Assignee alone. Making the List Private removes it
   (`ListService`, above).
 - Item history: a create, a changed `text`, and Done → open each call `ItemHistoryService.used(list,
-  text, now)` in the same operation (below). A delete never touches the history.
+  text, categoryId, now)` in the same operation (below). A delete never touches the history.
 - `changesSince`: `listId`, `text`, `categoryId`, `description`, `dueDate` (`YYYY-MM-DD`), `dueTime`
   (`HH:MM`), `repeat`, `assigneeId`, `done`, `doneById`, `doneAt`, `creatorId`, `createdAt`; a
   tombstone for a deleted Item and for one whose List the Member may not see
@@ -591,19 +594,23 @@ code points after trim, `position` a finite number, both required) → `Category
   whose List the Member may not see.
 
 Item history is in the same package: `ItemHistoryEntity` (`list_id`, `normalized_name`, `name`,
-`last_used_at`; the server makes the id), `ItemHistoryRepository` (`findByListIdAndNormalizedName`,
-`markDeletedInList`, `bumpVersionsInList`), `ItemHistoryService`, the `item_history`
-`SyncableTable`:
+`last_used_at`, `category_id`; the server makes the id), `ItemHistoryRepository`
+(`findByListIdAndNormalizedName`, `markDeletedInList`, `bumpVersionsInList`), `ItemHistoryService`,
+the `item_history` `SyncableTable`:
 
 - `apply` (#78): an upsert is `sync.read_only`. A delete: unknown or deleted row → `IGNORED`;
   its List not visible → `list.not_found`; else `ItemHistoryEntity.markDeleted()` (soft delete).
-- `used(list, name, at)`: only for a `SHOPPING` List; upserts the row of the List and the name
-  trimmed and lower-cased (`ItemHistoryEntity.normalize`), setting the latest spelling and
+- `used(list, name, categoryId, at)`: only for a `SHOPPING` List; upserts the row of the List and
+  the name's key (`lists.ItemNames.key`), setting the latest spelling, the Category and
   `last_used_at`, and reviving a deleted row (`ItemHistoryEntity.used` clears `deleted`): a later
   use beats an earlier delete. Called by `ItemService` inside the push's operation, so it rolls
   back with it. (A List's deleted history is never revived: nothing is written in a deleted List.)
-- `changesSince`: `listId`, `name`, `lastUsedAt`; a tombstone for a deleted row and for one whose
-  List the Member may not see.
+- The Category a name last had (#255; `category_id`, `NULL` the Unnamed one), for a Recipe's
+  products only: `moved(list, name, categoryId)` when an Item only changes Category (no use of the
+  name, and a removed one stays removed), `categoryDeleted(id)` clears it. Tested by
+  `lists.ItemHistoryCategorySyncTest` and `lists.ItemHistoryCategoryMigrationTest`.
+- `changesSince`: `listId`, `name`, `categoryId`, `lastUsedAt`; a tombstone for a deleted row and
+  for one whose List the Member may not see.
 
 ### `notifications`
 
@@ -1170,8 +1177,13 @@ Written only by the push and read only by the pull, but for the pictures of cove
   - Replacing, removing and deleting the Recipe delete the object after the commit
     (`deleteOnceUnused`), only when no Recipe names it by then. An upload that fails deletes its new
     object, unless the Recipe already names it (it failed after the commit).
-- Tested by `recipes.RecipesSyncTest`, `recipes.RecipeCoversTest` (pictures made by `Photos`) and
-  `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the multipart limit).
+- `usually_at_home` (`UsuallyAtHomeService`, #255): the names «В покупки» leaves out, one row per
+  name's key (`lists.ItemNames`). `UsuallyAtHome.idOf(name)` is the only id a name's row may have
+  (`sync.NameBasedId` in a fixed namespace, the web's too). Never deleted, only set again.
+- `recipes` depends on `lists` for the names' rule; `lists` never depends on `recipes`.
+- Tested by `recipes.RecipesSyncTest`, `recipes.UsuallyAtHomeSyncTest`, `recipes.RecipeCoversTest`
+  (pictures made by `Photos`) and `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the
+  multipart limit).
 
 ### `files`
 
@@ -1551,6 +1563,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
 | `V45__recipe.sql`               | `recipe` (syncable; `name`, `favourite`, `minutes`, `servings`, `ingredients` and `steps` (JSON lists), `source`, `note`, `make_ahead`, `kcal`, `protein`, `created_at`; all but the name optional): the Family's Recipes (#252) |
 | `V46__recipe_cover.sql`         | `recipe.cover_id` (unique, optional): names the Recipe's cover in the file store (#253) |
+| `V47__item_history_category.sql` | `item_history.category_id` (nullable → `category`), filled from each List's newest Item with the name; names of one List that differ only in ё/е become one row (#255) |
+| `V48__usually_at_home.sql`      | `usually_at_home` (syncable; `name` unique, `at_home`): the Ingredient names usually at home, with their Defaults (#255) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1720,10 +1734,11 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `wait_event_type = 'Lock'`; `LockWaits.waitUntil`). **The one exception to "through HTTP only"
   (T1)**: no HTTP answer can tell a request blocked on the Family lock from a slow one, so the
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
-- **Shared rule cases** (`goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules
-  (`Progress`, `YearMarker`, `Streak`, `GoalRowIds`) are called directly on the web's case files,
-  not through HTTP, because the cases are the contract both sides keep (spec #167 "Java ports");
-  what an Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
+- **Shared rule cases** (`RuleCases`; `lists.ItemNamesTest` runs the web's
+  `shared/cases/ingredientNames.json`, #255; `goals.GoalRuleCasesTest`, #176): the Java ports of the
+  Goals rules (`Progress`, `YearMarker`, `Streak`, `GoalRowIds`) are called directly on the web's
+  case files, not through HTTP, because the cases are the contract both sides keep (spec #167 "Java
+  ports"); what an Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
 - **Restart tests**: `HttpDevice` (real port, cookies survive restarts) with
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);

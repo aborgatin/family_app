@@ -650,6 +650,22 @@ const openRecipe = (name) => [
   { click: `role=link[name=/^${name}/]` },
   { waitFor: `role=heading[level=1][name="${name}"]` },
 ];
+/** Steps from /recipes to the sheet «В покупки» of the Recipe with this name. */
+const toShopping = (name) => [
+  ...openRecipe(name),
+  { click: 'role=button[name="В покупки"]' },
+  { waitFor: 'role=dialog[name="В покупки"]' },
+];
+/** A step that puts these names on Супермаркет by SQL and loads the screen again. */
+const onGroceries = (names) => async (page, { sql }) => {
+  for (const name of names) {
+    await sql(`INSERT INTO item (id, list_id, text, creator_id, created_at, done)
+      SELECT gen_random_uuid(), list.id, '${sqlEscaped(name)}', list.owner_id, now(), FALSE
+      FROM list WHERE list.name = 'Супермаркет' AND NOT list.deleted;`);
+  }
+  await page.reload();
+  await page.waitForSelector("role=searchbox");
+};
 /** Steps from /recipes to the form of the Recipe with this name. */
 const editRecipe = (name) => [
   ...openRecipe(name),
@@ -4392,6 +4408,70 @@ export default {
       group: "Recipes",
       path: "/recipes/4ec19e00-0000-4000-8000-999999999999",
       steps: [{ waitFor: "text=Такого рецепта нет" }],
+    },
+    // «В покупки» (#255): the sheet, «Обычно есть дома» open with a product already on the List, no
+    // Shopping list at all, and the toast after adding.
+    {
+      name: "recipe-to-shopping",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...toShopping("Борщ"),
+        { waitFor: 'role=checkbox[name="Говядина"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "recipe-to-shopping-at-home",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        onGroceries(["капуста", "лук"]),
+        ...toShopping("Борщ"),
+        (page) => page.getByRole("combobox", { name: "Список" }).selectOption({ label: "Супермаркет" }),
+        { waitFor: "text=уже в списке" },
+        { click: 'role=dialog >> role=button[name="Показать"]' },
+        { waitFor: 'role=checkbox[name="Соль"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "recipe-to-shopping-no-list",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        async (page, { sql }) => {
+          await sql("UPDATE list SET deleted = TRUE WHERE kind = 'SHOPPING';");
+          await page.reload();
+          await page.waitForSelector("role=searchbox");
+        },
+        ...toShopping("Борщ"),
+        { waitFor: "text=Списка покупок пока нет" },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "recipe-shopping-added",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...toShopping("Борщ"),
+        { click: 'role=dialog >> role=button[name="Добавить"]' },
+        { waitFor: "role=alert" },
+        { wait: 400 },
+      ],
     },
     // Its form: filled, with only a name, reordering the Ingredients, and one's sheet (#252).
     {

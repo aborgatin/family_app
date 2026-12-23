@@ -1,4 +1,4 @@
-import { ingredientKey } from './ingredientNames';
+import { ingredientKey } from '@/shared/ingredientNames';
 import type { Recipe } from './useRecipes';
 
 /** What narrows both tabs at once: a Recipe shows when all of it fits. */
