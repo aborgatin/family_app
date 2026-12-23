@@ -9,22 +9,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.RuleCases;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -232,31 +240,54 @@ class McpRecipesToolsTest {
         .andExpect(jsonPath("$.actions[*].url").value(contains(url, url)));
   }
 
+  static Stream<Arguments> findsWhatTheAppFinds() {
+    return RuleCases.of("shared/cases/recipeSearch.json", "cases");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource
+  void findsWhatTheAppFinds(String name, JsonNode rule) {
+    RuleCases.of("shared/cases/recipeSearch.json", "recipes")
+        .forEach(each -> created(recipe((JsonNode) each.get()[1])));
+    Map<String, Object> arguments = new HashMap<>();
+    if (rule.has("search")) {
+      arguments.put("search", rule.path("search").asText());
+    }
+    for (String filter : List.of("quick", "makeAhead")) {
+      if (rule.has(filter)) {
+        arguments.put(filter, rule.path(filter).asBoolean());
+      }
+    }
+    List<String> found = new ArrayList<>();
+    rule.path("found").forEach(each -> found.add(each.asText()));
+
+    assertThat(listed(arguments)).containsExactlyElementsOf(found);
+  }
+
+  /** What {@code create_recipe} takes to save a Recipe of the case file. */
+  private static Map<String, Object> recipe(JsonNode saved) {
+    Map<String, Object> recipe = arguments("name", saved.path("name").asText());
+    if (saved.has("minutes")) {
+      recipe.put("minutes", saved.path("minutes").asInt());
+    }
+    recipe.put("makeAhead", saved.path("makeAhead").asBoolean());
+    List<Map<String, Object>> ingredients = new ArrayList<>();
+    saved.path("ingredients").forEach(each -> ingredients.add(Map.of("name", each.asText())));
+    recipe.put("ingredients", ingredients);
+    return recipe;
+  }
+
   @Test
-  void recipesAreListedNewestFirstByTabSearchAndTheTwoFilters() throws Exception {
-    created(
-        arguments(
-            "name",
-            "Борщ",
-            "minutes",
-            90,
-            "makeAhead",
-            true,
-            "ingredients",
-            List.of(Map.of("name", "Свёкла"))));
-    created(arguments("name", "Сырники", "minutes", 30));
-    String plov = created(arguments("name", "Плов", "minutes", 31));
-    created(arguments("name", "Рагу", "ingredients", List.of(Map.of("name", "Лук"))));
+  void recipesAreListedNewestFirstByTab() throws Exception {
+    created(arguments("name", "Борщ"));
+    String plov = created(arguments("name", "Плов"));
+    created(arguments("name", "Рагу"));
     call(claude, "update_recipe", arguments("recipeId", plov, "favourite", true));
 
-    assertThat(listed(Map.of())).containsExactly("Рагу", "Плов", "Сырники", "Борщ");
-    assertThat(listed(arguments("tab", "saved"))).containsExactly("Рагу", "Сырники", "Борщ");
+    assertThat(listed(Map.of())).containsExactly("Рагу", "Плов", "Борщ");
+    assertThat(listed(arguments("tab", "saved"))).containsExactly("Рагу", "Борщ");
     assertThat(listed(arguments("tab", "favourites"))).containsExactly("Плов");
-    assertThat(listed(arguments("search", " СВЕКЛА "))).containsExactly("Борщ");
-    assertThat(listed(arguments("search", "сыр"))).containsExactly("Сырники");
-    assertThat(listed(arguments("quick", true))).containsExactly("Сырники");
-    assertThat(listed(arguments("makeAhead", true))).containsExactly("Борщ");
-    assertThat(listed(arguments("makeAhead", true, "quick", true))).isEmpty();
+    assertThat(listed(arguments("tab", "favourites", "search", "борщ"))).isEmpty();
   }
 
   @Test

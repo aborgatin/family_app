@@ -1,0 +1,29 @@
+{
+  "_about": "Which Recipes the search and the filters of «Рецепты» show, newest first: `recipes` are saved in this order, each newer than the one before. Run by the web's recipeSearch.test.tsx and, on list_recipes, the server's McpRecipesToolsTest.",
+  "recipes": [
+    { "name": "Щи" },
+    { "name": "Тефтели", "minutes": 60, "makeAhead": true, "ingredients": ["рис"] },
+    { "name": "Котлеты", "minutes": 30, "makeAhead": true, "ingredients": ["Фарш"] },
+    { "name": "Омлет", "minutes": 31, "ingredients": ["Яйца"] },
+    { "name": "Борщ", "ingredients": ["Свёкла"] }
+  ],
+  "cases": [
+    { "name": "part of a name", "search": "ефт", "found": ["Тефтели"] },
+    { "name": "an Ingredient", "search": "рис", "found": ["Тефтели"] },
+    { "name": "part of an Ingredient", "search": "арш", "found": ["Котлеты"] },
+    { "name": "another case", "search": "ОМЛЕТ", "found": ["Омлет"] },
+    { "name": "spaces around", "search": "  борщ ", "found": ["Борщ"] },
+    { "name": "е for ё", "search": "свекла", "found": ["Борщ"] },
+    { "name": "ё for е", "search": "омлёт", "found": ["Омлет"] },
+    {
+      "name": "only spaces",
+      "search": "  ",
+      "found": ["Борщ", "Омлет", "Котлеты", "Тефтели", "Щи"]
+    },
+    { "name": "30 minutes at most, not without minutes", "quick": true, "found": ["Котлеты"] },
+    { "name": "made ahead", "makeAhead": true, "found": ["Котлеты", "Тефтели"] },
+    { "name": "both filters", "quick": true, "makeAhead": true, "found": ["Котлеты"] },
+    { "name": "a filter and the text", "search": "рис", "makeAhead": true, "found": ["Тефтели"] },
+    { "name": "nothing that fits all", "search": "рис", "quick": true, "found": [] }
+  ]
+}

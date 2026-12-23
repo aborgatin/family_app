@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import cases from '@/shared/cases/recipeSearch.json';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { findNavBarButton } from '@/test/navBar';
 import { ingredient, recipeRow, recipeRows } from '@/test/recipes';
@@ -17,11 +18,9 @@ beforeEach(() => {
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
   syncServer.seed('recipe', [
     recipeRow('Плов', { favourite: true, minutes: 30, ingredients: [ingredient('Рис')] }),
-    recipeRow('Щи'),
-    recipeRow('Тефтели', { minutes: 60, makeAhead: true, ingredients: [ingredient('рис')] }),
-    recipeRow('Котлеты', { minutes: 30, makeAhead: true, ingredients: [ingredient('Фарш')] }),
-    recipeRow('Омлет', { minutes: 31, ingredients: [ingredient('Яйца')] }),
-    recipeRow('Борщ', { ingredients: [ingredient('Свёкла')] }),
+    ...cases.recipes.map(({ name, ingredients = [], ...fields }) =>
+      recipeRow(name, { ...fields, ingredients: ingredients.map((each) => ingredient(each)) }),
+    ),
   ]);
 });
 
@@ -39,24 +38,23 @@ async function search(user: UserEvent, text: string) {
   await user.type(field, text);
 }
 
-describe('Search', () => {
-  it.each([
-    ['part of a name', 'ефт', ['Тефтели']],
-    ['an Ingredient', 'рис', ['Тефтели']],
-    ['another case', 'ОМЛЕТ', ['Омлет']],
-    ['spaces around', '  борщ ', ['Борщ']],
-    ['е for ё', 'свекла', ['Борщ']],
-    ['ё for е', 'омлёт', ['Омлет']],
-    ['only spaces', '  ', ['Борщ', 'Омлет', 'Котлеты', 'Тефтели', 'Щи']],
-  ])('finds by %s', async (_, text, names) => {
+describe('What is found (the rules Assistants’ list_recipes follows too)', () => {
+  it.each(cases.cases)('$name', async ({ search: text, quick, makeAhead, found }) => {
     const user = userEvent.setup();
     renderApp('/recipes');
 
-    await search(user, text);
+    if (text !== undefined) await search(user, text);
+    if (quick === true) await user.click(await screen.findByRole('button', { name: 'До 30 мин' }));
+    if (makeAhead === true) {
+      await user.click(await screen.findByRole('button', { name: 'Заготовка' }));
+    }
 
-    await finding(names);
+    if (found.length > 0) await finding(found);
+    else expect(await screen.findByText('Ничего не нашлось')).toBeInTheDocument();
   });
+});
 
+describe('Search', () => {
   it('works offline, and in «Избранные» too, for the same text', async () => {
     const user = userEvent.setup();
     const app = renderApp('/recipes');

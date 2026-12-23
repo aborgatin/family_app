@@ -14,8 +14,9 @@ import org.junit.jupiter.params.provider.Arguments;
 /**
  * The web's case files of rules the server has too, which the build copies to the test classpath:
  * the Goals rules (spec #167 "Java ports"), {@code web/src/features/goals/cases/*.json}, to {@code
- * goals/cases/}, and comparing Ingredient names (#255), {@code web/src/shared/cases/*.json}, to
- * {@code shared/cases/}. Each case is named as on the web side.
+ * goals/cases/}, and the Recipes rules (spec #218: comparing Ingredient names, what goes on a
+ * Shopping list, finding a Recipe), {@code web/src/shared/cases/*.json}, to {@code shared/cases/}.
+ * Each case is named as on the web side.
  */
 public final class RuleCases {
 
