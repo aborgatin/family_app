@@ -274,7 +274,7 @@ class GoalService implements SyncableTable {
       errors.add(field, FieldErrors.REQUIRED);
       return null;
     }
-    if (!WholeNumbers.isWhole(value) || Math.abs(value) > 9999) {
+    if (!FieldErrors.isWhole(value) || Math.abs(value) > 9999) {
       errors.add(field, FieldErrors.VALUE_INVALID);
       return null;
     }

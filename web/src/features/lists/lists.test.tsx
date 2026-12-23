@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import ru from '@/shared/i18n/locales/ru.json';
-import { anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
+import { UUID_V4, anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { navBarButton, pickFromMoreMenu } from '@/test/navBar';
 import { pinnedRows, pinnedSection } from '@/test/home';
@@ -14,8 +14,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // «Списки» lists them by kind, «Новый …» creates one (offline too), a List opens its own screen, and
 // its «Настройки списка» screen (#63), opened from its «⋯» (#214), renames it, changes its
 // Visibility and deletes it (both Owner only, #64).
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
@@ -73,6 +71,8 @@ describe('«Списки»', () => {
     ]);
 
     renderApp('/lists');
+    // The screen first, on a wait of its own: on a busy computer it alone may take most of a second.
+    await listRows();
 
     await waitFor(async () => {
       expect(await listRows()).toEqual([
@@ -126,7 +126,7 @@ describe('The «Новый …» sheet', () => {
       expect(syncServer.operations('list')).toHaveLength(1);
     });
     const [created] = syncServer.operations('list');
-    expect(created?.id).toMatch(UUID);
+    expect(created?.id).toMatch(UUID_V4);
     expect(created?.op).toBe('upsert');
     expect(created?.fields).toEqual({ name: 'Аптека', kind: 'SHOPPING', visibility: 'SHARED' });
     expect(syncServer.pushes[0]?.csrf).toBe('token-from-server');

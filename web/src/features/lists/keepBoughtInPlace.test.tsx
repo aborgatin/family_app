@@ -137,7 +137,9 @@ describe('A Shopping list that keeps bought in place', () => {
         { table: 'item', id: itemId(4), op: 'delete' },
       ]);
     });
-    expect(await rowTexts('От нас')).toEqual(['Санки ✓']);
+    await waitFor(async () => {
+      expect(await rowTexts('От нас')).toEqual(['Санки ✓']);
+    });
   });
 
   it('works the same with only «Без категории»', async () => {
@@ -179,7 +181,7 @@ describe('A Shopping list that keeps bought in place', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('item').map(({ id, fields }) => ({ id, fields }))).toEqual([
-        { id: itemId(2), fields: { done: false } },
+        { id: itemId(2), fields: { done: false, typed: true } },
       ]);
     });
   });
@@ -378,6 +380,9 @@ describe('The other Member’s change of the switch, pulled', () => {
     await waitFor(() => {
       expect(syncServer.operations('item')).toHaveLength(3);
     });
-    expect(screen.queryByRole('region', { name: 'Куплено' })).not.toBeInTheDocument();
+    // The server may have the operations before the screen shows them (T3).
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Куплено' })).not.toBeInTheDocument();
+    });
   });
 });

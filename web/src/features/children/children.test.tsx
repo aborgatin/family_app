@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  UUID_V4,
   anna,
   boris,
   invitesHandler,
@@ -670,8 +671,6 @@ describe('The Child screen', () => {
   });
 });
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
 describe('The «Новый ребёнок» sheet', () => {
   async function openSheet(user: UserEvent) {
     await childrenSection();
@@ -707,7 +706,7 @@ describe('The «Новый ребёнок» sheet', () => {
       expect(syncServer.operations('child')).toHaveLength(1);
     });
     const [added] = syncServer.operations('child');
-    expect(added?.id).toMatch(UUID);
+    expect(added?.id).toMatch(UUID_V4);
     expect(added?.op).toBe('upsert');
     expect(added?.fields).toEqual({
       name: 'Ваня',

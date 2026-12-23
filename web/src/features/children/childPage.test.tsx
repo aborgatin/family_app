@@ -1,7 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
 import {
   anna,
   boris,
@@ -13,7 +12,7 @@ import {
 } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { announceChanges, syncServer } from '@/test/syncServer';
 
 // The Child page (spec #81, ticket #89): the Child's name as title, «Изменить», and «Профиль»
 // with the birthday and age.
@@ -33,16 +32,6 @@ async function childPageOf(child: typeof masha) {
 
 async function profile() {
   return screen.findByRole('region', { name: 'Профиль' });
-}
-
-/** The server announces its latest Version, as after a commit by the other Member. */
-async function announce() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
 }
 
 beforeEach(() => {
@@ -102,7 +91,7 @@ describe('The Child page', () => {
     await childPageOf(masha);
 
     syncServer.change('child', masha.id, { name: 'Мария', birthday: null });
-    await announce();
+    await announceChanges();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Мария' })).toBeInTheDocument();
     expect(within(await profile()).getByText('Не указан')).toBeInTheDocument();
@@ -112,7 +101,7 @@ describe('The Child page', () => {
     await childPageOf(masha);
 
     syncServer.change('child', masha.id, 'deleted');
-    await announce();
+    await announceChanges();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(MISSING);
     expect(screen.queryByRole('heading', { level: 1, name: 'Маша' })).not.toBeInTheDocument();

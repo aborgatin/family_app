@@ -23,7 +23,7 @@ import { upgradeStoreFrom } from '@/test/olderStore';
 import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { announceChanges, syncServer } from '@/test/syncServer';
 
 // Documents on Illness events (spec #128, ticket #134): «Документ» in the dose, Temperature and
 // Note sheets, a paperclip on an event's row, «Документы (n)» of an Illness, the Illness's name on the
@@ -204,7 +204,7 @@ describe('«Документ» in the event sheets', () => {
     const documents = documentsServer();
     const user = userEvent.setup();
     await openIllness(cold);
-    await user.click(screen.getByRole('button', { name: /^38,5\u00a0°C/ }));
+    await user.click(await screen.findByRole('button', { name: /^38,5\u00a0°C/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Температура' });
     expect(within(sheet).getByRole('link', { name: 'Открыть «Анализ»' })).toBeInTheDocument();
 
@@ -271,6 +271,26 @@ describe('The paperclip on an event’s row', () => {
   });
 });
 
+describe('A tap on an event’s row', () => {
+  it('opens its sheet also when the paperclip arrives under the finger', async () => {
+    const cold = illnessRow({ memberId: anna.id }, 'ОРВИ');
+    const fever = temperatureRow(cold, '2026-12-02', '20:00', 38.5);
+    syncServer.seed('illness', [cold]);
+    syncServer.seed('illness_event', [fever]);
+    const user = userEvent.setup();
+    await openIllness(cold);
+    const findFever = () => screen.findByRole('button', { name: /^38,5\u00a0°C/ });
+
+    await user.pointer({ keys: '[MouseLeft>]', target: await findFever() });
+    syncServer.seed('document', [documentOf(fever, 'Анализ крови')]);
+    await announceChanges();
+    await screen.findByRole('link', { name: 'Открыть «Анализ крови»' });
+    await user.pointer({ keys: '[/MouseLeft]', target: await findFever() });
+
+    expect(await screen.findByRole('dialog', { name: 'Температура' })).toBeInTheDocument();
+  });
+});
+
 describe('The Document in an event’s sheet', () => {
   it('opens from its name, and the Illness is where back goes', async () => {
     const { cold, analysis } = orviWithADocument();
@@ -278,7 +298,7 @@ describe('The Document in an event’s sheet', () => {
     documents.keep(analysis, PDF_BYTES);
     const user = userEvent.setup();
     const app = await openIllness(cold);
-    await user.click(screen.getByRole('button', { name: /^38,5\u00a0°C/ }));
+    await user.click(await screen.findByRole('button', { name: /^38,5\u00a0°C/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Температура' });
 
     await user.click(within(sheet).getByRole('link', { name: 'Открыть «Анализ крови»' }));
@@ -297,7 +317,7 @@ describe('The Document in an event’s sheet', () => {
     documentsServer();
     const user = userEvent.setup();
     await openIllness(cold);
-    await user.click(screen.getByRole('button', { name: /^38,0\u00a0°C/ }));
+    await user.click(await screen.findByRole('button', { name: /^38,0\u00a0°C/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Температура' });
 
     expect(within(sheet).getByLabelText('Документ')).toBeInTheDocument();
@@ -358,6 +378,9 @@ describe('Deleting', () => {
     const { cold } = orviWithADocument();
     const user = userEvent.setup();
     const app = await openIllness(cold);
+    // The events and Documents are read after the Illness.
+    await screen.findByRole('button', { name: /^38,5\u00a0°C/ });
+    await screen.findByRole('link', { name: 'Документы (1)' });
 
     await user.click(screen.getByRole('button', { name: 'Удалить' }));
     const question = screen.getByRole('dialog', { name: 'Удалить «ОРВИ»?' });
@@ -378,7 +401,7 @@ describe('Deleting', () => {
     const user = userEvent.setup();
     await openIllness(cold);
 
-    await user.click(screen.getByRole('button', { name: /^38,5\u00a0°C/ }));
+    await user.click(await screen.findByRole('button', { name: /^38,5\u00a0°C/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Температура' });
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
     await user.click(
@@ -455,7 +478,7 @@ describe('«Перенести в…»', () => {
     const user = userEvent.setup();
     await openIllness(cold);
 
-    await user.click(screen.getByRole('button', { name: /^38,5\u00a0°C/ }));
+    await user.click(await screen.findByRole('button', { name: /^38,5\u00a0°C/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Температура' });
     await user.click(within(sheet).getByRole('button', { name: 'Перенести в…' }));
     await user.click(await screen.findByRole('button', { name: 'Грипп' }));

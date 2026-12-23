@@ -2,8 +2,7 @@ import { byId, nameBasedId } from '@/shared/sync';
 
 /*
  * What the module's synced rows share: the name-based ids every device gives a row that exists at
- * most once per something (sync.md "Client UUIDs"), the order of rows with no order of their own,
- * and the trimmed text a field is saved as.
+ * most once per something (sync.md "Client UUIDs"), and the order of rows with no order of their own.
  */
 
 /** An Area rating's id: the UUID v5 of the month (`YYYY-MM`) in its Life area's id. */
@@ -31,10 +30,4 @@ export function inCreationOrder<T extends { id: string; createdAt: string }>(row
   return [...rows].sort((a, b) =>
     a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : byId(a, b),
   );
-}
-
-/** The text as saved: trimmed, blank being none (`null`). */
-export function trimmedOrNone(text: string): string | null {
-  const trimmed = text.trim();
-  return trimmed === '' ? null : trimmed;
 }

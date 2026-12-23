@@ -6,8 +6,10 @@
  * mcp.server}), the Assistant actions log ({@code mcp.actions}) and Assistant imports ({@code
  * mcp.imports}). It has no public API: nothing depends on it. Dependencies: {@code mcp → family}
  * ({@code Members}, {@code Children}, {@code PasswordResetCompleted}), {@code mcp → lists} ({@code
- * Lists}), {@code mcp → goals} ({@code GoalsSwitch}), {@code mcp → ideas} ({@code Ideas}), {@code
- * mcp → medical} ({@code MedicalCards}), {@code mcp → sync} ({@code Writes}, {@code SyncLock}).
+ * Lists}, {@code ItemNames}, {@code ShoppingLists}), {@code mcp → goals} ({@code GoalsSwitch}),
+ * {@code mcp → ideas} ({@code Ideas}), {@code mcp → medical} ({@code MedicalCards}), {@code mcp →
+ * recipes} ({@code Recipes}, {@code RecipeCovers}, {@code RecipeFields}), {@code mcp → sync}
+ * ({@code Writes}, {@code SyncLock}).
  */
 @ApplicationModule(displayName = "Assistants (MCP)")
 package io.github.aborgatin.familyapp.mcp;

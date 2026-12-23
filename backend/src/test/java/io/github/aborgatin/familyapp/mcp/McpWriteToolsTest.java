@@ -164,6 +164,32 @@ class McpWriteToolsTest {
     assertThat(SyncRequests.changes(anna, "item")).hasSize(3);
   }
 
+  /** Only a Recipe's Ingredients land in the Category their name last had (#255). */
+  @Test
+  void addItemsWithoutACategoryIgnoresTheOneTheNameLastHad() throws Exception {
+    UUID shop = UUID.randomUUID();
+    UUID food = UUID.randomUUID();
+    UUID bought = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna,
+        list(shop, "Mercadona", "SHOPPING", "SHARED"),
+        category(food, shop, "Еда", 1),
+        SyncRequests.upsert(
+            "item",
+            bought,
+            "{\"listId\":\"%s\",\"text\":\"Молоко\",\"categoryId\":\"%s\"}".formatted(shop, food)));
+    SyncRequests.pushApplied(anna, SyncRequests.delete("item", bought));
+
+    String added =
+        call(
+            clients.assistantOf(anna),
+            "add_items",
+            Map.of("listId", shop.toString(), "items", List.of(Map.of("name", "Молоко"))));
+
+    UUID milk = UUID.fromString(JsonPath.read(added, "$.added[0].id"));
+    assertThat(SyncRequests.fields(anna, "item", milk)).containsEntry("categoryId", null);
+  }
+
   @Test
   void addItemsSetsTheDueDateTimeAndAssigneeOfTodoItems() throws Exception {
     UUID home = UUID.randomUUID();

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, listRow, sessionHandler } from '@/test/fixtures';
+import { UUID_V4, anna, listRow, sessionHandler } from '@/test/fixtures';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -10,8 +10,6 @@ import { syncServer } from '@/test/syncServer';
 // Mute (spec #104, ticket #111): «Без уведомлений» in «Настройки списка» on a Shared list stops
 // Notifications about Items added there for this Member. It is a synced row of its own, written
 // through the Outbox like any other setting, so it works offline.
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 const chores = listRow(2, 'Дом', 'TODO');
@@ -68,7 +66,7 @@ describe('«Без уведомлений» in «Настройки списка
     });
     const [created] = syncServer.operations('mute');
     expect(created).toMatchObject({ table: 'mute', op: 'upsert', fields: { listId: chores.id } });
-    expect(created?.id).toMatch(UUID);
+    expect(created?.id).toMatch(UUID_V4);
     const muteId = created?.id;
 
     await user.click(await muteSwitch());

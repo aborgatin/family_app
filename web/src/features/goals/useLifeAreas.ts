@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { byId, useSyncedRows } from '@/shared/sync';
 import { positionAfterMove } from '@/shared/ui';
-import { trimmedOrNone } from './goalsRows';
+import { trimmedOrNone } from '@/shared/text';
 
 /** A Life area (GLOSSARY): one part of the Member's life on their wheel. */
 export interface LifeArea {

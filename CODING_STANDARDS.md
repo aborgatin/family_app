@@ -150,7 +150,7 @@ _Exception_: auth, Invites, Member account changes and push subscriptions (boots
 creating/revoking/accepting an Invite, display name, password, the Notifications switch, the Goals switch, the New Ideas switch, this
 device's push subscription, disconnecting an Assistant in Settings «Ассистенты») call their REST endpoints directly and are online-only by design,
 because they need the server's answer immediately. So does a Document upload (`POST
-/api/documents`): its file never goes through sync, and the row arrives with the next pull. Logout alone also works offline: the device logs
+/api/documents`) and a Recipe's cover (`POST /api/recipes/{id}/cover`): the file never goes through sync, and the row arrives with the next pull. Logout alone also works offline: the device logs
 out at once and tells the server when it can (pending logout, `frontend.md`).
 
 **S5 — Migrations are append-only.** A change to a Flyway migration file already merged to `main` is a
@@ -218,5 +218,7 @@ or a comment's author, an Idea's details), not avoid-words: in the `ideas` modul
 `notifications.idea` reads them, the Ideas tools in `mcp.server` (`IdeaReads`, `IdeaWrites`, their
 `Tools` definitions and `Summaries`; their answers and arguments: `author`, `details`,
 `ask_author`), and `web/src/features/ideas`; the lint allows `author` in that
-folder only (`n1/ideas-say-author`, tested in `web/src/test/lintRules.test.ts`). Anywhere else
-they still are findings.
+folder only (`termIn` in `GLOSSARY_AVOID`, tested in `web/src/test/lintRules.test.ts`). Anywhere
+else they still are findings. Likewise `note` for a Recipe (GLOSSARY "Recipe": its note
+«Заметка»), in the `recipes` module, the Recipes tools in `mcp.server` (`RecipeReads`,
+`RecipeWrites`, their `Tools` definitions) and `web/src/features/recipes` only.

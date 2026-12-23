@@ -41,6 +41,9 @@ step with the headings).
 - [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
+- [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
+  and its servings stepper, «В покупки», its form, covers, the chips «Из рецептов» above a Shopping
+  list, the rule for comparing Ingredient names
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
@@ -93,21 +96,30 @@ web/src/
     medical/            Medical cards: Illnesses, Conditions, Medicines, Documents
     goals/              Goals, Habits, Life areas, Monthly reviews, the Goals switch
     ideas/              Ideas and their Discussion
+    recipes/            Recipes: the two tabs, a Recipe, its form, search and filters, covers
   shared/
     api/                API client, error-code mapping, form error helpers
     i18n/               i18next set-up, typed keys, the texts
     load/               anything fetched once: load / failed / retry
     browser/            whole-page loads: leaving the app, reloading it (mocked in tests)
     codes/              a stored or synced string narrowed to a known code
+    cases/              rule cases the server's tests run too: comparing Ingredient names, what
+                        goes on a Shopping list, finding a Recipe
     deviceStorage/      a value kept on this device or in this window, blocked storage falling back to
                         the caller's default
     sync/               local store (Dexie), sync engine, reading and writing synced rows
     push/               this device and push: its permission and subscription
     pwa/                taking a new version (see PWA, Updates)
-    files/              opened Document files kept on the device (Cache Storage)
+    files/              files kept on the device (Cache Storage): opened Documents, covers; the
+                        largest file an upload takes
     palette/            Child color palette and Avatar set, read by the backend too
     dates/              days written YYYY-MM-DD: parsing, comparing, showing them
+    numbers/            numbers with a decimal comma: parsing, showing them
+    text/               an optional text as saved: trimmed, blank as none
+    retry/              trying again later, with backoff
+    links/              http(s) links in what the Member typed
     clock/              now, a new value at midnight and on return to the foreground
+    ingredientNames.ts  the rule for comparing Ingredient names
     ui/                 the only place that draws (U1; docs/design.md): tokens, the kit's components,
                         auto-save hooks
   serviceWorker/        the service worker, its own bundle (see PWA); fixtures/ is the push payload
@@ -181,6 +193,9 @@ frame around every screen.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
+| `/recipes`               | `RecipesPage` «Рецепты» | logged in |
+| `/recipes/:recipeId`     | `RecipePage` (an unknown Recipe says «Такого рецепта нет») | logged in |
+| `/recipes/:recipeId/edit` | `RecipeEditPage` (as `RecipePage`) | logged in |
 | `/whats-new`             | `AnnouncementListPage` «Что нового» (the Announcement list; back to «Семья») | logged in |
 | `*` (any other address)  | `UnknownAddressPage` (updates the app, or «Такой страницы нет») | logged in |
 
@@ -296,8 +311,8 @@ returns `index.html` for any non-API path ([`backend.md`](backend.md#webapp)).
 - `api.get/post/put/patch/delete<T>(path, body?)`: `fetch` with `credentials: 'same-origin'`, JSON
   in and out, `204` → `undefined`. Every non-GET sends the `XSRF-TOKEN` cookie's value as
   `X-XSRF-TOKEN`. `api.postForm<T>(path, formData)` sends `multipart/form-data` (a Document
-  upload), JSON back; `api.file(path)` answers the whole successful `Response` (`Accept: */*`), to
-  read as a `Blob` or keep in Cache Storage. Both fail the same way.
+  or cover upload), JSON back; `api.file(path)` answers the whole successful `Response` (`Accept:
+  */*`), to read as a `Blob` or keep in Cache Storage. Both fail the same way.
 - Every failure rejects with `ApiError` (`status`, `code`, `params`, `fieldErrors`).
   `asApiError(error)` turns whatever a `catch` got into an `ApiError` (`unknown`, status 0, when it
   isn't one already); use it instead of writing the check again. A fetch that
@@ -344,7 +359,10 @@ code that touches IndexedDB or the sync API:
   `monthly_review`, the Member's Monthly reviews, #162; version 17 adds `idea`, every Member's
   Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
   #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
-  its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234). A row of
+  its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234; version 21
+  adds `recipe`, the Family's Recipes, #252; version 22 adds `usually_at_home`, #255; version 23
+  adds `item_recipe`, the Items' links to Recipes, indexed by `itemId`, a dependent table of its
+  Item, #256). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -374,7 +392,7 @@ code that touches IndexedDB or the sync API:
   After the server's logout (`auth.required` counts as logged out), or when the logout itself
   can't reach the server (then a pending logout, see the auth guard), `stopSyncAndWipe()` stops
   the engine and wipes the store: an explicit logout always wipes, owner copy included; then
-  `clearFileCache()` (`@/shared/files`) deletes the opened Document files.
+  `clearKeptFiles()` (`@/shared/files`) deletes the opened Document files and the covers.
 - `liveUpdates.ts`: `openLiveUpdates(onNewerVersion)`, opened by `startSync` and closed by
   `stopSync`. One `EventSource` on `/api/sync/events`; a `changed` event whose Version is above
   the stored one calls `requestSync()`, any other causes no pull. When the browser gives up on the
@@ -401,8 +419,10 @@ code that touches IndexedDB or the sync API:
     fields) in one transaction, so their Outbox operations go together and in order (a new Illness,
     then its first event; a new Goal, then its Goal list); `writeRows(writes)`: the same with
     deletes among them (a `RowDelete`, `{table, id, delete: true}`: a Habit's delete, then the unit
-    of each Goal it turns into a Number one); `deleteRow(table, id)`. Both write the row and the
-    Outbox in one transaction and resolve at once, online or not;
+    of each Goal it turns into a Number one), or a `RowForget` (`{table, id, hereOnly: true}`: the
+    row goes from this device and nothing is sent, as the server does the same or sends it again);
+    `deleteRow(table, id)`. Both write the row and the Outbox in one transaction and resolve at
+    once, online or not;
   - `useSaveRejection()` → `{message, dismiss}`: the message about the last operation the server
     rejected (`saveRejection.ts`, I3: `list.not_found`, `list.owner_only`, `list.kind_immutable`,
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
@@ -627,14 +647,15 @@ The synced hooks:
   (`listId`, `text`, and `categoryId` when added in a Category, `description` when one was typed in
   the add row's «Описание» line, #79; all in one upsert). On a Shopping list `add` first looks among
   the List's Items for one with the same name, both trimmed and lower-cased (#75; an open one first,
-  so there are never two open ones): an open one is left as it is and `add` resolves with it,
-  writing nothing; with none open, the most recently created Done one (as `itemsInCategories` orders
-  them) is set open in the add field's Category in one upsert (`done: false`, `categoryId`, `null`
-  for none, and the typed `description` only when one was typed; the Outbox sends only what
-  changed), clearing `doneById` / `doneAt` locally like `setDone`, and the server touches its Item
-  history. Todo and Wish lists may have two Items with one name. `rename` sends only `text`,
-  `describe` only `description` (blank as `null`), `move` only `categoryId` (`null` for the Unnamed
-  category), `setDone` only `done`, `remove` deletes; all resolve at once, offline too.
+  so there are never two open ones): an open one is left as it is, but for `typed: true`,
+  always sent, and `add` resolves with it; with none open, the most recently created Done one (as
+  `itemsInCategories` orders them) is set open in the add field's Category in one upsert (`done:
+  false`, `typed: true`, `categoryId`, `null` for none, and the typed `description` only when one
+  was typed; the Outbox sends only what changed), clearing `doneById` / `doneAt` locally like
+  `setDone`, and the server touches its Item history. Todo and Wish lists may have two Items with
+  one name. `rename` sends only `text`, `describe` only `description` (blank as `null`), `move` only
+  `categoryId` (`null` for the Unnamed category), `setDone` only `done` (and `untick: true` for a
+  Recipe's Item ticked back on, #256), `remove` deletes; all resolve at once, offline too.
   `ItemsSection` on the List screen: a `GroupedSection` headed «Товары» / «Задачи» / «Желания» with
   edit mode («Изменить») while it has open Items; each Item an `EditableRow` with a `DoneToggle`
   (named «Куплено «Молоко»» / «Выполнено «…»» / «Исполнено «…»») as `leading`, its text renamed in
@@ -1079,11 +1100,12 @@ order. `MODULES` (`features/home/modules.ts`) has each Module's id, label key, i
 who never chose, live, in order: «Медкарта» red (`/medical`, see
 [Medical cards](#medical-cards)), «Цели» orange (`/goals`, whatever the Goals switch: with it off
 the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
-`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Upcoming: «Ссылки» indigo, «Рецепты» green,
-«Поездки» teal, each greyed and named «…, скоро» (no visible caption), a tap showing «Рецепты
-появятся скоро» etc. (`home.soon.*`) in the grid's `Toast`. «Изменить» at the right of the header
-opens the screen below. With every Module hidden «Разделы» is not on Home at all, header and
-«Изменить» included, whatever the block's own switch; Settings is the way back.
+`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Trial: «Рецепты» green (`/recipes`, see
+[Recipes](#recipes)). Upcoming: «Ссылки» indigo and «Поездки» teal, each greyed and named «…,
+скоро» (no visible caption), a tap showing «Поездки появятся скоро» etc. (`home.soon.*`) in the
+grid's `Toast`. «Изменить» at the right of the header opens the screen below. With every Module
+hidden «Разделы» is not on Home at all, header and «Изменить» included, whatever the block's own
+switch; Settings is the way back.
 
 **The screen «Главный экран»** (`HomeChoicesPage`, `HOME_CHOICES_PATH`, #234, #237), from
 «Изменить» on Home (back goes there, `openedFrom`) or Settings. Its path is `/settings/modules`,
@@ -1112,7 +1134,7 @@ two lists never mix. The rules, the same for both:
   shows the defaults and this screen a `LoadingRow` in each list (`pulled`, from `useTablePulled`):
   a first move places every row, so it would replace the order set on another device.
 
-**Trial Modules** («Пробуем»; the first will be Recipes, #218, and Links, #235). Ship a Module being
+**Trial Modules** («Пробуем»; the first is Recipes, #218, then Links, #235). Ship a Module being
 tried out with `state: 'trial'`: no tile until the Member turns it on, and a «Пробуем» `Badge` on
 its row of the screen «Главный экран», which both Members see. Making it `'live'` is the whole
 switch-over: it shows for everyone who never chose, and stays hidden for a Member who turned it off.
@@ -1121,7 +1143,10 @@ Its `id` never changes, as the choices name it. While it is a trial it:
 - adds no entry to the Announcement catalog (the entry comes in the release that makes it live);
 - sends no Notifications to a Member who has it off. The server doesn't know which Modules are
   trials, so the sender must be told: only a stored `shown` of `true` counts as on;
-- shows a Member who has it off nothing on shared screens (Home, the Child page, a List).
+- shows a Member who has it off nothing on shared screens (Home, the Child page, a List). What it
+  puts there asks `useModuleOn(id)` (`features/home`; `undefined` until a pull has brought the
+  choices): `app/RecipesModule.tsx` does for Recipes, since `home` imports the Modules' paths and a
+  Module can't import `home`.
 
 Tests: `home/homeBlocks.test.tsx` for the blocks, and `home/moduleChoices.test.tsx`, which puts
 Modules of its own in place of `MODULES`.
@@ -1349,15 +1374,15 @@ the cards the Member may see (their own and the Children's); the client still fi
   details), remove(document)}` on `useRows('document')`. `add` uploads
   (`documentsApi.uploadDocument`, `FormData` with `memberId` or `childId`) and then `requestSync()`:
   the row arrives with the pull, never written locally first; it rejects offline. `save` is
-  `upsertRow` (only changed fields go), `remove` `deleteRow` and `forgetFile`. While it is mounted
-  (the Documents and Document screens) it also forgets kept files of Documents no longer in the
-  store (deleted elsewhere, or with their Child; `documentIdOf(url)` reads the id back from a kept
-  URL). The card's row counts with `useDocumentCount(person)`, which reads only.
+  `upsertRow` (only changed fields go), `remove` `deleteRow` and `openedDocuments.forget`. While it
+  is mounted (the Documents and Document screens) it also forgets kept files of Documents no longer
+  in the store (deleted elsewhere, or with their Child; `documentIdOf(url)` reads the id back from a
+  kept URL). The card's row counts with `useDocumentCount(person)`, which reads only.
   `fileKind(document)` (`medicalTypes`) is `'pdf'` or `'photo'`, for the viewer and the sheet's
-  summary. `useDocumentFile(document)` opens the file: the copy in the `family-app-documents` cache
-  (keyed by the file's URL, `/api/documents/<id>/file`), else `api.file` and `keepFile`, then an
-  object URL (revoked on unmount); `{status: 'loading' | 'ready' | 'failed'}`. `titleOf(file)` is a
-  file's name without its extension, a new Document's default title.
+  summary. `useDocumentFile(document)` opens the file: the copy in `openedDocuments`
+  (`@/shared/files`) (keyed by the file's URL, `/api/documents/<id>/file`), else `api.file`, keeping
+  a copy, then an object URL (revoked on unmount); `{status: 'loading' | 'ready' | 'failed'}`.
+  `titleOf(file)` is a file's name without its extension, a new Document's default title.
 - **Documents on events** (#134): the dose, Temperature and Note sheets (`EventSheet`) end with
   «Документ» (`FileRow`; the chosen file's name, else the title of the Document the event carries,
   else «Выбрать»). Editing an event that carries a Document, while no new file is chosen, the row
@@ -1388,12 +1413,13 @@ the cards the Member may see (their own and the Children's); the client still fi
   `useEventDocuments(person)` → `{of(eventId), ofEvents(events) (newest first), attach(id, eventId,
   file, date), removeOfEvents(events)}`. `useDocumentCount`, `useDocuments` and `useEventDocuments`
   read the card's rows one way (`useDocumentRows`, over `useRows('document')`) and delete one way
-  (`removeDocument`: `deleteRow`, then `forgetFile`); `uploadFailureMessages(error, fields)` is what
-  both `DocumentSheet` and `EventSheet` show for a failed upload («Нужен интернет…» offline, else
-  the server's message). Optional text is saved through `optionalText` (`medicalTypes`: trimmed,
-  blank as `null`). `documentFileError(file)` is the check both sheets make before uploading (over
-  20 MB). `IllnessMissing` is the unknown-Illness screen both the Illness screen and its Documents
-  show.
+  (`removeDocument`: `deleteRow`, then
+  `openedDocuments.forget`); `uploadFailureMessages(error, fields, needsInternet)` (`@/shared/api`)
+  is what both `DocumentSheet` and `EventSheet` show for a failed upload («Нужен интернет…» offline,
+  else the server's message). Optional text is saved through `trimmedOrNone` (`@/shared/text`:
+  trimmed, blank as `null`). `documentFileError(file)` is the check both sheets make before
+  uploading (over 20 MB). `IllnessMissing` is the unknown-Illness screen both the Illness screen and
+  its Documents show.
 - Store: `illness` depends on `child` (`childId`), `illness_event` on `illness` (`illnessId`),
   `document` on `child` (`childId`) and on `illness_event` (`illnessEventId`, #134), in
   `DEPENDENT_TABLES` and in the fake sync server's `CASCADES`.
@@ -1530,15 +1556,16 @@ the cards the Member may see (their own and the Children's); the client still fi
   ((current − start) / (target − start), clamped 0–100, so it counts down too), `stepsProgress` (By
   tasks, #158: Done items / all items of the Goal list, hidden ones counted, 0 for none),
   `checkInsIn(year, days)` and `habitProgress({counted, target})` (From habit, #161: the Habit's
-  Check-ins dated in the Goal's year / target, clamped to 100) and `parseDecimal` (a decimal comma
-  or point, spaces between digits; else `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 →
-  80 кг» (target below start), percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`), «34
-  из 100 отметок · Бег» (`checkInsText`; without the Habit's name once it is gone here) and the
-  progress bar's props; `progressOf(goal, counts)` counts a FROM_HABIT or BY_TASKS Goal by its
-  `GoalCounts`, which `useGoalCounts()` gives each Goal, as the hub's rows and the Goal page do: its
-  steps (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its
-  Habit's Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isFromHabitGoal(goal)`
-  narrows a Goal to FROM_HABIT (`habitId`, `target`).
+  Check-ins dated in the Goal's year / target, clamped to 100). Numbers are typed through
+  `parseDecimal` (`@/shared/numbers`: a decimal comma or point, spaces between digits; else
+  `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 → 80 кг» (target below start),
+  percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`), «34 из 100 отметок · Бег»
+  (`checkInsText`; without the Habit's name once it is gone here) and the progress bar's props;
+  `progressOf(goal, counts)` counts a FROM_HABIT or BY_TASKS Goal by its `GoalCounts`, which
+  `useGoalCounts()` gives each Goal, as the hub's rows and the Goal page do: its steps
+  (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its Habit's
+  Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isFromHabitGoal(goal)` narrows
+  a Goal to FROM_HABIT (`habitId`, `target`).
 - **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year switcher
   «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals
   plus this year, and next year from 1 November, oldest first), on `hubYear` until another is chosen
@@ -1788,6 +1815,97 @@ the cards the Member may see (their own and the Children's); the client still fi
   failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list
   and from Settings, neither offline).
 
+## Recipes
+
+«Рецепты» (spec #218, tickets #252, #253, #255, #256), `features/recipes`, a Trial Module:
+
+- **Data**: `useRecipe(id)`, one Recipe with the ways to change it, over `useRecipes()` → `{load,
+  add(id, name, source), setText, setNumber, setMakeAhead, setFavourite, setIngredients, setSteps,
+  setCover, removeCover, remove}` on the local store and the Outbox (`useSyncedRows('recipe', …)`),
+  offline too. `load` is newest `createdAt` first, then id; until the pull brings a new Recipe back
+  its `createdAt` is this device's now and it is in «Сохранённые» (`upsertRow`'s `local`).
+  `setIngredients` and `setSteps` send the whole list, and nothing when it is the same: a list is
+  one field, so sending it needlessly would undo the other Member's change.
+- **Limits** (`recipeLimits.ts`): what the server takes of each field (backend.md "`recipes`"),
+  checked before saving and thrown as the `ApiError` it would answer, so the rows show the usual
+  messages. An Ingredient's amount left as the sheet showed it stays exactly as stored.
+- **Comparing Ingredient names** (`@/shared/ingredientNames`, as `lists` uses it too):
+  `ingredientKey(name)` ignores case, spaces around and ё/е. It is the only rule: use it wherever
+  two Ingredient names are compared. The server's `ItemNames.key` runs the same cases
+  (`shared/cases/ingredientNames.json`).
+- **The list** `RecipesPage` (`/recipes`, back to «Семья»): a `SegmentedControl` «Сохранённые» /
+  «Избранные», kept on the device (`recipesTab.ts`). «Сохранённые» are `ListRow`s with the minutes;
+  those with nothing but a name and an http(s) link (`isOnlyLink`) are last under «Не разобраны».
+  «Избранные» is a `PictureGrid`. Every picture, the rows' small ones too, is
+  `RecipeCover`: the cover, else the kit's `DefaultCover` by the Recipe's id.
+- **Search and filters** (`recipeSearch.ts`, `fits`; `list_recipes` follows the same rules, and both
+  run `shared/cases/recipeSearch.json`): the text, by `ingredientKey`, in the name or
+  an Ingredient's; «До 30 мин» (never one without minutes) and «Заготовка»; all together, the same
+  for both tabs, not kept. A tab with no Recipes shows neither; nothing found says «Ничего не
+  нашлось». Adding a Recipe goes to «Сохранённые» and clears them, so it is in sight.
+- **A Recipe** `RecipePage`: the cover, «В избранные» / «Убрать из избранных», then only what it
+  has; with only a name, «Заполнить рецепт ›». The servings stepper is this screen's own state,
+  starting over when the stored servings change: `amountFor` (`amounts.ts`) rescales what is shown,
+  never what is stored. Grams and millilitres go to whole numbers, kilograms and litres to
+  hundredths, anything else to halves, never to zero; at the stored servings the amounts are as
+  stored. No servings, no stepper; servings without Ingredients are a plain row.
+- **«В покупки»** `ToShoppingSheet` (#255), offered with at least one Ingredient, over
+  `useToShopping(recipe)`: each name once, in «Купить» or «Обычно есть дома» (collapsed), and the
+  Shopping list, the one a Recipe last went to from this device (`recipeShoppingList.ts`, kept on
+  adding), else the only one, else none: the Member chooses («Не выбран»), and until then «Добавить»
+  is disabled while anything is ticked. A name open on the List is a plain row «уже в списке»; what
+  the Member ticked stays when the List changes. «Добавить» makes one batch (`writeRows`): the names
+  whose group changed, then the Items, each with its link to the Recipe; a name under «Купить» that
+  is open there already gets only the link. A `Toast` on the Recipe confirms it. With nothing to add
+  or link but a changed choice, the button is «Готово»: it only remembers the choice, with no
+  `Toast`. With neither it is disabled; closing the sheet remembers nothing.
+  - `useUsuallyAtHome()` reads and writes `usually_at_home`; `undefined` (the sheet says
+    «Загрузка…») until `useTablePulled`, since without the Defaults everything looks like something
+    to buy (S8).
+  - `useShoppingLists()` (`features/lists`) → `{lists, isOpen(listId, name), isLinked(listId, name,
+    recipeId), writes(listId, recipeId, names)}`: all a Recipe needs of the Shopping lists. `writes`
+    skips open names, opens a bought one again, and gives each the Category the name last had in the
+    List: the Item history's `categoryId`, or, later than that, the Item this device last added,
+    renamed, moved or opened again and hasn't pulled back (`placedHereAt`, never sent). A Category
+    that is gone is none. An Item changed and deleted before the device is back online is forgotten
+    until the server's history arrives.
+- **«Из рецептов»** `RecipeChips` (#256): above a Shopping list, a chip per Recipe with an open Item
+  there, by name. `ListPage` takes it as `aboveShoppingList`, so `lists` knows nothing of Recipes;
+  `app/RecipesModule.tsx` renders it only with the Module on. × works at once and offline, and a
+  `Toast` offers «Отменить» until it is closed, or the next ×, or the screen is left.
+  - `useRecipesOnList(listId, savedIds)` (`features/lists/itemRecipes.ts`) → `{recipeIds,
+    takeBack(recipeId), restore(taken)}`. `takeBack` sends only the deletes of the links. Items that
+    are not `typed` and have no other link to one of `savedIds` (the Recipes not deleted) go from
+    this device (`RowForget`); the server takes them back too, or sends back one it knows another
+    reason for (sync.md "Items' links to Recipes"). `restore` links an Item whose name was typed
+    again meanwhile instead of adding a second one, unless the one taken back has a Description.
+  - Typing the name of an open Item on a Shopping list sends `typed: true`, always (`RowWrite`'s
+    `always`): this device may not know that it is a Recipe's.
+- **Its form** `RecipeEditPage`: fields auto-saved one by one; `EntriesSection` for the Ingredients
+  and the steps alike (a sheet to add or change, «Изменить» to reorder and remove, after asking);
+  «Удалить рецепт» asks, leaves for `/recipes`, then deletes.
+- **Covers** (#253, ADR-0016): the Recipe's `coverId` comes through sync, the picture doesn't.
+  - `CoverKeeper` (over `useCoverIds()`), a child of `AuthGuard` in `routes.tsx`, runs while a
+    Member is logged in and has the Module on (`on`, from `app/RecipesModule.tsx`), on any screen:
+    turning it on starts the fetching, turning it off stops it and keeps the covers already here.
+    `keepCovers()` fetches the covers Recipes name and the device hasn't got, one at a time, one on
+    show first, and forgets those no Recipe names. A fetch that failed is tried again once the
+    server is reachable, and after 5 s doubling to 5 min.
+  - `recipeCovers` (`@/shared/files`, a `KeptFiles`) is their own cache, `family-app-recipe-covers`,
+    beside `openedDocuments`: what one forgets never touches the other. A picture whose download
+    ends after a logout isn't kept.
+  - `useCoverPicture(coverId)` (`coverPictures.ts`) reads the kept picture into one object URL,
+    shared by all screens until no Recipe names the cover. It never asks the network.
+  - `CoverSection`, first on the form: «Фото» uploads the chosen photo at once (`setCover`:
+    `flushOutbox()`, the upload, `requestSync()`; online only, S4), «Убрать фото» asks and clears
+    `coverId` through the Outbox, offline too. `COVER_TYPES` names JPEG and PNG only, so an iPhone
+    turns a HEIC photo into a JPEG as it is chosen.
+- Tested by `covers.test.tsx` (all of covers), `recipes.test.tsx` (the Module, the tabs, adding,
+  offline, the store upgrade), `recipe.test.tsx` (the screen, the stepper, the form, deleting, two
+  devices), `toShopping.test.tsx` (the sheet, what it learns, the Category, offline, and the cases
+  of `shared/cases/toShopping.json`), `recipeChips.test.tsx` (the chips, × in every mix,
+  «Отменить»), `recipeSearch.test.tsx`, `amounts.test.ts` and `usuallyAtHome.test.ts`.
+
 ## PWA
 
 All PWA configuration is in `web/vite.config.ts` (a second TS config file imported from it triggers
@@ -1912,11 +2030,13 @@ helper a second test file needs moves here.
 | `network` (`@/test/network`) | a real loss of signal: every request fails, whatever handler would answer |
 | `FakeEventSource` (`@/test/eventSource`) | live updates: `latest().emit('changed', …)`, a dropped connection |
 | `reconnect()` (`@/test/syncServer`) | the connection is back after `goOffline()`: the app notices (`online` event) and sends what is waiting |
+| `announceChanges()` (`@/test/syncServer`) | the server announces its latest Version on that connection, as after the other Member's commit: the app pulls |
+| `UUID_V4` (`@/test/fixtures`) | an id the client made |
 | `liveUpdates()` (`@/test/eventSource`) | the live-update connection the app made, opened, to `emit` on |
 | `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`) | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
-| `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
+| `listRow`, `categoryRow`, `itemRow`, `itemHistoryRow` (`@/test/fixtures`) | Lists, Categories, Items and names of the Item history to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
 | `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
@@ -1927,6 +2047,7 @@ helper a second test file needs moves here.
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
+| `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |
 | `isAfter(later, earlier)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document |
 | `profileSaves(member?)` (`@/test/profile`) | Settings saving the Member's profile: `PATCH /api/members/me` answering with `member` (`anna` by default) and each save's body, kept across saves; returns the bodies received |
 | `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |
@@ -1935,6 +2056,7 @@ helper a second test file needs moves here.
 | `assistantsServer(connections, actions?)`, `MCP_ADDRESS` (`@/test/assistants`) | Settings «Ассистенты»: `GET /api/assistants` with these connections and `hasActions` (`server.ts` answers every test with none), `DELETE /api/assistants/connections/:assistant`, recording `disconnected` and `csrf`, and `GET /api/assistants/actions?page=N` paging `actions` by 50 |
 | `goalsProfileRow(enabled)`, `goalsSwitchServer()` (`@/test/goals`) | Anna's Goals switch row to seed, and `PUT /api/goals/switch` writing it on `syncServer` as the server does; `received` lists the bodies |
 | `documentRow`, `documentsServer()` (`@/test/medical`) | Documents to seed, and the document endpoints for one test: uploads add the row to `syncServer` and keep the file; `uploads`, `fileRequests`, `keep(document, bytes)`, `failUploadsWith(status, code)` |
+| `coversServer()`, `pictureIn(element)`, `coverAddress(id)`, `COVER_CACHE` (`@/test/covers`) | the cover endpoints for one test: `keep(picture)` stores one and answers its id for `recipeRow`'s `coverId`; `uploads`, `requests`, `failUploadsWith(status, code)`, `holdReads()`; which picture shows inside an element (`'default'`, `'none'`) |
 | `fakeCaches` (`@/test/cacheStorage`) | Cache Storage (jsdom has none), installed as `caches` and emptied for every test: `cacheNames()`, `urls(name)` |
 | `updatingApp({ check, controlled, registered, outdated })` (`@/test/updatingApp`) | the app taking a new version: starts `startAppUpdates` on a `fakePage`, before `renderApp`; `stop()` after the test |
 | `fakePage(…)`, the same options (`@/test/updatingApp`) | `startAppUpdates` alone: its `env` on a fake document and service worker (jsdom has none); `newWorkerTakesOver()`, `hide()`, `show()`, `touch()`, `type()`, `wait(ms)`, the recorded `reload` and `update` |
@@ -2022,6 +2144,8 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
 - Async Testing Library rules are lint errors in tests (`eslint-plugin-testing-library`: an
   un-awaited `waitFor` or `findBy`, `waitFor` around a `getBy` instead of `findBy`, side effects
   or several assertions inside `waitFor`): they make a test pass or fail by timing.
+- `findBy` and `waitFor` wait up to 3 s, not the default 1 s (`asyncUtilTimeout` in
+  `test/setup.ts`): a file's first render with its first pull takes over 1 s on a loaded computer.
 - A test that fails only sometimes is fixed test-first: `scripts/repeat-test.sh <file> [n]` red
   (some runs fail), fix, then n/n.
 - The device clock: `vi.useFakeTimers({ toFake: ['Date'], now })` in `beforeEach` and

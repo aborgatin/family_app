@@ -2,12 +2,12 @@ package io.github.aborgatin.familyapp.notifications.idea;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.ideas.IdeaCommented;
 import io.github.aborgatin.familyapp.ideas.IdeaProposed;
 import io.github.aborgatin.familyapp.ideas.IdeaStatusChanged;
-import io.github.aborgatin.familyapp.ideas.TextLimit;
 import io.github.aborgatin.familyapp.notifications.PushMessage;
 import io.github.aborgatin.familyapp.notifications.Pushes;
 import io.github.aborgatin.familyapp.notifications.push.PushPayloads;
@@ -159,7 +159,7 @@ class IdeaNotifications {
    * there are more: a push's payload has a size limit, and a lock screen shows a few lines anyway.
    */
   static String cut(String text) {
-    if (TextLimit.fits(text, TEXT_MAX)) {
+    if (FieldErrors.fits(text, TEXT_MAX)) {
       return text;
     }
     return text.substring(0, text.offsetByCodePoints(0, TEXT_MAX)) + "…";

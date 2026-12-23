@@ -60,6 +60,14 @@ import {
 import { PASSWORD_PATH, PasswordPage } from '@/features/members';
 import { ANNOUNCEMENT_LIST_PATH, AnnouncementListPage } from '@/features/notifications';
 import {
+  RECIPE_EDIT_PATH,
+  RECIPE_PATH,
+  RecipeEditPage,
+  RecipePage,
+  RECIPES_PATH,
+  RecipesPage,
+} from '@/features/recipes';
+import {
   FamilyPage,
   NotificationsPage,
   ProfilePage,
@@ -86,6 +94,7 @@ import {
 } from '@/features/goals';
 import { AppShell } from '@/shared/ui';
 import { AppTabBar } from './AppTabBar';
+import { RecipeCovers, RecipesOnShoppingList } from './RecipesModule';
 import { SaveRejectedToast } from './SaveRejectedToast';
 import { ScreenErrorPage } from './ScreenErrorPage';
 import { UnknownAddressPage } from './UnknownAddressPage';
@@ -102,7 +111,12 @@ export const routes: RouteObject[] = [
       {
         // Asks the server for the session once, then redirects: to /setup on a fresh install, to
         // /login (and back afterwards) when this device is logged out.
-        element: <AuthGuard />,
+        // Beside every screen, each Recipe's cover is kept on the device (with the Module on).
+        element: (
+          <AuthGuard>
+            <RecipeCovers />
+          </AuthGuard>
+        ),
         errorElement: <ScreenErrorPage />,
         children: [
           { path: HOME_PATH, element: <HomePage tabBar={<AppTabBar />} /> },
@@ -133,6 +147,9 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
+          { path: RECIPES_PATH, element: <RecipesPage homePath={HOME_PATH} /> },
+          { path: RECIPE_PATH, element: <RecipePage /> },
+          { path: RECIPE_EDIT_PATH, element: <RecipeEditPage /> },
           { path: ANNOUNCEMENT_LIST_PATH, element: <AnnouncementListPage homePath={HOME_PATH} /> },
           {
             // A List's screens: their links pass on where the List was opened from.
@@ -140,7 +157,13 @@ export const routes: RouteObject[] = [
             children: [
               {
                 path: LIST_PATH,
-                element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+                element: (
+                  <ListPage
+                    homePath={HOME_PATH}
+                    useGoalHome={useGoalHome}
+                    aboveShoppingList={RecipesOnShoppingList}
+                  />
+                ),
               },
               {
                 path: LIST_SETTINGS_PATH,

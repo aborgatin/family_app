@@ -1,9 +1,10 @@
 package io.github.aborgatin.familyapp.mcp;
 
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
+import static io.github.aborgatin.familyapp.mcp.McpClients.code;
 import static io.github.aborgatin.familyapp.mcp.McpClients.error;
+import static io.github.aborgatin.familyapp.mcp.McpClients.summaries;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
@@ -54,8 +55,6 @@ class McpGoalWritesTest {
   /** A Number Goal from 90 to 80 kg, at 84. */
   private static final String NUMBER_FIELDS =
       "\"progressKind\":\"NUMBER\",\"start\":90,\"target\":80,\"current\":84,\"unit\":\"кг\"";
-
-  private static final String ACTIONS = "/api/assistants/actions";
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -482,22 +481,5 @@ class McpGoalWritesTest {
         id,
         "{\"name\":\"Задачи\",\"kind\":\"TODO\",\"visibility\":\"PRIVATE\",\"goalId\":\"%s\"}"
             .formatted(goalId));
-  }
-
-  /** The error code of the tool's call, which must be an error. */
-  private static String code(McpSyncClient client, String tool, Map<String, Object> arguments) {
-    return JsonPath.read(error(client, tool, arguments), "$.code");
-  }
-
-  /** The Member's Assistant actions log, newest first: each row's summary. */
-  private static List<String> summaries(Browser member) throws Exception {
-    String page =
-        member
-            .get(ACTIONS)
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    return JsonPath.read(page, "$.actions[*].summary");
   }
 }

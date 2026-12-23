@@ -119,7 +119,7 @@ class MonthlyReviewService implements SyncableTable {
       return kept;
     }
     String text = operation.trimmedText(field);
-    if (text != null && text.codePointCount(0, text.length()) > MAX_ANSWER_LENGTH) {
+    if (text != null && !FieldErrors.fits(text, MAX_ANSWER_LENGTH)) {
       errors.add(field, FieldErrors.TOO_LONG);
     }
     return text;

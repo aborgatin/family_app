@@ -1,11 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeEventSource } from '@/test/eventSource';
 import { anna, masha, petya, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { announceChanges, syncServer } from '@/test/syncServer';
 
 // «Дети» on Home (spec #81, ticket #89): a card per Child above «Списки», opening the Child page.
 
@@ -28,16 +27,6 @@ async function cards(count: number) {
     expect(within(list).getAllByRole('listitem')).toHaveLength(count);
   });
   return within(list).getAllByRole('listitem');
-}
-
-/** The server announces its latest Version, as after a commit by the other Member. */
-async function announce() {
-  await waitFor(() => {
-    expect(FakeEventSource.instances).not.toHaveLength(0);
-  });
-  const sse = FakeEventSource.latest();
-  sse.open();
-  sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
 }
 
 beforeEach(() => {
@@ -118,20 +107,20 @@ describe('«Дети» on Home', () => {
     await cards(1);
 
     syncServer.seed('child', [petya]);
-    await announce();
+    await announceChanges();
     expect((await cards(2)).map((item) => item.textContent)).toEqual(['Маша7 лет', 'Петя']);
 
     syncServer.change('child', masha.id, { name: 'Мария', color: 'teal' });
-    await announce();
+    await announceChanges();
     const renamed = await screen.findByRole('link', { name: /^Мария/ });
     expect(renamed.querySelector('[data-initial="М"]')).toHaveStyle({ '--child-color': '#2a9d8f' });
 
     syncServer.change('child', masha.id, 'deleted');
-    await announce();
+    await announceChanges();
     expect((await cards(1)).map((item) => item.textContent)).toEqual(['Петя']);
 
     syncServer.change('child', petya.id, 'deleted');
-    await announce();
+    await announceChanges();
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'Дети' })).not.toBeInTheDocument();
     });

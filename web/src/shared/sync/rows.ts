@@ -119,23 +119,21 @@ export async function upsertRow(
   fields: Record<string, unknown>,
   local?: Record<string, unknown>,
 ): Promise<void> {
-  await write(table, id, (existing) => upsertOperation(table, id, fields, existing, local));
+  await write(table, id, (existing) => upsertOperation({ table, id, fields, local }, existing));
 }
 
 /** The upsert that sets `fields` on the local row: only those that differ (`undefined`: none). */
 function upsertOperation(
-  table: SyncedTable,
-  id: string,
-  fields: Record<string, unknown>,
+  { table, id, fields, local, always }: RowWrite,
   existing: Row | undefined,
-  local?: Record<string, unknown>,
 ): Operation | undefined {
-  const changed =
+  const different =
     existing === undefined
       ? fields
       : Object.fromEntries(
           Object.entries(fields).filter(([field, value]) => existing[field] !== value),
         );
+  const changed = { ...different, ...always };
   if (Object.keys(changed).length === 0) return undefined;
   return { table, id, op: 'upsert', fields: changed, ...(local !== undefined && { local }) };
 }
@@ -145,7 +143,12 @@ export interface RowWrite {
   table: SyncedTable;
   id: string;
   fields: Record<string, unknown>;
-  local?: Record<string, unknown>;
+  local?: Record<string, unknown> | undefined;
+  /**
+   * Fields sent even when the local row has the value already: for what this device may be wrong
+   * about, since it says that something happened (a name was asked for) rather than how the row is.
+   */
+  always?: Record<string, unknown>;
 }
 
 /** One `deleteRow` of a `writeRows` batch. */
@@ -153,6 +156,17 @@ export interface RowDelete {
   table: SyncedTable;
   id: string;
   delete: true;
+}
+
+/**
+ * Takes a row off this device only, in a `writeRows` batch: nothing is sent, because the server does
+ * the same, or decides otherwise and sends the row again, on the batch's other writes. Nothing goes
+ * with it, and a pull that has the row brings it back.
+ */
+export interface RowForget {
+  table: SyncedTable;
+  id: string;
+  hereOnly: true;
 }
 
 /**
@@ -166,9 +180,11 @@ export async function upsertRows(writes: readonly RowWrite[]): Promise<void> {
 
 /**
  * `upsertRows` with deletes among the writes (`deleteRow`s), in this order: e.g. a Habit's delete,
- * then the unit of each Goal the server turns into a Number Goal with it.
+ * then the unit of each Goal the server turns into a Number Goal with it; and `RowForget`s.
  */
-export async function writeRows(writes: readonly (RowWrite | RowDelete)[]): Promise<void> {
+export async function writeRows(
+  writes: readonly (RowWrite | RowDelete | RowForget)[],
+): Promise<void> {
   dismissSaveRejection();
   const tables = [...new Set(writes.map(({ table }) => table))].map((table) =>
     localStore.rows(table),
@@ -177,11 +193,13 @@ export async function writeRows(writes: readonly (RowWrite | RowDelete)[]): Prom
     let any = false;
     for (const row of writes) {
       const { table, id } = row;
+      if ('hereOnly' in row) {
+        await localStore.rows(table).delete(id);
+        continue;
+      }
       any =
         (await writeIn(table, id, (existing) =>
-          'delete' in row
-            ? { table, id, op: 'delete' }
-            : upsertOperation(table, id, row.fields, existing, row.local),
+          'delete' in row ? { table, id, op: 'delete' } : upsertOperation(row, existing),
         )) || any;
     }
     return any;

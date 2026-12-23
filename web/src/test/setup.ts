@@ -1,7 +1,7 @@
 import './yearsAhead';
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { reportServerReachable } from '@/shared/api/serverReachable';
 import { stopSync } from '@/shared/sync/engine';
@@ -14,6 +14,10 @@ import { server } from './server';
 import { syncServer } from './syncServer';
 
 // fake-indexeddb gives jsdom an IndexedDB, so the real Dexie local store runs in tests.
+
+// `findBy` and `waitFor` give up after 1 s by default. On a loaded computer a file's first render
+// with its first pull takes longer, which failed tests whose screen was still on its way.
+configure({ asyncUtilTimeout: 3000 });
 
 // Any request without a handler fails the test, so no test silently hits the network.
 beforeAll(() => {

@@ -1,7 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { dayOf, dayParts } from '@/shared/dates';
 import { medicineKey } from '@/features/medical/useMedicines';
+import { liveUpdates } from './eventSource';
 import { network } from './network';
+import { NAME_ONLY } from './recipes';
 
 /*
  * A fake of the server's sync API (`POST /api/sync/push`, `GET /api/sync/pull`) for MSW, installed
@@ -18,7 +20,9 @@ import { network } from './network';
  * stamps the List's `doneHiddenAt` once per press (only on a Todo list:
  * `list.hide_done_not_todo`; ticket #93), the press not stored itself, and a Medicine's name is
  * unique ignoring case (`medicine.duplicate`, or kept deleted when new) and a deleted one stays a row marked `deleted`; a seeded row is stored as it is. Tests seed rows, read what was pushed, and switch it offline or make it
- * reject operations.
+ * reject operations. An Item's links to Recipes follow `lists.ItemRecipeService` (#256): the delete of
+ * an open Item's last link takes it back unless it is `typed`, and what shows it is there for another
+ * reason brings it back; a link to a deleted Recipe is no reason.
  *
  *   syncServer.seed('child', [masha, petya]);   // rows the next pull returns
  *   syncServer.goOffline();                      // the network is gone (`network.goOffline()`)
@@ -73,6 +77,7 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'child_field_value', key: 'childId' },
   { parent: 'child_field', table: 'child_field_value', key: 'childFieldId' },
   { parent: 'list', table: 'item', key: 'listId' },
+  { parent: 'item', table: 'item_recipe', key: 'itemId' },
   { parent: 'list', table: 'category', key: 'listId' },
   { parent: 'list', table: 'item_history', key: 'listId' },
   { parent: 'list', table: 'mute', key: 'listId' },
@@ -117,6 +122,8 @@ class FakeSyncServer {
   /** Per List, the id of the press of «Скрыть» that set its `doneHiddenAt` (never pulled). */
   private hidePresses = new Map<string, string>();
   private stored = new Map<string, StoredRow>();
+  /** The ids of the Items deleted by × on their last Recipe's chip, not by a Member (#256). */
+  private takenBack = new Set<string>();
   /** Only push and pull fail (`failSyncOnly()`); a lost network is `network.goOffline()`. */
   private syncFailing = false;
   private rejecter: Rejecter | undefined;
@@ -159,6 +166,7 @@ class FakeSyncServer {
     this.lastStamp = 0;
     this.hidePresses.clear();
     this.stored.clear();
+    this.takenBack.clear();
     this.syncFailing = false;
     this.rejecter = undefined;
     this.heldPull = undefined;
@@ -271,7 +279,13 @@ class FakeSyncServer {
       const { code, params = {} } = rejection === true ? VALIDATION_FAILED : rejection;
       return { status: 'rejected', code, params };
     }
+    if (operation.table === 'item') {
+      const item = this.itemOperation(operation);
+      if (item === undefined) return { status: 'ignored' };
+      operation = item;
+    }
     const current = this.stored.get(key(operation.table, operation.id));
+    if (operation.table === 'item_recipe') return this.applyToItemRecipe(operation, current);
     if (operation.table === 'medicine') return this.applyToMedicine(operation, current);
     // An Area rating taken back comes back when rated again, unless its Life area is gone (#156);
     // a Check-in unchecked, when checked in again, unless its Habit is gone (#160).
@@ -342,6 +356,14 @@ class FakeSyncServer {
       this.write(operation.table, operation.id, { ...operation.fields, createdAt: now }, false);
       const declined = operation.fields?.declines === true ? { status: 'declined' } : {};
       this.write('idea', ideaId, { ...idea.fields, ...declined, lastActivityAt: now }, false);
+    } else if (operation.table === 'recipe' && current === undefined) {
+      // A new Recipe (#252): the server stamps when it was made; what it doesn't carry is none.
+      this.write(
+        operation.table,
+        operation.id,
+        { ...NAME_ONLY, ...operation.fields, createdAt: this.now() },
+        false,
+      );
     } else if (operation.table === 'idea' && current === undefined) {
       // A new Idea (#191): the server stamps when it was made, its last activity then too.
       const now = this.now();
@@ -366,6 +388,105 @@ class FakeSyncServer {
     } else {
       this.write(operation.table, operation.id, { ...current?.fields, ...operation.fields }, false);
     }
+    return { status: 'applied' };
+  }
+
+  /**
+   * What an Item's operation does besides setting its fields (#256); `undefined` when the Item stays
+   * taken back: still deleted, but the × undone brings the change too.
+   */
+  private itemOperation(operation: PushedOperation): PushedOperation | undefined {
+    this.changeTakenBack(operation);
+    const current = this.stored.get(key('item', operation.id));
+    if (operation.op === 'upsert' && this.takenBack.has(operation.id)) {
+      this.write('item', operation.id, { ...current?.fields, ...operation.fields }, true);
+      return undefined;
+    }
+    return current?.deleted === true ? operation : this.typedOrNot(operation, current);
+  }
+
+  /**
+   * An Item × took back comes back when it is asked for by its name or the × is undone (`typed`),
+   * or was bought (`done`); a Member's delete makes it deleted for good.
+   */
+  private changeTakenBack({ id, op, fields }: PushedOperation) {
+    if (!this.takenBack.has(id)) return;
+    const item = this.stored.get(key('item', id));
+    if (item === undefined || this.gone('list', item.fields.listId)) return;
+    if (op === 'delete') {
+      this.takenBack.delete(id);
+    } else if (fields?.typed !== undefined || fields?.done === true) {
+      this.bringBack(id);
+      if (fields.done === true) this.write('item', id, { ...item.fields, typed: true }, false);
+    }
+  }
+
+  private bringBack(itemId: string) {
+    this.takenBack.delete(itemId);
+    this.write('item', itemId, this.stored.get(key('item', itemId))?.fields ?? {}, false);
+  }
+
+  /**
+   * An Item is `typed` unless it was created, or opened again, for a Recipe; an open one stays what
+   * it is. One added again (`done` with `typed`) loses its links if it was bought, else they are
+   * sent again; one opened with neither `typed` nor `untick` (an older app) was typed.
+   */
+  private typedOrNot(operation: PushedOperation, current: StoredRow | undefined): PushedOperation {
+    if (operation.op === 'delete') return operation;
+    const { typed: given, untick, ...fields } = operation.fields ?? {};
+    if (current === undefined)
+      return { ...operation, fields: { ...fields, typed: given !== false } };
+    const opens = current.fields.done === true && fields.done === false;
+    const byAnOlderApp = opens && current.fields.typed === false && untick === undefined;
+    const typed = given ?? (byAnOlderApp ? true : undefined);
+    if (typed === undefined) return { ...operation, fields };
+    if (fields.done !== undefined) {
+      for (const link of this.linksOf(operation.id))
+        this.put(link.table, link.id, link.fields, opens);
+    }
+    return { ...operation, fields: typed === true || opens ? { ...fields, typed } : fields };
+  }
+
+  /** Whether the Recipe was there and is deleted: then its links hold no Item. */
+  private recipeDeleted(id: unknown): boolean {
+    return this.stored.get(key('recipe', String(id)))?.deleted === true;
+  }
+
+  /** The Item's links, those to Recipes deleted since too. */
+  private linksOf(itemId: string): StoredRow[] {
+    return [...this.stored.values()].filter(
+      (row) => row.table === 'item_recipe' && !row.deleted && row.fields.itemId === itemId,
+    );
+  }
+
+  /** A link of an Item to a Recipe (#256): a delete is × on the Recipe's chip. */
+  private applyToItemRecipe({ id, op, fields }: PushedOperation, current: StoredRow | undefined) {
+    if (op === 'upsert') {
+      const itemId = String(fields?.itemId ?? current?.fields.itemId);
+      const item = this.stored.get(key('item', itemId));
+      if (item === undefined || (item.deleted && !this.takenBack.has(itemId))) {
+        return { status: 'ignored' };
+      }
+      if (this.gone('list', item.fields.listId)) return { status: 'ignored' };
+      this.put('item_recipe', id, { ...current?.fields, ...fields }, false);
+      if (item.deleted && !this.recipeDeleted(fields?.recipeId)) this.bringBack(itemId);
+      return { status: 'applied' };
+    }
+    if (current === undefined || current.deleted) return { status: 'ignored' };
+    this.put('item_recipe', id, current.fields, true);
+    const itemId = String(current.fields.itemId);
+    const item = this.stored.get(key('item', itemId));
+    if (item === undefined || item.deleted) return { status: 'applied' };
+    const linked = this.linksOf(itemId).some((link) => !this.recipeDeleted(link.fields.recipeId));
+    const takesBack = !linked && item.fields.done !== true && item.fields.typed === false;
+    if (takesBack) this.takenBack.add(itemId);
+    // One that stays gets a new Version too: the device may have dropped its copy.
+    this.put(
+      'item',
+      itemId,
+      linked ? item.fields : { ...item.fields, typed: !takesBack },
+      takesBack,
+    );
     return { status: 'applied' };
   }
 
@@ -586,4 +707,13 @@ export const syncServer = new FakeSyncServer();
 export function reconnect() {
   syncServer.goOnline();
   window.dispatchEvent(new Event('online'));
+}
+
+/**
+ * The server announces its latest Version on the live-update connection, once the app has made it,
+ * as after a commit by the other Member: the app pulls.
+ */
+export async function announceChanges() {
+  const sse = await liveUpdates();
+  sse.emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
 }

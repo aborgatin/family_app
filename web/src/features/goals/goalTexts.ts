@@ -1,15 +1,9 @@
 import type { TFunction } from 'i18next';
 import type { GoalSteps } from '@/features/lists';
+import { formatNumber } from '@/shared/numbers';
 import { habitProgress, numberProgress, stepsProgress, yearMarker } from './goalRules';
 import { NOTHING_COUNTED, type GoalCounts } from './useGoalCounts';
 import { isFromHabitGoal, isNumberGoal, type Goal } from './useGoals';
-
-const NUMBER = new Intl.NumberFormat('ru', { maximumFractionDigits: 3 });
-
-/** A Goal's number as the Member reads and types it: a decimal comma («85,5»). */
-export function formatNumber(value: number): string {
-  return NUMBER.format(value);
-}
 
 /** A percentage, rounded down so «100 %» means it is reached: «42 %». */
 export function percentText(t: TFunction, value: number): string {

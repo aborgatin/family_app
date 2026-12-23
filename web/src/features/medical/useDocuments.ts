@@ -1,28 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  asApiError,
-  failureMessages,
-  NETWORK_UNAVAILABLE,
-  type ApiError,
-  type ErrorMessage,
-  type FieldMessages,
-} from '@/shared/api';
-import { cachedFile, forgetFile, forgetFilesExcept, keepFile } from '@/shared/files';
+import { asApiError, type ApiError } from '@/shared/api';
+import { openedDocuments, UPLOAD_MAX_SIZE } from '@/shared/files';
 import { byId, deleteRow, flushOutbox, requestSync, upsertRow, useRows } from '@/shared/sync';
+import { trimmedOrNone } from '@/shared/text';
 import {
   documentFileUrl,
   documentIdOf,
   downloadDocumentFile,
   uploadDocument,
 } from './documentsApi';
-import { isOn, optionalText, type MedicalDocument, type Person } from './medicalTypes';
-
-/** The largest file a Document may have: 20 MB (the server's limit, checked here first). */
-export const DOCUMENT_MAX_SIZE = 20 * 1024 * 1024;
+import { isOn, type MedicalDocument, type Person } from './medicalTypes';
 
 /** Why a chosen file can't be uploaded before trying (over 20 MB), else `undefined`. */
 export function documentFileError(file: File): 'errors.documentTooLarge' | undefined {
-  return file.size > DOCUMENT_MAX_SIZE ? 'errors.documentTooLarge' : undefined;
+  return file.size > UPLOAD_MAX_SIZE ? 'errors.documentTooLarge' : undefined;
 }
 
 /** The files the picker offers: PDFs and photos (the server checks the content). */
@@ -61,21 +52,7 @@ function useDocumentRows(person: Person) {
 /** Deletes the Document through the Outbox, and its file kept on this device. */
 async function removeDocument(document: MedicalDocument): Promise<void> {
   await deleteRow('document', document.id);
-  await forgetFile(documentFileUrl(document.id));
-}
-
-/**
- * The messages a failed upload shows: offline, that it needs the internet (the form's); else the
- * server's, under `fields` when one of them is named, or the form's.
- */
-export function uploadFailureMessages<F extends string>(
-  error: unknown,
-  fields: readonly F[],
-): { fieldMessages: FieldMessages<F>; formMessage: ErrorMessage | undefined } {
-  if (asApiError(error).code === NETWORK_UNAVAILABLE) {
-    return { fieldMessages: {}, formMessage: { key: 'medical.uploadNeedsInternet', values: {} } };
-  }
-  return failureMessages(error, fields);
+  await openedDocuments.forget(documentFileUrl(document.id));
 }
 
 /** How many Documents the card has (its «Документы (n)» row); `undefined` until read. */
@@ -103,7 +80,7 @@ export function useDocuments(person: Person) {
   useEffect(() => {
     if (rows === undefined) return;
     const present = new Set(rows.map((document) => document.id));
-    void forgetFilesExcept((url) => {
+    void openedDocuments.forgetExcept((url) => {
       const id = documentIdOf(url);
       return id === undefined || present.has(id);
     });
@@ -122,7 +99,7 @@ export function useDocuments(person: Person) {
       upsertRow('document', document.id, {
         title: details.title.trim(),
         date: details.date,
-        description: optionalText(details.description),
+        description: trimmedOrNone(details.description),
       }),
     [],
   );
@@ -147,7 +124,7 @@ function uploadForm(person: Person, id: string, file: File, details: DocumentDet
   }
   form.append('title', details.title.trim());
   form.append('date', details.date);
-  const description = optionalText(details.description);
+  const description = trimmedOrNone(details.description);
   if (description !== null) form.append('description', description);
   form.append('file', file);
   return form;
@@ -205,7 +182,7 @@ export function useEventDocuments(person: Person): EventDocuments {
       form.append('illnessEventId', eventId);
       if (replaced !== undefined) form.append('replaces', replaced.id);
       await uploadDocument(form);
-      if (replaced !== undefined) await forgetFile(documentFileUrl(replaced.id));
+      if (replaced !== undefined) await openedDocuments.forget(documentFileUrl(replaced.id));
       requestSync();
     },
     [byEvent, person],
@@ -241,10 +218,10 @@ export function useDocumentFile(document: MedicalDocument): DocumentFile {
     void (async () => {
       try {
         const url = documentFileUrl(id);
-        let response = await cachedFile(url);
+        let response = await openedDocuments.get(url);
         if (response === undefined) {
           const downloaded = await downloadDocumentFile(id);
-          await keepFile(url, downloaded.clone());
+          await openedDocuments.keep(url, downloaded.clone());
           response = downloaded;
         }
         const blob = await response.blob();

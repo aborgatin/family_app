@@ -42,7 +42,8 @@ goal.not_number      an MCP tool result for an Assistant (set_goal_value; its me
 document.unreadable  an MCP tool result for an Assistant (get_document of a broken or locked PDF; mcp.server.ToolErrors)
 medical.medicine_not_found  an MCP tool result for an Assistant (log_dose naming no Medicine or several; mcp.server.ToolErrors)
 idea.not_found       an MCP tool result for an Assistant (an Idea that is not there or deleted; mcp.server.ToolErrors)
-medical.import_expired  an MCP tool result for an Assistant (undo_import after 7 days; mcp.server.ToolErrors)
+assistant_import.not_found  an MCP tool result for an Assistant (undo_import of an import that is not theirs; mcp.server.ToolErrors)
+assistant_import.expired  an MCP tool result for an Assistant (undo_import after 7 days; mcp.server.ToolErrors)
 assistant_upload.gone  the 410 of an Assistant's used or expired upload URL (curl -T), never an answer the web app gets
 "
 
@@ -77,7 +78,7 @@ dotted_literals() {
     my $call = qr/\s*\.\s*(?:add|has|of|choice|uuid|date|parsed|required[A-Z]\w*)\s*\(/;
     1 while s/(\b(?:$errors)(?:$call[^()]*\))*$call\s*)"[^".]*\.[^"]*"/$1""/g;
     print "$ARGV\t$1\n" while /"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"/g' {} + |
-    grep -vE '\.(html|js|css|json|sql|txt|png|svg|ico)$' || true
+    grep -vE '\.(html|js|css|json|sql|txt|png|jpg|svg|ico)$' || true
 }
 
 server_codes() {

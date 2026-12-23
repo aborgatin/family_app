@@ -180,3 +180,32 @@ describe('n1: "author" is the Ideas’ own term (GLOSSARY "Idea", N1’s excepti
     ).toHaveLength(1);
   });
 });
+
+describe('n1: "note" is a Recipe’s own term (GLOSSARY "Recipe", N1’s exception)', () => {
+  const RULE = 'no-restricted-syntax';
+  const named = `export const note = 'x';\n`;
+
+  it('rejects it elsewhere, naming Description', async () => {
+    const found = await messages(named, FEATURE_FILE, RULE);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('Description');
+  });
+
+  it('allows it in Recipes, code and tests', async () => {
+    expect(await messages(named, 'src/features/recipes/useRecipes.ts', RULE)).toEqual([]);
+    expect(await messages(named, 'src/features/recipes/recipes.test.tsx', RULE)).toEqual([]);
+  });
+
+  it('still rejects an Idea’s term and the screen rules there', async () => {
+    expect(
+      await messages(`export const author = 'x';\n`, 'src/features/recipes/useRecipes.ts', RULE),
+    ).toHaveLength(1);
+    expect(
+      await messages(
+        `export const X = () => <button />;\n`,
+        'src/features/recipes/RecipesPage.tsx',
+        RULE,
+      ),
+    ).toHaveLength(1);
+  });
+});

@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCaches } from '@/test/cacheStorage';
 import {
+  UUID_V4,
   anna,
   boris,
   invitesHandler,
@@ -25,7 +26,6 @@ import { syncServer } from '@/test/syncServer';
 
 /** «Now» in these tests: Wednesday 2 December 2026, 22:00. */
 const NOW = new Date('2026-12-02T22:00:00');
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const PDF_BYTES = new TextEncoder().encode('%PDF-1.7 Анализ крови');
 const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
 /** The Cache Storage cache opened files are kept in. */
@@ -132,7 +132,7 @@ describe('Adding a Document', () => {
     });
     expect(documents.uploads).toHaveLength(1);
     const upload = documents.uploads[0];
-    expect(upload?.get('id')).toMatch(UUID);
+    expect(upload?.get('id')).toMatch(UUID_V4);
     expect(upload?.get('childId')).toBe(masha.id);
     expect(upload?.get('memberId')).toBeUndefined();
     expect(upload?.get('title')).toBe('Анализ крови');

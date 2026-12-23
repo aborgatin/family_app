@@ -3,10 +3,10 @@ package io.github.aborgatin.familyapp.lists;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.aborgatin.familyapp.MigrationSchema;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import java.util.UUID;
 import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +34,7 @@ class PinMigrationTest {
   @BeforeEach
   @AfterEach
   void dropSchema() {
-    jdbc.execute("DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+    schema().drop();
   }
 
   @Test
@@ -71,13 +71,11 @@ class PinMigrationTest {
   }
 
   private void migrateTo(String version) {
-    Flyway.configure()
-        .dataSource(dataSource)
-        .schemas(SCHEMA)
-        .locations("classpath:db/migration")
-        .target(version)
-        .load()
-        .migrate();
+    schema().migrateTo(version);
+  }
+
+  private MigrationSchema schema() {
+    return new MigrationSchema(SCHEMA, dataSource, jdbc);
   }
 
   private UUID member(String email) {

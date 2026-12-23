@@ -51,7 +51,7 @@ public final class ToolErrors {
   /** A Check-in of a day the app doesn't take: the {@code check_in} table's own code. */
   static final String DAY_OUT_OF_RANGE = "check_in.day_out_of_range";
 
-  /** A Medical card or record the Member doesn't see, or an unknown import: the app's own code. */
+  /** A Medical card or record the Member doesn't see: the app's own code. */
   static final String MEDICAL_NOT_FOUND = "medical.not_found";
 
   /**
@@ -60,8 +60,14 @@ public final class ToolErrors {
    */
   static final String MEDICINE_NOT_FOUND = "medical.medicine_not_found";
 
+  /**
+   * {@code undo_import} of an import the Member doesn't have through this Assistant (tickets #180,
+   * #254). It may have been of anything, so the message names no Medical cards.
+   */
+  static final String IMPORT_NOT_FOUND = "assistant_import.not_found";
+
   /** {@code undo_import} of an import whose records are all older than 7 days (ticket #180). */
-  static final String IMPORT_EXPIRED = "medical.import_expired";
+  static final String IMPORT_EXPIRED = "assistant_import.expired";
 
   /** A Document's PDF that PDFBox can't open: broken, or locked with a password. */
   static final String DOCUMENT_UNREADABLE = "document.unreadable";
@@ -77,6 +83,15 @@ public final class ToolErrors {
 
   /** {@code comment_idea} asking the author on the Member's own Idea: the app's own code. */
   static final String IDEA_QUESTION_FROM_AUTHOR = "idea.question_from_author";
+
+  /** A Recipe that is not there, or deleted (ticket #254): the app's own code. */
+  static final String RECIPE_NOT_FOUND = "recipe.not_found";
+
+  /** A cover of a type that is no JPEG or PNG: the app's own code. */
+  static final String COVER_UNSUPPORTED_TYPE = "recipe.cover_unsupported_type";
+
+  /** A cover over the app's 20 MB: the app's own code. */
+  static final String COVER_TOO_LARGE = "recipe.cover_too_large";
 
   /** A used, expired or unknown upload URL ({@code 410}): the PUT's answer, not a tool's. */
   static final String UPLOAD_GONE = "assistant_upload.gone";
@@ -96,8 +111,12 @@ public final class ToolErrors {
               DOCUMENT_UNSUPPORTED_TYPE,
               "Загрузить можно только PDF, JPEG или PNG. Другой формат сначала сохраните как PDF."),
           Map.entry(
+              IMPORT_NOT_FOUND,
+              "Такого импорта нет: отменить можно только импорт этого же Взрослого, сделанный"
+                  + " через этого же ассистента. Проверьте importId."),
+          Map.entry(
               IMPORT_EXPIRED,
-              "Прошло больше 7 дней: этот импорт уже не отменить. Записи можно удалить в"
+              "Прошло больше 7 дней: этот импорт уже не отменить. Добавленное можно удалить в"
                   + " приложении."),
           Map.entry(
               DOCUMENT_UNREADABLE,
@@ -123,6 +142,9 @@ public final class ToolErrors {
                   + " с прогрессом «Число»."),
           Map.entry(
               IDEA_NOT_FOUND, "Такой идеи нет: возможно, её удалили. Возьмите id из list_ideas."),
+          Map.entry(
+              RECIPE_NOT_FOUND,
+              "Такого рецепта нет: возможно, его удалили. Возьмите id из list_recipes."),
           Map.entry(
               IDEA_QUESTION_FROM_AUTHOR,
               "Это ваша идея: вопрос к автору задать себе нельзя. Напишите обычный комментарий,"

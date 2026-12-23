@@ -49,6 +49,7 @@ import {
   Minus,
   Paperclip,
   Plus,
+  Search,
   Settings,
   ShoppingCart,
   TextAlignStart,
@@ -106,6 +107,7 @@ const ICONS = {
   private: Lock,
   plane: Plane,
   reorder: Menu,
+  search: Search,
   send: ArrowUp,
   settings: Settings,
   // eslint-disable-next-line no-restricted-syntax -- lucide's two-people icon, as imported above

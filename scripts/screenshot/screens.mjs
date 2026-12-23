@@ -17,6 +17,7 @@ import {
   rowActions,
   section,
   shortenTimer,
+  sqlEscaped,
   toSection,
   today,
   updateInstalling,
@@ -108,17 +109,19 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
-/** The Modules on the screen «Главный экран» (#234). */
-const MODULES = ["Медкарта", "Цели", "Идеи", "Ссылки", "Рецепты", "Поездки"];
+/** The Modules on the screen «Главный экран» that are on until a Member hides them (#234). */
+const MODULES = ["Медкарта", "Цели", "Идеи", "Ссылки", "Поездки"];
 /** The Home blocks on the screen «Главный экран» (#237). */
 const BLOCKS = ["Разделы", "Сегодня", "Закреплённые"];
-/** A step on the screen «Главный экран» that turns off this switch of its list «Блоки» or «Разделы». */
-const hideIn = (list) => (name) => async (page) => {
+/** A step on the screen «Главный экран» that flips this switch of its list «Блоки» or «Разделы». */
+const switchIn = (list, checked) => (name) => async (page) => {
   await page.getByRole("list", { name: list }).getByText(name, { exact: true }).click();
-  await page.getByRole("switch", { name, checked: false }).waitFor();
+  await page.getByRole("switch", { name, checked }).waitFor();
 };
-const hideModule = hideIn("Разделы");
-const hideBlock = hideIn("Блоки");
+const hideModule = switchIn("Разделы", false);
+/** «Рецепты», a trial Module, is off until this (#252). */
+const showModule = switchIn("Разделы", true);
+const hideBlock = switchIn("Блоки", false);
 /** A step on the screen «Главный экран» that moves the third row of a list to its top with the keyboard. */
 const moveThirdFirst = (list, name) => async (page) => {
   await page.getByRole("button", { name: `Переместить «${name}»` }).focus();
@@ -291,7 +294,7 @@ const LAST_YEAR = lastYear();
  * last year's: the switcher offers it, and its Goals carry over to this year, on any day.
  */
 const toLastYear = (...names) => async (page, { sql }) => {
-  const quoted = names.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
+  const quoted = names.map((name) => `'${sqlEscaped(name)}'`).join(", ");
   await sql(`UPDATE goal SET year = ${lastYear()} WHERE name IN (${quoted});`);
   await page.reload();
   await page.waitForSelector('role=combobox[name="Год"]');
@@ -520,6 +523,208 @@ const openIdea = (title) => [
   { click: `role=link[name=/^${title}/]` },
   { waitFor: 'role=group[name="Статус"]' },
 ];
+/** A Recipe with every field (#252). */
+const BORSCH = {
+  name: "Борщ",
+  minutes: 90,
+  servings: 4,
+  ingredients: [
+    ["Говядина", 500, "г", "на кости"],
+    ["Свёкла", 2, "шт", "натереть на крупной тёрке"],
+    ["Капуста", 300, "г"],
+    ["Лук", 1, "шт", "мелко нарезать"],
+    ["Томатная паста", 2, "ст. л."],
+    ["Соль", null, null, "по вкусу"],
+  ],
+  steps: [
+    "Залить мясо холодной водой, довести до кипения, снять пену и варить час на слабом огне.",
+    "Обжарить лук и свёклу с томатной пастой.",
+    "Добавить капусту, через 10 минут зажарку. Варить ещё 15 минут и дать настояться.",
+  ],
+  source: "https://example.com/recipes/borsch",
+  note: "На второй день вкуснее. Для детей без перца.",
+  makeAhead: true,
+  kcal: 320,
+  protein: 24,
+};
+const RECIPES = [
+  BORSCH,
+  { name: "Гранола", source: "https://example.com/granola" },
+  { name: "Плов", minutes: 80, favourite: true },
+  { name: "Блины на молоке", minutes: 30, favourite: true, makeAhead: true },
+  { name: "Сырники", minutes: 25, favourite: true },
+  { name: "Паста с креветками в сливочно-чесночном соусе", minutes: 20, favourite: true },
+  { name: "Салат с тунцом", favourite: true },
+  { name: "Том-ям, как в отпуске", source: "https://example.com/tom-yam" },
+  { name: "Котлеты из индейки", minutes: 40, makeAhead: true },
+  { name: "Бабушкин пирог с яблоками" },
+  { name: "Овощное рагу с нутом, которое получилось с первого раза", minutes: 30 },
+  { name: "Шарлотка", minutes: 50 },
+];
+/** The id of the Recipe that `recipes` writes at this place. */
+const recipeId = (index) => `4ec19e00-0000-4000-8000-${String(index).padStart(12, "0")}`;
+/**
+ * A step that writes these Recipes by SQL, each a minute newer than the one before, then reloads
+ * the screen: only «Новый рецепт» and the form would make them on the screens.
+ */
+const recipes = (rows) => async (page, { sql }) => {
+  const text = (value) => (value == null ? "NULL" : `'${sqlEscaped(value)}'`);
+  const json = (value) => `'${sqlEscaped(JSON.stringify(value))}'::jsonb`;
+  const entryId = (row, at) => `00000000-0000-4000-8000-${String(row * 100 + at).padStart(12, "0")}`;
+  const values = rows.map((row, index) => {
+    const ingredients = (row.ingredients ?? []).map(([name, amount, unit, remark], at) => ({
+      id: entryId(index, at),
+      name,
+      amount: amount ?? null,
+      unit: unit ?? null,
+      remark: remark ?? null,
+    }));
+    const steps = (row.steps ?? []).map((step, at) => ({ id: entryId(index, 50 + at), text: step }));
+    return `('${recipeId(index)}', ${text(row.name)},
+      ${row.favourite === true}, ${row.minutes ?? "NULL"}, ${row.servings ?? "NULL"},
+      ${json(ingredients)}, ${json(steps)}, ${text(row.source)}, ${text(row.note)},
+      ${row.makeAhead === true}, ${row.kcal ?? "NULL"}, ${row.protein ?? "NULL"},
+      now() - interval '${rows.length - index} minutes')`;
+  });
+  await sql(`INSERT INTO recipe (id, name, favourite, minutes, servings, ingredients, steps, source,
+      note, make_ahead, kcal, protein, created_at) VALUES ${values.join(",")};`);
+  await page.reload();
+  await page.waitForSelector("role=searchbox");
+};
+/** A step on /recipes that turns the Module on, which covers and chips need (#256), and comes back. */
+const recipesModuleOn = async (page, tools) => {
+  const back = page.url();
+  await page.goto(new URL("/settings/modules", back).href);
+  // The switch turns before the choice is stored: leave only once the server has it.
+  const pushed = page.waitForResponse((response) => response.url().endsWith("/api/sync/push"));
+  await showModule("Рецепты")(page, tools);
+  await pushed;
+  await page.goto(back);
+};
+/** Steps on /recipes, with none yet, that fill it with `RECIPES`. */
+const allRecipes = [{ waitFor: "text=Сюда попадает всё, что вы сохраняете." }, recipes(RECIPES)];
+/** Uploads a drawn picture (a dish on a table) as the cover of each of these Recipes, by name. */
+const covers = (dishes) => async (page) => {
+  await page.evaluate(async (all) => {
+    const xsrf = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? "");
+    for (const { id, table, plate, food } of all) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1600;
+      canvas.height = 1200;
+      const g = canvas.getContext("2d");
+      const round = (color, x, y, radius) => {
+        g.fillStyle = color;
+        g.beginPath();
+        g.arc(x, y, radius, 0, 2 * Math.PI);
+        g.fill();
+      };
+      g.fillStyle = table;
+      g.fillRect(0, 0, 1600, 1200);
+      round("rgba(0,0,0,.18)", 815, 625, 510);
+      round(plate, 800, 600, 500);
+      round(food[0], 800, 600, 390);
+      for (let at = 0; at < 60; at += 1) {
+        const far = 360 * Math.sqrt(((at * 37) % 60) / 60);
+        round(food[1 + (at % (food.length - 1))], 800 + far * Math.cos(at * 2.4), 600 + far * Math.sin(at * 2.4), 26 + ((at * 13) % 22));
+      }
+      const form = new FormData();
+      const photo = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      form.append("file", photo, "IMG_0001.jpg");
+      const answer = await fetch(`/api/recipes/${id}/cover`, {
+        method: "POST",
+        headers: { "X-XSRF-TOKEN": xsrf },
+        body: form,
+      });
+      if (!answer.ok) throw new Error(`cover -> ${answer.status} ${await answer.text()}`);
+    }
+  }, dishes.map(({ name, ...dish }) => ({ ...dish, id: recipeId(RECIPES.findIndex((row) => row.name === name)) })));
+  await page.reload();
+  await page.waitForSelector('role=main >> img[src^="blob:"]');
+};
+/** Steps on /recipes, with none yet, that fill it with `RECIPES`, some with covers (#253). */
+const coveredRecipes = [
+  recipesModuleOn,
+  ...allRecipes,
+  covers([
+    { name: "Борщ", table: "#8d6748", plate: "#f3eee4", food: ["#a3202b", "#c63a3a", "#7f1522", "#f4efe6", "#5d8a3a"] },
+    { name: "Плов", table: "#24505c", plate: "#dfe8ea", food: ["#dda23f", "#f0c46a", "#c9702b", "#7a4a26"] },
+    { name: "Сырники", table: "#d9c7ae", plate: "#ffffff", food: ["#f6ead2", "#d99a4a", "#e8b765", "#9c2f4b"] },
+    { name: "Шарлотка", table: "#3d3a38", plate: "#c9bba6", food: ["#e0b36a", "#f1d79b", "#c4893f"] },
+  ]),
+];
+/** Steps on a Recipe's form that choose this file as its cover. */
+const chooseCover = (file) => async (page) => {
+  await page.getByLabel("Фото", { exact: true }).setInputFiles(file);
+};
+/** Steps from /recipes to the Recipe with this name. */
+const openRecipe = (name) => [
+  { click: `role=link[name=/^${name}/]` },
+  { waitFor: `role=heading[level=1][name="${name}"]` },
+];
+/** Steps from /recipes to the sheet «В покупки» of the Recipe with this name. */
+const toShopping = (name) => [
+  ...openRecipe(name),
+  { click: 'role=button[name="В покупки"]' },
+  { waitFor: 'role=dialog[name="В покупки"]' },
+];
+/** A step on the sheet «В покупки» that chooses Супермаркет: with several Lists none is, at first. */
+const toGroceries = (page) =>
+  page.getByRole("combobox", { name: "Список" }).selectOption({ label: "Супермаркет" });
+/** A step that puts these names on Супермаркет by SQL and loads the screen again. */
+const onGroceries = (names) => async (page, { sql }) => {
+  for (const name of names) {
+    await sql(`INSERT INTO item (id, list_id, text, creator_id, created_at, done)
+      SELECT gen_random_uuid(), list.id, '${sqlEscaped(name)}', list.owner_id, now(), FALSE
+      FROM list WHERE list.name = 'Супермаркет' AND NOT list.deleted;`);
+  }
+  await page.reload();
+  await page.waitForSelector("role=searchbox");
+};
+/** Recipes that share Ingredients, for the chips; the last names are too long for a phone. */
+const DINNERS = [
+  BORSCH,
+  { name: "Плов", ingredients: [["Лук"], ["Рис"], ["Баранина"]] },
+  { name: "Сырники", ingredients: [["Творог"], ["Яйца"]] },
+  {
+    name: "Паста с креветками в сливочно-чесночном соусе, как у бабушки в Одессе",
+    ingredients: [["Креветки"], ["Сливки"]],
+  },
+  { name: "Салат с тунцом", ingredients: [["Тунец"]] },
+];
+/**
+ * Steps from /recipes, with none yet, to Супермаркет with these `DINNERS` sent there through «В
+ * покупки», one after the other.
+ */
+const dinnersOnGroceries = (names) => [
+  { waitFor: "text=Сюда попадает всё, что вы сохраняете." },
+  recipes(DINNERS),
+  async (page) => {
+    const list = page.url();
+    for (const name of names) {
+      await page.getByRole("link", { name }).click();
+      await page.getByRole("button", { name: "В покупки" }).click();
+      const sheet = page.getByRole("dialog", { name: "В покупки" });
+      await sheet.getByRole("combobox", { name: "Список" }).selectOption({ label: "Супермаркет" });
+      await sheet.getByRole("button", { name: "Добавить" }).click();
+      await page.getByRole("alert").waitFor();
+      await page.goto(list);
+    }
+    await page.goto(new URL("/lists", list).href);
+    await page.getByRole("link", { name: /^Супермаркет/ }).click();
+    await page.getByRole("textbox", { name: "Новый товар" }).first().waitFor();
+  },
+];
+const CHIPS = { waitFor: section("Из рецептов") };
+/** A step that presses the × of this Recipe's chip. */
+const takeBack = (name) => ({
+  click: `role=button[name="Убрать из списка продукты рецепта «${name}»"]`,
+});
+/** Steps from /recipes to the form of the Recipe with this name. */
+const editRecipe = (name) => [
+  ...openRecipe(name),
+  { click: 'role=banner >> role=link[name="Изменить"]' },
+  { waitFor: 'role=heading[level=1][name="Изменить рецепт"]' },
+];
 
 export default {
   routes: [
@@ -629,7 +834,7 @@ export default {
 
     // Home
     // «Дети» with the seed's three Children (the odd last tile at the left), «Разделы» with the
-    // Goals switch off (#215: «Цели» shown all the same; «Ссылки», «Рецепты», «Поездки» greyed), then
+    // Goals switch off (#215: «Цели» shown all the same; «Ссылки», «Поездки» greyed), then
     // «Закреплённые»: Анна's pinned Lists by kind, then name, Маша's «Школа» among them (#214).
     {
       name: "home",
@@ -703,13 +908,13 @@ export default {
         },
       ],
     },
-    // Three Modules hidden and «Идеи» moved to the front (#234), then every one hidden: no «Разделы».
+    // Two Modules hidden and «Идеи» moved to the front (#234), then every one hidden: no «Разделы».
     {
       name: "home-modules-chosen",
       path: "/settings/modules",
       isolate: true,
       steps: [
-        ...["Ссылки", "Рецепты", "Поездки"].map(hideModule),
+        ...["Ссылки", "Поездки"].map(hideModule),
         moveIdeasFirst,
         ...backToHome,
         { waitFor: 'role=region[name="Разделы"] >> role=link[name="Идеи"]' },
@@ -734,6 +939,17 @@ export default {
       isolate: true,
       steps: [...BLOCKS.map(hideBlock), ...backToHome],
     },
+    // «Рецепты» turned on (#252): its tile in its place among the others.
+    {
+      name: "home-recipes",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [
+        showModule("Рецепты"),
+        ...backToHome,
+        { waitFor: 'role=region[name="Разделы"] >> role=link[name="Рецепты"]' },
+      ],
+    },
     // «Идеи» counts Анна's Ideas awaiting her answer: two of Борис's questions (#215).
     {
       name: "home-ideas-count",
@@ -748,15 +964,15 @@ export default {
         { waitFor: 'role=link[name="Идеи, ждут вашего ответа: 2"]' },
       ],
     },
-    // A greyed tile's tap: «Рецепты появятся скоро» in a toast above the tab bar (#215).
+    // A greyed tile's tap: «Поездки появятся скоро» in a toast above the tab bar (#215).
     {
       name: "home-soon-toast",
       path: "/",
       fullPage: false,
       steps: [
         { waitFor: "text=Дела по дому" },
-        { click: 'role=button[name="Рецепты, скоро"]' },
-        { waitFor: "role=alert >> text=Рецепты появятся скоро" },
+        { click: 'role=button[name="Поездки, скоро"]' },
+        { waitFor: "role=alert >> text=Поездки появятся скоро" },
       ],
     },
     // A List's «⋯» (#214): «Открепить от главной» on a pinned one, then «Настройки».
@@ -2523,9 +2739,9 @@ export default {
       path: "/settings",
       steps: [{ waitFor: 'role=link[name=/^Уведомления/]' }, { waitFor: 'role=combobox[name="Тема"]' }],
     },
-    // «Главный экран» (#234, #237): a switch and a drag handle per Home block and per Module; then two
-    // Modules off and «Идеи» first; then «Закреплённые» first and «Разделы» off, its footer saying so;
-    // then every Module off, said under «Блоки».
+    // «Главный экран» (#234, #237): a switch and a drag handle per Home block and per Module, «Рецепты»
+    // «Пробуем» and off (#252); then two Modules off and «Идеи» first; then «Закреплённые» first and
+    // «Разделы» off, its footer saying so; then every Module off, said under «Блоки».
     {
       name: "settings-modules",
       path: "/settings/modules",
@@ -2722,6 +2938,72 @@ export default {
         { click: 'role=link[name="Действия ассистентов"]' },
         { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
         { waitFor: "text=Отмена импорта: удалено 45, оставлено 2" },
+      ],
+    },
+    // Recipes (#254): one added, one changed, a cover; then an import of them, and its undo.
+    {
+      name: "assistant-actions-recipe",
+      path: "/settings/assistants",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          {
+            assistant: "CLAUDE",
+            ago: 2,
+            summary: "Загрузил фото рецепта «Борщ»",
+            path: `/recipes/${recipeId(0)}`,
+          },
+          {
+            assistant: "CLAUDE",
+            ago: 4,
+            summary: "Перенёс рецепт «Паста с креветками в сливочно-чесночном соусе» в «Избранные»",
+            path: `/recipes/${recipeId(5)}`,
+          },
+          {
+            assistant: "CHATGPT",
+            ago: 9,
+            summary: "Добавил рецепт «Борщ»",
+            path: `/recipes/${recipeId(0)}`,
+          },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Добавил рецепт «Борщ»" },
+      ],
+    },
+    {
+      name: "assistant-actions-recipe-import",
+      path: "/settings/assistants",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          { assistant: "CLAUDE", ago: 5, summary: "Импорт: 42 рецепта", path: "/recipes" },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Импорт: 42 рецепта" },
+      ],
+    },
+    {
+      name: "assistant-actions-recipe-undo",
+      path: "/settings/assistants",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          {
+            assistant: "CLAUDE",
+            ago: 2,
+            summary: "Отмена импорта: удалено 40, оставлено 2",
+            path: "/recipes",
+          },
+          { assistant: "CLAUDE", ago: 40, summary: "Импорт: 42 рецепта", path: "/recipes" },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Отмена импорта: удалено 40, оставлено 2" },
       ],
     },
     {
@@ -4096,6 +4378,337 @@ export default {
         borisIdea,
         { click: 'role=link[name=/^Тёмная тема/]' },
         { waitFor: 'role=heading[level=1][name="Тёмная тема по расписанию"]' },
+      ],
+    },
+    // Recipes «Рецепты» (#252): both tabs, empty, filled, nothing found and filtered.
+    {
+      name: "recipes-empty",
+      group: "Recipes",
+      path: "/recipes",
+      steps: [{ waitFor: "text=Сюда попадает всё, что вы сохраняете." }],
+    },
+    {
+      name: "recipes-saved",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, { waitFor: section("Не разобраны") }],
+    },
+    {
+      name: "recipes-favourites-empty",
+      group: "Recipes",
+      path: "/recipes",
+      steps: [
+        { click: "text=Избранные" },
+        { waitFor: "text=Здесь будут рецепты, которые вам понравились." },
+      ],
+    },
+    {
+      name: "recipes-favourites",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        { click: "text=Избранные" },
+        { waitFor: 'role=list[name="Избранные"] >> role=link[name=/^Плов/]' },
+      ],
+    },
+    {
+      name: "recipes-filtered",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        { fill: 'role=searchbox[name="Поиск"]', value: "нут" },
+        { click: 'role=button[name="До 30 мин"]' },
+        { waitFor: 'role=button[name="До 30 мин"][pressed=true]' },
+        { waitFor: "role=link[name=/^Овощное рагу/]" },
+      ],
+    },
+    {
+      name: "recipes-nothing-found",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        { fill: 'role=searchbox[name="Поиск"]', value: "пицца" },
+        { waitFor: "text=Ничего не нашлось" },
+      ],
+    },
+    {
+      name: "recipes-new",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      steps: [
+        { click: 'role=banner >> role=button[name="Новый рецепт"]' },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Шакшука" },
+        { wait: 400 },
+      ],
+    },
+    // Both tabs with covers, among Recipes with the default picture (#253).
+    {
+      name: "recipes-saved-covers",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: coveredRecipes,
+    },
+    {
+      name: "recipes-favourites-covers",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...coveredRecipes,
+        { click: "text=Избранные" },
+        { waitFor: 'role=list[name="Избранные"] >> role=link[name=/^Плов/] >> img[src^="blob:"]' },
+      ],
+    },
+    // A Recipe with a cover, its form, and the form after a file that is no photo (#253).
+    {
+      name: "recipe-cover",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...coveredRecipes, ...openRecipe("Борщ"), { waitFor: 'role=main >> img[src^="blob:"]' }],
+    },
+    {
+      name: "recipe-edit-cover",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...coveredRecipes, ...editRecipe("Борщ"), { waitFor: 'role=main >> img[src^="blob:"]' }],
+    },
+    {
+      name: "recipe-edit-cover-refused",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...editRecipe("Котлеты из индейки"),
+        chooseCover({ name: "рецепт.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") }),
+        { waitFor: "text=Подойдёт только фото в формате JPEG или PNG" },
+      ],
+    },
+    // A Recipe: with everything, for five servings instead of four, with only a name, none (#252).
+    {
+      name: "recipe",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, ...openRecipe("Борщ")],
+    },
+    {
+      name: "recipe-servings",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...openRecipe("Борщ"),
+        { click: 'role=button[name="Больше порций"]' },
+        { waitFor: "text=625" },
+      ],
+    },
+    {
+      name: "recipe-name-only",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, ...openRecipe("Бабушкин пирог с яблоками")],
+    },
+    {
+      name: "recipe-unknown",
+      group: "Recipes",
+      path: "/recipes/4ec19e00-0000-4000-8000-999999999999",
+      steps: [{ waitFor: "text=Такого рецепта нет" }],
+    },
+    // «В покупки» (#255): the sheet with no List chosen yet, «Обычно есть дома» open with a product
+    // already on the List, no Shopping list at all, and the toast after adding.
+    {
+      name: "recipe-to-shopping",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...toShopping("Борщ"),
+        { waitFor: 'role=checkbox[name="Говядина"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "recipe-to-shopping-at-home",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        onGroceries(["капуста", "лук"]),
+        ...toShopping("Борщ"),
+        toGroceries,
+        { waitFor: "text=уже в списке" },
+        { click: 'role=dialog >> role=button[name="Показать"]' },
+        { waitFor: 'role=checkbox[name="Соль"]' },
+        { wait: 400 },
+      ],
+    },
+    // Everything under «Купить» unticked: nothing to add, only choices to remember.
+    {
+      name: "recipe-to-shopping-remember",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...toShopping("Борщ"),
+        { waitFor: 'role=checkbox[name="Говядина"]' },
+        async (page) => {
+          const toBuy = page.getByRole("region", { name: "Купить" });
+          for (const row of await toBuy.locator("label").all()) await row.click();
+        },
+        { waitFor: 'role=dialog >> role=button[name="Готово"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "recipe-to-shopping-no-list",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        async (page, { sql }) => {
+          await sql("UPDATE list SET deleted = TRUE WHERE kind = 'SHOPPING';");
+          await page.reload();
+          await page.waitForSelector("role=searchbox");
+        },
+        ...toShopping("Борщ"),
+        { waitFor: "text=Списка покупок пока нет" },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "recipe-shopping-added",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...toShopping("Борщ"),
+        toGroceries,
+        { click: 'role=dialog >> role=button[name="Добавить"]' },
+        { waitFor: "role=alert" },
+        { wait: 400 },
+      ],
+    },
+    // «Из рецептов» above a Shopping list (#256): one chip, several with a long name, after × with
+    // «Отменить», after × of the only one, and with the Module off: the Items alone.
+    {
+      name: "list-recipe-chip",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [recipesModuleOn, ...dinnersOnGroceries(["Борщ"]), CHIPS, { wait: 400 }],
+    },
+    {
+      name: "list-recipe-chips",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        recipesModuleOn,
+        ...dinnersOnGroceries(DINNERS.map(({ name }) => name)),
+        CHIPS,
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "list-recipe-chips-removed",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        recipesModuleOn,
+        ...dinnersOnGroceries(["Борщ", "Плов", "Сырники"]),
+        CHIPS,
+        takeBack("Борщ"),
+        { waitFor: 'role=alert >> role=button[name="Отменить"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "list-recipe-chip-last-removed",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        recipesModuleOn,
+        ...dinnersOnGroceries(["Сырники"]),
+        CHIPS,
+        takeBack("Сырники"),
+        { waitFor: 'role=alert >> role=button[name="Отменить"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "list-recipes-module-off",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...dinnersOnGroceries(["Борщ"]), { waitFor: 'role=textbox[name="Товар «Говядина»"]' }, { wait: 400 }],
+    },
+    // Its form: filled, with only a name, reordering the Ingredients, and one's sheet (#252).
+    {
+      name: "recipe-edit",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, ...editRecipe("Борщ")],
+    },
+    {
+      name: "recipe-edit-name-only",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...allRecipes, ...editRecipe("Бабушкин пирог с яблоками")],
+    },
+    {
+      name: "recipe-edit-order",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...editRecipe("Борщ"),
+        editIn("Ингредиенты"),
+        { waitFor: 'role=button[name="Переместить «Лук»"]' },
+      ],
+    },
+    {
+      name: "recipe-edit-ingredient",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...editRecipe("Борщ"),
+        { click: "role=button[name=/^Лук/]" },
+        { waitFor: 'role=dialog[name="Ингредиент"]' },
+        { wait: 400 },
       ],
     },
     {

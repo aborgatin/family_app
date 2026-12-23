@@ -236,7 +236,7 @@ check_password_reset_command() {
 check_documents_in_the_bucket() {
   local logs
   logs="$(compose logs --no-color app)"
-  grep -q 'Document files are stored in the bucket' <<<"$logs" ||
+  grep -q 'Files are stored in the bucket' <<<"$logs" ||
     fail "the app does not store Document files in the bucket"
   echo "ok   Document files go to the bucket"
 }

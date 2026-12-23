@@ -50,8 +50,7 @@ class McpMedicalWriteToolsTest {
           "log_dose",
           "log_temperature",
           "add_note",
-          "start_upload",
-          "undo_import");
+          "start_upload");
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;

@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { deleteRow, upsertRow, upsertRows, useRows, type SyncedTable } from '@/shared/sync';
 import { positionAfterMove, risingPositions } from '@/shared/ui';
+import { trimmedOrNone } from '@/shared/text';
 import { conditionsInOrder, illnessesInOrder, lastAmount } from './illnessRules';
-import { isOn, optionalText, type Illness, type IllnessEvent, type Person } from './medicalTypes';
+import { isOn, type Illness, type IllnessEvent, type Person } from './medicalTypes';
 
 /** When an event happened, and its Description, as every event sheet saves them. */
 export interface EventTiming {
@@ -229,7 +230,7 @@ export function useMedicalCard(person: Person) {
   }, []);
 
   const describe = useCallback(async (illness: Illness, description: string) => {
-    const text = optionalText(description);
+    const text = trimmedOrNone(description);
     await upsertRow('illness', illness.id, { description: text });
     return text ?? '';
   }, []);

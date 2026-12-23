@@ -73,7 +73,7 @@ beforeEach(() => {
 });
 
 describe('Re-adding a name that is open', () => {
-  it('highlights the open Item, writes nothing, and keeps the add field empty and focused', async () => {
+  it('highlights the open Item, sends only that it was typed, and keeps the add field empty and focused', async () => {
     syncServer.seed('list', [groceries]);
     syncServer.seed('item', [
       item(1, 'Молоко', '2026-11-01T09:00:00Z'),
@@ -100,6 +100,7 @@ describe('Re-adding a name that is open', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('item').map((op) => op.fields)).toEqual([
+        { typed: true },
         { listId: groceries.id, text: 'Сыр' },
       ]);
     });
@@ -114,7 +115,7 @@ describe('Re-adding a name that is open', () => {
 });
 
 describe('Re-adding a name that is bought', () => {
-  it('moves the Done Item back into the add field’s Category, offline too, sending only done and categoryId', async () => {
+  it('moves the Done Item back into the add field’s Category, offline too, sending only done, categoryId and typed', async () => {
     syncServer.seed('list', [groceries]);
     syncServer.seed('category', [
       { ...food, position: 1 },
@@ -147,7 +148,7 @@ describe('Re-adding a name that is bought', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('item').map(({ id, fields }) => ({ id, fields }))).toEqual([
-        { id: item(1, '', '').id, fields: { done: false, categoryId: chemicals.id } },
+        { id: item(1, '', '').id, fields: { done: false, categoryId: chemicals.id, typed: true } },
       ]);
     });
   });
@@ -168,7 +169,7 @@ describe('Re-adding a name that is bought', () => {
     });
     await waitFor(() => {
       expect(syncServer.operations('item').map((op) => op.fields)).toEqual([
-        { done: false, categoryId: null },
+        { done: false, categoryId: null, typed: true },
       ]);
     });
   });
@@ -194,7 +195,9 @@ describe('Which name matches', () => {
     });
     expect(await itemTexts('Товары')).toEqual(['Молоко']);
     expect(boughtTexts()).toEqual(['молоко']);
-    expect(syncServer.operations('item')).toEqual([]);
+    await waitFor(() => {
+      expect(syncServer.operations('item').map((op) => op.fields)).toEqual([{ typed: true }]);
+    });
   });
 
   it('with none open, reopens the most recently created Done one', async () => {
@@ -213,8 +216,8 @@ describe('Which name matches', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('item').map(({ id, fields }) => ({ id, fields }))).toEqual([
-        // Already in the Unnamed category: only what changes is sent.
-        { id: item(2, '', '').id, fields: { done: false } },
+        // Already in the Unnamed category: only what changes is sent, and that it was typed.
+        { id: item(2, '', '').id, fields: { done: false, typed: true } },
       ]);
     });
     expect(boughtTexts()).toEqual(['Молоко']);
@@ -241,7 +244,9 @@ describe('Which name matches', () => {
       expect(openRow('Молоко')).toHaveAttribute('data-highlighted');
     });
     expect(await itemTexts('Товары')).toEqual(['Молоко']);
-    expect(syncServer.operations('item')).toEqual([]);
+    await waitFor(() => {
+      expect(syncServer.operations('item').map((op) => op.fields)).toEqual([{ typed: true }]);
+    });
   });
 
   it('lets a Todo list have two Items with one name', async () => {

@@ -22,7 +22,7 @@ final class RequestFields {
     String trimmed = value == null ? "" : value.trim();
     if (trimmed.isEmpty()) {
       errors.add(field, FieldErrors.REQUIRED);
-    } else if (trimmed.codePointCount(0, trimmed.length()) > MAX_NAME_LENGTH) {
+    } else if (!FieldErrors.fits(trimmed, MAX_NAME_LENGTH)) {
       errors.add(field, FieldErrors.TOO_LONG);
     }
     return trimmed;

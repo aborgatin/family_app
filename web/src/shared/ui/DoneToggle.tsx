@@ -1,4 +1,4 @@
-import { Icon } from './Icon';
+import { TickCircle } from './TickCircle';
 
 interface DoneToggleProps {
   /** Already translated; the accessible name, saying what ticking it does («Куплено «Молоко»»). */
@@ -29,18 +29,7 @@ export function DoneToggle({ label, done, onChange }: DoneToggleProps) {
         'focus-visible:outline-offset-[-2px] focus-visible:outline-accent'
       }
     >
-      <span
-        aria-hidden="true"
-        className={
-          'flex size-5.5 items-center justify-center rounded-full transition-colors ' +
-          'duration-100 pointer-fine:size-5 ' +
-          (done
-            ? 'bg-accent-fill text-on-accent'
-            : 'border-[1.5px] border-secondary-label bg-transparent')
-        }
-      >
-        {done && <Icon name="check" size={14} />}
-      </span>
+      <TickCircle checked={done} />
     </button>
   );
 }
