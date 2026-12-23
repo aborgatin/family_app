@@ -177,12 +177,49 @@ class McpRecipeImportTest {
   }
 
   @Test
-  void aRecipeDeletedSinceIsNotAlreadyThere() throws Exception {
+  void aRecipeRenamedSinceIsAlreadyThereByTheNameAndSourceItCameWith() throws Exception {
+    String borsch = imported("Борщ");
+    change(boris, borsch, "{\"name\":\"Бабушкин суп\",\"source\":\"Тетрадь\"}");
+
+    String again = call(claude, "create_recipe", recipe("Борщ", null));
+
+    assertThat(JsonPath.<Boolean>read(again, "$.existing")).isTrue();
+    assertThat(JsonPath.<Boolean>read(again, "$.deleted")).isFalse();
+    assertThat(JsonPath.<String>read(again, "$.recipe.id")).isEqualTo(borsch);
+    assertThat(JsonPath.<String>read(again, "$.recipe.name")).isEqualTo("Бабушкин суп");
+    // The new name is another recipe's, which this import hasn't made.
+    call(claude, "create_recipe", recipe("Бабушкин суп", "Тетрадь"));
+    assertThat(names()).containsExactly("Бабушкин суп", "Бабушкин суп");
+  }
+
+  @Test
+  void aRecipeAMemberDeletedSinceIsAnsweredAsDeletedAndNotCreatedAgain() throws Exception {
     String borsch = imported("Борщ");
     SyncRequests.pushApplied(boris, SyncRequests.delete("recipe", UUID.fromString(borsch)));
+    Map<String, Object> dryRun = recipe("Борщ", null);
+    dryRun.put("dryRun", true);
 
-    assertThat(imported("Борщ")).isNotEqualTo(borsch);
-    assertThat(names()).containsExactly("Борщ");
+    for (Map<String, Object> run : List.of(dryRun, recipe("Борщ", null))) {
+      String again = call(claude, "create_recipe", run);
+      assertThat(JsonPath.<Boolean>read(again, "$.existing")).isTrue();
+      assertThat(JsonPath.<Boolean>read(again, "$.deleted")).isTrue();
+      assertThat(JsonPath.<Object>read(again, "$.recipe")).isNull();
+    }
+
+    assertThat(names()).isEmpty();
+  }
+
+  @Test
+  void afterAnUndoTheImportCreatesAllOfItAgainAlsoWhatAMemberHadDeleted() throws Exception {
+    String borsch = imported("Борщ");
+    imported("Плов");
+    SyncRequests.pushApplied(boris, SyncRequests.delete("recipe", UUID.fromString(borsch)));
+    undone();
+
+    imported("Борщ");
+    imported("Плов");
+
+    assertThat(names()).containsExactlyInAnyOrder("Борщ", "Плов");
   }
 
   @Test

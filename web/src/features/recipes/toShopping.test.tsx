@@ -161,7 +161,6 @@ describe('The sheet «В покупки»', () => {
     expect(within(sheet).getByText(/Списка покупок пока нет/)).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Добавить' })).toBeDisabled();
   });
-
 });
 
 describe('The Shopping list the Ingredients go to', () => {

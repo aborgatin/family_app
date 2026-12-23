@@ -14,10 +14,8 @@ import io.github.aborgatin.familyapp.sync.Writes;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -181,15 +179,14 @@ class AssistantWrites {
     imports.rerecord(new ImportKey(memberId, CallingAssistant.current().code(), importId), records);
   }
 
-  /** The records of the calling Assistant's import that are Recipes, by id. */
-  Set<UUID> importedRecipes(UUID memberId, String importId) {
+  /** The records of the calling Assistant's import that are Recipes, oldest first. */
+  List<ImportedRecord> importedRecipes(UUID memberId, String importId) {
     return imports
         .records(new ImportKey(memberId, CallingAssistant.current().code(), importId))
         .stream()
         .map(StoredRecord::record)
         .filter(record -> record.table().equals(RecipeWrites.TABLE))
-        .map(ImportedRecord::id)
-        .collect(Collectors.toSet());
+        .toList();
   }
 
   /** What the import did to a record it made, no change since it for its undo. */
