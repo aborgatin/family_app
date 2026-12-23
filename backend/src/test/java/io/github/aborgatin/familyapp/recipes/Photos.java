@@ -15,7 +15,7 @@ import java.util.zip.DeflaterOutputStream;
 import javax.imageio.ImageIO;
 
 /** Made-up pictures for the cover tests, as files, and what is seen in a file. */
-final class Photos {
+public final class Photos {
 
   private Photos() {}
 
@@ -37,7 +37,7 @@ final class Photos {
     return image;
   }
 
-  static byte[] jpeg(int width, int height) {
+  public static byte[] jpeg(int width, int height) {
     return encoded(quarters(width, height, BufferedImage.TYPE_INT_RGB), "jpeg");
   }
 

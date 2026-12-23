@@ -138,7 +138,7 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeFields` (what a push may set, checked), `RecipeService` (`recipe`), `RecipeCovers` (storing, reading and deleting a cover), `CoverImage` (the photo made small), `RecipeCoversController` |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the photo made small), `RecipeCoversController`; public: `Recipes` (reading them, #254), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
@@ -160,8 +160,9 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest` checks both
 directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists`
 (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`,
-`IdeaStatus`, #197), `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members
-through `Operation.memberId()`, and `family` for the `FirstMemberRegistered`, `MemberJoined` and
+`IdeaStatus`, #197), `mcp → recipes` (`Recipes`, `RecipeCovers`, `RecipeFields`, #254), `mcp →
+error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through
+`Operation.memberId()`, and `family` for the `FirstMemberRegistered`, `MemberJoined` and
 `ChildDeleted` events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee
 must be a Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version
 sequence and trigger are database objects from `V1`; `sync` only reads `version_seq` for the push
@@ -1157,7 +1158,8 @@ Written only by the push and read only by the pull, but for the pictures of cove
   `features/recipes/recipeLimits.ts`.
 - **Covers** (#253, ADR-0016): `POST /api/recipes/{recipeId}/cover` (multipart `file`, 201 with
   `{coverId}`) and `GET /api/recipes/covers/{coverId}` (the JPEG; needs a session), both over
-  `RecipeCovers`, so another way in (an Assistant's upload, #254) calls `set(recipeId, file)`.
+  `RecipeCovers`, so an Assistant's upload (#254) calls its `set(recipeId, file, alongside)`;
+  `alongside` runs in the transaction that gives the Recipe its cover.
   - `CoverImage` makes the photo small: JPEG or PNG by its content
     (`recipe.cover_unsupported_type`), at most 20 MB and 60 megapixels (`recipe.cover_too_large`),
     turned the right way up by its EXIF, at most 1280 pixels long and 400 KB, a JPEG with no
@@ -1405,14 +1407,16 @@ set code or `null`; `birthday`
 
 MCP tool errors (`mcp.server.ToolErrors`, spec #167 "Tools") carry the same `{code, params}` and a
 Russian `message`, as a tool result, not an HTTP status: the app's codes above pass through
-unchanged, and five are the MCP server's own, listed as `SERVER_ONLY` in
+unchanged, and six are the MCP server's own, listed as `SERVER_ONLY` in
 `scripts/check-error-codes.sh`: `medical.scope_required` (`params.scope`: `medical` or
 `medical_write`), `mcp.rate_limited`, `item.not_found`
 (`params.itemId`: `update_item` of an Item that is not there, #174), `document.unreadable`
 (`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken or locked with a
 password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`, every Medicine of
-the Family's list: `log_dose` naming none of them, or several, #179) and `medical.import_expired`
-(409, `params.importId`: `undo_import` of an import whose records are all older than 7 days,
+the Family's list: `log_dose` naming none of them, or several, #179), `assistant_import.not_found`
+(404, `params.importId`: `undo_import` of an import the Member doesn't have through this
+Assistant, #254) and `assistant_import.expired` (409, `params.importId`: `undo_import` of an import
+whose records are all older than 7 days,
 #180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
 (#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
 
@@ -1551,6 +1555,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
 | `V45__recipe.sql`               | `recipe` (syncable; `name`, `favourite`, `minutes`, `servings`, `ingredients` and `steps` (JSON lists), `source`, `note`, `make_ahead`, `kcal`, `protein`, `created_at`; all but the name optional): the Family's Recipes (#252) |
 | `V46__recipe_cover.sql`         | `recipe.cover_id` (unique, optional): names the Recipe's cover in the file store (#253) |
+| `V49__assistant_cover_upload.sql` | `assistant_upload.recipe_id` (nullable), `file_name` nullable: an upload URL for a Recipe's cover (#254) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

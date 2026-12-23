@@ -15,9 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Assistant imports (spec #167 "Medical write"; ticket #179): which records an Assistant added to
- * Medical cards for a Member with one {@code importId}, and when, so that its undo (ticket #180)
- * deletes exactly those. An import is keyed by the Member, the Assistant and the {@code importId}
- * ({@link ImportKey}).
+ * Medical cards, or which Recipes (spec #218, ticket #254), for a Member with one {@code importId},
+ * and when, so that its undo (ticket #180) deletes exactly those. An import is keyed by the Member,
+ * the Assistant and the {@code importId} ({@link ImportKey}).
  */
 @Component
 public class AssistantImports {
@@ -79,6 +79,27 @@ public class AssistantImports {
           key.assistant(),
           key.importId());
     }
+  }
+
+  /**
+   * Takes the record's Version {@code to} as the import's own, when it was still as the import left
+   * it at {@code from}: a write of the import itself changed it (a Recipe's cover, ticket #254). A
+   * record changed since stays so.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void moveOn(ImportKey key, UUID id, long from, long to) {
+    jdbc.update(
+        """
+        UPDATE assistant_import_record SET version = ?
+        WHERE record_id = ? AND version = ?
+          AND member_id = ? AND assistant = ? AND import_id = ?
+        """,
+        to,
+        id,
+        from,
+        key.memberId(),
+        key.assistant(),
+        key.importId());
   }
 
   /** A record as the import keeps it: also when it was created. */

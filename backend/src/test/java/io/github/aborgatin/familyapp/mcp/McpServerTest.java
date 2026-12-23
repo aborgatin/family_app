@@ -115,6 +115,10 @@ class McpServerTest {
         .contains(
             "Create Goals and Habits only when the Member asked for them; Life areas can't be"
                 + " created or changed here, use their ids from get_goals_overview.")
+        .contains(
+            "Before writing more than a few Recipes, run create_recipe with dryRun",
+            "Documents and Recipes' covers upload in two steps",
+            "so they need a shell with network access to this app's domain")
         .endsWith("Give the url of what you created.");
   }
 
@@ -149,7 +153,13 @@ class McpServerTest {
             "get_idea",
             "add_idea",
             "comment_idea",
-            "set_idea_status");
+            "set_idea_status",
+            "list_recipes",
+            "get_recipe",
+            "create_recipe",
+            "update_recipe",
+            "start_cover_upload",
+            "undo_import");
   }
 
   @Test

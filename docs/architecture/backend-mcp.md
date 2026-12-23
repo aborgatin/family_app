@@ -3,7 +3,8 @@
 The `mcp` module (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 server, through which
 an Assistant (Claude, ChatGPT) connects as a Member, the stateless MCP server on `/mcp`, and the
 Assistant actions log. It has no public API; nothing depends on it. It reads Medical cards through
-`medical.MedicalCards` (#178) and writes them through `sync.Writes` (#179). The rest of the backend
+`medical.MedicalCards` (#178) and writes them through `sync.Writes` (#179); Recipes it reads through
+`recipes.Recipes` and gives covers through `recipes.RecipeCovers` (#254). The rest of the backend
 (modules, errors, Flyway, testing): [`backend.md`](backend.md).
 
 ## Contents
@@ -356,6 +357,29 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       «Подарки»», a move with a link «…, добавил ссылку на issue».
     - Each write answers the Idea as `get_idea`; log target `idea:<id>`. Tested by
       `mcp.McpIdeasToolsTest` (as two Members, with the `FakePushGateway`).
+  - The Recipes tools (#254, spec #218; `RecipeReads` on `recipes.Recipes`, `RecipeWrites`),
+    `family` scope, whatever the Member's Home shows (Recipes are a Trial Module there). A Recipe
+    answers `{id, name, favourite, minutes, servings, ingredients [{name, amount, unit, remark}],
+    steps [text], source, note, makeAhead, kcal, protein, hasCover, created {date, time}, url}`,
+    `url` `/recipes/<id>`. The tools describe kcal and protein as estimates per serving, and an
+    Ingredient's name as the product to buy; the limits in their schemas are `RecipeFields`'. An
+    unknown or deleted Recipe is `recipe.not_found`, with its own message in `ToolErrors`.
+    - `list_recipes(tab?, search?, quick?, makeAhead?)` (read): newest first, without `ingredients`,
+      `steps` and `note`; `tab` `saved` or `favourites`, else both; search and the filters by the
+      web's rules (`recipeSearch.ts`). `get_recipe(recipeId)` (read): the whole Recipe.
+    - `create_recipe(name, …, importId?, dryRun?)` (append): in «Сохранённые» always, there is no
+      `favourite`. Answers `{dryRun, importId, existing, recipe}`. A dry run is the same push rolled
+      back, and answers the Recipe with no `id` or `url`. Log «Добавил рецепт «Борщ»».
+    - In an import (`importId`), a Recipe of the same import that is still there, with the same
+      name (trimmed, ignoring case) and source, is answered with `existing: true` and nothing is
+      written, so an import that stopped halfway can be run again. The import is one row, «Импорт:
+      12 рецептов», which opens `/recipes`.
+    - `update_recipe(recipeId, …, favourite?)` (write): only the fields the call carries, `null`
+      clears; `ingredients` and `steps` each as a whole, with new entry ids. Answers as
+      `get_recipe`. Log «Изменил рецепт «Борщ»»; only `favourite`: «Перенёс рецепт «Борщ» в
+      «Избранные»», «Вернул рецепт «Борщ» в «Сохранённые»», or no row when it is there already.
+    - `start_cover_upload` is under Uploads, below; log target `recipe:<id>`. Tested by
+      `mcp.McpRecipesToolsTest`, `McpRecipeCoverUploadTest` and `McpRecipeImportTest`.
   - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this
     filter reads a `POST /mcp` body first, keeps the names of the `tools/call` arguments that are
     `null` in a request attribute and hands the same bytes on; `ToolArguments` puts them back.
@@ -429,22 +453,35 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
   import's row), else a log row of its own («Загрузил документ «Анализ крови» — Маша», target
   `document:<id>`), both written after the upload in a second transaction. Nothing logs the
   path (`McpUploadTest`; Caddy's error log redacts it, deployment.md).
-- **`undo_import(importId)`** (#180; `ImportUndo`), scope `medical_write`, the only delete in MCP
+  - **Covers** (#254): `start_cover_upload(recipeId, mimeType, size, importId?)`, scope `family`,
+    makes the same kind of URL, bound to the Recipe (`assistant_upload.recipe_id`, no file name).
+    JPEG or PNG (else `recipe.cover_unsupported_type`), at most 20 MB (else
+    `recipe.cover_too_large`), a Recipe that is there (`recipe.not_found`, at the PUT too). The PUT
+    hands the bytes to `recipes.RecipeCovers.set`, the app's own upload, and answers `201 {recipeId,
+    coverId, url}`; the log is written in the transaction that gives the Recipe its cover. Outside
+    an import: «Загрузил обложку рецепта «Борщ»». In one (`importId`; the Recipe must be one that
+    import made, else `validation.failed` on `importId`), the import's row stays the only one, and
+    the Recipe's recorded Version moves on with the cover, but only when it was still as the import
+    left it (`AssistantImports.moveOn`), so a change made before the cover came isn't lost sight of.
+- **`undo_import(importId)`** (#180, #254; `ImportUndo`), scope `family`, but an import with any
+  Medical record needs `medical_write` (else `medical.scope_required`, checked in the tool:
+  `ToolScopes.granted`), the only delete in MCP
   (`McpHasNoOtherDeleteTest`: no other class of `mcp` makes a delete `Write`; the only tool with
   `destructiveHint`): one `@Transactional` call under the `SyncLock`. The import is the Member's,
-  through the calling Assistant (`ImportKey`): none such is `medical.not_found`
-  (`params.importId`), whoever else has an import of that id. When every record is older than 7
-  days (by the `Clock`) it is `medical.import_expired` (409). Otherwise each record is read
-  through `MedicalCards.records`: one deleted meanwhile is forgotten; one whose Version differs
-  from the recorded one is kept (`changed`), one past 7 days too (`expired`); of the rest, one
-  that holds a record that stays (an Illness or Condition with another event, a note with another
-  Document: `holds_other_records`) or a Document on a note that stays (`on_kept_record`) is kept,
-  until nothing more moves. The rest are deleted in one quiet push (`Write.delete`: Documents,
-  then events, then Illnesses), so devices get the tombstones and `changed`, and a deleted
-  Document's file goes after the commit, by `medical`'s own rule. The deleted and the gone records
-  are forgotten from the import. One log row, target `import_undo:<importId>` (apart from the
-  import's own row): «Отмена импорта: удалено 45, оставлено 2». Answers `{importId, deleted,
-  kept [{id, kind, reason, url}], url}`.
+  through the calling Assistant (`ImportKey`): none such is `assistant_import.not_found`
+  (`params.importId`), whoever else has an import of that id. When every record is older than 7 days
+  (by the `Clock`) it is `assistant_import.expired` (409). Otherwise each record is read through
+  `MedicalCards.records`, or `Recipes` for a Recipe (its cover goes with it, by `recipes`' own
+  rule): one deleted meanwhile is forgotten; one whose Version differs from the recorded one is kept
+  (`changed`), one past 7 days too (`expired`); of the rest, one that holds a record that stays (an
+  Illness or Condition with another event, a note with another Document: `holds_other_records`) or a
+  Document on a note that stays (`on_kept_record`) is kept, until nothing more moves. The rest are
+  deleted in one quiet push (`Write.delete`: Documents, then events, Illnesses and Recipes), so
+  devices get the tombstones and `changed`, and a deleted Document's file goes after the commit, by
+  `medical`'s own rule. The deleted and the gone records are forgotten from the import. One log row,
+  target `import_undo:<importId>` (apart from the import's own row): «Отмена импорта: удалено 45,
+  оставлено 2». Answers `{importId, deleted, kept [{id, kind, name (a Recipe's), reason, url}],
+  url}`, `url` the card, or `/recipes` when the import was only of Recipes.
 
 ## Imports and actions log
 
@@ -457,8 +494,8 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     assistant, importId, tool, summary, url)` updates the import's one row (`import:<importId>`, new
     time, tool, summary and url) or inserts it (#179); `target` is `list:<id>`, `item:<id>`,
     `child:<id>`, `goal:<id>`, `habit:<id>`, `month:<YYYY-MM>`, `illness:<id>`,
-    `illness_event:<id>`, `document:<id>`, `import:<importId>`, `import_undo:<importId>`; `prune()`
-    deletes rows older than 180 days by the `Clock`.
+    `illness_event:<id>`, `document:<id>`, `idea:<id>`, `recipe:<id>`, `import:<importId>`,
+    `import_undo:<importId>`; `prune()` deletes rows older than 180 days by the `Clock`.
   - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
     Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
     url}], more}`.

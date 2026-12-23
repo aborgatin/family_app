@@ -5,6 +5,8 @@ import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.ideas.IdeaStatus;
 import io.github.aborgatin.familyapp.mcp.oauth.Scopes;
 import io.github.aborgatin.familyapp.medical.DocumentUploads;
+import io.github.aborgatin.familyapp.recipes.RecipeCovers;
+import io.github.aborgatin.familyapp.recipes.RecipeFields;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.transport.WebMvcStatelessServerTransport;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -659,6 +661,255 @@ class Tools {
             writes::setIdeaStatus));
   }
 
+  /** An Assistant import's id, of the Assistant's own choosing. */
+  private static final Map<String, Object> IMPORT_ID_TEXT =
+      Map.of("type", "string", "maxLength", ToolArguments.MAX_IMPORT_ID);
+
+  private static final Map<String, Object> DRY_RUN =
+      Map.of(
+          "type",
+          "boolean",
+          "default",
+          false,
+          "description",
+          "Check everything and answer what would be created, writing nothing. Before writing"
+              + " more than a few records, run them all with dryRun, show the Member the plan and"
+              + " write only after they confirm.");
+
+  private static final Map<String, Object> RECIPE_IMPORT_ID =
+      described(
+          IMPORT_ID_TEXT,
+          "Makes this recipe part of an Assistant import «Импорт»: give every recipe of one task (a"
+              + " chat full of them) the same importId of your own choosing. The log shows the"
+              + " import as one row, it can be undone whole within 7 days, and it can be run again"
+              + " after a break: a recipe of the import with the same name and source is answered"
+              + " with existing: true, not added twice. So give two different recipes of an import"
+              + " different names.");
+
+  private static final Map<String, Object> FILE_SIZE =
+      Map.of("type", "integer", "minimum", 1, "description", "The file's size in bytes.");
+
+  private static final Map<String, Object> INGREDIENTS =
+      Map.of(
+          "type",
+          List.of("array", "null"),
+          "maxItems",
+          RecipeFields.ENTRIES_MAX,
+          "items",
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of(
+                  "name",
+                  Map.of(
+                      "type",
+                      "string",
+                      "maxLength",
+                      RecipeFields.INGREDIENT_NAME_MAX,
+                      "description",
+                      "The product as you would buy it, and nothing else: «Лук», not «2 луковицы,"
+                          + " мелко нарезать». Only this name reaches a shopping list."),
+                  "amount",
+                  Map.of(
+                      "type",
+                      List.of("number", "null"),
+                      "exclusiveMinimum",
+                      0,
+                      "maximum",
+                      RecipeFields.AMOUNT_MAX,
+                      "description",
+                      "How much, for all the servings: 1.5."),
+                  "unit",
+                  optionalText(RecipeFields.UNIT_MAX, "«г», «мл», «шт», «ст. л.»."),
+                  "remark",
+                  optionalText(RecipeFields.REMARK_MAX, "The rest: «мелко нарезать», «по вкусу».")),
+              "required",
+              List.of("name")));
+
+  /** What {@code create_recipe} and {@code update_recipe} take of a Recipe, but its name. */
+  private static final Map<String, Object> RECIPE_FIELDS =
+      Map.ofEntries(
+          Map.entry(
+              "minutes", optional(1, RecipeFields.MINUTES_MAX, "How long it takes, in minutes.")),
+          Map.entry(
+              "servings",
+              optional(1, RecipeFields.SERVINGS_MAX, "How many servings the amounts make.")),
+          Map.entry("ingredients", INGREDIENTS),
+          Map.entry(
+              "steps",
+              Map.of(
+                  "type",
+                  List.of("array", "null"),
+                  "maxItems",
+                  RecipeFields.ENTRIES_MAX,
+                  "description",
+                  "How to cook it, a step each, in order, without numbers in front.",
+                  "items",
+                  Map.of("type", "string", "maxLength", RecipeFields.STEP_MAX))),
+          Map.entry(
+              "source",
+              optionalText(
+                  RecipeFields.SOURCE_MAX,
+                  "Where it is from: a link, or text such as a book and its page.")),
+          Map.entry(
+              "note", optionalText(RecipeFields.NOTE_MAX, "The Family's own remarks «Заметка».")),
+          Map.entry(
+              "makeAhead",
+              Map.of(
+                  "type",
+                  "boolean",
+                  "description",
+                  "«Заготовка»: worth cooking in advance and keeping for later.")),
+          Map.entry(
+              "kcal",
+              optional(
+                  0,
+                  RecipeFields.KCAL_MAX,
+                  "Your estimate of the kcal per serving; the app shows it with ≈.")),
+          Map.entry(
+              "protein",
+              optional(
+                  0,
+                  RecipeFields.PROTEIN_MAX,
+                  "Your estimate of the protein per serving, in grams; the app shows it with ≈.")));
+
+  private static final Map<String, Object> RECIPE_NAME =
+      Map.of("type", "string", "maxLength", RecipeFields.NAME_MAX);
+
+  @Bean
+  List<SyncToolSpecification> recipeTools(
+      RecipeReads reads, RecipeWrites writes, AssistantUploads uploads, ImportUndo undo) {
+    return List.of(
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "list_recipes",
+                "Recipes",
+                "The Family's recipes «Рецепты», newest first: id, name, favourite, minutes,"
+                    + " servings, source, makeAhead, kcal and protein (estimates per serving),"
+                    + " hasCover and the url; get_recipe has the ingredients and steps. All of"
+                    + " them, or those that fit every argument given: tab saved («Сохранённые»)"
+                    + " or favourites («Избранные»), search in the names of recipes and their"
+                    + " ingredients, quick («До 30 мин») and makeAhead («Заготовка»).",
+                schema(
+                    Map.of(
+                        "tab",
+                        Map.of("type", "string", "enum", List.of("saved", "favourites")),
+                        "search",
+                        Map.of("type", "string"),
+                        "quick",
+                        Map.of("type", "boolean", "default", false),
+                        "makeAhead",
+                        Map.of("type", "boolean", "default", false)))),
+            reads::listRecipes),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.READ,
+                "get_recipe",
+                "Recipe",
+                "One recipe whole: what list_recipes gives, its ingredients (name, amount, unit,"
+                    + " remark; the amounts are for all its servings), steps and note. kcal and"
+                    + " protein are estimates per serving.",
+                schema(Map.of("recipeId", UUID_TEXT), List.of("recipeId"))),
+            reads::getRecipe),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.APPEND,
+                "create_recipe",
+                "Create recipe",
+                "Adds a recipe for the Family, from a screenshot, a photo of a page, a link or a"
+                    + " text. Only the name is required; leave out what the source doesn't say,"
+                    + " but for kcal and protein, which you may estimate. It always lands in"
+                    + " «Сохранённые». Outside an import (importId) each call"
+                    + " adds one: look in list_recipes first.",
+                schema(
+                    with(
+                        RECIPE_FIELDS,
+                        Map.of(
+                            "name", RECIPE_NAME, "importId", RECIPE_IMPORT_ID, "dryRun", DRY_RUN)),
+                    List.of("name"))),
+            writes::createRecipe),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.WRITE,
+                "update_recipe",
+                "Update recipe",
+                "Changes a recipe: only the fields given change, and null clears an optional one."
+                    + " ingredients and steps are each replaced as a whole: send every one of"
+                    + " them, as get_recipe gives them. favourite: true moves it to «Избранные»,"
+                    + " false back to «Сохранённые». Nothing can be deleted. Answers the recipe as"
+                    + " get_recipe does.",
+                schema(
+                    with(
+                        RECIPE_FIELDS,
+                        Map.of(
+                            "recipeId",
+                            UUID_TEXT,
+                            "name",
+                            RECIPE_NAME,
+                            "favourite",
+                            Map.of("type", "boolean"))),
+                    List.of("recipeId"))),
+            writes::updateRecipe),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.UPLOAD,
+                AssistantUploads.START_COVER_UPLOAD,
+                "Start cover upload",
+                "Step 1 of uploading a photo (JPEG or PNG, at most 20 MB; the app makes it"
+                    + " smaller) as a recipe's cover, in place of any it has. Answers a one-time"
+                    + " uploadUrl, valid 10 minutes: step 2 is an HTTP PUT of the file's bytes to"
+                    + " it, from a shell on the computer with the file: curl -sS -T <file>"
+                    + " <uploadUrl>. The PUT answers the recipe's url. Only where you have a shell"
+                    + " and network access to this app (Claude Code, Codex CLI); a plain chat can't"
+                    + " upload. Every PUT uses the URL up, even one that fails (too large, another"
+                    + " type): call start_cover_upload again for a new URL. A used or expired URL"
+                    + " is 410: start again.",
+                schema(
+                    Map.of(
+                        "recipeId",
+                        UUID_TEXT,
+                        "mimeType",
+                        Map.of(
+                            "type",
+                            "string",
+                            "enum",
+                            List.copyOf(new TreeSet<>(RecipeCovers.TYPES))),
+                        "size",
+                        FILE_SIZE,
+                        "importId",
+                        described(
+                            IMPORT_ID_TEXT,
+                            "The importId the recipe was created with, when this cover is part of"
+                                + " that import: always give it then, or undo_import takes the"
+                                + " cover for a later change and keeps the recipe.")),
+                    List.of("recipeId", "mimeType", "size"))),
+            uploads::startCover),
+        tool(
+            define(
+                Scopes.FAMILY,
+                Effect.DELETE,
+                "undo_import",
+                "Undo import",
+                "Deletes what an import (importId) of yours, through this assistant, added in the"
+                    + " last 7 days: recipes with their covers, and on Medical cards illnesses,"
+                    + " conditions, doses, temperatures, notes and documents. Keeps, and lists in"
+                    + " kept with a reason, what was changed since (changed), is older than 7 days"
+                    + " (expired), holds records from outside the import (holds_other_records) or"
+                    + " is on a note that stays (on_kept_record). After 7 days it is"
+                    + " assistant_import.expired. An import with Medical records needs the"
+                    + " permission to write Medical cards (medical.scope_required otherwise). The"
+                    + " only delete there is: use it only when the Member asks to undo an import.",
+                schema(Map.of("importId", IMPORT_ID_TEXT), List.of("importId"))),
+            undo::undo));
+  }
+
   @Bean
   List<SyncToolSpecification> medicalTools(MedicalReads medical) {
     return List.of(
@@ -720,10 +971,6 @@ class Tools {
             medical::content));
   }
 
-  /** An Assistant import's id, of the Assistant's own choosing. */
-  private static final Map<String, Object> IMPORT_ID_TEXT =
-      Map.of("type", "string", "maxLength", ToolArguments.MAX_IMPORT_ID);
-
   private static final Map<String, Object> IMPORT_ID =
       described(
           IMPORT_ID_TEXT,
@@ -732,17 +979,6 @@ class Tools {
               + " choosing. Its records send no notifications, the 48-hour rule doesn't apply"
               + " (illnessId is required), the log shows the import as one row, and the import"
               + " can be undone whole within 7 days.");
-
-  private static final Map<String, Object> DRY_RUN =
-      Map.of(
-          "type",
-          "boolean",
-          "default",
-          false,
-          "description",
-          "Check everything and answer what would be created, writing nothing. Before writing"
-              + " more than a few records, run them all with dryRun, show the Member the plan and"
-              + " write only after they confirm.");
 
   private static final Map<String, Object> AT =
       Map.of(
@@ -765,8 +1001,7 @@ class Tools {
               + " Required with importId.");
 
   @Bean
-  List<SyncToolSpecification> medicalWriteTools(
-      MedicalWrites medical, AssistantUploads uploads, ImportUndo undo) {
+  List<SyncToolSpecification> medicalWriteTools(MedicalWrites medical, AssistantUploads uploads) {
     return List.of(
         tool(
             define(
@@ -797,33 +1032,11 @@ class Tools {
                             "enum",
                             List.copyOf(new TreeSet<>(DocumentUploads.ASSISTANT_TYPES))),
                         "size",
-                        Map.of(
-                            "type",
-                            "integer",
-                            "minimum",
-                            1,
-                            "description",
-                            "The file's size in bytes."),
+                        FILE_SIZE,
                         "importId",
                         IMPORT_ID),
                     List.of("person", "fileName", "mimeType", "size"))),
             uploads::start),
-        tool(
-            define(
-                Scopes.MEDICAL_WRITE,
-                Effect.DELETE,
-                "undo_import",
-                "Undo import",
-                "Deletes what an import (importId) of yours, through this assistant, added to"
-                    + " Medical cards in the last 7 days: its illnesses, conditions, doses,"
-                    + " temperatures, notes and documents. Keeps, and lists in kept with a"
-                    + " reason, records changed since in the app (changed), older than 7 days"
-                    + " (expired), holding records from outside the import"
-                    + " (holds_other_records) or on a note that stays (on_kept_record). After"
-                    + " 7 days it is medical.import_expired. The only delete there is: use it"
-                    + " only when the Member asks to undo an import.",
-                schema(Map.of("importId", IMPORT_ID_TEXT), List.of("importId"))),
-            undo::undo),
         tool(
             define(
                 Scopes.MEDICAL_WRITE,
@@ -969,6 +1182,31 @@ class Tools {
   private static McpSchema.JsonSchema schema(
       Map<String, Object> properties, List<String> required) {
     return new McpSchema.JsonSchema("object", properties, required, false, null, null);
+  }
+
+  private static Map<String, Object> with(Map<String, Object> some, Map<String, Object> more) {
+    Map<String, Object> all = new LinkedHashMap<>(some);
+    all.putAll(more);
+    return all;
+  }
+
+  /** A whole number in this range, or null: none. */
+  private static Map<String, Object> optional(int minimum, int maximum, String description) {
+    return Map.of(
+        "type",
+        List.of("integer", "null"),
+        "minimum",
+        minimum,
+        "maximum",
+        maximum,
+        "description",
+        description);
+  }
+
+  /** Text of at most so many characters, or null: none. */
+  private static Map<String, Object> optionalText(int maxLength, String description) {
+    return Map.of(
+        "type", List.of("string", "null"), "maxLength", maxLength, "description", description);
   }
 
   /** A property's schema with a description added. */

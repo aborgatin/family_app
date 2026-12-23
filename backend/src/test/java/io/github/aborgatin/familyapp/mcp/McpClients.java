@@ -140,6 +140,17 @@ final class McpClients implements AutoCloseable {
     return JsonPath.read(response.body(), "$.result.content[0].text");
   }
 
+  /** Sends the file to the upload URL, which names the app's issuer: here, the test's port. */
+  static HttpResponse<String> put(int port, String uploadUrl, byte[] file) throws Exception {
+    return HttpClient.newHttpClient()
+        .send(
+            HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + URI.create(uploadUrl).getRawPath()))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(file))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+  }
+
   /** A client that sends this access token, not initialized yet; {@code null} sends none. */
   static McpSyncClient client(int port, String accessToken) {
     HttpClientStreamableHttpTransport transport =

@@ -218,7 +218,7 @@ class McpUndoImportTest {
     clock.set(clock.instant().plus(Duration.ofDays(7)).plusSeconds(1));
     String expired = error(claude, "undo_import", arguments("importId", IMPORT));
 
-    assertThat(JsonPath.<String>read(expired, "$.code")).isEqualTo("medical.import_expired");
+    assertThat(JsonPath.<String>read(expired, "$.code")).isEqualTo("assistant_import.expired");
     assertThat(JsonPath.<String>read(expired, "$.message")).contains("7 дней");
     String history = call(claude, "get_medical_history", arguments("person", masha.toString()));
     assertThat(JsonPath.<List<Object>>read(history, "$.conditions[0].events")).hasSize(2);
@@ -234,7 +234,7 @@ class McpUndoImportTest {
     String unknown = error(annasClaude, "undo_import", arguments("importId", "other"));
 
     for (String refused : List.of(byBoris, byChatGpt, unknown)) {
-      assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("medical.not_found");
+      assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("assistant_import.not_found");
     }
     String history =
         call(annasClaude, "get_medical_history", arguments("person", masha.toString()));

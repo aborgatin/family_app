@@ -333,6 +333,8 @@ a new client's real name is read here before it is trusted.
   «отметь зал»;
 - reconnect with «Медкарты» «Чтение» and «Запись» on; a Medical import through Claude Code with
   `dryRun`, then `undo_import`;
+- without «Медкарты»: a Recipe from a screenshot, its cover through Claude Code, a small import with
+  `dryRun`, then `undo_import`;
 - «Отключить» in Settings «Ассистенты», and the Assistant loses access.
 
 ## Adding an Announcement to a release

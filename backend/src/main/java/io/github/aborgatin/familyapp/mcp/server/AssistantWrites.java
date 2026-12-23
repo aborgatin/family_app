@@ -4,6 +4,7 @@ import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.mcp.actions.AssistantActions;
 import io.github.aborgatin.familyapp.mcp.imports.AssistantImports;
 import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.ImportedRecord;
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.StoredRecord;
 import io.github.aborgatin.familyapp.mcp.imports.ImportKey;
 import io.github.aborgatin.familyapp.mcp.oauth.CallingAssistant;
 import io.github.aborgatin.familyapp.sync.Outcome;
@@ -13,8 +14,10 @@ import io.github.aborgatin.familyapp.sync.Writes;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,8 +31,9 @@ class AssistantWrites {
   /**
    * What a log row points at: {@code list:<id>}, {@code item:<id>}, {@code child:<id>}, {@code
    * goal:<id>}, {@code habit:<id>}, {@code month:<YYYY-MM>}, {@code illness:<id>}, {@code
-   * illness_event:<id>}, {@code document:<id>}, {@code idea:<id>}, {@code import_undo:<importId>};
-   * an Assistant import's row is {@code import:<importId>} ({@link #logImport}).
+   * illness_event:<id>}, {@code document:<id>}, {@code idea:<id>}, {@code recipe:<id>}, {@code
+   * import_undo:<importId>}; an Assistant import's row is {@code import:<importId>} ({@link
+   * #logImport}).
    */
   record Target(String kind, String id) {
 
@@ -75,6 +79,11 @@ class AssistantWrites {
     /** An Idea: added, commented on, its status or issue link set (#197). */
     static Target idea(UUID id) {
       return new Target("idea", id.toString());
+    }
+
+    /** A Recipe: created, changed, its cover uploaded (#254). */
+    static Target recipe(UUID id) {
+      return new Target("recipe", id.toString());
     }
 
     /** The undo of an Assistant import: a row of its own, apart from the import's. */
@@ -170,6 +179,22 @@ class AssistantWrites {
    */
   void importedAgain(UUID memberId, String importId, List<ImportedRecord> records) {
     imports.rerecord(new ImportKey(memberId, CallingAssistant.current().code(), importId), records);
+  }
+
+  /** The records of the calling Assistant's import that are Recipes, by id. */
+  Set<UUID> importedRecipes(UUID memberId, String importId) {
+    return imports
+        .records(new ImportKey(memberId, CallingAssistant.current().code(), importId))
+        .stream()
+        .map(StoredRecord::record)
+        .filter(record -> record.table().equals(RecipeWrites.TABLE))
+        .map(ImportedRecord::id)
+        .collect(Collectors.toSet());
+  }
+
+  /** What the import did to a record it made, no change since it for its undo. */
+  void importMovedOn(ImportKey key, UUID id, long versionBefore, long version) {
+    imports.moveOn(key, id, versionBefore, version);
   }
 
   /** Logs what the tool changed: its Russian summary, what it points at and the app screen. */

@@ -2871,6 +2871,72 @@ export default {
         { waitFor: "text=Отмена импорта: удалено 45, оставлено 2" },
       ],
     },
+    // Recipes (#254): one added, one changed, a cover; then an import of them, and its undo.
+    {
+      name: "assistant-actions-recipe",
+      path: "/settings/assistants",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          {
+            assistant: "CLAUDE",
+            ago: 2,
+            summary: "Загрузил обложку рецепта «Борщ»",
+            recipes: `/recipes/${recipeId(0)}`,
+          },
+          {
+            assistant: "CLAUDE",
+            ago: 4,
+            summary: "Перенёс рецепт «Паста с креветками в сливочно-чесночном соусе» в «Избранные»",
+            recipes: `/recipes/${recipeId(5)}`,
+          },
+          {
+            assistant: "CHATGPT",
+            ago: 9,
+            summary: "Добавил рецепт «Борщ»",
+            recipes: `/recipes/${recipeId(0)}`,
+          },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Добавил рецепт «Борщ»" },
+      ],
+    },
+    {
+      name: "assistant-actions-recipe-import",
+      path: "/settings/assistants",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          { assistant: "CLAUDE", ago: 5, summary: "Импорт: 42 рецепта", recipes: "/recipes" },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Импорт: 42 рецепта" },
+      ],
+    },
+    {
+      name: "assistant-actions-recipe-undo",
+      path: "/settings/assistants",
+      isolate: true,
+      steps: [
+        logAssistantActions(
+          {
+            assistant: "CLAUDE",
+            ago: 2,
+            summary: "Отмена импорта: удалено 40, оставлено 2",
+            recipes: "/recipes",
+          },
+          { assistant: "CLAUDE", ago: 40, summary: "Импорт: 42 рецепта", recipes: "/recipes" },
+          ACTION_ADDED,
+        ),
+        { click: 'role=link[name="Действия ассистентов"]' },
+        { waitFor: 'role=heading[level=1][name="Действия ассистентов"]' },
+        { waitFor: "text=Отмена импорта: удалено 40, оставлено 2" },
+      ],
+    },
     {
       name: "assistant-actions-empty",
       path: "/settings/assistants/actions",

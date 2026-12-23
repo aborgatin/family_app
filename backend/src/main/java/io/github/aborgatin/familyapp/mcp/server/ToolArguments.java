@@ -117,6 +117,42 @@ final class ToolArguments {
     return objects;
   }
 
+  /** {@link #objects}, but {@code null} or an empty array is none. */
+  List<ToolArguments> optionalObjects(String name, int max) {
+    return isNone(name) ? List.of() : objects(name, max);
+  }
+
+  /**
+   * An array of at most {@code max} texts, each trimmed; {@code null} or empty is none. A blank one
+   * is {@code required} under its own name ({@code steps[2]}).
+   */
+  List<String> texts(String name, int max) {
+    if (isNone(name)) {
+      return List.of();
+    }
+    if (!(arguments.get(name) instanceof List<?> list) || list.size() > max) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+    List<String> texts = new ArrayList<>();
+    for (int i = 0; i < list.size(); i++) {
+      String entry = name + "[" + i + "]";
+      if (!(list.get(i) instanceof String text)) {
+        throw failed(field(entry), FieldErrors.VALUE_INVALID);
+      }
+      String trimmed = FieldErrors.trimmed(text);
+      if (trimmed == null) {
+        throw failed(field(entry), FieldErrors.REQUIRED);
+      }
+      texts.add(trimmed);
+    }
+    return texts;
+  }
+
+  private boolean isNone(String name) {
+    Object value = arguments.get(name);
+    return value == null || (value instanceof List<?> list && list.isEmpty());
+  }
+
   private String field(String name) {
     return prefix + name;
   }

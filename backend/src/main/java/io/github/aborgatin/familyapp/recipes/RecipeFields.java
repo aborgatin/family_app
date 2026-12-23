@@ -15,28 +15,28 @@ import org.springframework.lang.Nullable;
  * Reads what an upsert writes of a Recipe: each field the operation carries, the others as the
  * {@code kept} Recipe has them (a new one: none), and rejects what may not be stored ({@code
  * validation.failed}). The web app holds the same limits ({@code
- * features/recipes/recipeLimits.ts}).
+ * features/recipes/recipeLimits.ts}). Public for its limits, which an Assistant's tools name too.
  */
-final class RecipeFields {
+public final class RecipeFields {
 
   /** Characters as the Member sees them (code points). */
-  static final int NAME_MAX = 200;
+  public static final int NAME_MAX = 200;
 
-  static final int SOURCE_MAX = 2000;
-  static final int NOTE_MAX = 4000;
-  static final int INGREDIENT_NAME_MAX = 100;
-  static final int UNIT_MAX = 20;
-  static final int REMARK_MAX = 200;
-  static final int STEP_MAX = 4000;
+  public static final int SOURCE_MAX = 2000;
+  public static final int NOTE_MAX = 4000;
+  public static final int INGREDIENT_NAME_MAX = 100;
+  public static final int UNIT_MAX = 20;
+  public static final int REMARK_MAX = 200;
+  public static final int STEP_MAX = 4000;
 
   /** Ingredients, and steps, of one Recipe. */
-  static final int ENTRIES_MAX = 100;
+  public static final int ENTRIES_MAX = 100;
 
-  static final int MINUTES_MAX = 10_000;
-  static final int SERVINGS_MAX = 100;
-  static final int KCAL_MAX = 10_000;
-  static final int PROTEIN_MAX = 1000;
-  static final int AMOUNT_MAX = 1_000_000;
+  public static final int MINUTES_MAX = 10_000;
+  public static final int SERVINGS_MAX = 100;
+  public static final int KCAL_MAX = 10_000;
+  public static final int PROTEIN_MAX = 1000;
+  public static final int AMOUNT_MAX = 1_000_000;
 
   private final Operation operation;
   private final Optional<Recipe.Contents> kept;

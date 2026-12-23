@@ -19,6 +19,8 @@ public final class FreshInstallation {
     jdbc.execute("TRUNCATE child CASCADE");
     // CASCADE: Medicine doses name their Medicine.
     jdbc.execute("TRUNCATE medicine CASCADE");
+    // Recipes are the Family's, of no Member.
+    jdbc.execute("TRUNCATE recipe CASCADE");
     removeMembersOnly(jdbc);
   }
 

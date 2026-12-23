@@ -1,0 +1,191 @@
+package io.github.aborgatin.familyapp.mcp.server;
+
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.ImportedRecord;
+import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
+import io.github.aborgatin.familyapp.recipes.RecipeFields;
+import io.github.aborgatin.familyapp.recipes.Recipes;
+import io.github.aborgatin.familyapp.recipes.Recipes.RecipeView;
+import io.github.aborgatin.familyapp.sync.Write;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
+
+/**
+ * The Recipes write tools (spec #218, ticket #254): {@code create_recipe} and {@code
+ * update_recipe}. Each call is one {@code sync.Writes} push as the Member, through the calling
+ * Assistant, so every rule of the {@code recipe} table applies, and one row of the Assistant
+ * actions log, in one transaction under the {@link SyncLock}. Neither deletes a Recipe.
+ */
+@Component
+class RecipeWrites {
+
+  /** The sync table of Recipes, and of an import's records that are Recipes. */
+  static final String TABLE = "recipe";
+
+  /** What an import's record of a Recipe is counted and answered as. */
+  static final String KIND = "recipe";
+
+  private static final String CREATE_RECIPE = "create_recipe";
+
+  /** The fields handed to the push as the call sent them; the table checks them. */
+  private static final List<String> PLAIN_FIELDS =
+      List.of("name", "minutes", "servings", "source", "note", "makeAhead", "kcal", "protein");
+
+  private final AssistantWrites writes;
+  private final Recipes recipes;
+  private final RecipeReads reads;
+  private final AppUrls urls;
+
+  RecipeWrites(AssistantWrites writes, Recipes recipes, RecipeReads reads, AppUrls urls) {
+    this.writes = writes;
+    this.recipes = recipes;
+    this.reads = reads;
+    this.urls = urls;
+  }
+
+  /**
+   * {@code create_recipe(name, …, importId?, dryRun?)}: a new Recipe, in «Сохранённые». In an
+   * import, a Recipe of it with the same name (trimmed, ignoring case) and source is answered with
+   * {@code existing: true} and nothing is written, so an import can be run again. {@code dryRun}
+   * runs the same checks and push, then rolls back.
+   */
+  @Transactional
+  Map<String, Object> createRecipe(ToolArguments arguments) {
+    Map<String, Object> fields = fields(arguments);
+    String name = arguments.requiredText("name");
+    fields.put("name", name);
+    String importId = arguments.importId("importId");
+    boolean dryRun = arguments.flag("dryRun", false);
+    String source = arguments.optionalText("source");
+    UUID memberId = writes.lockedMember();
+    if (importId != null) {
+      Set<UUID> imported = writes.importedRecipes(memberId, importId);
+      Optional<RecipeView> existing =
+          recipes.all().stream()
+              .filter(recipe -> imported.contains(recipe.id()))
+              .filter(recipe -> Names.same(recipe.name(), name))
+              .filter(recipe -> Objects.equals(recipe.source(), source))
+              .findFirst();
+      if (existing.isPresent()) {
+        return created(reads.answer(existing.get()), true, dryRun, importId);
+      }
+    }
+    UUID id = UUID.randomUUID();
+    List<Write> toWrite = List.of(Write.upsert(TABLE, id, fields));
+    if (importId == null) {
+      writes.push(memberId, toWrite);
+    } else {
+      writes.pushQuietly(memberId, toWrite);
+    }
+    RecipeView recipe = reads.view(id);
+    Map<String, Object> answer = reads.answer(recipe);
+    if (dryRun) {
+      TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+      // It is not there, so nothing may use its id or link.
+      answer.put("id", null);
+      answer.put("url", null);
+    } else if (importId == null) {
+      writes.log(
+          memberId,
+          CREATE_RECIPE,
+          Summaries.recipeCreated(recipe.name()),
+          Target.recipe(id),
+          urls.recipe(id));
+    } else {
+      writes.logImport(
+          memberId,
+          importId,
+          List.of(new ImportedRecord(TABLE, id, KIND, recipe.version())),
+          CREATE_RECIPE,
+          Summaries::imported,
+          urls.recipes());
+    }
+    return created(answer, false, dryRun, importId);
+  }
+
+  private static Map<String, Object> created(
+      Map<String, Object> recipe, boolean existing, boolean dryRun, @Nullable String importId) {
+    Map<String, Object> answer = new LinkedHashMap<>();
+    answer.put("dryRun", dryRun);
+    answer.put("importId", importId);
+    answer.put("existing", existing);
+    answer.put("recipe", recipe);
+    return answer;
+  }
+
+  /**
+   * {@code update_recipe(recipeId, …)}: only the fields the call carries, {@code null} clearing an
+   * optional one; {@code favourite} moves it between the tabs. Nothing to change writes and logs
+   * nothing.
+   */
+  @Transactional
+  Map<String, Object> updateRecipe(ToolArguments arguments) {
+    UUID id = arguments.requiredUuid("recipeId");
+    Map<String, Object> fields = fields(arguments);
+    UUID memberId = writes.lockedMember();
+    RecipeView before = reads.view(id);
+    boolean onlyMoves = fields.isEmpty();
+    if (arguments.has("favourite")
+        && !Boolean.valueOf(before.favourite()).equals(arguments.raw("favourite"))) {
+      fields.put("favourite", arguments.raw("favourite"));
+    }
+    if (fields.isEmpty()) {
+      return reads.answer(before);
+    }
+    writes.push(memberId, List.of(Write.upsert(TABLE, id, fields)));
+    RecipeView recipe = reads.view(id);
+    writes.log(
+        memberId,
+        "update_recipe",
+        onlyMoves
+            ? Summaries.recipeMoved(recipe.name(), recipe.favourite())
+            : Summaries.recipeChanged(recipe.name()),
+        Target.recipe(id),
+        urls.recipe(id));
+    return reads.answer(recipe);
+  }
+
+  /** The fields of the {@code recipe} table the call carries, all but {@code favourite}. */
+  private static Map<String, Object> fields(ToolArguments arguments) {
+    Map<String, Object> fields = new HashMap<>();
+    for (String field : PLAIN_FIELDS) {
+      if (arguments.has(field)) {
+        fields.put(field, arguments.raw(field));
+      }
+    }
+    if (arguments.has("ingredients")) {
+      fields.put(
+          "ingredients",
+          arguments.optionalObjects("ingredients", RecipeFields.ENTRIES_MAX).stream()
+              .map(RecipeWrites::ingredient)
+              .toList());
+    }
+    if (arguments.has("steps")) {
+      fields.put(
+          "steps",
+          arguments.texts("steps", RecipeFields.ENTRIES_MAX).stream()
+              .map(text -> Map.of("id", UUID.randomUUID().toString(), "text", text))
+              .toList());
+    }
+    return fields;
+  }
+
+  private static Map<String, Object> ingredient(ToolArguments arguments) {
+    Map<String, Object> ingredient = new HashMap<>();
+    ingredient.put("id", UUID.randomUUID().toString());
+    ingredient.put("name", arguments.requiredText("name"));
+    ingredient.put("amount", arguments.decimal("amount").orElse(null));
+    ingredient.put("unit", arguments.optionalText("unit"));
+    ingredient.put("remark", arguments.optionalText("remark"));
+    return ingredient;
+  }
+}

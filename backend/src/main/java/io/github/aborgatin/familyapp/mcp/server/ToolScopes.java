@@ -14,7 +14,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * scopes), as the tool's definition in {@code Tools} gives it: in its {@code _meta} under {@link
  * #META_KEY}. Read on the request's thread, where the {@code /mcp} chain put the token's scopes as
  * {@code SCOPE_<scope>} authorities. The {@code /mcp} chain already requires {@code family}, so a
- * refusal here is for a Medical scope: {@code medical} to read, {@code medical_write} to write.
+ * refusal here is for a Medical scope: {@code medical} to read, {@code medical_write} to write. A
+ * tool whose need depends on the data checks {@link #granted} itself ({@code undo_import}).
  */
 final class ToolScopes {
 
