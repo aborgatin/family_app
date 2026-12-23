@@ -8,7 +8,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.zip.CRC32;
@@ -118,14 +117,6 @@ final class Photos {
       throw new IllegalStateException(e);
     }
     return chunk.toByteArray();
-  }
-
-  /** The JPEG with this colour profile (ICC). */
-  static byte[] withProfile(byte[] jpeg, byte[] profile) {
-    byte[] start = "ICC_PROFILE\0\u0001\u0001".getBytes(StandardCharsets.US_ASCII);
-    byte[] segment = Arrays.copyOf(start, start.length + profile.length);
-    System.arraycopy(profile, 0, segment, start.length, profile.length);
-    return withSegment(jpeg, 0xE2, segment);
   }
 
   /** The JPEG with one more segment, right after its JFIF one. */

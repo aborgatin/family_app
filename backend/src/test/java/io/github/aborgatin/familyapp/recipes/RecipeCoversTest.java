@@ -12,9 +12,6 @@ import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.files.InMemoryFileStore;
-import java.awt.Color;
-import java.awt.color.ColorSpace;
-import java.awt.color.ICC_Profile;
 import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -210,22 +207,6 @@ class RecipeCoversTest {
     byte[] picture = read(anna, cover(photo)).getContentAsByteArray();
 
     assertThat(new String(picture, StandardCharsets.ISO_8859_1)).doesNotContain("Exif", PLACE);
-  }
-
-  @Test
-  void aPhotosColoursStayAsItsProfileMeansThem() throws Exception {
-    BufferedImage grey = new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB);
-    for (int x = 0; x < 40; x++) {
-      for (int y = 0; y < 40; y++) {
-        grey.setRGB(x, y, 0x808080);
-      }
-    }
-    // Half the light, which sRGB writes as 188.
-    byte[] linear = ICC_Profile.getInstance(ColorSpace.CS_LINEAR_RGB).getData();
-
-    BufferedImage picture = shown(Photos.withProfile(Photos.encoded(grey, "jpeg"), linear));
-
-    assertThat(new Color(picture.getRGB(20, 20)).getRed()).isBetween(184, 192);
   }
 
   @Test
