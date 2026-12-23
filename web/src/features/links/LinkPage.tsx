@@ -11,21 +11,27 @@ import {
   ListRow,
   openedFromBack,
   Page,
-  RowPicture,
   Sections,
   SelectRow,
-  SourcePicture,
   TextAreaRow,
   useAutoSaveChoice,
   useAutoSaveText,
 } from '@/shared/ui';
 import { linkSource } from './linkAddress';
+import { LinkPicture } from './LinkPicture';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
-import { foldersFor, useLinks, type Link, type LinkDetails, type Links } from './useLinks';
+import {
+  foldersFor,
+  shownTitle,
+  useLinks,
+  type Link,
+  type LinkDetails,
+  type Links,
+} from './useLinks';
 
 /**
- * A Link's own screen (`/links/:linkId`), titled with its title, back to its Folder (to the search
+ * A Link's own screen (`/links/:linkId`), titled with its title or its page's, back to its Folder (to the search
  * when opened from there): «Открыть», which opens the source in a new tab, naming it; «Название»,
  * «Заметка» and «Адрес», each saved on its own; «Папка», which moves it; who added it; «Удалить
  * ссылку», after asking. A Link that goes while open says so. Data only through `useLinks()`.
@@ -45,14 +51,14 @@ export function LinkPage() {
   const back = from ?? { to: folderPath(link.folderId), title: link.folder.name };
   const source = linkSource(link.address);
   return (
-    <Page title={link.title ?? t('links.link')} back={back}>
+    <Page title={shownTitle(link) ?? t('links.link')} back={back}>
       <Sections>
         <GroupedSection>
           <ListRow
             href={link.address}
             title={t('links.open')}
             subtitle={source.name}
-            leading={<RowPicture picture={<SourcePicture source={source.kind} />} />}
+            leading={<LinkPicture link={link} />}
           />
         </GroupedSection>
         <LinkFields key={link.id} link={link} change={links.change} />
@@ -81,7 +87,12 @@ function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
   const address = useDetail(link, 'address', change);
   return (
     <GroupedSection messages={autoSaveMessages([title.failure, note.failure, address.failure])}>
-      <InputRow label={t('links.name')} autoComplete="off" {...title.input} />
+      <InputRow
+        label={t('links.name')}
+        autoComplete="off"
+        placeholder={link.pageTitle ?? undefined}
+        {...title.input}
+      />
       <TextAreaRow label={t('links.note')} {...note.input} />
       <InputRow label={t('links.address')} type="url" autoComplete="off" {...address.input} />
     </GroupedSection>

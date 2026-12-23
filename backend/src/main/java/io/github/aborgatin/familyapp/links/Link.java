@@ -35,6 +35,11 @@ class Link implements SyncedRecord {
 
   @Nullable private String note;
 
+  /** What the server read of the page (ticket #263), for this address. */
+  @Nullable private String pageTitle;
+
+  @Nullable private UUID pictureId;
+
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -63,6 +68,12 @@ class Link implements SyncedRecord {
     this.address = details.address();
     this.title = details.title();
     this.note = details.note();
+  }
+
+  /** The page's title and picture; both {@code null} once the address is another one. */
+  void changePreview(@Nullable String pageTitle, @Nullable UUID pictureId) {
+    this.pageTitle = pageTitle;
+    this.pictureId = pictureId;
   }
 
   void moveTo(UUID folderId) {
@@ -99,6 +110,22 @@ class Link implements SyncedRecord {
   @Nullable
   String note() {
     return note;
+  }
+
+  @Nullable
+  String pageTitle() {
+    return pageTitle;
+  }
+
+  @Nullable
+  UUID pictureId() {
+    return pictureId;
+  }
+
+  /** The title shown: the Members' own, without one the page's. */
+  @Nullable
+  String shownTitle() {
+    return title != null ? title : pageTitle;
   }
 
   Instant createdAt() {

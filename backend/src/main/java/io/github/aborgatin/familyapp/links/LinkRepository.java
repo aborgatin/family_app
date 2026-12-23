@@ -21,6 +21,17 @@ interface LinkRepository extends Repository<Link, UUID> {
 
   List<Link> findByFolderIdInAndDeletedFalse(Collection<UUID> folderIds);
 
+  /** The Link whose picture this is, unless it was deleted. */
+  Optional<Link> findByPictureIdAndDeletedFalse(UUID pictureId);
+
+  boolean existsByPictureIdAndDeletedFalse(UUID pictureId);
+
+  /** The pictures of the Folder's Links. */
+  @Query(
+      "SELECT l.pictureId FROM Link l WHERE l.folderId = :folderId AND l.deleted = FALSE"
+          + " AND l.pictureId IS NOT NULL")
+  List<UUID> pictureIdsInFolder(@Param("folderId") UUID folderId);
+
   /** Every Link written after this Version, deleted ones included (for the pull). */
   List<Link> findByVersionGreaterThan(long version);
 

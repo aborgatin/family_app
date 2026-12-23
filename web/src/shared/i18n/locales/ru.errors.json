@@ -39,6 +39,7 @@
     "documentFileMissing": "Файл недоступен",
     "documentEventHasDocument": "К этой записи уже прикреплён документ",
     "recipeNotFound": "Такого рецепта нет: возможно, его удалили",
+    "linkPictureNotFound": "Картинка недоступна",
     "recipeCoverNotFound": "Фото недоступно",
     "recipeCoverTooLarge": "Фото слишком большое: можно до 20 МБ и до 60 мегапикселей",
     "recipeCoverUnsupportedType": "Подойдёт только фото в формате JPEG или PNG",

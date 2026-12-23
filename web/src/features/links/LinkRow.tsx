@@ -1,5 +1,6 @@
-import { ListRow, RowPicture, SourcePicture } from '@/shared/ui';
+import { ListRow } from '@/shared/ui';
 import { linkSource } from './linkAddress';
+import { LinkPicture } from './LinkPicture';
 import { linkPath } from './linksPaths';
 import { shownName, type Link } from './useLinks';
 
@@ -12,8 +13,8 @@ interface LinkRowProps {
 }
 
 /**
- * A row opening a Link's screen: its source's icon in the place of a small picture, its title
- * (without one its note, without a note its address) and its source.
+ * A row opening a Link's screen: its page's small picture or its source's icon, its name
+ * (`shownName`) and its source.
  */
 export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
   const source = linkSource(link.address);
@@ -21,7 +22,7 @@ export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
     <ListRow
       to={linkPath(link.id)}
       state={state}
-      leading={<RowPicture picture={<SourcePicture source={source.kind} />} />}
+      leading={<LinkPicture link={link} />}
       title={shownName(link)}
       subtitle={showFolder ? `${link.folder.name} · ${source.name}` : source.name}
     />

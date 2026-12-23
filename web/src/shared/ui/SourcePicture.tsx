@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 /** The sites a Link's source has an icon of its own for; `web` is any other. */
@@ -38,19 +38,22 @@ const DRAWINGS: Record<Exclude<LinkSourceKind, 'web'>, ReactNode> = {
 
 interface SourcePictureProps {
   source: LinkSourceKind;
+  /** The address of the page's own picture; `null` for none. */
+  picture?: string | null;
 }
 
 /**
  * The picture of a Link's row (it fills a `RowPicture`): its source's icon, white on the source's
- * colour, or a globe for any other site. A page's own picture can take its place without moving the
- * text. Decorative: the row names the source.
+ * colour, or a globe for any other site. The page's own `picture` covers it once it is loaded: until
+ * then, and when it can't be, the icon shows, in the same room. Decorative: the row names the source.
  */
-export function SourcePicture({ source }: SourcePictureProps) {
+export function SourcePicture({ source, picture = null }: SourcePictureProps) {
+  const [loaded, setLoaded] = useState<string>();
   return (
     <span
       aria-hidden="true"
       data-source={source}
-      className={`flex size-full items-center justify-center text-on-icon ${BACKGROUNDS[source]}`}
+      className={`relative flex size-full items-center justify-center text-on-icon ${BACKGROUNDS[source]}`}
     >
       {source === 'web' ? (
         <Icon name="web" size={22} />
@@ -58,6 +61,23 @@ export function SourcePicture({ source }: SourcePictureProps) {
         <svg viewBox="0 0 24 24" width={22} height={22} focusable="false">
           {DRAWINGS[source]}
         </svg>
+      )}
+      {picture !== null && (
+        <img
+          src={picture}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          className="absolute inset-0 size-full object-cover"
+          // Not `hidden`: a lazy picture without a box is never loaded.
+          style={{ visibility: loaded === picture ? 'visible' : 'hidden' }}
+          onLoad={() => {
+            setLoaded(picture);
+          }}
+          onError={() => {
+            setLoaded(undefined);
+          }}
+        />
       )}
     </span>
   );

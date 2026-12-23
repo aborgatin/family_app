@@ -61,7 +61,7 @@ table adds it here.
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `folder`      | `V52__links.sql`                | client (`newFolderId()`); a Member's starting Folder «Моё» by the server: the migration, bootstrap and Invite acceptance (#262) | #235  |
-| `link`        | `V52__links.sql`                | client (`newLinkId()`); seen as its Folder is (#262) | #235  |
+| `link`        | `V52__links.sql`, `V55__link_preview.sql` | client (`newLinkId()`); seen as its Folder is (#262); `pageTitle` and `pictureId` by the server (#263) | #235  |
 | `folder_pin`  | `V52__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
@@ -421,7 +421,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `folder.not_found` (never `ignored`, which would make the device drop a Link that is alive);
   another Member's Link from a Shared Folder into a Private one is `link.creator_only_to_private`,
   as its Creator would lose it. A Link in a Folder the Member doesn't see is `folder.not_found` and
-  pulled as a tombstone.
+  pulled as a tombstone. The pull also sends `pageTitle` and `pictureId` (#263), which the server
+  sets some time after a Link is saved or its `address` changed, and clears with a changed address;
+  a push of either is left out.
 - **Folder Pins** (`folder_pin`, ticket #262; owned by `links`): as Pins of Lists (above), with
   `folderId` for `listId`: any Folder the Member sees; it never changes; pinning a deleted Folder is
   `ignored`; another Member's is `folder_pin.not_found` (`params.folderPinId`); kept while the other

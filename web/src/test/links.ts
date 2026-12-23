@@ -44,6 +44,8 @@ export function linkRow(
     address,
     title: null as string | null,
     note: null as string | null,
+    pageTitle: null as string | null,
+    pictureId: null as string | null,
     creatorId: anna.id,
     createdAt: `2026-12-${String(n).padStart(2, '0')}T10:00:00Z`,
     ...fields,
@@ -73,6 +75,17 @@ export function folderRows(name: string): string[] {
   return within(screen.getByRole('region', { name }))
     .queryAllByRole('link')
     .map((row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`);
+}
+
+/**
+ * The page's own picture on show in `element` (a Link's row): its address, `undefined` while the
+ * source's icon shows instead. A picture nothing drew yet is there, unseen.
+ */
+export function pagePictureIn(element: HTMLElement): string | undefined {
+  const picture = element.querySelector('img');
+  return picture !== null && picture.style.visibility !== 'hidden'
+    ? new URL(picture.src).pathname
+    : undefined;
 }
 
 /**

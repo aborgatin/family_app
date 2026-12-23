@@ -14,7 +14,10 @@ import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
 import javax.imageio.ImageIO;
 
-/** Made-up pictures for the cover tests, as files, and what is seen in a file. */
+/**
+ * Made-up pictures for the tests of covers and Links' pictures, as files, and what is seen in a
+ * file.
+ */
 public final class Photos {
 
   private Photos() {}
@@ -42,7 +45,7 @@ public final class Photos {
   }
 
   /** A photo with as much detail as there can be, so the hardest to make small. */
-  static byte[] noise(int width, int height) {
+  public static byte[] noise(int width, int height) {
     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
     Random random = new Random(1);
     for (int x = 0; x < width; x++) {
@@ -132,7 +135,7 @@ public final class Photos {
         .array();
   }
 
-  static BufferedImage read(byte[] file) {
+  public static BufferedImage read(byte[] file) {
     try {
       return ImageIO.read(new ByteArrayInputStream(file));
     } catch (IOException e) {

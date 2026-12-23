@@ -16,8 +16,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `links`, `recipes`, `files`, `home`, `mcp`, `command`, `webapp`), where their
-  public API is listed, their internals
+  `goals`, `ideas`, `links`, `recipes`, `picture`, `files`, `home`, `mcp`, `command`, `webapp`),
+  where their public API is listed, their internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -53,6 +53,9 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   Kotlin's standard library for the same three calls.
 - metadata-extractor (#253), only to read which way up a photo is (EXIF) before it becomes a
   Recipe's cover; the JDK's `ImageIO` does the rest.
+- Apache HttpClient 5 (#263, versioned by Spring Boot), only for reading the page of a saved Link:
+  it connects to the very addresses its `DnsResolver` answers, so what was checked is what is
+  connected to; the JDK's client looks the name up itself. jsoup, only to parse that page.
 - Apache PDFBox 3 (#178), for an Assistant reading a PDF Document (`get_document`): a page's text
   layer as text, a scan's page rendered as an image. Its `commons-logging` jar is excluded (Spring's
   `spring-jcl` provides that API); `jbig2-imageio` decodes JBIG2 scans. JPEG 2000's decoder
@@ -77,7 +80,7 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                             | none (required)   | Web Push key pair, P-256 in base64url (`WebPushGateway`)  |
 | `VAPID_SUBJECT`                                                     | none (required)   | `mailto:` contact sent to the push services               |
 | `REMINDER_MORNING_TIME`                                             | `09:00`           | when a Due date without a time is due, in `TZ`            |
-| `DOCUMENTS_ENCRYPTION_KEY`                                          | none (required)   | AES-256 key of stored files (Documents, Recipes' covers), 32 bytes in base64 (`EncryptedFiles`) |
+| `DOCUMENTS_ENCRYPTION_KEY`                                          | none (required)   | AES-256 key of stored files (Documents, Recipes' covers, Links' pictures), 32 bytes in base64 (`EncryptedFiles`) |
 | `DOCUMENTS_FOLDER`                                                  | empty             | keeps the stored files in this folder (`FolderFileStore`; `scripts/dev.sh`) |
 | `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | none (required without `DOCUMENTS_FOLDER`) | the S3-compatible bucket of stored files: R2's `https://<account id>.r2.cloudflarestorage.com` and the bucket's name (`S3FileStore`) |
 | `DOCUMENTS_S3_ACCESS_KEY_ID`, `DOCUMENTS_S3_SECRET_ACCESS_KEY`      | none (required without `DOCUMENTS_FOLDER`) | the bucket's API token (`S3FileStore`) |
@@ -138,8 +141,9 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266) |
-| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the photo made small), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266) |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
+| `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`), `ModuleChoiceQueries` (`ModuleChoices`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
@@ -156,22 +160,23 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 (`ModuleChoices`), `notifications → medical` (`MedicineDoseLogged`), `notifications → ideas` (its
 three events), `notifications → error`, `medical → sync`, `medical → family`
 (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `medical → files`, `ideas
-→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes → lists`
-(`ItemNames`, `RecipesOfItems`), `links → sync`, `links → error`, `links → icon`, `links → lists`
-(`Visibility`), `links → family` (`Members`, `FirstMemberRegistered`, `MemberJoined`,
-`PasswordResetCompleted`), `home → sync`, `home → error`, `goals → sync`, `goals → family`
-(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
-publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
-`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
-`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
-`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp →
-goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links`
-(`Links`, #265), `mcp → recipes` (`Recipes`, `RecipeCovers`, `RecipeFields`, #254), `mcp → error`,
-and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
-`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
-(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
-allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
-from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes →
+picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`), `links → sync`, `links → error`, `links
+→ icon`, `links → files`, `links → picture`, `links → lists` (`Visibility`), `links → family`
+(`Members`, `FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home → sync`, `home
+→ error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals →
+lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158),
+`goals → notifications` (it implements `UnratedMonths`, owned by `notifications`, for the month
+Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest` checks both
+directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists`
+(`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp →
+ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
+`RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
+(`lists` reaches Members through `Operation.memberId()`, and `family` for the
+`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
+and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
+when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
+only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
 that scope on purpose, because none of them belongs to the Family domain and each is shared or
@@ -1193,8 +1198,9 @@ read only by the pull, no REST endpoints.
 
 Links «Ссылки» (spec #235, #262): Folders, the Links in them, each Member's Pins of Folders and the
 Folder each used last. Written only by the push and read only by the pull (rules: sync.md "Folders",
-"Links", "Folder Pins"); its only REST endpoints are the iOS Shortcut's and its keys' (below). It
-copies the patterns of `lists`, not its tables; `Visibility` is the one type it takes from there.
+"Links", "Folder Pins"); its only REST endpoints are the iOS Shortcut's and its keys', and the
+Links' pictures (below). It copies the patterns of `lists`, not its tables; `Visibility` is the one
+type it takes from there.
 
 - `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title and
   note), `FolderPinService` (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written
@@ -1225,11 +1231,39 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `folderToOfferFirst(memberId)`, the Folder they last saved a Link into themselves, else their
     starting one, else the first they see; `contents(folderId, memberId)`, the Folder with its Links
     newest first, or `folder.not_found`; `link(linkId, memberId)`; `search(memberId, text)` over
-    title, note and address, ignoring case and ё/е, as the web's search does.
-  - `SavedLink.shownName()`: what a Link is called in a list or a push: its title, else its note,
-    else its address.
+    the title shown, note and address, ignoring case and ё/е, as the web's search does.
+  - `SavedLink`: `title` is the one a Member wrote, `pageTitle` the page's; `shownTitle()` is the
+    first of them there is, `shownName()` what a Link is called in a list or a push: the title
+    shown, else its note, else its address.
 - Another module writes a Link through `sync.Writes`, as an Assistant's tools do (#265), so that
   every rule and event above holds. A write with a `via` leaves the Member's last used Folder alone.
+- **Previews** (#263): the title and a small picture of a Link's page, `link.page_title` and
+  `link.picture_id`, set only by the server, whatever way the Link came.
+  - `PendingPreviews` (`pending_link_preview`): written with the Link, or with its new address,
+    which also clears the old preview. `LinkPreviews` reads one page at a time on its own thread,
+    after the commit and with no transaction or lock open, and again after a restart. A page that
+    can't be read now (no answer, 5xx, 429) is tried again after a minute and an hour, then never;
+    one refused or giving nothing never is. A failure shows nowhere.
+  - The result is written under the `SyncLock` on the Link read again: not when it was deleted or
+    has another address by then. It touches only the two columns: no `LinkAdded`, no last used
+    Folder, never the Member's `title`.
+  - `links.preview.PagePreviews`: YouTube through its public oEmbed; any other page by
+    `og:title` / `twitter:title` / `<title>` and `og:image` / `twitter:image`, from its first
+    1 MB. A page that only names its site, or a redirect to a login page (Instagram), gives nothing.
+  - `links.preview.SafeFetch` is the only way out, for the page, oEmbed and the picture alike: http
+    and https on their own ports; every address the name resolves to must be public
+    (`PublicAddresses`, IPv4 and IPv6), and the connection goes to those very addresses; at most 5
+    redirects, each checked anew; 10 s and a byte limit in all, whatever the site does
+    (`links.previews.time-limit`, not an operator's setting).
+  - `LinkPictures`: at most 5 MB and 12.5 megapixels, checked before decoding, made a JPEG of at
+    most 320 pixels and 40 KB (`picture.SmallPictures`, its own, so it never holds up a cover),
+    stored encrypted under `link-pictures/<id>`. `GET /api/links/pictures/{id}` serves it to a
+    Member who sees the Link. A new address, deleting the Link or its Folder delete the object soon
+    after the commit, on a thread of its own. An app stopped just then leaves the object behind.
+  - `links.previews.enabled: false` reads nothing: tests (`FakeInternet` stands in for the sites in
+    those of previews) and screenshots.
+  - Tested by `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest` and
+    `links.PreviewsSurviveRestartTest`.
 - **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
   [`shortcut.md`](../shortcut.md)):
   - `ShortcutKeys`: a key per phone, 32 random bytes in base64url, answered once by `POST
@@ -1279,7 +1313,7 @@ Written only by the push and read only by the pull, but for the pictures of cove
   `{coverId}`) and `GET /api/recipes/covers/{coverId}` (the JPEG; needs a session), both over
   `RecipeCovers`, so an Assistant's upload (#254) calls its `set(recipeId, file, alongside)`;
   `alongside` runs in the transaction that gives the Recipe its cover.
-  - `CoverImage` makes the photo small: JPEG or PNG by its content
+  - `CoverImage` makes the photo small (`picture.SmallPictures`): JPEG or PNG by its content
     (`recipe.cover_unsupported_type`), at most 20 MB and 60 megapixels (`recipe.cover_too_large`),
     turned the right way up by its EXIF, at most 1280 pixels long and 400 KB, a JPEG with no
     metadata. Only that is stored. One photo is decoded at a time, since a large one takes 50 to
@@ -1302,10 +1336,19 @@ Written only by the push and read only by the pull, but for the pictures of cove
   (pictures made by `Photos`) and `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the
   multipart limit).
 
+### `picture`
+
+`SmallPictures` makes the small JPEG that is stored out of a file anybody could have sent (#253,
+#263): JPEG or PNG by its content, the pixels checked before decoding, the right way up, no
+metadata. Each maker has its own limits and reads one picture at a time, so Links' pictures never
+wait for a Recipe's cover, nor the other way round. `UnusablePictureException` says why there is
+none; the caller's error codes are its own.
+
 ### `files`
 
 Files too big for the database, encrypted (spec #128 "File store port", ADR-0010): Documents
-(`medical`) and covers (`recipes`). A module keeps its own prefix of keys.
+(`medical`), covers (`recipes`) and Links' pictures (`links`). A module keeps its own prefix of
+keys.
 
 - `EncryptedFiles`, all other modules see: `put(key, bytes)`, `get(key)` (empty when missing),
   `delete(key)`, which logs a failure and never throws, and `deleteAfterCommit(key, unused)`, which
@@ -1407,6 +1450,7 @@ there):
 | `GET /api/documents/{id}/file`                                 | the decrypted file with its stored `Content-Type`, `Content-Disposition: attachment` (the title and extension), `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
 | `POST /api/recipes/{id}/cover`                                 | multipart: `file` (≤ 20 MB and 60 megapixels; JPEG or PNG by content) → `201 {coverId}`; the Recipe naming it comes through the pull |
 | `GET /api/recipes/covers/{coverId}`                            | the cover, `image/jpeg`, `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
+| `GET /api/links/pictures/{pictureId}`                          | the small picture of a Link's page, `image/jpeg`, for a Member who sees the Link; headers as a cover's |
 | `PUT /api/goals/switch`                                        | `{enabled}` → `{enabled}`: the Member's Goals switch, idempotent; the `goals_profile` row comes through the pull |
 | `GET/POST /api/shortcut-keys`, `DELETE /api/shortcut-keys/{id}` | the Member's Shortcut keys `[{id, name, createdAt, lastUsedAt}]`, newest first / create from `{name}` (`201`, the only answer with `key`) / revoke (`204`, idempotent) |
 | `GET /api/shortcut/folders`, `POST /api/shortcut/links` (a Shortcut key, no session) | the iOS Shortcut's (`links` above) |
@@ -1462,6 +1506,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 409    | `document.event_has_document`                     | an upload to an Illness event that already carries a Document other than the one it `replaces` (`params.illnessEventId`) |
 | 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
 | 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
+| 404    | `link.picture_not_found`                          | `GET /api/links/pictures/{id}`: no Link the Member sees has it, or its object is gone (`params.pictureId`) |
 | 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB or 60 megapixels                                   |
 | 415    | `recipe.cover_unsupported_type`                   | a cover's photo that is not a readable JPEG or PNG by its content             |
 | 413    | `document.too_large`                              | a Document's file over 20 MB                                                  |
@@ -1718,6 +1763,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V52__links.sql`                | `folder` (syncable; Owner → `member`; icon codes nullable, checked in Java), `link` (syncable; → `folder`, Creator → `member`; indexed by Folder), `folder_pin` (syncable; → `folder`, Member → `member`; indexed by Folder), `last_folder` (syncable, pull-only; one row per Member); the starting Folder «Моё» of every Member there (#262) |
 | `V53__link_notifications.sql`   | `pending_link_batch` (key actor → `member`, Folder → `folder`; first and last change, `via`), `pending_link_batch_link` (→ `pending_link_batch` cascading, → `link`; `position` for the order), `folder_mute` (syncable; → `folder`, Member → `member`; indexed by Folder) (#264) |
 | `V54__shortcut_key.sql`         | `shortcut_key` (Member → `member` cascading; `name`, `key_hash` unique, `created_at`, `last_used_at`): Shortcut keys (#266) |
+| `V55__link_preview.sql`         | `link.page_title`, `link.picture_id` (unique; both optional): what the server read of the Link's page; `pending_link_preview` (→ `link` cascading; `address`, `attempts`, `due_at`): the pages still to be read (#263) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1739,8 +1785,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
   `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
   `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
-  `assistant_call`, `assistant_action`, `shortcut_key`) have no sync columns and may be
-  hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a 32-byte check.
+  `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`) have no sync columns
+  and may be hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
 
@@ -1833,6 +1879,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
+  | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
 

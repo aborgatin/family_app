@@ -496,6 +496,59 @@ const shortcutKeys = async (page, { sql }) => {
 };
 /** The Member's Shortcut keys on /settings/shortcut. */
 const SHORTCUT_KEYS = section("Ключи");
+/**
+ * Gives Links of `fillLinks` what the server reads of their pages (#263), by SQL, their pictures drawn
+ * here: the YouTube one keeps its own title, the Telegram one has no picture and the Instagram one
+ * nothing; one picture can't be loaded.
+ */
+const linkPreviews = async (page, { sql }) => {
+  const picture = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 180;
+    const g = canvas.getContext("2d");
+    const sky = g.createLinearGradient(0, 0, 0, 180);
+    sky.addColorStop(0, "#f2b36b");
+    sky.addColorStop(1, "#c4632d");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 320, 180);
+    g.fillStyle = "#fbe6b8";
+    g.beginPath();
+    g.arc(175, 70, 26, 0, 2 * Math.PI);
+    g.fill();
+    g.fillStyle = "#5b2a18";
+    g.beginPath();
+    g.moveTo(0, 150);
+    g.quadraticCurveTo(130, 70, 320, 160);
+    g.lineTo(320, 180);
+    g.lineTo(0, 180);
+    g.fill();
+    return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  await page.route("**/api/links/pictures/*", (route) =>
+    route.request().url().endsWith("4")
+      ? route.fulfill({ status: 404 })
+      : route.fulfill({ contentType: "image/jpeg", body: Buffer.from(picture, "base64") }),
+  );
+  await sql(`
+    UPDATE link SET page_title = p.title, picture_id = p.picture::uuid
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000001', 'Dune: Part Three | Official Trailer', '91c00000-0000-4000-8000-000000000001'),
+      ('11c00000-0000-4000-8000-000000000003', 'Кино на вечер', NULL),
+      ('11c00000-0000-4000-8000-000000000004', 'Зелёная миля (1999): о фильме, актёры, отзывы зрителей', '91c00000-0000-4000-8000-000000000002')
+    ) AS p (id, title, picture)
+    WHERE link.id = p.id::uuid;
+    UPDATE link SET page_title = 'Поезд', picture_id = '91c00000-0000-4000-8000-000000000004'
+    WHERE id = '11c00000-0000-4000-8000-000000000005';`);
+  await page.reload();
+};
+/** Steps on /links that fill it, with previews, and open the Folder «Кино» with its pictures drawn. */
+const cinemaPictures = [
+  fillLinks,
+  linkPreviews,
+  { click: "role=link[name=/^Кино/]" },
+  { waitFor: 'role=link[name=/^Дюна/] >> img[style*="visible"]' },
+];
 /** Steps on /links that fill it and open the Folder «Кино». */
 const cinemaFolder = [
   fillLinks,
@@ -4659,6 +4712,31 @@ export default {
         ...cinemaFolder,
       ],
     },
+    // The same with previews (#263): two pictures, a page's title for a Link without its own, and
+    // the Instagram Link, whose page gives nothing.
+    {
+      name: "folder-pictures",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaPictures,
+        { waitFor: 'role=link[name=/^Зелёная миля/] >> img[style*="visible"]' },
+      ],
+    },
+    // A Link found whose picture can't be loaded shows its source's icon.
+    {
+      name: "links-search-picture-missing",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkPreviews,
+        { fill: 'role=searchbox[name="Поиск"]', value: "поезд" },
+        { waitFor: section("Найдено") },
+      ],
+    },
     // A Folder without Links.
     {
       name: "folder-empty",
@@ -4822,6 +4900,18 @@ export default {
         { click: "role=link[name=/^Дюна/]" },
         { waitFor: 'role=combobox[name="Папка"]' },
         { waitFor: "text=/^Добавила Анна/" },
+      ],
+    },
+    // A Link without a title of its own: its page's, in grey in «Название», and its picture (#263).
+    {
+      name: "link-picture",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaPictures,
+        { click: "role=link[name=/^Зелёная миля/]" },
+        { waitFor: 'role=main >> img[style*="visible"]' },
       ],
     },
     // A Link of only an address, a long one.

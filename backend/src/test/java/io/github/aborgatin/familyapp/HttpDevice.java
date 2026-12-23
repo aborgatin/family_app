@@ -9,6 +9,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -33,6 +34,12 @@ public final class HttpDevice {
    */
   public static ConfigurableApplicationContext startApp(
       JdbcConnectionDetails postgres, Class<?>... testConfigurations) {
+    return startApp(postgres, List.of(), testConfigurations);
+  }
+
+  /** The same with command-line {@code arguments}, which win over the tests' settings. */
+  public static ConfigurableApplicationContext startApp(
+      JdbcConnectionDetails postgres, List<String> arguments, Class<?>... testConfigurations) {
     return new SpringApplicationBuilder(FamilyAppApplication.class)
         .sources(testConfigurations)
         .properties(
@@ -40,7 +47,7 @@ public final class HttpDevice {
             "DATASOURCE_URL=" + postgres.getJdbcUrl(),
             "DATASOURCE_USERNAME=" + postgres.getUsername(),
             "DATASOURCE_PASSWORD=" + postgres.getPassword())
-        .run();
+        .run(arguments.toArray(String[]::new));
   }
 
   public HttpDevice at(ConfigurableApplicationContext app) {

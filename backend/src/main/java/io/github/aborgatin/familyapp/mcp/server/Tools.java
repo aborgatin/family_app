@@ -1253,7 +1253,8 @@ class Tools {
                 "get_folder",
                 "Folder",
                 "One folder with all its links, newest first: id, title, note, address, creator,"
-                    + " added (date and time) and url. What a link doesn't have is left out.",
+                    + " added (date and time) and url. What a link doesn't have is left out. A link"
+                    + " saved without a title has its page's, read some seconds later.",
                 schema(Map.of("folderId", UUID_TEXT), List.of("folderId"))),
             reads::getFolder),
         tool(

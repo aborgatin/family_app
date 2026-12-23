@@ -1863,8 +1863,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   same rule on the server. A Folder's own «+» offers that Folder instead.
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`, `linkSource`: Instagram,
   YouTube, Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's
-  never from a Shared Folder into a Private one), `findLinks` (title, note, address, ignoring case
-  and ё/е), `shownName` (title, else note, else address).
+  never from a Shared Folder into a Private one), `findLinks` (the title shown, note, address,
+  ignoring case and ё/е), `shownTitle` (the Members', else the page's), `shownName` (the title
+  shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
   text is in the address (`?q=`), so back from a Link finds it again. With no Folder, an
@@ -1876,12 +1877,16 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title, note and address each
   auto-saved; «Папка» moves it, and back then leads to the new Folder; who added it
   (`memberByline`). One that is gone, or moved out of sight, says so (`LinksMissing`).
+- **Previews** (#263): `pageTitle` and `pictureId` come with the pull some time after the Link is
+  saved; a changed address drops both here at once. `LinkPicture` is the picture of a row and of
+  «Открыть»: `GET /api/links/pictures/<id>` as a plain lazy image over the source's icon, never kept
+  on the device, so offline the icon shows. The page's title is the placeholder of «Название».
 - **«Новая ссылка»** (`useNewLinkSheet`): only the address is required. The Folder offered is
   the one from when it opened: a pull meanwhile doesn't switch it, and if it goes, «Папка» says
   «Выберите папку» and «Готово» waits for a choice, so a private Link never lands in a Shared Folder
   unseen. Without any Folder its row «Новая папка» makes one, and the Link goes into it.
-- Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx` and
-  `links/linkAddress.test.ts`.
+- Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
+  `links/linkPreviews.test.tsx` and `links/linkAddress.test.ts`.
 
 ## Recipes
 

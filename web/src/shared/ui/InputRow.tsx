@@ -26,7 +26,10 @@ interface InputRowProps {
   busy?: boolean;
   type?: 'text' | 'email' | 'password' | 'url';
   autoComplete?: string;
-  /** Already translated; an example of what to type, shown while the field is empty. */
+  /**
+   * Shown while the field is empty: an example of what to type, already translated, or what holds
+   * without anything typed (a Link's title from its page).
+   */
   placeholder?: string;
   /** `decimal`: a number, maybe with a decimal comma; touch keyboards show digits and a comma. */
   inputMode?: 'decimal';

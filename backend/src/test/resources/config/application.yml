@@ -33,6 +33,12 @@ mcp:
     prune:
       enabled: false
 
+# Saving a Link reads its page (LinkPreviews): off, so that no test calls a real site. The tests of
+# previews turn it on, with made-up sites (FakeInternet).
+links:
+  previews:
+    enabled: false
+
 # A test's real server listens on loopback only, so no other process can take its port: on macOS a
 # later bind of 127.0.0.1 to a port Tomcat holds on the wildcard address succeeds and gets every
 # request to localhost (Docker publishing 127.0.0.1::80 for another worktree's stack test).

@@ -70,7 +70,17 @@ class LinksSyncTest {
         .containsEntry("title", null)
         .containsEntry("note", null)
         .containsEntry("creatorId", SyncRequests.memberId(anna))
-        .containsOnlyKeys("folderId", "address", "title", "note", "creatorId", "createdAt");
+        .containsEntry("pageTitle", null)
+        .containsEntry("pictureId", null)
+        .containsOnlyKeys(
+            "folderId",
+            "address",
+            "title",
+            "note",
+            "pageTitle",
+            "pictureId",
+            "creatorId",
+            "createdAt");
   }
 
   @Test

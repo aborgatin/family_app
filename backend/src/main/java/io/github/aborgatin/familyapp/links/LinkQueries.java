@@ -142,7 +142,7 @@ class LinkQueries implements Links {
         links.findByFolderIdInAndDeletedFalse(seen).stream()
             .filter(
                 link ->
-                    contains(link.title(), wanted)
+                    contains(link.shownTitle(), wanted)
                         || contains(link.note(), wanted)
                         || contains(link.address(), wanted))
             .toList());
@@ -181,6 +181,7 @@ class LinkQueries implements Links {
                     link.creatorId(),
                     link.address(),
                     link.title(),
+                    link.pageTitle(),
                     link.note(),
                     link.createdAt(),
                     seenBy(foldersById.get(link.folderId()), everyMember)))

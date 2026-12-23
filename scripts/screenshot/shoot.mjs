@@ -266,6 +266,8 @@ function backendEnv(pg, port) {
     // The seed registers four OAuth clients from one address, again for every variant of an
     // `isolate` route: far more than an Assistant's per-IP limit allows in an hour.
     ASSISTANTS_REGISTRATION_LIMIT_PER_IP: '100000',
+    // A Link saved by a step has a made-up address: no real site is asked for its page (#263).
+    LINKS_PREVIEWS_ENABLED: 'false',
     // Document files of this run, next to its logs (the folder store, as `scripts/dev.sh` uses).
     DOCUMENTS_FOLDER: path.join(logDir, 'documents'),
   };
