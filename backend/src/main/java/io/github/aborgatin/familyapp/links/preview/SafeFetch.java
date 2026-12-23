@@ -160,9 +160,12 @@ class SafeFetch {
     private boolean over;
     @Nullable private Socket socket;
 
-    /** The next socket to connect; the one before is done with. */
+    /**
+     * The next socket to connect; the one before is done with. The clock is asked too: a connection
+     * given up at the end of the time may be so just before {@link #stop} has run.
+     */
     synchronized Socket socket() throws IOException {
-      if (over) {
+      if (over || System.nanoTime() - end >= 0) {
         throw new SocketTimeoutException("no answer in time");
       }
       socket = internet.socket();
