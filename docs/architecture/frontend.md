@@ -356,7 +356,9 @@ code that touches IndexedDB or the sync API:
   Ideas, #191; version 18 adds `idea_comment`, indexed by `ideaId`, a dependent table of its Idea,
   #192; version 19 adds `pin`, the Member's Pins, indexed by `listId` but not a dependent table of
   its List, #214; version 20 adds `module_choice`, the Member's Module choices, #234; version 21
-  adds `recipe`, the Family's Recipes, #252; version 22 adds `usually_at_home`, #255). A row of
+  adds `recipe`, the Family's Recipes, #252; version 22 adds `usually_at_home`, #255; version 23
+  adds `item_recipe`, the Items' links to Recipes, indexed by `itemId`, a dependent table of its
+  Item, #256). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -413,8 +415,10 @@ code that touches IndexedDB or the sync API:
     fields) in one transaction, so their Outbox operations go together and in order (a new Illness,
     then its first event; a new Goal, then its Goal list); `writeRows(writes)`: the same with
     deletes among them (a `RowDelete`, `{table, id, delete: true}`: a Habit's delete, then the unit
-    of each Goal it turns into a Number one); `deleteRow(table, id)`. Both write the row and the
-    Outbox in one transaction and resolve at once, online or not;
+    of each Goal it turns into a Number one), or a `RowForget` (`{table, id, hereOnly: true}`: the
+    row goes from this device and nothing is sent, as the server does the same or sends it again);
+    `deleteRow(table, id)`. Both write the row and the Outbox in one transaction and resolve at
+    once, online or not;
   - `useSaveRejection()` → `{message, dismiss}`: the message about the last operation the server
     rejected (`saveRejection.ts`, I3: `list.not_found`, `list.owner_only`, `list.kind_immutable`,
     `list.wish_shared_only`, `child_field.value_type_immutable`, `sync.read_only`,
@@ -1132,7 +1136,10 @@ Its `id` never changes, as the choices name it. While it is a trial it:
 - adds no entry to the Announcement catalog (the entry comes in the release that makes it live);
 - sends no Notifications to a Member who has it off. The server doesn't know which Modules are
   trials, so the sender must be told: only a stored `shown` of `true` counts as on;
-- shows a Member who has it off nothing on shared screens (Home, the Child page, a List).
+- shows a Member who has it off nothing on shared screens (Home, the Child page, a List). What it
+  puts there asks `useModuleOn(id)` (`features/home`; `undefined` until a pull has brought the
+  choices): `app/RecipesModule.tsx` does for Recipes, since `home` imports the Modules' paths and a
+  Module can't import `home`.
 
 Tests: `home/homeBlocks.test.tsx` for the blocks, and `home/moduleChoices.test.tsx`, which puts
 Modules of its own in place of `MODULES`.
@@ -1799,7 +1806,7 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Recipes
 
-«Рецепты» (spec #218, tickets #252, #253), `features/recipes`, a Trial Module:
+«Рецепты» (spec #218, tickets #252, #253, #255, #256), `features/recipes`, a Trial Module:
 
 - **Data**: `useRecipe(id)`, one Recipe with the ways to change it, over `useRecipes()` → `{load,
   add(id, name, source), setText, setNumber, setMakeAhead, setFavourite, setIngredients, setSteps,
@@ -1834,27 +1841,39 @@ the cards the Member may see (their own and the Children's); the client still fi
   `useToShopping(recipe)`: each name once, in «Купить» or «Обычно есть дома» (collapsed), and the
   Shopping list, the one a Recipe last went to from this device (`recipeShoppingList.ts`, kept on
   adding), else the first by name. A name open on the List is a plain row «уже в списке»; what the
-  Member ticked stays when the List changes. «Добавить» makes one batch (`upsertRows`): the names
-  whose group changed, then the Items. A `Toast` on the Recipe confirms it.
+  Member ticked stays when the List changes. «Добавить» makes one batch (`writeRows`): the names
+  whose group changed, then the Items, each with its link to the Recipe; a name under «Купить» that
+  is open there already gets only the link. A `Toast` on the Recipe confirms it.
   - `useUsuallyAtHome()` reads and writes `usually_at_home`; `undefined` (the sheet says
     «Загрузка…») until `useTablePulled`, since without the Defaults everything looks like something
     to buy (S8).
-  - `useShoppingLists()` (`features/lists`) → `{lists, isOpen(listId, name), writes(listId,
-    names)}`: all a Recipe needs of the Shopping lists. `writes` skips open names, opens a bought
-    one again, and gives each the Category the name last had in the List: the Item history's
-    `categoryId`, or, later than that, the Item this device last added, renamed, moved or opened
-    again and hasn't pulled back (`placedHereAt`, never sent). A Category that is gone is none. An
-    Item changed and deleted before the device is back online is forgotten until the server's
-    history arrives.
+  - `useShoppingLists()` (`features/lists`) → `{lists, isOpen(listId, name), isLinked(listId, name,
+    recipeId), writes(listId, recipeId, names)}`: all a Recipe needs of the Shopping lists. `writes`
+    skips open names, opens a bought one again, and gives each the Category the name last had in the
+    List: the Item history's `categoryId`, or, later than that, the Item this device last added,
+    renamed, moved or opened again and hasn't pulled back (`placedHereAt`, never sent). A Category
+    that is gone is none. An Item changed and deleted before the device is back online is forgotten
+    until the server's history arrives.
+- **«Из рецептов»** `RecipeChips` (#256): above a Shopping list, a chip per Recipe with an open Item
+  there, by name. `ListPage` takes it as `aboveShoppingList`, so `lists` knows nothing of Recipes;
+  `app/RecipesModule.tsx` renders it only with the Module on. × works at once and offline, and a
+  `Toast` offers «Отменить» until it is closed, or the next ×, or the screen is left.
+  - `useRecipesOnList(listId)` (`features/lists/itemRecipes.ts`) → `{recipeIds, takeBack(recipeId),
+    restore(taken)}`. `takeBack` sends only the deletes of the links. Items that are not `typed` and
+    have no other link go from this device (`RowForget`); the server takes them back too, or sends
+    back one it knows another reason for (sync.md "Items' links to Recipes").
+  - Typing the name of an open Item on a Shopping list sends `typed: true`, always (`RowWrite`'s
+    `always`): this device may not know that it is a Recipe's.
 - **Its form** `RecipeEditPage`: fields auto-saved one by one; `EntriesSection` for the Ingredients
   and the steps alike (a sheet to add or change, «Изменить» to reorder and remove, after asking);
   «Удалить рецепт» asks, leaves for `/recipes`, then deletes.
 - **Covers** (#253, ADR-0016): the Recipe's `coverId` comes through sync, the picture doesn't.
   - `CoverKeeper` (over `useCoverIds()`), a child of `AuthGuard` in `routes.tsx`, runs while a
-    Member is logged in, on any screen and with the Module off too. `keepCovers()` fetches the
-    covers Recipes name and the device hasn't got, one at a time, one on show first, and forgets
-    those no Recipe names. A fetch that failed is tried again once the server is reachable, and
-    after 5 s doubling to 5 min.
+    Member is logged in and has the Module on (`on`, from `app/RecipesModule.tsx`), on any screen:
+    turning it on starts the fetching, turning it off stops it and keeps the covers already here.
+    `keepCovers()` fetches the covers Recipes name and the device hasn't got, one at a time, one on
+    show first, and forgets those no Recipe names. A fetch that failed is tried again once the
+    server is reachable, and after 5 s doubling to 5 min.
   - `recipeCovers` (`@/shared/files`, a `KeptFiles`) is their own cache, `family-app-recipe-covers`,
     beside `openedDocuments`: what one forgets never touches the other. A picture whose download
     ends after a logout isn't kept.
@@ -1866,8 +1885,9 @@ the cards the Member may see (their own and the Children's); the client still fi
     turns a HEIC photo into a JPEG as it is chosen.
 - Tested by `covers.test.tsx` (all of covers), `recipes.test.tsx` (the Module, the tabs, adding,
   offline, the store upgrade), `recipe.test.tsx` (the screen, the stepper, the form, deleting, two
-  devices), `toShopping.test.tsx` (the sheet, what it learns, the Category, offline),
-  `recipeSearch.test.tsx`, `amounts.test.ts` and `usuallyAtHome.test.ts`.
+  devices), `toShopping.test.tsx` (the sheet, what it learns, the Category, offline, and the cases
+  of `shared/cases/toShopping.json`), `recipeChips.test.tsx` (the chips, × in every mix,
+  «Отменить»), `recipeSearch.test.tsx`, `amounts.test.ts` and `usuallyAtHome.test.ts`.
 
 ## PWA
 

@@ -27,8 +27,8 @@ step with the headings).
   RowContextMenu, Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice,
   ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
-  FilterChips, PictureGrid and PictureCard, RowPicture, CoverPicture, CoverHeader, DefaultCover,
-  StepperRow, TextRow, Toast, Spinner
+  FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, CoverPicture, CoverHeader,
+  DefaultCover, StepperRow, TextRow, Toast, Spinner
 
 ## Tokens
 
@@ -196,8 +196,10 @@ plus spacing `n`), `pb-tab-bar-<n>` (the inset, the `TabBar`'s row `--tab-bar-he
   screen («Готово» in the nav bar).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
   whether it starts from a swipe, edit mode ⊖, right-click or a «Удалить …» row. A full swipe only
-  reveals «Удалить». The one exception: the × on a suggestion (`SuggestionRows`) removes the name
-  from the Item history at once, since the name comes back as soon as it is used again (#78).
+  reveals «Удалить». Two exceptions: the × on a suggestion (`SuggestionRows`) removes the name
+  from the Item history at once, since the name comes back as soon as it is used again (#78); and
+  the × of a `RemovableChips` chip, which takes Items off a List at once and offers «Отменить»
+  (#256).
 
 ## Components
 
@@ -1103,6 +1105,14 @@ any number at once, and wraps to a second line when they don't fit. 32px tall on
 target, 28px with a fine pointer. A group named by `label` of toggle buttons (`aria-pressed`): Tab
 reaches each, Space or Enter flips it. For one choice out of several use `SegmentedControl`.
 
+### RemovableChips
+
+What a list below holds the things of, each with an × («Из рецептов» above a Shopping list): a
+`header` as a `GroupedSection`'s, then pills in `subhead`, `label` on `fill`, the size of
+`FilterChips`, wrapping. A pill never gets wider than the row: a long name is cut with «…». Only the
+× (`clear` icon, `secondary-label`) is a button, named by `removeLabel`, with a 44px target on
+touch. It acts at once, without asking, so the screen offers «Отменить» in a `Toast`.
+
 ### PictureGrid and PictureCard
 
 Large pictures two to a row at every width, for things picked by their looks (the Recipes in
@@ -1158,14 +1168,16 @@ above the bottom of the window in the 640px column (16px margins on a phone, abo
 indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
 the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
 Announced as an `alert`; it disables nothing. On the tab screens it floats above the `TabBar`
-instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Four uses:
+instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). An optional
+`action` (`{label, onClick}`) is a text button before the ⓧ. Five uses:
 «Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
 (`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
 `info`, what an upcoming `Tile` will be, placed by its `TileGrid`; and the Goals hub's failure to
 turn Goals off («Нужен интернет, чтобы выключить цели», #224), placed by the hub, since the
 `ActionSheet` that asked has closed and the hub has no footer; and `info`, what «В
-покупки» added to which List, placed by the Recipe, since the List is another screen (#255). No
-other screen places one.
+покупки» added to which List, placed by the Recipe, since the List is another screen (#255); and
+`info` with «Отменить», what the × of a «Из рецептов» chip took off the List, placed by the chips
+(#256). No other screen places one.
 
 ### Spinner
 

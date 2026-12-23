@@ -158,6 +158,7 @@ class McpServerTest {
             "get_recipe",
             "create_recipe",
             "update_recipe",
+            "add_recipe_to_shopping",
             "start_cover_upload",
             "undo_import");
   }

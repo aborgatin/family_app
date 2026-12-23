@@ -4,7 +4,9 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +24,11 @@ public class Recipes {
       Comparator.comparing(Recipe::createdAt).reversed().thenComparing(Recipe::id);
 
   private final RecipeRepository recipes;
+  private final UsuallyAtHomeRepository usuallyAtHome;
 
-  Recipes(RecipeRepository recipes) {
+  Recipes(RecipeRepository recipes, UsuallyAtHomeRepository usuallyAtHome) {
     this.recipes = recipes;
+    this.usuallyAtHome = usuallyAtHome;
   }
 
   /** A Recipe; {@code kcal} and {@code protein} are estimates per serving. */
@@ -59,6 +63,14 @@ public class Recipes {
   @Transactional(readOnly = true)
   public Optional<RecipeView> byId(UUID id) {
     return recipes.findById(id).filter(recipe -> !recipe.deleted()).map(Recipes::view);
+  }
+
+  /** The names usually at home (GLOSSARY), as {@code lists.ItemNames.key} gives them. */
+  @Transactional(readOnly = true)
+  public Set<String> usuallyAtHome() {
+    return usuallyAtHome.findByAtHomeTrueAndDeletedFalse().stream()
+        .map(UsuallyAtHome::name)
+        .collect(Collectors.toSet());
   }
 
   private static RecipeView view(Recipe recipe) {

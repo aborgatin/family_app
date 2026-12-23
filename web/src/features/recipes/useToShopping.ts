@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useShoppingLists } from '@/features/lists';
 import { ingredientKey } from '@/shared/ingredientNames';
-import { upsertRows } from '@/shared/sync';
+import { writeRows } from '@/shared/sync';
 import { readRecipeShoppingList, storeRecipeShoppingList } from './recipeShoppingList';
 import type { Recipe } from './useRecipes';
 import { useUsuallyAtHome } from './useUsuallyAtHome';
@@ -45,7 +45,8 @@ export function useToShopping(recipe: Recipe) {
         ticked: choices.get(key) ?? !atHome,
       };
     });
-    const toAdd = ingredients.filter(({ ticked, open }) => ticked && !open);
+    const taken = ingredients.filter(({ ticked }) => ticked);
+    const toAdd = taken.filter(({ open }) => !open);
     return {
       lists,
       /** `undefined` only when the Member sees no Shopping list. */
@@ -55,19 +56,24 @@ export function useToShopping(recipe: Recipe) {
       tick: ({ key }: SheetIngredient, ticked: boolean) => {
         setChoices((before) => new Map(before).set(key, ticked));
       },
-      canAdd: list !== undefined && toAdd.length > 0,
+      /** Also when all of it is open there already, but not for this Recipe: its chip is missing. */
+      canAdd:
+        list !== undefined &&
+        (toAdd.length > 0 ||
+          taken.some(({ name }) => !shopping.isLinked(list.id, name, recipe.id))),
       /**
-       * Puts the ticked names on the List and remembers each choice, in one step; resolves with
-       * what was added, for the toast.
+       * Puts the ticked names on the List for this Recipe (one already open there is only linked to
+       * it) and remembers each choice, in one step; resolves with what was added, for the toast.
        */
       add: async () => {
         if (list === undefined) return undefined;
         const learned = ingredients.filter(({ ticked, atHome }) => ticked === atHome);
-        await upsertRows([
+        await writeRows([
           ...learned.map(({ name, ticked }) => usuallyAtHome.write(name, !ticked)),
           ...shopping.writes(
             list.id,
-            toAdd.map(({ name }) => name),
+            recipe.id,
+            taken.map(({ name }) => name),
           ),
         ]);
         storeRecipeShoppingList(list.id);

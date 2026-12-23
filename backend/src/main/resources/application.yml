@@ -86,6 +86,7 @@ spring.ai.mcp.server:
     task one importId. «Рецепты» (Recipes) are the Family's; a new one always lands in
     «Сохранённые». Before writing more than a few Recipes, run create_recipe with dryRun for each,
     show the Member the plan as a table and write only after they confirm, all with one importId.
+    To put a Recipe's ingredients on a shopping List use add_recipe_to_shopping, not add_items.
     Documents and Recipes' covers upload in two steps, start_upload or start_cover_upload and then
     an HTTP PUT of the file, so they need a shell with network access to this app's domain: use
     Claude Code or Codex CLI on the computer with the files; cloud sandboxes may be blocked; in a

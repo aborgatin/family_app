@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { usuallyAtHomeId } from '@/features/recipes/useUsuallyAtHome';
 import { ingredientKey } from '@/shared/ingredientNames';
+import { nameBasedId } from '@/shared/sync';
 import { fixtureId } from './fixtures';
 
 /*
@@ -59,6 +60,11 @@ export function ingredient(name: string, fields: Record<string, unknown> = {}) {
  */
 export function atHomeRow(name: string, atHome = true) {
   return { id: usuallyAtHomeId(name), name: ingredientKey(name), atHome };
+}
+
+/** That an Item was added for a Recipe (#256), as the pull sends it, under the id every device gives it. */
+export function itemRecipeRow(itemId: string, recipeId: string) {
+  return { id: nameBasedId(itemId, recipeId), itemId, recipeId };
 }
 
 /** A step of a `recipeRow`. */

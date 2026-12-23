@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { sortableTime } from '@/shared/dates';
 import { ingredientKey } from '@/shared/ingredientNames';
-import { useRows, type RowWrite } from '@/shared/sync';
+import { useRows, type RowForget, type RowWrite } from '@/shared/sync';
+import { forgetLinks, linkWrite, useItemRecipes } from './itemRecipes';
 import { compare } from './itemKeys';
 import type { Category, Item, ItemHistoryName, List } from './listTypes';
 import { newItemId, placedHere, sameNamed } from './useItems';
@@ -13,12 +14,15 @@ export interface ShoppingLists {
   lists: readonly List[];
   /** Whether the List has an open Item with this name. */
   isOpen: (listId: string, name: string) => boolean;
+  /** Whether the open Item with this name there is linked to the Recipe. */
+  isLinked: (listId: string, name: string, recipeId: string) => boolean;
   /**
-   * The writes that put these names on the List, for the batch that also saves what else goes with
-   * them (`upsertRows`). One already open there is left out, and a bought one is opened again, as
-   * when typed by hand; each goes to the Category its name last had in that List, or to none.
+   * The writes that put these names on the List for the Recipe, for the batch that also saves what
+   * else goes with them (`writeRows`). One already open there stays as it is and is linked to the
+   * Recipe; a bought one is opened again, for this Recipe only. Those go to the Category their name
+   * last had in that List, or to none.
    */
-  writes: (listId: string, names: readonly string[]) => RowWrite[];
+  writes: (listId: string, recipeId: string, names: readonly string[]) => (RowWrite | RowForget)[];
 }
 
 /**
@@ -30,10 +34,12 @@ export function useShoppingLists(): ShoppingLists | undefined {
   const items = useRows('item') as Item[] | undefined;
   const categories = useRows('category') as Category[] | undefined;
   const history = useRows('item_history') as ItemHistoryName[] | undefined;
+  const links = useItemRecipes();
 
   return useMemo(() => {
     if (load.status === 'loading') return undefined;
     if (items === undefined || categories === undefined || history === undefined) return undefined;
+    if (links === undefined) return undefined;
     const named = (listId: string, name: string) => sameNamed(items, listId, name, ingredientKey);
     const isOpen = (listId: string, name: string) => {
       const item = named(listId, name);
@@ -43,28 +49,42 @@ export function useShoppingLists(): ShoppingLists | undefined {
     return {
       lists: load.value.filter((list) => list.kind === 'SHOPPING'),
       isOpen,
-      writes: (listId, names) =>
-        names
-          .filter((name) => !isOpen(listId, name))
-          .map((name): RowWrite => {
-            const categoryId = lastCategory(listId, name, { items, categories, history });
-            const bought = named(listId, name);
-            return bought === undefined
-              ? {
-                  table: 'item',
-                  id: newItemId(),
-                  fields: { listId, text: name, ...(categoryId !== null && { categoryId }) },
-                  local: placedHere(),
-                }
-              : {
-                  table: 'item',
-                  id: bought.id,
-                  fields: { done: false, categoryId },
-                  local: { doneById: null, doneAt: null, ...placedHere() },
-                };
-          }),
+      isLinked: (listId, name, recipeId) => {
+        const itemId = named(listId, name)?.id;
+        return links.some((link) => link.itemId === itemId && link.recipeId === recipeId);
+      },
+      writes: (listId, recipeId, names) =>
+        names.flatMap((name) => {
+          const there = named(listId, name);
+          if (there !== undefined && !there.done) return [linkWrite(there.id, recipeId)];
+          const categoryId = lastCategory(listId, name, { items, categories, history });
+          if (there === undefined) {
+            const id = newItemId();
+            const category = categoryId !== null && { categoryId };
+            return [
+              {
+                table: 'item',
+                id,
+                fields: { listId, text: name, ...category, typed: false },
+                local: placedHere(),
+              },
+              linkWrite(id, recipeId),
+            ];
+          }
+          return [
+            {
+              table: 'item',
+              id: there.id,
+              fields: { done: false, categoryId },
+              local: { doneById: null, doneAt: null, ...placedHere() },
+              always: { typed: false },
+            },
+            ...forgetLinks(links, there.id),
+            linkWrite(there.id, recipeId),
+          ];
+        }),
     };
-  }, [load, items, categories, history]);
+  }, [load, items, categories, history, links]);
 }
 
 /**

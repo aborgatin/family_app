@@ -378,6 +378,17 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       clears; `ingredients` and `steps` each as a whole, with new entry ids. Answers as
       `get_recipe`. Log «Изменил рецепт «Борщ»»; only `favourite`: «Перенёс рецепт «Борщ» в
       «Избранные»», «Вернул рецепт «Борщ» в «Сохранённые»», or no row when it is there already.
+    - `add_recipe_to_shopping(recipeId, listId, names?, dryRun?)` (write, #256): «В покупки», by the
+      sheet's rules (`lists.ShoppingLists`). Takes each name of the Recipe that is not usually at
+      home; `names` (one or more) takes exactly those of the Recipe's instead and teaches «Обычно
+      есть дома» nothing. An open Item is only linked, a bought one opened again, and each lands in
+      the Category its name last had there. Answers `{dryRun, recipe, list, added [{id, name,
+      category, url}], alreadyOpen, usuallyAtHome, notInRecipe}`; a dry run writes nothing and has
+      no `id` or `url`. A List that is no Shopping list is `validation.failed`. A second call finds
+      all of it there, and writes and logs nothing. Log «Добавил 2 товара рецепта «Борщ» в
+      «Супермаркет», 1 пропустил», or «Отметил, что товары в «Супермаркет» нужны и для рецепта
+      «Борщ»»; target the List. The other Member's Notification is the one of `add_items`. Tested by
+      `mcp.McpRecipeToShoppingTest`.
     - `start_cover_upload` is under Uploads, below; log target `recipe:<id>`. Tested by
       `mcp.McpRecipesToolsTest`, `McpRecipeCoverUploadTest` and `McpRecipeImportTest`.
   - `NullArguments`: the SDK drops an argument sent as JSON `null` when it reads the call, so this

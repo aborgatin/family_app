@@ -114,6 +114,11 @@ export interface Item {
    * the server's copy arrives; never sent (the server keeps the Category in the Item history).
    */
   placedHereAt?: number;
+  /**
+   * On a Shopping list, whether somebody asked for it by its name (#256); `false`: it is there only
+   * for Recipes (`item_recipe`). Absent, like `true`, on one added here by hand and not pulled yet.
+   */
+  typed?: boolean;
   /** The Creator's Member id. Set by the server: absent until the pull after adding the Item. */
   creatorId?: string;
   /** ISO-8601. Set by the server: absent until the pull after adding the Item. */

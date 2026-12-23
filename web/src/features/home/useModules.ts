@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { MODULES } from './modules';
+import { MODULES, type ModuleId } from './modules';
 import { useHomeChoices } from './useHomeChoices';
 
 /**
@@ -21,4 +21,13 @@ export function useModules() {
       [catalog],
     ),
   );
+}
+
+/**
+ * Whether this Member has the Module on, for what it adds outside its own screens (frontend.md
+ * "Trial Modules"); `undefined` until a pull has brought the Member's choices.
+ */
+export function useModuleOn(id: ModuleId): boolean | undefined {
+  const { items, pulled } = useModules();
+  return pulled ? items?.find((module) => module.id === id)?.shown : undefined;
 }

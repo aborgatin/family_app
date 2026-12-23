@@ -334,7 +334,7 @@ describe('The store upgrade that adds Categories', () => {
     renderApp(`/lists/${groceries.id}`);
 
     await waitFor(() => {
-      expect(syncServer.row('item', milkId)).toEqual({ id: milkId, ...milk });
+      expect(syncServer.row('item', milkId)).toEqual({ id: milkId, ...milk, typed: true });
     });
     expect(await screen.findByRole('textbox', { name: 'Товар «Молоко»' })).toBeInTheDocument();
   });

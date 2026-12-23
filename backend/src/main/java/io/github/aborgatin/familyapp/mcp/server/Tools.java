@@ -859,6 +859,49 @@ class Tools {
         tool(
             define(
                 Scopes.FAMILY,
+                Effect.WRITE,
+                RecipeWrites.ADD_RECIPE_TO_SHOPPING,
+                "Add recipe to shopping",
+                "Puts what a recipe needs on a shopping List «Покупки» (listId from list_lists),"
+                    + " names only, each in the Category it last had there. Leaves out what is"
+                    + " usually at home «Обычно есть дома» and what is open there already, and"
+                    + " answers what was added, alreadyOpen, usuallyAtHome and notInRecipe. The"
+                    + " List shows the recipe above its items, where the Member can take them back"
+                    + " as one, so use this and not add_items for a recipe.",
+                schema(
+                    Map.of(
+                        "recipeId",
+                        UUID_TEXT,
+                        "listId",
+                        UUID_TEXT,
+                        "names",
+                        Map.of(
+                            "type",
+                            "array",
+                            "minItems",
+                            1,
+                            "maxItems",
+                            RecipeFields.ENTRIES_MAX,
+                            "description",
+                            "Instead of all that is not usually at home, exactly these names of"
+                                + " the recipe's ingredients, as get_recipe gives them; also one"
+                                + " usually at home that ran out. Not remembered for next time.",
+                            "items",
+                            Map.of(
+                                "type", "string", "maxLength", RecipeFields.INGREDIENT_NAME_MAX)),
+                        "dryRun",
+                        Map.of(
+                            "type",
+                            "boolean",
+                            "default",
+                            false,
+                            "description",
+                            "Answer what would be added and left out, writing nothing.")),
+                    List.of("recipeId", "listId"))),
+            writes::addToShopping),
+        tool(
+            define(
+                Scopes.FAMILY,
                 Effect.UPLOAD,
                 AssistantUploads.START_COVER_UPLOAD,
                 "Start cover upload",

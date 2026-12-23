@@ -138,7 +138,7 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the photo made small), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`); public: `Recipes` (reading them, #254), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the photo made small), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
@@ -159,10 +159,10 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements `UnratedMonths`,
 owned by `notifications`, for the month Reminder, #163), never `lists → goals` or `notifications →
 goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`, `Children`,
-`PasswordResetCompleted`), `mcp → lists` (`Lists`, `ItemNames`), `mcp → goals` (`GoalsSwitch`,
-`GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → recipes` (`Recipes`,
-`RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
-(`lists` reaches Members through `Operation.memberId()`, and `family` for the
+`PasswordResetCompleted`), `mcp → lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals`
+(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → recipes`
+(`Recipes`, `RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp`
+(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
 `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
 and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
 when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
@@ -475,6 +475,10 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   (List, Assignee, day, time); `deleted(listId)`: whether the List existed and was deleted (a
   Mute of it is then ignored). `ListKind` and `Visibility` are the module's public enums.
   Tested by `lists.ListsQueryTest`.
+- `ShoppingLists.planForRecipe(memberId, listId, recipeId, names)` (`RecipesToShopping`, #256): what
+  putting a Recipe's names on a Shopping list comes to (added, already open, and the `Write`s to
+  push), for `add_recipe_to_shopping`; it writes nothing. The rules are those of the web's
+  `useShoppingLists().writes`: both run `shared/cases/toShopping.json`.
 - `ItemNames.key(name)`: the rule for comparing names in the Item history and Ingredients' (#255:
   case, ё/е and spaces around ignored), the web's `ingredientKey`. Adding by hand (the web's
   `normalizedName`) and `mcp`'s `add_items` keep their own, which ignore case and spaces only.
@@ -593,6 +597,12 @@ code points after trim, `position` a finite number, both required) → `Category
   sees the List may write.
 - `changesSince`: `listId`, `name`, `position`; a tombstone for a deleted Category and for one
   whose List the Member may not see.
+
+Items' links to Recipes (#256) are in the same package: `ItemRecipeEntity` (`item_id`, `recipe_id`
+with no foreign key, `list_id`), `ItemRecipeRepository` and `ItemRecipeService`, the `item_recipe`
+`SyncableTable`; its rules are in sync.md "Items' links to Recipes". `ItemEntity` holds `typed` and
+`taken_back`: `leftByRecipes()` decides what becomes of an Item without links, `bringBack()` undoes
+it. Tested by `lists.ItemRecipesSyncTest`, with × and the other Member's change in either order.
 
 Item history is in the same package: `ItemHistoryEntity` (`list_id`, `normalized_name`, `name`,
 `last_used_at`, `category_id`; the server makes the id), `ItemHistoryRepository`
@@ -1182,7 +1192,8 @@ Written only by the push and read only by the pull, but for the pictures of cove
 - `usually_at_home` (`UsuallyAtHomeService`, #255): the names «В покупки» leaves out, one row per
   name's key (`lists.ItemNames`). `UsuallyAtHome.idOf(name)` is the only id a name's row may have
   (`sync.NameBasedId` in a fixed namespace, the web's too). Never deleted, only set again.
-- `recipes` depends on `lists` for the names' rule; `lists` never depends on `recipes`.
+- `recipes` depends on `lists` for the names' rule; `lists` never depends on `recipes`: a link of an
+  Item to a Recipe (`item_recipe`) is its own table and has only the Recipe's id.
 - Tested by `recipes.RecipesSyncTest`, `recipes.UsuallyAtHomeSyncTest`, `recipes.RecipeCoversTest`
   (pictures made by `Photos`) and `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the
   multipart limit).
@@ -1570,6 +1581,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V47__item_history_category.sql` | `item_history.category_id` (nullable → `category`), filled from each List's newest Item with the name; names of one List that differ only in ё/е become one row (#255) |
 | `V48__usually_at_home.sql`      | `usually_at_home` (syncable; `name` unique, `at_home`): the Ingredient names usually at home, with their Defaults (#255) |
 | `V49__assistant_cover_upload.sql` | `assistant_upload.recipe_id` (nullable), `file_name` nullable: an upload URL for a Recipe's cover (#254) |
+| `V50__item_recipe.sql`          | `item_recipe` (syncable; → `item`, → `list`, `recipe_id` with no foreign key; unique on (`item_id`, `recipe_id`)): which Recipes an Item was added for; `item.typed` and `item.taken_back` (#256) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

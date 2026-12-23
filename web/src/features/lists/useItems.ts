@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { sortableTime } from '@/shared/dates';
-import { deleteRow, upsertRow, useRows } from '@/shared/sync';
+import { deleteRow, upsertRow, useRows, writeRows } from '@/shared/sync';
+import { forgetLinks, useItemRecipes } from './itemRecipes';
 import type { Item, List, ListKind, Repeat } from './listTypes';
 import { compare, normalizedName } from './itemKeys';
 
@@ -21,6 +22,7 @@ export function useItems(
   const { id: listId, kind, doneHiddenAt, doneHiddenHereAt, keepBoughtInPlace } = list;
   const inPlace = kind === 'SHOPPING' && keepBoughtInPlace === true;
   const rows = useRows('item') as Item[] | undefined;
+  const links = useItemRecipes();
 
   const itemsInCategories = useMemo(
     () =>
@@ -59,23 +61,31 @@ export function useItems(
    * A Shopping list never gets a second Item with a name it already has (trimmed, lower-cased): an
    * open one is left as it is and resolves, to be shown; with none open, the most recently created
    * Done one is set open in this Category, sending only `done` and `categoryId`, and the
-   * Description if one is given.
+   * Description if one is given. Either is `typed` from now on: a Recipe's × leaves it (#256), and
+   * one that was bought is no longer for the Recipes it was bought for.
    */
   const add = useCallback(
     async (text: string, categoryId?: string, description?: string): Promise<Item | undefined> => {
       const match = kind === 'SHOPPING' ? sameNamed(rows ?? [], listId, text) : undefined;
-      if (match !== undefined && !match.done) return match;
+      if (match !== undefined && !match.done) {
+        await writeRows([{ table: 'item', id: match.id, fields: {}, always: { typed: true } }]);
+        return match;
+      }
       if (match !== undefined) {
-        await upsertRow(
-          'item',
-          match.id,
+        await writeRows([
           {
-            done: false,
-            categoryId: categoryId ?? null,
-            ...(description !== undefined && { description }),
+            table: 'item',
+            id: match.id,
+            fields: {
+              done: false,
+              categoryId: categoryId ?? null,
+              ...(description !== undefined && { description }),
+            },
+            local: { doneById: null, doneAt: null, ...placedHere() },
+            always: { typed: true },
           },
-          { doneById: null, doneAt: null, ...placedHere() },
-        );
+          ...forgetLinks(links ?? [], match.id),
+        ]);
         return undefined;
       }
       await upsertRow(
@@ -91,7 +101,7 @@ export function useItems(
       );
       return undefined;
     },
-    [rows, listId, kind],
+    [rows, links, listId, kind],
   );
 
   /** Changes the Item's text, sending only the text; resolves with it as saved. */

@@ -289,6 +289,10 @@ _Avoid_: Pin, star, rating, ours
 The Ingredient names the Family seldom has to buy, left out when a Recipe goes to a Shopping list unless a Member ticks them. It starts with Defaults (salt, oil, common spices) and learns from both Members: unticking a name under «Купить» puts it here, ticking it here takes it out. It says nothing about what is at home now.
 _Avoid_: Pantry, stock, staples, inventory
 
+**From recipes** — «Из рецептов»:
+The Recipes a Shopping list has open Items for, a chip each above it. An Item is **typed** when somebody asked for it by its name, before a Recipe did or since, and otherwise there only for its Recipes. A chip's × **takes back** the open Items there only for that Recipe; typed and bought ones, and those another Recipe needs, stay. Only a Member with the Module on sees the chips.
+_Avoid_: Tag, label, recipe group, manual (for typed)
+
 **Make-ahead** — «Заготовка»:
 A Member's mark on a Recipe that is worth cooking in advance and keeping for later; Recipes can be filtered by it.
 _Avoid_: Meal prep, freezer, batch cooking (a Batch is a Notification's)

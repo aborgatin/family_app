@@ -68,6 +68,7 @@ export { FileViewer } from './FileViewer';
 export { Sheet } from './Sheet';
 export { positionAfterMove, risingPositions } from './positionAfterMove';
 export { SortableList, type SortableRow } from './SortableList';
+export { RemovableChips, type RemovableChip } from './RemovableChips';
 export { Toast } from './Toast';
 export { EditButton, type EditMode } from './EditButton';
 export { Card, CardGrid } from './CardGrid';

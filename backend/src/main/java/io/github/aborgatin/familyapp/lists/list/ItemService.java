@@ -40,6 +40,7 @@ class ItemService implements SyncableTable {
   private final ItemRepository items;
   private final CategoryRepository categories;
   private final VisibleLists visibleLists;
+  private final ItemRecipeRepository recipes;
   private final ItemHistoryService history;
   private final Members members;
   private final ApplicationEventPublisher events;
@@ -48,6 +49,7 @@ class ItemService implements SyncableTable {
       ItemRepository items,
       CategoryRepository categories,
       VisibleLists visibleLists,
+      ItemRecipeRepository recipes,
       ItemHistoryService history,
       Members members,
       ApplicationEventPublisher events,
@@ -56,6 +58,7 @@ class ItemService implements SyncableTable {
     this.items = items;
     this.categories = categories;
     this.visibleLists = visibleLists;
+    this.recipes = recipes;
     this.history = history;
     this.members = members;
     this.events = events;
@@ -72,10 +75,15 @@ class ItemService implements SyncableTable {
    * soft-deletes. Delete wins: anything on a deleted Item, creating one in a deleted List, and
    * deleting an unknown one, is ignored. An Item of another Member's Private List, or in an unknown
    * List, is {@code list.not_found} (A1).
+   *
+   * <p>An Item × on a Recipe's chip took back (#256) is deleted too, but not by a Member: an upsert
+   * that carries {@code typed} (its name asked for, or the × undone) or marks it Done (bought
+   * before that device saw the ×) brings it back; a delete makes it deleted for good.
    */
   @Override
   public Outcome apply(Operation operation) {
     Optional<ItemEntity> existing = items.findById(operation.id());
+    existing.filter(ItemEntity::takenBack).ifPresent(item -> changeTakenBack(operation, item));
     // Looked up once: a change needs the List again for its Category and Item history.
     Optional<ListEntity> list =
         existing
@@ -87,6 +95,30 @@ class ItemService implements SyncableTable {
         (upsert, item) ->
             item.isPresent() ? change(upsert, item.get(), list.orElseThrow()) : create(upsert),
         this::delete);
+  }
+
+  private void changeTakenBack(Operation operation, ItemEntity item) {
+    if (visibleLists.find(item.listId(), operation.memberId()).deleted()) {
+      return;
+    }
+    if (operation.type() == Operation.Type.DELETE) {
+      item.markDeleted();
+      items.saveAndFlush(item);
+    } else if (operation.has("typed")) {
+      bringBack(item);
+    } else if (operation.has("done") && done(operation)) {
+      bringBack(item);
+      item.type(true);
+    }
+  }
+
+  /** The Item is back on its List, in its Category unless that was deleted meanwhile. */
+  void bringBack(ItemEntity item) {
+    item.bringBack();
+    if (item.categoryId() != null
+        && categories.findById(item.categoryId()).filter(found -> !found.deleted()).isEmpty()) {
+      item.moveTo(null);
+    }
   }
 
   private Outcome create(Operation operation) {
@@ -102,12 +134,14 @@ class ItemService implements SyncableTable {
     DueDate dueDate = dueDate(operation, DueDate.NONE, list);
     Repeat repeat = repeat(operation, null, dueDate, list);
     UUID assigneeId = assigneeId(operation, null, list);
+    Boolean typed = operation.optionalNonNull("typed", operation::bool);
     Instant now = clock.instant();
     ItemEntity item = new ItemEntity(operation.id(), listId, operation.memberId(), now, details);
     item.moveTo(categoryId);
     item.due(dueDate);
     item.repeat(repeat);
     item.assignTo(assigneeId);
+    item.type(!Boolean.FALSE.equals(typed));
     item.markDone(done, operation.memberId(), now);
     save(item, done, now);
     history.used(list, item.text(), item.categoryId(), now);
@@ -129,8 +163,10 @@ class ItemService implements SyncableTable {
     DueDate dueDate = dueDate(operation, item.dueDate(), list);
     Repeat repeat = repeat(operation, item.repeat(), dueDate, list);
     UUID assigneeId = assigneeId(operation, item.assigneeId(), list);
+    Boolean typed = operation.optionalNonNull("typed", operation::bool);
+    boolean opens = item.done() && !done;
     // The history keeps a name when it is given (a new text) or used again (Done → open).
-    boolean nameUsed = !details.text().equals(item.text()) || (item.done() && !done);
+    boolean nameUsed = !details.text().equals(item.text()) || opens;
     boolean moved = !Objects.equals(categoryId, item.categoryId());
     boolean turnsDone = done && !item.done();
     UUID previousAssigneeId = item.assigneeId();
@@ -140,6 +176,10 @@ class ItemService implements SyncableTable {
     item.due(dueDate);
     item.repeat(repeat);
     item.assignTo(assigneeId);
+    if (typed != null && (typed || opens)) {
+      // For a Recipe, only one that was not on the List: an open one is there for its own reason.
+      item.type(typed);
+    }
     item.markDone(done, operation.memberId(), now);
     // Turning Done true again (the other device's tick) is no turn, so it adds no second copy.
     save(item, turnsDone, now);
@@ -149,7 +189,23 @@ class ItemService implements SyncableTable {
       history.moved(list, item.text(), item.categoryId());
     }
     assigned(item, previousAssigneeId, operation);
+    if (typed != null && operation.has("done")) {
+      addedAgain(item, opens);
+    }
     return Outcome.APPLIED;
+  }
+
+  /**
+   * The bought Item was added again, by its name or for a Recipe: what it was bought for before is
+   * over, so its links go. One that was open here all along (the device saw it bought) keeps them,
+   * and that device, which dropped them, gets them again.
+   */
+  private void addedAgain(ItemEntity item, boolean opened) {
+    if (opened) {
+      recipes.markDeletedOfItem(item.id());
+    } else {
+      recipes.bumpVersionsOfItem(item.id());
+    }
   }
 
   /** Announces a new Assignee of the Item (spec #104), inside the push operation. */
@@ -187,6 +243,7 @@ class ItemService implements SyncableTable {
   private Outcome delete(ItemEntity item) {
     item.markDeleted();
     items.saveAndFlush(item);
+    recipes.markDeletedOfItem(item.id());
     return Outcome.APPLIED;
   }
 
@@ -357,6 +414,7 @@ class ItemService implements SyncableTable {
           fields.put("done", item.done());
           fields.put("doneById", item.doneById() == null ? null : item.doneById().toString());
           fields.put("doneAt", item.doneAt() == null ? null : item.doneAt().toString());
+          fields.put("typed", item.typed());
           fields.put("creatorId", item.creatorId().toString());
           fields.put("createdAt", item.createdAt().toString());
         });

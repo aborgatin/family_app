@@ -9,8 +9,10 @@ import {
   listRow,
   sessionHandler,
 } from '@/test/fixtures';
+import toShoppingCases from '@/shared/cases/toShopping.json';
+import { ingredientKey } from '@/shared/ingredientNames';
 import { upgradeStoreFrom } from '@/test/olderStore';
-import { atHomeRow, ingredient, recipeRow } from '@/test/recipes';
+import { atHomeRow, ingredient, itemRecipeRow, recipeRow } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
@@ -115,7 +117,7 @@ describe('The sheet «В покупки»', () => {
     await add(user);
 
     expect(await screen.findByText('Добавлено в «Супермаркет»: 1 продукт')).toBeInTheDocument();
-    expect(await pushedItems(1)).toEqual([{ listId: groceries.id, text: 'Лук' }]);
+    expect(await pushedItems(1)).toEqual([{ listId: groceries.id, text: 'Лук', typed: false }]);
   });
 
   it('keeps «Обычно есть дома» collapsed and unticked', async () => {
@@ -226,7 +228,7 @@ describe('The Shopping list the Ingredients go to', () => {
     expect(names('Купить')).toEqual(['✓ Лук']);
     expect(names('Обычно есть дома')).toEqual(['Соль']);
     await add(user);
-    expect(await pushedItems(1)).toEqual([{ listId: groceries.id, text: 'Лук' }]);
+    expect(await pushedItems(1)).toEqual([{ listId: groceries.id, text: 'Лук', typed: false }]);
   });
 
   it('opens a bought Item of the name again, as adding by hand does', async () => {
@@ -245,8 +247,156 @@ describe('The Shopping list the Ingredients go to', () => {
 
     await add(user);
 
-    expect(await pushedItems(1)).toEqual([{ done: false, categoryId: dairy.id }]);
+    expect(await pushedItems(1)).toEqual([{ done: false, categoryId: dairy.id, typed: false }]);
     expect(syncServer.operations('item')[0]?.id).toBe(bought.id);
+  });
+});
+
+interface ShoppingCase {
+  name: string;
+  ingredients: string[];
+  usuallyAtHome?: string[];
+  past?: { name: string; category?: string }[];
+  list?: { name: string; category?: string; done?: boolean }[];
+  names?: string[];
+  added: { name: string; opened?: string; category?: string }[];
+  open?: string[];
+  atHome?: string[];
+}
+
+describe('What goes on the List (the rules Assistants’ add_recipe_to_shopping follows too)', () => {
+  it.each(toShoppingCases.cases as ShoppingCase[])('$name', async (rule) => {
+    const categories = new Map(['Овощи', 'Молочное'].map((name) => [name, category(name)]));
+    const categoryId = (name: string | undefined) => categories.get(name ?? '')?.id ?? null;
+    const { past = [], list = [], usuallyAtHome = [], names: told } = rule;
+    const recipe = recipeRow('Обед', { ingredients: rule.ingredients.map((n) => ingredient(n)) });
+    const onList = list.map((row) =>
+      item(row.name, { categoryId: categoryId(row.category), done: row.done === true }),
+    );
+    // The server remembers a name's last Category once, whatever Item had it.
+    const remembered = new Map([...past, ...list].map((row) => [ingredientKey(row.name), row]));
+    syncServer.seed('recipe', [recipe]);
+    syncServer.seed('list', [groceries]);
+    syncServer.seed('category', [...categories.values()]);
+    if (onList.length > 0) syncServer.seed('item', onList);
+    for (const row of remembered.values()) {
+      syncServer.seed('item_history', [history(row.name, categoryId(row.category))]);
+    }
+    syncServer.change('usually_at_home', atHomeRow('Соль').id, { atHome: false });
+    for (const name of usuallyAtHome) syncServer.seed('usually_at_home', [atHomeRow(name)]);
+    const { user } = await start(recipe);
+    if (told !== undefined) {
+      if (usuallyAtHome.length > 0) await showAtHome(user);
+      for (const box of screen.getAllByRole<HTMLInputElement>('checkbox')) {
+        const wanted = told.includes(box.labels?.[0]?.textContent ?? '');
+        if (box.checked !== wanted) await user.click(box);
+      }
+    }
+
+    await add(user);
+
+    const expected = [
+      ...rule.added.map(({ name, opened, category: into }) => ({
+        text: opened ?? name,
+        categoryId: categoryId(into),
+        typed: false,
+      })),
+      ...(rule.open ?? []).map((name) => {
+        const there = onList.find(({ text }) => ingredientKey(text) === ingredientKey(name));
+        return { text: there?.text, categoryId: there?.categoryId, typed: true };
+      }),
+    ];
+    await waitFor(() => {
+      expect(syncServer.rows('item_recipe')).toHaveLength(expected.length);
+    });
+    const linked = syncServer.rows('item_recipe').map(({ itemId }) => {
+      const row = syncServer.row('item', String(itemId));
+      expect(row?.done ?? false).toBe(false);
+      return { text: row?.text, categoryId: row?.categoryId ?? null, typed: row?.typed };
+    });
+    expect(linked).toEqual(expect.arrayContaining(expected));
+    // Nothing else came on the List.
+    expect(syncServer.rows('item')).toHaveLength(
+      onList.length + rule.added.filter(({ opened }) => opened === undefined).length,
+    );
+  });
+});
+
+describe('What the List remembers of the Recipe', () => {
+  const plov = recipeRow('Плов', { ingredients: [ingredient('Лук'), ingredient('Рис')] });
+
+  /** The names of the Items linked to the Recipe, and whether each is typed. */
+  function linkedTo(recipe: { id: string }) {
+    return syncServer
+      .rows('item_recipe')
+      .filter(({ recipeId }) => recipeId === recipe.id)
+      .map(({ itemId }) => syncServer.row('item', String(itemId)))
+      .map((row) => [row?.text, row?.typed]);
+  }
+
+  beforeEach(() => {
+    syncServer.seed('list', [groceries]);
+  });
+
+  it('is each Item taken, one already open there too, and nothing in its Description', async () => {
+    syncServer.seed('item', [item('лук', { description: 'красный' }), item('Соль')]);
+    const { user } = await start();
+
+    await add(user);
+
+    await waitFor(() => {
+      expect(linkedTo(borsch)).toEqual([
+        ['лук', true],
+        ['Говядина', false],
+      ]);
+    });
+    // In one step: an Item never arrives without its link.
+    const pushes = syncServer.pushes.filter(({ operations }) => operations.length > 0);
+    expect(pushes).toHaveLength(1);
+    expect(syncServer.rows('item').map(({ description }) => description ?? null)).toEqual([
+      'красный',
+      null,
+      null,
+    ]);
+    const links = syncServer.rows('item_recipe');
+    expect(links).toEqual(
+      links.map(({ itemId, recipeId }) => itemRecipeRow(String(itemId), String(recipeId))),
+    );
+  });
+
+  it('is that a bought Item opened again is for this Recipe only', async () => {
+    const onion = item('Лук', { done: true });
+    syncServer.seed('item', [onion]);
+    syncServer.seed('recipe', [plov]);
+    syncServer.seed('item_recipe', [itemRecipeRow(onion.id, plov.id)]);
+    const { user } = await start();
+
+    await add(user);
+
+    await waitFor(() => {
+      expect(linkedTo(borsch)).toEqual([
+        ['Лук', false],
+        ['Говядина', false],
+      ]);
+    });
+    expect(linkedTo(plov)).toEqual([]);
+  });
+
+  it('can be all there is to add, once', async () => {
+    syncServer.seed('item', [item('Лук'), item('Говядина')]);
+    const { user } = await start();
+
+    await add(user);
+
+    expect(
+      await screen.findByText('Все эти продукты уже есть в «Супермаркет»'),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(linkedTo(borsch)).toHaveLength(2);
+    });
+    expect(syncServer.operations('item')).toEqual([]);
+    await openSheet(user);
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
   });
 });
 
@@ -480,7 +630,7 @@ describe('The Category an Ingredient lands in', () => {
     expect(names('Обычно есть дома')).toEqual(['Мёд']);
     await add(user);
     expect(await pushedItems(1)).toEqual([
-      { listId: groceries.id, text: 'Тёртый сыр', categoryId: vegetables.id },
+      { listId: groceries.id, text: 'Тёртый сыр', categoryId: vegetables.id, typed: false },
     ]);
   });
 
@@ -523,7 +673,7 @@ describe('With no connection', () => {
 
     reconnect();
     expect(await pushedItems(1)).toEqual([
-      { listId: groceries.id, text: 'Лук', categoryId: vegetables.id },
+      { listId: groceries.id, text: 'Лук', categoryId: vegetables.id, typed: false },
     ]);
     expect(syncServer.row('usually_at_home', atHomeRow('Говядина').id)).toEqual(
       atHomeRow('Говядина'),

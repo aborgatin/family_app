@@ -12,6 +12,9 @@ interface UsuallyAtHomeRepository extends Repository<UsuallyAtHome, UUID> {
 
   Optional<UsuallyAtHome> findById(UUID id);
 
+  /** The names set as at home. */
+  List<UsuallyAtHome> findByAtHomeTrueAndDeletedFalse();
+
   /** Every row written after this Version (for the pull). */
   List<UsuallyAtHome> findByVersionGreaterThan(long version);
 }

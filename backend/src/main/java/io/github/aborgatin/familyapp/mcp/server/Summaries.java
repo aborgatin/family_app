@@ -274,6 +274,20 @@ final class Summaries {
         .formatted(name);
   }
 
+  /**
+   * {@code add_recipe_to_shopping}: «Добавил 5 товаров рецепта «Борщ» в «Супермаркет», 1
+   * пропустил», or that they were all there already.
+   */
+  static String recipeToShopping(String recipeName, int added, int skipped, String listName) {
+    if (added == 0) {
+      return "Отметил, что товары в «%s» нужны и для рецепта «%s»".formatted(listName, recipeName);
+    }
+    String summary =
+        "Добавил %d %s рецепта «%s» в «%s»"
+            .formatted(added, noun(ListKind.SHOPPING, added), recipeName, listName);
+    return skipped == 0 ? summary : summary + ", %d пропустил".formatted(skipped);
+  }
+
   /** A Recipe's cover uploaded outside an import: «Загрузил обложку рецепта «Борщ»». */
   static String coverUploaded(String recipeName) {
     return "Загрузил обложку рецепта «%s»".formatted(recipeName);

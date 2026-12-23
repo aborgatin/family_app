@@ -110,7 +110,8 @@ class ListWrites {
    * {@code add_items(listId, items[≤50])}: names already open in the List (trimmed, ignoring case),
    * or twice in the call, are skipped. On a Shopping list {@code category} names an existing
    * Category (ignoring case); an unknown one puts the Item into the Unnamed category and is
-   * reported.
+   * reported. A name skipped there because it is open makes that Item a typed one, which is no
+   * action of its own.
    */
   @Transactional
   Map<String, Object> addItems(ToolArguments arguments) {
@@ -119,22 +120,29 @@ class ListWrites {
     UUID memberId = writes.lockedMember();
     SeenList list = visible(memberId, listId);
     ListContents contents = lists.contents(listId, memberId, false);
-    Set<String> open = new HashSet<>();
-    contents.items().forEach(item -> open.add(Names.key(item.name())));
+    Set<String> named = new HashSet<>();
+    Map<String, UUID> open = new HashMap<>();
+    contents.items().forEach(item -> open.put(Names.key(item.name()), item.id()));
     Map<String, UUID> categories = new HashMap<>();
     contents.categories().stream()
         .filter(category -> category.id() != null && category.name() != null)
         .forEach(category -> categories.putIfAbsent(Names.key(category.name()), category.id()));
 
     List<Write> toWrite = new ArrayList<>();
+    List<Write> typed = new ArrayList<>();
     List<Map<String, Object>> added = new ArrayList<>();
     List<String> addedNames = new ArrayList<>();
     List<String> skipped = new ArrayList<>();
     List<String> unknownCategories = new ArrayList<>();
     for (ToolArguments item : items) {
       String name = item.requiredText("name");
-      if (!open.add(Names.key(name))) {
+      UUID openItem = open.get(Names.key(name));
+      if (!named.add(Names.key(name)) || openItem != null) {
         skipped.add(name);
+        if (openItem != null && list.kind() == ListKind.SHOPPING) {
+          // Asked for by its name: a Recipe's × leaves it from now on (#256).
+          typed.add(Write.upsert("item", openItem, Map.of("typed", true)));
+        }
         continue;
       }
       UUID itemId = UUID.randomUUID();
@@ -163,6 +171,9 @@ class ListWrites {
       answer.put("url", urls.item(listId, itemId));
       added.add(answer);
       addedNames.add(name);
+    }
+    if (!typed.isEmpty()) {
+      writes.push(memberId, typed);
     }
     if (!toWrite.isEmpty()) {
       writes.push(memberId, toWrite);

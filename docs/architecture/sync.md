@@ -59,6 +59,7 @@ table adds it here.
 | `module_choice` | `V44__module_choice.sql`      | client: UUID v5 of the Module (`ideas`) or Home block (`block:today`, #237) in the Member's id (`nameBasedId`), so one row per Member and Module or block on every device; `shown` and `position` set apart, each `null` until the Member sets it (#234) | #234  |
 | `recipe`      | `V45__recipe.sql`, `V46__recipe_cover.sql` | client (`newRecipeId()`); the Family's, pulled, changed and deleted by every Member; `ingredients` and `steps` are one field each, the last write of a list winning whole; `createdAt` by the server; `coverId` set by a cover's upload (REST), a push only clears it (#252, #253) | #218  |
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
+| `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
@@ -99,7 +100,8 @@ namespace UUID (`nameBasedId(namespace, name)` from `@/shared/sync`, RFC 9562, s
 rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's is the day
 (`YYYY-MM-DD`) in its Habit's id (`checkInId`, #160); a Monthly review's is the month in its
 Member's id (#162); a Module choice's is the Module in its Member's id (#234), a Home block
-choice's the block's code (`block:today`, #237). Two devices writing it offline push the same id, so
+choice's the block's code (`block:today`, #237); an Item's link to a Recipe has the Recipe's id in
+its Item's id (#256). Two devices writing it offline push the same id, so
 they write one row and the last write wins, with no second row to resolve. Such a row is not
 delete-wins: an upsert of its deleted id restores it (an Area rating rated again after «—», a day
 checked in again after unchecking it, a month answered again), unless its parent is deleted.
@@ -127,8 +129,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 - **Last write wins per field, by server arrival.** Operations apply in arrival order; no client
   timestamps are sent or used. Two operations changing different fields of one record both stay.
 - **Delete wins.** Any operation on a deleted record, and deleting an unknown or already deleted
-  id, is `ignored`. The one exception is a row with a name-based id (an Area rating, a Check-in, a
-  Monthly review, "Client UUIDs"): an upsert of its deleted id restores it.
+  id, is `ignored`. The exceptions are a row with a name-based id (an Area rating, a Check-in, a
+  Monthly review, an Item's link to a Recipe, "Client UUIDs"), whose deleted id an upsert restores,
+  and an Item that × on a Recipe's chip took back ("Items' links to Recipes" below).
 - The answer is `{"results": [...], "version": N}`: one result per operation, in order,
   `{"status": "applied"}`, `{"status": "ignored"}` or
   `{"status": "rejected", "code": …, "params": {…}}` (field validation is the usual
@@ -347,6 +350,31 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   The id is the name's own, so a `name` that isn't the id's is `validation.failed`
   (`value.invalid`), and two devices teaching it one name offline write one row. A delete is
   `sync.read_only`.
+- **Items' links to Recipes** (`item_recipe`, ticket #256; owned by `lists`): that an Item of a
+  Shopping list was added for a Recipe. An upsert carries `itemId` and `recipeId` (both required;
+  the Recipe may be any id, since `lists` knows nothing of Recipes) under the id of the two;
+  another id, or an Item of another List kind, is `value.invalid`. It restores a deleted link, and
+  is `ignored` for an Item that is unknown or that a Member deleted. A link follows its Item's List:
+  of another Member's Private one it is `list.not_found` and pulled as a tombstone, also after a
+  Shared List becomes Private. Deleting the Item or its List deletes its links; deleting the Recipe
+  doesn't: its Items stay, and the app hides a chip without its Recipe.
+  - **`item.typed`**: whether somebody asked for the Item by its name. A new Item is typed unless
+    its upsert says `typed: false`, as «В покупки» does. `typed: true` always sets it (its name was
+    typed, or given to `add_items`, while it was open); `typed: false` counts only in an operation
+    that opens a bought Item, so nothing makes a typed Item a Recipe's. It is the Item's and not a
+    link's, so it also holds for a link made on a device that hasn't seen it.
+  - **A delete of a link is × on the chip.** The device sends no delete of the Item, since only the
+    server knows what the other Member did meanwhile: an open Item, not typed, that this leaves with
+    no link is **taken back** (deleted, with `taken_back`, never pulled). Any other Item stays and
+    gets a new Version, because the device may have dropped its own copy; one bought becomes typed.
+  - **A taken back Item comes back** when a change arrives that shows another reason for it, made on
+    a device that hadn't seen the ×: a link to a Recipe, an upsert with `typed` (also «Отменить») or
+    `done: true`. So × and such a change end the same in either order. Any other upsert is
+    `ignored`, and a delete by a Member makes it deleted for good, «Отменить» or not. Its Category
+    is none if that was deleted meanwhile.
+  - **Added again**: an upsert with `done: false` and `typed` puts a bought Item back on the List
+    for a new reason, so its links are deleted. If the Item was open here already they stay and are
+    sent again to the device that dropped them. Plain `done: false` (a tick taken off) keeps them.
 - **Module choices** (`module_choice`, ticket #234; owned by `home`): whether the Member's Home
   shows one Module, and its place. An upsert of an unknown id carries `module` (required, at most 50
   characters): any code, as the Modules are the web app's (`features/home/modules.ts`), and the app

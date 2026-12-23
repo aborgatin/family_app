@@ -200,7 +200,7 @@ describe('Adding an Item with a Description', () => {
 });
 
 describe('Re-adding a name with a Description', () => {
-  it('highlights an open match and writes nothing', async () => {
+  it('highlights an open match and only says that it was typed', async () => {
     syncServer.seed('list', [groceries]);
     syncServer.seed('item', [item(1, 'Молоко', '2026-11-01T09:00:00Z')]);
     const user = userEvent.setup();
@@ -214,7 +214,9 @@ describe('Re-adding a name with a Description', () => {
         screen.getByRole('textbox', { name: 'Товар «Молоко»' }).closest('[role=listitem]'),
       ).toHaveAttribute('data-highlighted');
     });
-    expect(syncServer.operations('item')).toEqual([]);
+    await waitFor(() => {
+      expect(syncServer.operations('item').map((op) => op.fields)).toEqual([{ typed: true }]);
+    });
   });
 
   it('reopens a Done match with the typed Description, and keeps its own when none is typed', async () => {
@@ -233,8 +235,11 @@ describe('Re-adding a name with a Description', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('item').map(({ id, fields }) => ({ id, fields }))).toEqual([
-        { id: item(1, '', '').id, fields: { done: false, description: 'Безлактозное' } },
-        { id: item(2, '', '').id, fields: { done: false } },
+        {
+          id: item(1, '', '').id,
+          fields: { done: false, description: 'Безлактозное', typed: true },
+        },
+        { id: item(2, '', '').id, fields: { done: false, typed: true } },
       ]);
     });
   });

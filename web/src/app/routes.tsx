@@ -60,7 +60,6 @@ import {
 import { PASSWORD_PATH, PasswordPage } from '@/features/members';
 import { ANNOUNCEMENT_LIST_PATH, AnnouncementListPage } from '@/features/notifications';
 import {
-  CoverKeeper,
   RECIPE_EDIT_PATH,
   RECIPE_PATH,
   RecipeEditPage,
@@ -95,6 +94,7 @@ import {
 } from '@/features/goals';
 import { AppShell } from '@/shared/ui';
 import { AppTabBar } from './AppTabBar';
+import { RecipeCovers, RecipesOnShoppingList } from './RecipesModule';
 import { SaveRejectedToast } from './SaveRejectedToast';
 import { ScreenErrorPage } from './ScreenErrorPage';
 import { UnknownAddressPage } from './UnknownAddressPage';
@@ -111,10 +111,10 @@ export const routes: RouteObject[] = [
       {
         // Asks the server for the session once, then redirects: to /setup on a fresh install, to
         // /login (and back afterwards) when this device is logged out.
-        // Beside every screen, each Recipe's cover is kept on the device.
+        // Beside every screen, each Recipe's cover is kept on the device (with the Module on).
         element: (
           <AuthGuard>
-            <CoverKeeper />
+            <RecipeCovers />
           </AuthGuard>
         ),
         errorElement: <ScreenErrorPage />,
@@ -157,7 +157,13 @@ export const routes: RouteObject[] = [
             children: [
               {
                 path: LIST_PATH,
-                element: <ListPage homePath={HOME_PATH} useGoalHome={useGoalHome} />,
+                element: (
+                  <ListPage
+                    homePath={HOME_PATH}
+                    useGoalHome={useGoalHome}
+                    aboveShoppingList={RecipesOnShoppingList}
+                  />
+                ),
               },
               {
                 path: LIST_SETTINGS_PATH,

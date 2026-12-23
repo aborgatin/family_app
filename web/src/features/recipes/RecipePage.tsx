@@ -58,7 +58,13 @@ export function RecipePage() {
       )}
       <Toast
         tone="info"
-        message={added === undefined ? undefined : t('recipes.shopping.added', { ...added })}
+        message={
+          added === undefined
+            ? undefined
+            : t(added.count === 0 ? 'recipes.shopping.linked' : 'recipes.shopping.added', {
+                ...added,
+              })
+        }
         onClose={() => {
           setAdded(undefined);
         }}

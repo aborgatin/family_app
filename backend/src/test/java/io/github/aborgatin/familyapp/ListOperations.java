@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp;
 
+import io.github.aborgatin.familyapp.sync.NameBasedId;
 import java.util.UUID;
 
 /**
@@ -46,6 +47,40 @@ public final class ListOperations {
   /** Pins the List to Home for the pushing Member: a new row of the {@code pin} table (#214). */
   public static String pin(UUID id, UUID listId) {
     return SyncRequests.upsert("pin", id, "{\"listId\":\"%s\"}".formatted(listId));
+  }
+
+  /** Adds an open Item for a Recipe, not typed, with its link to the Recipe (#256). */
+  public static String[] addForRecipe(UUID id, UUID listId, String text, UUID recipeId) {
+    return new String[] {
+      SyncRequests.upsert(
+          "item",
+          id,
+          "{\"listId\":\"%s\",\"text\":\"%s\",\"typed\":false}".formatted(listId, text)),
+      forRecipe(id, recipeId)
+    };
+  }
+
+  /** Links the Item to the Recipe it was added for (#256). */
+  public static String forRecipe(UUID itemId, UUID recipeId) {
+    return SyncRequests.upsert(
+        "item_recipe",
+        itemRecipeId(itemId, recipeId),
+        "{\"itemId\":\"%s\",\"recipeId\":\"%s\"}".formatted(itemId, recipeId));
+  }
+
+  /** × on the Recipe's chip, for this Item: deletes its link, not the Item. */
+  public static String takeBack(UUID itemId, UUID recipeId) {
+    return SyncRequests.delete("item_recipe", itemRecipeId(itemId, recipeId));
+  }
+
+  /** The id of the link, the same on every device: the UUID v5 of the Recipe in the Item's id. */
+  public static UUID itemRecipeId(UUID itemId, UUID recipeId) {
+    return NameBasedId.of(itemId, recipeId.toString());
+  }
+
+  /** A Member asked for the Item's name: typed on a List where it is open already (#256). */
+  public static String typed(UUID id) {
+    return SyncRequests.upsert("item", id, "{\"typed\":true}");
   }
 
   /** Turns Keep bought in place on or off on a List (#147), a partial List upsert. */

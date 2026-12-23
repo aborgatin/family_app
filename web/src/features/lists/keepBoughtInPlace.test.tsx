@@ -181,7 +181,7 @@ describe('A Shopping list that keeps bought in place', () => {
 
     await waitFor(() => {
       expect(syncServer.operations('item').map(({ id, fields }) => ({ id, fields }))).toEqual([
-        { id: itemId(2), fields: { done: false } },
+        { id: itemId(2), fields: { done: false, typed: true } },
       ]);
     });
   });

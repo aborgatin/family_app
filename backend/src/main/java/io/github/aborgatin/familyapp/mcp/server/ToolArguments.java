@@ -143,6 +143,17 @@ final class ToolArguments {
     return texts;
   }
 
+  /** {@link #texts}, one or more ({@code required} for an empty array); empty when left out. */
+  Optional<List<String>> someTexts(String name, int max) {
+    if (arguments.get(name) == null) {
+      return Optional.empty();
+    }
+    if (isNone(name)) {
+      throw failed(field(name), FieldErrors.REQUIRED);
+    }
+    return Optional.of(texts(name, max));
+  }
+
   /** The array; {@code value.invalid} when it is longer than {@code max}, or no array. */
   private List<?> list(String name, int max) {
     if (!(arguments.get(name) instanceof List<?> list) || list.size() > max) {

@@ -1,4 +1,5 @@
 export { CoverKeeper } from './CoverKeeper';
+export { RecipeChips } from './RecipeChips';
 export { RecipeEditPage } from './RecipeEditPage';
 export { RecipePage } from './RecipePage';
 export { RecipesPage } from './RecipesPage';

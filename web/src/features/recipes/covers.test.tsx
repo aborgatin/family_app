@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCaches } from '@/test/cacheStorage';
 import { COVER_CACHE, coverAddress, coversServer, pictureIn } from '@/test/covers';
-import { anna, sessionHandler } from '@/test/fixtures';
+import { anna, moduleChoiceRow, sessionHandler } from '@/test/fixtures';
 import { bringToForeground } from '@/test/foreground';
 import { documentRow, documentsServer } from '@/test/medical';
 import { network } from '@/test/network';
@@ -20,6 +20,7 @@ beforeEach(() => {
   localStorage.clear();
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+  syncServer.seed('module_choice', [moduleChoiceRow('recipes', { shown: true })]);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -115,6 +116,32 @@ describe('Covers on the device', () => {
     await screen.findByRole('heading', { level: 1, name: 'Борщ' });
     await picture(page, 'борщ');
     expect(covers.requests).toEqual([coverId]);
+  });
+
+  it('are fetched ahead only while the Member has the Module on, and stay once it is off', async () => {
+    const covers = coversServer();
+    const [first, second] = ['борщ', 'плов'].map((text) => covers.keep(text)) as [string, string];
+    const choice = moduleChoiceRow('recipes', { shown: false });
+    syncServer.seed('module_choice', [choice]);
+    syncServer.seed('recipe', [recipeRow('Борщ', { coverId: first })]);
+    renderApp('/recipes');
+    await screen.findByRole('link', { name: /^Борщ/ });
+    await picture(link(/^Борщ/), 'default');
+    expect(covers.requests).toEqual([]);
+
+    syncServer.change('module_choice', choice.id, { shown: true });
+    await announceChanges();
+    await kept(first);
+    await picture(link(/^Борщ/), 'борщ');
+
+    syncServer.change('module_choice', choice.id, { shown: false });
+    await announceChanges();
+    syncServer.seed('recipe', [recipeRow('Плов', { coverId: second })]);
+    await announceChanges();
+    await screen.findByRole('link', { name: /^Плов/ });
+    await picture(link(/^Плов/), 'default');
+    await kept(first);
+    expect(covers.requests).toEqual([first]);
   });
 
   it('are never asked for again while their Recipe names them', async () => {

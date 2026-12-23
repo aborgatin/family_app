@@ -591,6 +591,16 @@ const recipes = (rows) => async (page, { sql }) => {
   await page.reload();
   await page.waitForSelector("role=searchbox");
 };
+/** A step on /recipes that turns the Module on, which covers and chips need (#256), and comes back. */
+const recipesModuleOn = async (page, tools) => {
+  const back = page.url();
+  await page.goto(new URL("/settings/modules", back).href);
+  // The switch turns before the choice is stored: leave only once the server has it.
+  const pushed = page.waitForResponse((response) => response.url().endsWith("/api/sync/push"));
+  await showModule("Рецепты")(page, tools);
+  await pushed;
+  await page.goto(back);
+};
 /** Steps on /recipes, with none yet, that fill it with `RECIPES`. */
 const allRecipes = [{ waitFor: "text=Сюда попадает всё, что вы сохраняете." }, recipes(RECIPES)];
 /** Uploads a drawn picture (a dish on a table) as the cover of each of these Recipes, by name. */
@@ -633,6 +643,7 @@ const covers = (dishes) => async (page) => {
 };
 /** Steps on /recipes, with none yet, that fill it with `RECIPES`, some with covers (#253). */
 const coveredRecipes = [
+  recipesModuleOn,
   ...allRecipes,
   covers([
     { name: "Борщ", table: "#8d6748", plate: "#f3eee4", food: ["#a3202b", "#c63a3a", "#7f1522", "#f4efe6", "#5d8a3a"] },
@@ -666,6 +677,45 @@ const onGroceries = (names) => async (page, { sql }) => {
   await page.reload();
   await page.waitForSelector("role=searchbox");
 };
+/** Recipes that share Ingredients, for the chips; the last names are too long for a phone. */
+const DINNERS = [
+  BORSCH,
+  { name: "Плов", ingredients: [["Лук"], ["Рис"], ["Баранина"]] },
+  { name: "Сырники", ingredients: [["Творог"], ["Яйца"]] },
+  {
+    name: "Паста с креветками в сливочно-чесночном соусе, как у бабушки в Одессе",
+    ingredients: [["Креветки"], ["Сливки"]],
+  },
+  { name: "Салат с тунцом", ingredients: [["Тунец"]] },
+];
+/**
+ * Steps from /recipes, with none yet, to Супермаркет with these `DINNERS` sent there through «В
+ * покупки», one after the other.
+ */
+const dinnersOnGroceries = (names) => [
+  { waitFor: "text=Сюда попадает всё, что вы сохраняете." },
+  recipes(DINNERS),
+  async (page) => {
+    const list = page.url();
+    for (const name of names) {
+      await page.getByRole("link", { name }).click();
+      await page.getByRole("button", { name: "В покупки" }).click();
+      const sheet = page.getByRole("dialog", { name: "В покупки" });
+      await sheet.getByRole("combobox", { name: "Список" }).selectOption({ label: "Супермаркет" });
+      await sheet.getByRole("button", { name: "Добавить" }).click();
+      await page.getByRole("alert").waitFor();
+      await page.goto(list);
+    }
+    await page.goto(new URL("/lists", list).href);
+    await page.getByRole("link", { name: /^Супермаркет/ }).click();
+    await page.getByRole("textbox", { name: "Новый товар" }).first().waitFor();
+  },
+];
+const CHIPS = { waitFor: section("Из рецептов") };
+/** A step that presses the × of this Recipe's chip. */
+const takeBack = (name) => ({
+  click: `role=button[name="Убрать из списка продукты рецепта «${name}»"]`,
+});
 /** Steps from /recipes to the form of the Recipe with this name. */
 const editRecipe = (name) => [
   ...openRecipe(name),
@@ -4538,6 +4588,64 @@ export default {
         { waitFor: "role=alert" },
         { wait: 400 },
       ],
+    },
+    // «Из рецептов» above a Shopping list (#256): one chip, several with a long name, after × with
+    // «Отменить», after × of the only one, and with the Module off: the Items alone.
+    {
+      name: "list-recipe-chip",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [recipesModuleOn, ...dinnersOnGroceries(["Борщ"]), CHIPS, { wait: 400 }],
+    },
+    {
+      name: "list-recipe-chips",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [
+        recipesModuleOn,
+        ...dinnersOnGroceries(DINNERS.map(({ name }) => name)),
+        CHIPS,
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "list-recipe-chips-removed",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        recipesModuleOn,
+        ...dinnersOnGroceries(["Борщ", "Плов", "Сырники"]),
+        CHIPS,
+        takeBack("Борщ"),
+        { waitFor: 'role=alert >> role=button[name="Отменить"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "list-recipe-chip-last-removed",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        recipesModuleOn,
+        ...dinnersOnGroceries(["Сырники"]),
+        CHIPS,
+        takeBack("Сырники"),
+        { waitFor: 'role=alert >> role=button[name="Отменить"]' },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "list-recipes-module-off",
+      group: "Recipes",
+      path: "/recipes",
+      isolate: true,
+      steps: [...dinnersOnGroceries(["Борщ"]), { waitFor: 'role=textbox[name="Товар «Говядина»"]' }, { wait: 400 }],
     },
     // Its form: filled, with only a name, reordering the Ingredients, and one's sheet (#252).
     {

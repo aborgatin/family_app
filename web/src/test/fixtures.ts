@@ -99,6 +99,7 @@ export function itemRow(
     done,
     doneById: done ? boris.id : (null as string | null),
     doneAt: done ? `2026-11-03T10:00:${String(n % 60).padStart(2, '0')}Z` : (null as string | null),
+    typed: true,
     creatorId: boris.id,
     createdAt: `2026-11-01T09:${String(n % 60).padStart(2, '0')}:00Z`,
     ...fields,

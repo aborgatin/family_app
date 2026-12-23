@@ -40,6 +40,7 @@ export const SYNCED_TABLES = [
   'module_choice',
   'recipe',
   'usually_at_home',
+  'item_recipe',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -89,6 +90,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'child', table: 'child_field_value', key: 'childId' },
     { parent: 'child_field', table: 'child_field_value', key: 'childFieldId' },
     { parent: 'list', table: 'item', key: 'listId' },
+    { parent: 'item', table: 'item_recipe', key: 'itemId' },
     { parent: 'list', table: 'category', key: 'listId' },
     { parent: 'list', table: 'item_history', key: 'listId' },
     { parent: 'list', table: 'mute', key: 'listId' },
@@ -172,6 +174,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { recipe: 'id' },
   // Which Ingredient names the Family usually has at home (#255), one per name, its id the name's.
   { usually_at_home: 'id' },
+  // Which Recipes a Shopping list's Items were added for (#256), a dependent table of the Item.
+  { item_recipe: 'id, itemId' },
 ];
 
 interface Meta {

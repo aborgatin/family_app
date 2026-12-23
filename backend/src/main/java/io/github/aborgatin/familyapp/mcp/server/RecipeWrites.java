@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp.mcp.server;
 
+import io.github.aborgatin.familyapp.lists.ItemNames;
+import io.github.aborgatin.familyapp.lists.ShoppingLists;
 import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.ImportedRecord;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.recipes.RecipeFields;
@@ -14,16 +16,19 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
- * The Recipes write tools (spec #218, ticket #254): {@code create_recipe} and {@code
- * update_recipe}. Each call is one {@code sync.Writes} push as the Member, through the calling
- * Assistant, so every rule of the {@code recipe} table applies, and one row of the Assistant
- * actions log, in one transaction under the {@link SyncLock}. Neither deletes a Recipe.
+ * The Recipes write tools (spec #218, tickets #254, #256): {@code create_recipe}, {@code
+ * update_recipe} and {@code add_recipe_to_shopping}. Each call is one {@code sync.Writes} push as
+ * the Member, through the calling Assistant, so every rule of the tables applies, and one row of
+ * the Assistant actions log, in one transaction under the {@link SyncLock}. Neither deletes a
+ * Recipe.
  */
 @Component
 class RecipeWrites {
@@ -36,18 +41,27 @@ class RecipeWrites {
 
   private static final String CREATE_RECIPE = "create_recipe";
 
+  static final String ADD_RECIPE_TO_SHOPPING = "add_recipe_to_shopping";
+
   /** The fields handed to the push as the call sent them; the table checks them. */
   private static final List<String> PLAIN_FIELDS =
       List.of("name", "minutes", "servings", "source", "note", "makeAhead", "kcal", "protein");
 
   private final AssistantWrites writes;
   private final Recipes recipes;
+  private final ShoppingLists shoppingLists;
   private final RecipeReads reads;
   private final AppUrls urls;
 
-  RecipeWrites(AssistantWrites writes, Recipes recipes, RecipeReads reads, AppUrls urls) {
+  RecipeWrites(
+      AssistantWrites writes,
+      Recipes recipes,
+      ShoppingLists shoppingLists,
+      RecipeReads reads,
+      AppUrls urls) {
     this.writes = writes;
     this.recipes = recipes;
+    this.shoppingLists = shoppingLists;
     this.reads = reads;
     this.urls = urls;
   }
@@ -152,6 +166,86 @@ class RecipeWrites {
         Target.recipe(id),
         urls.recipe(id));
     return reads.answer(recipe);
+  }
+
+  /**
+   * {@code add_recipe_to_shopping(recipeId, listId, names?, dryRun?)}: «В покупки», by the sheet's
+   * rules ({@link ShoppingLists}). Without {@code names} it takes what is not usually at home; with
+   * them those of the Recipe's names, one usually at home too, which teaches «Обычно есть дома»
+   * nothing. A second call finds all of it there, and writes and logs nothing.
+   */
+  @Transactional
+  Map<String, Object> addToShopping(ToolArguments arguments) {
+    UUID recipeId = arguments.requiredUuid("recipeId");
+    UUID listId = arguments.requiredUuid("listId");
+    Optional<List<String>> wanted = arguments.someTexts("names", RecipeFields.ENTRIES_MAX);
+    boolean dryRun = arguments.flag("dryRun", false);
+    UUID memberId = writes.lockedMember();
+    RecipeView recipe = reads.view(recipeId);
+
+    // Each name once, by its first spelling, in the Recipe's order.
+    Map<String, String> names = new LinkedHashMap<>();
+    recipe
+        .ingredients()
+        .forEach(
+            ingredient ->
+                names.putIfAbsent(ItemNames.key(ingredient.name()), ingredient.name().trim()));
+    Set<String> atHome = recipes.usuallyAtHome();
+    Set<String> taken =
+        wanted
+            .map(told -> told.stream().map(ItemNames::key).collect(Collectors.toSet()))
+            .orElseGet(
+                () ->
+                    names.keySet().stream()
+                        .filter(key -> !atHome.contains(key))
+                        .collect(Collectors.toSet()));
+    ShoppingLists.Plan plan =
+        shoppingLists.planForRecipe(memberId, listId, recipeId, valuesOf(names, taken::contains));
+    if (!dryRun && !plan.writes().isEmpty()) {
+      writes.push(memberId, plan.writes());
+      writes.log(
+          memberId,
+          ADD_RECIPE_TO_SHOPPING,
+          Summaries.recipeToShopping(
+              recipe.name(), plan.added().size(), plan.alreadyOpen().size(), plan.listName()),
+          Target.list(listId),
+          urls.list(listId));
+    }
+
+    Map<String, Object> answer = new LinkedHashMap<>();
+    answer.put("dryRun", dryRun);
+    answer.put(
+        "recipe",
+        Map.of("id", recipeId.toString(), "name", recipe.name(), "url", urls.recipe(recipeId)));
+    answer.put(
+        "list", Map.of("id", listId.toString(), "name", plan.listName(), "url", urls.list(listId)));
+    answer.put("added", plan.added().stream().map(item -> added(listId, item, dryRun)).toList());
+    answer.put("alreadyOpen", plan.alreadyOpen());
+    answer.put(
+        "usuallyAtHome", valuesOf(names, key -> atHome.contains(key) && !taken.contains(key)));
+    answer.put(
+        "notInRecipe",
+        wanted.orElse(List.of()).stream()
+            .filter(name -> !names.containsKey(ItemNames.key(name)))
+            .toList());
+    return answer;
+  }
+
+  private static List<String> valuesOf(Map<String, String> names, Predicate<String> keys) {
+    return names.entrySet().stream()
+        .filter(name -> keys.test(name.getKey()))
+        .map(Map.Entry::getValue)
+        .toList();
+  }
+
+  private Map<String, Object> added(UUID listId, ShoppingLists.Added item, boolean dryRun) {
+    Map<String, Object> answer = new LinkedHashMap<>();
+    // It may not be there after a dryRun, so nothing may use its id or link.
+    answer.put("id", dryRun ? null : item.itemId().toString());
+    answer.put("name", item.name());
+    answer.put("category", item.category());
+    answer.put("url", dryRun ? null : urls.item(listId, item.itemId()));
+    return answer;
   }
 
   /** The fields of the {@code recipe} table the call carries, all but {@code favourite}. */

@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 import { NavMenu, Page, Sections } from '@/shared/ui';
@@ -14,6 +15,8 @@ interface ListPageProps {
   homePath: string;
   /** A Goal list's Goal page, which stands for its List screen. */
   useGoalHome: GoalHome;
+  /** What stands above a Shopping list's Items, from a feature this one knows nothing of. */
+  aboveShoppingList?: ComponentType<{ listId: string }>;
 }
 
 /**
@@ -25,7 +28,7 @@ interface ListPageProps {
  * List screen: its Goal page shows its Items, so the screen goes there (where an Item's screen
  * goes back to as well). Data only through `useLists()`.
  */
-export function ListPage({ homePath, useGoalHome }: ListPageProps) {
+export function ListPage({ homePath, useGoalHome, aboveShoppingList: Above }: ListPageProps) {
   const { t } = useTranslation();
   const { load } = useLists();
   const list = useRouteList(load);
@@ -54,6 +57,9 @@ export function ListPage({ homePath, useGoalHome }: ListPageProps) {
       }
     >
       <Sections>
+        {Above !== undefined && list.kind === 'SHOPPING' && (
+          <Above key={list.id} listId={list.id} />
+        )}
         <ItemsSection list={list} />
       </Sections>
     </Page>

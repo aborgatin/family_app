@@ -60,6 +60,17 @@ class ItemEntity implements SyncedRecord {
   /** The Assignee: the Member responsible; {@code null} is nobody. Only on a Shared Todo list. */
   @Nullable private UUID assigneeId;
 
+  /**
+   * Whether somebody asked for it by its name, a Member or an Assistant's {@code add_items}; {@code
+   * false}: it is there only for the Recipes it is linked to (#256).
+   */
+  @Column(nullable = false)
+  private boolean typed = true;
+
+  /** Deleted by × on its last Recipe's chip ({@link #leftByRecipes}), so it may come back. */
+  @Column(nullable = false)
+  private boolean takenBack;
+
   @Column(nullable = false, updatable = false)
   private UUID creatorId;
 
@@ -144,9 +155,33 @@ class ItemEntity implements SyncedRecord {
     return next;
   }
 
-  /** Soft delete (S2): the row stays and its Version advances. */
+  /** Soft delete (S2): the row stays and its Version advances. For good, a taken back one too. */
   void markDeleted() {
     this.deleted = true;
+    this.takenBack = false;
+  }
+
+  void type(boolean typed) {
+    this.typed = typed;
+  }
+
+  /**
+   * Its last link to a Recipe is gone: an open Item nobody typed is taken back, any other is no
+   * Recipe's from now on.
+   */
+  void leftByRecipes() {
+    if (done || typed) {
+      this.typed = true;
+    } else {
+      this.deleted = true;
+      this.takenBack = true;
+    }
+  }
+
+  /** Undoes {@link #leftByRecipes} taking it back: something else asks for it. */
+  void bringBack() {
+    this.deleted = false;
+    this.takenBack = false;
   }
 
   @Override
@@ -198,6 +233,15 @@ class ItemEntity implements SyncedRecord {
   @Nullable
   UUID assigneeId() {
     return assigneeId;
+  }
+
+  boolean typed() {
+    return typed;
+  }
+
+  /** Deleted, but only by × on a Recipe's chip. */
+  boolean takenBack() {
+    return takenBack;
   }
 
   UUID creatorId() {

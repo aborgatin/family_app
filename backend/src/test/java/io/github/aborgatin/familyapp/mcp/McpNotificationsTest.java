@@ -109,6 +109,33 @@ class McpNotificationsTest {
   }
 
   @Test
+  void aRecipesIngredientsAnAssistantAddsAreANotificationThroughIt() throws Exception {
+    UUID shop = UUID.randomUUID();
+    UUID borsch = UUID.randomUUID();
+    SyncRequests.pushApplied(
+        anna,
+        list(shop, "Супермаркет", "SHOPPING", "SHARED"),
+        SyncRequests.upsert(
+            "recipe",
+            borsch,
+            "{\"name\":\"Борщ\",\"ingredients\":[{\"id\":\"%s\",\"name\":\"Лук\"},{\"id\":\"%s\",\"name\":\"Говядина\"}]}"
+                .formatted(UUID.randomUUID(), UUID.randomUUID())));
+    step.run(); // nothing is pending yet
+    claude = clients.assistantOf(boris);
+
+    call(
+        claude,
+        "add_recipe_to_shopping",
+        Map.of("recipeId", borsch.toString(), "listId", shop.toString()));
+    clock.set(clock.instant().plus(Duration.ofMinutes(2)));
+    step.run();
+
+    assertThat(gateway.endpoints()).containsExactly(ANNA_PHONE);
+    assertThat(gateway.pushes().get(0).payloadJson().get("via").asText()).isEqualTo("Claude");
+    assertThat(gateway.pushes().get(0).payloadJson().get("addedCount").asInt()).isEqualTo(2);
+  }
+
+  @Test
   void aDoseAnAssistantLogsNowOnAChildsCardIsPushedThroughIt() throws Exception {
     UUID cold = mashaWithAColdAndIbuprofen();
     claude = clients.writingMedicalOf(boris);
