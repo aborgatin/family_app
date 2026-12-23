@@ -113,8 +113,8 @@ async function serverHas(...texts: string[]) {
 }
 
 /** × has arrived and been answered: only then is an Item that is back the server's. */
-async function takenBackOnServer() {
-  await shows();
+async function takenBackOnServer(...left: string[]) {
+  await shows(...left);
   await waitFor(() => {
     expect(syncServer.operations('item_recipe').map(({ op }) => op)).toEqual(['delete']);
   });
@@ -241,6 +241,50 @@ describe('× on a chip', () => {
     await serverHas();
   });
 
+  it('takes back an Item only a deleted Recipe needed too, with no connection too', async () => {
+    itemFor('Лук', [borsch, plov]);
+    const { user } = await openList();
+    await shows('Борщ', 'Плов');
+    syncServer.change('recipe', plov.id, 'deleted');
+    await announceChanges();
+    await shows('Борщ');
+    await itemsAre('Лук');
+    syncServer.goOffline();
+
+    await takeBack(user, 'Борщ');
+
+    await shows();
+    await itemsAre();
+    expect(await screen.findByText('Убрано из списка: 1 продукт')).toBeInTheDocument();
+    reconnect();
+    await serverHas();
+  });
+
+  it('takes back an Item whose other Recipe was deleted before this device heard', async () => {
+    itemFor('Лук', [borsch, plov]);
+    const { user } = await openList();
+    await shows('Борщ', 'Плов');
+    syncServer.change('recipe', plov.id, 'deleted');
+
+    await takeBack(user, 'Борщ');
+
+    await serverHas();
+  });
+
+  it('leaves an Item another Recipe needs, also once that one is deleted', async () => {
+    itemFor('Лук', [borsch, plov]);
+    const { user } = await openList();
+    await shows('Борщ', 'Плов');
+    await takeBack(user, 'Борщ');
+    await takenBackOnServer('Плов');
+
+    syncServer.change('recipe', plov.id, 'deleted');
+    await announceChanges();
+
+    await shows();
+    await serverHas('Лук');
+  });
+
   it('takes back an Item renamed since', async () => {
     itemFor('Лук', [borsch]);
     const { user } = await openList();
@@ -348,6 +392,22 @@ describe('«Отменить»', () => {
 
     await takeBack(user, 'Борщ');
     await serverHas('Морковь', 'Соль', '✓ Свёкла');
+  });
+
+  it('brings back an Item only a deleted Recipe needed too', async () => {
+    itemFor('Лук', [borsch, plov]);
+    syncServer.change('recipe', plov.id, 'deleted');
+    const { user } = await openList();
+    await shows('Борщ');
+    await takeBack(user, 'Борщ');
+    await serverHas();
+
+    await undo(user);
+
+    await shows('Борщ');
+    await serverHas('Лук');
+    await takeBack(user, 'Борщ');
+    await serverHas();
   });
 
   it('goes with the message', async () => {
