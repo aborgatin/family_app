@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRecipesOnList, type TakenBack } from '@/features/lists';
 import { RemovableChips, Toast } from '@/shared/ui';
@@ -12,7 +12,11 @@ import { useRecipes } from './useRecipes';
 export function RecipeChips({ listId }: { listId: string }) {
   const { t } = useTranslation();
   const { load } = useRecipes();
-  const onList = useRecipesOnList(listId);
+  const savedIds = useMemo(
+    () => (load.status === 'ready' ? load.value.map(({ id }) => id) : []),
+    [load],
+  );
+  const onList = useRecipesOnList(listId, savedIds);
   const [removed, setRemoved] = useState<{ name: string; taken: TakenBack }>();
   if (load.status === 'loading' || onList === undefined) return null;
 

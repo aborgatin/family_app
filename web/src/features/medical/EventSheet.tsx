@@ -1,6 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fieldMessageKey, type ErrorMessage, type FieldMessages } from '@/shared/api';
+import {
+  fieldMessageKey,
+  uploadFailureMessages,
+  type ErrorMessage,
+  type FieldMessages,
+} from '@/shared/api';
 import { dayOf, localDay, longDay, timeOf } from '@/shared/dates';
 import {
   ActionSheet,
@@ -22,7 +27,6 @@ import {
   DOCUMENT_TYPES,
   documentFileError,
   newDocumentId,
-  uploadFailureMessages,
   type EventDocuments,
 } from './useDocuments';
 import type { EventPlace, EventTiming, IllnessChoice } from './useMedicalCard';
@@ -182,7 +186,11 @@ export function EventSheet({
       try {
         await documents.attach(documentId, eventId, file, date);
       } catch (error: unknown) {
-        const { fieldMessages, formMessage } = uploadFailureMessages(error, DOCUMENT_FIELDS);
+        const { fieldMessages, formMessage } = uploadFailureMessages(
+          error,
+          DOCUMENT_FIELDS,
+          'medical.uploadNeedsInternet',
+        );
         setFieldErrors(fieldMessages);
         setFormError(formMessage);
         setSaving(false);

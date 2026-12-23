@@ -6,7 +6,8 @@
  * #254): {@link Recipes} (reading them, and what is usually at home), {@link RecipeCovers} (a cover
  * uploaded another way) and the limits of {@link RecipeFields}. Dependencies: {@code recipes →
  * sync}, {@code recipes → files}, {@code recipes → error}, {@code recipes → lists} (the rule for
- * comparing names; {@code lists} never depends on this module).
+ * comparing names, and it implements {@code RecipesOfItems}; {@code lists} never depends on this
+ * module).
  */
 @ApplicationModule(displayName = "Recipes")
 package io.github.aborgatin.familyapp.recipes;

@@ -1,10 +1,8 @@
 import { asApiError, NETWORK_UNAVAILABLE, subscribeServerReachable } from '@/shared/api';
 import { recipeCovers } from '@/shared/files';
+import { backoff } from '@/shared/retry';
 import { arrived, isAwaited, releasePictures } from './coverPictures';
 import { coverUrl, downloadCover } from './coversApi';
-
-const FIRST_RETRY_MS = 5000;
-const LAST_RETRY_MS = 5 * 60_000;
 
 /**
  * Keeps on this device the covers `want` was last called with, and no others (ADR-0016): fetches
@@ -18,13 +16,12 @@ export function keepCovers() {
   // A function: across an `await`, TypeScript would take the variable for unchanged.
   const wantedNow = () => wanted;
   let running = false;
-  let delay = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const retry = backoff(5000, 5 * 60_000);
 
   async function run() {
     if (running) return;
     running = true;
-    clearTimeout(timer);
+    retry.cancel();
     let covers = wantedNow();
     let complete = true;
     while (covers !== undefined) {
@@ -35,8 +32,8 @@ export function keepCovers() {
     }
     running = false;
     if (covers === undefined) return;
-    delay = complete ? 0 : delay === 0 ? FIRST_RETRY_MS : Math.min(delay * 2, LAST_RETRY_MS);
-    if (!complete) timer = setTimeout(() => void run(), delay);
+    if (complete) retry.worked();
+    else retry.failed(() => void run());
   }
 
   /** Answers whether nothing is left to try again; ends early once other covers are wanted. */
@@ -80,7 +77,7 @@ export function keepCovers() {
     },
     stop() {
       wanted = undefined;
-      clearTimeout(timer);
+      retry.cancel();
       unsubscribe();
       releasePictures(() => false);
     },

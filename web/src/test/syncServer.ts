@@ -22,7 +22,7 @@ import { NAME_ONLY } from './recipes';
  * unique ignoring case (`medicine.duplicate`, or kept deleted when new) and a deleted one stays a row marked `deleted`; a seeded row is stored as it is. Tests seed rows, read what was pushed, and switch it offline or make it
  * reject operations. An Item's links to Recipes follow `lists.ItemRecipeService` (#256): the delete of
  * an open Item's last link takes it back unless it is `typed`, and what shows it is there for another
- * reason brings it back.
+ * reason brings it back; a link to a deleted Recipe is no reason.
  *
  *   syncServer.seed('child', [masha, petya]);   // rows the next pull returns
  *   syncServer.goOffline();                      // the network is gone (`network.goOffline()`)
@@ -447,7 +447,12 @@ class FakeSyncServer {
     return { ...operation, fields: typed === true || opens ? { ...fields, typed } : fields };
   }
 
-  /** The Item's links to Recipes that are there. */
+  /** Whether the Recipe was there and is deleted: then its links hold no Item. */
+  private recipeDeleted(id: unknown): boolean {
+    return this.stored.get(key('recipe', String(id)))?.deleted === true;
+  }
+
+  /** The Item's links, those to Recipes deleted since too. */
   private linksOf(itemId: string): StoredRow[] {
     return [...this.stored.values()].filter(
       (row) => row.table === 'item_recipe' && !row.deleted && row.fields.itemId === itemId,
@@ -464,7 +469,7 @@ class FakeSyncServer {
       }
       if (this.gone('list', item.fields.listId)) return { status: 'ignored' };
       this.put('item_recipe', id, { ...current?.fields, ...fields }, false);
-      if (item.deleted) this.bringBack(itemId);
+      if (item.deleted && !this.recipeDeleted(fields?.recipeId)) this.bringBack(itemId);
       return { status: 'applied' };
     }
     if (current === undefined || current.deleted) return { status: 'ignored' };
@@ -472,7 +477,7 @@ class FakeSyncServer {
     const itemId = String(current.fields.itemId);
     const item = this.stored.get(key('item', itemId));
     if (item === undefined || item.deleted) return { status: 'applied' };
-    const linked = this.linksOf(itemId).length > 0;
+    const linked = this.linksOf(itemId).some((link) => !this.recipeDeleted(link.fields.recipeId));
     const takesBack = !linked && item.fields.done !== true && item.fields.typed === false;
     if (takesBack) this.takenBack.add(itemId);
     // One that stays gets a new Version too: the device may have dropped its copy.

@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp.server;
 
 import io.github.aborgatin.familyapp.lists.ItemNames;
 import io.github.aborgatin.familyapp.lists.ShoppingLists;
+import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.CreatedAs;
 import io.github.aborgatin.familyapp.mcp.imports.AssistantImports.ImportedRecord;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
 import io.github.aborgatin.familyapp.recipes.RecipeFields;
@@ -67,9 +68,10 @@ class RecipeWrites {
 
   /**
    * {@code create_recipe(name, …, importId?, dryRun?)}: a new Recipe, in «Сохранённые». In an
-   * import, a Recipe of it with the same name (trimmed, ignoring case) and source is answered with
-   * {@code existing: true} and nothing is written, so an import can be run again. {@code dryRun}
-   * runs the same checks and push, then rolls back.
+   * import, a Recipe the import created with the same name (trimmed, ignoring case) and source is
+   * answered with {@code existing: true} and nothing is written, so an import can be run again: one
+   * a Member changed since as it is now, one deleted since with {@code deleted: true} and no {@code
+   * recipe}. {@code dryRun} runs the same checks and push, then rolls back.
    */
   @Transactional
   Map<String, Object> createRecipe(ToolArguments arguments) {
@@ -81,15 +83,16 @@ class RecipeWrites {
     String source = arguments.optionalText("source");
     UUID memberId = writes.lockedMember();
     if (importId != null) {
-      Set<UUID> imported = writes.importedRecipes(memberId, importId);
-      Optional<RecipeView> existing =
-          recipes.all().stream()
-              .filter(recipe -> imported.contains(recipe.id()))
-              .filter(recipe -> Names.same(recipe.name(), name))
-              .filter(recipe -> Objects.equals(recipe.source(), source))
-              .findFirst();
-      if (existing.isPresent()) {
-        return created(reads.answer(existing.get()), true, dryRun, importId);
+      List<UUID> same =
+          writes.importedRecipes(memberId, importId).stream()
+              .filter(record -> createdAs(record, name, source))
+              .map(ImportedRecord::id)
+              .toList();
+      if (!same.isEmpty()) {
+        // One deleted before V51 may have been created again: then it is there.
+        Optional<RecipeView> there =
+            same.stream().flatMap(id -> recipes.byId(id).stream()).findFirst();
+        return created(there.map(reads::answer).orElse(null), true, dryRun, importId);
       }
     }
     UUID id = UUID.randomUUID();
@@ -117,7 +120,13 @@ class RecipeWrites {
       writes.logImport(
           memberId,
           importId,
-          List.of(new ImportedRecord(TABLE, id, KIND, recipe.version())),
+          List.of(
+              new ImportedRecord(
+                  TABLE,
+                  id,
+                  KIND,
+                  recipe.version(),
+                  new CreatedAs(recipe.name(), recipe.source()))),
           CREATE_RECIPE,
           Summaries::imported,
           urls.recipes());
@@ -125,12 +134,24 @@ class RecipeWrites {
     return created(answer, false, dryRun, importId);
   }
 
+  private static boolean createdAs(ImportedRecord record, String name, @Nullable String source) {
+    CreatedAs createdAs = record.createdAs();
+    return createdAs != null
+        && Names.same(createdAs.name(), name)
+        && Objects.equals(createdAs.source(), source);
+  }
+
+  /** The answer; no {@code recipe}: it is {@code existing}, but a Member deleted it. */
   private static Map<String, Object> created(
-      Map<String, Object> recipe, boolean existing, boolean dryRun, @Nullable String importId) {
+      @Nullable Map<String, Object> recipe,
+      boolean existing,
+      boolean dryRun,
+      @Nullable String importId) {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("dryRun", dryRun);
     answer.put("importId", importId);
     answer.put("existing", existing);
+    answer.put("deleted", recipe == null);
     answer.put("recipe", recipe);
     return answer;
   }

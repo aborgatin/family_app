@@ -161,7 +161,9 @@ public class AssistantUploads {
     String importId = arguments.importId("importId");
     UUID memberId = members.current().id();
     recipes.view(recipeId); // it is there
-    if (importId != null && !writes.importedRecipes(memberId, importId).contains(recipeId)) {
+    if (importId != null
+        && writes.importedRecipes(memberId, importId).stream()
+            .noneMatch(record -> record.id().equals(recipeId))) {
       throw ToolArguments.failed("importId", FieldErrors.VALUE_INVALID, Map.of());
     }
     check(

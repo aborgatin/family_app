@@ -12,7 +12,7 @@ import {
 import toShoppingCases from '@/shared/cases/toShopping.json';
 import { ingredientKey } from '@/shared/ingredientNames';
 import { upgradeStoreFrom } from '@/test/olderStore';
-import { atHomeRow, ingredient, itemRecipeRow, recipeRow } from '@/test/recipes';
+import { atHomeRow, beef, ingredient, itemRecipeRow, onion, recipeRow, salt } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
@@ -25,9 +25,6 @@ const market = listRow(2, 'Рынок', 'SHOPPING');
 const secret = listRow(3, 'Подарки', 'SHOPPING', { visibility: 'PRIVATE' });
 const chores = listRow(4, 'Дела', 'TODO');
 
-const onion = ingredient('Лук', { amount: 2, unit: 'шт', remark: 'мелко нарезать' });
-const beef = ingredient('Говядина', { amount: 500, unit: 'г' });
-const salt = ingredient('Соль', { remark: 'по вкусу' });
 const borsch = recipeRow('Борщ', { ingredients: [onion, beef, salt] });
 
 let rows = 0;
@@ -160,16 +157,6 @@ describe('The sheet «В покупки»', () => {
 
     expect(within(sheet).getByText(/Списка покупок пока нет/)).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Добавить' })).toBeDisabled();
-  });
-
-  it('has nothing to add once everything is unticked', async () => {
-    syncServer.seed('list', [groceries]);
-    const { user } = await start();
-
-    await user.click(await tick('Лук'));
-    await user.click(await tick('Говядина'));
-
-    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
   });
 });
 
@@ -444,6 +431,47 @@ describe('«Обычно есть дома»', () => {
 
     expect(names('Купить')).toEqual(['✓ Лук', '✓ Говядина']);
     expect(syncServer.operations('usually_at_home')).toEqual([]);
+  });
+
+  it('learns with nothing to add too, and says nothing was added', async () => {
+    const { user } = await start();
+    await user.click(await tick('Лук'));
+    await user.click(await tick('Говядина'));
+
+    await user.click(screen.getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(syncServer.row('usually_at_home', atHomeRow('Лук').id)).toEqual(atHomeRow('Лук'));
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(syncServer.operations('item')).toEqual([]);
+    expect(syncServer.operations('item_recipe')).toEqual([]);
+    await openSheet(user);
+    expect(names('Купить')).toEqual([]);
+    // Nothing is changed yet, so there is nothing to remember either.
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
+  });
+
+  it('learns with all the rest on the List already, sending only that', async () => {
+    const onList = item('Лук');
+    syncServer.seed('item', [onList]);
+    syncServer.seed('item_recipe', [itemRecipeRow(onList.id, borsch.id)]);
+    const { user } = await start();
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeEnabled();
+    await user.click(await tick('Говядина'));
+
+    await user.click(screen.getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.pushes.flatMap(({ operations }) => operations)).toMatchObject([
+        { table: 'usually_at_home', fields: { name: 'говядина', atHome: true } },
+      ]);
+    });
+    await user.click(await screen.findByRole('button', { name: 'В покупки' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows what the other Member taught it', async () => {

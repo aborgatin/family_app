@@ -42,7 +42,8 @@ step with the headings).
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
 - [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
-  and its servings stepper, its form, the rule for comparing Ingredient names
+  and its servings stepper, «В покупки», its form, covers, the chips «Из рецептов» above a Shopping
+  list, the rule for comparing Ingredient names
 - [PWA](#pwa): manifest, icons, the service worker (precache, push, tap), the push payload contract,
   updates
 - [iOS and macOS](#ios-and-macos): installed-app cookies, ITP, Safari quirks
@@ -102,17 +103,20 @@ web/src/
     load/               anything fetched once: load / failed / retry
     browser/            whole-page loads: leaving the app, reloading it (mocked in tests)
     codes/              a stored or synced string narrowed to a known code
-    cases/              rule cases the server's tests run too: comparing Ingredient names
+    cases/              rule cases the server's tests run too: comparing Ingredient names, what
+                        goes on a Shopping list, finding a Recipe
     deviceStorage/      a value kept on this device or in this window, blocked storage falling back to
                         the caller's default
     sync/               local store (Dexie), sync engine, reading and writing synced rows
     push/               this device and push: its permission and subscription
     pwa/                taking a new version (see PWA, Updates)
-    files/              files kept on the device (Cache Storage): opened Documents, covers
+    files/              files kept on the device (Cache Storage): opened Documents, covers; the
+                        largest file an upload takes
     palette/            Child color palette and Avatar set, read by the backend too
     dates/              days written YYYY-MM-DD: parsing, comparing, showing them
     numbers/            numbers with a decimal comma: parsing, showing them
     text/               an optional text as saved: trimmed, blank as none
+    retry/              trying again later, with backoff
     links/              http(s) links in what the Member typed
     clock/              now, a new value at midnight and on return to the foreground
     ingredientNames.ts  the rule for comparing Ingredient names
@@ -1405,12 +1409,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   file, date), removeOfEvents(events)}`. `useDocumentCount`, `useDocuments` and `useEventDocuments`
   read the card's rows one way (`useDocumentRows`, over `useRows('document')`) and delete one way
   (`removeDocument`: `deleteRow`, then
-  `openedDocuments.forget`); `uploadFailureMessages(error, fields)` is what
-  both `DocumentSheet` and `EventSheet` show for a failed upload («Нужен интернет…» offline, else
-  the server's message). Optional text is saved through `optionalText` (`medicalTypes`: trimmed,
-  blank as `null`). `documentFileError(file)` is the check both sheets make before uploading (over
-  20 MB). `IllnessMissing` is the unknown-Illness screen both the Illness screen and its Documents
-  show.
+  `openedDocuments.forget`); `uploadFailureMessages(error, fields, needsInternet)` (`@/shared/api`)
+  is what both `DocumentSheet` and `EventSheet` show for a failed upload («Нужен интернет…» offline,
+  else the server's message). Optional text is saved through `trimmedOrNone` (`@/shared/text`:
+  trimmed, blank as `null`). `documentFileError(file)` is the check both sheets make before
+  uploading (over 20 MB). `IllnessMissing` is the unknown-Illness screen both the Illness screen and
+  its Documents show.
 - Store: `illness` depends on `child` (`childId`), `illness_event` on `illness` (`illnessId`),
   `document` on `child` (`childId`) and on `illness_event` (`illnessEventId`, #134), in
   `DEPENDENT_TABLES` and in the fake sync server's `CASCADES`.
@@ -1547,15 +1551,16 @@ the cards the Member may see (their own and the Children's); the client still fi
   ((current − start) / (target − start), clamped 0–100, so it counts down too), `stepsProgress` (By
   tasks, #158: Done items / all items of the Goal list, hidden ones counted, 0 for none),
   `checkInsIn(year, days)` and `habitProgress({counted, target})` (From habit, #161: the Habit's
-  Check-ins dated in the Goal's year / target, clamped to 100) and `parseDecimal` (a decimal comma
-  or point, spaces between digits; else `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 →
-  80 кг» (target below start), percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`), «34
-  из 100 отметок · Бег» (`checkInsText`; without the Habit's name once it is gone here) and the
-  progress bar's props; `progressOf(goal, counts)` counts a FROM_HABIT or BY_TASKS Goal by its
-  `GoalCounts`, which `useGoalCounts()` gives each Goal, as the hub's rows and the Goal page do: its
-  steps (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its
-  Habit's Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isFromHabitGoal(goal)`
-  narrows a Goal to FROM_HABIT (`habitId`, `target`).
+  Check-ins dated in the Goal's year / target, clamped to 100). Numbers are typed through
+  `parseDecimal` (`@/shared/numbers`: a decimal comma or point, spaces between digits; else
+  `undefined`). `goalTexts.ts` formats «34 из 80 км», «85,5 → 80 кг» (target below start),
+  percentages rounded down («42 %»), «3 из 8 задач» (`stepsText`), «34 из 100 отметок · Бег»
+  (`checkInsText`; without the Habit's name once it is gone here) and the progress bar's props;
+  `progressOf(goal, counts)` counts a FROM_HABIT or BY_TASKS Goal by its `GoalCounts`, which
+  `useGoalCounts()` gives each Goal, as the hub's rows and the Goal page do: its steps
+  (`useGoalSteps()` from `features/lists`: each Goal's Done and all items, by Goal id), its Habit's
+  Check-ins in its year (`useCheckIns().daysByHabit`) and the Habit. `isFromHabitGoal(goal)` narrows
+  a Goal to FROM_HABIT (`habitId`, `target`).
 - **«Цели <год>»** `GoalsOfYear` on the hub: a `TitledSections` «Цели 2026», first the year switcher
   «Год» (#159, `goals.yearSwitcher`; a `SelectRow` of `hubYears(today, years)`: the years with Goals
   plus this year, and next year from 1 November, oldest first), on `hubYear` until another is chosen
@@ -1828,7 +1833,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   those with nothing but a name and an http(s) link (`isOnlyLink`) are last under «Не разобраны».
   «Избранные» is a `PictureGrid`. Every picture, the rows' small ones too, is
   `RecipeCover`: the cover, else the kit's `DefaultCover` by the Recipe's id.
-- **Search and filters** (`recipeSearch.ts`, `fits`): the text, by `ingredientKey`, in the name or
+- **Search and filters** (`recipeSearch.ts`, `fits`; `list_recipes` follows the same rules, and both
+  run `shared/cases/recipeSearch.json`): the text, by `ingredientKey`, in the name or
   an Ingredient's; «До 30 мин» (never one without minutes) and «Заготовка»; all together, the same
   for both tabs, not kept. A tab with no Recipes shows neither; nothing found says «Ничего не
   нашлось». Adding a Recipe goes to «Сохранённые» and clears them, so it is in sight.
@@ -1844,7 +1850,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   adding), else the first by name. A name open on the List is a plain row «уже в списке»; what the
   Member ticked stays when the List changes. «Добавить» makes one batch (`writeRows`): the names
   whose group changed, then the Items, each with its link to the Recipe; a name under «Купить» that
-  is open there already gets only the link. A `Toast` on the Recipe confirms it.
+  is open there already gets only the link. A `Toast` on the Recipe confirms it. With nothing to add
+  or link but a changed choice, the button is «Готово»: it only remembers the choice, with no
+  `Toast`. With neither it is disabled; closing the sheet remembers nothing.
   - `useUsuallyAtHome()` reads and writes `usually_at_home`; `undefined` (the sheet says
     «Загрузка…») until `useTablePulled`, since without the Defaults everything looks like something
     to buy (S8).
@@ -1859,12 +1867,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   there, by name. `ListPage` takes it as `aboveShoppingList`, so `lists` knows nothing of Recipes;
   `app/RecipesModule.tsx` renders it only with the Module on. × works at once and offline, and a
   `Toast` offers «Отменить» until it is closed, or the next ×, or the screen is left.
-  - `useRecipesOnList(listId)` (`features/lists/itemRecipes.ts`) → `{recipeIds, takeBack(recipeId),
-    restore(taken)}`. `takeBack` sends only the deletes of the links. Items that are not `typed` and
-    have no other link go from this device (`RowForget`); the server takes them back too, or sends
-    back one it knows another reason for (sync.md "Items' links to Recipes"). `restore` links an
-    Item whose name was typed again meanwhile instead of adding a second one, unless the one taken
-    back has a Description.
+  - `useRecipesOnList(listId, savedIds)` (`features/lists/itemRecipes.ts`) → `{recipeIds,
+    takeBack(recipeId), restore(taken)}`. `takeBack` sends only the deletes of the links. Items that
+    are not `typed` and have no other link to one of `savedIds` (the Recipes not deleted) go from
+    this device (`RowForget`); the server takes them back too, or sends back one it knows another
+    reason for (sync.md "Items' links to Recipes"). `restore` links an Item whose name was typed
+    again meanwhile instead of adding a second one, unless the one taken back has a Description.
   - Typing the name of an open Item on a Shopping list sends `typed: true`, always (`RowWrite`'s
     `always`): this device may not know that it is a Recipe's.
 - **Its form** `RecipeEditPage`: fields auto-saved one by one; `EntriesSection` for the Ingredients
@@ -2022,7 +2030,7 @@ helper a second test file needs moves here.
 | `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`) | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
-| `listRow`, `categoryRow`, `itemRow` (`@/test/fixtures`) | Lists, Categories and Items to seed, as the pull sends them, every field at its default; `fields` changes some |
+| `listRow`, `categoryRow`, `itemRow`, `itemHistoryRow` (`@/test/fixtures`) | Lists, Categories, Items and names of the Item history to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
 | `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
@@ -2033,7 +2041,7 @@ helper a second test file needs moves here.
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
-| `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text |
+| `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |
 | `isAfter(later, earlier)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document |
 | `profileSaves(member?)` (`@/test/profile`) | Settings saving the Member's profile: `PATCH /api/members/me` answering with `member` (`anna` by default) and each save's body, kept across saves; returns the bodies received |
 | `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |

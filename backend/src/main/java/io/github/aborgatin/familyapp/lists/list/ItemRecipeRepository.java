@@ -16,8 +16,8 @@ interface ItemRecipeRepository extends Repository<ItemRecipeEntity, UUID> {
   /** Including soft-deleted ones, which an upsert restores. */
   Optional<ItemRecipeEntity> findById(UUID id);
 
-  /** Whether the Item is linked to any Recipe. */
-  boolean existsByItemIdAndDeletedFalse(UUID itemId);
+  /** The Item's links, those to Recipes deleted since too. */
+  List<ItemRecipeEntity> findByItemIdAndDeletedFalse(UUID itemId);
 
   /** Every link written after this Version, deleted ones included (the sync pull). */
   List<ItemRecipeEntity> findByVersionGreaterThan(long version);

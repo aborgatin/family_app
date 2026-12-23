@@ -47,6 +47,11 @@ export function useToShopping(recipe: Recipe) {
     });
     const taken = ingredients.filter(({ ticked }) => ticked);
     const toAdd = taken.filter(({ open }) => !open);
+    // Left in the other group than it was in.
+    const learned = ingredients.filter(({ ticked, atHome }) => ticked === atHome);
+    const adds =
+      list !== undefined &&
+      (toAdd.length > 0 || taken.some(({ name }) => !shopping.isLinked(list.id, name, recipe.id)));
     return {
       lists,
       /** `undefined` only when the Member sees no Shopping list. */
@@ -56,20 +61,32 @@ export function useToShopping(recipe: Recipe) {
       tick: ({ key }: SheetIngredient, ticked: boolean) => {
         setChoices((before) => new Map(before).set(key, ticked));
       },
-      /** Also when all of it is open there already, but not for this Recipe: its chip is missing. */
-      canAdd:
-        list !== undefined &&
-        (toAdd.length > 0 ||
-          taken.some(({ name }) => !shopping.isLinked(list.id, name, recipe.id))),
+      /**
+       * What `finish` does: `add` also when all of it is open there already, but not for this
+       * Recipe (its chip is missing); `remember` when only a choice changed; else `undefined`.
+       */
+      does:
+        list === undefined
+          ? undefined
+          : adds
+            ? ('add' as const)
+            : learned.length > 0
+              ? ('remember' as const)
+              : undefined,
       /**
        * Puts the ticked names on the List for this Recipe (one already open there is only linked to
-       * it) and remembers each choice, in one step; resolves with what was added, for the toast.
+       * it) and remembers each choice, in one step; resolves with what was added, for the toast, or
+       * with `undefined` when it only remembered.
        */
-      add: async () => {
+      finish: async () => {
         if (list === undefined) return undefined;
-        const learned = ingredients.filter(({ ticked, atHome }) => ticked === atHome);
+        const choicesMade = learned.map(({ name, ticked }) => usuallyAtHome.write(name, !ticked));
+        if (!adds) {
+          await writeRows(choicesMade);
+          return undefined;
+        }
         await writeRows([
-          ...learned.map(({ name, ticked }) => usuallyAtHome.write(name, !ticked)),
+          ...choicesMade,
           ...shopping.writes(
             list.id,
             recipe.id,
@@ -83,7 +100,7 @@ export function useToShopping(recipe: Recipe) {
   }, [recipe, shopping, usuallyAtHome, chosenId, choices]);
 }
 
-/** What `add` resolves with: how many Ingredients went to which List. */
+/** What `finish` resolves with: how many Ingredients went to which List. */
 export interface AddedToShopping {
   list: string;
   count: number;

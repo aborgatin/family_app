@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  asApiError,
-  failureMessages,
-  NETWORK_UNAVAILABLE,
-  type ApiError,
-  type ErrorMessage,
-  type FieldMessages,
-} from '@/shared/api';
-import { openedDocuments } from '@/shared/files';
+import { asApiError, type ApiError } from '@/shared/api';
+import { openedDocuments, UPLOAD_MAX_SIZE } from '@/shared/files';
 import { byId, deleteRow, flushOutbox, requestSync, upsertRow, useRows } from '@/shared/sync';
 import { trimmedOrNone } from '@/shared/text';
 import {
@@ -18,12 +11,9 @@ import {
 } from './documentsApi';
 import { isOn, type MedicalDocument, type Person } from './medicalTypes';
 
-/** The largest file a Document may have: 20 MB (the server's limit, checked here first). */
-export const DOCUMENT_MAX_SIZE = 20 * 1024 * 1024;
-
 /** Why a chosen file can't be uploaded before trying (over 20 MB), else `undefined`. */
 export function documentFileError(file: File): 'errors.documentTooLarge' | undefined {
-  return file.size > DOCUMENT_MAX_SIZE ? 'errors.documentTooLarge' : undefined;
+  return file.size > UPLOAD_MAX_SIZE ? 'errors.documentTooLarge' : undefined;
 }
 
 /** The files the picker offers: PDFs and photos (the server checks the content). */
@@ -63,20 +53,6 @@ function useDocumentRows(person: Person) {
 async function removeDocument(document: MedicalDocument): Promise<void> {
   await deleteRow('document', document.id);
   await openedDocuments.forget(documentFileUrl(document.id));
-}
-
-/**
- * The messages a failed upload shows: offline, that it needs the internet (the form's); else the
- * server's, under `fields` when one of them is named, or the form's.
- */
-export function uploadFailureMessages<F extends string>(
-  error: unknown,
-  fields: readonly F[],
-): { fieldMessages: FieldMessages<F>; formMessage: ErrorMessage | undefined } {
-  if (asApiError(error).code === NETWORK_UNAVAILABLE) {
-    return { fieldMessages: {}, formMessage: { key: 'medical.uploadNeedsInternet', values: {} } };
-  }
-  return failureMessages(error, fields);
 }
 
 /** How many Documents the card has (its «Документы (n)» row); `undefined` until read. */

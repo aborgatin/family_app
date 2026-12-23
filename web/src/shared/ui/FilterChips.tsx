@@ -1,4 +1,4 @@
-import { CONTROL_FOCUS } from './fieldFocus';
+import { CHIP, CHIP_BUTTON } from './chipStyles';
 
 /** One filter of a `FilterChips` row. */
 export interface FilterChip {
@@ -32,11 +32,8 @@ export function FilterChips({ label, filters }: FilterChipsProps) {
             filter.onChange(!filter.on);
           }}
           className={
-            // On touch the target reaches 6px past the 32px pill, above and below.
-            'relative inline-flex cursor-pointer items-center rounded-full px-3.5 text-subhead ' +
-            'select-none transition-colors duration-150 active:opacity-70 pointer-coarse:h-8 ' +
-            'pointer-fine:h-7 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 ' +
-            `pointer-coarse:after:-inset-y-1.5 ${CONTROL_FOCUS} ` +
+            `${CHIP} ${CHIP_BUTTON} px-3.5 select-none transition-colors duration-150 ` +
+            'active:opacity-70 ' +
             (filter.on ? 'bg-accent-fill text-on-accent' : 'bg-fill text-label')
           }
         >

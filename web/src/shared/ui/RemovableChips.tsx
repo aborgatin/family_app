@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { CONTROL_FOCUS } from './fieldFocus';
+import { CHIP, CHIP_BUTTON } from './chipStyles';
 import { Icon } from './Icon';
 import { SectionHeading } from './SectionHeading';
 
@@ -33,23 +33,16 @@ export function RemovableChips({ header, chips }: RemovableChipsProps) {
       </div>
       <ul className="flex flex-wrap gap-2 pointer-coarse:gap-y-3">
         {chips.map((chip) => (
-          <li
-            key={chip.id}
-            className={
-              'inline-flex max-w-full items-center rounded-full bg-fill pl-3.5 text-subhead ' +
-              'text-label pointer-coarse:h-8 pointer-fine:h-7'
-            }
-          >
+          <li key={chip.id} className={`${CHIP} max-w-full bg-fill pl-3.5 text-label`}>
             <span className="min-w-0 truncate">{chip.label}</span>
             <button
               type="button"
               aria-label={chip.removeLabel}
               onClick={chip.onRemove}
               className={
-                'relative inline-flex h-full shrink-0 cursor-pointer items-center justify-center ' +
+                `${CHIP_BUTTON} inline-flex h-full shrink-0 items-center justify-center ` +
                 'rounded-full text-secondary-label hover:opacity-70 active:opacity-50 ' +
-                'pointer-coarse:w-11 pointer-fine:w-8 pointer-coarse:after:absolute ' +
-                `pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 ${CONTROL_FOCUS}`
+                'pointer-coarse:w-11 pointer-fine:w-8'
               }
             >
               <Icon name="clear" size={16} />
