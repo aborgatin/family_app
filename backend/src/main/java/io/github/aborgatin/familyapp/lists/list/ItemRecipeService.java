@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.lists.list;
 
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.lists.ListKind;
+import io.github.aborgatin.familyapp.lists.RecipesOfItems;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
@@ -22,6 +23,9 @@ import org.springframework.stereotype.Service;
  * leaves without a link is taken back ({@link ItemEntity#leftByRecipes}). A new link, a typed name
  * or a tick made on another device before it saw the × brings it back, so the order they arrive in
  * doesn't matter.
+ *
+ * <p>A link to a Recipe deleted since holds nothing: it neither keeps an Item from being taken back
+ * nor brings one back. Deleting the Recipe itself changes no Item.
  */
 @Service
 class ItemRecipeService implements SyncableTable {
@@ -30,16 +34,19 @@ class ItemRecipeService implements SyncableTable {
   private final ItemRepository items;
   private final ItemService itemService;
   private final VisibleLists visibleLists;
+  private final RecipesOfItems recipes;
 
   ItemRecipeService(
       ItemRecipeRepository links,
       ItemRepository items,
       ItemService itemService,
-      VisibleLists visibleLists) {
+      VisibleLists visibleLists,
+      RecipesOfItems recipes) {
     this.links = links;
     this.items = items;
     this.itemService = itemService;
     this.visibleLists = visibleLists;
+    this.recipes = recipes;
   }
 
   @Override
@@ -51,7 +58,7 @@ class ItemRecipeService implements SyncableTable {
    * An upsert links the Item ({@code itemId}) to the Recipe ({@code recipeId}, any id), both
    * required, under the id of the two ({@link ItemRecipeEntity#idOf}; {@code value.invalid} else),
    * or restores a deleted link; it is ignored for an Item that is unknown or that a Member deleted.
-   * A delete removes the link and takes the Item back when nothing else keeps it. An Item of
+   * A delete removes the link and takes the Item back when nothing else holds it. An Item of
    * another Member's Private List is {@code list.not_found}.
    */
   @Override
@@ -87,7 +94,7 @@ class ItemRecipeService implements SyncableTable {
     ItemRecipeEntity link = existing.orElseGet(() -> new ItemRecipeEntity(item, recipeId));
     link.restore();
     links.saveAndFlush(link);
-    if (item.takenBack()) {
+    if (item.takenBack() && !recipes.deleted(recipeId)) {
       itemService.bringBack(item);
       items.saveAndFlush(item);
     }
@@ -102,7 +109,7 @@ class ItemRecipeService implements SyncableTable {
         .filter(item -> !item.deleted())
         .ifPresent(
             item -> {
-              if (!links.existsByItemIdAndDeletedFalse(item.id())) {
+              if (!heldByARecipe(item)) {
                 item.leftByRecipes();
                 items.saveAndFlush(item);
               }
@@ -112,6 +119,11 @@ class ItemRecipeService implements SyncableTable {
               }
             });
     return Outcome.APPLIED;
+  }
+
+  private boolean heldByARecipe(ItemEntity item) {
+    return links.findByItemIdAndDeletedFalse(item.id()).stream()
+        .anyMatch(link -> !recipes.deleted(link.recipeId()));
   }
 
   /** Links changed since {@code version}, filtered as Items are ({@link VisibleLists#changes}). */

@@ -350,4 +350,24 @@ class McpRecipeToShoppingTest {
         .isEqualTo("validation.failed");
     assertThat(rows("item")).isEmpty();
   }
+
+  @Test
+  void anImportUndoneAndRunAgainCanBeTakenBack() throws Exception {
+    Map<String, Object> borsch =
+        arguments(
+            "name", "Борщ", "importId", "chat", "ingredients", List.of(Map.of("name", "Свёкла")));
+    UUID first =
+        UUID.fromString(JsonPath.read(call(claude, "create_recipe", borsch), "$.recipe.id"));
+    toShopping(first);
+    call(claude, "undo_import", arguments("importId", "chat"));
+    assertThat(rows("item")).extracting(row -> row.get("text")).containsExactly("Свёкла");
+    UUID again =
+        UUID.fromString(JsonPath.read(call(claude, "create_recipe", borsch), "$.recipe.id"));
+    toShopping(again);
+    UUID beet = UUID.fromString(String.valueOf(rows("item").get(0).get("id")));
+
+    SyncRequests.pushApplied(boris, takeBack(beet, again));
+
+    assertThat(rows("item")).isEmpty();
+  }
 }

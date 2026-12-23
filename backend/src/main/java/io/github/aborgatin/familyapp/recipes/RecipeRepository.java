@@ -15,6 +15,8 @@ interface RecipeRepository extends Repository<Recipe, UUID> {
 
   List<Recipe> findByDeletedFalse();
 
+  boolean existsByIdAndDeletedTrue(UUID id);
+
   /** Whether a Recipe that is there has this cover. */
   boolean existsByCoverIdAndDeletedFalse(UUID coverId);
 

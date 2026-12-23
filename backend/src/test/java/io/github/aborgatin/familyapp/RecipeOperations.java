@@ -13,6 +13,11 @@ public final class RecipeOperations {
 
   private RecipeOperations() {}
 
+  /** Saves a Recipe with only a name (#252). */
+  public static String recipe(UUID id, String name) {
+    return SyncRequests.upsert("recipe", id, "{\"name\":\"%s\"}".formatted(name));
+  }
+
   /** The id of the Ingredient name's row, the same on every device (#255). */
   public static UUID usuallyAtHomeId(String name) {
     return NameBasedId.of(USUALLY_AT_HOME, ItemNames.key(name));

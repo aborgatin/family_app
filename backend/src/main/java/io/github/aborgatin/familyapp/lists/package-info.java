@@ -13,8 +13,9 @@
  * ListSummary}, {@code ItemSummary}, {@code DueItem}, and for an Assistant's reads {@code
  * SeenList}, {@code SeenItem}, {@code ListContents}), the {@code ListKind} and {@code Visibility}
  * enums, {@link ItemNames}, the rule for comparing Ingredients' names, {@link ShoppingLists},
- * putting a Recipe's Ingredients on a Shopping list (a Recipe is only an id here), and, so that
- * {@code lists} does not depend on {@code goals} (spec #151), the {@link GoalListGoals} interface
+ * putting a Recipe's Ingredients on a Shopping list (a Recipe is only an id here), {@link
+ * RecipesOfItems}, which {@code recipes} implements so that {@code lists} does not depend on it,
+ * and, so that {@code lists} does not depend on {@code goals} (spec #151), the {@link GoalListGoals} interface
  * {@code goals} implements and the {@link GoalDeleted} event {@code goals} publishes; sub-packages
  * are internal (CODING_STANDARDS M1).
  */

@@ -10,6 +10,7 @@ import static io.github.aborgatin.familyapp.ListOperations.list;
 import static io.github.aborgatin.familyapp.ListOperations.takeBack;
 import static io.github.aborgatin.familyapp.ListOperations.typed;
 import static io.github.aborgatin.familyapp.ListOperations.untick;
+import static io.github.aborgatin.familyapp.RecipeOperations.recipe;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -195,6 +196,61 @@ class ItemRecipesSyncTest {
     SyncRequests.pushApplied(anna, takeBack(onion, borsch));
     assertThat(item(boris)).isNotNull();
     SyncRequests.pushApplied(boris, takeBack(onion, plov));
+
+    assertThat(item(anna)).isNull();
+  }
+
+  /** The onion is there for both Recipes, which exist, unlike in the other tests. */
+  void onionForTwoSavedRecipes() throws Exception {
+    SyncRequests.pushApplied(anna, recipe(borsch, "Борщ"), recipe(plov, "Плов"));
+    onionForBorsch();
+    SyncRequests.pushApplied(anna, forRecipe(onion, plov));
+  }
+
+  @Test
+  void aDeletedRecipeHoldsNoItemAgainstAnothersTakingBack() throws Exception {
+    onionForTwoSavedRecipes();
+    SyncRequests.pushApplied(anna, SyncRequests.delete("recipe", plov));
+    assertThat(item(boris)).as("deleting a Recipe leaves its Items").isNotNull();
+
+    SyncRequests.pushApplied(boris, takeBack(onion, borsch));
+
+    assertThat(item(anna)).isNull();
+  }
+
+  @Test
+  void deletingTheRecipeAnItemStayedForLeavesItOnTheList() throws Exception {
+    onionForTwoSavedRecipes();
+    SyncRequests.pushApplied(boris, takeBack(onion, borsch));
+    assertThat(item(anna)).isNotNull();
+
+    SyncRequests.pushApplied(anna, SyncRequests.delete("recipe", plov));
+
+    assertThat(item(boris)).containsEntry("text", "Лук").containsEntry("typed", false);
+  }
+
+  @Test
+  void undoBringsBackAnItemADeletedRecipeAlsoNeededAndItCanBeTakenBackAgain() throws Exception {
+    onionForTwoSavedRecipes();
+    SyncRequests.pushApplied(anna, SyncRequests.delete("recipe", plov));
+    SyncRequests.pushApplied(boris, takeBack(onion, borsch));
+
+    SyncRequests.pushApplied(
+        boris, SyncRequests.upsert("item", onion, "{\"typed\":false}"), forRecipe(onion, borsch));
+    assertThat(item(anna)).containsEntry("text", "Лук");
+    SyncRequests.pushApplied(boris, takeBack(onion, borsch));
+
+    assertThat(item(anna)).isNull();
+  }
+
+  @Test
+  void aLateLinkToADeletedRecipeBringsNothingBack() throws Exception {
+    onionForBorsch();
+    SyncRequests.pushApplied(
+        anna, recipe(plov, "Плов"), SyncRequests.delete("recipe", plov), takeBack(onion, borsch));
+
+    // Made offline, before that device heard of either.
+    SyncRequests.pushApplied(boris, forRecipe(onion, plov));
 
     assertThat(item(anna)).isNull();
   }
