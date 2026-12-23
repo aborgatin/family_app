@@ -114,7 +114,7 @@ class BatchesTest {
   }
 
   @Test
-  void aRecipesProductsAreSentAsAnyItems() throws Exception {
+  void aRecipesIngredientsAreSentAsAnyItems() throws Exception {
     UUID groceries = UUID.randomUUID();
     pushApplied(anna, list(groceries, "Супермаркет", "SHOPPING", "SHARED"));
 

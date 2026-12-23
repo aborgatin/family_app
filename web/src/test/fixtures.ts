@@ -57,6 +57,23 @@ export function categoryRow(n: number, listId: string, name: string, position: n
   return { id: fixtureId('ca7e0000', n), listId, name, position };
 }
 
+/** The `n`th Item history row as the pull sends it, last used on 1 December 2026, in no Category. */
+export function itemHistoryRow(
+  n: number,
+  listId: string,
+  name: string,
+  fields: Record<string, unknown> = {},
+) {
+  return {
+    id: fixtureId('415e0000', n),
+    listId,
+    name,
+    categoryId: null,
+    lastUsedAt: '2026-12-01T10:00:00Z',
+    ...fields,
+  };
+}
+
 /**
  * The `n`th Item row of a test as the pull sends it: open, in no Category, with no Due date,
  * Repeat or Assignee, Boris's, added `n` minutes after 9:00 on 1 November 2026, on the List

@@ -74,7 +74,7 @@ export function useItems(
             categoryId: categoryId ?? null,
             ...(description !== undefined && { description }),
           },
-          { doneById: null, doneAt: null, placedHereAt: tickTime() },
+          { doneById: null, doneAt: null, ...placedHere() },
         );
         return undefined;
       }
@@ -87,7 +87,7 @@ export function useItems(
           ...(categoryId !== undefined && { categoryId }),
           ...(description !== undefined && { description }),
         },
-        { placedHereAt: tickTime() },
+        placedHere(),
       );
       return undefined;
     },
@@ -96,7 +96,7 @@ export function useItems(
 
   /** Changes the Item's text, sending only the text; resolves with it as saved. */
   const rename = useCallback(async (item: Item, text: string): Promise<string> => {
-    await upsertRow('item', item.id, { text }, { placedHereAt: tickTime() });
+    await upsertRow('item', item.id, { text }, placedHere());
     return text;
   }, []);
 
@@ -112,7 +112,7 @@ export function useItems(
 
   /** Moves the Item to this Category (`null`: the Unnamed category), sending only `categoryId`. */
   const move = useCallback(async (item: Item, categoryId: string | null): Promise<void> => {
-    await upsertRow('item', item.id, { categoryId }, { placedHereAt: tickTime() });
+    await upsertRow('item', item.id, { categoryId }, placedHere());
   }, []);
 
   /**
@@ -194,7 +194,7 @@ export async function setItemDone(item: Item, done: boolean): Promise<void> {
     {
       doneById: null,
       doneAt: null,
-      ...(done ? { doneHereAt: tickTime() } : { placedHereAt: tickTime() }),
+      ...(done ? { doneHereAt: tickTime() } : placedHere()),
     },
   );
 }
@@ -322,7 +322,7 @@ export function sameNamed(
 let lastTickTime = 0;
 
 /** Now in ms, at least a millisecond after the last tick, so two quick ticks keep their order. */
-export function tickTime(): number {
+function tickTime(): number {
   lastTickTime = Math.max(Date.now(), lastTickTime + 1);
   return lastTickTime;
 }
@@ -345,4 +345,12 @@ export function newItemId(): string {
   // A random version 4 UUID gives the random bits and the variant; version 7 replaces the version.
   const random = crypto.randomUUID();
   return `${time.slice(0, 8)}-${time.slice(8, 12)}-7${random.slice(15)}`;
+}
+
+/**
+ * The local mark (never sent) of a write that gives an Item its name or its Category, or opens it
+ * again: every such write carries it, so a Recipe finds the name's last Category offline too.
+ */
+export function placedHere(): Pick<Item, 'placedHereAt'> {
+  return { placedHereAt: tickTime() };
 }

@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.lists;
 
 import static io.github.aborgatin.familyapp.ListOperations.add;
+import static io.github.aborgatin.familyapp.ListOperations.category;
 import static io.github.aborgatin.familyapp.ListOperations.done;
 import static io.github.aborgatin.familyapp.ListOperations.list;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * The Category a name last had in a Shopping list (spec #218, ticket #255), which its Item history
- * remembers: where a Recipe's product lands. Seen through the pull, as the web app reads it.
+ * remembers: where a Recipe's Ingredient lands. Seen through the pull, as the web app reads it.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -49,8 +50,8 @@ class ItemHistoryCategorySyncTest {
         anna,
         list(groceries, "Супермаркет", "SHOPPING", "SHARED"),
         list(market, "Рынок", "SHOPPING", "SHARED"),
-        category(dairy, groceries, "Молочное"),
-        category(food, groceries, "Еда"));
+        category(dairy, groceries, "Молочное", 1),
+        category(food, groceries, "Еда", 1));
   }
 
   @Test
@@ -138,7 +139,7 @@ class ItemHistoryCategorySyncTest {
     SyncRequests.pushApplied(
         boris,
         list(secret, "Подарки Анне", "SHOPPING", "PRIVATE"),
-        category(gifts, secret, "Украшения"),
+        category(gifts, secret, "Украшения", 1),
         SyncRequests.upsert(
             "item",
             UUID.randomUUID(),
@@ -150,13 +151,6 @@ class ItemHistoryCategorySyncTest {
       assertThat(SyncRequests.pull(anna, version).andReturn().getResponse().getContentAsString())
           .doesNotContain("Серьги", "Украшения");
     }
-  }
-
-  private static String category(UUID id, UUID listId, String name) {
-    return SyncRequests.upsert(
-        "category",
-        id,
-        "{\"listId\":\"%s\",\"name\":\"%s\",\"position\":1}".formatted(listId, name));
   }
 
   /** Adds an Item to this Category of Супермаркет. */
@@ -184,7 +178,7 @@ class ItemHistoryCategorySyncTest {
       throws Exception {
     List<Map<String, Object>> rows =
         SyncRequests.changes(device, "item_history").stream()
-            .map(ItemHistorySyncTest::fields)
+            .map(SyncRequests::fieldsOf)
             .filter(row -> row.get("listId").equals(listId.toString()))
             .filter(row -> row.get("name").equals(name))
             .toList();

@@ -1,7 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, categoryRow, fixtureId, itemRow, listRow, sessionHandler } from '@/test/fixtures';
+import {
+  anna,
+  categoryRow,
+  itemHistoryRow,
+  itemRow,
+  listRow,
+  sessionHandler,
+} from '@/test/fixtures';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { atHomeRow, ingredient, recipeRow } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
@@ -9,7 +16,7 @@ import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 // «В покупки» on a Recipe (spec #218, ticket #255): the sheet with «Купить» and «Обычно есть дома»,
-// what adding remembers, and the Category each product lands in.
+// what adding remembers, and the Category each Ingredient lands in.
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 const market = listRow(2, 'Рынок', 'SHOPPING');
@@ -37,13 +44,7 @@ function category(name: string) {
 /** What the server remembers of a name in a List. */
 function history(name: string, categoryId: string | null, listId = groceries.id) {
   rows += 1;
-  return {
-    id: fixtureId('415e0000', rows),
-    listId,
-    name,
-    categoryId,
-    lastUsedAt: '2026-12-01T10:00:00Z',
-  };
+  return itemHistoryRow(rows, listId, name, { categoryId });
 }
 
 beforeEach(() => {
@@ -170,7 +171,7 @@ describe('The sheet «В покупки»', () => {
   });
 });
 
-describe('The Shopping list the products go to', () => {
+describe('The Shopping list the Ingredients go to', () => {
   it('is the first by name, then the one a Recipe last went to, a Private one too', async () => {
     syncServer.seed('list', [groceries, market, secret, chores]);
     const { user, app } = await start();
@@ -214,9 +215,9 @@ describe('The Shopping list the products go to', () => {
 
     // Рынок: the onion is open there, the beef was bought.
     expect(names('Купить')).toEqual(['✓ Говядина']);
-    expect(within(sheet).getByText('Лук').parentElement?.parentElement).toHaveTextContent(
-      'Лукуже в списке',
-    );
+    expect(within(sheet).getByText('уже в списке')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Лук' })).not.toBeInTheDocument();
+    expect(within(sheet).getByText('Лук')).toBeInTheDocument();
     await showAtHome(user);
     expect(within(sheet).getAllByText('уже в списке')).toHaveLength(2);
 
@@ -331,7 +332,7 @@ describe('«Обычно есть дома»', () => {
   });
 });
 
-describe('The Category a product lands in', () => {
+describe('The Category an Ingredient lands in', () => {
   const vegetables = category('Овощи');
   const meat = category('Мясо');
 
@@ -340,7 +341,7 @@ describe('The Category a product lands in', () => {
     syncServer.seed('category', [vegetables, meat]);
   });
 
-  /** Adds the Recipe's products to Супермаркет and gives the Category each was sent with. */
+  /** Adds the Recipe's Ingredients to Супермаркет and gives the Category each was sent with. */
   async function categoriesAfterAdding(user: UserEvent) {
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Список' }), groceries.id);
     await add(user);

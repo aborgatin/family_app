@@ -1,5 +1,5 @@
--- The Category a name last had in a Shopping list (spec #218, ticket #255), where a Recipe's product
--- lands; NULL, the Unnamed category. Kept by ItemHistoryService as Items are written.
+-- The Category a name last had in a Shopping list (spec #218, ticket #255), where a Recipe's
+-- Ingredient lands; NULL, the Unnamed category. Kept by ItemHistoryService as Items are written.
 ALTER TABLE item_history ADD COLUMN category_id UUID REFERENCES category (id);
 
 CREATE INDEX item_history_category_id_idx ON item_history (category_id);
@@ -8,7 +8,7 @@ CREATE INDEX item_history_category_id_idx ON item_history (category_id);
 -- are. The ICU collation lower-cases Cyrillic whatever the database's own locale is.
 CREATE FUNCTION pg_temp.item_key(name TEXT) RETURNS TEXT LANGUAGE sql AS $$
   SELECT replace(
-    lower(btrim(normalize(name, NFC), E' \t\n\r\f\u000B\u00A0\uFEFF') COLLATE "und-x-icu"),
+    lower(btrim(normalize(name, NFC), E' \t\n\r\f\u000B\u00A0\u2007\u202F\uFEFF') COLLATE "und-x-icu"),
     'ё', 'е')
 $$;
 

@@ -104,7 +104,7 @@ A Shopping list's choice, the same for every Member, to leave its Done items whe
 _Avoid_: Done in place, pin done, keep checked, sticky items
 
 **Item history** — —:
-The item names remembered per Shopping list, kept after their Items are cleared; the source of autocomplete. It remembers each name's last spelling and the Category it last had there (for a Recipe's products only; adding by hand ignores it), no Description. Names compare as Ingredients' do. Any Member who sees the list can remove a name from it (a typo); the name comes back the next time it is used.
+The item names remembered per Shopping list, kept after their Items are cleared; the source of autocomplete. It remembers each name's last spelling and the Category it last had there (for a Recipe's Ingredients only; adding by hand ignores it), no Description. Names compare as Ingredients' do. Any Member who sees the list can remove a name from it (a typo); the name comes back the next time it is used.
 _Avoid_: Catalog, product database, dictionary, suggestions
 
 ## Todos

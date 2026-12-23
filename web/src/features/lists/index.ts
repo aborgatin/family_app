@@ -18,7 +18,7 @@ export {
   LIST_SETTINGS_PATH,
   LISTS_PATH,
 } from './listPaths';
-export { useShoppingProducts, type ShoppingProducts } from './useShoppingProducts';
+export { useShoppingLists, type ShoppingLists } from './useShoppingLists';
 export { ListSettingsPage } from './ListSettingsPage';
 export { GoalListSection } from './GoalListSection';
 export {

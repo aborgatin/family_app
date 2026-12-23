@@ -3,10 +3,11 @@ package io.github.aborgatin.familyapp.lists;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.aborgatin.familyapp.MigrationSchema;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ class ItemHistoryCategoryMigrationTest {
   @Autowired DataSource dataSource;
   @Autowired JdbcTemplate jdbc;
 
+  UUID anna;
   UUID groceries;
   UUID food;
 
@@ -36,28 +38,23 @@ class ItemHistoryCategoryMigrationTest {
   void anInstallationFromBefore() {
     dropSchema();
     migrateTo("45");
-    UUID anna = UUID.randomUUID();
+    anna = UUID.randomUUID();
     insert(
         "member (id, family_id, email, password_hash, display_name, grammatical_gender)",
         "?, (SELECT id FROM " + SCHEMA + ".family), 'anna@example.com', 'x', 'Анна', 'FEMININE'",
         anna);
-    groceries = UUID.randomUUID();
-    insert(
-        "list (id, name, kind, visibility, owner_id, created_at)",
-        "?, 'Супермаркет', 'SHOPPING', 'SHARED', ?, now()",
-        groceries,
-        anna);
-    food = category("Еда", false);
+    groceries = list("Супермаркет", "SHARED");
+    food = category(groceries, "Еда", false);
   }
 
   @AfterEach
   void dropSchema() {
-    jdbc.execute("DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+    schema().drop();
   }
 
   @Test
   void aNameGetsTheCategoryOfItsNewestItemDeletedOnesIncluded() {
-    UUID old = category("Старое", true);
+    UUID old = category(groceries, "Старое", true);
     history("молоко", "Молоко", 1, false);
     history("хлеб", "Хлеб", 1, false);
     history("соль", "Соль", 1, false);
@@ -104,53 +101,124 @@ class ItemHistoryCategoryMigrationTest {
         .isEqualTo(1);
   }
 
+  /** A device pulls what is newer than its Version. */
+  @Test
+  void aDeviceFromBeforeGetsTheMergedRowAndATombstoneForTheOtherPrivateListsToo() {
+    UUID secret = list("Подарки", "PRIVATE");
+    UUID jewels = category(secret, "Украшения", false);
+    for (UUID listId : List.of(groceries, secret)) {
+      history(listId, "мед", "Мед", 1, false);
+      history(listId, "мёд", "Мёд", 2, false);
+    }
+    item(secret, "мед", jewels, 1, true);
+    // Rows written from here took the public schema's sequence; an installation has only its own.
+    jdbc.queryForObject(
+        "SELECT setval('%1$s.version_seq', (SELECT max(version) FROM %1$s.item))".formatted(SCHEMA),
+        Long.class);
+    Long pulledUpTo =
+        jdbc.queryForObject("SELECT max(version) FROM " + SCHEMA + ".item_history", Long.class);
+
+    migrateTo("47");
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT list_id, name, category_id, deleted FROM "
+                    + SCHEMA
+                    + ".item_history WHERE version > ?",
+                pulledUpTo))
+        .extracting(
+            row -> row.get("list_id"),
+            row -> row.get("name"),
+            row -> row.get("category_id"),
+            row -> row.get("deleted"))
+        .containsExactlyInAnyOrder(
+            tuple(groceries, "Мёд", null, false),
+            tuple(groceries, "Мёд", null, true),
+            tuple(secret, "Мёд", jewels, false),
+            tuple(secret, "Мёд", null, true));
+  }
+
+  /** A name a Member removed under one spelling and still has under the other stays. */
+  @Test
+  void aNameRemovedInOneSpellingOnlyIsKept() {
+    history("мед", "Мед", 2, true);
+    history("мёд", "Мёд", 1, false);
+
+    migrateTo("47");
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT name FROM " + SCHEMA + ".item_history WHERE NOT deleted", String.class))
+        .containsExactly("Мёд");
+  }
+
   private void migrateTo(String version) {
-    Flyway.configure()
-        .dataSource(dataSource)
-        .schemas(SCHEMA)
-        .locations("classpath:db/migration")
-        .target(version)
-        .load()
-        .migrate();
+    schema().migrateTo(version);
+  }
+
+  private MigrationSchema schema() {
+    return new MigrationSchema(SCHEMA, dataSource, jdbc);
   }
 
   private void insert(String table, String values, Object... arguments) {
     jdbc.update("INSERT INTO " + SCHEMA + "." + table + " VALUES (" + values + ")", arguments);
   }
 
-  private UUID category(String name, boolean deleted) {
+  /** Anna's Shopping list. */
+  private UUID list(String name, String visibility) {
+    UUID id = UUID.randomUUID();
+    insert(
+        "list (id, name, kind, visibility, owner_id, created_at)",
+        "?, ?, 'SHOPPING', ?, ?, now()",
+        id,
+        name,
+        visibility,
+        anna);
+    return id;
+  }
+
+  private UUID category(UUID listId, String name, boolean deleted) {
     UUID id = UUID.randomUUID();
     insert(
         "category (id, list_id, name, position, deleted)",
         "?, ?, ?, 1, ?",
         id,
-        groceries,
+        listId,
         name,
         deleted);
     return id;
   }
 
-  /** A row of the history, last used at this second. */
+  /** A row of Супермаркет's history, last used at this second. */
   private void history(String normalizedName, String name, int usedAt, boolean deleted) {
+    history(groceries, normalizedName, name, usedAt, deleted);
+  }
+
+  private void history(
+      UUID listId, String normalizedName, String name, int usedAt, boolean deleted) {
     insert(
         "item_history (id, list_id, normalized_name, name, last_used_at, deleted)",
         "gen_random_uuid(), ?, ?, ?, to_timestamp(?), ?",
-        groceries,
+        listId,
         normalizedName,
         name,
         usedAt,
         deleted);
   }
 
-  /** An Item created at this second. */
+  /** An Item of Супермаркет created at this second. */
   private void item(String text, UUID categoryId, int createdAt, boolean deleted) {
+    item(groceries, text, categoryId, createdAt, deleted);
+  }
+
+  private void item(UUID listId, String text, UUID categoryId, int createdAt, boolean deleted) {
     insert(
         "item (id, list_id, text, category_id, creator_id, created_at, done, deleted)",
         "gen_random_uuid(), ?, ?, ?, (SELECT id FROM "
             + SCHEMA
             + ".member), to_timestamp(?),"
             + " FALSE, ?",
-        groceries,
+        listId,
         text,
         categoryId,
         createdAt,

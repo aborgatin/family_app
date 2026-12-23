@@ -64,13 +64,13 @@ class UsuallyAtHomeSyncTest {
     List<Map<String, Object>> rows = SyncRequests.changes(anna, TABLE);
 
     assertThat(rows)
-        .filteredOn(row -> Boolean.TRUE.equals(fields(row).get("atHome")))
-        .extracting(row -> fields(row).get("name"))
+        .filteredOn(row -> Boolean.TRUE.equals(SyncRequests.fieldsOf(row).get("atHome")))
+        .extracting(row -> SyncRequests.fieldsOf(row).get("name"))
         .contains("соль", "перец", "сахар", "масло", "вода", "лавровый лист", "черный перец");
     assertThat(rows)
         .allSatisfy(
             row -> {
-              String key = (String) fields(row).get("name");
+              String key = (String) SyncRequests.fieldsOf(row).get("name");
               assertThat(key).isEqualTo(ItemNames.key(key));
               assertThat(row).containsEntry("id", NameBasedId.of(NAMESPACE, key).toString());
             });
@@ -96,9 +96,9 @@ class UsuallyAtHomeSyncTest {
 
     for (Browser device : List.of(anna, boris)) {
       assertThat(SyncRequests.changes(device, TABLE))
-          .filteredOn(row -> name.equals(fields(row).get("name")))
+          .filteredOn(row -> name.equals(SyncRequests.fieldsOf(row).get("name")))
           .hasSize(1)
-          .allSatisfy(row -> assertThat(fields(row)).containsEntry("atHome", false));
+          .allSatisfy(row -> assertThat(SyncRequests.fieldsOf(row)).containsEntry("atHome", false));
     }
   }
 
@@ -108,8 +108,14 @@ class UsuallyAtHomeSyncTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource
-  void itsIdIsTheOneTheWebGives(String name, JsonNode c) {
-    assertThat(id(c.path("ingredient").asText())).isEqualTo(UUID.fromString(c.path("id").asText()));
+  void itsIdIsTheOneTheWebGives(String name, JsonNode c) throws Exception {
+    // Any other id is refused (aRowUnderAnotherIdThanItsNamesIsRefused).
+    SyncRequests.pushApplied(
+        anna,
+        SyncRequests.upsert(
+            TABLE,
+            UUID.fromString(c.path("id").asText()),
+            fieldsOf(c.path("ingredient").asText(), true)));
   }
 
   @Test
@@ -173,10 +179,5 @@ class UsuallyAtHomeSyncTest {
 
   private static String fieldsOf(String name, boolean atHome) {
     return "{\"name\":\"%s\",\"atHome\":%s}".formatted(name, atHome);
-  }
-
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
-  private static Map<String, Object> fields(Map<String, Object> change) {
-    return (Map<String, Object>) change.get("fields");
   }
 }

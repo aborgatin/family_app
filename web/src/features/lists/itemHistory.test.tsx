@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anna, listRow, sessionHandler } from '@/test/fixtures';
+import { anna, itemHistoryRow, listRow, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -15,12 +15,7 @@ const pharmacy = listRow(2, 'Аптека', 'SHOPPING', { unnamedCategoryPositio
 
 /** An Item history row as the pull sends it. */
 function history(n: number, name: string, lastUsedAt: string, listId = groceries.id) {
-  return {
-    id: `415e0000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
-    listId,
-    name,
-    lastUsedAt,
-  };
+  return itemHistoryRow(n, listId, name, { lastUsedAt });
 }
 
 const food = { id: 'ca7e0000-0000-4000-8000-000000000001', listId: groceries.id, name: 'Еда' };

@@ -138,7 +138,7 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeFields` (what a push may set, checked), `RecipeService` (`recipe`), `RecipeCovers` (storing, reading and deleting a cover), `CoverImage` (the photo made small), `RecipeCoversController` |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeFields` (what a push may set, checked), `RecipeService` (`recipe`), `RecipeCovers` (storing, reading and deleting a cover), `CoverImage` (the photo made small), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`) |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
@@ -153,19 +153,19 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `notifications → ideas` (its three events), `notifications → error`, `medical → sync`,
 `medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`,
 `medical → files`, `ideas
-→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `home → sync`,
-`home → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals
-→ lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158),
-`goals → notifications` (it implements `UnratedMonths`, owned by `notifications`, for the month
-Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest` checks both
-directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists`
-(`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`,
-`IdeaStatus`, #197), `mcp → error`, and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members
-through `Operation.memberId()`, and `family` for the `FirstMemberRegistered`, `MemberJoined` and
-`ChildDeleted` events, for `Children` (Child lists, #90) and for `Members.byId` (an Item's Assignee
-must be a Member, #85); the spec also allows `FamilyLock` when a ticket needs it.) The Version
-sequence and trigger are database objects from `V1`; `sync` only reads `version_seq` for the push
-answer (see [`sync.md`](sync.md)).
+→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes → lists`
+(`ItemNames`), `home → sync`, `home → error`, `goals → sync`, `goals → family` (`Members`,
+`FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and publishes
+`GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements `UnratedMonths`,
+owned by `notifications`, for the month Reminder, #163), never `lists → goals` or `notifications →
+goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`, `Children`,
+`PasswordResetCompleted`), `mcp → lists` (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`),
+`mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
+(`lists` reaches Members through `Operation.memberId()`, and `family` for the
+`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
+and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
+when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
+only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
 on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
@@ -474,9 +474,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   (List, Assignee, day, time); `deleted(listId)`: whether the List existed and was deleted (a
   Mute of it is then ignored). `ListKind` and `Visibility` are the module's public enums.
   Tested by `lists.ListsQueryTest`.
-- `ItemNames.key(name)`: the one rule for comparing names of Items and Ingredients (#255: case, ё/е
-  and spaces around ignored), the web's `ingredientKey`. `mcp`'s `add_items` keeps its own, which
-  ignores case and spaces only.
+- `ItemNames.key(name)`: the rule for comparing names in the Item history and Ingredients' (#255:
+  case, ё/е and spaces around ignored), the web's `ingredientKey`. Adding by hand (the web's
+  `normalizedName`) and `mcp`'s `add_items` keep their own, which ignore case and spaces only.
 - Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
   (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
   `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
@@ -606,8 +606,8 @@ the `item_history` `SyncableTable`:
   use beats an earlier delete. Called by `ItemService` inside the push's operation, so it rolls
   back with it. (A List's deleted history is never revived: nothing is written in a deleted List.)
 - The Category a name last had (#255; `category_id`, `NULL` the Unnamed one), for a Recipe's
-  products only: `moved(list, name, categoryId)` when an Item only changes Category (no use of the
-  name, and a removed one stays removed), `categoryDeleted(id)` clears it. Tested by
+  Ingredients only: `moved(list, name, categoryId)` when an Item only changes Category (no use of
+  the name, and a removed one stays removed), `categoryDeleted(id)` clears it. Tested by
   `lists.ItemHistoryCategorySyncTest` and `lists.ItemHistoryCategoryMigrationTest`.
 - `changesSince`: `listId`, `name`, `categoryId`, `lastUsedAt`; a tombstone for a deleted row and
   for one whose List the Member may not see.
@@ -1075,9 +1075,9 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
 - **Java ports** (spec #167 "Java ports"): `Progress` (Number, By tasks, From habit, `checkInsIn`),
   `YearMarker` and `Streak` (the Streak and `thisPeriod`) are the web's `goalRules.ts` and
   `habitRules.ts` rules in Java, in doubles as the web computes them; `GoalRowIds` (#177) is
-  `goalsRows.ts`'s `areaRatingId`, `checkInId` and `monthlyReviewId` over `nameBasedId` (UUID v5,
-  SHA-1 of the namespace's 16 bytes and the name in UTF-8), so a server write and a phone's are one
-  row. Both sides run the same case files,
+  `goalsRows.ts`'s `areaRatingId`, `checkInId` and `monthlyReviewId` over `nameBasedId`
+  (`sync.NameBasedId`: UUID v5, SHA-1 of the namespace's 16 bytes and the name in UTF-8), so a
+  server write and a phone's are one row. Both sides run the same case files,
   `web/src/features/goals/cases/{progress,yearMarker,streak,nameBasedId}.json` (the web's `it.each`,
   the server's `goals.GoalRuleCasesTest`); a rule change changes the cases, and both sides follow.
   The web stays the source of truth for the UI.
@@ -1710,8 +1710,11 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     See `notifications.PushSubscriptionsTest`.
   - `PushDevices`: `subscribe(device, endpoint)` (a browser subscription with real keys,
     `subscription(endpoint)` as JSON), `switchNotifications(device, on)`.
+  - `MigrationSchema`: a schema of the test's own to migrate up to a version, fill as a running
+    installation, then migrate on (`lists.PinMigrationTest`).
   - `ListOperations`: the Lists' operations most `lists.*SyncTest`s push, statically imported:
-    `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
+    `list(id, name, kind, visibility)`, `category(id, listId, name, position)`,
+    `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests), `pin(id, listId)` (a
     Pin of the List, #214).
   - `files.InMemoryFileStore` (package `files`, as `FileStore` is package-private):

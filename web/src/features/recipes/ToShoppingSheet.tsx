@@ -12,11 +12,11 @@ import {
   Sheet,
 } from '@/shared/ui';
 import type { Recipe } from './useRecipes';
-import { useToShopping, type AddedToShopping, type Product } from './useToShopping';
+import { useToShopping, type AddedToShopping, type SheetIngredient } from './useToShopping';
 
 interface ToShoppingSheetProps {
   recipe: Recipe;
-  /** After the products are on the List: at once, offline too. */
+  /** After the Ingredients are on the List: at once, offline too. */
   onAdded: (added: AddedToShopping) => void;
   /** Closes the sheet: after «Отмена», Esc, or once added. */
   onClose: () => void;
@@ -33,7 +33,7 @@ export function ToShoppingSheet({ recipe, onAdded, onClose }: ToShoppingSheetPro
   const [showAtHome, setShowAtHome] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  async function done() {
+  async function add() {
     setBusy(true);
     try {
       const added = await shopping?.add();
@@ -44,22 +44,22 @@ export function ToShoppingSheet({ recipe, onAdded, onClose }: ToShoppingSheetPro
     }
   }
 
-  function row(product: Product) {
-    return product.open ? (
+  function row(ingredient: SheetIngredient) {
+    return ingredient.open ? (
       <ListRow
-        key={product.key}
+        key={ingredient.key}
         leading={<Icon name="check" size={18} secondary />}
-        title={product.name}
+        title={ingredient.name}
         wrapTitle
         muted
         value={t('recipes.shopping.alreadyThere')}
       />
     ) : (
       <CheckRow
-        key={product.key}
-        label={product.name}
-        checked={product.ticked}
-        onChange={(ticked) => shopping?.tick(product, ticked)}
+        key={ingredient.key}
+        label={ingredient.name}
+        checked={ingredient.ticked}
+        onChange={(ticked) => shopping?.tick(ingredient, ticked)}
       />
     );
   }
@@ -72,10 +72,10 @@ export function ToShoppingSheet({ recipe, onAdded, onClose }: ToShoppingSheetPro
         </GroupedSection>
       );
     }
-    const { lists, list, chooseList, products } = shopping;
+    const { lists, list, chooseList, ingredients } = shopping;
     if (list === undefined) return <EmptyState>{t('recipes.shopping.noList')}</EmptyState>;
-    const toBuy = products.filter(({ atHome }) => !atHome);
-    const atHome = products.filter((product) => product.atHome);
+    const toBuy = ingredients.filter(({ atHome }) => !atHome);
+    const atHome = ingredients.filter((ingredient) => ingredient.atHome);
     return (
       <Sections>
         <GroupedSection>
@@ -129,7 +129,7 @@ export function ToShoppingSheet({ recipe, onAdded, onClose }: ToShoppingSheetPro
       doneLabel={t('recipes.shopping.add')}
       doneDisabled={shopping?.canAdd !== true}
       busy={busy}
-      onDone={() => void done()}
+      onDone={() => void add()}
     >
       {content()}
     </Sheet>

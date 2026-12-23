@@ -164,7 +164,7 @@ class McpWriteToolsTest {
     assertThat(SyncRequests.changes(anna, "item")).hasSize(3);
   }
 
-  /** Only a Recipe's products land in the Category their name last had (#255). */
+  /** Only a Recipe's Ingredients land in the Category their name last had (#255). */
   @Test
   void addItemsWithoutACategoryIgnoresTheOneTheNameLastHad() throws Exception {
     UUID shop = UUID.randomUUID();

@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { ROW_FRAME } from './GroupedSection';
-import { Icon } from './Icon';
 import { LEADING_INSET } from './ListRow';
+import { TickCircle } from './TickCircle';
 
 interface CheckRowProps {
   /** Already translated, or a name; wraps in full and names the checkbox. */
@@ -42,17 +42,7 @@ export function CheckRow({ label, checked, onChange }: CheckRowProps) {
           'peer-focus-visible:outline-accent'
         }
       >
-        <span
-          className={
-            'flex size-5.5 items-center justify-center rounded-full transition-colors ' +
-            'duration-100 pointer-fine:size-5 ' +
-            (checked
-              ? 'bg-accent-fill text-on-accent'
-              : 'border-[1.5px] border-secondary-label bg-transparent')
-          }
-        >
-          {checked && <Icon name="check" size={14} />}
-        </span>
+        <TickCircle checked={checked} />
       </span>
       <span className="min-w-0 flex-1 py-2.5 wrap-break-word pointer-fine:py-1.5">{label}</span>
     </label>

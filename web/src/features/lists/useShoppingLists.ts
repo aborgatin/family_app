@@ -4,11 +4,11 @@ import { ingredientKey } from '@/shared/ingredientNames';
 import { useRows, type RowWrite } from '@/shared/sync';
 import { compare } from './itemKeys';
 import type { Category, Item, ItemHistoryName, List } from './listTypes';
-import { newItemId, sameNamed, tickTime } from './useItems';
+import { newItemId, placedHere, sameNamed } from './useItems';
 import { useLists } from './useLists';
 
-/** The Shopping lists as a Recipe sends its products to them; names compare by `ingredientKey`. */
-export interface ShoppingProducts {
+/** The Shopping lists as a Recipe sends its Ingredients to them; names compare by `ingredientKey`. */
+export interface ShoppingLists {
   /** Every one the Member sees, their Private ones too, by name. */
   lists: readonly List[];
   /** Whether the List has an open Item with this name. */
@@ -25,7 +25,7 @@ export interface ShoppingProducts {
  * What a Recipe needs of the Shopping lists (spec #218, ticket #255): the only way in for other
  * features. Reads this device's rows, so it works offline; `undefined` until the first local read.
  */
-export function useShoppingProducts(): ShoppingProducts | undefined {
+export function useShoppingLists(): ShoppingLists | undefined {
   const { load } = useLists();
   const items = useRows('item') as Item[] | undefined;
   const categories = useRows('category') as Category[] | undefined;
@@ -54,13 +54,13 @@ export function useShoppingProducts(): ShoppingProducts | undefined {
                   table: 'item',
                   id: newItemId(),
                   fields: { listId, text: name, ...(categoryId !== null && { categoryId }) },
-                  local: { placedHereAt: tickTime() },
+                  local: placedHere(),
                 }
               : {
                   table: 'item',
                   id: bought.id,
                   fields: { done: false, categoryId },
-                  local: { doneById: null, doneAt: null, placedHereAt: tickTime() },
+                  local: { doneById: null, doneAt: null, ...placedHere() },
                 };
           }),
     };
@@ -78,7 +78,7 @@ function lastCategory(
   rows: { items: Item[]; categories: Category[]; history: ItemHistoryName[] },
 ): string | null {
   const key = ingredientKey(name);
-  const [placedHere] = rows.items
+  const [placed] = rows.items
     .filter(
       (item) =>
         item.listId === listId &&
@@ -89,7 +89,7 @@ function lastCategory(
   const [remembered] = rows.history
     .filter((row) => row.listId === listId && ingredientKey(row.name) === key)
     .sort((a, b) => compare(sortableTime(b.lastUsedAt), sortableTime(a.lastUsedAt)));
-  const categoryId = (placedHere ?? remembered)?.categoryId ?? null;
+  const categoryId = (placed ?? remembered)?.categoryId ?? null;
   return rows.categories.some((row) => row.id === categoryId && row.listId === listId)
     ? categoryId
     : null;

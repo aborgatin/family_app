@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * The {@code item_history} table (spec #4; ticket #74): the names ever added to a Shopping list,
- * for autocomplete, each with the Category it last had there, where a Recipe's product lands
+ * for autocomplete, each with the Category it last had there, where a Recipe's Ingredient lands
  * (#255). The server keeps it as Items are written ({@link #used}); the push may only delete a row
  * (a mistyped name, ticket #78), never upsert one ({@code sync.read_only}). Seen and deleted by the
  * Members who may see its List (A1).

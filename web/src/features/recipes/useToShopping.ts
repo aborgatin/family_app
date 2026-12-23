@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
-import { useShoppingProducts } from '@/features/lists';
+import { useShoppingLists } from '@/features/lists';
 import { ingredientKey } from '@/shared/ingredientNames';
 import { upsertRows } from '@/shared/sync';
 import { readRecipeShoppingList, storeRecipeShoppingList } from './recipeShoppingList';
 import type { Recipe } from './useRecipes';
 import { useUsuallyAtHome } from './useUsuallyAtHome';
 
-/** One name of a Recipe on the sheet «В покупки». */
-export interface Product {
+/** One Ingredient name of a Recipe on the sheet «В покупки». */
+export interface SheetIngredient {
   /** Its `ingredientKey`: one per sheet. */
   key: string;
   /** As the Recipe spells it first. */
@@ -25,7 +25,7 @@ export interface Product {
  * until everything it needs is here.
  */
 export function useToShopping(recipe: Recipe) {
-  const shopping = useShoppingProducts();
+  const shopping = useShoppingLists();
   const usuallyAtHome = useUsuallyAtHome();
   const [chosenId, setChosenId] = useState(readRecipeShoppingList);
   /** What the Member ticked or unticked, by key: it stays when the List changes. */
@@ -35,7 +35,7 @@ export function useToShopping(recipe: Recipe) {
     if (shopping === undefined || usuallyAtHome === undefined) return undefined;
     const { lists } = shopping;
     const list = lists.find(({ id }) => id === chosenId) ?? lists[0];
-    const products = distinctNames(recipe).map(([key, name]): Product => {
+    const ingredients = distinctNames(recipe).map(([key, name]): SheetIngredient => {
       const atHome = usuallyAtHome.has(name);
       return {
         key,
@@ -45,14 +45,14 @@ export function useToShopping(recipe: Recipe) {
         ticked: choices.get(key) ?? !atHome,
       };
     });
-    const toAdd = products.filter(({ ticked, open }) => ticked && !open);
+    const toAdd = ingredients.filter(({ ticked, open }) => ticked && !open);
     return {
       lists,
       /** `undefined` only when the Member sees no Shopping list. */
       list,
       chooseList: setChosenId,
-      products,
-      tick: ({ key }: Product, ticked: boolean) => {
+      ingredients,
+      tick: ({ key }: SheetIngredient, ticked: boolean) => {
         setChoices((before) => new Map(before).set(key, ticked));
       },
       canAdd: list !== undefined && toAdd.length > 0,
@@ -62,7 +62,7 @@ export function useToShopping(recipe: Recipe) {
        */
       add: async () => {
         if (list === undefined) return undefined;
-        const learned = products.filter(({ ticked, atHome }) => ticked === atHome);
+        const learned = ingredients.filter(({ ticked, atHome }) => ticked === atHome);
         await upsertRows([
           ...learned.map(({ name, ticked }) => usuallyAtHome.write(name, !ticked)),
           ...shopping.writes(
@@ -77,7 +77,7 @@ export function useToShopping(recipe: Recipe) {
   }, [recipe, shopping, usuallyAtHome, chosenId, choices]);
 }
 
-/** What `add` resolves with: how many products went to which List. */
+/** What `add` resolves with: how many Ingredients went to which List. */
 export interface AddedToShopping {
   list: string;
   count: number;

@@ -102,6 +102,7 @@ web/src/
     load/               anything fetched once: load / failed / retry
     browser/            whole-page loads: leaving the app, reloading it (mocked in tests)
     codes/              a stored or synced string narrowed to a known code
+    cases/              rule cases the server's tests run too: comparing Ingredient names
     deviceStorage/      a value kept on this device or in this window, blocked storage falling back to
                         the caller's default
     sync/               local store (Dexie), sync engine, reading and writing synced rows
@@ -114,6 +115,7 @@ web/src/
     text/               an optional text as saved: trimmed, blank as none
     links/              http(s) links in what the Member typed
     clock/              now, a new value at midnight and on return to the foreground
+    ingredientNames.ts  the rule for comparing Ingredient names
     ui/                 the only place that draws (U1; docs/design.md): tokens, the kit's components,
                         auto-save hooks
   serviceWorker/        the service worker, its own bundle (see PWA); fixtures/ is the push payload
@@ -1837,7 +1839,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   - `useUsuallyAtHome()` reads and writes `usually_at_home`; `undefined` (the sheet says
     «Загрузка…») until `useTablePulled`, since without the Defaults everything looks like something
     to buy (S8).
-  - `useShoppingProducts()` (`features/lists`) → `{lists, isOpen(listId, name), writes(listId,
+  - `useShoppingLists()` (`features/lists`) → `{lists, isOpen(listId, name), writes(listId,
     names)}`: all a Recipe needs of the Shopping lists. `writes` skips open names, opens a bought
     one again, and gives each the Category the name last had in the List: the Item history's
     `categoryId`, or, later than that, the Item this device last added, renamed, moved or opened

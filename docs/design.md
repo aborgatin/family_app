@@ -571,7 +571,7 @@ on the screen «Главный экран» (#234) has all three; a Home block's
 
 ### CheckRow
 
-One of several things to pick in a sheet, as a row of a `GroupedSection` (the products in «В
+One of several things to pick in a sheet, as a row of a `GroupedSection` (the Ingredients in «В
 покупки», #255): the circle of a `DoneToggle` in the leading slot, then `label`, wrapped in full. A
 checkbox named by the label: a tap anywhere on the row ticks it, Tab reaches it, Space ticks it;
 focus shows the accent outline around the circle. Touch: at least 44px tall; fine pointer: 36px.
