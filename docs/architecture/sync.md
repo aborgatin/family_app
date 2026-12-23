@@ -57,7 +57,7 @@ table adds it here.
 | `idea`        | `V39__idea.sql`                 | client (`newIdeaId()`); every Member's, pulled by every Member; created `new` by its author, who alone fixes or deletes it while it is `new` (#191); any Member moves its `status`, each move its `lastActivityAt` (#194) | #189  |
 | `pin`         | `V43__pin.sql`                  | client (`crypto.randomUUID()`); the starting Pins by the server: the migration, bootstrap and Invite acceptance (#214) | #208  |
 | `module_choice` | `V44__module_choice.sql`      | client: UUID v5 of the Module (`ideas`) or Home block (`block:today`, #237) in the Member's id (`nameBasedId`), so one row per Member and Module or block on every device; `shown` and `position` set apart, each `null` until the Member sets it (#234) | #234  |
-| `recipe`      | `V45__recipe.sql`, `V46__recipe_cover.sql` | client (`newRecipeId()`); the Family's, pulled, changed and deleted by every Member; `ingredients` and `steps` are one field each, the last write of a list winning whole; `createdAt` by the server; `coverId` set by a cover's upload (REST), a push only clears it (#252, #253) | #218  |
+| `recipe`      | `V45__recipe.sql`, `V46__recipe_cover.sql` | client (`newId()`); the Family's, pulled, changed and deleted by every Member; `ingredients` and `steps` are one field each, the last write of a list winning whole; `createdAt` by the server; `coverId` set by a cover's upload (REST), a push only clears it (#252, #253) | #218  |
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
@@ -357,7 +357,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   is `ignored` for an Item that is unknown or that a Member deleted. A link follows its Item's List:
   of another Member's Private one it is `list.not_found` and pulled as a tombstone, also after a
   Shared List becomes Private. Deleting the Item or its List deletes its links; deleting the Recipe
-  doesn't: its Items stay, and the app hides a chip without its Recipe.
+  doesn't: its Items stay, and the app hides a chip without its Recipe. Such a link holds nothing:
+  it neither keeps an Item from being taken back by another Recipe's × nor brings one back
+  (`lists.RecipesOfItems`, which `recipes` answers; the web asks its own `recipe` rows).
   - **`item.typed`**: whether somebody asked for the Item by its name. A new Item is typed unless
     its upsert says `typed: false`, as «В покупки» does. `typed: true` always sets it (its name was
     typed, or given to `add_items`, while it was open); `typed: false` counts only in an operation
@@ -365,14 +367,17 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
     link's, so it also holds for a link made on a device that hasn't seen it.
   - **A delete of a link is × on the chip.** The device sends no delete of the Item, since only the
     server knows what the other Member did meanwhile: an open Item, not typed, that this leaves with
-    no link is **taken back** (deleted, with `taken_back`, never pulled). Any other Item stays and
-    gets a new Version, because the device may have dropped its own copy; one bought becomes typed.
+    no link to a Recipe that is not deleted is **taken back** (deleted, with `taken_back`, never
+    pulled). Any other Item stays and gets a new Version, because the device may have dropped its
+    own copy; one bought becomes typed.
   - **A taken back Item comes back** when a change arrives that shows another reason for it, made on
-    a device that hadn't seen the ×: a link to a Recipe, an upsert with `typed` (also «Отменить») or
-    `done: true`. So × and such a change end the same in either order. Any other upsert is answered
-    `ignored` and leaves it deleted, but its fields are kept, so «Отменить» brings back a name, a
-    Category or a Description the other Member gave it meanwhile. A delete by a Member makes it
-    deleted for good, «Отменить» or not. Its Category is none if that was deleted meanwhile.
+    a device that hadn't seen the ×: a link to a Recipe that is there, an upsert with `typed` (also
+    «Отменить») or `done: true`. So × and such a change end the same in either order. A Recipe's
+    deletion is no such change, since it leaves its Items: an Item kept at the × for a Recipe
+    deleted later stays, one whose other Recipe was deleted before the × goes. Any other upsert is
+    answered `ignored` and leaves it deleted, but its fields are kept, so «Отменить» brings back a
+    name, a Category or a Description the other Member gave it meanwhile. A delete by a Member makes
+    it deleted for good, «Отменить» or not. Its Category is none if that was deleted meanwhile.
   - **Added again**: an upsert with `done: false` and `typed` puts a bought Item back on the List
     for a new reason, so its links are deleted. If the Item was open here already they stay and are
     sent again to the device that dropped them. A tick taken off a Recipe's Item sends `untick:

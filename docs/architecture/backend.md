@@ -138,7 +138,7 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the photo made small), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the photo made small), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
@@ -479,6 +479,8 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   putting a Recipe's names on a Shopping list comes to (added, already open, and the `Write`s to
   push), for `add_recipe_to_shopping`; it writes nothing. The rules are those of the web's
   `useShoppingLists().writes`: both run `shared/cases/toShopping.json`.
+- `RecipesOfItems.deleted(recipeId)`: the interface `lists` owns and `recipes` implements: a link to
+  a deleted Recipe holds no Item (sync.md "Items' links to Recipes").
 - `ItemNames.key(name)`: the rule for comparing names in the Item history and Ingredients' (#255:
   case, ё/е and spaces around ignored), the web's `ingredientKey`. Adding by hand (the web's
   `normalizedName`) and `mcp`'s `add_items` keep their own, which ignore case and spaces only.
@@ -1193,7 +1195,9 @@ Written only by the push and read only by the pull, but for the pictures of cove
   name's key (`lists.ItemNames`). `UsuallyAtHome.idOf(name)` is the only id a name's row may have
   (`sync.NameBasedId` in a fixed namespace, the web's too). Never deleted, only set again.
 - `recipes` depends on `lists` for the names' rule; `lists` never depends on `recipes`: a link of an
-  Item to a Recipe (`item_recipe`) is its own table and has only the Recipe's id.
+  Item to a Recipe (`item_recipe`) is its own table and has only the Recipe's id. Whether that
+  Recipe is deleted `lists` asks through its own interface `RecipesOfItems`, implemented here
+  (`DeletedRecipes`).
 - Tested by `recipes.RecipesSyncTest`, `recipes.UsuallyAtHomeSyncTest`, `recipes.RecipeCoversTest`
   (pictures made by `Photos`) and `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the
   multipart limit).
@@ -1430,7 +1434,7 @@ set code or `null`; `birthday`
 
 MCP tool errors (`mcp.server.ToolErrors`, spec #167 "Tools") carry the same `{code, params}` and a
 Russian `message`, as a tool result, not an HTTP status: the app's codes above pass through
-unchanged, and six are the MCP server's own, listed as `SERVER_ONLY` in
+unchanged, and seven are the MCP server's own, listed as `SERVER_ONLY` in
 `scripts/check-error-codes.sh`: `medical.scope_required` (`params.scope`: `medical` or
 `medical_write`), `mcp.rate_limited`, `item.not_found`
 (`params.itemId`: `update_item` of an Item that is not there, #174), `document.unreadable`
@@ -1582,6 +1586,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V48__usually_at_home.sql`      | `usually_at_home` (syncable; `name` unique, `at_home`): the Ingredient names usually at home, with their Defaults (#255) |
 | `V49__assistant_cover_upload.sql` | `assistant_upload.recipe_id` (nullable), `file_name` nullable: an upload URL for a Recipe's cover (#254) |
 | `V50__item_recipe.sql`          | `item_recipe` (syncable; → `item`, → `list`, `recipe_id` with no foreign key; unique on (`item_id`, `recipe_id`)): which Recipes an Item was added for; `item.typed` and `item.taken_back` (#256) |
+| `V51__imported_recipe_names.sql` | `assistant_import_record.created_name`, `created_source` (a Recipe's, else `NULL`): what an import created a Recipe as, so running it again finds one renamed or deleted since; those imported before get what they have then (#218) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1686,6 +1691,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `SyncRequests` | any sync test: push/pull operations, read a pulled change, the two usual devices |
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
+  | `RecipeOperations` | a test that pushes a Recipe or what is usually at home |
   | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `LockWaits` | proving a request waits on the Family lock |

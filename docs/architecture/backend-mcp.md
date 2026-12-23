@@ -363,17 +363,22 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     answers `{id, name, favourite, minutes, servings, ingredients [{name, amount, unit, remark}],
     steps [text], source, note, makeAhead, kcal, protein, hasCover, created {date, time}, url}`,
     `url` `/recipes/<id>`. The tools describe kcal and protein as estimates per serving, and an
-    Ingredient's name as the product to buy; the limits in their schemas are `RecipeFields`'. An
+    Ingredient's name as you would buy it; the limits in their schemas are `RecipeFields`'. An
     unknown or deleted Recipe is `recipe.not_found`, with its own message in `ToolErrors`.
     - `list_recipes(tab?, search?, quick?, makeAhead?)` (read): newest first, without `ingredients`,
       `steps` and `note`; `tab` `saved` or `favourites`, else both; search and the filters by the
-      web's rules (`recipeSearch.ts`). `get_recipe(recipeId)` (read): the whole Recipe.
+      web's rules (`recipeSearch.ts`; both run `shared/cases/recipeSearch.json`).
+      `get_recipe(recipeId)` (read): the whole Recipe.
     - `create_recipe(name, …, importId?, dryRun?)` (append): in «Сохранённые» always, there is no
-      `favourite`. Answers `{dryRun, importId, existing, recipe}`. A dry run is the same push rolled
-      back, and answers the Recipe with no `id` or `url`. Log «Добавил рецепт «Борщ»».
-    - In an import (`importId`), a Recipe of the same import that is still there, with the same
-      name (trimmed, ignoring case) and source, is answered with `existing: true` and nothing is
-      written, so an import that stopped halfway can be run again. The import is one row, «Импорт:
+      `favourite`. Answers `{dryRun, importId, existing, deleted, recipe}`. A dry run is the same
+      push rolled back, and answers the Recipe with no `id` or `url`. Log «Добавил рецепт «Борщ»».
+    - In an import (`importId`), a Recipe the same import created with the same name (trimmed,
+      ignoring case) and source is answered with `existing: true` and nothing is written, so an
+      import that stopped halfway can be run again. It compares with what the import created
+      (`AssistantImports.CreatedAs`), not with the Recipe now: one a Member renamed since is
+      answered as it is now, one deleted since with `deleted: true` and `recipe` `null`, and is not
+      created again. `undo_import` forgets what it deleted and what was deleted before it, so a run
+      after it creates those again. The import is one row, «Импорт:
       12 рецептов», which opens `/recipes`.
     - `update_recipe(recipeId, …, favourite?)` (write): only the fields the call carries, `null`
       clears; `ingredients` and `steps` each as a whole, with new entry ids. Answers as
@@ -423,11 +428,11 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     is required for a dose or Temperature (the 48-hour rule doesn't apply); the push is quiet
     (`Writes.pushQuietly`: no Notifications); each record is recorded in
     `assistant_import_record` (`AssistantImports.record`: Member, Assistant code, `importId` (the
-    three an `ImportKey`), table, id, kind, created at, for the undo of #180), and the import is
-    one log row (`AssistantActions.logImport`, target `import:<importId>`), its summary remade
-    from `AssistantImports.counts` on every write: «Импорт: 1 наблюдение, 23 заметки». The kinds
-    are `MedicalRecordKind`'s codes (`illness`, `condition`, `medicine_dose`, `temperature`,
-    `note`), which also name the `kind` of the answers.
+    three an `ImportKey`), table, id, kind, created at, a Recipe's name and source then, for the
+    undo of #180), and the import is one log row (`AssistantActions.logImport`, target
+    `import:<importId>`), its summary remade from `AssistantImports.counts` on every write: «Импорт:
+    1 наблюдение, 23 заметки». The kinds are `MedicalRecordKind`'s codes (`illness`, `condition`,
+    `medicine_dose`, `temperature`, `note`), which also name the `kind` of the answers.
   - Outside an import the push is an ordinary one: a Child's dose now sends the dose
     Notification with `via`, and one dated more than a day back sends none, by the dose
     Notification's own rule (as from a device).
