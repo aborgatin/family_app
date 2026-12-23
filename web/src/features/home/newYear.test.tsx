@@ -97,7 +97,7 @@ describe('Home at New Year', () => {
     await user.click(screen.getByRole('link', { name: 'Семья' }));
 
     const child = await screen.findByRole('link', { name: /Маша/ });
-    expect((await moduleTiles()).map(snowCapsOn)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect((await moduleTiles()).map(snowCapsOn)).toEqual([0, 0, 0, 0, 0]);
     expect(hatsIn(child)).toBe(0);
     expect(snow()).not.toBeInTheDocument();
     expect(screen.queryByText(/Нов(ого|ым) год/)).not.toBeInTheDocument();
