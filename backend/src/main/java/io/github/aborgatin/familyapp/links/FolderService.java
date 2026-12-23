@@ -25,6 +25,7 @@ class FolderService implements SyncableTable {
   private final FolderRepository folders;
   private final LinkRepository links;
   private final FolderPinRepository pins;
+  private final LinkPictures pictures;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -32,11 +33,13 @@ class FolderService implements SyncableTable {
       FolderRepository folders,
       LinkRepository links,
       FolderPinRepository pins,
+      LinkPictures pictures,
       ApplicationEventPublisher events,
       Clock clock) {
     this.folders = folders;
     this.links = links;
     this.pins = pins;
+    this.pictures = pictures;
     this.events = events;
     this.clock = clock;
   }
@@ -112,6 +115,7 @@ class FolderService implements SyncableTable {
     requireOwner(folder, memberId);
     folder.markDeleted();
     folders.saveAndFlush(folder);
+    links.pictureIdsInFolder(folder.id()).forEach(pictures::deleteOnceUnused);
     links.markDeletedInFolder(folder.id());
     pins.markDeletedOfFolder(folder.id());
     if (!folder.isPrivate()) {

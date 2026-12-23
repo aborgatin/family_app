@@ -75,6 +75,11 @@ dependencies {
   // How the camera was held (EXIF orientation), which ImageIO doesn't read: a Recipe's cover is
   // stored the right way up (ticket #253).
   implementation("com.drewnoakes:metadata-extractor:2.19.0")
+  // Reading the page of a saved Link (ticket #263): an HTTP client that connects to the very
+  // address
+  // it was given (its DnsResolver), which the JDK's can't, and a parser of whatever HTML there is.
+  implementation("org.apache.httpcomponents.client5:httpclient5")
+  implementation("org.jsoup:jsoup:1.24.1")
 
   errorprone("com.google.errorprone:error_prone_core:2.52.0")
 

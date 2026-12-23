@@ -19,6 +19,7 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -152,6 +153,24 @@ class McpLinksToolsTest {
             JsonPath.<List<Object>>read(
                 call(annas, "search_links", Map.of("text", "example", "limit", 1)), "$.links"))
         .hasSize(1);
+  }
+
+  @Test
+  void aLinkWithoutATitleHasItsPages() throws Exception {
+    // As the server writes what it read of the page (links.LinkPreviewsTest).
+    jdbc.update("UPDATE link SET page_title = 'Шарф на зиму' WHERE id = ?", gift);
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    String found = call(annas, "search_links", Map.of("text", "зиму"));
+    assertThat(JsonPath.<String>read(found, "$.links[0].title")).isEqualTo("Шарф на зиму");
+
+    String own = call(annas, "update_link", Map.of("linkId", gift.toString(), "title", "Бабушке"));
+    assertThat(JsonPath.<String>read(own, "$.link.title")).isEqualTo("Бабушке");
+    Map<String, Object> cleared = new HashMap<>();
+    cleared.put("linkId", gift.toString());
+    cleared.put("title", null);
+    assertThat(JsonPath.<String>read(call(annas, "update_link", cleared), "$.link.title"))
+        .isEqualTo("Шарф на зиму");
   }
 
   @Test

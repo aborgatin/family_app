@@ -26,6 +26,8 @@ class LinkService implements SyncableTable {
   private final FolderRepository folders;
   private final VisibleFolders visibleFolders;
   private final LastFolderService lastFolders;
+  private final PendingPreviews previews;
+  private final LinkPictures pictures;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -34,12 +36,16 @@ class LinkService implements SyncableTable {
       FolderRepository folders,
       VisibleFolders visibleFolders,
       LastFolderService lastFolders,
+      PendingPreviews previews,
+      LinkPictures pictures,
       ApplicationEventPublisher events,
       Clock clock) {
     this.links = links;
     this.folders = folders;
     this.visibleFolders = visibleFolders;
     this.lastFolders = lastFolders;
+    this.previews = previews;
+    this.pictures = pictures;
     this.events = events;
     this.clock = clock;
   }
@@ -52,8 +58,9 @@ class LinkService implements SyncableTable {
   /**
    * An upsert saves the Link ({@code folderId} and {@code address} required; the pushing Member
    * becomes the Creator) or changes the fields it carries; {@code folderId} moves it. A delete
-   * soft-deletes. Delete wins, also over saving into a deleted Folder. A Link in another Member's
-   * Private Folder, and such a Folder, are {@code folder.not_found} (A1).
+   * soft-deletes. A new address, on either, has its page read later ({@link LinkPreviews}). Delete
+   * wins, also over saving into a deleted Folder. A Link in another Member's Private Folder, and
+   * such a Folder, are {@code folder.not_found} (A1).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -78,6 +85,7 @@ class LinkService implements SyncableTable {
     LinkDetails details = LinkDetails.after(operation, null);
     links.saveAndFlush(
         new Link(operation.id(), folder.id(), operation.memberId(), clock.instant(), details));
+    previews.add(operation.id(), details.address());
     if (operation.via() == null) {
       lastFolders.savedInto(folder.id(), operation.memberId());
     }
@@ -87,8 +95,15 @@ class LinkService implements SyncableTable {
 
   private Outcome change(Operation operation, Link link, Folder from) {
     Folder to = operation.has("folderId") ? target(operation, link, from) : from;
-    link.replace(LinkDetails.after(operation, link));
+    LinkDetails details = LinkDetails.after(operation, link);
+    boolean anotherPage = !details.address().equals(link.address());
+    link.replace(details);
     link.moveTo(to.id());
+    if (anotherPage) {
+      pictures.deleteOnceUnused(link.pictureId());
+      link.changePreview(null, null);
+      previews.add(link.id(), details.address());
+    }
     links.saveAndFlush(link);
     if (from.isPrivate() && !to.id().equals(from.id())) {
       added(operation, to);
@@ -128,6 +143,7 @@ class LinkService implements SyncableTable {
   }
 
   private Outcome delete(Link link) {
+    pictures.deleteOnceUnused(link.pictureId());
     link.markDeleted();
     links.saveAndFlush(link);
     return Outcome.APPLIED;
@@ -155,6 +171,8 @@ class LinkService implements SyncableTable {
           fields.put("address", link.address());
           fields.put("title", link.title());
           fields.put("note", link.note());
+          fields.put("pageTitle", link.pageTitle());
+          fields.put("pictureId", link.pictureId() == null ? null : link.pictureId().toString());
           fields.put("creatorId", link.creatorId().toString());
           fields.put("createdAt", link.createdAt().toString());
         });
