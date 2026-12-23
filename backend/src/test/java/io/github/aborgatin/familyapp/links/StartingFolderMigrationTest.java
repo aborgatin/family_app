@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * «Моё» for the Members already there (spec #235, ticket #262): {@code V45__links.sql} on a
+ * «Моё» for the Members already there (spec #235, ticket #262): {@code V52__links.sql} on a
  * database of the release before, in a schema of its own.
  */
 @SpringBootTest
@@ -32,7 +32,7 @@ class StartingFolderMigrationTest {
 
   @BeforeEach
   void freshSchema() {
-    schema = new MigrationSchema(dataSource, jdbc, SCHEMA);
+    schema = new MigrationSchema(SCHEMA, dataSource, jdbc);
     schema.drop();
   }
 
@@ -43,13 +43,13 @@ class StartingFolderMigrationTest {
 
   @Test
   void everyMemberAlreadyThereGetsAPrivateFolderOfTheirOwn() {
-    schema.migrateTo("44");
+    schema.migrateTo("51");
     UUID anna = schema.member("anna@example.com");
     UUID boris = schema.member("boris@example.com");
     UUID gone = schema.member("gone@example.com");
     jdbc.update("UPDATE " + SCHEMA + ".member SET deleted = true WHERE id = ?", gone);
 
-    schema.migrateTo("45");
+    schema.migrateTo("52");
 
     assertThat(
             jdbc.queryForList(

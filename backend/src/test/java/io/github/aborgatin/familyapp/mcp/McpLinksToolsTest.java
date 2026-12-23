@@ -4,9 +4,11 @@ import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.folderPin;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
+import static io.github.aborgatin.familyapp.mcp.McpClients.actions;
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
 import static io.github.aborgatin.familyapp.mcp.McpClients.code;
 import static io.github.aborgatin.familyapp.mcp.McpClients.error;
+import static io.github.aborgatin.familyapp.mcp.McpClients.summaries;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
@@ -202,7 +204,7 @@ class McpLinksToolsTest {
     assertThat(SyncRequests.fields(boris, "folder", ownId)).isNull();
     assertThat(SyncRequests.fields(boris, "folder", sharedId))
         .containsEntry("visibility", "SHARED");
-    assertThat(actions(anna, "summary"))
+    assertThat(summaries(anna))
         .containsExactlyInAnyOrder("Создал папку «Поездки»", "Создал папку «Рецепты»");
     assertThat(actions(anna, "url"))
         .containsExactlyInAnyOrder(
@@ -220,7 +222,7 @@ class McpLinksToolsTest {
     assertThat(JsonPath.<String>read(existing, "$.folder.id")).isEqualTo(cinema.toString());
     assertThat(JsonPath.<Boolean>read(unseen, "$.existing")).isFalse();
     assertThat(JsonPath.<String>read(unseen, "$.folder.id")).isNotEqualTo(annasOwn.toString());
-    assertThat(actions(boris, "summary")).containsExactly("Создал папку «Анино»");
+    assertThat(summaries(boris)).containsExactly("Создал папку «Анино»");
   }
 
   @Test
@@ -259,14 +261,14 @@ class McpLinksToolsTest {
     assertThat(JsonPath.<List<Object>>read(retried, "$.skipped")).hasSize(4);
     assertThat(SyncRequests.changes(boris, "link").stream().filter(row -> !deleted(row)))
         .hasSize(3);
-    assertThat(actions(boris, "summary")).containsExactly("Добавил 2 ссылки в «Кино», 2 пропустил");
+    assertThat(summaries(boris)).containsExactly("Добавил 2 ссылки в «Кино», 2 пропустил");
     assertThat(actions(boris, "url")).containsExactly(APP + "/links/folders/" + cinema);
 
     // The same address in another Folder is no duplicate.
     String elsewhere =
         call(clients.assistantOf(anna), "add_links", links(annasOwn, "https://example.com/film"));
     assertThat(JsonPath.<List<Object>>read(elsewhere, "$.added")).hasSize(1);
-    assertThat(actions(anna, "summary"))
+    assertThat(summaries(anna))
         .containsExactly("Добавил ссылку «https://example.com/film» в «Анино»");
   }
 
@@ -299,7 +301,7 @@ class McpLinksToolsTest {
     assertThat(JsonPath.<String>read(missing, "$.params.errors[0].field"))
         .isEqualTo("links[1].address");
     assertThat(SyncRequests.changes(anna, "link")).hasSize(2);
-    assertThat(actions(anna, "summary")).isEmpty();
+    assertThat(summaries(anna)).isEmpty();
   }
 
   @Test
@@ -328,7 +330,7 @@ class McpLinksToolsTest {
           .containsExactly(Map.of("field", "links[1]." + tooLong.getKey(), "code", "too_long"));
     }
     assertThat(SyncRequests.changes(anna, "link")).hasSize(2);
-    assertThat(actions(anna, "summary")).isEmpty();
+    assertThat(summaries(anna)).isEmpty();
   }
 
   @Test
@@ -393,7 +395,7 @@ class McpLinksToolsTest {
         .containsEntry("address", "https://example.com/2");
     assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("note", null);
     // The log names the Link as it was called when the Assistant changed it.
-    assertThat(actions(anna, "summary"))
+    assertThat(summaries(anna))
         .containsExactlyInAnyOrder("Изменил ссылку «Дюна 2»", "Изменил ссылку «Дюна»");
     assertThat(actions(anna, "url"))
         .containsExactly(APP + "/links/" + film, APP + "/links/" + film);
@@ -415,7 +417,7 @@ class McpLinksToolsTest {
     assertThat(JsonPath.<String>read(moved, "$.link.folder.id")).isEqualTo(annasOwn.toString());
     assertThat(SyncRequests.fields(boris, "link", film)).containsEntry("title", "Дюна 2");
     // Moved again to where it is, it writes and logs nothing.
-    assertThat(actions(anna, "summary"))
+    assertThat(summaries(anna))
         .containsExactlyInAnyOrder(
             "Изменил ссылку «Дюна» и перенёс в «Кино»", "Перенёс ссылку «Дюна» в «Анино»");
   }
@@ -433,13 +435,6 @@ class McpLinksToolsTest {
         .isEqualTo("link.creator_only_to_private");
     assertThat(SyncRequests.fields(anna, "link", film))
         .containsEntry("folderId", cinema.toString());
-    assertThat(actions(boris, "summary")).isEmpty();
-  }
-
-  /** This field of each row of the Member's «Действия ассистентов». */
-  private static List<String> actions(Browser member, String field) throws Exception {
-    return JsonPath.read(
-        member.get("/api/assistants/actions").andReturn().getResponse().getContentAsString(),
-        "$.actions[*]." + field);
+    assertThat(summaries(boris)).isEmpty();
   }
 }

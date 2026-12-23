@@ -41,6 +41,6 @@ enum MedicalRecordKind {
 
   /** A record of this kind in an Assistant import, at the Version its import left it. */
   ImportedRecord imported(UUID id, long version) {
-    return new ImportedRecord(table(), id, code(), version);
+    return new ImportedRecord(table(), id, code(), version, null);
   }
 }

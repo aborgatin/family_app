@@ -31,9 +31,9 @@ import org.junit.jupiter.api.Test;
  * TASK_LIMIT}) fails. The words are the web's: this reads {@code GLOSSARY_AVOID} from {@code
  * web/eslint.config.js} (the {@code n1/glossary-names} rule) and matches them the same way, so the
  * two lists never drift. Methods a library type declares (an override of Spring's {@code
- * loadUserByUsername}) are not the app's names and are skipped. An entry's {@code termIn} names the
- * module whose own term the word is (an Idea's author, a Link's note), as it is in the web's
- * feature folder of that name.
+ * loadUserByUsername}) are not the app's names and are skipped. An entry with {@code termIn} (an
+ * Idea's author, a Link's and a Recipe's note; GLOSSARY "Idea", "Link", "Recipe") is the term
+ * inside those modules, as it is in the web's folders of those features.
  */
 class GlossaryNamesTest {
 
@@ -61,7 +61,7 @@ class GlossaryNamesTest {
           .importPackages("io.github.aborgatin.familyapp");
 
   /** One {@code GLOSSARY_AVOID} entry. */
-  record AvoidWord(String word, String use, Pattern name, Optional<String> termIn) {}
+  record AvoidWord(String word, String use, Pattern name, List<String> termIn) {}
 
   private static final String APP = "io.github.aborgatin.familyapp.";
 
@@ -79,8 +79,8 @@ class GlossaryNamesTest {
           words.stream()
               .filter(
                   avoid ->
-                      avoid.termIn().isEmpty()
-                          || !type.getPackageName().startsWith(APP + avoid.termIn().get()))
+                      avoid.termIn().stream()
+                          .noneMatch(m -> (type.getPackageName() + ".").startsWith(APP + m + ".")))
               .toList();
       check(here, type.getSimpleName(), type.getName(), found);
       Stream.<JavaMember>concat(type.getFields().stream(), type.getMethods().stream())
@@ -142,7 +142,7 @@ class GlossaryNamesTest {
               Pattern.compile(
                   identifierWord(
                       entry.group(1), key(text, "unlessAfter"), key(text, "unlessBefore"))),
-              key(text, "termIn")));
+              modules(text)));
     }
     return words;
   }
@@ -150,6 +150,18 @@ class GlossaryNamesTest {
   private static Optional<String> key(String entry, String key) {
     Matcher value = Pattern.compile(key + ":\\s*'([^']*)'").matcher(entry);
     return value.find() ? Optional.of(value.group(1)) : Optional.empty();
+  }
+
+  /** The entry's {@code termIn}: a list of modules, empty when it has none. */
+  private static List<String> modules(String entry) {
+    Matcher list = Pattern.compile("termIn:\\s*\\[([^\\]]*)]").matcher(entry);
+    return list.find()
+        ? Pattern.compile("'([^']*)'")
+            .matcher(list.group(1))
+            .results()
+            .map(m -> m.group(1))
+            .toList()
+        : List.of();
   }
 
   /** {@code identifierWord} of web/eslint.config.js, in Java: the word as one word of a name. */

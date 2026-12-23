@@ -71,6 +71,15 @@ class AppUrls {
     return origin + "/links/" + linkId;
   }
 
+  /** The Recipes «Рецепты». */
+  String recipes() {
+    return origin + "/recipes";
+  }
+
+  String recipe(UUID recipeId) {
+    return recipes() + "/" + recipeId;
+  }
+
   String item(UUID listId, UUID itemId) {
     return list(listId) + "/items/" + itemId;
   }

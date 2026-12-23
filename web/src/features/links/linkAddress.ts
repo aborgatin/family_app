@@ -1,10 +1,8 @@
+import { isLink } from '@/shared/links';
 import { isTooLong } from '@/shared/text';
 import type { LinkSourceKind } from '@/shared/ui';
 
 const MAX_ADDRESS = 4000;
-
-/** http(s), a host, no white space: as the server's `links.LinkDetails` checks it. */
-const ADDRESS = /^https?:\/\/[^\s/?#]+\S*$/i;
 
 /**
  * What is wrong with an address as typed, a field error code (`fieldMessageKey`), or `undefined`
@@ -15,7 +13,8 @@ export function addressProblem(
 ): 'required' | 'address.invalid' | 'too_long' | undefined {
   const address = typed.trim();
   if (address === '') return 'required';
-  if (!ADDRESS.test(address)) return 'address.invalid';
+  // http(s), a host, no white space: as the server's `links.LinkDetails` checks it.
+  if (!isLink(address)) return 'address.invalid';
   return isTooLong(address, MAX_ADDRESS) ? 'too_long' : undefined;
 }
 

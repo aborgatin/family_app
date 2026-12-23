@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.mcp;
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
 import static io.github.aborgatin.familyapp.mcp.McpClients.code;
 import static io.github.aborgatin.familyapp.mcp.McpClients.error;
+import static io.github.aborgatin.familyapp.mcp.McpClients.summaries;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -41,8 +42,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainer.class, TestClock.Config.class, FakePushGateway.Config.class})
 class McpIdeasToolsTest {
-
-  private static final String ACTIONS = "/api/assistants/actions";
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -470,17 +469,5 @@ class McpIdeasToolsTest {
     return JsonPath.<String>read(refused, "$.params.errors[0].field")
         + " "
         + JsonPath.<String>read(refused, "$.params.errors[0].code");
-  }
-
-  /** The Member's Assistant actions log, newest first: each row's summary. */
-  private static List<String> summaries(Browser member) throws Exception {
-    String page =
-        member
-            .get(ACTIONS)
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    return JsonPath.read(page, "$.actions[*].summary");
   }
 }

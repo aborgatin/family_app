@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.lists;
 
 import static io.github.aborgatin.familyapp.ListOperations.add;
+import static io.github.aborgatin.familyapp.ListOperations.category;
 import static io.github.aborgatin.familyapp.ListOperations.done;
 import static io.github.aborgatin.familyapp.ListOperations.list;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -413,12 +414,5 @@ class CategoriesSyncTest {
         id,
         "{\"listId\":\"%s\",\"text\":\"%s\",\"categoryId\":\"%s\"}"
             .formatted(listId, text, categoryId));
-  }
-
-  static String category(UUID id, UUID listId, String name, double position) {
-    return SyncRequests.upsert(
-        "category",
-        id,
-        "{\"listId\":\"%s\",\"name\":\"%s\",\"position\":%s}".formatted(listId, name, position));
   }
 }

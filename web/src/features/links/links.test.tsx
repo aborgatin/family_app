@@ -4,11 +4,10 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { annasFolder, folderRow, lastFolderRow, linkRow, linkRows } from '@/test/links';
-import { liveUpdates } from '@/test/eventSource';
 import { backLink, navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { reconnect, syncServer } from '@/test/syncServer';
+import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 // Links in Folders (spec #235, ticket #262): saving one by its address, its own screen, moving,
 // the search, all through the local store and the Outbox. Anna is the Member on this device.
@@ -40,11 +39,6 @@ async function openSheet(user: UserEvent): Promise<HTMLElement> {
 function offered(sheet: HTMLElement): string | undefined {
   return within(sheet).getByRole<HTMLSelectElement>('combobox', { name: 'Папка' })
     .selectedOptions[0]?.textContent;
-}
-
-/** Another device or Member changed something: the app pulls it now. */
-async function pullNow() {
-  (await liveUpdates()).emit('changed', JSON.stringify({ version: syncServer.latestVersion }));
 }
 
 /** Deletes the Link on show. */
@@ -382,7 +376,7 @@ describe('The Folder offered, kept offline', () => {
     const [last] = syncServer.rows('last_folder');
     syncServer.change('last_folder', last?.id ?? '', { folderId: cinema.id });
     syncServer.seed('folder', [folderRow(3, 'Новая')]);
-    await pullNow();
+    await announceChanges();
     await screen.findByRole('link', { name: /Новая/ });
 
     expect(offered(await openSheet(user))).toBe('Кино');
@@ -433,7 +427,7 @@ describe('«Новая ссылка» while a pull comes', () => {
 
     syncServer.seed('last_folder', [lastFolderRow(cinema.id)]);
     syncServer.seed('folder', [food]);
-    await pullNow();
+    await announceChanges();
     await within(sheet).findByRole('option', { name: 'Еда' });
 
     expect(offered(sheet)).toBe('Моё');
@@ -452,7 +446,7 @@ describe('«Новая ссылка» while a pull comes', () => {
     await user.type(within(sheet).getByRole('textbox', { name: 'Адрес' }), 'https://example.com');
 
     syncServer.change('folder', annasFolder.id, 'deleted');
-    await pullNow();
+    await announceChanges();
 
     await waitFor(() => {
       expect(offered(sheet)).toBe('Выберите папку');

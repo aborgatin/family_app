@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -140,6 +141,24 @@ final class McpClients implements AutoCloseable {
     return JsonPath.read(response.body(), "$.result.content[0].text");
   }
 
+  /** Sends the file to the upload URL, as {@code curl -T} does. */
+  static HttpResponse<String> put(int port, String uploadUrl, byte[] file) throws Exception {
+    return send(port, uploadUrl, "PUT", file);
+  }
+
+  /** Sends the body to the upload URL, which names the app's issuer: here, the test's port. */
+  static HttpResponse<String> send(int port, String uploadUrl, String method, byte[] body)
+      throws Exception {
+    return HttpClient.newHttpClient()
+        .send(
+            HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + URI.create(uploadUrl).getRawPath()))
+                .timeout(Duration.ofSeconds(30))
+                .method(method, HttpRequest.BodyPublishers.ofByteArray(body))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+  }
+
   /** A client that sends this access token, not initialized yet; {@code null} sends none. */
   static McpSyncClient client(int port, String accessToken) {
     HttpClientStreamableHttpTransport transport =
@@ -174,9 +193,26 @@ final class McpClients implements AutoCloseable {
     return text(result);
   }
 
-  /** Calls the tool and returns its error's code. */
+  /** The error code of the tool's call, which must be an error. */
   static String code(McpSyncClient client, String tool, Map<String, Object> arguments) {
     return JsonPath.read(error(client, tool, arguments), "$.code");
+  }
+
+  /** The Member's Assistant actions log, newest first: each row's summary. */
+  static List<String> summaries(Browser member) throws Exception {
+    return actions(member, "summary");
+  }
+
+  /** {@link #summaries}, but another field of each row, such as {@code url}. */
+  static List<String> actions(Browser member, String field) throws Exception {
+    String page =
+        member
+            .get("/api/assistants/actions")
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return JsonPath.read(page, "$.actions[*]." + field);
   }
 
   static String text(McpSchema.CallToolResult result) {

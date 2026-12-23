@@ -20,7 +20,7 @@ spring:
   # Document uploads (spec #128): a file up to 20 MB. The file's limit is checked while the body
   # is read (document.too_large, DocumentsController); a body far over it is refused from its
   # Content-Length before it is read. Parts stay in memory up to the limit, so an uploaded file is
-  # never written in plaintext to the temporary folder: only DocumentFiles stores it, encrypted.
+  # never written in plaintext to the temporary folder: only EncryptedFiles stores it, encrypted.
   servlet:
     multipart:
       max-file-size: 20MB
@@ -40,7 +40,7 @@ notifications:
   reminder-morning-time: ${REMINDER_MORNING_TIME:09:00}
 
 # Documents on Medical cards (spec #128, ADR-0010). The encryption key (32 bytes, base64) is
-# required: an empty one stops the app at startup (DocumentsProperties). DOCUMENTS_FOLDER keeps the
+# required: an empty one stops the app at startup (FilesProperties). DOCUMENTS_FOLDER keeps the
 # files in a local folder (scripts/dev.sh); without it they go to the S3-compatible bucket
 # (production: Cloudflare R2, ticket #135), and every DOCUMENTS_S3_* value is required.
 documents:
@@ -69,7 +69,8 @@ spring.ai.mcp.server:
     resource: false
     prompt: false
     completion: false
-  # Sent at initialize (spec #167 "UI and Copy", server instructions).
+  # Sent at initialize (spec #167 "UI and Copy", server instructions; Recipes: #254; Links: #265).
+  # Claude Code cuts them at 2 KB: McpServerTest measures them.
   instructions: >-
     Family app «Семья». You act as the signed-in Member and see what they see. There is no
     delete, except undo_import within 7 days of an Assistant import. Dates and times are as
@@ -82,13 +83,17 @@ spring.ai.mcp.server:
     and Habits only when the Member asked for them; Life areas can't be created or changed here,
     use their ids from get_goals_overview. Rate months, set Goal values and log medical records
     only with values the Member said. Before writing more than a few medical records, run with
-    dryRun, show the Member the whole plan and write only after they confirm; give records of one task one importId.
-    «Ссылки» keeps web links in folders: call list_folders, then add_links, which skips addresses
-    already there. To move links out of a todo list, show the Member the plan first, then
-    add_links, and mark the items done only if the Member asks. Documents upload with start_upload and
-    then an HTTP PUT of the file, so they need a shell with network access to this app's domain:
-    use Claude Code or Codex CLI on the computer with the files; cloud sandboxes may be blocked;
-    in a plain chat, documents cannot be uploaded. Give the url of what you created.
+    dryRun, show the Member the whole plan and write only after they confirm; give records of one
+    task one importId. «Рецепты» (Recipes) are the Family's; a new one lands in «Сохранённые».
+    Before writing more than a few Recipes, run create_recipe with dryRun for each, show the plan as
+    a table and write once they confirm, all with one importId. For a Recipe's ingredients use
+    add_recipe_to_shopping, not add_items. «Ссылки» keeps web links in folders: call list_folders,
+    then add_links. To move links out of a todo list, show the Member the plan first, then
+    add_links, and mark the items done only if the Member asks. Documents and Recipes' covers upload
+    in two steps, start_upload or start_cover_upload and then an HTTP PUT, so they need a shell with
+    network access to this app's domain: use Claude Code or Codex CLI on the computer with the
+    files; cloud sandboxes may be blocked; a plain chat can't upload. Give the url of what you
+    created.
 
 server:
   # Sessions live in PostgreSQL (Spring Session JDBC), so they survive redeploys. The lifetime

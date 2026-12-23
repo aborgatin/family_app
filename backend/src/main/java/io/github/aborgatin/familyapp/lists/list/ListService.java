@@ -43,6 +43,7 @@ class ListService implements SyncableTable {
   private final ItemRepository items;
   private final CategoryRepository categories;
   private final ItemHistoryRepository history;
+  private final ItemRecipeRepository links;
   private final Children children;
   private final GoalListGoals goals;
   private final PinService pins;
@@ -53,6 +54,7 @@ class ListService implements SyncableTable {
       ItemRepository items,
       CategoryRepository categories,
       ItemHistoryRepository history,
+      ItemRecipeRepository links,
       Children children,
       GoalListGoals goals,
       PinService pins,
@@ -64,6 +66,7 @@ class ListService implements SyncableTable {
     this.items = items;
     this.categories = categories;
     this.history = history;
+    this.links = links;
     this.children = children;
     this.goals = goals;
     this.pins = pins;
@@ -187,11 +190,13 @@ class ListService implements SyncableTable {
         items.clearAssigneesInList(list.id());
         unshared(list);
       }
-      // The pull sends the Items, Categories and Item history again: with their fields to a
-      // Member who may now see the List, as tombstones to one who no longer may.
+      // The pull sends the Items with their links to Recipes, Categories and Item history again:
+      // with their fields to a Member who may now see the List, as tombstones to one who no longer
+      // may.
       items.bumpVersionsInList(list.id());
       categories.bumpVersionsInList(list.id());
       history.bumpVersionsInList(list.id());
+      links.bumpVersionsInList(list.id());
     }
     return Outcome.APPLIED;
   }
@@ -345,8 +350,8 @@ class ListService implements SyncableTable {
   }
 
   /**
-   * Soft-deletes the List, its Items, its Categories, its Item history and its Pins, everyone's
-   * (S2); a Shared one is {@link ListUnshared} too.
+   * Soft-deletes the List, its Items and their links to Recipes, its Categories, its Item history
+   * and its Pins, everyone's (S2); a Shared one is {@link ListUnshared} too.
    */
   private void deleteWithContent(ListEntity list) {
     list.markDeleted();
@@ -354,6 +359,7 @@ class ListService implements SyncableTable {
     items.markDeletedInList(list.id());
     categories.markDeletedInList(list.id());
     history.markDeletedInList(list.id());
+    links.markDeletedInList(list.id());
     pins.listDeleted(list.id());
     if (list.visibility() == Visibility.SHARED) {
       unshared(list);

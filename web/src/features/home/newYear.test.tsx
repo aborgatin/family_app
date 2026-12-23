@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, invitesHandler, masha, membersHandler, sessionHandler } from '@/test/fixtures';
 import { bringToForeground } from '@/test/foreground';
@@ -30,11 +31,13 @@ function snow(): Element | null {
 
 describe('Home at New Year', () => {
   beforeEach(() => {
+    localStorage.clear();
     vi.useFakeTimers({ toFake: ['Date'] });
     server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
     syncServer.seed('child', [masha]);
   });
   afterEach(() => {
+    localStorage.clear();
     vi.useRealTimers();
   });
 
@@ -42,8 +45,8 @@ describe('Home at New Year', () => {
     const { tiles, child } = await openHome(new Date(2026, 11, 23, 12, 0));
 
     expect(screen.getByText('До Нового года 9 дней')).toBeInTheDocument();
-    expect(tiles.map(snowCapsOn)).toEqual([1, 1, 1, 1, 1]);
-    expect(tiles.map(hatsIn)).toEqual([0, 0, 0, 0, 0]);
+    expect(tiles.map(snowCapsOn)).toEqual([1, 1, 1, 1]);
+    expect(tiles.map(hatsIn)).toEqual([0, 0, 0, 0]);
     expect(hatsIn(child)).toBe(1);
     expect(snow()).toBeInTheDocument();
   });
@@ -66,7 +69,7 @@ describe('Home at New Year', () => {
       const { tiles, child } = await openHome(now);
 
       expect(screen.queryByText(/Нов(ого|ым) год/)).not.toBeInTheDocument();
-      expect(tiles.map(snowCapsOn)).toEqual([0, 0, 0, 0, 0]);
+      expect(tiles.map(snowCapsOn)).toEqual([0, 0, 0, 0]);
       expect(hatsIn(child)).toBe(0);
       expect(snow()).not.toBeInTheDocument();
     },
@@ -80,6 +83,85 @@ describe('Home at New Year', () => {
     bringToForeground();
 
     expect(await screen.findByText('С Новым годом!')).toBeInTheDocument();
+  });
+
+  it('goes away and comes back with «Новогодний режим» in Settings', async () => {
+    const user = userEvent.setup();
+    await openHome(new Date(2026, 11, 23, 12, 0));
+
+    await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    const on = await screen.findByRole('switch', { name: 'Новогодний режим' });
+    expect(on).toBeChecked();
+    await user.click(on);
+    expect(on).not.toBeChecked();
+    await user.click(screen.getByRole('link', { name: 'Семья' }));
+
+    const child = await screen.findByRole('link', { name: /Маша/ });
+    expect((await moduleTiles()).map(snowCapsOn)).toEqual([0, 0, 0, 0]);
+    expect(hatsIn(child)).toBe(0);
+    expect(snow()).not.toBeInTheDocument();
+    expect(screen.queryByText(/Нов(ого|ым) год/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Настройки' }));
+    const off = await screen.findByRole('switch', { name: 'Новогодний режим' });
+    expect(off).not.toBeChecked();
+    await user.click(off);
+    await user.click(screen.getByRole('link', { name: 'Семья' }));
+
+    expect(await screen.findByText('До Нового года 9 дней')).toBeInTheDocument();
+    expect(snow()).toBeInTheDocument();
+  });
+
+  /** Flips «Новогодний режим» in Settings on this day, then closes the app. */
+  async function flipOn(now: Date) {
+    vi.setSystemTime(now);
+    const app = renderApp('/settings');
+    await userEvent.setup().click(await screen.findByRole('switch', { name: 'Новогодний режим' }));
+    app.unmount();
+  }
+
+  it('stays off after a restart, until the next season', async () => {
+    await flipOn(new Date(2026, 11, 23, 12, 0));
+
+    vi.setSystemTime(new Date(2027, 0, 14, 12, 0));
+    const app = renderApp('/');
+    await moduleTiles();
+    expect(snow()).not.toBeInTheDocument();
+    app.unmount();
+
+    await openHome(new Date(2027, 11, 15, 12, 0));
+    expect(snow()).toBeInTheDocument();
+  });
+
+  it('can be shown out of season, with the days left', async () => {
+    await flipOn(new Date(2027, 6, 1, 12, 0));
+
+    await openHome(new Date(2027, 6, 1, 12, 0));
+
+    expect(screen.getByText('До Нового года 184 дня')).toBeInTheDocument();
+    expect(snow()).toBeInTheDocument();
+  });
+
+  it('turned on out of season, still turns off by itself after the next one', async () => {
+    await flipOn(new Date(2027, 6, 1, 12, 0));
+
+    await openHome(new Date(2028, 0, 15, 12, 0));
+
+    expect(snow()).not.toBeInTheDocument();
+  });
+
+  it('turns its switch off by itself on 15 January', async () => {
+    vi.setSystemTime(new Date(2027, 0, 14, 23, 0));
+    renderApp('/settings');
+    const mode = await screen.findByRole('switch', { name: 'Новогодний режим' });
+    expect(mode).toBeChecked();
+
+    vi.setSystemTime(new Date(2027, 0, 15, 9, 0));
+    bringToForeground();
+
+    await waitFor(() => {
+      expect(mode).not.toBeChecked();
+    });
   });
 
   it('leaves the Children in Settings without hats', async () => {

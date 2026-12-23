@@ -16,6 +16,7 @@ export {
   setMarked,
   type LocalLoad,
   type RowDelete,
+  type RowForget,
   type RowWrite,
 } from './rows';
 export { nameBasedId } from './nameBasedId';

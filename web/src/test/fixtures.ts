@@ -57,6 +57,23 @@ export function categoryRow(n: number, listId: string, name: string, position: n
   return { id: fixtureId('ca7e0000', n), listId, name, position };
 }
 
+/** The `n`th Item history row as the pull sends it, last used on 1 December 2026, in no Category. */
+export function itemHistoryRow(
+  n: number,
+  listId: string,
+  name: string,
+  fields: Record<string, unknown> = {},
+) {
+  return {
+    id: fixtureId('415e0000', n),
+    listId,
+    name,
+    categoryId: null,
+    lastUsedAt: '2026-12-01T10:00:00Z',
+    ...fields,
+  };
+}
+
 /**
  * The `n`th Item row of a test as the pull sends it: open, in no Category, with no Due date,
  * Repeat or Assignee, Boris's, added `n` minutes after 9:00 on 1 November 2026, on the List
@@ -82,6 +99,7 @@ export function itemRow(
     done,
     doneById: done ? boris.id : (null as string | null),
     doneAt: done ? `2026-11-03T10:00:${String(n % 60).padStart(2, '0')}Z` : (null as string | null),
+    typed: true,
     creatorId: boris.id,
     createdAt: `2026-11-01T09:${String(n % 60).padStart(2, '0')}:00Z`,
     ...fields,
@@ -189,3 +207,6 @@ export function sessionHandler(body: { bootstrapRequired: boolean; member: typeo
   });
   return { handler, calls };
 }
+
+/** An id the client made (S3): a random UUID. */
+export const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

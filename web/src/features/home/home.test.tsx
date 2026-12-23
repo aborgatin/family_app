@@ -30,16 +30,10 @@ describe('Home', () => {
     const app = renderApp('/');
 
     const items = await moduleTiles();
-    expect(items.map((item) => item.textContent)).toEqual([
-      'Медкарта',
-      'Цели',
-      'Идеи',
-      'Рецепты',
-      'Поездки',
-    ]);
+    expect(items.map((item) => item.textContent)).toEqual(['Медкарта', 'Цели', 'Идеи', 'Поездки']);
     expect(
       items.slice(3).map((item) => within(item).getByRole('button').getAttribute('aria-label')),
-    ).toEqual(['Рецепты, скоро', 'Поездки, скоро']);
+    ).toEqual(['Поездки, скоро']);
     await user.click(await moduleTile('Медкарта'));
     expect(app.location()).toBe('/medical');
     await app.router.navigate('/');
@@ -54,8 +48,6 @@ describe('Home', () => {
     const app = renderApp('/');
 
     const section = await screen.findByRole('region', { name: 'Разделы' });
-    await user.click(within(section).getByRole('button', { name: 'Рецепты, скоро' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Рецепты появятся скоро');
     await user.click(within(section).getByRole('button', { name: 'Поездки, скоро' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Поездки появятся скоро');
     expect(app.location()).toBe('/');

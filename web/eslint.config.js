@@ -70,11 +70,12 @@ const GLOSSARY_AVOID = [
   { word: 'wishlist', use: 'WishList' },
   { word: 'recurrence', use: 'Repeat' },
   { word: 'completed', use: 'Done' },
-  // `termIn`: the feature folder (and backend module) whose own glossary term the word is, so names
-  // there may say it (CODING_STANDARDS N1's exceptions): an Idea's author, a Link's note.
-  { word: 'author', use: 'Creator (or Owner)', termIn: 'ideas' },
+  // `termIn`: the features (their folder, and the backend's module of that name) whose own glossary
+  // term the word is, so names there may say it (CODING_STANDARDS N1's exceptions): an Idea's
+  // author, a Link's and a Recipe's note.
+  { word: 'author', use: 'Creator (or Owner)', termIn: ['ideas'] },
   // «Note event» (an Illness event, GLOSSARY) is a term of its own.
-  { word: 'note', use: 'Description', unlessBefore: 'Event', termIn: 'links' },
+  { word: 'note', use: 'Description', unlessBefore: 'Event', termIn: ['links', 'recipes'] },
 ];
 
 /** A regex matching `word` as one word of an identifier: camelCase, PascalCase or SNAKE_CASE. */
@@ -99,8 +100,11 @@ const glossaryNames = (entries) =>
   }));
 const GLOSSARY_NAMES = glossaryNames(GLOSSARY_AVOID);
 const GLOSSARY_NAMES_IN_TESTS = glossaryNames(GLOSSARY_AVOID.filter((e) => e.inTests !== false));
+/** The feature folders with an avoid-word for a term of their own (`termIn`). */
+const FOLDERS_WITH_TERMS = [...new Set(GLOSSARY_AVOID.flatMap((e) => e.termIn ?? []))];
+
 // U1's selectors (the block 'u1/features-only-shared-ui' below), repeated by the blocks of
-// `featureTermBlocks`.
+// `FOLDERS_WITH_TERMS`.
 const U1_SELECTORS = [
   {
     selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea|form|a)$/]',
@@ -132,39 +136,6 @@ const RAW_COLOURS = [
       'Use a colour token from shared/ui/theme.css (with its dark value), not a colour written in code (docs/design.md).',
   },
 ];
-
-/**
- * N1 for a feature folder that has an avoid-word as its own term (`termIn`), its tests and its row
- * fakes (`src/test/<feature>.ts`); outside tests with the other selectors of the blocks it replaces.
- */
-function featureTermBlocks(feature) {
-  const entries = GLOSSARY_AVOID.filter((entry) => entry.termIn !== feature);
-  return [
-    {
-      name: `n1/${feature}-own-term`,
-      files: [`src/features/${feature}/**.{ts,tsx}`],
-      ignores: TEST_FILES,
-      rules: {
-        'no-restricted-syntax': [
-          'error',
-          ...glossaryNames(entries),
-          ...RAW_COLOURS,
-          ...U1_SELECTORS,
-        ],
-      },
-    },
-    {
-      name: `n1/${feature}-own-term-in-tests`,
-      files: [`src/features/${feature}/**.test.{ts,tsx}`, `src/test/${feature}.ts`],
-      rules: {
-        'no-restricted-syntax': [
-          'error',
-          ...glossaryNames(entries.filter((entry) => entry.inTests !== false)),
-        ],
-      },
-    },
-  ];
-}
 
 // ---------------------------------------------------------------------------
 // Reuse — code one shared module owns is not written again elsewhere (the M4 retro, #94). Each
@@ -349,9 +320,36 @@ export default defineConfig([
     },
   },
 
-  // The same rules in a feature whose own term one of the words is, without that word.
-  ...featureTermBlocks('ideas'),
-  ...featureTermBlocks('links'),
+  // The same rules in a folder with a term of its own, without that word (GLOSSARY_AVOID `termIn`).
+  ...FOLDERS_WITH_TERMS.flatMap((folder) => {
+    const glossary = GLOSSARY_AVOID.filter((e) => !e.termIn?.includes(folder));
+    return [
+      {
+        name: `n1/own-term-in-${folder}`,
+        files: [`src/features/${folder}/**.{ts,tsx}`],
+        ignores: TEST_FILES,
+        rules: {
+          'no-restricted-syntax': [
+            'error',
+            ...glossaryNames(glossary),
+            ...RAW_COLOURS,
+            ...U1_SELECTORS,
+          ],
+        },
+      },
+      {
+        name: `n1/own-term-in-${folder}-tests`,
+        // `src/test/<folder>.ts`: the feature's row fakes.
+        files: [`src/features/${folder}/**.test.{ts,tsx}`, `src/test/${folder}.ts`],
+        rules: {
+          'no-restricted-syntax': [
+            'error',
+            ...glossaryNames(glossary.filter((e) => e.inTests !== false)),
+          ],
+        },
+      },
+    ];
+  }),
 
   // Data access (docs/architecture/frontend.md "Data access"): a component reads and writes synced
   // data only through its feature's hook, never through `@/shared/sync`'s writers, its internals or

@@ -14,12 +14,12 @@ export {
   type SectionLink,
   type SectionMessage,
 } from './GroupedSection';
-export { SearchField } from './SearchField';
 export { SourcePicture, type LinkSourceKind } from './SourcePicture';
 export { InputRow } from './InputRow';
 export { TextAreaRow } from './TextAreaRow';
 export { SegmentedControl } from './SegmentedControl';
 export { SwitchRow } from './SwitchRow';
+export { CheckRow } from './CheckRow';
 export { SelectRow } from './SelectRow';
 export { Sections } from './Sections';
 export { ListRow, type RowCaptionPart } from './ListRow';
@@ -70,6 +70,7 @@ export { FileViewer } from './FileViewer';
 export { Sheet } from './Sheet';
 export { positionAfterMove, risingPositions } from './positionAfterMove';
 export { SortableList, type SortableRow } from './SortableList';
+export { RemovableChips, type RemovableChip } from './RemovableChips';
 export { Toast } from './Toast';
 export { EditButton, type EditMode } from './EditButton';
 export { Card, CardGrid } from './CardGrid';
@@ -82,3 +83,9 @@ export { RadarWheel } from './RadarWheel';
 export { GoalProgressBar } from './GoalProgressBar';
 export { HabitWeekGrid, type HabitWeekDay } from './HabitWeekGrid';
 export { TitledSections } from './TitledSections';
+export { SearchField } from './SearchField';
+export { FilterChips, type FilterChip } from './FilterChips';
+export { CoverHeader, CoverPicture, PictureCard, PictureGrid, RowPicture } from './PictureGrid';
+export { DefaultCover } from './DefaultCover';
+export { StepperRow } from './StepperRow';
+export { TextRow } from './TextRow';

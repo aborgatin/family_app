@@ -103,7 +103,7 @@ class AreaRatingService implements SyncableTable {
       errors.add("value", FieldErrors.REQUIRED);
     }
     errors.throwIfAny();
-    if (!WholeNumbers.isWhole(value) || value < 1 || value > 10) {
+    if (!FieldErrors.isWhole(value) || value < 1 || value > 10) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "area_rating.value_out_of_range");
     }
     return value.intValue();

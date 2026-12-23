@@ -104,7 +104,7 @@ A Shopping list's choice, the same for every Member, to leave its Done items whe
 _Avoid_: Done in place, pin done, keep checked, sticky items
 
 **Item history** — —:
-The item names remembered per Shopping list, kept after their Items are cleared; the source of autocomplete. It remembers names only: no Category, no Description. Any Member who sees the list can remove a name from it (a typo); the name comes back the next time it is used.
+The item names remembered per Shopping list, kept after their Items are cleared; the source of autocomplete. It remembers each name's last spelling and the Category it last had there (for a Recipe's Ingredients only; adding by hand ignores it), no Description. Names compare as Ingredients' do. Any Member who sees the list can remove a name from it (a typo); the name comes back the next time it is used.
 _Avoid_: Catalog, product database, dictionary, suggestions
 
 ## Todos
@@ -289,6 +289,10 @@ _Avoid_: Pin, star, rating, ours
 The Ingredient names the Family seldom has to buy, left out when a Recipe goes to a Shopping list unless a Member ticks them. It starts with Defaults (salt, oil, common spices) and learns from both Members: unticking a name under «Купить» puts it here, ticking it here takes it out. It says nothing about what is at home now.
 _Avoid_: Pantry, stock, staples, inventory
 
+**From recipes** — «Из рецептов»:
+The Recipes a Shopping list has open Items for, a chip each above it. An Item is **typed** when somebody asked for it by its name, before a Recipe did or since, and otherwise there only for its Recipes. A chip's × **takes back** the open Items there only for that Recipe; typed and bought ones, and those another Recipe needs, stay. Only a Member with the Module on sees the chips.
+_Avoid_: Tag, label, recipe group, manual (for typed)
+
 **Make-ahead** — «Заготовка»:
 A Member's mark on a Recipe that is worth cooking in advance and keeping for later; Recipes can be filtered by it.
 _Avoid_: Meal prep, freezer, batch cooking (a Batch is a Notification's)
@@ -358,7 +362,7 @@ _Avoid_: Developer switch, developer role, admin, maintainer
 ## Home
 
 **Module** — «Раздел» (Home's tiles: «Разделы»):
-A part of the app with its own screens, reached from a tile on Home: Medical cards, Goals, Ideas and Links today; recipes and trips shown greyed (named «скоро» for screen readers) until they ship. A Module is upcoming, a Trial Module or live. Each Member picks the tiles on their own Home by their Module choices.
+A part of the app with its own screens, reached from a tile on Home: Medical cards, Goals and Ideas today, Links and Recipes as Trial Modules; trips shown greyed (named «скоро» for screen readers) until they ship. A Module is upcoming, a Trial Module or live. Each Member picks the tiles on their own Home by their Module choices.
 _Avoid_: Feature, section (in code), app
 
 **Trial Module** — «Пробуем»:

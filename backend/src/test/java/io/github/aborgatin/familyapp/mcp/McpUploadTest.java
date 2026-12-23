@@ -15,11 +15,8 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.family.PasswordResets;
-import io.github.aborgatin.familyapp.medical.InMemoryFileStore;
+import io.github.aborgatin.familyapp.files.InMemoryFileStore;
 import io.modelcontextprotocol.client.McpSyncClient;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -443,14 +440,6 @@ class McpUploadTest {
 
   /** Sends the body to the upload URL, which names the app's issuer: here, the test's port. */
   HttpResponse<String> send(String uploadUrl, String method, byte[] body) throws Exception {
-    URI url = URI.create(uploadUrl);
-    URI local = URI.create("http://localhost:" + port + url.getRawPath());
-    return HttpClient.newHttpClient()
-        .send(
-            HttpRequest.newBuilder(local)
-                .timeout(Duration.ofSeconds(30))
-                .method(method, HttpRequest.BodyPublishers.ofByteArray(body))
-                .build(),
-            HttpResponse.BodyHandlers.ofString());
+    return McpClients.send(port, uploadUrl, method, body);
   }
 }

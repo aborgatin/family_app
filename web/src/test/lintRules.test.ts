@@ -181,19 +181,32 @@ describe('n1: "author" is the Ideas’ own term (GLOSSARY "Idea", N1’s excepti
   });
 });
 
-describe('n1: "note" is the Links’ own term (GLOSSARY "Link", N1’s exception)', () => {
+describe('n1: "note" is a Link’s and a Recipe’s own term (GLOSSARY "Link", "Recipe", N1’s exception)', () => {
   const RULE = 'no-restricted-syntax';
   const named = `export const note = 'x';\n`;
 
-  it('rejects it elsewhere, the Ideas too, and allows it in the Links', async () => {
-    expect(await messages(named, FEATURE_FILE, RULE)).toHaveLength(1);
+  it('rejects it elsewhere, the Ideas too, naming Description', async () => {
+    const found = await messages(named, FEATURE_FILE, RULE);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('Description');
     expect(await messages(named, 'src/features/ideas/useIdeas.ts', RULE)).toHaveLength(1);
-    expect(await messages(named, 'src/features/links/useLinks.ts', RULE)).toEqual([]);
-    expect(await messages(named, 'src/features/links/links.test.tsx', RULE)).toEqual([]);
   });
 
-  it('still rejects an Idea’s "author" there', async () => {
-    const idea = `export const authorId = 'x';\n`;
-    expect(await messages(idea, 'src/features/links/useLinks.ts', RULE)).toHaveLength(1);
+  it.each([
+    ['links', 'useLinks', 'LinksPage'],
+    ['recipes', 'useRecipes', 'RecipesPage'],
+  ])('allows it in %s, code and tests, and nothing else', async (folder, hook, page) => {
+    const code = `src/features/${folder}/${hook}.ts`;
+    expect(await messages(named, code, RULE)).toEqual([]);
+    expect(await messages(named, `src/features/${folder}/${folder}.test.tsx`, RULE)).toEqual([]);
+    // An Idea's term and the screen rules still are findings there.
+    expect(await messages(`export const authorId = 'x';\n`, code, RULE)).toHaveLength(1);
+    expect(
+      await messages(
+        `export const X = () => <button />;\n`,
+        `src/features/${folder}/${page}.tsx`,
+        RULE,
+      ),
+    ).toHaveLength(1);
   });
 });

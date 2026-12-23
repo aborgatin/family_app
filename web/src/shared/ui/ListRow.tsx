@@ -75,11 +75,6 @@ export interface RowContentProps {
    * texts and the hairlines between rows line up.
    */
   leading?: ReactNode;
-  /**
-   * Instead of `leading`: a 48px square picture (a Link's `SourcePicture`), the texts and the
-   * hairlines starting after it.
-   */
-  picture?: ReactNode;
   /** Right-aligned value in secondary colour (before the chevron, if any). */
   value?: ReactNode;
   /** Shows the spinner on the right. */
@@ -104,9 +99,10 @@ type ListRowProps = RowAction &
     /**
      * With `onClick`: a link of its own at the right end of the row, outside the row's button
      * (an Illness event's paperclip, which opens its Document). `label` names it (already
-     * translated), `icon` is what it shows, `state` goes into the history entry it opens.
+     * translated), `icon` is what it shows, `state` goes into the history entry it opens. `null`:
+     * none now, but one may come while the row is on the screen, so a tap under way isn't lost.
      */
-    accessory?: { to: string; label: string; icon: IconName; state?: unknown };
+    accessory?: { to: string; label: string; icon: IconName; state?: unknown } | null;
     /**
      * With `to`, instead of `leading`: a control of its own at the left end of the row, outside the
      * row's link (a todo item's `DoneToggle`: it ticks, a tap on the rest opens the Item screen).
@@ -128,7 +124,6 @@ export function ListRow({
   wrapSubtitle,
   wrapTitle,
   leading,
-  picture,
   value,
   busy = false,
   muted,
@@ -147,7 +142,6 @@ export function ListRow({
       wrapSubtitle={wrapSubtitle}
       wrapTitle={wrapTitle}
       leading={leading}
-      picture={picture}
       value={value}
       busy={busy}
       muted={muted}
@@ -164,7 +158,7 @@ export function ListRow({
     />
   );
 
-  const inset = picture !== undefined ? PICTURE_INSET : leading !== undefined ? LEADING_INSET : '';
+  const inset = leading === undefined ? '' : LEADING_INSET;
   const ROW = `${ROW_FRAME} ${ROW_LAYOUT} ${inset}`;
 
   if (action.to !== undefined && toggle !== undefined) {
@@ -206,25 +200,28 @@ export function ListRow({
     );
   }
   if (action.onClick !== undefined && accessory !== undefined) {
-    // Two controls side by side in one cell: the row's button, then the accessory's link.
+    // Two controls side by side in one cell: the row's button, then the accessory's link, if any.
+    // The button stays the same element when the link comes or goes.
     return (
       <div className={`${ROW_FRAME} flex items-stretch ${inset}`}>
         <button
           type="button"
           disabled={disabled}
           onClick={action.onClick}
-          className={`${ROW_LAYOUT} ${TAPPABLE} -ml-4 min-w-0 flex-1 pl-4 text-left disabled:cursor-default disabled:opacity-40`}
+          className={`${ROW_LAYOUT} ${TAPPABLE} -ml-4 min-w-0 flex-1 pl-4 ${accessory === null ? '-mr-4 pr-4' : ''} text-left disabled:cursor-default disabled:opacity-40`}
         >
           {inside}
         </button>
-        <RouterLink
-          to={accessory.to}
-          state={accessory.state}
-          aria-label={accessory.label}
-          className={`${TAPPABLE} -mr-4 flex min-w-11 shrink-0 items-center justify-center px-3 text-body no-underline pointer-fine:min-w-9`}
-        >
-          <Icon name={accessory.icon} size={20} secondary />
-        </RouterLink>
+        {accessory !== null && (
+          <RouterLink
+            to={accessory.to}
+            state={accessory.state}
+            aria-label={accessory.label}
+            className={`${TAPPABLE} -mr-4 flex min-w-11 shrink-0 items-center justify-center px-3 text-body no-underline pointer-fine:min-w-9`}
+          >
+            <Icon name={accessory.icon} size={20} secondary />
+          </RouterLink>
+        )}
       </div>
     );
   }
@@ -248,12 +245,11 @@ export const ROW_LAYOUT = 'flex items-center gap-3 text-body text-label no-under
 
 /**
  * With `leading`, the hairline above the row starts at the text: past the 32px (28px) slot and
- * the gap.
+ * the gap. A `RowPicture` is wider: 40px.
  */
-export const LEADING_INSET = '[--separator-inset:3.75rem] pointer-fine:[--separator-inset:3.5rem]';
-
-/** The same with a `picture`: past its 48px and the gap. */
-const PICTURE_INSET = '[--separator-inset:4.75rem]';
+export const LEADING_INSET =
+  '[--separator-inset:3.75rem] pointer-fine:[--separator-inset:3.5rem] ' +
+  'has-data-row-picture:[--separator-inset:4.25rem]';
 
 export const TAPPABLE =
   'cursor-pointer select-none transition-colors duration-100 hover:bg-cell-pressed/50 ' +
@@ -270,7 +266,6 @@ export function RowInside({
   wrapSubtitle,
   wrapTitle = false,
   leading,
-  picture,
   value,
   busy = false,
   muted = false,
@@ -289,7 +284,6 @@ export function RowInside({
 }) {
   return (
     <>
-      {picture !== undefined && <span className="flex shrink-0 py-1.5">{picture}</span>}
       {leading !== undefined && (
         <span
           data-row-leading

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The Private Folder «Моё» every Member starts with (spec #235), made in the transaction that
- * registers them. The Members already there when Links came got theirs from {@code V45__links.sql}.
+ * registers them. The Members already there when Links came got theirs from {@code V52__links.sql}.
  * Afterwards it is an ordinary Folder: deleted, it is never made again.
  */
 @Component

@@ -12,7 +12,7 @@ import io.github.aborgatin.familyapp.MedicalOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
-import io.github.aborgatin.familyapp.medical.InMemoryFileStore;
+import io.github.aborgatin.familyapp.files.InMemoryFileStore;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.awt.Color;

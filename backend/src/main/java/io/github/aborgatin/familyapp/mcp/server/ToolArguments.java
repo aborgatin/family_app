@@ -107,13 +107,10 @@ final class ToolArguments {
    * longer or not an array of objects.
    */
   List<ToolArguments> objects(String name, int max) {
-    Object value = arguments.get(name);
-    if (value == null || (value instanceof List<?> empty && empty.isEmpty())) {
+    if (isNone(name)) {
       throw failed(field(name), FieldErrors.REQUIRED);
     }
-    if (!(value instanceof List<?> list) || list.size() > max) {
-      throw failed(field(name), FieldErrors.VALUE_INVALID);
-    }
+    List<?> list = list(name, max);
     List<ToolArguments> objects = new ArrayList<>();
     for (int i = 0; i < list.size(); i++) {
       if (!(list.get(i) instanceof Map<?, ?> object)) {
@@ -124,6 +121,59 @@ final class ToolArguments {
       objects.add(new ToolArguments(fields, field(name) + "[" + i + "]."));
     }
     return objects;
+  }
+
+  /** {@link #objects}, but {@code null} or an empty array is none. */
+  List<ToolArguments> optionalObjects(String name, int max) {
+    return isNone(name) ? List.of() : objects(name, max);
+  }
+
+  /**
+   * An array of at most {@code max} texts, each trimmed; {@code null} or empty is none. A blank one
+   * is {@code required} under its own name ({@code steps[2]}).
+   */
+  List<String> texts(String name, int max) {
+    if (isNone(name)) {
+      return List.of();
+    }
+    List<?> list = list(name, max);
+    List<String> texts = new ArrayList<>();
+    for (int i = 0; i < list.size(); i++) {
+      String entry = name + "[" + i + "]";
+      if (!(list.get(i) instanceof String text)) {
+        throw failed(field(entry), FieldErrors.VALUE_INVALID);
+      }
+      String trimmed = FieldErrors.trimmed(text);
+      if (trimmed == null) {
+        throw failed(field(entry), FieldErrors.REQUIRED);
+      }
+      texts.add(trimmed);
+    }
+    return texts;
+  }
+
+  /** {@link #texts}, one or more ({@code required} for an empty array); empty when left out. */
+  Optional<List<String>> someTexts(String name, int max) {
+    if (arguments.get(name) == null) {
+      return Optional.empty();
+    }
+    if (isNone(name)) {
+      throw failed(field(name), FieldErrors.REQUIRED);
+    }
+    return Optional.of(texts(name, max));
+  }
+
+  /** The array; {@code value.invalid} when it is longer than {@code max}, or no array. */
+  private List<?> list(String name, int max) {
+    if (!(arguments.get(name) instanceof List<?> list) || list.size() > max) {
+      throw failed(field(name), FieldErrors.VALUE_INVALID);
+    }
+    return list;
+  }
+
+  private boolean isNone(String name) {
+    Object value = arguments.get(name);
+    return value == null || (value instanceof List<?> list && list.isEmpty());
   }
 
   private String field(String name) {
@@ -198,7 +248,7 @@ final class ToolArguments {
       return Optional.empty();
     }
     if (value instanceof Number number
-        && number.doubleValue() == Math.rint(number.doubleValue())
+        && FieldErrors.isWhole(number.doubleValue())
         && number.doubleValue() >= min
         && number.doubleValue() <= max) {
       return Optional.of(number.intValue());
@@ -240,7 +290,7 @@ final class ToolArguments {
     List<Integer> pages = new ArrayList<>();
     for (Object page : list) {
       if (!(page instanceof Number number)
-          || number.doubleValue() != Math.rint(number.doubleValue())
+          || !FieldErrors.isWhole(number.doubleValue())
           || number.doubleValue() < 1
           || number.doubleValue() > Integer.MAX_VALUE
           || pages.contains(number.intValue())) {

@@ -18,7 +18,8 @@ the Family's own photos, which no source can give back.
   id of its current one. A device can keep a cover for as long as the Recipe names it, without ever
   asking whether it is still fresh.
 - **The Recipe syncs, the picture doesn't.** The id arrives with the Recipe through the sync; the
-  device then fetches the picture ahead of time and keeps it, not only once it was looked at.
+  device then fetches the picture ahead of time and keeps it, not only once it was looked at, while
+  the Member has the Module on.
 - Only the resized picture is stored, not the original.
 - Replacing or removing a cover, and deleting its Recipe, delete the object.
 

@@ -1,7 +1,16 @@
 import { useCallback, useMemo } from 'react';
-import { deleteRow, upsertRow, useRows } from '@/shared/sync';
+import { sortableTime } from '@/shared/dates';
+import {
+  deleteRow,
+  upsertRow,
+  useRows,
+  writeRows,
+  type RowForget,
+  type RowWrite,
+} from '@/shared/sync';
+import { forgetLinks, useItemRecipes, type ItemRecipe } from './itemRecipes';
 import type { Item, List, ListKind, Repeat } from './listTypes';
-import { compare, normalizedName, sortableTime } from './itemKeys';
+import { compare, sameNamed } from './itemKeys';
 
 /**
  * One List's open and Done Items and the ways to change them: the only data access for Items. It reads the
@@ -20,6 +29,7 @@ export function useItems(
   const { id: listId, kind, doneHiddenAt, doneHiddenHereAt, keepBoughtInPlace } = list;
   const inPlace = kind === 'SHOPPING' && keepBoughtInPlace === true;
   const rows = useRows('item') as Item[] | undefined;
+  const links = useItemRecipes();
 
   const itemsInCategories = useMemo(
     () =>
@@ -58,39 +68,43 @@ export function useItems(
    * A Shopping list never gets a second Item with a name it already has (trimmed, lower-cased): an
    * open one is left as it is and resolves, to be shown; with none open, the most recently created
    * Done one is set open in this Category, sending only `done` and `categoryId`, and the
-   * Description if one is given.
+   * Description if one is given. Either is `typed` from now on: a Recipe's × leaves it (#256), and
+   * one that was bought is no longer for the Recipes it was bought for.
    */
   const add = useCallback(
     async (text: string, categoryId?: string, description?: string): Promise<Item | undefined> => {
       const match = kind === 'SHOPPING' ? sameNamed(rows ?? [], listId, text) : undefined;
-      if (match !== undefined && !match.done) return match;
+      if (match !== undefined && !match.done) {
+        await writeRows([{ table: 'item', id: match.id, fields: {}, always: { typed: true } }]);
+        return match;
+      }
       if (match !== undefined) {
-        await upsertRow(
-          'item',
-          match.id,
-          {
-            done: false,
-            categoryId: categoryId ?? null,
-            ...(description !== undefined && { description }),
-          },
-          { doneById: null, doneAt: null },
-        );
+        const fields = {
+          categoryId: categoryId ?? null,
+          ...(description !== undefined && { description }),
+        };
+        await writeRows(addAgain(match.id, fields, true, links ?? []));
         return undefined;
       }
-      await upsertRow('item', newItemId(), {
-        listId,
-        text,
-        ...(categoryId !== undefined && { categoryId }),
-        ...(description !== undefined && { description }),
-      });
+      await upsertRow(
+        'item',
+        newItemId(),
+        {
+          listId,
+          text,
+          ...(categoryId !== undefined && { categoryId }),
+          ...(description !== undefined && { description }),
+        },
+        placedHere(),
+      );
       return undefined;
     },
-    [rows, listId, kind],
+    [rows, links, listId, kind],
   );
 
   /** Changes the Item's text, sending only the text; resolves with it as saved. */
   const rename = useCallback(async (item: Item, text: string): Promise<string> => {
-    await upsertRow('item', item.id, { text });
+    await upsertRow('item', item.id, { text }, placedHere());
     return text;
   }, []);
 
@@ -106,7 +120,7 @@ export function useItems(
 
   /** Moves the Item to this Category (`null`: the Unnamed category), sending only `categoryId`. */
   const move = useCallback(async (item: Item, categoryId: string | null): Promise<void> => {
-    await upsertRow('item', item.id, { categoryId });
+    await upsertRow('item', item.id, { categoryId }, placedHere());
   }, []);
 
   /**
@@ -178,15 +192,24 @@ export function useItems(
 /**
  * Ticks the Item off, or back on (`done` false); the server records who did it and when. Until
  * its copy arrives, the old done by / done at are cleared locally (never sent), so an Item ticked
- * back on and off again goes on top, not where it was last done.
+ * back on and off again goes on top, not where it was last done. A Recipe's Item ticked back on says
+ * so (`untick`, never kept by the server): it stays the Recipe's, while one an older app opens
+ * counts as typed (#256).
  */
 export async function setItemDone(item: Item, done: boolean): Promise<void> {
-  await upsertRow(
-    'item',
-    item.id,
-    { done },
-    { doneById: null, doneAt: null, ...(done && { doneHereAt: tickTime() }) },
-  );
+  await writeRows([
+    {
+      table: 'item',
+      id: item.id,
+      fields: { done },
+      local: {
+        doneById: null,
+        doneAt: null,
+        ...(done ? { doneHereAt: tickTime() } : placedHere()),
+      },
+      ...(!done && item.typed === false && { always: { untick: true } }),
+    },
+  ]);
 }
 
 /**
@@ -288,22 +311,6 @@ function hidden(
   return doneHiddenAt != null && Date.parse(item.doneAt) <= Date.parse(doneHiddenAt);
 }
 
-/**
- * The List's Item named `text` (both trimmed and lower-cased) to add again: an open one if there
- * is one, else the most recently created Done one (one not pulled back yet is newer than every
- * pulled one).
- */
-function sameNamed(rows: Item[], listId: string, text: string): Item | undefined {
-  const name = normalizedName(text);
-  const named = rows
-    .filter((item) => item.listId === listId && normalizedName(item.text) === name)
-    .sort(
-      (a, b) =>
-        compare(sortableTime(b.createdAt), sortableTime(a.createdAt)) || compare(b.id, a.id),
-    );
-  return named.find((item) => !item.done) ?? named[0];
-}
-
 let lastTickTime = 0;
 
 /** Now in ms, at least a millisecond after the last tick, so two quick ticks keep their order. */
@@ -330,4 +337,34 @@ export function newItemId(): string {
   // A random version 4 UUID gives the random bits and the variant; version 7 replaces the version.
   const random = crypto.randomUUID();
   return `${time.slice(0, 8)}-${time.slice(8, 12)}-7${random.slice(15)}`;
+}
+
+/**
+ * The writes that put a bought Item back on the List with these fields, `typed` or for a Recipe:
+ * what it was bought for is over, so its links to Recipes go.
+ */
+export function addAgain(
+  id: string,
+  fields: Record<string, unknown>,
+  typed: boolean,
+  links: readonly ItemRecipe[],
+): (RowWrite | RowForget)[] {
+  return [
+    {
+      table: 'item',
+      id,
+      fields: { done: false, ...fields },
+      local: { doneById: null, doneAt: null, ...placedHere() },
+      always: { typed },
+    },
+    ...forgetLinks(links, id),
+  ];
+}
+
+/**
+ * The local mark (never sent) of a write that gives an Item its name or its Category, or opens it
+ * again: every such write carries it, so a Recipe finds the name's last Category offline too.
+ */
+export function placedHere(): Pick<Item, 'placedHereAt'> {
+  return { placedHereAt: tickTime() };
 }

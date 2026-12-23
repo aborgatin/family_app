@@ -59,7 +59,7 @@ class ItemHistorySyncTest {
 
     List<Map<String, Object>> history = history(anna, 0);
     assertThat(history).hasSize(1);
-    assertThat(fields(history.get(0)))
+    assertThat(SyncRequests.fieldsOf(history.get(0)))
         .containsEntry("listId", groceries.toString())
         .containsEntry("name", "Молоко")
         .containsKey("lastUsedAt");
@@ -119,7 +119,7 @@ class ItemHistorySyncTest {
     List<Map<String, Object>> history = history(anna, 0);
     assertThat(history).hasSize(1);
     assertThat(history.get(0)).containsEntry("id", first.get("id"));
-    assertThat(fields(history.get(0))).containsEntry("name", "молоко");
+    assertThat(SyncRequests.fieldsOf(history.get(0))).containsEntry("name", "молоко");
     assertThat(lastUsedAt(history.get(0))).isAfter(lastUsedAt(first));
   }
 
@@ -197,7 +197,7 @@ class ItemHistorySyncTest {
       assertThat(changes.get(0))
           .containsEntry("id", row.toString())
           .containsEntry("deleted", false);
-      assertThat(fields(changes.get(0))).containsEntry("name", "малоко");
+      assertThat(SyncRequests.fieldsOf(changes.get(0))).containsEntry("name", "малоко");
       assertThat(lastUsedAt(changes.get(0))).isAfter(lastUsedAt(before));
     }
   }
@@ -325,29 +325,24 @@ class ItemHistorySyncTest {
   /** The id of the history row with this name, as {@code device} pulls it. */
   static UUID historyId(Browser device, String name) throws Exception {
     return history(device, 0).stream()
-        .filter(change -> name.equals(fields(change).get("name")))
+        .filter(change -> name.equals(SyncRequests.fieldsOf(change).get("name")))
         .map(change -> UUID.fromString((String) change.get("id")))
         .findFirst()
         .orElseThrow();
   }
 
   static Instant lastUsedAt(Map<String, Object> change) {
-    return Instant.parse((String) fields(change).get("lastUsedAt"));
+    return Instant.parse((String) SyncRequests.fieldsOf(change).get("lastUsedAt"));
   }
 
   /** The names in these history changes. */
   static List<Object> names(List<Map<String, Object>> history) {
-    return history.stream().map(change -> fields(change).get("name")).toList();
+    return history.stream().map(change -> SyncRequests.fieldsOf(change).get("name")).toList();
   }
 
   /** The {@code item_history} changes a pull since {@code version} returns. */
   static List<Map<String, Object>> history(Browser device, long version) throws Exception {
     String body = SyncRequests.pull(device, version).andReturn().getResponse().getContentAsString();
     return JsonPath.read(body, "$.changes[?(@.table=='item_history')]");
-  }
-
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
-  static Map<String, Object> fields(Map<String, Object> change) {
-    return (Map<String, Object>) change.get("fields");
   }
 }

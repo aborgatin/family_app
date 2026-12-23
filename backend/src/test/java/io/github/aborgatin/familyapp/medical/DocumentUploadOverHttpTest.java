@@ -6,10 +6,9 @@ import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.HttpDevice;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
-import java.io.ByteArrayOutputStream;
+import io.github.aborgatin.familyapp.files.InMemoryFileStore;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -17,6 +16,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,7 +41,6 @@ import org.springframework.test.context.DynamicPropertySource;
 @Import({PostgresTestcontainer.class, InMemoryFileStore.Config.class})
 class DocumentUploadOverHttpTest {
 
-  private static final String BOUNDARY = "----family-app-test-boundary";
   private static final Path MULTIPART_FOLDER = temporaryFolder();
 
   @DynamicPropertySource
@@ -99,43 +98,10 @@ class DocumentUploadOverHttpTest {
   }
 
   private HttpResponse<String> upload(UUID id, byte[] file) throws Exception {
-    ByteArrayOutputStream body = new ByteArrayOutputStream();
-    field(body, "id", id.toString());
-    field(body, "memberId", annaId);
-    field(body, "title", "Скан");
-    field(body, "date", "2026-12-02");
-    text(
-        body,
-        "--"
-            + BOUNDARY
-            + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"scan.pdf\"\r\n"
-            + "Content-Type: application/pdf\r\n\r\n");
-    // The file is sent from its own array, not copied into the body: a 20 MB file copied (and the
-    // copy's buffer grown) takes heap the suite's other cached contexts need.
-    return anna.send(
-        "POST",
+    return anna.sendFile(
         "/api/documents",
-        "multipart/form-data; boundary=" + BOUNDARY,
-        BodyPublishers.concat(
-            BodyPublishers.ofByteArray(body.toByteArray()),
-            BodyPublishers.ofByteArray(file),
-            BodyPublishers.ofString("\r\n--" + BOUNDARY + "--\r\n", StandardCharsets.UTF_8)));
-  }
-
-  private static void field(ByteArrayOutputStream body, String name, String value) {
-    text(
-        body,
-        "--"
-            + BOUNDARY
-            + "\r\nContent-Disposition: form-data; name=\""
-            + name
-            + "\"\r\n\r\n"
-            + value
-            + "\r\n");
-  }
-
-  private static void text(ByteArrayOutputStream body, String text) {
-    body.writeBytes(text.getBytes(StandardCharsets.UTF_8));
+        Map.of("id", id.toString(), "memberId", annaId, "title", "Скан", "date", "2026-12-02"),
+        file);
   }
 
   private static List<Path> filesIn(Path folder) {

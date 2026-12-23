@@ -16,8 +16,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `links`, `home`, `mcp`, `command`, `webapp`), where their public API is listed,
-  their internals
+  `goals`, `ideas`, `links`, `recipes`, `files`, `home`, `mcp`, `command`, `webapp`), where their
+  public API is listed, their internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -46,11 +46,13 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   files, `web/src/features/goals/cases/*.json`, to `goals/cases/` on the test classpath (the Java
   ports run them, `goals` below), and the push payload examples,
   `web/src/serviceWorker/fixtures/*.json`, to `push/fixtures/` (`notifications` below).
-- AWS SDK for Java v2, only its `s3` module, for Document files in Cloudflare R2 (#135): the
-  S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It comes with the
-  JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty clients it would
-  bring are excluded. MinIO's Java client was the alternative: it pulls OkHttp and Kotlin's
-  standard library for the same three calls.
+- AWS SDK for Java v2, only its `s3` module, for stored files (Documents, covers) in Cloudflare R2
+  (#135): the S3-compatible client R2 documents, maintained by AWS and versioned by one BOM. It
+  comes with the JDK's `URLConnection` HTTP client (`url-connection-client`); the Apache and Netty
+  clients it would bring are excluded. MinIO's Java client was the alternative: it pulls OkHttp and
+  Kotlin's standard library for the same three calls.
+- metadata-extractor (#253), only to read which way up a photo is (EXIF) before it becomes a
+  Recipe's cover; the JDK's `ImageIO` does the rest.
 - Apache PDFBox 3 (#178), for an Assistant reading a PDF Document (`get_document`): a page's text
   layer as text, a scan's page rendered as an image. Its `commons-logging` jar is excluded (Spring's
   `spring-jcl` provides that API); `jbig2-imageio` decodes JBIG2 scans. JPEG 2000's decoder
@@ -75,9 +77,9 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                             | none (required)   | Web Push key pair, P-256 in base64url (`WebPushGateway`)  |
 | `VAPID_SUBJECT`                                                     | none (required)   | `mailto:` contact sent to the push services               |
 | `REMINDER_MORNING_TIME`                                             | `09:00`           | when a Due date without a time is due, in `TZ`            |
-| `DOCUMENTS_ENCRYPTION_KEY`                                          | none (required)   | AES-256 key of Document files, 32 bytes in base64 (`DocumentFiles`) |
-| `DOCUMENTS_FOLDER`                                                  | empty             | keeps Document files in this folder (`FolderFileStore`; `scripts/dev.sh`) |
-| `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | none (required without `DOCUMENTS_FOLDER`) | the S3-compatible bucket of Document files: R2's `https://<account id>.r2.cloudflarestorage.com` and the bucket's name (`S3FileStore`) |
+| `DOCUMENTS_ENCRYPTION_KEY`                                          | none (required)   | AES-256 key of stored files (Documents, Recipes' covers), 32 bytes in base64 (`EncryptedFiles`) |
+| `DOCUMENTS_FOLDER`                                                  | empty             | keeps the stored files in this folder (`FolderFileStore`; `scripts/dev.sh`) |
+| `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | none (required without `DOCUMENTS_FOLDER`) | the S3-compatible bucket of stored files: R2's `https://<account id>.r2.cloudflarestorage.com` and the bucket's name (`S3FileStore`) |
 | `DOCUMENTS_S3_ACCESS_KEY_ID`, `DOCUMENTS_S3_SECRET_ACCESS_KEY`      | none (required without `DOCUMENTS_FOLDER`) | the bucket's API token (`S3FileStore`) |
 | `SCREENSHOT_CLOCK_START` (`screenshot.clock-start`), with the profile `screenshot` | unset | `scripts/screenshot.sh --date` only: the local date-time the `Clock` reads at startup (`TimeConfig`) |
 
@@ -87,9 +89,10 @@ app at startup with a message naming the variable (`NotificationsConfigurationTe
 test-only pair from `src/test/resources/config/application.yml` (loaded on top of the main
 `application.yml`); local runs and the image tests from `scripts/lib/dev-secrets.env`.
 
-The `documents.*` keys bind to `medical.DocumentsProperties`. A missing or blank
+The `documents.*` keys bind to `files.FilesProperties` (named after
+Documents, the first files stored; covers use the same bucket and key). A missing or blank
 `DOCUMENTS_ENCRYPTION_KEY`, or one that is not 32 bytes in base64, stops the app at startup with a
-message naming it (`medical.DocumentsConfigurationTest`); tests and local runs get theirs from the
+message naming it (`files.FilesConfigurationTest`); tests and local runs get theirs from the
 same files as the VAPID pair. `DOCUMENTS_FOLDER` selects the folder store; without it (production)
 the bucket store, and a missing or blank `DOCUMENTS_S3_*` value stops the app at startup with a
 message naming it. The app reaches the bucket only on an upload, a download or a delete, so it
@@ -132,10 +135,12 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `sync`          | `sync.internal` (`SyncController`, `SyncService`, `LiveUpdates`, `LiveUpdatesController`) |
 | `lists`         | `lists.list` |
 | `notifications` | `notifications.push`, `notifications.batch`, `notifications.reminder`, `notifications.schedule`, `notifications.announcement`, `notifications.dose`, `notifications.idea` |
-| `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, the file store (`FileStore`, `FolderFileStore`, `DocumentFiles`, `DocumentsConfig`, `DocumentsProperties`), `DocumentType` |
+| `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
 | `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266) |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the photo made small), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
+| `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`), `ModuleChoiceQueries` (`ModuleChoices`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
@@ -149,22 +154,24 @@ Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists �
 `notifications → lists`, `notifications → sync` (the `mute` and `folder_mute` tables),
 `notifications → links` (`LinkAdded`, `FolderUnshared`, `Links`), `notifications → home`
 (`ModuleChoices`), `notifications → medical` (`MedicineDoseLogged`), `notifications → ideas` (its
-three events, `TextLimit`), `notifications → error`, `medical → sync`, `medical → family`
-(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `ideas → sync`, `ideas →
-error`, `links → sync`, `links → error`, `links → icon`, `links → lists` (`Visibility`), `links →
-family` (`Members`, `FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home →
-sync`, `home → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`,
-`goals → lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by
-`lists`, #158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`,
-for the month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest`
-checks both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp →
-lists` (`Lists`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`,
-`IdeaStatus`, #197), `mcp → links` (`Links`, #265), `mcp → error`, and nothing → `mcp`
-(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
-`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
-and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
-when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
-only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+three events), `notifications → error`, `medical → sync`, `medical → family`
+(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `medical → files`, `ideas
+→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes → lists`
+(`ItemNames`, `RecipesOfItems`), `links → sync`, `links → error`, `links → icon`, `links → lists`
+(`Visibility`), `links → family` (`Members`, `FirstMemberRegistered`, `MemberJoined`,
+`PasswordResetCompleted`), `home → sync`, `home → error`, `goals → sync`, `goals → family`
+(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
+publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
+`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
+`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
+`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp →
+goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links`
+(`Links`, #265), `mcp → recipes` (`Recipes`, `RecipeCovers`, `RecipeFields`, #254), `mcp → error`,
+and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
+`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
+(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
+allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
+from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
 that scope on purpose, because none of them belongs to the Family domain and each is shared or
@@ -292,9 +299,10 @@ Shared patterns inside `family`:
   `ChildFieldRequest.validate()` and `ChildRequest.validate(palette)` (a bean the check needs is
   passed in) return the normalized values or throw. Services call it before taking `FamilyLock`.
   Shared values are read one way, by `FieldErrors` (see Errors): an enum, a UUID, a
-  `YYYY-MM-DD` day; optional text by `FieldErrors.trimmed` (trimmed, blank as `null`; a push
-  operation's through `Operation.trimmedText`). An `HH:MM` time of day is `sync.TimeOfDay`
-  (`parse`, read through `FieldErrors.parsed`, and `format`, which pulls write it with).
+  `YYYY-MM-DD` day; a text's length by `FieldErrors.fits` (code points); optional text by
+  `FieldErrors.trimmed` (trimmed, blank as `null`; a push operation's through
+  `Operation.trimmedText`). An `HH:MM` time of day is `sync.TimeOfDay` (`parse`, read through
+  `FieldErrors.parsed`, and `format`, which pulls write it with).
 
 ### `sync`
 
@@ -478,6 +486,15 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   (List, Assignee, day, time); `deleted(listId)`: whether the List existed and was deleted (a
   Mute of it is then ignored). `ListKind` and `Visibility` are the module's public enums.
   Tested by `lists.ListsQueryTest`.
+- `ShoppingLists.planForRecipe(memberId, listId, recipeId, names)` (`RecipesToShopping`, #256): what
+  putting a Recipe's names on a Shopping list comes to (added, already open, and the `Write`s to
+  push), for `add_recipe_to_shopping`; it writes nothing. The rules are those of the web's
+  `useShoppingLists().writes`: both run `shared/cases/toShopping.json`.
+- `RecipesOfItems.deleted(recipeId)`: the interface `lists` owns and `recipes` implements: a link to
+  a deleted Recipe holds no Item (sync.md "Items' links to Recipes").
+- `ItemNames.key(name)`: the rule for comparing names in the Item history and Ingredients' (#255:
+  case, ё/е and spaces around ignored), the web's `ingredientKey`. Adding by hand (the web's
+  `normalizedName`) and `mcp`'s `add_items` keep their own, which ignore case and spaces only.
 - Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
   (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
   `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
@@ -572,10 +589,10 @@ Items are in the same package (an Item belongs to its List): `ItemEntity` (`list
   upsert not carrying the field leaves the Assignee alone. Making the List Private removes it
   (`ListService`, above).
 - Item history: a create, a changed `text`, and Done → open each call `ItemHistoryService.used(list,
-  text, now)` in the same operation (below). A delete never touches the history.
+  text, categoryId, now)` in the same operation (below). A delete never touches the history.
 - `changesSince`: `listId`, `text`, `categoryId`, `description`, `dueDate` (`YYYY-MM-DD`), `dueTime`
-  (`HH:MM`), `repeat`, `assigneeId`, `done`, `doneById`, `doneAt`, `creatorId`, `createdAt`; a
-  tombstone for a deleted Item and for one whose List the Member may not see
+  (`HH:MM`), `repeat`, `assigneeId`, `done`, `doneById`, `doneAt`, `typed`, `creatorId`,
+  `createdAt`; a tombstone for a deleted Item and for one whose List the Member may not see
   (`VisibleLists.rowsVisibleTo`).
 
 Categories are in the same package too: `CategoryEntity` (`list_id`, `name`, `position`),
@@ -594,20 +611,30 @@ code points after trim, `position` a finite number, both required) → `Category
 - `changesSince`: `listId`, `name`, `position`; a tombstone for a deleted Category and for one
   whose List the Member may not see.
 
+Items' links to Recipes (#256) are in the same package: `ItemRecipeEntity` (`item_id`, `recipe_id`
+with no foreign key, `list_id`), `ItemRecipeRepository` and `ItemRecipeService`, the `item_recipe`
+`SyncableTable`; its rules are in sync.md "Items' links to Recipes". `ItemEntity` holds `typed` and
+`taken_back`: `leftByRecipes()` decides what becomes of an Item without links, `bringBack()` undoes
+it. Tested by `lists.ItemRecipesSyncTest`, with × and the other Member's change in either order.
+
 Item history is in the same package: `ItemHistoryEntity` (`list_id`, `normalized_name`, `name`,
-`last_used_at`; the server makes the id), `ItemHistoryRepository` (`findByListIdAndNormalizedName`,
-`markDeletedInList`, `bumpVersionsInList`), `ItemHistoryService`, the `item_history`
-`SyncableTable`:
+`last_used_at`, `category_id`; the server makes the id), `ItemHistoryRepository`
+(`findByListIdAndNormalizedName`, `markDeletedInList`, `bumpVersionsInList`), `ItemHistoryService`,
+the `item_history` `SyncableTable`:
 
 - `apply` (#78): an upsert is `sync.read_only`. A delete: unknown or deleted row → `IGNORED`;
   its List not visible → `list.not_found`; else `ItemHistoryEntity.markDeleted()` (soft delete).
-- `used(list, name, at)`: only for a `SHOPPING` List; upserts the row of the List and the name
-  trimmed and lower-cased (`ItemHistoryEntity.normalize`), setting the latest spelling and
+- `used(list, name, categoryId, at)`: only for a `SHOPPING` List; upserts the row of the List and
+  the name's key (`lists.ItemNames.key`), setting the latest spelling, the Category and
   `last_used_at`, and reviving a deleted row (`ItemHistoryEntity.used` clears `deleted`): a later
   use beats an earlier delete. Called by `ItemService` inside the push's operation, so it rolls
   back with it. (A List's deleted history is never revived: nothing is written in a deleted List.)
-- `changesSince`: `listId`, `name`, `lastUsedAt`; a tombstone for a deleted row and for one whose
-  List the Member may not see.
+- The Category a name last had (#255; `category_id`, `NULL` the Unnamed one), for a Recipe's
+  Ingredients only: `moved(list, name, categoryId)` when an Item only changes Category (no use of
+  the name, and a removed one stays removed), `categoryDeleted(id)` clears it. Tested by
+  `lists.ItemHistoryCategorySyncTest` and `lists.ItemHistoryCategoryMigrationTest`.
+- `changesSince`: `listId`, `name`, `categoryId`, `lastUsedAt`; a tombstone for a deleted row and
+  for one whose List the Member may not see.
 
 ### `notifications`
 
@@ -832,7 +859,7 @@ Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (
   `decline` for a declining comment (one push, the reason as its text) instead of `comment`; a
   status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per recipient and
   event. The payload is an `idea`: its `text`, the comment, is cut at 120 code points with «…»
-  (`PushPayloads.cut`, measured by `ideas.TextLimit.fits`), since a 4000-character comment
+  (`PushPayloads.cut`, measured by `FieldErrors.fits`), since a 4000-character comment
   would not fit a push's 4 KB. Tested by `notifications.IdeaNotificationsTest` (three Members, who
   gets each push and who does not).
 
@@ -903,15 +930,7 @@ Member sees them.
   (`DocumentRepository.markDeletedOfChild`) register a
   `TransactionSynchronization` that deletes the files after the commit, each only when its row is
   then deleted (a rejected operation's savepoint may have undone it).
-- **File store** (spec #128 "File store port", ADR-0010): `FileStore` is `put`, `get` (empty when
-  missing) and `delete` by object key, holding bytes it never reads; `Document.objectKey(id)` is
-  `documents/<id>`. `DocumentFiles` sits above it: AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`, a
-  random 12-byte nonce per file stored in front of the ciphertext, the object key as associated
-  data; its `delete` logs a failure and never throws. Implementations: `FolderFileStore` (a file per
-  object under `DOCUMENTS_FOLDER`, written to a temporary file and moved into place), the tests'
-  `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API,
-  path-style addressing, region `auto`; a missing object is empty, any other failure throws).
-  `DocumentsConfig` selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- The files are in the [`files`](#files) store, under `Document.objectKey(id)`, `documents/<id>`.
 - `DocumentUploads` (#180), implemented by `DocumentService`: the app's own upload for a file whose
   bytes arrived another way (an Assistant's PUT): the same checks, storage and row, on the
   uploader's own card or a Child's, on no Illness event, and only of `ASSISTANT_TYPES` (PDF, JPEG,
@@ -936,9 +955,7 @@ Member sees them.
 - Tested by `medical.MedicalCardSyncTest`, `medical.MedicineSyncTest`, `medical.DocumentsTest`
   (the upload and download, retries, limits, types, visibility, editing, deletion and the Child
   cascade removing files), `medical.DocumentUploadOverHttpTest` (on a real port: the multipart
-  limit, no plaintext in the temporary folder), `medical.DocumentsConfigurationTest` (the key, the
-  folder store, the required `DOCUMENTS_S3_*` values, the bucket store end to end against MinIO) and
-  `medical.S3FileStoreTest` (put, get, delete, a missing key, a failing store, against MinIO).
+  limit, no plaintext in the temporary folder).
 
 ### `goals`
 
@@ -958,7 +975,7 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
   Member's row, deleted or not, else `goals.not_found` with the parent's id; `deleted(id)`, whether
   a child row deleted with it stays deleted (an Area rating rated again, a Check-in checked in
   again: `ignored`). `CarriedOrKept` picks each field an upsert of a Goal or Habit writes (the
-  operation's when it carries it or the row is new, else the kept one); `WholeNumbers.isWhole` is
+  operation's when it carries it or the row is new, else the kept one); `FieldErrors.isWhole` is
   the whole-number check of a rating, a year and a count; `YearMonthConverter` stores a month
   (`area_rating.month`, `monthly_review.month`) as `YYYY-MM` text while entities and repositories
   use `YearMonth`.
@@ -1101,9 +1118,9 @@ carries `memberId`. The Goal list itself lives in `lists` (see there); `goals �
 - **Java ports** (spec #167 "Java ports"): `Progress` (Number, By tasks, From habit, `checkInsIn`),
   `YearMarker` and `Streak` (the Streak and `thisPeriod`) are the web's `goalRules.ts` and
   `habitRules.ts` rules in Java, in doubles as the web computes them; `GoalRowIds` (#177) is
-  `goalsRows.ts`'s `areaRatingId`, `checkInId` and `monthlyReviewId` over `nameBasedId` (UUID v5,
-  SHA-1 of the namespace's 16 bytes and the name in UTF-8), so a server write and a phone's are one
-  row. Both sides run the same case files,
+  `goalsRows.ts`'s `areaRatingId`, `checkInId` and `monthlyReviewId` over `nameBasedId`
+  (`sync.NameBasedId`: UUID v5, SHA-1 of the namespace's 16 bytes and the name in UTF-8), so a
+  server write and a phone's are one row. Both sides run the same case files,
   `web/src/features/goals/cases/{progress,yearMarker,streak,nameBasedId}.json` (the web's `it.each`,
   the server's `goals.GoalRuleCasesTest`); a rule change changes the cases, and both sides follow.
   The web stays the source of truth for the UI.
@@ -1185,7 +1202,7 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   Member's Private one: `folder.not_found`".
 - `StartingFolders`: the Private Folder «Моё» (`starting: true`) for a new Member, on
   `family.FirstMemberRegistered` and `family.MemberJoined`; the Members already there got theirs
-  from `V45`. Deleted, it is never made again.
+  from `V52`. Deleted, it is never made again.
 - **Events** (public), published inside the push operation after the write, so a listener is a plain
   synchronous `@EventListener` that runs in its transaction and rolls back with it; one that needs
   the network must do that part after the commit:
@@ -1239,8 +1256,70 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `links.ShortcutAccessTest` (every other endpoint of the app answers a key as it does nobody),
     `mcp.AssistantTokenOnShortcutTest`; their phone is `links.ShortcutPhone`.
 - Tested by `links.FoldersSyncTest`, `links.LinksSyncTest`, `links.FolderPinsSyncTest`,
-  `links.StartingFolderMigrationTest` (V45 on a database with Members), `links.LinkEventsTest` and
+  `links.StartingFolderMigrationTest` (V52 on a database with Members), `links.LinkEventsTest` and
   `links.LinksQueryTest`.
+
+### `recipes`
+
+Recipes «Рецепты» (spec #218), the Family's: every Member pulls, changes and deletes all of them.
+Written only by the push and read only by the pull, but for the pictures of covers.
+
+- `recipe` (`RecipeService`, #252), pulled as `name`, `favourite`, `minutes`, `servings`,
+  `ingredients`, `steps`, `source`, `note`, `makeAhead`, `kcal`, `protein`, `coverId`, `createdAt`.
+  A create needs only `name`; the server sets `createdAt` from the `Clock`, and `favourite: true` is
+  refused: every new Recipe lands in «Сохранённые». Fields merge one by one, delete wins.
+- `ingredients` (`{id, name, amount, unit, remark}`) and `steps` (`{id, text}`) are JSON columns,
+  each one field: its last write wins as a whole, order included. The ids are the client's, unique
+  in their list; a push replaces the whole list.
+- `RecipeFields` checks what a push sets; anything wrong is `validation.failed` with a field error
+  (`required`, `too_long`, `value.invalid`). Texts are
+  trimmed, blank is none. The limits are its constants; the web holds the same in
+  `features/recipes/recipeLimits.ts`.
+- **Covers** (#253, ADR-0016): `POST /api/recipes/{recipeId}/cover` (multipart `file`, 201 with
+  `{coverId}`) and `GET /api/recipes/covers/{coverId}` (the JPEG; needs a session), both over
+  `RecipeCovers`, so an Assistant's upload (#254) calls its `set(recipeId, file, alongside)`;
+  `alongside` runs in the transaction that gives the Recipe its cover.
+  - `CoverImage` makes the photo small: JPEG or PNG by its content
+    (`recipe.cover_unsupported_type`), at most 20 MB and 60 megapixels (`recipe.cover_too_large`),
+    turned the right way up by its EXIF, at most 1280 pixels long and 400 KB, a JPEG with no
+    metadata. Only that is stored. One photo is decoded at a time, since a large one takes 50 to
+    450 MB of memory (`CoverImage`). Of the file's metadata only the EXIF is read: a PNG's
+    compressed texts could unpack to gigabytes.
+  - An object never changes: it is stored under `recipe-covers/<new id>` (`files`), then the row's
+    `coverId` names it, as a new Version for every device. The server makes the id, so a push may
+    only clear `coverId` (or repeat the current one).
+  - Replacing, removing and deleting the Recipe delete the object after the commit
+    (`deleteOnceUnused`), only when no Recipe names it by then. An upload that fails deletes its new
+    object, unless the Recipe already names it (it failed after the commit).
+- `usually_at_home` (`UsuallyAtHomeService`, #255): the names «В покупки» leaves out, one row per
+  name's key (`lists.ItemNames`). `UsuallyAtHome.idOf(name)` is the only id a name's row may have
+  (`sync.NameBasedId` in a fixed namespace, the web's too). Never deleted, only set again.
+- `recipes` depends on `lists` for the names' rule; `lists` never depends on `recipes`: a link of an
+  Item to a Recipe (`item_recipe`) is its own table and has only the Recipe's id. Whether that
+  Recipe is deleted `lists` asks through its own interface `RecipesOfItems`, implemented here
+  (`DeletedRecipes`).
+- Tested by `recipes.RecipesSyncTest`, `recipes.UsuallyAtHomeSyncTest`, `recipes.RecipeCoversTest`
+  (pictures made by `Photos`) and `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the
+  multipart limit).
+
+### `files`
+
+Files too big for the database, encrypted (spec #128 "File store port", ADR-0010): Documents
+(`medical`) and covers (`recipes`). A module keeps its own prefix of keys.
+
+- `EncryptedFiles`, all other modules see: `put(key, bytes)`, `get(key)` (empty when missing),
+  `delete(key)`, which logs a failure and never throws, and `deleteAfterCommit(key, unused)`, which
+  asks `unused` after the commit, since a rejected operation's savepoint may have undone the delete.
+  AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`, a random 12-byte nonce per file in front of the
+  ciphertext, the object key as associated data.
+- `FileStore` below it is `put`, `get` and `delete` of bytes it never reads: `FolderFileStore` (a
+  file per object under `DOCUMENTS_FOLDER`, written to a temporary file and moved into place), the
+  tests' `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API,
+  path-style addressing, region `auto`; a missing object is empty, any other failure throws).
+  `FilesConfig` selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- Tested by `files.FilesConfigurationTest` (the key, the folder store, the required
+  `DOCUMENTS_S3_*` values, the bucket store end to end against MinIO) and `files.S3FileStoreTest`
+  (put, get, delete, a missing key, a failing store, against MinIO).
 
 ### `home`
 
@@ -1326,6 +1405,8 @@ there):
 | `GET /api/sync/pull?since=N`                                   | `{changes, version}`; see [`sync.md`](sync.md)                                     |
 | `POST /api/documents`                                          | multipart: `id`, `memberId` or `childId`, `illnessEventId`?, `replaces`? (the id of the Document that event carries, which the new one replaces), `title`, `date`, `description`?, `file` (≤ 20 MB; PDF, JPEG, PNG, HEIC/HEIF by content) → `201` the Document (its pulled fields and `version`), also for a retry of the same `id` |
 | `GET /api/documents/{id}/file`                                 | the decrypted file with its stored `Content-Type`, `Content-Disposition: attachment` (the title and extension), `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
+| `POST /api/recipes/{id}/cover`                                 | multipart: `file` (≤ 20 MB and 60 megapixels; JPEG or PNG by content) → `201 {coverId}`; the Recipe naming it comes through the pull |
+| `GET /api/recipes/covers/{coverId}`                            | the cover, `image/jpeg`, `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
 | `PUT /api/goals/switch`                                        | `{enabled}` → `{enabled}`: the Member's Goals switch, idempotent; the `goals_profile` row comes through the pull |
 | `GET/POST /api/shortcut-keys`, `DELETE /api/shortcut-keys/{id}` | the Member's Shortcut keys `[{id, name, createdAt, lastUsedAt}]`, newest first / create from `{name}` (`201`, the only answer with `key`) / revoke (`204`, idempotent) |
 | `GET /api/shortcut/folders`, `POST /api/shortcut/links` (a Shortcut key, no session) | the iOS Shortcut's (`links` above) |
@@ -1379,6 +1460,10 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 405    | `method.not_allowed`                              | added: wrong HTTP method                                                      |
 | 409    | `auth.bootstrap_closed`                           | bootstrap after the first Member exists                                       |
 | 409    | `document.event_has_document`                     | an upload to an Illness event that already carries a Document other than the one it `replaces` (`params.illnessEventId`) |
+| 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
+| 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
+| 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB or 60 megapixels                                   |
+| 415    | `recipe.cover_unsupported_type`                   | a cover's photo that is not a readable JPEG or PNG by its content             |
 | 413    | `document.too_large`                              | a Document's file over 20 MB                                                  |
 | 415    | `document.unsupported_type`                       | a Document's file that is not a PDF, JPEG, PNG or HEIC/HEIF by its content    |
 | 409    | `member.email_taken`                              | Invite acceptance with an email any Member row has (removed ones included)    |
@@ -1469,9 +1554,10 @@ unchanged, and these are the MCP server's own, listed as `SERVER_ONLY` in
 (`params.linkId`: a Link that is not there, or that the Member doesn't see, #265),
 `document.unreadable` (`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken
 or locked with a password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`,
-every Medicine of the Family's list: `log_dose` naming none of them, or several, #179) and
-`medical.import_expired` (409, `params.importId`: `undo_import` of an import whose records are all
-older than 7 days,
+every Medicine of the Family's list: `log_dose` naming none of them, or several, #179),
+`assistant_import.not_found` (404, `params.importId`: `undo_import` of an import the Member doesn't
+have through this Assistant, #254) and `assistant_import.expired` (409, `params.importId`:
+`undo_import` of an import whose records are all older than 7 days,
 #180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
 (#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
 
@@ -1622,9 +1708,16 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V42__list_icon.sql`            | `list.icon`, `list.icon_color` (nullable codes of the List icon sets, checked in Java; `NULL`: the List kind's icon): List icons (#212) |
 | `V43__pin.sql`                  | `pin` (syncable; → `list`, Member → `member`; indexed by List): a Member's Pin of a List to Home; pins every Shared, non-deleted shopping list with no Child for every Member (#214) |
 | `V44__module_choice.sql`        | `module_choice` (syncable; Member → `member`; `module`, `shown` and `position` nullable; unique per Member and Module): a Member's choice about a Module on their Home (#234) |
-| `V45__links.sql`                | `folder` (syncable; Owner → `member`; icon codes nullable, checked in Java), `link` (syncable; → `folder`, Creator → `member`; indexed by Folder), `folder_pin` (syncable; → `folder`, Member → `member`; indexed by Folder), `last_folder` (syncable, pull-only; one row per Member); the starting Folder «Моё» of every Member there (#262) |
-| `V46__link_notifications.sql`   | `pending_link_batch` (key actor → `member`, Folder → `folder`; first and last change, `via`), `pending_link_batch_link` (→ `pending_link_batch` cascading, → `link`; `position` for the order), `folder_mute` (syncable; → `folder`, Member → `member`; indexed by Folder) (#264) |
-| `V47__shortcut_key.sql`         | `shortcut_key` (Member → `member` cascading; `name`, `key_hash` unique, `created_at`, `last_used_at`): Shortcut keys (#266) |
+| `V45__recipe.sql`               | `recipe` (syncable; `name`, `favourite`, `minutes`, `servings`, `ingredients` and `steps` (JSON lists), `source`, `note`, `make_ahead`, `kcal`, `protein`, `created_at`; all but the name optional): the Family's Recipes (#252) |
+| `V46__recipe_cover.sql`         | `recipe.cover_id` (unique, optional): names the Recipe's cover in the file store (#253) |
+| `V47__item_history_category.sql` | `item_history.category_id` (nullable → `category`), filled from each List's newest Item with the name; names of one List that differ only in ё/е become one row (#255) |
+| `V48__usually_at_home.sql`      | `usually_at_home` (syncable; `name` unique, `at_home`): the Ingredient names usually at home, with their Defaults (#255) |
+| `V49__assistant_cover_upload.sql` | `assistant_upload.recipe_id` (nullable), `file_name` nullable: an upload URL for a Recipe's cover (#254) |
+| `V50__item_recipe.sql`          | `item_recipe` (syncable; → `item`, → `list`, `recipe_id` with no foreign key; unique on (`item_id`, `recipe_id`)): which Recipes an Item was added for; `item.typed` and `item.taken_back` (#256) |
+| `V51__imported_recipe_names.sql` | `assistant_import_record.created_name`, `created_source` (a Recipe's, else `NULL`): what an import created a Recipe as, so running it again finds one renamed or deleted since; those imported before get what they have then (#218) |
+| `V52__links.sql`                | `folder` (syncable; Owner → `member`; icon codes nullable, checked in Java), `link` (syncable; → `folder`, Creator → `member`; indexed by Folder), `folder_pin` (syncable; → `folder`, Member → `member`; indexed by Folder), `last_folder` (syncable, pull-only; one row per Member); the starting Folder «Моё» of every Member there (#262) |
+| `V53__link_notifications.sql`   | `pending_link_batch` (key actor → `member`, Folder → `folder`; first and last change, `via`), `pending_link_batch_link` (→ `pending_link_batch` cascading, → `link`; `position` for the order), `folder_mute` (syncable; → `folder`, Member → `member`; indexed by Folder) (#264) |
+| `V54__shortcut_key.sql`         | `shortcut_key` (Member → `member` cascading; `name`, `key_hash` unique, `created_at`, `last_used_at`): Shortcut keys (#266) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1677,8 +1770,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
    - `apply(operation)`: `return Outcome.deleteWins(operation, repository.findById(id),
      this::upsert, this::delete)` (the entity implements `sync.SyncedRecord`). It answers `IGNORED`
      for a deleted row and for deleting an unknown one (delete wins). A table with name-based ids
-     uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews), unless its
-     rows are never deleted (Module choices).
+     uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews, Items' links
+     to Recipes), unless its rows are never deleted (Module choices).
      `delete(entity)`: `markDeleted()`, `saveAndFlush` → `APPLIED`. `upsert(operation, existing)`:
      merge the carried fields (`operation.has/text`) over the stored ones, validate everything
      (unknown id: every required field must be there), throw `FieldErrors`/`ApiException` to reject,
@@ -1732,15 +1825,16 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
   | `LinkOperations` | a test that pushes Folders, Links or Folder Pins (`links`, and the modules that read it) |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
-  | `HttpDevice` | a real port: restarts, SSE streams |
+  | `RecipeOperations` | a test that pushes a Recipe or what is usually at home |
+  | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `MigrationSchema` | a migration that fills rows: run it in a schema of its own, on rows written before it |
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
-  | `medical.InMemoryFileStore` | a test that uploads Documents: the file store in memory, to read what was stored, lose an object or fail deletes |
-  | `medical.Minio` | a test of the bucket store: an S3-compatible server in a container |
+  | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
+  | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
 - Shared helpers, public, in the root test package `src/test/java/io/github/aborgatin/familyapp/`
   (every module's tests import them):
@@ -1752,10 +1846,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `putJson`, `patchJson`, `delete`, `deleteJson`, `postMultipart(path, fields, file)` (a
     `FormData` upload). Login-limit counters live for the whole cached context, so
     tests that fail logins use unique emails.
-  - `FreshInstallation`: `reset(jdbc)` in `@BeforeEach` truncates sessions, `child` and `member`
-    (both cascading: Invites, resets, Lists, Items, Categories, Item history and Child field values)
-    but keeps `child_field` Defaults; `removeChildFields(jdbc)` (with their values);
-    `addMember(jdbc, email, password, name, gender)`; `neverRanTheSchedulerStep(jdbc)` (the
+  - `FreshInstallation`: `reset(jdbc)` in `@BeforeEach` truncates sessions, `child`, `medicine`,
+    `recipe` and `member` (both cascading: Invites, resets, Lists, Items, Categories, Item history
+    and Child field values) but keeps `child_field` Defaults; `removeChildFields(jdbc)` (with their
+    values); `addMember(jdbc, email, password, name, gender)`; `neverRanTheSchedulerStep(jdbc)` (the
     scheduler step's last run time back to `NULL`, as on a new database).
   - `SyncRequests`: `upsert(table, id, fieldsJson)`, `delete(table, id)`, `push(device, ops…)`,
     `pull(device, since)`, `change(device, since, table, id)` (the pulled change or `null`),
@@ -1776,21 +1870,25 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     See `notifications.PushSubscriptionsTest`.
   - `PushDevices`: `subscribe(device, endpoint)` (a browser subscription with real keys,
     `subscription(endpoint)` as JSON), `switchNotifications(device, on)`.
+  - `MigrationSchema`: a schema of the test's own to migrate up to a version, fill as a running
+    installation, then migrate on (`lists.PinMigrationTest`).
   - `ListOperations`: the Lists' operations most `lists.*SyncTest`s push, statically imported:
-    `list(id, name, kind, visibility)`, `add(id, listId, text)` (an open Item), `done(id, done)`,
+    `list(id, name, kind, visibility)`, `category(id, listId, name, position)`,
+    `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests), `pin(id, listId)` (a
     Pin of the List, #214).
   - `LinkOperations`: the same for `links`: `folder(id, name, visibility)`, `folderVisibility(id,
     visibility)`, `link(id, folderId, address)`, `move(id, folderId)`, `folderPin(id, folderId)`,
     `folderMute(id, folderId)`, `linksShown(shown)` (the Member turns «Ссылки» on or off).
-  - `medical.InMemoryFileStore` (package `medical`, as `FileStore` is package-private):
+  - `files.InMemoryFileStore` (package `files`, as `FileStore` is package-private):
     `@Import(InMemoryFileStore.Config.class)` puts it in place of the configured store
-    (`@Primary`); `keys()`, `object(key)`, `lose(key)`, `failDeletes()`, `reset()` (call it in
+    (`@Primary`); `keys()`, `object(key)`, `lose(key)`, `failDeletes()`,
+    `whileDeleting(…)`, `reset()` (call it in
     `@BeforeEach`). See `medical.DocumentsTest`.
-  - `medical.Minio`: `container()` is a new MinIO Testcontainer (`pgsty/minio`, pinned by
+  - `files.Minio`: `container()` is a new MinIO Testcontainer (`pgsty/minio`, pinned by
     release tag: neither `minio/minio` on Docker Hub nor `quay.io/minio/minio` can be pulled any
     more, checked 2026-11-17), `createBucket(container, name)` creates a
-    bucket with the image's `mc`. See `medical.S3FileStoreTest`.
+    bucket with the image's `mc`. See `files.S3FileStoreTest`.
   - `MedicalOperations`: the Medical card operations the `medical` tests and
     `notifications.DoseNotificationTest` push, statically imported: `illnessOf(personField, person,
     id, name)`, `temperature(id, illness, date, time, value)`, `dose(id, illness, medicine, amount,
@@ -1802,10 +1900,11 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `wait_event_type = 'Lock'`; `LockWaits.waitUntil`). **The one exception to "through HTTP only"
   (T1)**: no HTTP answer can tell a request blocked on the Family lock from a slow one, so the
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
-- **Shared rule cases** (`goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules
-  (`Progress`, `YearMarker`, `Streak`, `GoalRowIds`) are called directly on the web's case files,
-  not through HTTP, because the cases are the contract both sides keep (spec #167 "Java ports");
-  what an Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
+- **Shared rule cases** (`RuleCases`; `lists.ItemNamesTest` runs the web's
+  `shared/cases/ingredientNames.json`, #255; `goals.GoalRuleCasesTest`, #176): the Java ports of the
+  Goals rules (`Progress`, `YearMarker`, `Streak`, `GoalRowIds`) are called directly on the web's
+  case files, not through HTTP, because the cases are the contract both sides keep (spec #167 "Java
+  ports"); what an Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
 - **Restart tests**: `HttpDevice` (real port, cookies survive restarts) with
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);
@@ -1870,9 +1969,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   (`bootRun` against it, port 8080) and Vite (port 5173) with the toolchain, waits until both
   answer and prints the local and network URLs; Ctrl-C stops the backend and Vite (the database
   keeps running).
-- `dev.sh` keeps Document files in `~/.cache/family-app/dev-documents` (`DOCUMENTS_FOLDER`),
-  shared by every checkout as the dev database is; `--fresh-db` leaves them (rows that no longer
-  exist just leave their files behind).
+- `dev.sh` keeps stored files (Documents, covers) in `~/.cache/family-app/dev-documents`
+  (`DOCUMENTS_FOLDER`), shared by every checkout as the dev database is; `--fresh-db` leaves them
+  (rows that no longer exist just leave their files behind).
 - `scripts/dev.sh --fresh-db` first backs up the dev database to a printed path
   (`~/.cache/family-app/dev-db-backups/`), then empties it, so the app starts as a fresh install.
 - When the branch has a Flyway migration not on `origin/main`, `dev.sh` refuses to start (the dev

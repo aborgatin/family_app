@@ -19,6 +19,8 @@ export {
   LISTS_PATH,
 } from './listPaths';
 export type { Visibility } from './listTypes';
+export { useRecipesOnList, type TakenBack } from './itemRecipes';
+export { useShoppingLists, type ShoppingLists } from './useShoppingLists';
 export { ListSettingsPage } from './ListSettingsPage';
 export { GoalListSection } from './GoalListSection';
 export {

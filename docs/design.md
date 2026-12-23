@@ -22,12 +22,13 @@ step with the headings).
 - [Components](#components): one `###` per `shared/ui` component: AppShell, TabBar, Page, Button,
   EditButton, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form,
   GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow,
-  TextAreaRow, SegmentedControl, SwitchRow, SelectRow, ListRow, LoadingRow, EditableRow, AddRow,
-  SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu, RowContextMenu,
-  Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice, ChildAvatar,
-  PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile, CountBadge,
-  NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, Toast, Spinner, SearchField,
-  SourcePicture
+  TextAreaRow, SegmentedControl, SwitchRow, CheckRow, SelectRow, ListRow, LoadingRow, EditableRow,
+  AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu,
+  RowContextMenu, Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice,
+  ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
+  CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
+  FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
+  CoverHeader, DefaultCover, StepperRow, TextRow, Toast, Spinner
 
 ## Tokens
 
@@ -70,6 +71,19 @@ a new token here, with its light and dark values.
 | `new-year-white`   | `#FFFFFF`        | `#FFFFFF`        | the hat's fur, the snow on a `Tile`        |
 | `new-year-edge`    | `#B9C7D9`        | `#B9C7D9`        | the line around that white                 |
 | `snow`             | `#B4CBE6`        | `#6B7F99`        | the snowflakes (`NewYear`)                 |
+| `cover-warm` | `#FFE3C2` to `#F9BD8E` | `#6B4327` to `#3D2415` | `DefaultCover`, decoration only: its warm ground (`-end`: where the gradient ends) |
+| `cover-blue` | `#D6E8FA` to `#A3C8EC` | `#2D4A68` to `#18293C` | its blue ground (and `-end`) |
+| `cover-green` | `#DCEFD0` to `#A9D2A0` | `#38553A` to `#1D301F` | its green ground (and `-end`) |
+| `cover-shadow` | `rgb(60 40 20 / 0.14)` | `rgb(0 0 0 / 0.3)` | under the plate |
+| `cover-plate` | `#FFFFFF` | `#ECE6DC` | the plate |
+| `cover-plate-well` | `#F3EFE8` | `#DDD5C8` | its middle |
+| `cover-cutlery` | `#FFFFFF` | `#CFC8BC` | the fork and knife |
+| `cover-tomato` | `#C8402F` | `#B23A2B` | soup, tomatoes |
+| `cover-tomato-light` | `#DF5A44` | `#C94F3B` | their lighter part |
+| `cover-cream` | `#FFFAF0` | `#FAF3E6` | sour cream, egg white, seeds |
+| `cover-yolk` | `#FFB52E` | `#F0A526` | the yolks |
+| `cover-leaf` | `#4F9A4A` | `#44873F` | leaves |
+| `cover-leaf-light` | `#83BD63` | `#73AA56` | lighter leaves |
 
 Contrast is WCAG AA (4.5:1 for text) in both themes, checked by `shared/ui/theme.test.ts` for every
 text/background pair; a new token that carries text or sits under it gets its pair there. The Child
@@ -182,8 +196,10 @@ plus spacing `n`), `pb-tab-bar-<n>` (the inset, the `TabBar`'s row `--tab-bar-he
   screen («Готово» in the nav bar).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
   whether it starts from a swipe, edit mode ⊖, right-click or a «Удалить …» row. A full swipe only
-  reveals «Удалить». The one exception: the × on a suggestion (`SuggestionRows`) removes the name
-  from the Item history at once, since the name comes back as soon as it is used again (#78).
+  reveals «Удалить». Two exceptions: the × on a suggestion (`SuggestionRows`) removes the name
+  from the Item history at once, since the name comes back as soon as it is used again (#78); and
+  the × of a `RemovableChips` chip, which takes Items off a List at once and offers «Отменить»
+  (#256).
 
 ## Components
 
@@ -448,7 +464,9 @@ name (without its extension) as its title; both are edited later on the Document
 any Document's. With `open` (a file the field already holds, e.g. the event's Document while no
 new file is chosen) the row is a link that opens that file, named «Открыть «…»», and a paperclip
 at its right end, named `replaceLabel` («Заменить файл»), is the picker, as `ListRow`'s
-accessory sits beside its button.
+accessory sits beside its button. `atOnce` is for a row whose file is uploaded as it is chosen
+(a Recipe's «Фото», #253): the same file can be chosen again after a failure; `disabled` while the
+upload runs.
 
 ### FileViewer
 
@@ -553,6 +571,15 @@ switch («Скоро», «Пробуем»). With `sortable` (from a `SortableLi
 edit-mode list, its drag handle after the switch: a tap on the handle flips nothing. A Module's row
 on the screen «Главный экран» (#234) has all three; a Home block's (#237) is only `sortable`.
 
+### CheckRow
+
+One of several things to pick in a sheet, as a row of a `GroupedSection` (the Ingredients in «В
+покупки», #255): the circle of a `DoneToggle` in the leading slot, then `label`, wrapped in full. A
+checkbox named by the label: a tap anywhere on the row ticks it, Tab reaches it, Space ticks it;
+focus shows the accent outline around the circle. Touch: at least 44px tall; fine pointer: 36px.
+Beside such rows, one with nothing to pick is a `ListRow`: `muted`, a grey `check` as `leading` and
+the reason as `value` («уже в списке»).
+
 ### SelectRow
 
 One of several choices as a row (#85), with an optional decorative `leading` before the label as a
@@ -611,10 +638,9 @@ wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text Voi
 row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine
 pointer), showing an `Icon` (`icon`, in `secondary-label`); `state` goes into the history entry it
 opens, as for `to`. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document
-while a tap on the rest of the row opens the event's sheet.
-
-`picture` (instead of `leading`): a 48px picture at the left end of the row (a Link's
-`SourcePicture`), the hairline starting at the text beside it.
+while a tap on the rest of the row opens the event's sheet. `null` where it may come later (the
+event's Document arrives with a sync): the row's button stays the same element, so a tap under way
+isn't lost.
 
 `toggle` (with `to`, instead of `leading`): a control of its own at the left end of the cell, in the
 leading slot (its 44px touch target overhangs the slot, so the text lines up with rows led by an
@@ -650,6 +676,8 @@ string: it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow
 `confirm.action` names the sheet's red button, the swipe and the right-click entry when the
 action isn't «Удалить» (an Invite's «Отозвать», #226). `askOnTap` makes a tap on the row ask too,
 for a row with nothing else to open (an active Invite under «Взрослые»); not in edit mode.
+`onOpen` makes the tap open the `Sheet` that edits the row instead (a Recipe's Ingredient, #252);
+not in edit mode either.
 
 Without `confirm` and `onDelete` the row can't be deleted: no ⊖ (its place stays empty, so the
 title lines up with the other rows), no swipe and no right-click menu; in a `SortableList` it can
@@ -1013,8 +1041,8 @@ ring that keeps it apart from what it overlaps.
 
 ### NewYear
 
-The New Year look of a screen (Home, 15 December to 14 January): wraps its content, `on` or not.
-On, sparse snowflakes (`snow`) fall slowly over the window, behind the content, snow
+The New Year look of a screen (Home, while «Новогодний режим» is on): wraps its content, `on` or
+not. On, sparse snowflakes (`snow`) fall slowly over the window, behind the content, snow
 lies on the top edge of every `Tile` inside (under its `CountBadge`, clear of its picture), and
 every `card` `ChildAvatar` wears a red hat in the middle, on the drawing's head or over the initial.
 Off, or outside it, neither changes. Decorative: hidden from screen readers, and taps
@@ -1066,6 +1094,85 @@ Several `GroupedSection`s under one title, as part of a `Sections` page (the hub
 over its Life area groups): the title in `title3` semibold `label`, 16px in, 12px above the
 first group; the groups spaced as `Sections` spaces them. A region named by the title.
 
+### SearchField
+
+An iOS search field above the list or groups it narrows as the Member types (`label`, `value`,
+`onChange`): rounded, on `fill`, a magnifier at the left and, while there is text, a ⊗ («Очистить
+«Поиск»») that empties it and keeps the focus, as Esc does. Enter only puts the touch keyboard away.
+`filters` takes a `FilterChips`, 12px under it; together they are a `search` landmark. Not shown
+over a list with nothing in it.
+
+### FilterChips
+
+The row of filters over a list, usually in a `SearchField` («До 30 мин», «Заготовка»): pills in
+`subhead`, `label` on `fill` while off, `on-accent` on `accent-fill` while on. Each is on its own,
+any number at once, and wraps to a second line when they don't fit. 32px tall on touch with a 44px
+target, 28px with a fine pointer. A group named by `label` of toggle buttons (`aria-pressed`): Tab
+reaches each, Space or Enter flips it. For one choice out of several use `SegmentedControl`.
+
+### RemovableChips
+
+What a list below holds the things of, each with an × («Из рецептов» above a Shopping list): a
+`header` as a `GroupedSection`'s, then pills in `subhead`, `label` on `fill`, the size of
+`FilterChips`, wrapping. A pill never gets wider than the row: a long name is cut with «…». Only the
+× (`clear` icon, `secondary-label`) is a button, named by `removeLabel`, with a 44px target on
+touch. It acts at once, without asking, so the screen offers «Отменить» in a `Toast`.
+
+### PictureGrid and PictureCard
+
+Large pictures two to a row at every width, for things picked by their looks (the Recipes in
+«Избранные»): 12px between columns, 20px between rows, a `list` named by `label`. A `PictureCard` is
+a link (`to`): `picture` fills a square with 16px corners and a `swatch-edge` hairline, under it the
+`title` (`body`, semibold, up to two lines) and an optional `subtitle` (`subhead`,
+`secondary-label`, one line), both on the page `background`. Dimmed while pressed and on hover; Tab
+reaches it, with the accent outline.
+
+### RowPicture
+
+The small `picture` of a `ListRow` (`leading`), for a dense list of things that have one (the
+Recipes in «Сохранённые», Links): a 40px square with 8px corners and a `PictureCard`'s hairline; the
+lines between the rows start at the text.
+
+### SourcePicture
+
+What fills a Link's `RowPicture`: its source's icon, white on `instagram` pink, `youtube` red,
+`telegram` blue (our own simple drawings, as lucide has no brand icons), or `web`, a globe on grey,
+for any other site. A page's own picture can take its place without moving the text. Decorative: the
+row names the source.
+
+### CoverPicture
+
+A photo as the `picture` of a `PictureCard`, a `RowPicture` or a `CoverHeader`: it fills the frame,
+cut to its shape. `fallback` (a `DefaultCover`) shows without a photo and when the browser can't
+draw it; the frame stays empty while `src` is `undefined` (not known yet), so nothing flashes.
+Hidden from screen readers.
+
+### CoverHeader
+
+The picture a screen is about, first in its `Sections`: `picture` across the whole column, 16:10 on
+a narrow window and 2:1 on a wide one, with a `PictureCard`'s corners and hairline. The title stays
+in the `Page`'s large title above it, never on the picture.
+
+### DefaultCover
+
+The picture of a Recipe without a cover, for a `PictureCard`, a `RowPicture` or a `CoverHeader`: a
+plate from above between a fork and a knife, on a warm, blue or green gradient, with a soup, fried
+eggs or a salad. `seed` (the Recipe's id) picks one of the three, the same on every device. An SVG
+in the `cover-*` tokens, deeper in dark, hidden from screen readers.
+
+### StepperRow
+
+A small whole number changed one at a time, as a row of a `GroupedSection` («Порции»): the label at
+the left, − the number + at the right, the buttons round on `fill` with an accent sign, 44px targets
+on touch. − stops at `min`, + at `max`. A group named by `label`; `lessLabel` and `moreLabel` name
+the buttons, and the new number is read out.
+
+### TextRow
+
+Text to read as a row of a `GroupedSection`: whole, selectable, with its line breaks, its http(s)
+addresses links as in `TextAreaRow` (a Recipe's «Заметка»). `number` puts its place in the list
+before it, semibold in `secondary-label` (a Recipe's steps).
+
 ### Toast
 
 A short message about something that happened away from the screen the Member is on, floating
@@ -1073,30 +1180,18 @@ above the bottom of the window in the 640px column (16px margins on a phone, abo
 indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
 the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
 Announced as an `alert`; it disables nothing. On the tab screens it floats above the `TabBar`
-instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). Three uses:
+instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). An optional
+`action` (`{label, onClick}`) is a text button before the ⓧ. Five uses:
 «Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
 (`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
 `info`, what an upcoming `Tile` will be, placed by its `TileGrid`; and the Goals hub's failure to
 turn Goals off («Нужен интернет, чтобы выключить цели», #224), placed by the hub, since the
-`ActionSheet` that asked has closed and the hub has no footer. No other screen places one.
+`ActionSheet` that asked has closed and the hub has no footer; and `info`, what «В
+покупки» added to which List, placed by the Recipe, since the List is another screen (#255); and
+`info` with «Отменить», what the × of a «Из рецептов» chip took off the List, placed by the chips
+(#256). No other screen places one.
 
 ### Spinner
 
 «Сохраняем…» at the right of a row while it saves; rows show it through `busy`, which the
 auto-save hooks set only after ~400 ms.
-
-### SearchField
-
-An iOS search field above a screen's groups («Ссылки»): a grey rounded field (`fill`) with a
-magnifier, its `label` («Поиск») as the placeholder and the name. The screen searches as the Member
-types, nothing is submitted: Enter only puts the phone's keyboard away. With text there is a ⓧ that
-empties it and keeps the focus; Esc empties it too. Touch: 44px, the caret is the focus sign; fine
-pointer: 32px, the accent outline.
-
-### SourcePicture
-
-The 48px picture of a Link's row (`ListRow` `picture`): its source's icon, white on a coloured
-rounded square, `instagram` pink, `youtube` red, `telegram` blue (our own simple drawings, as lucide
-has no brand icons), or `web`, a globe on grey, for any other site. The size of a small picture, so
-a page's own picture can take its place without moving the text. Decorative: the row names the
-source.

@@ -141,7 +141,7 @@ describe('«Без уведомлений» in a Folder’s «⋯»', () => {
 
 describe('A store from before Mutes of Folders', () => {
   it('gets them with the next pull, still sending what was waiting', async () => {
-    await upgradeStoreFrom(21, async (older) => {
+    await upgradeStoreFrom(24, async (older) => {
       await older.table('meta').bulkPut([
         { key: 'version', value: 1 },
         { key: 'tables', value: ['member', 'folder', 'link', 'folder_pin', 'last_folder'] },

@@ -6,27 +6,17 @@ import org.flywaydb.core.Flyway;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * A schema of its own to test a migration in: {@link #migrateTo} the version before, write an
- * installation's rows, migrate on and read what the migration made. {@link #drop} it before and
- * after each test.
+ * A database schema of a test's own for testing what a migration does to a running installation: a
+ * migration has no seam but the database. {@link #drop} it before and after each test, migrate it
+ * up to the version before, write an installation's rows, then migrate on.
  */
-public final class MigrationSchema {
-
-  private final DataSource dataSource;
-  private final JdbcTemplate jdbc;
-  private final String name;
-
-  public MigrationSchema(DataSource dataSource, JdbcTemplate jdbc, String name) {
-    this.dataSource = dataSource;
-    this.jdbc = jdbc;
-    this.name = name;
-  }
+public record MigrationSchema(String name, DataSource dataSource, JdbcTemplate jdbc) {
 
   public void drop() {
     jdbc.execute("DROP SCHEMA IF EXISTS " + name + " CASCADE");
   }
 
-  /** Runs the migrations up to this version, it included. */
+  /** Runs the app's migrations up to this version, it included. */
   public void migrateTo(String version) {
     Flyway.configure()
         .dataSource(dataSource)

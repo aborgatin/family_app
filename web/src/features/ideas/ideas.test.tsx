@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  UUID_V4,
   anna,
   boris,
   invitesHandler,
@@ -24,8 +25,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // its status step by step and its author fixes or deletes it while it is «Новая».
 
 const DECEMBER_20 = new Date(2026, 11, 20, 12, 0);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: DECEMBER_20 });
   document.cookie = 'XSRF-TOKEN=token-from-server';
@@ -317,7 +316,7 @@ describe('«Новая идея»', () => {
       expect(syncServer.operations('idea')).toHaveLength(1);
     });
     const [sent] = syncServer.operations('idea');
-    expect(sent?.id).toMatch(UUID);
+    expect(sent?.id).toMatch(UUID_V4);
     expect(sent?.op).toBe('upsert');
     expect(sent?.fields).toEqual({
       authorId: anna.id,

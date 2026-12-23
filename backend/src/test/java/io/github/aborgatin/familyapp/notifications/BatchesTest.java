@@ -114,6 +114,29 @@ class BatchesTest {
   }
 
   @Test
+  void aRecipesIngredientsAreSentAsAnyItems() throws Exception {
+    UUID groceries = UUID.randomUUID();
+    pushApplied(anna, list(groceries, "Супермаркет", "SHOPPING", "SHARED"));
+
+    // What «В покупки» pushes (#255): what it learned is usually at home, then the Items.
+    pushApplied(
+        boris,
+        SyncRequests.upsert(
+            "usually_at_home",
+            UUID.fromString("84faa158-40b3-587a-8b61-757827a0a823"),
+            "{\"name\":\"чечевица\",\"atHome\":true}"),
+        add(UUID.randomUUID(), groceries, "Лук"),
+        add(UUID.randomUUID(), groceries, "Говядина"));
+    later(Duration.ofMinutes(2));
+
+    assertThat(gateway.pushes()).hasSize(1);
+    assertThat(payload(0).get("itemNames"))
+        .extracting(JsonNode::asText)
+        .containsExactly("Лук", "Говядина");
+    assertThat(payload(0).get("addedCount").asInt()).isEqualTo(2);
+  }
+
+  @Test
   void aBusyMemberIsStillSentTenMinutesAfterTheirFirstChange() throws Exception {
     for (int i = 1; i <= 6; i++) {
       pushApplied(boris, add(UUID.randomUUID(), home, "Дело " + i));

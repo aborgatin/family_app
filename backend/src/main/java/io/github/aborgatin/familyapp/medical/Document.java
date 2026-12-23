@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.medical;
 
+import io.github.aborgatin.familyapp.files.EncryptedFiles;
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,12 +14,12 @@ import org.hibernate.generator.EventType;
 import org.springframework.lang.Nullable;
 
 /**
- * A Document on a Medical card (GLOSSARY): one file's metadata. The file is an object in the {@link
- * FileStore} under {@link #objectKey(UUID)}, never in the database. Syncable (S1): the client
- * generates the id (S3), the upload creates the row; {@code version} and {@code updatedAt} are set
- * by the database trigger. Its person, type and size never change; its Illness event is set at the
- * upload or, once, on a Document that has none (ticket #180: an Assistant's upload, then {@code
- * add_note}).
+ * A Document on a Medical card (GLOSSARY): one file's metadata. The file is an object kept by
+ * {@link EncryptedFiles} under {@link #objectKey(UUID)}, never in the database. Syncable (S1): the
+ * client generates the id (S3), the upload creates the row; {@code version} and {@code updatedAt}
+ * are set by the database trigger. Its person, type and size never change; its Illness event is set
+ * at the upload or, once, on a Document that has none (ticket #180: an Assistant's upload, then
+ * {@code add_note}).
  */
 @Entity
 @Table(name = "document")
@@ -78,7 +79,7 @@ class Document implements SyncedRecord {
   /** What a Member writes about the file: its title, the date it is from, a description. */
   record Details(String title, LocalDate date, @Nullable String description) {}
 
-  /** The object key of a Document's file in the {@link FileStore}. */
+  /** The object key of a Document's file, as {@link EncryptedFiles} keeps it. */
   static String objectKey(UUID id) {
     return "documents/" + id;
   }

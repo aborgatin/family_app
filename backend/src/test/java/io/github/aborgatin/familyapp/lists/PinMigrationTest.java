@@ -35,7 +35,7 @@ class PinMigrationTest {
 
   @BeforeEach
   void freshSchema() {
-    schema = new MigrationSchema(dataSource, jdbc, SCHEMA);
+    schema = new MigrationSchema(SCHEMA, dataSource, jdbc);
     schema.drop();
   }
 

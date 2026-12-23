@@ -1,4 +1,4 @@
-import { ListRow, SourcePicture } from '@/shared/ui';
+import { ListRow, RowPicture, SourcePicture } from '@/shared/ui';
 import { linkSource } from './linkAddress';
 import { linkPath } from './linksPaths';
 import { shownName, type Link } from './useLinks';
@@ -21,7 +21,7 @@ export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
     <ListRow
       to={linkPath(link.id)}
       state={state}
-      picture={<SourcePicture source={source.kind} />}
+      leading={<RowPicture picture={<SourcePicture source={source.kind} />} />}
       title={shownName(link)}
       subtitle={showFolder ? `${link.folder.name} · ${source.name}` : source.name}
     />

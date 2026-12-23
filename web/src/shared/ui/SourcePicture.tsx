@@ -41,21 +41,21 @@ interface SourcePictureProps {
 }
 
 /**
- * The 48px picture of a Link's row (`ListRow`'s `picture`): its source's icon, white on a coloured
- * rounded square, or a globe for any other site. The size is a small picture's, so a page's own
- * picture can take its place without moving the text. Decorative: the row names the source.
+ * The picture of a Link's row (it fills a `RowPicture`): its source's icon, white on the source's
+ * colour, or a globe for any other site. A page's own picture can take its place without moving the
+ * text. Decorative: the row names the source.
  */
 export function SourcePicture({ source }: SourcePictureProps) {
   return (
     <span
       aria-hidden="true"
       data-source={source}
-      className={`flex size-12 items-center justify-center rounded-lg text-on-icon ${BACKGROUNDS[source]}`}
+      className={`flex size-full items-center justify-center text-on-icon ${BACKGROUNDS[source]}`}
     >
       {source === 'web' ? (
-        <Icon name="web" size={26} />
+        <Icon name="web" size={22} />
       ) : (
-        <svg viewBox="0 0 24 24" width={26} height={26} focusable="false">
+        <svg viewBox="0 0 24 24" width={22} height={22} focusable="false">
           {DRAWINGS[source]}
         </svg>
       )}

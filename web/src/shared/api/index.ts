@@ -2,6 +2,7 @@ export {
   api,
   ApiError,
   asApiError,
+  invalidValue,
   NETWORK_UNAVAILABLE,
   throwIfTooLong,
   type FieldError,
@@ -12,5 +13,10 @@ export {
   fieldErrorMessageKey,
   type ErrorMessage,
 } from './errorMessages';
-export { failureMessages, fieldMessageKey, type FieldMessages } from './fieldMessages';
+export {
+  failureMessages,
+  fieldMessageKey,
+  uploadFailureMessages,
+  type FieldMessages,
+} from './fieldMessages';
 export { subscribeServerReachable, useServerReachable } from './serverReachable';

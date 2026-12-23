@@ -11,6 +11,7 @@ import {
   ListRow,
   openedFromBack,
   Page,
+  RowPicture,
   Sections,
   SelectRow,
   SourcePicture,
@@ -51,7 +52,7 @@ export function LinkPage() {
             href={link.address}
             title={t('links.open')}
             subtitle={source.name}
-            picture={<SourcePicture source={source.kind} />}
+            leading={<RowPicture picture={<SourcePicture source={source.kind} />} />}
           />
         </GroupedSection>
         <LinkFields key={link.id} link={link} change={links.change} />

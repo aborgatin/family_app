@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.lang.Nullable;
@@ -118,13 +118,13 @@ final class Summaries {
   /**
    * An Assistant import, by its records' counts: «Импорт: 1 наблюдение, 23 заметки». Kinds in a
    * fixed order: Illnesses, Conditions, doses, Temperatures, Note events, Documents (#180: «…, 23
-   * документа»).
+   * документа»), Recipes (#254: «Импорт: 12 рецептов»).
    */
   static String imported(Map<String, Integer> counts) {
     List<String> parts = new ArrayList<>();
     IMPORT_NOUNS.forEach(
         (kind, forms) -> {
-          Integer count = counts.get(kind.code());
+          Integer count = counts.get(kind);
           if (count != null && count > 0) {
             parts.add(count + " " + plural(count, forms[0], forms[1], forms[2]));
           }
@@ -141,21 +141,25 @@ final class Summaries {
         .formatted(day.getDayOfMonth(), MONTHS_OF[day.getMonthValue() - 1], day.getYear());
   }
 
-  private static final Map<MedicalRecordKind, String[]> IMPORT_NOUNS =
-      new EnumMap<>(
-          Map.of(
-              MedicalRecordKind.ILLNESS,
-              new String[] {"болезнь", "болезни", "болезней"},
-              MedicalRecordKind.CONDITION,
-              new String[] {"наблюдение", "наблюдения", "наблюдений"},
-              MedicalRecordKind.MEDICINE_DOSE,
-              new String[] {"приём", "приёма", "приёмов"},
-              MedicalRecordKind.TEMPERATURE,
-              new String[] {"температура", "температуры", "температур"},
-              MedicalRecordKind.NOTE,
-              new String[] {"заметка", "заметки", "заметок"},
-              MedicalRecordKind.DOCUMENT,
-              new String[] {"документ", "документа", "документов"}));
+  /** What an import's records are counted as, by their kind, in the order the summary has them. */
+  private static final Map<String, String[]> IMPORT_NOUNS = new LinkedHashMap<>();
+
+  static {
+    IMPORT_NOUNS.put(MedicalRecordKind.ILLNESS.code(), forms("болезнь", "болезни", "болезней"));
+    IMPORT_NOUNS.put(
+        MedicalRecordKind.CONDITION.code(), forms("наблюдение", "наблюдения", "наблюдений"));
+    IMPORT_NOUNS.put(MedicalRecordKind.MEDICINE_DOSE.code(), forms("приём", "приёма", "приёмов"));
+    IMPORT_NOUNS.put(
+        MedicalRecordKind.TEMPERATURE.code(), forms("температура", "температуры", "температур"));
+    IMPORT_NOUNS.put(MedicalRecordKind.NOTE.code(), forms("заметка", "заметки", "заметок"));
+    IMPORT_NOUNS.put(
+        MedicalRecordKind.DOCUMENT.code(), forms("документ", "документа", "документов"));
+    IMPORT_NOUNS.put(RecipeWrites.KIND, forms("рецепт", "рецепта", "рецептов"));
+  }
+
+  private static String[] forms(String one, String few, String many) {
+    return new String[] {one, few, many};
+  }
 
   /** «38,5 °C», as the app writes a Temperature. */
   static String temperatureText(BigDecimal value) {
@@ -282,6 +286,41 @@ final class Summaries {
     }
     return (alsoChanged ? "Изменил ссылку «%s» и перенёс в «%s»" : "Перенёс ссылку «%s» в «%s»")
         .formatted(linkName, movedTo);
+  }
+
+  /** {@code create_recipe}: «Добавил рецепт «Борщ»». */
+  static String recipeCreated(String name) {
+    return "Добавил рецепт «%s»".formatted(name);
+  }
+
+  /** {@code update_recipe}: «Изменил рецепт «Борщ»». */
+  static String recipeChanged(String name) {
+    return "Изменил рецепт «%s»".formatted(name);
+  }
+
+  /** {@code update_recipe} only moving it between the tabs. */
+  static String recipeMoved(String name, boolean favourite) {
+    return (favourite ? "Перенёс рецепт «%s» в «Избранные»" : "Вернул рецепт «%s» в «Сохранённые»")
+        .formatted(name);
+  }
+
+  /**
+   * {@code add_recipe_to_shopping}: «Добавил 5 товаров рецепта «Борщ» в «Супермаркет», 1
+   * пропустил», or that they were all there already.
+   */
+  static String recipeToShopping(String recipeName, int added, int skipped, String listName) {
+    if (added == 0) {
+      return "Отметил, что товары в «%s» нужны и для рецепта «%s»".formatted(listName, recipeName);
+    }
+    String summary =
+        "Добавил %d %s рецепта «%s» в «%s»"
+            .formatted(added, noun(ListKind.SHOPPING, added), recipeName, listName);
+    return skipped == 0 ? summary : summary + ", %d пропустил".formatted(skipped);
+  }
+
+  /** A Recipe's cover uploaded outside an import: «Загрузил фото рецепта «Борщ»». */
+  static String coverUploaded(String recipeName) {
+    return "Загрузил фото рецепта «%s»".formatted(recipeName);
   }
 
   /** The Idea status as the app names it. */

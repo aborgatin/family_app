@@ -338,7 +338,7 @@ describe('Offline', () => {
   });
 
   it('a store from before «Ссылки» gets the Folders, still sending what was waiting', async () => {
-    await upgradeStoreFrom(20, async (older) => {
+    await upgradeStoreFrom(23, async (older) => {
       await older.table('meta').bulkPut([
         { key: 'version', value: 1 },
         { key: 'tables', value: ['member', 'pin'] },

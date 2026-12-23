@@ -12,8 +12,8 @@
 #
 # --documents copies Document files from their mirror BACKUP_DOCUMENTS_TARGET (ADR-0014) into the
 # app's bucket, with the app's own token (DOCUMENTS_S3_*; the backup's token only reads): the object
-# documents/<document id>, or with no id every object, overwriting one that differs. Nothing in the
-# bucket is deleted and the app keeps running. --at <time> (`"2026-12-20 03:00:00"` in UTC, or an
+# documents/<document id>, or with no id every object (Recipes' covers too), overwriting one that
+# differs. Nothing in the bucket is deleted and the app keeps running. --at <time> (`"2026-12-20 03:00:00"` in UTC, or an
 # age such as `2d`) reads a B2 mirror as it was then, with the versions hidden since: a Document
 # deleted in the app, or an object overwritten.
 #

@@ -29,6 +29,10 @@ const ERROR_KEYS: Readonly<Record<string, MessageKey>> = {
   'document.unsupported_type': 'errors.documentUnsupportedType',
   'document.file_missing': 'errors.documentFileMissing',
   'document.event_has_document': 'errors.documentEventHasDocument',
+  'recipe.not_found': 'errors.recipeNotFound',
+  'recipe.cover_not_found': 'errors.recipeCoverNotFound',
+  'recipe.cover_too_large': 'errors.recipeCoverTooLarge',
+  'recipe.cover_unsupported_type': 'errors.recipeCoverUnsupportedType',
   'validation.failed': 'errors.validationFailed',
 };
 

@@ -38,6 +38,10 @@
     "documentUnsupportedType": "Можно прикрепить PDF или фото",
     "documentFileMissing": "Файл недоступен",
     "documentEventHasDocument": "К этой записи уже прикреплён документ",
+    "recipeNotFound": "Такого рецепта нет: возможно, его удалили",
+    "recipeCoverNotFound": "Фото недоступно",
+    "recipeCoverTooLarge": "Фото слишком большое: можно до 20 МБ и до 60 мегапикселей",
+    "recipeCoverUnsupportedType": "Подойдёт только фото в формате JPEG или PNG",
     "assistantClientNotFound": "Запрос на подключение не найден. Начните подключение в ассистенте заново."
   },
   "sync": {

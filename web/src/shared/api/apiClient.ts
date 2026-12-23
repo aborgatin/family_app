@@ -41,6 +41,11 @@ export function throwIfTooLong(field: string, text: string, max: number): void {
   }
 }
 
+/** The `value.invalid` field error the server would answer, to throw before anything is sent. */
+export function invalidValue(field: string): ApiError {
+  return new ApiError(400, 'validation.failed', { errors: [{ field, code: 'value.invalid' }] });
+}
+
 /**
  * Whatever a failed call threw, as an `ApiError`: the error itself when it is one, otherwise an
  * `unknown` error (status 0), which shows the generic message.

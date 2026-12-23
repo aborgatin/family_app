@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.medical;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.family.Children;
+import io.github.aborgatin.familyapp.files.EncryptedFiles;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -37,7 +38,7 @@ class MedicalCardReads implements MedicalCards {
   private final IllnessEventRepository events;
   private final DocumentRepository documents;
   private final MedicineRepository medicines;
-  private final DocumentFiles files;
+  private final EncryptedFiles files;
   private final Children children;
 
   MedicalCardReads(
@@ -45,7 +46,7 @@ class MedicalCardReads implements MedicalCards {
       IllnessEventRepository events,
       DocumentRepository documents,
       MedicineRepository medicines,
-      DocumentFiles files,
+      EncryptedFiles files,
       Children children) {
     this.illnesses = illnesses;
     this.events = events;
@@ -197,7 +198,7 @@ class MedicalCardReads implements MedicalCards {
             .orElseThrow(() -> Person.notFound("documentId", documentId));
     byte[] bytes =
         files
-            .get(documentId)
+            .get(Document.objectKey(documentId))
             .orElseThrow(
                 () ->
                     new ApiException(

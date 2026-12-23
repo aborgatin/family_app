@@ -1,0 +1,168 @@
+package io.github.aborgatin.familyapp.recipes;
+
+import static io.github.aborgatin.familyapp.RecipeOperations.usuallyAtHome;
+import static io.github.aborgatin.familyapp.RecipeOperations.usuallyAtHomeId;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import io.github.aborgatin.familyapp.Browser;
+import io.github.aborgatin.familyapp.FreshInstallation;
+import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.RuleCases;
+import io.github.aborgatin.familyapp.SyncRequests;
+import io.github.aborgatin.familyapp.lists.ItemNames;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * «Обычно есть дома» (spec #218, ticket #255): the {@code usually_at_home} table of the push and
+ * pull, the Family's, one row per Ingredient name. The Defaults stay as the migration made them, so
+ * each test teaches a name of its own.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestcontainer.class)
+class UsuallyAtHomeSyncTest {
+
+  static final String TABLE = "usually_at_home";
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+
+  Browser anna;
+  Browser boris;
+  final String name = "продукт " + UUID.randomUUID();
+
+  @BeforeEach
+  void twoMembers() throws Exception {
+    FreshInstallation.reset(jdbc);
+    anna = SyncRequests.bootstrapAnna(mvc);
+    boris = SyncRequests.loginBoris(mvc, jdbc);
+  }
+
+  @Test
+  void itStartsWithTheDefaults() throws Exception {
+    List<Map<String, Object>> rows = SyncRequests.changes(anna, TABLE);
+
+    assertThat(rows)
+        .filteredOn(row -> Boolean.TRUE.equals(SyncRequests.fieldsOf(row).get("atHome")))
+        .extracting(row -> SyncRequests.fieldsOf(row).get("name"))
+        .contains("соль", "перец", "сахар", "масло", "вода", "лавровый лист", "черный перец");
+    assertThat(rows)
+        .allSatisfy(
+            row -> {
+              String key = (String) SyncRequests.fieldsOf(row).get("name");
+              assertThat(key).isEqualTo(ItemNames.key(key));
+              assertThat(row).containsEntry("id", usuallyAtHomeId(key).toString());
+            });
+  }
+
+  @Test
+  void whatOneMemberTeachesItTheOtherPulls() throws Exception {
+    SyncRequests.pushApplied(anna, usuallyAtHome(name, true));
+
+    assertThat(SyncRequests.fields(boris, TABLE, usuallyAtHomeId(name)))
+        .containsExactlyInAnyOrderEntriesOf(Map.of("name", name, "atHome", true));
+
+    SyncRequests.pushApplied(
+        boris, SyncRequests.upsert(TABLE, usuallyAtHomeId(name), "{\"atHome\":false}"));
+
+    assertThat(SyncRequests.fields(anna, TABLE, usuallyAtHomeId(name)))
+        .containsEntry("atHome", false);
+  }
+
+  @Test
+  void twoDevicesTeachingItOneNameOfflineEndWithTheOneThatArrivedLast() throws Exception {
+    // Each spelled it its own way and has never seen the other's row.
+    SyncRequests.pushApplied(anna, usuallyAtHome(" " + name.toUpperCase(Locale.ROOT), true));
+    SyncRequests.pushApplied(boris, usuallyAtHome(name, false));
+
+    for (Browser device : List.of(anna, boris)) {
+      assertThat(SyncRequests.changes(device, TABLE))
+          .filteredOn(row -> name.equals(SyncRequests.fieldsOf(row).get("name")))
+          .hasSize(1)
+          .allSatisfy(row -> assertThat(SyncRequests.fieldsOf(row)).containsEntry("atHome", false));
+    }
+  }
+
+  static Stream<Arguments> itsIdIsTheOneTheWebGives() {
+    return RuleCases.of("shared/cases/ingredientNames.json", "usuallyAtHomeId");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource
+  void itsIdIsTheOneTheWebGives(String name, JsonNode c) throws Exception {
+    // Any other id is refused (aRowUnderAnotherIdThanItsNamesIsRefused).
+    SyncRequests.pushApplied(
+        anna,
+        usuallyAtHome(UUID.fromString(c.path("id").asText()), c.path("ingredient").asText(), true));
+  }
+
+  @Test
+  void aRowUnderAnotherIdThanItsNamesIsRefused() throws Exception {
+    UUID known = usuallyAtHomeId(name);
+    SyncRequests.pushApplied(anna, usuallyAtHome(name, true));
+
+    SyncRequests.push(
+            anna,
+            usuallyAtHome(UUID.randomUUID(), name, false),
+            SyncRequests.upsert(TABLE, known, "{\"name\":\"другое\"}"))
+        .andExpect(jsonPath("$.results[*].code", contains(FAILED, FAILED)))
+        .andExpect(
+            jsonPath(
+                "$.results[*].params.errors[0].code", contains("value.invalid", "value.invalid")));
+
+    assertThat(SyncRequests.fields(anna, TABLE, known))
+        .containsExactlyInAnyOrderEntriesOf(Map.of("name", name, "atHome", true));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"atHome\":true}",
+        "{\"name\":\" \",\"atHome\":true}",
+        "{\"name\":\"лук\"}",
+        "{\"name\":\"лук\",\"atHome\":null}",
+        "{\"name\":\"лук\",\"atHome\":\"да\"}"
+      })
+  void aNewRowNeedsItsNameAndWhetherItIsAtHome(String fields) throws Exception {
+    SyncRequests.push(anna, SyncRequests.upsert(TABLE, usuallyAtHomeId("лук"), fields))
+        .andExpect(jsonPath("$.results[*].code", contains(FAILED)));
+  }
+
+  @Test
+  void aNameIsAsLongAsAnIngredientsAtMost() throws Exception {
+    String longest = name + "я".repeat(100 - name.length());
+
+    SyncRequests.push(anna, usuallyAtHome(longest, true), usuallyAtHome(longest + "я", true))
+        .andExpect(jsonPath("$.results[*].status", contains("applied", "rejected")))
+        .andExpect(jsonPath("$.results[1].params.errors[0].code").value("too_long"));
+  }
+
+  @Test
+  void aRowIsNeverDeletedOnlySetAgain() throws Exception {
+    SyncRequests.pushApplied(anna, usuallyAtHome(name, true));
+
+    SyncRequests.push(anna, SyncRequests.delete(TABLE, usuallyAtHomeId(name)))
+        .andExpect(jsonPath("$.results[*].code", contains("sync.read_only")));
+  }
+
+  static final String FAILED = "validation.failed";
+}

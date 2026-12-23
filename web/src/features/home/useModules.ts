@@ -23,7 +23,11 @@ export function useModules() {
   );
 }
 
-/** Whether this Member has the Module on; `false` until the first local read. */
-export function useModuleShown(id: ModuleId): boolean {
-  return useModules().items?.some((module) => module.id === id && module.shown) ?? false;
+/**
+ * Whether this Member has the Module on, for what it adds outside its own screens (frontend.md
+ * "Trial Modules"); `undefined` until a pull has brought the Member's choices.
+ */
+export function useModuleOn(id: ModuleId): boolean | undefined {
+  const { items, pulled } = useModules();
+  return pulled ? items?.find((module) => module.id === id)?.shown : undefined;
 }

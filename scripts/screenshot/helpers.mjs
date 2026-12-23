@@ -9,6 +9,9 @@ import { shotNow } from './dates.mjs';
  */
 export const today = () => new Date(shotNow());
 
+/** `text` as it goes between the quotes of an SQL string. */
+export const sqlEscaped = (text) => text.replaceAll("'", "''");
+
 /** Init script: every fetch whose URL contains `part` never settles (a loading state). */
 export const hang = (part) =>
   `const f = window.fetch; window.fetch = (i, o) => String(i && i.url ? i.url : i).includes('${part}') ? new Promise(() => {}) : f(i, o);`;
@@ -39,7 +42,7 @@ export const connectAssistants =
     const at = (minutes) => `'${new Date(now + minutes * 60_000).toISOString()}'`;
     const statements = connections.map(({ client, called, medical = false }, i) => {
       const id = `shot-connection-${i}`;
-      const name = client.replaceAll("'", "''");
+      const name = sqlEscaped(client);
       const scopes =
         medical === 'write'
           ? 'family,medical,medical_write,offline_access'
@@ -62,10 +65,11 @@ export const connectAssistants =
 
 /**
  * A step logging Анна's Assistant actions straight in the database (only an Assistant's tool call
- * writes one), then reloading. `actions` are `{assistant, ago, summary, list}`, or with `child` or
- * `path` for `list`: the Assistant's code, minutes before the run's now, the sentence, and the seed's
- * List by name the row opens, the seed's Child by name whose Medical card it opens (an Assistant
- * import, #179), or the app's path it opens (a Folder or a Link, #265). For an `isolate` route.
+ * writes one), then reloading. `actions` are `{assistant, ago, summary}` (the Assistant's code,
+ * minutes before the run's now, the sentence) and what the row opens, one of: `list`, the seed's List
+ * by name; `child`, the seed's Child by name, whose Medical card it is (an Assistant import, #179);
+ * `path`, the app's path (`/recipes`, an import of Recipes, or a Recipe's own, #254; a Folder's or a
+ * Link's, #265). For an `isolate` route.
  */
 export const logAssistantActions =
   (...actions) =>
@@ -73,9 +77,17 @@ export const logAssistantActions =
     const now = today().getTime();
     const statements = actions.map(({ assistant, ago, summary, list, child, path }) => {
       const at = `'${new Date(now - ago * 60_000).toISOString()}'`;
-      const text = summary.replaceAll("'", "''");
+      const text = sqlEscaped(summary);
+      if (path !== undefined) {
+        const url = sqlEscaped(`https://family.example.com${path}`);
+        return `
+        INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
+        SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'create_recipe', '${text}',
+          'recipe:shot', '${url}'
+        FROM member m WHERE m.email = 'anna@example.com';`;
+      }
       if (child !== undefined) {
-        const name = child.replaceAll("'", "''");
+        const name = sqlEscaped(child);
         return `
         INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
         SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'add_note', '${text}',
@@ -83,15 +95,7 @@ export const logAssistantActions =
         FROM member m, child c
         WHERE m.email = 'anna@example.com' AND c.name = '${name}' AND NOT c.deleted;`;
       }
-      if (path !== undefined) {
-        return `
-        INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
-        SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'add_links', '${text}',
-          'path:${path}', 'https://family.example.com${path}'
-        FROM member m
-        WHERE m.email = 'anna@example.com';`;
-      }
-      const name = list.replaceAll("'", "''");
+      const name = sqlEscaped(list);
       return `
         INSERT INTO assistant_action (id, member_id, assistant, at, tool, summary, target, url)
         SELECT gen_random_uuid(), m.id, '${assistant}', ${at}, 'add_items', '${text}',
@@ -116,7 +120,7 @@ export const announcementsArrived =
     const statements = arrivals.map(({ id, daysAgo }) => {
       const at = `'${new Date(now - daysAgo * 24 * 60 * 60_000).toISOString()}'`;
       return `
-        INSERT INTO announcement_sent (id, sent_at) VALUES ('${id.replaceAll("'", "''")}', ${at})
+        INSERT INTO announcement_sent (id, sent_at) VALUES ('${sqlEscaped(id)}', ${at})
         ON CONFLICT (id) DO UPDATE SET sent_at = EXCLUDED.sent_at;`;
     });
     await sql(statements.join('\n'));

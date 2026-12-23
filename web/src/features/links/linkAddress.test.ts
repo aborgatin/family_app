@@ -21,6 +21,7 @@ describe('A Link’s address', () => {
     'javascript:alert(1)',
     'https://',
     'https:///path',
+    'https://?q=1',
     'https://example.com/a b',
     'Смотри https://example.com',
   ])('refuses %s', (address) => {

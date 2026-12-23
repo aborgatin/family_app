@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react';
+import { linkParts } from '@/shared/links';
 
 interface LinkedTextProps {
   /** Plain text; its http(s) addresses become links. */
@@ -29,20 +30,4 @@ export function LinkedText({ text }: LinkedTextProps) {
       part.text
     ),
   );
-}
-
-/** An http(s) address, up to a space; punctuation at its end belongs to the sentence. */
-const LINK = /https?:\/\/\S+?(?=[.,;:!?)»"']*(?:\s|$))/g;
-
-/** The text cut into plain parts and links, in order. */
-function linkParts(text: string): { text: string; link: boolean }[] {
-  const parts: { text: string; link: boolean }[] = [];
-  let last = 0;
-  for (const match of text.matchAll(LINK)) {
-    if (match.index > last) parts.push({ text: text.slice(last, match.index), link: false });
-    parts.push({ text: match[0], link: true });
-    last = match.index + match[0].length;
-  }
-  if (last < text.length) parts.push({ text: text.slice(last), link: false });
-  return parts;
 }

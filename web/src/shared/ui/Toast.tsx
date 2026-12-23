@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from './Button';
 import { CONTROL_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
 import { TabBarShown } from './TabBar';
@@ -9,6 +10,8 @@ interface ToastProps {
   message: string | undefined;
   /** Closes it (the ⓧ button). */
   onClose: () => void;
+  /** A text button before the ⓧ, e.g. «Отменить»; it doesn't close the message itself. */
+  action?: { label: string; onClick: () => void };
   /** `error` (default, in `destructive`) for a failure, `info` (in `label`) for a plain note. */
   tone?: 'error' | 'info';
 }
@@ -16,11 +19,10 @@ interface ToastProps {
 /**
  * A short message about something that happened away from the screen, floating above the bottom
  * of the window, in the 640px column, until closed: «Не удалось сохранить» after the server
- * rejected a change, placed once by the app (inside `AppShell`); and, `info`, what an upcoming
- * `Tile` will be, placed by its `TileGrid`. Announced as an `alert`. On the tab screens it floats
- * above the `TabBar`.
+ * rejected a change, or, `info`, what a button just did («Отменить» as its `action`). Announced as
+ * an `alert`. On the tab screens it floats above the `TabBar`. design.md "Toast" lists its uses.
  */
-export function Toast({ message, onClose, tone = 'error' }: ToastProps) {
+export function Toast({ message, onClose, action, tone = 'error' }: ToastProps) {
   const { t } = useTranslation();
   const aboveTabBar = useContext(TabBarShown);
   if (message === undefined) return null;
@@ -40,6 +42,7 @@ export function Toast({ message, onClose, tone = 'error' }: ToastProps) {
         }
       >
         <span className="min-w-0 flex-1 py-2">{message}</span>
+        {action !== undefined && <Button onClick={action.onClick}>{action.label}</Button>}
         <button
           type="button"
           onClick={onClose}

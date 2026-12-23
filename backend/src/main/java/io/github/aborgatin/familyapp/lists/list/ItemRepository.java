@@ -71,6 +71,11 @@ interface ItemRepository extends Repository<ItemEntity, UUID> {
   @Query("UPDATE ItemEntity i SET i.text = i.text WHERE i.listId = :listId AND i.deleted = FALSE")
   void bumpVersionsInList(@Param("listId") UUID listId);
 
+  /** {@link #bumpVersionsInList} for one Item. */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("UPDATE ItemEntity i SET i.text = i.text WHERE i.id = :id")
+  void bumpVersion(@Param("id") UUID id);
+
   /**
    * Removes the Assignee from every Item of the List, Done ones included, when the List is made
    * Private (spec #81): nobody else sees it any more.

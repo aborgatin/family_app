@@ -1,4 +1,5 @@
 import { api, asApiError, subscribeServerReachable } from '@/shared/api';
+import { backoff } from '@/shared/retry';
 import {
   applyLocally,
   applyRecords,
@@ -31,8 +32,6 @@ import { dismissSaveRejection, saveRejected } from './saveRejection';
  */
 
 const PUSH_BATCH = 100;
-const FIRST_RETRY_MS = 1000;
-const LAST_RETRY_MS = 30_000;
 
 interface PushResult {
   status: 'applied' | 'ignored' | 'rejected';
@@ -66,8 +65,7 @@ let running = false;
 let requests = 0;
 /** After a rejection, the next pull fetches everything to restore the server's copy. */
 let fullPullNeeded = false;
-let retryDelay = 0;
-let retryTimer: ReturnType<typeof setTimeout> | undefined;
+const retry = backoff(1000, 30_000);
 let unsubscribe: (() => void) | undefined;
 const sessionEndedListeners = new Set<() => void>();
 
@@ -77,7 +75,7 @@ export function startSync(): () => void {
     started = true;
     generation += 1;
     running = false;
-    retryDelay = 0;
+    retry.worked();
     requestPersistentStorage();
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('online', requestSync);
@@ -102,7 +100,7 @@ export function stopSync(): void {
   started = false;
   generation += 1;
   running = false;
-  clearTimeout(retryTimer);
+  retry.cancel();
   unsubscribe?.();
   unsubscribe = undefined;
 }
@@ -112,7 +110,7 @@ export function requestSync(): void {
   if (!started) return;
   requests += 1;
   if (running) return;
-  clearTimeout(retryTimer);
+  retry.cancel();
   void run(generation);
 }
 
@@ -179,11 +177,11 @@ async function run(runGeneration: number) {
       if (!current()) return;
       await pull(current);
     } while (requests !== handled && current());
-    retryDelay = 0;
+    retry.worked();
   } catch (failure: unknown) {
     if (!current()) return;
     if (asApiError(failure).status !== 401) {
-      scheduleRetry();
+      retry.failed(requestSync);
       return;
     }
     sessionEndedListeners.forEach((listener) => {
@@ -192,12 +190,6 @@ async function run(runGeneration: number) {
   } finally {
     if (current()) running = false;
   }
-}
-
-function scheduleRetry() {
-  retryDelay = retryDelay === 0 ? FIRST_RETRY_MS : Math.min(retryDelay * 2, LAST_RETRY_MS);
-  clearTimeout(retryTimer);
-  retryTimer = setTimeout(requestSync, retryDelay);
 }
 
 /** Sends the Outbox in order, a batch at a time, and drops what the server answered. */

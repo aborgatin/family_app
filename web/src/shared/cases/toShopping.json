@@ -1,0 +1,70 @@
+{
+  "about": "What «В покупки» puts on a Shopping list for a Recipe (#255, #256), the sheet of the web app and the Assistants' add_recipe_to_shopping alike. `past`: Items that were on the List and are deleted, `list`: those on it now, in the order added; each may have a `category`. `names`: what to take instead of all that is not usually at home. `open` is what is there already and only linked to the Recipe.",
+  "cases": [
+    {
+      "name": "all that is not usually at home",
+      "ingredients": ["Лук", "Говядина", "Соль"],
+      "usuallyAtHome": ["соль"],
+      "added": [{ "name": "Лук" }, { "name": "Говядина" }],
+      "atHome": ["Соль"]
+    },
+    {
+      "name": "a name twice in the Recipe once, by its first spelling, whatever the case, ё or spaces",
+      "ingredients": ["Свёкла", "Лук", "СВЕКЛА"],
+      "added": [{ "name": "Свёкла" }, { "name": "Лук" }]
+    },
+    {
+      "name": "what is open on the List is only linked, one usually at home is left out all the same",
+      "ingredients": ["Лук", "Свёкла", "Соль"],
+      "usuallyAtHome": ["соль"],
+      "list": [{ "name": "СВЕКЛА" }, { "name": "Соль" }],
+      "added": [{ "name": "Лук" }],
+      "open": ["Свёкла"],
+      "atHome": ["Соль"]
+    },
+    {
+      "name": "what was bought is opened again, not added twice",
+      "ingredients": ["Творог"],
+      "list": [{ "name": "творог", "done": true }],
+      "added": [{ "name": "Творог", "opened": "творог" }]
+    },
+    {
+      "name": "an open Item goes before one bought, though added later",
+      "ingredients": ["Лук"],
+      "list": [{ "name": "Лук" }, { "name": "лук", "done": true }],
+      "open": ["Лук"],
+      "added": []
+    },
+    {
+      "name": "of two bought the last added is opened again",
+      "ingredients": ["Лук"],
+      "list": [
+        { "name": "ЛУК", "done": true },
+        { "name": "лук", "done": true }
+      ],
+      "added": [{ "name": "Лук", "opened": "лук" }]
+    },
+    {
+      "name": "each in the Category its name last had there",
+      "ingredients": ["Тёртый сыр", "Лук", "Рис"],
+      "past": [
+        { "name": "ТЕРТЫЙ СЫР", "category": "Молочное" },
+        { "name": "Рис", "category": "Овощи" },
+        { "name": "Рис" }
+      ],
+      "list": [{ "name": "лук", "category": "Овощи", "done": true }],
+      "added": [
+        { "name": "Тёртый сыр", "category": "Молочное" },
+        { "name": "Лук", "opened": "лук", "category": "Овощи" },
+        { "name": "Рис" }
+      ]
+    },
+    {
+      "name": "only the names told, one usually at home too",
+      "ingredients": ["Лук", "Говядина", "Соль"],
+      "usuallyAtHome": ["соль"],
+      "names": ["Соль", "Лук"],
+      "added": [{ "name": "Лук" }, { "name": "Соль" }]
+    }
+  ]
+}
