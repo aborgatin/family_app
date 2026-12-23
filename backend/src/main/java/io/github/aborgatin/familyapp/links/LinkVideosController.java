@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -43,18 +44,38 @@ class LinkVideosController {
 
   private final Members members;
   private final KeptVideos videos;
+  private final VideoDownloads downloads;
 
-  LinkVideosController(Members members, KeptVideos videos) {
+  LinkVideosController(Members members, KeptVideos videos, VideoDownloads downloads) {
     this.members = members;
     this.videos = videos;
+    this.downloads = downloads;
   }
 
-  record Limits(long maxBytes) {}
+  record Limits(long maxBytes, boolean downloads) {}
 
-  /** What an upload may be, so that a device doesn't send in vain. */
+  /**
+   * What an upload may be, so that a device doesn't send in vain; and whether there is a
+   * downloader, without which the app offers no «Скачать».
+   */
   @GetMapping
   Limits limits() {
-    return new Limits(videos.maxBytes());
+    return new Limits(videos.maxBytes(), downloads.enabled());
+  }
+
+  record Wanted(@Nullable String linkId) {}
+
+  /**
+   * «Скачать» and «Попробовать ещё раз»: has the downloader get the Link's video. The Link says how
+   * it goes ({@link VideoState}); asking again meanwhile changes nothing.
+   */
+  @PostMapping("/downloads")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void download(@RequestBody Wanted wanted) {
+    FieldErrors errors = new FieldErrors();
+    UUID linkId = errors.requiredUuid("linkId", wanted.linkId());
+    errors.throwIfAny();
+    videos.askFor(Objects.requireNonNull(linkId), members.current().id());
   }
 
   /**

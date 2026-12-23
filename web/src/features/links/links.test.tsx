@@ -703,6 +703,7 @@ describe('Offline', () => {
     expect(await screen.findByText(/^Добавила Анна/)).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Название' }), 'Канал{Enter}');
     await first.router.navigate(linkPath(old));
+    await screen.findByRole('heading', { level: 1, name: 'Старая' });
     await user.click(await screen.findByRole('button', { name: 'Удалить ссылку' }));
     await user.click(
       within(await screen.findByRole('dialog', { name: 'Удалить эту ссылку?' })).getByRole(

@@ -83,6 +83,7 @@ class LinksSyncTest {
             "pictureId",
             "videoId",
             "videoSize",
+            "videoState",
             "creatorId",
             "createdAt");
   }

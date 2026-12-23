@@ -32,6 +32,8 @@ step with the headings).
   the encryption key, its nightly copy in B2
 - [Videos of Links](#videos-of-links): the R2 bucket of kept videos, its token and key, not backed
   up
+- [The downloader](#the-downloader): the optional service that gets the videos of saved Links:
+  turning it on and off, its log, updating yt-dlp
 - [Backups](#backups): `deploy/backup.sh`, the B2 and R2 targets, encryption, pruning, the Documents
   mirror, cron
 - [Restore](#restore): `deploy/restore.sh`, listing and restoring a dump, restoring Document files
@@ -59,15 +61,16 @@ linux/arm64 (see `publish` in [CI/CD](#cicd)).
 
 `.github/workflows/ci.yml` runs on every pull request and on push to `main`. On a push to `main`
 every job runs. On a pull request a **changes** job (`dorny/paths-filter`) decides which of
-`backend`, `web`, `update-flow`, `image` and `image-arm64` run, and each of them skips itself with
-`if:`:
+`backend`, `web`, `update-flow`, `downloader`, `image` and `image-arm64` run, and each of them skips
+itself with `if:`:
 
 | Job                    | Runs on a pull request when changed                               |
 | ---------------------- | ----------------------------------------------------------------- |
 | `backend`              | `backend/**` and the web files its build and tests read           |
 | `web`                  | `web/**`, the backend files its tests read, the scripts it runs   |
 | `update-flow`          | the web files that bring a new version to an installed app        |
-| `image`, `image-arm64` | `backend/**`, `web/**`, the Docker and `deploy/` files, its tests |
+| `downloader`           | `downloader/**` and its test script                               |
+| `image`, `image-arm64` | `backend/**`, `web/**`, `downloader/**`, the Docker and `deploy/` files, its tests |
 
 The exact paths, each with its reason, are in the `filters` of `ci.yml`, whose own change runs every
 job.
@@ -76,8 +79,9 @@ job.
 required checks pending forever, while a skipped job counts as passed (#17). When a job starts
 reading a file outside its folder, add that path to its filter: `scripts/check-ci-filters.sh` fails
 on a web file the backend reads, or a backend file the web reads, that its filter lacks. The `if:`
-conditions fail open: if **changes** itself fails, `backend`, `web`, `update-flow`, `image` and
-`image-arm64` run rather than skip, since a skipped required check would let the PR merge untested.
+conditions fail open: if **changes** itself fails, `backend`, `web`, `update-flow`, `downloader`,
+`image` and `image-arm64` run rather than skip, since a skipped required check would let the PR
+merge untested.
 
 - **migrations**: `scripts/check-migrations-test.sh` (the guard's self-test), then
   `scripts/check-migrations.sh` against the PR's target branch, or on push to `main` against the
@@ -93,23 +97,26 @@ conditions fail open: if **changes** itself fails, `backend`, `web`, `update-flo
 - **web**: `npm ci`, `format:check`, `lint`, `typecheck`, `test`, `build`.
 - **update-flow**: `scripts/update-flow-test.sh`, an installed app taking a new version in Google
   Chrome ([`frontend.md`](frontend.md#testing) "The update flow in a real browser").
+- **downloader** (amd64 and arm64): `scripts/downloader-test.sh`, which builds the downloader's
+  image and runs its tests in it without a network, so no real site is ever called.
 - **image**: builds the linux/amd64 image (`load: true`, GitHub Actions cache), then
   `scripts/image-smoke-test.sh`, `scripts/deploy-stack-test.sh`, `scripts/backup-restore-test.sh`.
 - **image-arm64**: builds the linux/arm64 image natively on an ARM runner (`ubuntu-24.04-arm`) and
   runs `scripts/image-smoke-test.sh` on it. The VPS is ARM64.
-- **publish**: only on push to `main`, after `image` and `image-arm64` pass. Logs in to GHCR with
-  `GITHUB_TOKEN` (`packages: write`) and pushes one multi-platform image (linux/amd64 and
-  linux/arm64) under both tags; `docker compose pull` picks the server's platform. Only the runtime
-  stage is built for arm64 here, under QEMU (see [Image](#image)).
+- **publish**: only on push to `main`, after `image`, `image-arm64` and `downloader` pass. Logs in
+  to GHCR with `GITHUB_TOKEN` (`packages: write`) and pushes one multi-platform image (linux/amd64
+  and linux/arm64) under both tags; `docker compose pull` picks the server's platform. Only the
+  runtime stage is built for arm64 here, under QEMU (see [Image](#image)). Then the downloader's
+  image as `ghcr.io/aborgatin/family_app-downloader`, under the same tags.
 
 Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the
-backend build, the web tests and build and the update-flow test in one command from any directory;
-`scripts/check.sh --image` also builds the image and runs `scripts/image-smoke-test.sh`, and
-`--stack` the deploy stack and backup/restore tests too, as the `image` job does. It fails early
-when Docker is not running. `scripts/check.sh --changed` skips the web, backend or update-flow steps
-by the same path filters as the `changes` job, read from `ci.yml`. A run stops itself at
-`CHECK_TIME_LIMIT` (20 minutes after its turn in the queue); a test script run by hand gets a limit
-from `scripts/with-time-limit.sh`.
+backend build, the web tests and build, the update-flow test and the downloader's tests in one
+command from any directory; `scripts/check.sh --image` also builds the image and runs
+`scripts/image-smoke-test.sh`, and `--stack` the deploy stack and backup/restore tests too, as the
+`image` job does. It fails early when Docker is not running. `scripts/check.sh --changed` skips the
+web, backend, update-flow or downloader steps by the same path filters as the `changes` job, read
+from `ci.yml`. A run stops itself at `CHECK_TIME_LIMIT` (20 minutes after its turn in the queue); a
+test script run by hand gets a limit from `scripts/with-time-limit.sh`.
 
 The deploy stack and backup/restore tests need the stack's fixed subnet (`172.28.14.0/24`,
 [Compose services](#compose-services)): only one such stack fits on a Docker. They fail at once,
@@ -124,7 +131,7 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
 | Script                                 | Checks                                                                                                                                                                                     |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `scripts/image-smoke-test.sh <image>`  | image + throwaway PostgreSQL 18: health UP, `/` and `/settings` return `index.html`, manifest, caching headers, `bootstrapRequired: true`                                                  |
-| `scripts/deploy-stack-test.sh <tag>`   | the production Compose stack with `DOMAIN=localhost` over real HTTPS through Caddy, real client IPs behind Caddy, data survives `down && up`. Caddy on free host ports of `127.0.0.1` (a compose override for the test only), so 80/443 may be taken (#153) |
+| `scripts/deploy-stack-test.sh <tag>`   | the production Compose stack with `DOMAIN=localhost` over real HTTPS through Caddy, real client IPs behind Caddy, data survives `down && up`; the downloader ends a job through Caddy and reaches neither the database nor the app itself. Caddy on free host ports of `127.0.0.1` (a compose override for the test only), so 80/443 may be taken (#153) |
 | `scripts/backup-restore-test.sh <tag>` | app + PostgreSQL with folders on a local SFTP container as the targets: backup to every target, encryption, pruning, one failing target, cron entry, `--list`, wrong passphrase, scratch restore, live restore after wiping the volume; with MinIO as the Documents bucket: a Document uploaded through the API is mirrored byte for byte, an unchanged run writes nothing, the two steps fail apart, one file and the whole bucket restored with `--documents` open in the app, a deleted object leaves the mirror. No host ports |
 
 ## Server layout
@@ -136,7 +143,7 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
   family-vps` (an alias in `~/.ssh/config`: root, key `~/.ssh/family_app_vps`). `backup.sh` and
   `restore.sh` find the Compose file and `.env` next to themselves, so they run from anywhere.
 - Docker volumes: `postgres-data` (database), `caddy-data` (certificates, ACME account),
-  `caddy-config`. Compose project name `family-app`.
+  `caddy-config`, `downloader-data`. Compose project name `family-app`.
 - `deploy/backup.log`: output of the nightly backup cron job.
 - `deploy/rclone.conf` (not in git, mode 600): the keys for the backup targets and the read-only
   token of the Documents bucket.
@@ -147,7 +154,8 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
 ## Compose services
 
 `deploy/docker-compose.yml` (project `family-app`), all on the network `internal`
-(`172.28.14.0/24`). Only Caddy publishes ports.
+(`172.28.14.0/24`), but the downloader, which shares the network `public` with Caddy alone. Only
+Caddy publishes ports.
 
 | Service    | Image                                           | Notes                                                                                                                |
 | ---------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -155,7 +163,9 @@ Test scripts (each takes an `APP_IMAGE_TAG` or image name and cleans up after it
 | `postgres` | `postgres:18`                                   | volume `postgres-data` at `/var/lib/postgresql` (PG 18 keeps data in `18/docker` below it); `pg_isready` healthcheck |
 | `caddy`    | `caddy:2`                                       | ports 80, 443, 443/udp; fixed address `172.28.14.10`; mounts `./Caddyfile`, `sites/` and `/var/www/tropa` (see [Static sites](#static-sites)), volumes `caddy-data`, `caddy-config` |
 
-All three restart `unless-stopped` and get `TZ`. The app's `TRUSTED_PROXIES` is fixed to
+The optional `downloader` (`ghcr.io/aborgatin/family_app-downloader:${APP_IMAGE_TAG}`, volume
+`downloader-data`) starts only with its profile: [The downloader](#the-downloader). All restart
+`unless-stopped` and get `TZ`. The app's `TRUSTED_PROXIES` is fixed to
 `172\.28\.14\.10` (Caddy), so it trusts `X-Forwarded-*` from Caddy only and sees real client IPs
 (used by the login limits).
 
@@ -246,6 +256,8 @@ the backup scripts (`ENV_FILE` overrides the path; process environment wins over
 | `VIDEOS_S3_ENDPOINT`, `VIDEOS_S3_BUCKET`                            | `https://<account id>.r2.cloudflarestorage.com`, `family-videos` (required) | app: the R2 bucket of videos; see [Videos of Links](#videos-of-links) |
 | `VIDEOS_S3_ACCESS_KEY_ID`, `VIDEOS_S3_SECRET_ACCESS_KEY`            | required                                   | app: that bucket's R2 API token                                        |
 | `VIDEOS_MAX_SIZE`                                                   | `1GB`                                      | app: the largest video taken                                           |
+| `DOWNLOADER_SERVER_KEY`                                             | blank: off; `openssl rand -hex 32`         | app and `downloader`: the key of [the downloader](#the-downloader)     |
+| `COMPOSE_PROFILES`                                                  | none; `downloader`                         | Compose: starts the optional service                                   |
 | `TZ`                                                                | `Europe/Berlin`                            | all containers; the host must use the same zone for cron               |
 | `BACKUP_REMOTES`                                                    | `"b2:<bucket> r2:<bucket>"` (required)     | `backup.sh`, `restore.sh`: rclone targets, space-separated             |
 | `BACKUP_PASSPHRASE`                                                 | required                                   | backup scripts: encrypts the dumps (rclone crypt)                      |
@@ -520,6 +532,49 @@ start with one blank.
 gone, the Links stay and say «Видео недоступно». `VIDEOS_MAX_SIZE` is the largest file taken; the
 bucket has no limit of its own, so watch its size (R2 bills over 10 GB). As `DOCUMENTS_FOLDER`,
 `VIDEOS_FOLDER` is for local runs only and never goes into the compose file.
+
+## The downloader
+
+Optional (#268): a service that gets the videos of saved Links with yt-dlp and uploads them to the
+app, which keeps them as [Videos of Links](#videos-of-links). Without it the app says nothing of
+downloads. What it does and must not do: [`backend.md`](backend.md) `links`, "The program".
+
+**Turn it on**, in the server's `deploy/` directory:
+
+1. Once, after CI has published it first: make the package `family_app-downloader` public on GHCR,
+   as the app's (a new package is private), or `docker login ghcr.io`.
+2. In `.env`: `DOWNLOADER_SERVER_KEY` from `openssl rand -hex 32` (needs no copy: a new one works as
+   well), and `COMPOSE_PROFILES=downloader`.
+3. `docker compose up -d`: starts it, and the app again with the key. Later deploys pull and restart
+   it with the app.
+
+Links saved from then on are tried by themselves; older ones have «Скачать» in «⋯».
+
+- **Log**: `docker compose logs -f downloader`. A line when a job is taken and one when it ends, by
+  the job's id: `kept`, `LONG`, `TOO_LARGE`, `NOT_VIDEO`, or `FAILED` with what the site said;
+  addresses, titles and the key are never in it. `the app refuses the key`: the key in `.env`
+  changed without `docker compose up -d`.
+- **Update yt-dlp**, when a site that worked begins to fail (they change often):
+
+  ```sh
+  docker compose exec downloader update
+  ```
+
+  The next job uses it; nothing restarts, and no release of the app is needed. It stays in the
+  volume until an image brings a newer one. To raise the image's own, change
+  `downloader/requirements.txt`.
+- **Turn it off**: blank `DOWNLOADER_SERVER_KEY` and remove `COMPOSE_PROFILES` in `.env`, then
+
+  ```sh
+  docker compose --profile downloader rm -sf downloader && docker compose up -d
+  ```
+
+  Videos already kept stay. Do the same before rolling back to a version from before #268, which has
+  no such image.
+
+It has at most 768 MB of memory, one CPU and 128 processes, and gives way to the app when both want
+the CPU. A job needs up to three times `VIDEOS_MAX_SIZE` of disk, freed when it ends. **What a site
+refuses stays a Link**: YouTube refuses servers often, and nothing here gets around that.
 
 ## Backups
 

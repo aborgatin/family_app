@@ -14,7 +14,8 @@ import {
 import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { addressProblem } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
-import { uploadVideo } from './videosApi';
+import { useHasDownloader } from './useDownloads';
+import { requestDownload, uploadVideo } from './videosApi';
 
 const MAX_TITLE = 300;
 const MAX_NOTE = 4000;
@@ -30,9 +31,11 @@ interface LinkRow {
   /** The title and picture of the page, which the server reads later; none until then. */
   pageTitle?: string | null;
   pictureId?: string | null;
-  /** The Link's kept video and its size in bytes; only an upload (`addVideo`) gives one. */
+  /** The Link's kept video and its size in bytes: uploaded (`addVideo`), or got by the server. */
   videoId?: string | null;
   videoSize?: number | null;
+  /** How far the server is with getting the video (`downloadState`); none once it is kept. */
+  videoState?: string | null;
   creatorId: string;
   /** ISO-8601: the server's moment, this device's until its copy arrives. */
   createdAt: string;
@@ -149,7 +152,8 @@ export function findLinks(links: readonly Link[], text: string, t: TFunction): L
 /**
  * Every Link the Member sees, newest first, each with its Folder, the Folders themselves
  * (`useFolders`), and the ways to change Links: the only data access for them. It reads the local
- * store and writes through the Outbox (S4), so it works the same offline.
+ * store and writes through the Outbox (S4), so it works the same offline. `downloads`: the server
+ * gets videos itself; without that no Link has a `videoState`.
  */
 export function useLinks() {
   const memberId = useSession().session.member?.id;
@@ -157,6 +161,7 @@ export function useLinks() {
   const rows = useRows('link') as unknown as LinkRow[] | undefined;
   const lastFolders = useRows('last_folder') as { id: string; folderId: string }[] | undefined;
   const foldersLoad = folders.load;
+  const downloads = useHasDownloader();
 
   const load = useMemo<LocalLoad<Link>>(() => {
     if (rows === undefined || foldersLoad.status !== 'ready') return { status: 'loading' };
@@ -165,10 +170,12 @@ export function useLinks() {
       status: 'ready',
       value: [...rows].sort(newestFirst).flatMap((row) => {
         const folder = byFolderId.get(row.folderId);
-        return folder === undefined ? [] : [{ ...row, folder }];
+        return folder === undefined
+          ? []
+          : [{ ...row, videoState: downloads ? row.videoState : null, folder }];
       }),
     };
-  }, [rows, foldersLoad]);
+  }, [rows, foldersLoad, downloads]);
 
   /** `undefined` until the Folders and the last one are read. */
   const offered = useMemo(
@@ -211,8 +218,9 @@ export function useLinks() {
         throw new ApiError(400, 'validation.failed', { errors: [{ field, code }] });
       }
       const value = field === 'address' ? typed.trim() : trimmedOrNone(typed);
-      // The preview was the old address's: the server drops it too, and reads the new page.
-      const local = field === 'address' ? { pageTitle: null, pictureId: null } : undefined;
+      // These were the old address's: the server drops them too, and tries the new one.
+      const local =
+        field === 'address' ? { pageTitle: null, pictureId: null, videoState: null } : undefined;
       await upsertRow('link', id, { [field]: value }, local);
       return value ?? '';
     },
@@ -246,6 +254,12 @@ export function useLinks() {
     },
     [],
   );
+  /** Has the server get the Link's video from its source: online only, as `addVideo`. */
+  const askForVideo = useCallback(async (id: string) => {
+    await flushOutbox();
+    await requestDownload(id);
+    requestSync();
+  }, []);
   /** Deletes the video only; the Link, which must have an address, stays. */
   const removeVideo = useCallback(
     (id: string) => upsertRow('link', id, { videoId: null }, { videoSize: null }),
@@ -265,6 +279,8 @@ export function useLinks() {
     add,
     addVideo,
     addWithVideo,
+    askForVideo,
+    downloads,
     removeVideo,
     change,
     move,

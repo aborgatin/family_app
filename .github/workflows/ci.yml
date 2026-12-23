@@ -28,6 +28,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       image: ${{ steps.filter.outputs.image }}
       update_flow: ${{ steps.filter.outputs.update_flow }}
+      downloader: ${{ steps.filter.outputs.downloader }}
     steps:
       # On pull requests the filter lists the changed files through the API (no checkout needed).
       - if: github.event_name == 'pull_request'
@@ -80,6 +81,13 @@ jobs:
               - scripts/backup-restore-test.sh
               # Both stack tests check the stack's subnet is free with it.
               - scripts/lib/stack-subnet.sh
+              # The deploy stack test runs the optional downloader too.
+              - downloader/**
+            # The program beside the app that downloads videos (scripts/downloader-test.sh).
+            downloader:
+              - *workflow
+              - downloader/**
+              - scripts/downloader-test.sh
             # What brings a new version to an installed app (scripts/update-flow-test.sh).
             update_flow:
               - *workflow
@@ -237,6 +245,25 @@ jobs:
       - name: Update flow in a real browser
         run: scripts/update-flow-test.sh
 
+  # The downloader's image with its tests, which run in it without a network (no real site is ever
+  # called), on both platforms publish pushes.
+  downloader:
+    name: downloader (${{ matrix.platform }})
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.downloader != 'false') }}
+    strategy:
+      matrix:
+        include:
+          - platform: amd64
+            runner: ubuntu-latest
+          - platform: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the downloader
+        run: scripts/downloader-test.sh
+
   # Built and tested for linux/amd64 here; image-arm64 checks the linux/arm64 build (the VPS is
   # ARM64), and publish pushes both under one tag once both pass.
   image:
@@ -291,7 +318,7 @@ jobs:
   # (amd64, cached by image); only the runtime stage is built for arm64, under QEMU.
   publish:
     name: publish
-    needs: [image, image-arm64]
+    needs: [image, image-arm64, downloader]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -320,3 +347,13 @@ jobs:
             ${{ env.IMAGE }}:latest
           labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
+      - name: Build and push the downloader, under the same tags
+        uses: docker/build-push-action@v6
+        with:
+          context: downloader
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}-downloader:${{ github.sha }}
+            ${{ env.IMAGE }}-downloader:latest
+          labels: org.opencontainers.image.revision=${{ github.sha }}

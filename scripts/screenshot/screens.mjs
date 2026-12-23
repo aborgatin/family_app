@@ -604,6 +604,37 @@ const playAndSeek = async (page) => {
     throw new Error(`the video wasn't read by ranges: ${parts}`);
   }
 };
+/**
+ * As if a downloader ran (#268): the Links of «Кино» in each state of a video it gets, newest first
+ * downloading, failed, too large and longer than ten minutes.
+ */
+const downloads = async (page, { sql }) => {
+  await page.route("**/api/links/videos", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { maxBytes: 500 * 1024 * 1024, downloads: true } })
+      : route.continue(),
+  );
+  await sql(`
+    UPDATE link SET video_state = s.state
+    FROM (VALUES (1, 'DOWNLOADING'), (2, 'FAILED'), (3, 'TOO_LARGE'), (4, 'LONG')) AS s (n, state)
+    WHERE link.id = ('11c00000-0000-4000-8000-00000000000' || s.n)::uuid;`);
+  await page.reload();
+  await page.waitForSelector("text=/скачиваем видео/");
+};
+/** The screen of one Link of «Кино», by its row's name, in its state. */
+const linkDownload = (name, row, shown) => ({
+  name,
+  group: "Links",
+  path: "/links",
+  isolate: true,
+  steps: [
+    ...cinemaFolder,
+    downloads,
+    { click: `role=link[name=${row}]` },
+    { waitFor: `role=main >> text=${shown}` },
+    { waitFor: "text=/^Добавил/" },
+  ],
+});
 /** The «+» of «Ссылки» and of a Folder. */
 const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
 /** Steps on /links, as seeded, that delete Анна's only Folder, «Моё». */
@@ -5063,6 +5094,39 @@ export default {
           await page.getByLabel("Добавить видео").setInputFiles(video(other));
         },
         { waitFor: "role=alert" },
+      ],
+    },
+    // What a downloader does with the videos of a Folder's Links (#268), in its rows…
+    {
+      name: "folder-downloads",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, downloads],
+    },
+    // …and on the screen of each.
+    linkDownload("link-downloading", "/^Дюна/", "Скачиваем видео…"),
+    linkDownload("link-download-failed", "/^Как снимали/", "Не получилось скачать"),
+    linkDownload("link-download-too-large", "/^Афиша/", "Видео слишком большое"),
+    linkDownload("link-download-long", "/zelyonaya/", "Скачать"),
+    // «⋯» of a Link the downloader never tried.
+    {
+      name: "link-download-menu",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        downloads,
+        async (page, { sql }) => {
+          await sql("UPDATE link SET video_state = NULL;");
+          await page.reload();
+        },
+        { click: "role=link[name=/^Дюна/]" },
+        { click: 'role=banner >> role=button[name="Ещё"]' },
+        { waitFor: 'role=menuitem[name="Скачать"]' },
+        { wait: 400 },
       ],
     },
     // The bucket has lost the video.

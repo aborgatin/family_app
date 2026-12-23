@@ -45,6 +45,7 @@
     "linkVideoNotFound": "Видео недоступно",
     "linkVideoTooLarge": "Видео слишком большое: можно до {{size}}",
     "linkVideoUnsupported": "Подойдёт только видео MP4 или MOV, как снимает iPhone (H.264 или HEVC)",
+    "linkDownloadsOff": "Скачивание видео сейчас выключено",
     "linkVideoExists": "У этой ссылки уже есть видео",
     "linkVideoBusy": "Сейчас загружаются другие видео. Попробуйте через несколько минут.",
     "recipeCoverNotFound": "Фото недоступно",

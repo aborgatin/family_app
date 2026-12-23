@@ -1849,14 +1849,14 @@ the cards the Member may see (their own and the Children's); the client still fi
 ([Trial Modules](#home-дети-and-the-child-page)).
 
 - **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove, addVideo,
-  addWithVideo, removeVideo}` on the local store and the Outbox, offline too (but the two uploads);
-  `folders` is `useFolders()` → `{load, create, change, remove, setPinned, setMuted}`, each Folder
-  with `pinned` and `muted` (the Member's own `folder_pin` and `folder_mute` rows). `load` stays
-  `loading` until a pull has brought the Folders (`useTablePulled`), so a device just updated
-  doesn't say there are none. Folders come pinned first, then by name; Links newest first, each with
-  its `folder`; one whose Folder isn't here is left out. `add` keeps `creatorId` and `createdAt` as
-  local fields until the server's copy replaces them; until then (a row without a `version`) the
-  Link is above the others.
+  addWithVideo, askForVideo, downloads, removeVideo}` on the local store and the Outbox, offline too
+  (but the uploads and `askForVideo`); `folders` is `useFolders()` → `{load, create, change, remove,
+  setPinned, setMuted}`, each Folder with `pinned` and `muted` (the Member's own `folder_pin` and
+  `folder_mute` rows). `load` stays `loading` until a pull has brought the Folders
+  (`useTablePulled`), so a device just updated doesn't say there are none. Folders come pinned
+  first, then by name; Links newest first, each with its `folder`; one whose Folder isn't here is
+  left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy replaces
+  them; until then (a row without a `version`) the Link is above the others.
 - **The Folder offered** for a new Link (`offered`): the one last saved into, `last_folder`; if it
   is gone, the Member's starting Folder, else the first shown; `null` without any, `undefined` until
   read. `add` writes the local `last_folder` row itself (`upsertRow`'s `records`), so it holds
@@ -1899,13 +1899,25 @@ the cards the Member may see (their own and the Children's); the client still fi
   - Tested by `linkVideos.test.tsx` (`@/test/linkVideos` fakes the upload); playing and seeking for
     real, in Chrome by the screenshot `link-video` (`playAndSeek` in `screens.mjs` fails when either
     doesn't work).
+- **Downloads** (#268, `useDownloads.ts`): the server gets a Link's video by itself and says how far
+  it is by `videoState`, which comes with the pull. `VideoDownload` shows it where the video will
+  be: «Скачиваем видео…», «Не получилось скачать» with «Попробовать ещё раз», longer than 10 minutes
+  with «Скачать», too large; `LinkRow` says the same in short. **Nothing for the rest** (still
+  looking, no video, a state a newer server has), but «Ищем видео…» for who has just asked.
+  «Скачать» is in «⋯» of a Link the server never tried (`canAskForVideo`: saved before, or its video
+  deleted).
+  - Asking (`askForVideo`) is online only and sends the Outbox first; offline the screen says it
+    needs a connection, and the last known state stays.
+  - `downloads` (`useHasDownloader`) is `GET /api/links/videos`'s, kept on the device for offline.
+    Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads.
+  - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
 - **«Новая ссылка»** (`useNewLinkSheet`): only the address is required, or «Видео с телефона»
   instead. The Folder offered is the one from when it opened: a pull meanwhile doesn't switch it,
   and if it goes, «Папка» says «Выберите папку» and «Готово» waits for a choice, so a private Link
   never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
   Link goes into it.
 - Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
-  `links/linkPreviews.test.tsx` and `links/linkAddress.test.ts`.
+  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx` and `links/linkAddress.test.ts`.
 
 ## Recipes
 

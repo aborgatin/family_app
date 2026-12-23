@@ -24,6 +24,16 @@ export function videoUrl(videoId: string): string {
   return `${VIDEOS}/${encodeURIComponent(videoId)}`;
 }
 
+/** Whether the server has a downloader, which gets videos from their sources. */
+export async function downloadsVideos(): Promise<boolean> {
+  return (await api.get<{ downloads?: boolean }>(VIDEOS)).downloads === true;
+}
+
+/** Has the server get the Link's video from its source, however long it is. */
+export function requestDownload(linkId: string): Promise<void> {
+  return api.post(`${VIDEOS}/downloads`, { linkId });
+}
+
 /** Why the video can't be read now: resolves when it can. */
 export function checkVideo(videoId: string): Promise<void> {
   return api.checkFile(videoUrl(videoId));

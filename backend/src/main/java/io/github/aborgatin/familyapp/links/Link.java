@@ -3,6 +3,8 @@ package io.github.aborgatin.familyapp.links;
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -43,6 +45,11 @@ class Link implements SyncedRecord {
 
   @Nullable private KeptVideo video;
 
+  /** How getting the video from the source goes ({@link VideoDownloads}); never with a video. */
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  private VideoState videoState;
+
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -79,9 +86,14 @@ class Link implements SyncedRecord {
     this.pictureId = pictureId;
   }
 
-  /** The Kept video, or {@code null}: none any more. */
+  /** The Kept video, or {@code null}: none any more. Either way there is nothing to get. */
   void changeVideo(@Nullable KeptVideo video) {
     this.video = video;
+    this.videoState = null;
+  }
+
+  void changeVideoState(@Nullable VideoState videoState) {
+    this.videoState = videoState;
   }
 
   void moveTo(UUID folderId) {
@@ -134,6 +146,11 @@ class Link implements SyncedRecord {
   @Nullable
   KeptVideo video() {
     return video;
+  }
+
+  @Nullable
+  VideoState videoState() {
+    return videoState;
   }
 
   Instant createdAt() {
