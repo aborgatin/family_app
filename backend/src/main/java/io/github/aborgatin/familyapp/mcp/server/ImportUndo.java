@@ -39,7 +39,8 @@ import org.springframework.transaction.annotation.Transactional;
  * days, and one that holds a record that stays (an Illness or Condition with an event from outside
  * the import or kept, a note carrying such a Document) or is on one (a Document on a note that
  * stays). A Recipe goes with its cover, and holds nothing. The tool needs only the {@code family}
- * scope, but an import with a Medical record needs {@code medical_write}.
+ * scope; to a connection without {@code medical_write} an import's Medical records are as if they
+ * weren't there: neither undone nor told of, not even by an error of their own.
  */
 @Component
 class ImportUndo {
@@ -76,10 +77,10 @@ class ImportUndo {
 
   /**
    * Undoes the import: {@code assistant_import.not_found} ({@code params.importId}) when the Member
-   * has no import of that id through this Assistant, {@code medical.scope_required} when it has
-   * Medical records and the connection no {@code medical_write}, {@code assistant_import.expired}
-   * (409) when every record is older than 7 days. Answers {@code {importId, deleted, kept [{id,
-   * kind, name (a Recipe's), reason, url}], url}}.
+   * has no import of that id through this Assistant, or only one of Medical records while the
+   * connection has no {@code medical_write}, {@code assistant_import.expired} (409) when every
+   * record is older than 7 days. Answers {@code {importId, deleted, kept [{id, kind, name (a
+   * Recipe's), reason, url}], url}}.
    */
   @Transactional
   Map<String, Object> undo(ToolArguments arguments) {
@@ -89,18 +90,16 @@ class ImportUndo {
     }
     UUID memberId = writes.lockedMember();
     ImportKey key = new ImportKey(memberId, CallingAssistant.current().code(), importId);
-    List<StoredRecord> records = imports.records(key);
+    boolean mayWriteMedical = ToolScopes.granted(Scopes.MEDICAL_WRITE);
+    List<StoredRecord> records =
+        imports.records(key).stream()
+            .filter(stored -> mayWriteMedical || isRecipe(stored))
+            .toList();
     if (records.isEmpty()) {
       throw new ApiException(
           HttpStatus.NOT_FOUND, ToolErrors.IMPORT_NOT_FOUND, Map.of("importId", importId));
     }
     boolean medical = records.stream().anyMatch(stored -> !isRecipe(stored));
-    if (medical && !ToolScopes.granted(Scopes.MEDICAL_WRITE)) {
-      throw new ApiException(
-          HttpStatus.FORBIDDEN,
-          ToolErrors.MEDICAL_SCOPE_REQUIRED,
-          Map.of("scope", Scopes.MEDICAL_WRITE));
-    }
     Instant since = clock.instant().minus(UNDOABLE_FOR);
     if (records.stream().allMatch(stored -> stored.createdAt().isBefore(since))) {
       throw new ApiException(

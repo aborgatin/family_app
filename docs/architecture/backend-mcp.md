@@ -463,13 +463,14 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     import made, else `validation.failed` on `importId`), the import's row stays the only one, and
     the Recipe's recorded Version moves on with the cover, but only when it was still as the import
     left it (`AssistantImports.moveOn`), so a change made before the cover came isn't lost sight of.
-- **`undo_import(importId)`** (#180, #254; `ImportUndo`), scope `family`, but an import with any
-  Medical record needs `medical_write` (else `medical.scope_required`, checked in the tool:
-  `ToolScopes.granted`), the only delete in MCP
+- **`undo_import(importId)`** (#180, #254; `ImportUndo`), scope `family`, the only delete in MCP
   (`McpHasNoOtherDeleteTest`: no other class of `mcp` makes a delete `Write`; the only tool with
   `destructiveHint`): one `@Transactional` call under the `SyncLock`. The import is the Member's,
   through the calling Assistant (`ImportKey`): none such is `assistant_import.not_found`
-  (`params.importId`), whoever else has an import of that id. When every record is older than 7 days
+  (`params.importId`), whoever else has an import of that id. A connection without `medical_write`
+  (`ToolScopes.granted`, checked in the tool) neither undoes nor learns of an import's Medical
+  records: an import of only those is `assistant_import.not_found` too, and of a mixed one only the
+  Recipes are undone, counted and answered; the rest stays the import's. When every record is older than 7 days
   (by the `Clock`) it is `assistant_import.expired` (409). Otherwise each record is read through
   `MedicalCards.records`, or `Recipes` for a Recipe (its cover goes with it, by `recipes`' own
   rule): one deleted meanwhile is forgotten; one whose Version differs from the recorded one is kept

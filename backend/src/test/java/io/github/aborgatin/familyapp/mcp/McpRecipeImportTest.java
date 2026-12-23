@@ -300,25 +300,78 @@ class McpRecipeImportTest {
     assertThat(names()).containsExactly("Плов");
   }
 
-  @Test
-  void anImportWithMedicalRecordsNeedsMedicalWriteToBeUndone() throws Exception {
-    McpSyncClient withMedical = clients.writingMedicalOf(anna);
+  /** Anna's Illness in this import, by her Claude while it may write Medical cards. */
+  void illnessImported(McpSyncClient withMedical, String importId) {
     call(
         withMedical,
         "create_illness",
-        arguments("person", "me", "name", "Грипп", "importId", IMPORT));
+        arguments("person", "me", "name", "Грипп", "importId", importId));
+  }
+
+  @Test
+  void withoutMedicalWriteAMedicalImportIsLikeOneThatNeverWas() throws Exception {
+    illnessImported(clients.writingMedicalOf(anna), "flu");
+    List<McpSyncClient> without =
+        List.of(
+            claude,
+            clients.connected(
+                anna, "family medical offline_access", "family", "medical", "offline_access"));
+
+    // Also once it is past undoing.
+    for (Duration passed : List.of(Duration.ZERO, Duration.ofDays(8))) {
+      clock.set(clock.instant().plus(passed));
+      for (McpSyncClient connection : without) {
+        String medical = error(connection, "undo_import", arguments("importId", "flu"));
+        String unknown = error(connection, "undo_import", arguments("importId", "none"));
+        assertThat(medical).isEqualTo(unknown.replace("none", "flu"));
+        assertThat(JsonPath.<String>read(medical, "$.code"))
+            .isEqualTo("assistant_import.not_found");
+      }
+    }
+    anna.get("/api/assistants/actions")
+        .andExpect(jsonPath("$.actions[*].summary").value(contains("Импорт: 1 болезнь")));
+    assertThat(SyncRequests.changes(anna, "illness")).hasSize(1);
+  }
+
+  @Test
+  void withoutMedicalWriteOnlyTheRecipesOfAMixedImportAreUndoneAndTheRestUnmentioned()
+      throws Exception {
+    illnessImported(clients.writingMedicalOf(anna), IMPORT);
     imported("Борщ");
 
-    String refused = error(claude, "undo_import", arguments("importId", IMPORT));
+    String undone = undone();
+    String again = error(claude, "undo_import", arguments("importId", IMPORT));
 
-    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("medical.scope_required");
-    assertThat(JsonPath.<String>read(refused, "$.params.scope")).isEqualTo("medical_write");
-    assertThat(names()).containsExactly("Борщ");
+    assertThat(JsonPath.<Map<String, Object>>read(undone, "$"))
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(
+                "importId",
+                IMPORT,
+                "deleted",
+                1,
+                "kept",
+                List.of(),
+                "url",
+                "https://localhost/recipes"));
+    assertThat(JsonPath.<String>read(again, "$.code")).isEqualTo("assistant_import.not_found");
+    assertThat(names()).isEmpty();
+    // The Illness is still the import's, for a connection that may write Medical cards.
+    String rest =
+        call(clients.writingMedicalOf(anna), "undo_import", arguments("importId", IMPORT));
+    assertThat(JsonPath.<Integer>read(rest, "$.deleted")).isEqualTo(1);
+  }
+
+  @Test
+  void withMedicalWriteAMixedImportIsUndoneWhole() throws Exception {
+    McpSyncClient withMedical = clients.writingMedicalOf(anna);
+    illnessImported(withMedical, IMPORT);
+    imported("Борщ");
     anna.get("/api/assistants/actions")
         .andExpect(jsonPath("$.actions[*].summary").value(contains("Импорт: 1 болезнь, 1 рецепт")));
-    assertThat(
-            JsonPath.<Integer>read(
-                call(withMedical, "undo_import", arguments("importId", IMPORT)), "$.deleted"))
-        .isEqualTo(2);
+
+    String undone = call(withMedical, "undo_import", arguments("importId", IMPORT));
+
+    assertThat(JsonPath.<Integer>read(undone, "$.deleted")).isEqualTo(2);
+    assertThat(names()).isEmpty();
   }
 }

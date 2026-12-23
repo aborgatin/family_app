@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -140,13 +141,20 @@ final class McpClients implements AutoCloseable {
     return JsonPath.read(response.body(), "$.result.content[0].text");
   }
 
-  /** Sends the file to the upload URL, which names the app's issuer: here, the test's port. */
+  /** Sends the file to the upload URL, as {@code curl -T} does. */
   static HttpResponse<String> put(int port, String uploadUrl, byte[] file) throws Exception {
+    return send(port, uploadUrl, "PUT", file);
+  }
+
+  /** Sends the body to the upload URL, which names the app's issuer: here, the test's port. */
+  static HttpResponse<String> send(int port, String uploadUrl, String method, byte[] body)
+      throws Exception {
     return HttpClient.newHttpClient()
         .send(
             HttpRequest.newBuilder(
                     URI.create("http://localhost:" + port + URI.create(uploadUrl).getRawPath()))
-                .PUT(HttpRequest.BodyPublishers.ofByteArray(file))
+                .timeout(Duration.ofSeconds(30))
+                .method(method, HttpRequest.BodyPublishers.ofByteArray(body))
                 .build(),
             HttpResponse.BodyHandlers.ofString());
   }

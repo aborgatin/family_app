@@ -903,8 +903,9 @@ class Tools {
                     + " kept with a reason, what was changed since (changed), is older than 7 days"
                     + " (expired), holds records from outside the import (holds_other_records) or"
                     + " is on a note that stays (on_kept_record). After 7 days it is"
-                    + " assistant_import.expired. An import with Medical records needs the"
-                    + " permission to write Medical cards (medical.scope_required otherwise). The"
+                    + " assistant_import.expired. Without the permission to write"
+                    + " Medical cards only recipes are undone, and Medical records are neither"
+                    + " undone nor mentioned; if you know of any, tell the Member they stay. The"
                     + " only delete there is: use it only when the Member asks to undo an import.",
                 schema(Map.of("importId", IMPORT_ID_TEXT), List.of("importId"))),
             undo::undo));

@@ -6,6 +6,7 @@ import static io.github.aborgatin.familyapp.mcp.McpMedicalWriteToolsTest.argumen
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
@@ -118,6 +119,25 @@ class McpRecipeCoverUploadTest {
       assertThat(JsonPath.<String>read(gone.body(), "$.code")).isEqualTo("assistant_upload.gone");
     }
     assertThat(files.keys()).hasSize(1);
+  }
+
+  @Test
+  void aCoversUrlIsOfItsOwnRecipeAndEndsWithTheConnection() throws Exception {
+    byte[] photo = Photos.jpeg(60, 40);
+    UUID plov = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, SyncRequests.upsert("recipe", plov, "{\"name\":\"Плов\"}"));
+    String used = uploadUrl(photo.length);
+    String unused = uploadUrl(photo.length);
+    put(used, photo);
+
+    anna.delete("/api/assistants/connections/CLAUDE").andExpect(status().isNoContent());
+
+    HttpResponse<String> ended = put(unused, photo);
+    assertThat(ended.statusCode()).isEqualTo(410);
+    assertThat(JsonPath.<String>read(ended.body(), "$.code")).isEqualTo("assistant_upload.gone");
+    assertThat(files.keys()).hasSize(1);
+    assertThat(SyncRequests.fields(boris, "recipe", borsch).get("coverId")).isNotNull();
+    assertThat(SyncRequests.fields(boris, "recipe", plov).get("coverId")).isNull();
   }
 
   @Test

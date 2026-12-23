@@ -2107,6 +2107,8 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
 - Async Testing Library rules are lint errors in tests (`eslint-plugin-testing-library`: an
   un-awaited `waitFor` or `findBy`, `waitFor` around a `getBy` instead of `findBy`, side effects
   or several assertions inside `waitFor`): they make a test pass or fail by timing.
+- `findBy` and `waitFor` wait up to 3 s, not the default 1 s (`asyncUtilTimeout` in
+  `test/setup.ts`): a file's first render with its first pull takes over 1 s on a loaded computer.
 - A test that fails only sometimes is fixed test-first: `scripts/repeat-test.sh <file> [n]` red
   (some runs fail), fix, then n/n.
 - The device clock: `vi.useFakeTimers({ toFake: ['Date'], now })` in `beforeEach` and

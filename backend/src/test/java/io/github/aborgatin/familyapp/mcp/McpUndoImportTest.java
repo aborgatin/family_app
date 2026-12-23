@@ -18,9 +18,6 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryFileStore;
 import io.modelcontextprotocol.client.McpSyncClient;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -293,14 +290,7 @@ class McpUndoImportTest {
                     "importId",
                     IMPORT)),
             "$.uploadUrl");
-    HttpResponse<String> put =
-        HttpClient.newHttpClient()
-            .send(
-                HttpRequest.newBuilder(
-                        URI.create("http://localhost:" + port + URI.create(url).getRawPath()))
-                    .PUT(HttpRequest.BodyPublishers.ofByteArray(McpUploadTest.PDF))
-                    .build(),
-                HttpResponse.BodyHandlers.ofString());
+    HttpResponse<String> put = McpClients.put(port, url, McpUploadTest.PDF);
     assertThat(put.statusCode()).as(put.body()).isEqualTo(201);
     return JsonPath.read(put.body(), "$.documentId");
   }
