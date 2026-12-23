@@ -23,16 +23,19 @@
 
 {$DOMAIN} {
 	# Everything is compressed except the live-update stream (GET /api/sync/events): each SSE
-	# event must reach the phone as soon as it is written, not when a compressor block fills.
+	# event must reach the phone as soon as it is written, not when a compressor block fills; and
+	# the kept videos, which are compressed already and are played by byte ranges.
 	# reverse_proxy itself flushes text/event-stream responses immediately and has no read
 	# timeout, so the stream stays open between the app's heartbeats.
-	@compressible not path /api/sync/events
+	@compressible not path /api/sync/events /api/links/videos/*
 	encode @compressible zstd gzip
 
 	# HSTS comes from here alone (#182): the app sends none. `>` sets it after the app has
 	# answered, so it replaces rather than adds to anything the app might send.
 	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
+	# Bodies pass through as they come, both ways, with no limit on their size here: a video's
+	# upload may be 1 GB (the app has the limits, deploy/.env VIDEOS_MAX_SIZE).
 	# Caddy replaces any client-sent X-Forwarded-For with the real client IP.
 	reverse_proxy app:8080
 }

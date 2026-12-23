@@ -85,6 +85,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 | `DOCUMENTS_FOLDER`                                                  | empty             | keeps the stored files in this folder (`FolderFileStore`; `scripts/dev.sh`) |
 | `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | none (required without `DOCUMENTS_FOLDER`) | the S3-compatible bucket of stored files: R2's `https://<account id>.r2.cloudflarestorage.com` and the bucket's name (`S3FileStore`) |
 | `DOCUMENTS_S3_ACCESS_KEY_ID`, `DOCUMENTS_S3_SECRET_ACCESS_KEY`      | none (required without `DOCUMENTS_FOLDER`) | the bucket's API token (`S3FileStore`) |
+| `VIDEOS_ENCRYPTION_KEY`, `VIDEOS_FOLDER`, `VIDEOS_S3_ENDPOINT`, `VIDEOS_S3_BUCKET`, `VIDEOS_S3_ACCESS_KEY_ID`, `VIDEOS_S3_SECRET_ACCESS_KEY` | as `DOCUMENTS_*` | the kept videos of Links: a key and a bucket (or folder) of their own, with the same rules (`VideosProperties`, `LargeEncryptedFiles`) |
+| `VIDEOS_MAX_SIZE` (`links.videos.max-size`)                         | `1GB`             | the largest video taken (`KeptVideos`). The multipart limit of 20 MB stays for every other upload |
 | `SCREENSHOT_CLOCK_START` (`screenshot.clock-start`), with the profile `screenshot` | unset | `scripts/screenshot.sh --date` only: the local date-time the `Clock` reads at startup (`TimeConfig`) |
 
 The `notifications.*` keys bind to `notifications.push.NotificationsProperties`. A missing or
@@ -145,7 +147,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
-| `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
+| `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
 | `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`), `ModuleChoiceQueries` (`ModuleChoices`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
@@ -1200,8 +1202,8 @@ read only by the pull, no REST endpoints.
 Links «Ссылки» (spec #235, #262): Folders, the Links in them, each Member's Pins of Folders and the
 Folder each used last. Written only by the push and read only by the pull (rules: sync.md "Folders",
 "Links", "Folder Pins"); its only REST endpoints are the iOS Shortcut's and its keys', and the
-Links' pictures (below). It copies the patterns of `lists`, not its tables; `Visibility` is the one
-type it takes from there.
+Links' pictures and videos (below). It copies the patterns of `lists`, not its tables; `Visibility`
+is the one type it takes from there.
 
 - `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title and
   note), `FolderPinService` (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written
@@ -1234,8 +1236,9 @@ type it takes from there.
     newest first, or `folder.not_found`; `link(linkId, memberId)`; `search(memberId, text)` over
     the title shown, note and address, ignoring case and ё/е, as the web's search does.
   - `SavedLink`: `title` is the one a Member wrote, `pageTitle` the page's; `shownTitle()` is the
-    first of them there is, `shownName()` what a Link is called in a list or a push: the title
-    shown, else its note, else its address.
+    first of them there is, «Видео» for a Link without an address; `shownName()` what a Link is
+    called in a list or a push: the title shown, else its note, else its address. **`address` is
+    `null`** for a video saved from a phone (#267).
 - Another module writes a Link through `sync.Writes`, as an Assistant's tools do (#265), so that
   every rule and event above holds. A write with a `via` leaves the Member's last used Folder alone.
 - **Previews** (#263): the title and a small picture of a Link's page, `link.page_title` and
@@ -1270,6 +1273,36 @@ type it takes from there.
   - Tested by `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest`,
     `links.PreviewsSurviveRestartTest`, `links.PreviewsAndCoversTest` (a slow picture doesn't hold
     up a cover) and `links.preview.RealConnectionTest`.
+- **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
+  `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
+  - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
+    checks the file as it passes (`links.video.CheckedVideo`), encrypts it chunk by chunk into the
+    store (`files.LargeEncryptedFiles`, `links/<video id>`), then has `use` put it on a Link in a
+    transaction under the `SyncLock`. No transaction or lock is open while the file arrives, so what
+    it is for is checked before and again after: a Link or Folder deleted, moved or made Private
+    meanwhile counts as it is then, and of two uploads onto one Link the first to finish stays. At
+    most 3 at once (each holds some 12 MB), 3 hours each. #268's downloads go through it too.
+  - `CheckedVideo`: MP4 or MOV (`ftyp`) whose video tracks are all `avc1` (H.264) or `hvc1` (HEVC as
+    Apple writes it; an iPhone doesn't play `hev1`), kept as it is. `VideoTracks` reads the boxes
+    from the stream, wherever `moov` is.
+  - `VideoForm` reads `multipart/form-data` as it arrives, with Tomcat's streaming reader, not
+    Spring's: nothing of the file is on the disk or whole in memory. **A handler that uses it must
+    not ask the request for parameters or parts.** After a refusal it reads the rest of the body, so
+    a client still sending gets the answer.
+  - `GET /api/links/videos` → `{maxBytes}`. `POST /api/links/videos` (`linkId`, `folderId?`,
+    `title?`, `note?`, then `file`) → `201`: with a `folderId` a new Link without an address, the
+    Member's own (`LinkAdded` with no `via`, its Folder the last used; the same `linkId` again
+    changes nothing), without one onto a Link without a video (no event).
+  - `GET|HEAD /api/links/videos/{videoId}` to a Member who sees the Link: whole, or one byte range
+    (`206`, `416`), reading only the chunks it touches; `Cache-Control: no-store`. A piece that
+    can't be read after the answer has begun closes the connection: the handler lets its own
+    exception out of the servlet (`BrokenVideo`), as returning early would leave the player waiting.
+  - Deleting the video (a push of `videoId: null`), the Link or its Folder writes the id to
+    `unused_video` in the same transaction; `VideoCleaner` deletes the objects after the commit, and
+    every half hour those the store refused, and uploads the app was stopped in.
+  - Tested by `links.LinkVideosTest`, `links.LinkVideosOverHttpTest` (a real connection: over 20 MB,
+    a client that breaks off, a video that breaks while it plays) and `links.ShortcutVideoTest`;
+    `links.VideoFiles` has two tiny real ones.
 - **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
   [`shortcut.md`](../shortcut.md)):
   - `ShortcutKeys`: a key per phone, 32 random bytes in base64url, answered once by `POST
@@ -1278,8 +1311,8 @@ type it takes from there.
     row, and every call looks the key up, so it stops at once; a Password reset deletes all the
     Member's.
   - `ShortcutSecurityConfig`: the chain of `/api/shortcut/**` (Security, below). **What a key can do
-    is what is under that path**; another use (a video file, #267) is a handler there, with its own
-    texts in `ShortcutMessages`.
+    is what is under that path**; another use is a handler there, with its own texts in
+    `ShortcutMessages`.
   - `GET /api/shortcut/folders`: `{folders, message}`, a label for each Folder the Member sees,
     `Links.folderToOfferFirst` first. `FolderLabels`: the name; for Folders of one name «Кино ·
     личная» / «Кино · общая», then the start of the id. `409 shortcut.no_folders` with none.
@@ -1288,6 +1321,9 @@ type it takes from there.
     they are now, so one that no longer names a Folder is `404 shortcut.folder_gone`, never another
     Folder. Written through `sync.Writes` with no `via`: the Member's own Link, its Folder the last
     used, `LinkAdded` as for the app's.
+  - `POST /api/shortcut/videos`, a form with `folder`, `note?` and `file` → `201 {message}`: the
+    video as a Link without an address (#267, Kept videos above). The fields may come in any order;
+    an unknown `folder` sent before the file is refused before it is stored.
   - Every answer has a Russian `message` (`ShortcutMessages`; CODING_STANDARDS I1): `ShortcutErrors`
     adds it to each error body under the path, whichever handler failed.
   - Limits, in memory (`CallLimit`): 30 calls a minute per key, 20 wrong keys a minute per client
@@ -1355,7 +1391,7 @@ none; the caller's error codes are its own.
 
 Files too big for the database, encrypted (spec #128 "File store port", ADR-0010): Documents
 (`medical`), covers (`recipes`) and Links' pictures (`links`). A module keeps its own prefix of
-keys.
+keys. Links' videos are stored apart (`LargeEncryptedFiles`).
 
 - `EncryptedFiles`, all other modules see: `put(key, bytes)`, `get(key)` (empty when missing),
   `delete(key)`, which logs a failure and never throws, and `deleteAfterCommit(key, unused)`, which
@@ -1367,6 +1403,15 @@ keys.
   tests' `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API,
   path-style addressing, region `auto`; a missing object is empty, any other failure throws).
   `FilesConfig` selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- `LargeEncryptedFiles` (#267, ADR-0015), for files too large to hold in memory: `put(key, stream)`
+  → `Stored(size, chunkSize)`, which the module keeps in its row; `open(key, stored, from, length)`,
+  a stream that fetches and decrypts only the chunks of that range, as it is read; `delete(key)`,
+  which throws, so the caller can try again. 1 MiB chunks, each AES-256-GCM with
+  `VIDEOS_ENCRYPTION_KEY`, its nonce in front, the key, its number and whether it is the last as
+  associated data. Below it `LargeFileStore`: `S3LargeFileStore` (multipart uploads, ranged reads, a
+  bucket of its own), `FolderLargeFileStore` and the tests' `InMemoryLargeFileStore`. A broken
+  upload is aborted and leaves no object. Tested by `files.LargeEncryptedFilesTest` (a file larger
+  than the memory) and `files.S3LargeFileStoreTest`.
 - Tested by `files.FilesConfigurationTest` (the key, the folder store, the required
   `DOCUMENTS_S3_*` values, the bucket store end to end against MinIO) and `files.S3FileStoreTest`
   (put, get, delete, a missing key, a failing store, against MinIO).
@@ -1513,6 +1558,13 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 409    | `document.event_has_document`                     | an upload to an Illness event that already carries a Document other than the one it `replaces` (`params.illnessEventId`) |
 | 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
 | 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
+| 404    | `link.not_found`                                  | `POST /api/links/videos` onto a Link the Member doesn't see, or that is gone by the end of the upload (`params.linkId`); `folder.not_found` for a new one's Folder |
+| 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
+| 409    | `link.video_exists`                               | `POST /api/links/videos`: the Link has a video already |
+| 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
+| 413    | `link.video_too_large`                            | the video is over `VIDEOS_MAX_SIZE` (`params.maxBytes`) |
+| 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |
+| 503    | `link.video_busy`                                 | three videos are being uploaded already |
 | 404    | `link.picture_not_found`                          | `GET /api/links/pictures/{id}`: no Link the Member sees has it, or its object is gone (`params.pictureId`) |
 | 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB or 60 megapixels                                   |
 | 415    | `recipe.cover_unsupported_type`                   | a cover's photo that is not a readable JPEG or PNG by its content             |
