@@ -49,10 +49,8 @@ public final class SmallPictures {
   private static final Set<String> FORMATS = Set.of("jpeg", "png");
 
   /** The second bytes of a JPEG's markers, after 0xFF. */
-  private static final int FIRST_WITH_LENGTH = 0xC0;
-
-  private static final int FIRST_RESTART = 0xD0;
   private static final int END_OF_IMAGE = 0xD9;
+
   private static final int START_OF_SCAN = 0xDA;
 
   /**
@@ -91,15 +89,24 @@ public final class SmallPictures {
         if (marker == START_OF_SCAN) {
           scans++;
         }
-        // Below: no marker of a picture's, or (0) a byte of its pixels. Restarts, the start and the
-        // end of an image have no length.
-        if (marker >= FIRST_WITH_LENGTH
-            && (marker < FIRST_RESTART || marker > END_OF_IMAGE)
-            && at < jpeg.length - 1) {
+        if (hasLength(marker) && at < jpeg.length - 1) {
           at += Math.max(2, (jpeg[at] & 0xFF) << 8 | (jpeg[at + 1] & 0xFF));
         }
       }
       return scans;
+    }
+
+    /**
+     * Whether the reader skips a segment of the length that follows the marker: tables and frames,
+     * a scan's header, the metadata and a comment. After any other it goes on right behind the
+     * marker, also after one no picture has (production's reader only warns of it), so a length
+     * there could hide scans.
+     */
+    private static boolean hasLength(int marker) {
+      return (marker >= 0xC0 && marker <= 0xCF)
+          || (marker >= START_OF_SCAN && marker <= 0xDD)
+          || (marker >= 0xE0 && marker <= 0xEF)
+          || marker == 0xFE;
     }
   }
 

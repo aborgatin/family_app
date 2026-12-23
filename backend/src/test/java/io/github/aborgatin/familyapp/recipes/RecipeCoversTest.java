@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -314,16 +315,20 @@ class RecipeCoversTest {
     }
   }
 
-  /** Bytes that are no marker's segment hide no scans: the reader goes on right after them. */
-  @Test
-  void scansHiddenFromACountAreFound() throws Exception {
+  /**
+   * A marker no picture has hides no scans behind the length it claims: production's reader, the
+   * JDK's own libjpeg, goes on right after it. (Homebrew's JDK refuses such a file.)
+   */
+  @ParameterizedTest
+  @ValueSource(ints = {0x02, 0xDE, 0xDF, 0xF0, 0xFD})
+  void scansHiddenFromACountAreFound(int marker) throws Exception {
     byte[] trap = Photos.jpegOfScans(2000, 2000, 2000);
-    // Before the second scan: a marker there is none of, with a "length" over all the others.
+    // Before the second scan, with a "length" over all the others.
     int second = trap.length - 2 - 10 * 1999;
     byte[] hidden =
         ByteBuffer.allocate(trap.length + 4)
             .put(trap, 0, second)
-            .putInt(0xFF02FFFF)
+            .putInt(0xFF00FFFF | marker << 16)
             .put(trap, second, trap.length - second)
             .array();
 

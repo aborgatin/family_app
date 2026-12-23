@@ -1352,7 +1352,9 @@ Written only by the push and read only by the pull, but for the pictures of cove
 metadata. Each maker has its own limits and reads one picture at a time, so Links' pictures never
 wait for a Recipe's cover, nor the other way round. A stranger's picture takes at most ~75 MB
 meanwhile, on top of a cover's (`CoverImage`). `UnusablePictureException` says why there is
-none; the caller's error codes are its own.
+none; the caller's error codes are its own. A JPEG's scans are counted as production's reader
+meets them (the libjpeg inside Temurin's JRE), which is more lenient than the one of Homebrew's JDK:
+try a change to the count on the image's JRE too.
 
 ### `files`
 
