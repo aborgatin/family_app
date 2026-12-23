@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { asApiError, errorMessage, NETWORK_UNAVAILABLE, type ErrorMessage } from '@/shared/api';
+import { uploadFailureMessages, type ErrorMessage } from '@/shared/api';
+import { UPLOAD_MAX_SIZE } from '@/shared/files';
 import { ConfirmRow, CoverHeader, FileRow, GroupedSection } from '@/shared/ui';
 import { RecipeCover } from './RecipeCover';
-import { COVER_MAX_SIZE, COVER_TYPES } from './recipeLimits';
+import { COVER_TYPES } from './recipeLimits';
 import type { Recipe, useRecipes } from './useRecipes';
 
 interface CoverSectionProps {
@@ -22,7 +23,7 @@ export function CoverSection({ recipe, recipes }: CoverSectionProps) {
   const covered = recipe.coverId !== null;
 
   async function upload(photo: File) {
-    if (photo.size > COVER_MAX_SIZE) {
+    if (photo.size > UPLOAD_MAX_SIZE) {
       setFailure({ key: 'errors.recipeCoverTooLarge', values: {} });
       return;
     }
@@ -31,12 +32,7 @@ export function CoverSection({ recipe, recipes }: CoverSectionProps) {
     try {
       await recipes.setCover(recipe, photo);
     } catch (error: unknown) {
-      const apiError = asApiError(error);
-      setFailure(
-        apiError.code === NETWORK_UNAVAILABLE
-          ? { key: 'recipes.coverNeedsInternet', values: {} }
-          : errorMessage(apiError),
-      );
+      setFailure(uploadFailureMessages(error, [], 'recipes.coverNeedsInternet').formMessage);
     } finally {
       setUploading(false);
     }

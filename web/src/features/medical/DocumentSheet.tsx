@@ -1,7 +1,12 @@
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fieldMessageKey, type ErrorMessage, type FieldMessages } from '@/shared/api';
+import {
+  fieldMessageKey,
+  uploadFailureMessages,
+  type ErrorMessage,
+  type FieldMessages,
+} from '@/shared/api';
 import { dayOf } from '@/shared/dates';
 import {
   ConfirmRow,
@@ -16,13 +21,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import { fileKind, type MedicalDocument } from './medicalTypes';
-import {
-  DOCUMENT_TYPES,
-  documentFileError,
-  titleOf,
-  uploadFailureMessages,
-  type DocumentDetails,
-} from './useDocuments';
+import { DOCUMENT_TYPES, documentFileError, titleOf, type DocumentDetails } from './useDocuments';
 
 type Field = 'file' | 'title' | 'date';
 const FIELDS: readonly Field[] = ['file', 'title', 'date'];
@@ -111,7 +110,11 @@ export function DocumentSheet({ mode, onClose }: DocumentSheetProps) {
       }
       onClose();
     } catch (error: unknown) {
-      const { fieldMessages, formMessage } = uploadFailureMessages(error, FIELDS);
+      const { fieldMessages, formMessage } = uploadFailureMessages(
+        error,
+        FIELDS,
+        'medical.uploadNeedsInternet',
+      );
       setFieldErrors(fieldMessages);
       setFormError(formMessage);
       setSaving(false);

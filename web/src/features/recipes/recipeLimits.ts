@@ -16,9 +16,6 @@ export const STEP_MAX = 4000;
 /** Ingredients, and steps, of one Recipe. */
 export const ENTRIES_MAX = 100;
 
-/** The largest photo a cover is made from: 20 MB. */
-export const COVER_MAX_SIZE = 20 * 1024 * 1024;
-
 /** The photos a cover is made from. Named one by one, so an iPhone gives its HEIC photos as JPEG. */
 export const COVER_TYPES = 'image/jpeg,image/png';
 
