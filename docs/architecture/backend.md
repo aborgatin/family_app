@@ -1357,11 +1357,14 @@ Written only by the push and read only by the pull, but for the pictures of cove
   `RecipeCovers`, so an Assistant's upload (#254) calls its `set(recipeId, file, alongside)`;
   `alongside` runs in the transaction that gives the Recipe its cover.
   - `CoverImage` makes the photo small (`picture.SmallPictures`): JPEG or PNG by its content
-    (`recipe.cover_unsupported_type`), at most 20 MB and 60 megapixels (`recipe.cover_too_large`),
-    turned the right way up by its EXIF, at most 1280 pixels long and 400 KB, a JPEG with no
-    metadata. Only that is stored. One photo is decoded at a time, since a large one takes 50 to
-    450 MB of memory (`CoverImage`). Of the file's metadata only the EXIF is read: a PNG's
-    compressed texts could unpack to gigabytes.
+    (`recipe.cover_unsupported_type`), at most 20 MB, 60 megapixels, 65,535
+    pixels a side (a JPEG has no more, so any panorama fits; a wider PNG could take over 1 GB) and
+    30 scans of a progressive JPEG (a photo has about ten; thousands would take minutes), else
+    `recipe.cover_too_large`; turned the right way up by its EXIF, at most 1280 pixels long and 400
+    KB, a JPEG with no metadata. Only that is stored. One photo is decoded at a time, since a large
+    one takes 50 to 450 MB of memory (`CoverImage`; ~600 MB for a progressive JPEG of four
+    channels). Of the file's metadata only the EXIF is read: a PNG's compressed texts could unpack
+    to gigabytes.
   - An object never changes: it is stored under `recipe-covers/<new id>` (`files`), then the row's
     `coverId` names it, as a new Version for every device. The server makes the id, so a push may
     only clear `coverId` (or repeat the current one).
@@ -1386,7 +1389,9 @@ Written only by the push and read only by the pull, but for the pictures of cove
 metadata. Each maker has its own limits and reads one picture at a time, so Links' pictures never
 wait for a Recipe's cover, nor the other way round. A stranger's picture takes at most ~75 MB
 meanwhile, on top of a cover's (`CoverImage`). `UnusablePictureException` says why there is
-none; the caller's error codes are its own.
+none; the caller's error codes are its own. A JPEG's scans are counted as production's reader
+meets them (the libjpeg inside Temurin's JRE), which is more lenient than the one of Homebrew's JDK:
+try a change to the count on the image's JRE too.
 
 ### `files`
 
@@ -1567,7 +1572,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |
 | 503    | `link.video_busy`                                 | three videos are being uploaded already, or two of this Member's |
 | 404    | `link.picture_not_found`                          | `GET /api/links/pictures/{id}`: no Link the Member sees has it, or its object is gone (`params.pictureId`) |
-| 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB or 60 megapixels                                   |
+| 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB, 60 megapixels, 65,535 pixels a side or 30 scans   |
 | 415    | `recipe.cover_unsupported_type`                   | a cover's photo that is not a readable JPEG or PNG by its content             |
 | 413    | `document.too_large`                              | a Document's file over 20 MB                                                  |
 | 415    | `document.unsupported_type`                       | a Document's file that is not a PDF, JPEG, PNG or HEIC/HEIF by its content    |
@@ -1916,6 +1921,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `@Import({PostgresTestcontainer.class, TestClock.Config.class})`, `@Autowired TestClock clock`,
   then `clock.setToday(LocalDate.of(…))` (noon of that day in the JVM's zone, far from midnight)
   or `clock.set(instant)`; see `lists.ItemRepeatCopySyncTest`.
+- **No Dock icon**: Gradle's `Test` tasks and `bootRun` set `java.awt.headless=true`, since a test
+  that reads pictures without Spring would otherwise put Java into the Mac's Dock and take the
+  focus.
 - **HTTP seam (T1)**: `@SpringBootTest @AutoConfigureMockMvc @Import(PostgresTestcontainer.class)`.
   `PostgresTestcontainer` provides PostgreSQL 18 through `@ServiceConnection`; Spring reuses one
   container per test context. Flyway runs as in production. Assertions go through HTTP only; JDBC is

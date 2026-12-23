@@ -48,6 +48,11 @@ public final class SmallPictures {
   /** What ImageIO reads that a file may be, as it names the formats. */
   private static final Set<String> FORMATS = Set.of("jpeg", "png");
 
+  /** The second bytes of a JPEG's markers, after 0xFF. */
+  private static final int END_OF_IMAGE = 0xD9;
+
+  private static final int START_OF_SCAN = 0xDA;
+
   /**
    * What a file may be, checked before it is decoded: a small file can claim far more than the
    * memory holds, or keep the reader busy for as long as it likes.
@@ -58,27 +63,50 @@ public final class SmallPictures {
    */
   public record Limits(long pixels, int side, int scans) {
 
-    /** For files of people who are trusted not to send a trap. */
-    public static Limits ofPixels(long pixels) {
-      return new Limits(pixels, Integer.MAX_VALUE, Integer.MAX_VALUE);
-    }
-
     private boolean allow(int width, int height) {
       return (long) width * height <= pixels && Math.max(width, height) <= side;
     }
 
     /**
-     * How many scans a JPEG has, at most: the bytes that start one are never among its pixels, and
-     * rare in what else is in the file.
+     * How many scans the reader would meet in a JPEG. Not the bytes that look like one's start in a
+     * segment (a thumbnail in the metadata) or after the picture (a phone's "motion photo" has a
+     * video there). Whatever the reader could go on from in a broken file is looked through too.
      */
     private static int scansOf(byte[] jpeg) {
       int scans = 0;
-      for (int i = 1; i < jpeg.length; i++) {
-        if (jpeg[i - 1] == (byte) 0xFF && jpeg[i] == (byte) 0xDA) {
+      int at = 0;
+      while (at < jpeg.length - 1) {
+        int marker = jpeg[at + 1] & 0xFF;
+        if (jpeg[at] != (byte) 0xFF || marker == 0xFF) {
+          at++;
+          continue;
+        }
+        at += 2;
+        // Tables alone, with an end of their own, may come before the picture.
+        if (marker == END_OF_IMAGE && scans > 0) {
+          break;
+        }
+        if (marker == START_OF_SCAN) {
           scans++;
+        }
+        if (hasLength(marker) && at < jpeg.length - 1) {
+          at += Math.max(2, (jpeg[at] & 0xFF) << 8 | (jpeg[at + 1] & 0xFF));
         }
       }
       return scans;
+    }
+
+    /**
+     * Whether the reader skips a segment of the length that follows the marker: tables and frames,
+     * a scan's header, the metadata and a comment. After any other it goes on right behind the
+     * marker, also after one no picture has (production's reader only warns of it), so a length
+     * there could hide scans.
+     */
+    private static boolean hasLength(int marker) {
+      return (marker >= 0xC0 && marker <= 0xCF)
+          || (marker >= START_OF_SCAN && marker <= 0xDD)
+          || (marker >= 0xE0 && marker <= 0xEF)
+          || marker == 0xFE;
     }
   }
 
