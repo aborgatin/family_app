@@ -1,4 +1,5 @@
 import { subscribeServerReachable } from '@/shared/api';
+import { backoff } from '@/shared/retry';
 import { storedVersion } from './localStore';
 
 /*
@@ -14,15 +15,11 @@ import { storedVersion } from './localStore';
 
 export const LIVE_UPDATES_URL = '/api/sync/events';
 
-const FIRST_RETRY_MS = 1000;
-const LAST_RETRY_MS = 30_000;
-
 /** Opens the stream, calling `onNewerVersion` when the server is ahead; returns the close. */
 export function openLiveUpdates(onNewerVersion: () => void): () => void {
   let source: EventSource | undefined;
   let closed = false;
-  let retryDelay = 0;
-  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  const retry = backoff(1000, 30_000);
 
   const onChanged = (event: MessageEvent<string>) => {
     const version = versionOf(event.data);
@@ -33,23 +30,17 @@ export function openLiveUpdates(onNewerVersion: () => void): () => void {
   };
 
   const connect = () => {
-    clearTimeout(retryTimer);
+    retry.cancel();
     source?.close();
     const current = new EventSource(LIVE_UPDATES_URL);
     source = current;
     current.addEventListener('changed', onChanged);
     current.addEventListener('open', () => {
-      retryDelay = 0;
+      retry.worked();
     });
     current.addEventListener('error', () => {
-      if (current === source && current.readyState === EventSource.CLOSED) scheduleRetry();
+      if (current === source && current.readyState === EventSource.CLOSED) retry.failed(connect);
     });
-  };
-
-  const scheduleRetry = () => {
-    retryDelay = retryDelay === 0 ? FIRST_RETRY_MS : Math.min(retryDelay * 2, LAST_RETRY_MS);
-    clearTimeout(retryTimer);
-    retryTimer = setTimeout(connect, retryDelay);
   };
 
   /** The network, the server or the app is back: reopen a stream the browser gave up on. */
@@ -69,7 +60,7 @@ export function openLiveUpdates(onNewerVersion: () => void): () => void {
 
   return () => {
     closed = true;
-    clearTimeout(retryTimer);
+    retry.cancel();
     source?.close();
     window.removeEventListener('online', reconnectIfGivenUp);
     document.removeEventListener('visibilitychange', onVisibilityChange);
