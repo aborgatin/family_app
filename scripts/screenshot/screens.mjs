@@ -5095,6 +5095,9 @@ export default {
         { click: 'role=banner >> role=link[name="Кино"]' },
         { waitFor: "text=youtube.com · видео" },
         async (page) => {
+          // Chrome still has what it showed of the video in the page's memory.
+          await page.reload();
+          await page.getByRole("link", { name: /^Дюна/ }).waitFor();
           await page.context().setOffline(true);
           await page.getByRole("link", { name: /^Дюна/ }).click();
         },

@@ -66,6 +66,7 @@ export function VideoSection({ link, videoId }: { link: Link; videoId: string })
   return (
     <GroupedSection messages={[{ text: t(stopped.key, stopped.values), announce: true }]}>
       <ListRow
+        accent
         title={t('links.video.retry')}
         onClick={() => {
           // The player again; it says again what is wrong. Offline any answer brings it back.
