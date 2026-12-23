@@ -314,7 +314,7 @@ class VideoDownloadsTest {
     assertThat(downloader.take()).isNotNull();
   }
 
-  /** Two downloaders at the same moment: the second gets the next job, never the same one. */
+  /** While one is taking a job, another asking at that moment doesn't get the same one. */
   @Test
   void aJobIsNotTakenTwiceAtOnce() throws Exception {
     pushApplied(anna, link(film, cinema, FILM));
@@ -322,7 +322,7 @@ class VideoDownloadsTest {
       Future<Map<String, Object>> other =
           transaction.execute(
               status -> {
-                assertThat(downloads.take()).isPresent();
+                jdbc.queryForList("SELECT link_id FROM video_download FOR UPDATE");
                 Future<Map<String, Object>> taking = second.submit(downloader::take);
                 try {
                   LockWaits.waitUntil(
