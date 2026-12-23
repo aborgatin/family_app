@@ -4557,6 +4557,25 @@ export default {
         { wait: 400 },
       ],
     },
+    // Everything under «Купить» unticked: nothing to add, only choices to remember.
+    {
+      name: "recipe-to-shopping-remember",
+      group: "Recipes",
+      path: "/recipes",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...allRecipes,
+        ...toShopping("Борщ"),
+        { waitFor: 'role=checkbox[name="Говядина"]' },
+        async (page) => {
+          const toBuy = page.getByRole("region", { name: "Купить" });
+          for (const row of await toBuy.locator("label").all()) await row.click();
+        },
+        { waitFor: 'role=dialog >> role=button[name="Готово"]' },
+        { wait: 400 },
+      ],
+    },
     {
       name: "recipe-to-shopping-no-list",
       group: "Recipes",
