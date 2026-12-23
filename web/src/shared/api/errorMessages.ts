@@ -30,6 +30,7 @@ const ERROR_KEYS: Readonly<Record<string, MessageKey>> = {
   'document.file_missing': 'errors.documentFileMissing',
   'document.event_has_document': 'errors.documentEventHasDocument',
   'recipe.not_found': 'errors.recipeNotFound',
+  'link.picture_not_found': 'errors.linkPictureNotFound',
   'recipe.cover_not_found': 'errors.recipeCoverNotFound',
   'recipe.cover_too_large': 'errors.recipeCoverTooLarge',
   'recipe.cover_unsupported_type': 'errors.recipeCoverUnsupportedType',

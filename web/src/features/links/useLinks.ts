@@ -16,6 +16,9 @@ interface LinkRow {
   address: string;
   title: string | null;
   note: string | null;
+  /** The title and picture of the page, which the server reads later; none until then. */
+  pageTitle?: string | null;
+  pictureId?: string | null;
   creatorId: string;
   /** ISO-8601: the server's moment, this device's until its copy arrives. */
   createdAt: string;
@@ -55,9 +58,16 @@ export function newLinkId(): string {
   return crypto.randomUUID();
 }
 
-/** What a Link's row is called: its title, without one its note, without a note its address. */
-export function shownName(link: Pick<LinkRow, 'title' | 'note' | 'address'>): string {
-  return link.title ?? link.note ?? link.address;
+/** The title shown: the Members' own, without one the page's (the server's `SavedLink`). */
+export function shownTitle(link: Pick<LinkRow, 'title' | 'pageTitle'>): string | null {
+  return link.title ?? link.pageTitle ?? null;
+}
+
+/** What a Link's row is called: the title shown, else its note, else its address. */
+export function shownName(
+  link: Pick<LinkRow, 'title' | 'pageTitle' | 'note' | 'address'>,
+): string {
+  return shownTitle(link) ?? link.note ?? link.address;
 }
 
 /** Newest first; those the server hasn't seen yet before the others, whatever this device's clock. */
@@ -105,11 +115,11 @@ function searched(text: string): string {
   return text.toLowerCase().replaceAll('ё', 'е');
 }
 
-/** The Links whose title, note or address contains `text`, ignoring case and ё/е. */
+/** The Links whose title shown, note or address contains `text`, ignoring case and ё/е. */
 export function findLinks(links: readonly Link[], text: string): Link[] {
   const wanted = searched(text.trim());
-  return links.filter(({ title, note, address }) =>
-    [title, note, address].some((field) => field !== null && searched(field).includes(wanted)),
+  return links.filter((link) =>
+    [shownTitle(link), link.note, link.address].some((field) => field !== null && searched(field).includes(wanted)),
   );
 }
 
@@ -178,7 +188,9 @@ export function useLinks() {
         throw new ApiError(400, 'validation.failed', { errors: [{ field, code }] });
       }
       const value = field === 'address' ? typed.trim() : trimmedOrNone(typed);
-      await upsertRow('link', id, { [field]: value });
+      // The preview was the old address's: the server drops it too, and reads the new page.
+      const local = field === 'address' ? { pageTitle: null, pictureId: null } : undefined;
+      await upsertRow('link', id, { [field]: value }, local);
       return value ?? '';
     },
     [],
