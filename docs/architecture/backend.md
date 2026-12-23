@@ -88,6 +88,7 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 | `VIDEOS_ENCRYPTION_KEY`, `VIDEOS_FOLDER`, `VIDEOS_S3_ENDPOINT`, `VIDEOS_S3_BUCKET`, `VIDEOS_S3_ACCESS_KEY_ID`, `VIDEOS_S3_SECRET_ACCESS_KEY` | as `DOCUMENTS_*` | the kept videos of Links: a key and a bucket (or folder) of their own, with the same rules (`VideosProperties`, `LargeEncryptedFiles`) |
 | `VIDEOS_MAX_SIZE` (`links.videos.max-size`)                         | `1GB`             | the largest video taken (`KeptVideos`). The multipart limit of 20 MB stays for every other upload |
 | `DOWNLOADER_SERVER_KEY` (`links.downloader.server-key`)             | none: no downloads | the key of the downloader on the server (`DownloaderKeys`), at least 32 characters, or the app doesn't start |
+| `DOWNLOADER_HOME_KEY` (`links.downloader.home-key`)                 | none: the server's refusal is final | the key of the home downloader (#269), as long, and another one than the server's; alone it turns nothing on |
 | `SCREENSHOT_CLOCK_START` (`screenshot.clock-start`), with the profile `screenshot` | unset | `scripts/screenshot.sh --date` only: the local date-time the `Clock` reads at startup (`TimeConfig`) |
 
 The `notifications.*` keys bind to `notifications.push.NotificationsProperties`. A missing or
@@ -1313,9 +1314,17 @@ is the one type it takes from there.
     or given another one while it has no video, is a job (`newAddress`, in the push itself, so quiet
     writes count too); so is one a Member asks for (`ask`). Nothing here publishes `LinkAdded`,
     changes the last-used Folder or sends a push.
+  - **Two downloaders** (#269, `Downloader`), told apart by their keys: the server's always tries
+    first. With `DOWNLOADER_HOME_KEY` set, a job it ends as `FAILED` or loses for good goes on to
+    the home one (`for_home`), and the Link says `WAITING_FOR_HOME` until that one knows of a
+    video; the other results are final. Neither gets, nor can speak for, the other's jobs. At home a
+    lost job waits again (up to 20 times, as laptops are closed), and seven days after it began to
+    wait an unfinished one is `FAILED`, whether or not the Mac was ever on. Asking again after that
+    starts from the server; asking while it waits changes nothing. Each has an upload place of its
+    own (`KeptVideos.storeDownload`), as a home line can take hours.
   - `link.video_state` (`VideoState`, synced as `videoState`) says how far it is: `CHECKING`,
-    `DOWNLOADING`, `LONG`, `TOO_LARGE`, `FAILED`, `NOT_VIDEO`; none while never tried, or with a
-    video. A client shows nothing for one it doesn't know, so more can come.
+    `DOWNLOADING`, `WAITING_FOR_HOME`, `LONG`, `TOO_LARGE`, `FAILED`, `NOT_VIDEO`; none while never
+    tried, or with a video. A client shows nothing for one it doesn't know, so more can come.
   - Each **taking** of a job has an id of its own, for ten minutes, longer with every
     `going`, three hours in all. One that runs out is given out again, three times at most, then it
     is `FAILED`; so is one a Member asked for after a day. A late or second result finds no job and
@@ -1323,15 +1332,15 @@ is the one type it takes from there.
     (`forget`), and a file that arrives then is deleted again.
   - `ask` lifts the ten minutes (`MAX_LENGTH`), never `VIDEOS_MAX_SIZE`; trying a failed one again
     keeps the limit it had.
-  - The downloader's side, with its key only (Security, below): `POST /api/downloader/jobs` → `200
+  - A downloader's side, with its key only (Security, below): `POST /api/downloader/jobs` → `200
     {id, address, maxSeconds, maxBytes}` (`maxSeconds: null` for any length) or `204`; `POST
     …/{id}/going` `{video}`: still at it, and whether it is a video by now; `POST …/{id}/result`
     `{result}`: `NOT_VIDEO`, `LONG`, `TOO_LARGE` or `FAILED`; `POST …/{id}/video`, the file as the
     body. `410 downloader_job.gone` when the job is no longer its. A job tells the address and
     nothing of the Member, Folder, title or note.
-  - Tested by `links.VideoDownloadsTest`, `links.DownloaderAccessTest` (its key opens nothing else,
-    no other login opens its endpoints) and `links.DownloaderOffTest`; `links.TestDownloader` plays
-    the program.
+  - Tested by `links.VideoDownloadsTest`, `links.HomeDownloaderTest`, `links.DownloaderAccessTest`
+    (its key opens nothing else, no other login opens its endpoints) and `links.DownloaderOffTest`;
+    `links.TestDownloader` plays the program.
 - **The program** (`downloader/`, Python with yt-dlp and ffmpeg, an image of its own; running it:
   [`deployment.md`](deployment.md#the-downloader)): `jobs.py` takes one job after another, asks
   yt-dlp what the address is, picks formats (`formats.py`: H.264 with AAC up to 720p, joined, never
@@ -1339,12 +1348,17 @@ is the one type it takes from there.
   - **Limits it must keep**: no logins, cookies or proxies, nothing that gets around a site's
     refusal; a refused video stays a Link. Only sites yt-dlp knows by name (`--ies
     default,-generic`). The address goes after `--`, never through a shell.
-  - `guarded.py` runs yt-dlp under an audit hook: every connection goes to a public IP, whatever a
-    name or a redirect says, and no other program (ffmpeg) is given an address. The key isn't in
-    that process's environment.
+  - **At home there is no container** (#269), so the program itself keeps what one would, in both
+    places. `guarded.py` runs yt-dlp under an audit hook: every connection goes to a public IP,
+    whatever a name or a redirect says; no program but ffmpeg starts, and it is given no address.
+    That process ends itself over 600 MB. ffmpeg reads single files only (`READABLE`), never a
+    list, which could name the computer's own videos. Neither yt-dlp's configuration, plugins and
+    cookies on that computer nor its proxy settings are used, and the key isn't in the environment
+    of what is started. What is left: yt-dlp runs with the rights of its user.
   - What a site says reaches neither the app nor the log, which gives the reason in words of its
     own (`processes.reason`).
-  - Working files are in `/data/work`, emptied after every job and at start.
+  - The key is `DOWNLOADER_KEY`, or in the file `DOWNLOADER_KEY_FILE`, refused when others can read
+    it. Working files are in `/data/work`, emptied after every job and at start.
   - Tested by `scripts/downloader-test.sh` in the image itself without a network: the real yt-dlp
     and ffmpeg on a made-up site and app (`tests/fakes.py`). No test calls a real site.
 - **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
@@ -1746,8 +1760,9 @@ is a wrong key. The principal is named by the Member id, as a session's. Without
 shortcut_key.invalid` with `WWW-Authenticate: Bearer`. No other chain reads a Shortcut key, so
 everywhere else, `/mcp` included, its holder is not logged in. The key is never logged.
 
-The downloader's chain (#268) matches `/api/downloader/**` and is built the same way: only the
-operator's key (`DOWNLOADER_SERVER_KEY`, compared by hash in constant time), else `401
+The downloaders' chain (#268) matches `/api/downloader/**` and is built the same way: only the
+operator's two keys (`DOWNLOADER_SERVER_KEY`, `DOWNLOADER_HOME_KEY`, compared by hash in constant
+time; the principal is the `Downloader`), else `401
 downloader_key.invalid`; without a key set, nobody gets in. It is no Member, and nobody elsewhere.
 
 `family.auth.SecurityConfig` holds the API chain (no matcher, no `@Order`, so it runs last):
@@ -1885,6 +1900,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V55__link_preview.sql`         | `link.page_title`, `link.picture_id` (unique; both optional): what the server read of the Link's page; `pending_link_preview` (→ `link` cascading; `address`, `attempts`, `due_at`): the pages still to be read (#263) |
 | `V56__link_video.sql`           | `link.video_id` (unique), `video_size`, `video_chunk_size`, `video_type`; `link.address` optional; `unused_video`: objects still to be deleted (#267) |
 | `V57__video_download.sql`       | `link.video_state` (none with a video); `video_download` (→ `link` cascading; the address, whose taking it is and until when): the downloader's jobs (#268) |
+| `V58__home_downloader.sql`      | `video_download.for_home`: the server's downloader failed, the job is for the one at home (#269) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

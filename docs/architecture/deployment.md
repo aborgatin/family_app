@@ -34,6 +34,8 @@ step with the headings).
   up
 - [The downloader](#the-downloader): the optional service that gets the videos of saved Links:
   turning it on and off, its log, updating yt-dlp
+- [The home downloader](#the-home-downloader): the same program on a Mac at home, for what sites
+  refuse the server: setting it up, checking it, its log, updating, removing it
 - [Backups](#backups): `deploy/backup.sh`, the B2 and R2 targets, encryption, pruning, the Documents
   mirror, cron
 - [Restore](#restore): `deploy/restore.sh`, listing and restoring a dump, restoring Document files
@@ -257,6 +259,7 @@ the backup scripts (`ENV_FILE` overrides the path; process environment wins over
 | `VIDEOS_S3_ACCESS_KEY_ID`, `VIDEOS_S3_SECRET_ACCESS_KEY`            | required                                   | app: that bucket's R2 API token                                        |
 | `VIDEOS_MAX_SIZE`                                                   | `1GB`                                      | app: the largest video taken                                           |
 | `DOWNLOADER_SERVER_KEY`                                             | blank: off; `openssl rand -hex 32`         | app and `downloader`: the key of [the downloader](#the-downloader)     |
+| `DOWNLOADER_HOME_KEY`                                               | blank: none; `openssl rand -hex 32`        | app: the key of [the home downloader](#the-home-downloader)            |
 | `COMPOSE_PROFILES`                                                  | none; `downloader`                         | Compose: starts the optional service                                   |
 | `TZ`                                                                | `Europe/Berlin`                            | all containers; the host must use the same zone for cron               |
 | `BACKUP_REMOTES`                                                    | `"b2:<bucket> r2:<bucket>"` (required)     | `backup.sh`, `restore.sh`: rclone targets, space-separated             |
@@ -577,6 +580,55 @@ Links saved from then on are tried by themselves; older ones have «Скачат
 It has at most 768 MB of memory, one CPU and 128 processes, and gives way to the app when both want
 the CPU. A job needs up to three times `VIDEOS_MAX_SIZE` of disk, freed when it ends. **What a site
 refuses stays a Link**: YouTube refuses servers often, and nothing here gets around that.
+
+## The home downloader
+
+Optional (#269), beside [the one on the server](#the-downloader), which must be on: the same program
+on a Mac at home, started at login. It gets the videos sites refuse the server, whenever the Mac is
+awake; until then the Link says «Видео скачается позже», for seven days at most. It asks the app for
+jobs, so nothing is opened on the Mac or the router. It never keeps the Mac awake, and has no window
+and no Dock icon.
+
+**Set it up:**
+
+1. On the server, in `.env`: `DOWNLOADER_HOME_KEY` from `openssl rand -hex 32`, another one than
+   `DOWNLOADER_SERVER_KEY`; then `docker compose up -d`.
+2. On the Mac: `brew install python ffmpeg` (Python 3.11 or newer; macOS brings an older one).
+3. In a checkout of this repository, as yourself, without `sudo`:
+
+   ```sh
+   downloader/home.sh install https://<DOMAIN>
+   ```
+
+   It asks for the key, which isn't shown. macOS may say that a background item was added. The
+   program is copied, so the checkout may change; only these commands need it.
+4. **Check it**, after a minute:
+
+   ```sh
+   downloader/home.sh status
+   ```
+
+   says `state: running` and `The app answers, and takes the key`. Then save a Link to a video the
+   server is refused: its job and `kept` appear here.
+
+- **Log**: the end of it is in `status`, all of it in
+  `~/Library/Application Support/io.github.aborgatin.family-downloader/log`; its lines are
+  [the server's](#the-downloader). `the app refuses the key`: run `install` again with the key of
+  the server's `.env`.
+- **Update yt-dlp**, when sites begin to fail: `downloader/home.sh update`; the next job uses it. A
+  newer program: `git pull`, then `install` again, with an empty key for the one there is. The same
+  after Homebrew has moved to another Python and `status` shows that it doesn't run.
+- **Stop it** until the next login: `downloader/home.sh stop`, and `start`.
+- **Remove it**: `downloader/home.sh uninstall` stops it and removes the program, the key, the log
+  and its launchd item. Then blank `DOWNLOADER_HOME_KEY` on the server and `docker compose up -d`:
+  what still waited has failed, and the server's refusals are final again. Python and ffmpeg stay.
+- **A lost Mac, or a new key**: change `DOWNLOADER_HOME_KEY`, `docker compose up -d`, `install`
+  again; the server's downloader keeps its own.
+
+All it has is that folder, which only you can open, and
+`~/Library/LaunchAgents/io.github.aborgatin.family-downloader.plist`, without the key. The files of
+a job are deleted when it ends, and after a crash at the next start. There is no container around it
+here; what it keeps to instead: [`backend.md`](backend.md) `links`, "The program".
 
 ## Backups
 
