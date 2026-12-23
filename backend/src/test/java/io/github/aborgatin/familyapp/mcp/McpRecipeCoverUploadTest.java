@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.mcp;
 
+import static io.github.aborgatin.familyapp.RecipeOperations.recipe;
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
 import static io.github.aborgatin.familyapp.mcp.McpClients.error;
 import static io.github.aborgatin.familyapp.mcp.McpMedicalWriteToolsTest.arguments;
@@ -66,7 +67,7 @@ class McpRecipeCoverUploadTest {
     clock.set(Instant.parse("2026-12-20T09:30:00Z"));
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
-    SyncRequests.pushApplied(anna, SyncRequests.upsert("recipe", borsch, "{\"name\":\"Борщ\"}"));
+    SyncRequests.pushApplied(anna, recipe(borsch, "Борщ"));
     claude = clients.assistantOf(anna);
   }
 
@@ -127,7 +128,7 @@ class McpRecipeCoverUploadTest {
   void aCoversUrlIsOfItsOwnRecipeAndEndsWithTheConnection() throws Exception {
     byte[] photo = Photos.jpeg(60, 40);
     UUID plov = UUID.randomUUID();
-    SyncRequests.pushApplied(anna, SyncRequests.upsert("recipe", plov, "{\"name\":\"Плов\"}"));
+    SyncRequests.pushApplied(anna, recipe(plov, "Плов"));
     String used = uploadUrl(photo.length);
     String unused = uploadUrl(photo.length);
     put(used, photo);

@@ -9,6 +9,7 @@ import {
 } from '@/shared/api';
 import { useLoad } from '@/shared/load';
 import { resyncSubscription } from '@/shared/push';
+import { backoff } from '@/shared/retry';
 import {
   claimLocalStore,
   onSessionEnded,
@@ -37,10 +38,6 @@ function isPublic(pathname: string): boolean {
  * app started with no connection as the Member whose data the device holds.
  */
 type DeviceSession = Session & { fromDevice?: true };
-
-/** Backoff of the session check after starting from the device: 1 s doubling to 30 s. */
-const FIRST_RECHECK_MS = 1000;
-const LAST_RECHECK_MS = 30_000;
 
 /**
  * The server's session, except that a device with a pending logout stays logged out: its session
@@ -192,21 +189,18 @@ export function AuthGuard({ children }: { children?: ReactNode }) {
     if (!fromDevice) return undefined;
     let active = true;
     let asking = false;
-    let delay = FIRST_RECHECK_MS;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const retry = backoff(1000, 30_000);
     const recheck = () => {
       if (asking || !active) return;
       asking = true;
-      clearTimeout(timer);
+      retry.cancel();
       sessionOnThisDevice().then(
         (session) => {
           if (active) update((): Session => session);
         },
         () => {
           asking = false;
-          if (!active) return;
-          timer = setTimeout(recheck, delay);
-          delay = Math.min(delay * 2, LAST_RECHECK_MS);
+          if (active) retry.failed(recheck);
         },
       );
     };
@@ -218,10 +212,12 @@ export function AuthGuard({ children }: { children?: ReactNode }) {
     });
     window.addEventListener('online', recheck);
     document.addEventListener('visibilitychange', onVisibilityChange);
-    timer = setTimeout(recheck, delay);
+    retry.failed(recheck);
+    // The start itself doesn't count: the first failed recheck waits the first wait too.
+    retry.worked();
     return () => {
       active = false;
-      clearTimeout(timer);
+      retry.cancel();
       unsubscribe();
       window.removeEventListener('online', recheck);
       document.removeEventListener('visibilitychange', onVisibilityChange);

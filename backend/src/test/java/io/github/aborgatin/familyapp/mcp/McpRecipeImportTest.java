@@ -99,6 +99,13 @@ class McpRecipeImportTest {
     assertThat(put.statusCode()).as(put.body()).isEqualTo(201);
   }
 
+  /** Boris's Claude and Anna's ChatGPT: neither has the import of Anna's Claude. */
+  List<McpSyncClient> others() throws Exception {
+    return List.of(
+        clients.assistantOf(boris),
+        clients.writingMedicalOf(anna, "ChatGPT", AssistantConnectionsTest.CHATGPT));
+  }
+
   String undone() {
     clock.set(clock.instant().plus(Duration.ofMinutes(1)));
     return call(claude, "undo_import", arguments("importId", IMPORT));
@@ -209,6 +216,35 @@ class McpRecipeImportTest {
     assertThat(names()).isEmpty();
   }
 
+  /** Before V51 an import run again created a deleted Recipe once more, so it has two of a name. */
+  @Test
+  void ofTwoRecipesOfOneNameTheOneThatIsThereIsAnswered() throws Exception {
+    String deleted = imported("Борщ");
+    String there = imported("Плов");
+    SyncRequests.pushApplied(boris, SyncRequests.delete("recipe", UUID.fromString(deleted)));
+    jdbc.update(
+        "UPDATE assistant_import_record SET created_name = 'Борщ' WHERE record_id = ?",
+        UUID.fromString(there));
+
+    String again = call(claude, "create_recipe", recipe("Борщ", null));
+
+    assertThat(JsonPath.<Boolean>read(again, "$.deleted")).isFalse();
+    assertThat(JsonPath.<String>read(again, "$.recipe.id")).isEqualTo(there);
+  }
+
+  @Test
+  void anotherMembersOrAssistantsImportOfTheSameIdKnowsNothingOfThisOne() throws Exception {
+    String borsch = imported("Борщ");
+    SyncRequests.pushApplied(boris, SyncRequests.delete("recipe", UUID.fromString(borsch)));
+
+    for (McpSyncClient other : others()) {
+      String answer = call(other, "create_recipe", recipe("Борщ", null));
+      assertThat(JsonPath.<Boolean>read(answer, "$.existing")).isFalse();
+      assertThat(JsonPath.<Boolean>read(answer, "$.deleted")).isFalse();
+    }
+    assertThat(names()).containsExactly("Борщ", "Борщ");
+  }
+
   @Test
   void afterAnUndoTheImportCreatesAllOfItAgainAlsoWhatAMemberHadDeleted() throws Exception {
     String borsch = imported("Борщ");
@@ -307,9 +343,7 @@ class McpRecipeImportTest {
   void anotherMembersOrAssistantsImportIdIsNotFound() throws Exception {
     imported("Борщ");
 
-    McpSyncClient chatGpt =
-        clients.writingMedicalOf(anna, "ChatGPT", AssistantConnectionsTest.CHATGPT);
-    for (McpSyncClient other : List.of(clients.assistantOf(boris), chatGpt)) {
+    for (McpSyncClient other : others()) {
       String refused = error(other, "undo_import", arguments("importId", IMPORT));
       assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("assistant_import.not_found");
       assertThat(JsonPath.<String>read(refused, "$.message")).doesNotContainIgnoringCase("медкарт");

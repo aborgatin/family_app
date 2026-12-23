@@ -684,10 +684,10 @@ class Tools {
               + " import as one row, it can be undone whole within 7 days, and it can be run again"
               + " after a break: a recipe the import already added with the same name and source is"
               + " answered with existing: true, not added twice, also when the Family renamed it"
-              + " since. With deleted: true (and recipe null) the Family deleted it since: leave it"
-              + " so. After undo_import a new run adds what is gone again. So give two different"
-              + " recipes of an import different names, and a recipe the same name and source in"
-              + " every run.");
+              + " since. So give two different recipes of an import different names, and a recipe"
+              + " the same name and source in every run. With deleted: true (and recipe null) the"
+              + " Family deleted it since: leave it so. After undo_import a new run adds what is"
+              + " gone again.");
 
   private static final Map<String, Object> FILE_SIZE =
       Map.of("type", "integer", "minimum", 1, "description", "The file's size in bytes.");

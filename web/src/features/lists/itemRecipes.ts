@@ -38,7 +38,8 @@ export interface RecipesOnList {
   recipeIds: ReadonlySet<string>;
   /**
    * ×: the Recipe's open Items are no longer its own, and those there only for it go; one another
-   * Recipe (not a deleted one) needs too, one a Member typed and a bought one stay. Resolves with what to `restore`.
+   * Recipe (not a deleted one) needs too, one a Member typed and a bought one stay. Resolves with
+   * what to `restore`.
    */
   takeBack: (recipeId: string) => Promise<TakenBack>;
   /**
@@ -78,9 +79,9 @@ export function useItemRecipes(): ItemRecipe[] | undefined {
 
 /**
  * «Из рецептов» of one Shopping list, by Recipe ids: this feature knows nothing else of Recipes.
- * `savedIds` are the Recipes there are (keep the array while they are the same): a link to a deleted
- * one keeps no Item on the List.
- * Reads and writes on this device, so it works offline; `undefined` until the first local read.
+ * `savedIds` are the Recipes there are (keep the array while they are the same): a link to a
+ * deleted one keeps no Item on the List. Reads and writes on this device, so it works offline;
+ * `undefined` until the first local read.
  *
  * × sends only that the links are gone. An Item is taken off this device's copy when nothing here
  * says it is there for another reason, but the server has the last word: it also knows what the
