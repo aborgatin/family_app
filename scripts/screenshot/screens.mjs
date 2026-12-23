@@ -621,8 +621,16 @@ const downloads = async (page, { sql }) => {
   await page.reload();
   await page.waitForSelector("text=/скачиваем видео/");
 };
+/** After `downloads`: «Дюна» was refused to the server, and waits for the computer at home (#269). */
+const waitingForHome = async (page, { sql }) => {
+  await sql(
+    "UPDATE link SET video_state = 'WAITING_FOR_HOME' WHERE id = '11c00000-0000-4000-8000-000000000001';",
+  );
+  await page.reload();
+  await page.waitForSelector("text=/видео скачается позже/");
+};
 /** The screen of one Link of «Кино», by its row's name, in its state. */
-const linkDownload = (name, row, shown) => ({
+const linkDownload = (name, row, shown, ...before) => ({
   name,
   group: "Links",
   path: "/links",
@@ -630,6 +638,7 @@ const linkDownload = (name, row, shown) => ({
   steps: [
     ...cinemaFolder,
     downloads,
+    ...before,
     { click: `role=link[name=${row}]` },
     { waitFor: `role=main >> text=${shown}` },
     { waitFor: "text=/^Добавил/" },
@@ -5104,8 +5113,16 @@ export default {
       isolate: true,
       steps: [...cinemaFolder, downloads],
     },
+    {
+      name: "folder-download-waiting",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, downloads, waitingForHome],
+    },
     // …and on the screen of each.
     linkDownload("link-downloading", "/^Дюна/", "Скачиваем видео…"),
+    linkDownload("link-download-waiting", "/^Дюна/", "Видео скачается позже", waitingForHome),
     linkDownload("link-download-failed", "/^Как снимали/", "Не получилось скачать"),
     linkDownload("link-download-too-large", "/^Афиша/", "Видео слишком большое"),
     linkDownload("link-download-long", "/zelyonaya/", "Скачать"),

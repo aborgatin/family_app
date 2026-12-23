@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.links.VideoDownloads.Job;
+import io.github.aborgatin.familyapp.links.downloader.Downloader;
 import io.github.aborgatin.familyapp.links.video.CheckedVideo;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -10,6 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,7 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * All the downloader can do (spec #235, ticket #268), with its key and nothing else ({@code
+ * All a downloader can do (spec #235, ticket #268), with its key and nothing else ({@code
  * links.downloader.DownloaderSecurityConfig}): take a job and say what became of it, under the id
  * the job was taken with. {@code 410} says that the job is no longer its: nothing it does counts,
  * so it stops. The program is {@code downloader/} at the repo root; backend.md "links" has the
@@ -65,9 +67,9 @@ class DownloaderController {
 
   /** The next job, or {@code 204}. */
   @PostMapping
-  ResponseEntity<TakenJob> take() {
+  ResponseEntity<TakenJob> take(@AuthenticationPrincipal Downloader downloader) {
     return downloads
-        .take()
+        .take(downloader)
         .map(job -> ResponseEntity.ok(answer(job)))
         .orElseGet(() -> ResponseEntity.noContent().build());
   }
@@ -79,8 +81,11 @@ class DownloaderController {
 
   @PostMapping("/{jobId}/going")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  void going(@PathVariable UUID jobId, @RequestBody Going going) {
-    if (!downloads.going(jobId, going.video())) {
+  void going(
+      @AuthenticationPrincipal Downloader downloader,
+      @PathVariable UUID jobId,
+      @RequestBody Going going) {
+    if (!downloads.going(downloader, jobId, going.video())) {
       throw gone();
     }
   }
@@ -88,11 +93,14 @@ class DownloaderController {
   /** The same answer when it comes late or twice, and then changes nothing. */
   @PostMapping("/{jobId}/result")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  void result(@PathVariable UUID jobId, @RequestBody Ended ended) {
+  void result(
+      @AuthenticationPrincipal Downloader downloader,
+      @PathVariable UUID jobId,
+      @RequestBody Ended ended) {
     if (ended.result() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
     }
-    downloads.ended(jobId, ended.result().state);
+    downloads.ended(downloader, jobId, ended.result().state);
   }
 
   /**
@@ -102,8 +110,11 @@ class DownloaderController {
    */
   @PostMapping("/{jobId}/video")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  void video(@PathVariable UUID jobId, HttpServletRequest request) {
-    if (!downloads.isRunning(jobId)) {
+  void video(
+      @AuthenticationPrincipal Downloader downloader,
+      @PathVariable UUID jobId,
+      HttpServletRequest request) {
+    if (!downloads.isRunning(downloader, jobId)) {
       throw gone();
     }
     try {
@@ -111,14 +122,16 @@ class DownloaderController {
         throw CheckedVideo.tooLarge(videos.maxBytes());
       }
       if (!videos.storeDownload(
-          request.getInputStream(), video -> downloads.arrived(jobId, video))) {
+          downloader,
+          request.getInputStream(),
+          video -> downloads.arrived(downloader, jobId, video))) {
         throw gone();
       }
     } catch (ApiException refused) {
       if (refused.status() == HttpStatus.PAYLOAD_TOO_LARGE) {
-        downloads.ended(jobId, VideoState.TOO_LARGE);
+        downloads.ended(downloader, jobId, VideoState.TOO_LARGE);
       } else if (refused.status() == HttpStatus.UNSUPPORTED_MEDIA_TYPE) {
-        downloads.ended(jobId, VideoState.FAILED);
+        downloads.ended(downloader, jobId, VideoState.FAILED);
       }
       throw refused;
     } catch (IOException e) { // The upload broke off: the job goes on.

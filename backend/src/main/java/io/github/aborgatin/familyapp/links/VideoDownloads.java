@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.error.ApiException;
+import io.github.aborgatin.familyapp.links.downloader.Downloader;
 import io.github.aborgatin.familyapp.links.downloader.DownloaderKeys;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.sql.Timestamp;
@@ -18,12 +19,16 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The downloader's jobs ({@code video_download}, spec #235, ticket #268): which Links' videos are
+ * The downloaders' jobs ({@code video_download}, spec #235, ticket #268): which Links' videos are
  * to be got from their source, and what became of it ({@link VideoState}). The app never calls the
  * downloader: it takes a job, says from time to time that it is still at it, and reports a result
  * or uploads the video, each under the id of that taking. A taking lapses {@link #LEASE} after the
  * last word of it; the job can then be taken again, under another id, so what comes late finds no
  * job and changes nothing.
+ *
+ * <p>The server's downloader tries first. With a home one set up ({@link DownloaderKeys#home},
+ * ticket #269), a job the server's was refused or lost waits for that one, which gets no other; its
+ * own takings lapse back into the wait until it is over ({@link #WAIT_FOR_HOME}).
  *
  * <p>Off without a key ({@link DownloaderKeys#enabled}): no Link becomes a job. A change of a
  * Link's state is a quiet write of the Link, under the {@link SyncLock}: no {@link LinkAdded}, no
@@ -43,6 +48,12 @@ class VideoDownloads {
 
   private static final int MAX_TAKINGS = 3;
 
+  /** At home a job is lost whenever the laptop is closed over it, so far more often. */
+  private static final int MAX_TAKINGS_AT_HOME = 20;
+
+  /** How long a job waits to be finished at home, from when the server's downloader gave it up. */
+  private static final Duration WAIT_FOR_HOME = Duration.ofDays(7);
+
   /** How long after it was first taken, or asked for, a job nobody finished has failed. */
   private static final Duration GIVE_UP = Duration.ofDays(1);
 
@@ -52,6 +63,8 @@ class VideoDownloads {
   record Job(UUID id, String address, boolean anyLength) {}
 
   private record Running(UUID linkId, @Nullable String state) {}
+
+  private record Lost(UUID linkId, boolean forHome, boolean over) {}
 
   private final JdbcTemplate jdbc;
   private final LinkRepository links;
@@ -97,7 +110,9 @@ class VideoDownloads {
       throw new ApiException(HttpStatus.CONFLICT, "link.downloads_off");
     }
     VideoState state = link.videoState();
-    if (state == VideoState.CHECKING || state == VideoState.DOWNLOADING) {
+    if (state == VideoState.CHECKING
+        || state == VideoState.DOWNLOADING
+        || state == VideoState.WAITING_FOR_HOME) {
       return;
     }
     boolean anyLength =
@@ -142,11 +157,11 @@ class VideoDownloads {
         folderId);
   }
 
-  // For the downloader
+  // For a downloader
 
-  /** The job waiting longest, now taken, or empty. */
+  /** The job waiting longest for this downloader, now taken, or empty. */
   @Transactional
-  Optional<Job> take() {
+  Optional<Job> take(Downloader downloader) {
     endLost();
     Instant now = clock.instant();
     return jdbc
@@ -156,7 +171,7 @@ class VideoDownloads {
               takings = takings + 1, gives_up_at = coalesce(gives_up_at, ?)
             WHERE link_id = (
               SELECT link_id FROM video_download
-              WHERE NOT ended AND (take_id IS NULL OR lapses_at <= ?)
+              WHERE NOT ended AND for_home = ? AND (take_id IS NULL OR lapses_at <= ?)
               ORDER BY wanted_at, link_id LIMIT 1 FOR UPDATE SKIP LOCKED)
             RETURNING take_id, address, any_length
             """,
@@ -168,6 +183,7 @@ class VideoDownloads {
             Timestamp.from(now),
             Timestamp.from(now.plus(LEASE)),
             Timestamp.from(now.plus(GIVE_UP)),
+            downloader == Downloader.HOME,
             Timestamp.from(now))
         .stream()
         .findFirst();
@@ -178,14 +194,14 @@ class VideoDownloads {
    * Link shows from now on. {@code false}: the job is no longer its, so it may stop.
    */
   @Transactional
-  boolean going(UUID takeId, boolean video) {
-    Optional<Running> job = running(takeId);
+  boolean going(Downloader downloader, UUID takeId, boolean video) {
+    Optional<Running> job = running(downloader, takeId);
     if (job.isEmpty()) {
       return false;
     }
     if (video && !VideoState.DOWNLOADING.name().equals(job.get().state())) {
       lock.lock();
-      if (running(takeId).isEmpty()) {
+      if (running(downloader, takeId).isEmpty()) {
         return false;
       }
       show(job.get().linkId(), VideoState.DOWNLOADING);
@@ -203,26 +219,37 @@ class VideoDownloads {
         == 1;
   }
 
-  /** The job ended without a video. One that is no longer the downloader's changes nothing. */
+  /**
+   * The job ended without a video; as {@code FAILED} at the server's, it goes on to the home one.
+   * One that is no longer the downloader's changes nothing.
+   */
   @Transactional
-  void ended(UUID takeId, VideoState state) {
-    if (running(takeId).isEmpty()) {
+  void ended(Downloader downloader, UUID takeId, VideoState state) {
+    if (running(downloader, takeId).isEmpty()) {
       return;
     }
     lock.lock();
-    running(takeId).ifPresent(job -> end(job.linkId(), state));
+    running(downloader, takeId)
+        .ifPresent(
+            job -> {
+              if (state == VideoState.FAILED && downloader == Downloader.SERVER) {
+                serverFailed(job.linkId());
+              } else {
+                end(job.linkId(), state);
+              }
+            });
   }
 
   /** Whether the job is still the downloader's. */
   @Transactional(readOnly = true)
-  boolean isRunning(UUID takeId) {
-    return running(takeId).isPresent();
+  boolean isRunning(Downloader downloader, UUID takeId) {
+    return running(downloader, takeId).isPresent();
   }
 
   /** Puts the video on the job's Link, under the lock; {@code false}: nobody wants it any more. */
   @Transactional(propagation = Propagation.MANDATORY)
-  boolean arrived(UUID takeId, KeptVideo video) {
-    Optional<Running> job = running(takeId);
+  boolean arrived(Downloader downloader, UUID takeId, KeptVideo video) {
+    Optional<Running> job = running(downloader, takeId);
     job.ifPresent(
         running -> {
           Link link = links.findById(running.linkId()).orElseThrow();
@@ -234,46 +261,93 @@ class VideoDownloads {
   }
 
   /**
-   * Ends as failed the jobs lost too often, and those nobody finished in time: the downloader died
-   * or was turned off, and a Link doesn't say for ever that its video is coming. Every {@link
-   * #take} does it, and {@link LostDownloads} for when none comes.
+   * Looks after the lost jobs: the downloader died, sleeps or was turned off, and a Link doesn't
+   * say for ever that its video is coming. One lost too often, or that nobody finished in time, is
+   * over: the server's goes home, the home one's has failed. Before that a home one waits again.
+   * Every {@link #take} does it, and {@link LostDownloads} for when none comes.
    */
   @Transactional
   void endLost() {
-    if (!lost().isEmpty()) {
-      lock.lock();
-      lost().forEach(linkId -> end(linkId, VideoState.FAILED));
+    if (lost().isEmpty()) {
+      return;
+    }
+    lock.lock();
+    for (Lost job : lost()) {
+      if (!job.over()) {
+        waitForHome(job.linkId());
+      } else if (job.forHome()) {
+        end(job.linkId(), VideoState.FAILED);
+      } else {
+        serverFailed(job.linkId());
+      }
     }
   }
 
-  private List<UUID> lost() {
+  /** The jobs nobody is at that are over, and those taken at home that aren't. */
+  private List<Lost> lost() {
     Timestamp now = Timestamp.from(clock.instant());
-    return jdbc.queryForList(
+    return jdbc.query(
         """
-        SELECT link_id FROM video_download
-        WHERE NOT ended AND (take_id IS NULL OR lapses_at <= ?)
-          AND (takings >= ? OR gives_up_at <= ?)
+        SELECT link_id, for_home, over FROM (
+          SELECT link_id, for_home, take_id,
+            takings >= CASE WHEN for_home THEN ? ELSE ? END OR coalesce(gives_up_at <= ?, FALSE)
+              OR (for_home AND NOT ?) AS over
+          FROM video_download
+          WHERE NOT ended AND (take_id IS NULL OR lapses_at <= ?)) AS nobodys
+        WHERE over OR (for_home AND take_id IS NOT NULL)
         """,
-        UUID.class,
-        now,
+        (row, i) ->
+            new Lost(
+                row.getObject("link_id", UUID.class),
+                row.getBoolean("for_home"),
+                row.getBoolean("over")),
+        MAX_TAKINGS_AT_HOME,
         MAX_TAKINGS,
+        now,
+        keys.home(),
         now);
   }
 
-  private Optional<Running> running(UUID takeId) {
+  private Optional<Running> running(Downloader downloader, UUID takeId) {
     return jdbc
         .query(
             """
             SELECT d.link_id, l.video_state
             FROM video_download d JOIN link l ON l.id = d.link_id
-            WHERE d.take_id = ? AND d.lapses_at > ?
+            WHERE d.take_id = ? AND d.for_home = ? AND d.lapses_at > ?
             """,
             (row, i) ->
                 new Running(row.getObject("link_id", UUID.class), row.getString("video_state")),
             takeId,
+            downloader == Downloader.HOME,
             Timestamp.from(clock.instant()))
         .stream()
         .findFirst();
+  }
+
+  /** Hands the job on to the home downloader, or ends it when there is none. */
+  private void serverFailed(UUID linkId) {
+    if (!keys.home()) {
+      end(linkId, VideoState.FAILED);
+      return;
+    }
+    jdbc.update(
+        """
+        UPDATE video_download SET for_home = TRUE, takings = 0, gives_up_at = ? WHERE link_id = ?
+        """,
+        Timestamp.from(clock.instant().plus(WAIT_FOR_HOME)),
+        linkId);
+    waitForHome(linkId);
+  }
+
+  private void waitForHome(UUID linkId) {
+    jdbc.update(
+        """
+        UPDATE video_download SET take_id = NULL, taken_at = NULL, lapses_at = NULL
+        WHERE link_id = ?
+        """,
+        linkId);
+    show(linkId, VideoState.WAITING_FOR_HOME);
   }
 
   private void end(UUID linkId, VideoState state) {

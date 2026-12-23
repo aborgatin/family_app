@@ -23,8 +23,15 @@ record TestDownloader(MockMvc mvc, String key, String ip) {
   /** The key a test's app is configured with. */
   static final String KEY = "tests-only-downloader-key-of-32-characters";
 
+  /** The home downloader's (#269), where a test sets one up. */
+  static final String HOME_KEY = "tests-only-home-downloader-key-of-32-characters";
+
   static TestDownloader of(MockMvc mvc) {
     return with(mvc, KEY);
+  }
+
+  static TestDownloader atHome(MockMvc mvc) {
+    return with(mvc, HOME_KEY);
   }
 
   static TestDownloader with(MockMvc mvc, String key) {

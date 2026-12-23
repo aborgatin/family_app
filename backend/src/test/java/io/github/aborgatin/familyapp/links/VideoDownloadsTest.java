@@ -381,6 +381,17 @@ class VideoDownloadsTest {
     assertThat(downloader.take()).containsEntry("address", "https://vimeo.com/2");
   }
 
+  /** The operator took the home key away (#269): what waited for home has failed. */
+  @Test
+  void aJobThatWaitsForAHomeDownloaderThereIsNoMoreHasFailed() throws Exception {
+    pushApplied(anna, link(film, cinema, FILM));
+    jdbc.update("UPDATE video_download SET for_home = TRUE");
+
+    downloads.endLost();
+
+    assertThat(state()).isEqualTo("FAILED");
+  }
+
   // What changes while a job runs
 
   @Test

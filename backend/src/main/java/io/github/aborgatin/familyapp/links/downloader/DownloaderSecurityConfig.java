@@ -28,9 +28,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * The downloader's chain (spec #235, ticket #268), built as the iOS Shortcut's ({@code
- * links.shortcut.ShortcutSecurityConfig}): what is under {@link #PATH} takes the downloader's key
- * ({@link DownloaderKeys}) and nothing else, and no other chain reads that key. So what the key can
- * do is what is under this path. It is no Member's: the principal is {@code downloader}.
+ * links.shortcut.ShortcutSecurityConfig}): what is under {@link #PATH} takes a downloader's key
+ * ({@link DownloaderKeys}) and nothing else, and no other chain reads those keys. So what a key can
+ * do is what is under this path. It is no Member's: the principal is the {@link Downloader}.
  */
 @ConditionalOnWebApplication
 @Configuration(proxyBeanMethods = false)
@@ -71,8 +71,8 @@ class DownloaderSecurityConfig {
   }
 
   /**
-   * Makes a request with the key the downloader's, for this request only. The key is random and
-   * long, so wrong ones aren't counted. Never logs the header.
+   * Makes a request with a downloader's key that downloader's, for this request only. The key is
+   * random and long, so wrong ones aren't counted. Never logs the header.
    */
   private static final class KeyFilter extends OncePerRequestFilter {
 
@@ -87,15 +87,16 @@ class DownloaderSecurityConfig {
         HttpServletRequest request, HttpServletResponse response, FilterChain chain)
         throws ServletException, IOException {
       String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-      if (header != null
-          && header.regionMatches(true, 0, BEARER, 0, BEARER.length())
-          && keys.matches(header.substring(BEARER.length()).strip())) {
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(
-            new PreAuthenticatedAuthenticationToken("downloader", "", List.of()));
-        SecurityContextHolder.setContext(context);
+      if (header != null && header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
+        keys.whose(header.substring(BEARER.length()).strip()).ifPresent(this::authenticate);
       }
       chain.doFilter(request, response);
+    }
+
+    private void authenticate(Downloader downloader) {
+      SecurityContext context = SecurityContextHolder.createEmptyContext();
+      context.setAuthentication(new PreAuthenticatedAuthenticationToken(downloader, "", List.of()));
+      SecurityContextHolder.setContext(context);
     }
   }
 }
