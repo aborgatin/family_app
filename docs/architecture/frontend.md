@@ -883,17 +883,19 @@ Everything visual is specified in [`design.md`](../design.md). In short:
 ## Settings
 
 `/settings` (`SettingsPage`, spec #222) is a short table of contents, back to «Семья», that fits one
-phone screen; each row but «Тема» opens a screen of its own, and a value on the right only ever
-shows a state, never a count. Top to bottom: the profile card (a `ListRow` with a large `Initials`,
-the Member's name and «Имя, пароль, выход», to «Профиль»); an untitled group of «Уведомления» (value
-«Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too), «Ассистенты» (value
-the connected Assistants' names, «Claude, ChatGPT», from `useConnectedAssistantNames()` of
-`features/assistants`, which loads `GET /api/assistants`; no value while loading, offline, failed or
-with none), «Главный экран» (what Home shows and in what order, below) and «Тема» (`ThemeRow`, a
-`SelectRow`); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with the
-one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening `/whats-new`,
-see "Data access"). Every row starts with an `IconSquare`: bell red, sparkles teal, home green,
-sunMoon indigo, shared blue, pill pink, gift orange.
+phone screen; each row but «Тема» and «Новогодний режим» opens a screen of its own, and a value on
+the right only ever shows a state, never a count. Top to bottom: the profile card (a `ListRow` with
+a large `Initials`, the Member's name and «Имя, пароль, выход», to «Профиль»); an untitled group of
+«Уведомления» (value «Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too),
+«Ассистенты» (value the connected Assistants' names, «Claude, ChatGPT», from
+`useConnectedAssistantNames()` of `features/assistants`, which loads `GET /api/assistants`; no value
+while loading, offline, failed or with none), «Главный экран» (what Home shows and in what order,
+below), «Тема» (`ThemeRow`, a `SelectRow`) and «Новогодний
+режим» (`NewYearRow`, a `SwitchRow`, see "New Year" below); «Общее для семьи» with «Взрослые и дети»
+and «Лекарства»; and last the group with the one row «Что нового» (`AnnouncementListSection` from
+`features/notifications`, opening `/whats-new`, see "Data access"). Every row starts with an
+`IconSquare`: bell red, sparkles teal, home green, sunMoon indigo, tree green, shared blue, pill
+pink, gift orange.
 
 | Screen | Route | Built by | Back to |
 | --- | --- | --- | --- |
@@ -1124,10 +1126,13 @@ Its `id` never changes, as the choices name it. While it is a trial it:
 Tests: `home/homeBlocks.test.tsx` for the blocks, and `home/moduleChoices.test.tsx`, which puts
 Modules of its own in place of `MODULES`.
 
-**New Year**: from 15 December to 14 January, every year by the device's calendar, Home wraps its
-content in the kit's `NewYear` (falling snow, snow on the tiles, hats on the Children) and its
-`Page` has a `subtitle`: «До Нового года 9 дней», from 1 January «С Новым годом!». The dates are in
-`features/home/newYear.ts` (`useDaysToNewYear()`, over `useNow()`). Test: `home/newYear.test.tsx`.
+**New Year**: while «Новогодний режим» is on, Home wraps its content in the kit's `NewYear` (falling
+snow, snow on the tiles, hats on the Children) and its `Page` has a `subtitle`: «До Нового года 9
+дней», from 1 to 14 January «С Новым годом!». The mode turns on by itself on 15 December and off on
+15 January, every year by the device's calendar; its switch in Settings is always there and flips it
+on any day, for this device only, until the season next starts or ends (`localStorage`
+`family-app.new-year` holds the period it was flipped in). All of it is `useNewYearMode()`
+(`features/settings/newYear.ts`, over `useNow()`). Test: `home/newYear.test.tsx`.
 
 **«Сегодня»** (`TodaySection`, #209): what needs this Member's attention today, all from the local
 store. It puts together two hooks and renders nothing until both have read what they need, or with

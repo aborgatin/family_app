@@ -4,6 +4,7 @@ import { useSession } from '@/features/auth';
 import { MEDICINES_SETTINGS_PATH } from '@/features/medical';
 import { AnnouncementListSection } from '@/features/notifications';
 import { GroupedSection, IconSquare, Initials, ListRow, Page, Sections } from '@/shared/ui';
+import { NewYearRow } from './NewYearRow';
 import {
   SETTINGS_FAMILY_PATH,
   SETTINGS_NOTIFICATIONS_PATH,
@@ -20,9 +21,10 @@ interface SettingsPageProps {
 
 /**
  * The Settings screen (`/settings`), «Настройки», a short table of contents (spec #222): the
- * profile card; «Уведомления», «Ассистенты», «Главный экран» and «Тема»; «Общее для семьи»
- * («Взрослые и дети», «Лекарства»); then «Что нового». Each row but «Тема» opens its own screen; a value on the right
- * only ever shows a state, never a count.
+ * profile card; «Уведомления», «Ассистенты», «Главный экран», «Тема» and
+ * «Новогодний режим»; «Общее для семьи» («Взрослые и дети», «Лекарства»); then «Что нового». Each
+ * row but «Тема» and «Новогодний режим» opens its own screen; a value on the right only ever shows
+ * a state, never a count.
  */
 export function SettingsPage({ homePath, homeChoicesPath }: SettingsPageProps) {
   const { t } = useTranslation();
@@ -64,6 +66,7 @@ export function SettingsPage({ homePath, homeChoicesPath }: SettingsPageProps) {
             to={homeChoicesPath}
           />
           <ThemeRow />
+          <NewYearRow />
         </GroupedSection>
         <GroupedSection header={t('settings.shared')}>
           <ListRow
