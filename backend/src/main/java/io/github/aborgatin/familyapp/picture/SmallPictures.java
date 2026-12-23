@@ -48,6 +48,13 @@ public final class SmallPictures {
   /** What ImageIO reads that a file may be, as it names the formats. */
   private static final Set<String> FORMATS = Set.of("jpeg", "png");
 
+  /** The second bytes of a JPEG's markers, after 0xFF. */
+  private static final int FIRST_WITH_LENGTH = 0xC0;
+
+  private static final int FIRST_RESTART = 0xD0;
+  private static final int END_OF_IMAGE = 0xD9;
+  private static final int START_OF_SCAN = 0xDA;
+
   /**
    * What a file may be, checked before it is decoded: a small file can claim far more than the
    * memory holds, or keep the reader busy for as long as it likes.
@@ -58,24 +65,38 @@ public final class SmallPictures {
    */
   public record Limits(long pixels, int side, int scans) {
 
-    /** For files of people who are trusted not to send a trap. */
-    public static Limits ofPixels(long pixels) {
-      return new Limits(pixels, Integer.MAX_VALUE, Integer.MAX_VALUE);
-    }
-
     private boolean allow(int width, int height) {
       return (long) width * height <= pixels && Math.max(width, height) <= side;
     }
 
     /**
-     * How many scans a JPEG has, at most: the bytes that start one are never among its pixels, and
-     * rare in what else is in the file.
+     * How many scans the reader would meet in a JPEG. Not the bytes that look like one's start in a
+     * segment (a thumbnail in the metadata) or after the picture (a phone's "motion photo" has a
+     * video there). Whatever the reader could go on from in a broken file is looked through too.
      */
     private static int scansOf(byte[] jpeg) {
       int scans = 0;
-      for (int i = 1; i < jpeg.length; i++) {
-        if (jpeg[i - 1] == (byte) 0xFF && jpeg[i] == (byte) 0xDA) {
+      int at = 0;
+      while (at < jpeg.length - 1) {
+        int marker = jpeg[at + 1] & 0xFF;
+        if (jpeg[at] != (byte) 0xFF || marker == 0xFF) {
+          at++;
+          continue;
+        }
+        at += 2;
+        // Tables alone, with an end of their own, may come before the picture.
+        if (marker == END_OF_IMAGE && scans > 0) {
+          break;
+        }
+        if (marker == START_OF_SCAN) {
           scans++;
+        }
+        // Below: no marker of a picture's, or (0) a byte of its pixels. Restarts, the start and the
+        // end of an image have no length.
+        if (marker >= FIRST_WITH_LENGTH
+            && (marker < FIRST_RESTART || marker > END_OF_IMAGE)
+            && at < jpeg.length - 1) {
+          at += Math.max(2, (jpeg[at] & 0xFF) << 8 | (jpeg[at + 1] & 0xFF));
         }
       }
       return scans;

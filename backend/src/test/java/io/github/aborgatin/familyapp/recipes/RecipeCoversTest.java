@@ -267,6 +267,71 @@ class RecipeCoversTest {
         .andExpect(jsonPath("$.code").value("recipe.cover_too_large"));
   }
 
+  /** A PNG is read by whole rows, so a wide enough one takes over a gigabyte of memory. */
+  @Test
+  void aSmallFileOfAnEndlesslyWidePictureIsTooLarge() throws Exception {
+    upload(anna, borsch, Photos.plainPng(1_000_000, 60))
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.code").value("recipe.cover_too_large"));
+  }
+
+  /** At 60 megapixels, 20 KB of such scans keep the reader busy for minutes. */
+  @Test
+  void aPhotoDrawnOverAndOverIsTooLarge() throws Exception {
+    upload(anna, borsch, Photos.jpegOfScans(2000, 2000, 2000))
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.code").value("recipe.cover_too_large"));
+  }
+
+  /** A phone's widest panorama, and the widest a JPEG can be written here. */
+  @ParameterizedTest
+  @CsvSource({"16382, 3600", "65500, 300"})
+  void aPanoramaIsTaken(int width, int height) throws Exception {
+    byte[] panorama =
+        Photos.encoded(Photos.quarters(width, height, BufferedImage.TYPE_3BYTE_BGR), "jpeg");
+
+    assertThat(shown(panorama).getWidth()).isEqualTo(1280);
+  }
+
+  /**
+   * A phone's "motion photo" is a JPEG with a video after it, where the bytes that would start a
+   * scan come up by chance; a thumbnail in the metadata has some too.
+   */
+  @Test
+  void aProgressivePhotoIsTakenWhateverElseIsInItsFile() throws Exception {
+    byte[] photo = Photos.progressive(4000, 3000);
+    byte[] likeScans = Photos.startsOfScans(1000);
+
+    for (byte[] file :
+        List.of(
+            photo,
+            Photos.withSegment(photo, 0xE1, likeScans),
+            ByteBuffer.allocate(photo.length + likeScans.length)
+                .put(photo)
+                .put(likeScans)
+                .array())) {
+      assertThat(Photos.quartersOf(shown(file))).containsExactly("red", "green", "blue", "white");
+    }
+  }
+
+  /** Bytes that are no marker's segment hide no scans: the reader goes on right after them. */
+  @Test
+  void scansHiddenFromACountAreFound() throws Exception {
+    byte[] trap = Photos.jpegOfScans(2000, 2000, 2000);
+    // Before the second scan: a marker there is none of, with a "length" over all the others.
+    int second = trap.length - 2 - 10 * 1999;
+    byte[] hidden =
+        ByteBuffer.allocate(trap.length + 4)
+            .put(trap, 0, second)
+            .putInt(0xFF02FFFF)
+            .put(trap, second, trap.length - second)
+            .array();
+
+    upload(anna, borsch, hidden)
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.code").value("recipe.cover_too_large"));
+  }
+
   @Test
   void anUploadWithoutAFileIsRefused() throws Exception {
     anna.postForm("/api/recipes/" + borsch + "/cover", Map.of())

@@ -13,7 +13,11 @@ import java.util.List;
 import java.util.Random;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 /**
  * Made-up pictures for the tests of covers and Links' pictures, as files, and what is seen in a
@@ -43,6 +47,33 @@ public final class Photos {
 
   public static byte[] jpeg(int width, int height) {
     return encoded(quarters(width, height, BufferedImage.TYPE_INT_RGB), "jpeg");
+  }
+
+  /** A progressive JPEG as programs write them, in about ten scans. */
+  static byte[] progressive(int width, int height) {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
+    try (MemoryCacheImageOutputStream out = new MemoryCacheImageOutputStream(bytes)) {
+      ImageWriteParam param = writer.getDefaultWriteParam();
+      param.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
+      writer.setOutput(out);
+      BufferedImage image = quarters(width, height, BufferedImage.TYPE_INT_RGB);
+      writer.write(null, new IIOImage(image, null, null), param);
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    } finally {
+      writer.dispose();
+    }
+    return bytes.toByteArray();
+  }
+
+  /** The two bytes that start a JPEG's scan, over and over. */
+  static byte[] startsOfScans(int times) {
+    ByteBuffer bytes = ByteBuffer.allocate(2 * times);
+    for (int i = 0; i < times; i++) {
+      bytes.putShort((short) 0xFFDA);
+    }
+    return bytes.array();
   }
 
   /** A photo with as much detail as there can be, so the hardest to make small. */
@@ -182,7 +213,7 @@ public final class Photos {
   }
 
   /** The JPEG with one more segment, right after its JFIF one. */
-  private static byte[] withSegment(byte[] jpeg, int marker, byte[] content) {
+  static byte[] withSegment(byte[] jpeg, int marker, byte[] content) {
     int after = 4 + ByteBuffer.wrap(jpeg).getShort(4);
     return ByteBuffer.allocate(jpeg.length + 4 + content.length)
         .put(jpeg, 0, after)
