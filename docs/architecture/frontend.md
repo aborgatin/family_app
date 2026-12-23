@@ -643,14 +643,15 @@ The synced hooks:
   (`listId`, `text`, and `categoryId` when added in a Category, `description` when one was typed in
   the add row's «Описание» line, #79; all in one upsert). On a Shopping list `add` first looks among
   the List's Items for one with the same name, both trimmed and lower-cased (#75; an open one first,
-  so there are never two open ones): an open one is left as it is and `add` resolves with it,
-  writing nothing; with none open, the most recently created Done one (as `itemsInCategories` orders
-  them) is set open in the add field's Category in one upsert (`done: false`, `categoryId`, `null`
-  for none, and the typed `description` only when one was typed; the Outbox sends only what
-  changed), clearing `doneById` / `doneAt` locally like `setDone`, and the server touches its Item
-  history. Todo and Wish lists may have two Items with one name. `rename` sends only `text`,
-  `describe` only `description` (blank as `null`), `move` only `categoryId` (`null` for the Unnamed
-  category), `setDone` only `done`, `remove` deletes; all resolve at once, offline too.
+  so there are never two open ones): an open one is left as it is, but for `typed: true`,
+  always sent, and `add` resolves with it; with none open, the most recently created Done one (as
+  `itemsInCategories` orders them) is set open in the add field's Category in one upsert (`done:
+  false`, `typed: true`, `categoryId`, `null` for none, and the typed `description` only when one
+  was typed; the Outbox sends only what changed), clearing `doneById` / `doneAt` locally like
+  `setDone`, and the server touches its Item history. Todo and Wish lists may have two Items with
+  one name. `rename` sends only `text`, `describe` only `description` (blank as `null`), `move` only
+  `categoryId` (`null` for the Unnamed category), `setDone` only `done` (and `untick: true` for a
+  Recipe's Item ticked back on, #256), `remove` deletes; all resolve at once, offline too.
   `ItemsSection` on the List screen: a `GroupedSection` headed «Товары» / «Задачи» / «Желания» with
   edit mode («Изменить») while it has open Items; each Item an `EditableRow` with a `DoneToggle`
   (named «Куплено «Молоко»» / «Выполнено «…»» / «Исполнено «…»») as `leading`, its text renamed in

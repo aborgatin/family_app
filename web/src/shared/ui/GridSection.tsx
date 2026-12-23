@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from './Link';
+import { SectionHeading } from './SectionHeading';
 
 /** A small text link at the right of a grid's header, already translated («Изменить»). */
 export interface GridAction {
@@ -27,9 +28,7 @@ export function GridSection({ header, action, className, children, after }: Grid
   return (
     <section aria-labelledby={headerId}>
       <div className="flex items-end justify-between gap-2 px-4 pb-1.5">
-        <h2 id={headerId} className="text-footnote text-secondary-label uppercase">
-          {header}
-        </h2>
+        <SectionHeading id={headerId}>{header}</SectionHeading>
         {action !== undefined && (
           <Link size="small" to={action.to} state={action.state}>
             {action.label}

@@ -6,7 +6,8 @@ import static io.github.aborgatin.familyapp.ListOperations.done;
 import static io.github.aborgatin.familyapp.ListOperations.list;
 import static io.github.aborgatin.familyapp.ListOperations.takeBack;
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
-import static io.github.aborgatin.familyapp.mcp.McpClients.error;
+import static io.github.aborgatin.familyapp.mcp.McpClients.code;
+import static io.github.aborgatin.familyapp.mcp.McpClients.summaries;
 import static io.github.aborgatin.familyapp.mcp.McpMedicalWriteToolsTest.arguments;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -16,9 +17,9 @@ import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.RecipeOperations;
 import io.github.aborgatin.familyapp.RuleCases;
 import io.github.aborgatin.familyapp.SyncRequests;
-import io.github.aborgatin.familyapp.sync.NameBasedId;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -94,12 +95,7 @@ class McpRecipeToShoppingTest {
 
   void atHome(String... names) throws Exception {
     for (String name : names) {
-      SyncRequests.pushApplied(
-          anna,
-          SyncRequests.upsert(
-              "usually_at_home",
-              NameBasedId.of(UUID.fromString("5b1f0a52-6c0e-4d0b-9a63-0e6f8f3d2c17"), name),
-              "{\"name\":\"%s\",\"atHome\":true}".formatted(name)));
+      SyncRequests.pushApplied(anna, RecipeOperations.usuallyAtHome(name, true));
     }
   }
 
@@ -246,11 +242,11 @@ class McpRecipeToShoppingTest {
     UUID recipe = recipe("Борщ", List.of("Лук", "Говядина", "Рис"));
     SyncRequests.pushApplied(boris, add(UUID.randomUUID(), groceries, "Рис"));
     toShopping(recipe, "dryRun", true);
-    assertThat(actions()).containsExactly("Добавил рецепт «Борщ»");
+    assertThat(summaries(anna)).containsExactly("Добавил рецепт «Борщ»");
 
     String answer = toShopping(recipe);
 
-    assertThat(actions())
+    assertThat(summaries(anna))
         .containsExactly(
             "Добавил 2 товара рецепта «Борщ» в «Супермаркет», 1 пропустил",
             "Добавил рецепт «Борщ»");
@@ -267,13 +263,13 @@ class McpRecipeToShoppingTest {
   void aSecondCallFindsAllOfItThereAndWritesNothing() throws Exception {
     UUID recipe = recipe("Борщ", List.of("Лук"));
     toShopping(recipe);
-    int actions = actions().size();
+    int actions = summaries(anna).size();
 
     String again = toShopping(recipe);
 
     assertThat(JsonPath.<List<String>>read(again, "$.alreadyOpen")).containsExactly("Лук");
     assertThat(rows("item")).hasSize(1);
-    assertThat(actions()).hasSize(actions);
+    assertThat(summaries(anna)).hasSize(actions);
   }
 
   @Test
@@ -285,7 +281,7 @@ class McpRecipeToShoppingTest {
 
     assertThat(linkedTo(recipe)).containsExactly("Лук");
     assertThat(rows("item").get(0)).containsEntry("typed", true);
-    assertThat(actions().get(0))
+    assertThat(summaries(anna).get(0))
         .isEqualTo("Отметил, что товары в «Супермаркет» нужны и для рецепта «Борщ»");
   }
 
@@ -297,25 +293,25 @@ class McpRecipeToShoppingTest {
     SyncRequests.pushApplied(boris, list(secret, "Подарки", "SHOPPING", "PRIVATE"));
     UUID recipe = recipe("Борщ", List.of("Лук"));
 
-    assertThat(code(recipe, todo)).isEqualTo("validation.failed");
-    String planned =
-        error(
-            claude,
-            TOOL,
-            Map.of("recipeId", recipe.toString(), "listId", todo.toString(), "dryRun", true));
-    assertThat(JsonPath.<String>read(planned, "$.code")).isEqualTo("validation.failed");
-    assertThat(code(recipe, secret)).isEqualTo("list.not_found");
-    assertThat(code(recipe, UUID.randomUUID())).isEqualTo("list.not_found");
-    assertThat(code(UUID.randomUUID(), groceries)).isEqualTo("recipe.not_found");
+    assertThat(refusal(recipe, todo)).isEqualTo("validation.failed");
+    assertThat(
+            code(
+                claude,
+                TOOL,
+                Map.of("recipeId", recipe.toString(), "listId", todo.toString(), "dryRun", true)))
+        .isEqualTo("validation.failed");
+    assertThat(refusal(recipe, secret)).isEqualTo("list.not_found");
+    assertThat(refusal(recipe, UUID.randomUUID())).isEqualTo("list.not_found");
+    assertThat(refusal(UUID.randomUUID(), groceries)).isEqualTo("recipe.not_found");
     SyncRequests.pushApplied(anna, SyncRequests.delete("list", groceries));
-    assertThat(code(recipe, groceries)).isEqualTo("list.not_found");
+    assertThat(refusal(recipe, groceries)).isEqualTo("list.not_found");
   }
 
   @Test
   void anItemAskedForWithAddItemsIsTypedAndStays() throws Exception {
     UUID recipe = recipe("Борщ", List.of("Лук"));
     toShopping(recipe);
-    int actions = actions().size();
+    int actions = summaries(anna).size();
 
     String answer =
         call(
@@ -324,7 +320,7 @@ class McpRecipeToShoppingTest {
             Map.of("listId", groceries.toString(), "items", List.of(Map.of("name", "лук"))));
 
     assertThat(JsonPath.<List<String>>read(answer, "$.skipped")).containsExactly("лук");
-    assertThat(actions()).hasSize(actions);
+    assertThat(summaries(anna)).hasSize(actions);
     Map<String, Object> onion = rows("item").get(0);
     assertThat(onion).containsEntry("typed", true);
     SyncRequests.pushApplied(
@@ -332,29 +328,26 @@ class McpRecipeToShoppingTest {
     assertThat(rows("item")).hasSize(1);
   }
 
-  private String code(UUID recipe, UUID list) {
-    return JsonPath.read(
-        error(claude, TOOL, Map.of("recipeId", recipe.toString(), "listId", list.toString())),
-        "$.code");
+  private String refusal(UUID recipe, UUID list) {
+    return code(claude, TOOL, Map.of("recipeId", recipe.toString(), "listId", list.toString()));
   }
 
   @Test
   void anEmptyListOfNamesIsRefusedNotTakenForAll() throws Exception {
     UUID recipe = recipe("Борщ", List.of("Лук"));
 
-    String refused =
-        error(
-            claude,
-            TOOL,
-            Map.of(
-                "recipeId", recipe.toString(), "listId", groceries.toString(), "names", List.of()));
-
-    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("validation.failed");
+    assertThat(
+            code(
+                claude,
+                TOOL,
+                Map.of(
+                    "recipeId",
+                    recipe.toString(),
+                    "listId",
+                    groceries.toString(),
+                    "names",
+                    List.of())))
+        .isEqualTo("validation.failed");
     assertThat(rows("item")).isEmpty();
-  }
-
-  /** The summaries in «Действия ассистентов», the newest first. */
-  private List<String> actions() {
-    return jdbc.queryForList("SELECT summary FROM assistant_action ORDER BY at DESC", String.class);
   }
 }

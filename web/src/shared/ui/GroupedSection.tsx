@@ -3,6 +3,7 @@ import { Button } from './Button';
 import { EditButton, type EditMode } from './EditButton';
 import { FIELD_FOCUS } from './fieldFocus';
 import { Link } from './Link';
+import { SectionHeading } from './SectionHeading';
 
 /** One line in a group's footer. */
 export interface SectionMessage {
@@ -165,9 +166,7 @@ export function GroupedSection({
           {header === undefined ? (
             <span />
           ) : (
-            <h2 id={headerId} className="text-footnote text-secondary-label uppercase">
-              {header}
-            </h2>
+            <SectionHeading id={headerId}>{header}</SectionHeading>
           )}
           {(action !== undefined || editInHeader) && (
             <div className="flex gap-4">

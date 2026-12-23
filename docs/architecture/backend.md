@@ -578,8 +578,8 @@ Items are in the same package (an Item belongs to its List): `ItemEntity` (`list
 - Item history: a create, a changed `text`, and Done → open each call `ItemHistoryService.used(list,
   text, categoryId, now)` in the same operation (below). A delete never touches the history.
 - `changesSince`: `listId`, `text`, `categoryId`, `description`, `dueDate` (`YYYY-MM-DD`), `dueTime`
-  (`HH:MM`), `repeat`, `assigneeId`, `done`, `doneById`, `doneAt`, `creatorId`, `createdAt`; a
-  tombstone for a deleted Item and for one whose List the Member may not see
+  (`HH:MM`), `repeat`, `assigneeId`, `done`, `doneById`, `doneAt`, `typed`, `creatorId`,
+  `createdAt`; a tombstone for a deleted Item and for one whose List the Member may not see
   (`VisibleLists.rowsVisibleTo`).
 
 Categories are in the same package too: `CategoryEntity` (`list_id`, `name`, `position`),
@@ -1632,8 +1632,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
    - `apply(operation)`: `return Outcome.deleteWins(operation, repository.findById(id),
      this::upsert, this::delete)` (the entity implements `sync.SyncedRecord`). It answers `IGNORED`
      for a deleted row and for deleting an unknown one (delete wins). A table with name-based ids
-     uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews), unless its
-     rows are never deleted (Module choices).
+     uses `Outcome.upsertRestores` instead (Area ratings, Check-ins, Monthly reviews, Items' links
+     to Recipes), unless its rows are never deleted (Module choices).
      `delete(entity)`: `markDeleted()`, `saveAndFlush` → `APPLIED`. `upsert(operation, existing)`:
      merge the carried fields (`operation.has/text`) over the stored ones, validate everything
      (unknown id: every required field must be there), throw `FieldErrors`/`ApiException` to reject,

@@ -19,9 +19,8 @@ interface ToastProps {
 /**
  * A short message about something that happened away from the screen, floating above the bottom
  * of the window, in the 640px column, until closed: «Не удалось сохранить» after the server
- * rejected a change, placed once by the app (inside `AppShell`); and, `info`, what an upcoming
- * `Tile` will be, placed by its `TileGrid`. Announced as an `alert`. On the tab screens it floats
- * above the `TabBar`.
+ * rejected a change, or, `info`, what a button just did («Отменить» as its `action`). Announced as
+ * an `alert`. On the tab screens it floats above the `TabBar`. design.md "Toast" lists its uses.
  */
 export function Toast({ message, onClose, action, tone = 'error' }: ToastProps) {
   const { t } = useTranslation();

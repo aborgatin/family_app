@@ -193,6 +193,23 @@ final class McpClients implements AutoCloseable {
     return text(result);
   }
 
+  /** The error code of the tool's call, which must be an error. */
+  static String code(McpSyncClient client, String tool, Map<String, Object> arguments) {
+    return JsonPath.read(error(client, tool, arguments), "$.code");
+  }
+
+  /** The Member's Assistant actions log, newest first: each row's summary. */
+  static List<String> summaries(Browser member) throws Exception {
+    String page =
+        member
+            .get("/api/assistants/actions")
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return JsonPath.read(page, "$.actions[*].summary");
+  }
+
   static String text(McpSchema.CallToolResult result) {
     return ((McpSchema.TextContent) result.content().get(0)).text();
   }

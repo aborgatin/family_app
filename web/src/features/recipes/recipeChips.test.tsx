@@ -80,6 +80,23 @@ function items() {
     );
 }
 
+/** Waits for the open Items, then the bought ones: they are read apart from the chips. */
+async function itemsAre(...texts: string[]) {
+  await waitFor(() => {
+    expect(items()).toEqual(texts);
+  });
+}
+
+/**
+ * Waits until the screen shows a later change of the server, so everything before it has had its
+ * time to show: then what isn't there won't come.
+ */
+async function settled() {
+  itemFor('Последний', [], { typed: true });
+  await announceChanges();
+  await screen.findByRole('textbox', { name: 'Товар «Последний»' });
+}
+
 /** Waits until the server's Items and links are exactly what this device shows. */
 async function serverHas(...texts: string[]) {
   await waitFor(() => {
@@ -120,6 +137,7 @@ describe('The chips «Из рецептов»', () => {
     await openList();
 
     expect(await screen.findByRole('textbox', { name: 'Товар «Соль»' })).toBeInTheDocument();
+    await settled();
     expect(chips()).toEqual([]);
   });
 
@@ -148,7 +166,7 @@ describe('The chips «Из рецептов»', () => {
     await announceChanges();
 
     await shows();
-    expect(items()).toEqual(['Лук']);
+    await itemsAre('Лук');
   });
 
   it('are not shown to a Member with the Module off; the Items are, and turning it on shows them', async () => {
@@ -156,6 +174,7 @@ describe('The chips «Из рецептов»', () => {
     itemFor('Лук', [borsch]);
     await openList();
     expect(await screen.findByRole('textbox', { name: 'Товар «Лук»' })).toBeInTheDocument();
+    await settled();
     expect(chips()).toEqual([]);
 
     syncServer.change('module_choice', moduleChoiceRow('recipes', {}).id, { shown: true });
@@ -170,6 +189,7 @@ describe('The chips «Из рецептов»', () => {
     await openList();
 
     expect(await screen.findByRole('textbox', { name: 'Товар «Лук»' })).toBeInTheDocument();
+    await settled();
     expect(chips()).toEqual([]);
   });
 });
@@ -187,7 +207,7 @@ describe('× on a chip', () => {
     await takeBack(user, 'Борщ');
 
     await shows('Плов');
-    expect(items()).toEqual(['Морковь', 'Соль', '✓ Свёкла']);
+    await itemsAre('Морковь', 'Соль', '✓ Свёкла');
     expect(await screen.findByText('Убрано из списка: 2 продукта')).toBeInTheDocument();
     await serverHas('Морковь', 'Соль', '✓ Свёкла');
     // The device says only that the Recipe is taken back: the server decides about the Items.
@@ -273,15 +293,13 @@ describe('× on a chip', () => {
     await shows('Борщ');
     syncServer.goOffline();
     await user.type(screen.getByRole('textbox', { name: 'Новый товар' }), 'лук{Enter}');
-    await waitFor(() => {
-      expect(items()).toEqual(['Лук', 'Говядина']);
-    });
+    await itemsAre('Лук', 'Говядина');
     expect(chips()).toEqual(['Борщ']);
 
     await takeBack(user, 'Борщ');
 
     await shows();
-    expect(items()).toEqual(['Лук']);
+    await itemsAre('Лук');
     reconnect();
     await serverHas('Лук');
   });
@@ -321,7 +339,7 @@ describe('«Отменить»', () => {
     await undo(user);
 
     await shows('Борщ', 'Плов');
-    expect(items()).toEqual(shown);
+    await itemsAre(...shown);
     expect(screen.queryByText(/^Убрано из списка/)).not.toBeInTheDocument();
     await waitFor(() => {
       expect(syncServer.rows('item_recipe')).toEqual(expect.arrayContaining(before.links));
@@ -359,7 +377,7 @@ describe('«Отменить»', () => {
     await takeBack(user, 'Борщ');
 
     await shows();
-    expect(items()).toEqual(['Лук']);
+    await itemsAre('Лук');
   });
 
   it('leaves an Item bought meanwhile bought', async () => {
@@ -378,7 +396,7 @@ describe('«Отменить»', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Отменить' })).not.toBeInTheDocument();
     });
-    expect(items()).toEqual(['✓ Лук']);
+    await itemsAre('✓ Лук');
     reconnect();
     await waitFor(() => {
       expect(syncServer.operations('item_recipe')).toHaveLength(2);
@@ -472,7 +490,7 @@ describe('With no connection', () => {
     second.app.unmount();
     await openList(groceries, { offline: true });
     await shows('Плов');
-    expect(items()).toEqual(['Соль', 'Рис']);
+    await itemsAre('Соль', 'Рис');
     expect(syncServer.pushes).toEqual([]);
 
     reconnect();
@@ -538,9 +556,7 @@ describe('The local store', () => {
 
     // Offline, the update shows what was there, with no chips yet.
     const first = await openList(groceries, { offline: true });
-    await waitFor(() => {
-      expect(items()).toEqual(['Молоко 2 л', 'Хлеб', 'Рис']);
-    });
+    await itemsAre('Молоко 2 л', 'Хлеб', 'Рис');
     expect(chips()).toEqual([]);
 
     reconnect();

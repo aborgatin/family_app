@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { CONTROL_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
+import { SectionHeading } from './SectionHeading';
 
 /** One chip of a `RemovableChips` row. */
 export interface RemovableChip {
@@ -27,9 +28,9 @@ export function RemovableChips({ header, chips }: RemovableChipsProps) {
   const headerId = useId();
   return (
     <section aria-labelledby={headerId}>
-      <h2 id={headerId} className="px-4 pb-1.5 text-footnote text-secondary-label uppercase">
-        {header}
-      </h2>
+      <div className="px-4 pb-1.5">
+        <SectionHeading id={headerId}>{header}</SectionHeading>
+      </div>
       <ul className="flex flex-wrap gap-2 pointer-coarse:gap-y-3">
         {chips.map((chip) => (
           <li

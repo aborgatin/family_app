@@ -70,7 +70,7 @@ class ItemRecipeService implements SyncableTable {
     errors.throwIfAny();
     if (!ItemRecipeEntity.idOf(Objects.requireNonNull(itemId), Objects.requireNonNull(recipeId))
         .equals(operation.id())) {
-      throwInvalid("itemId");
+      throw FieldErrors.of("itemId", FieldErrors.VALUE_INVALID);
     }
     Optional<ItemEntity> found = items.findById(itemId);
     if (found.isEmpty()) {
@@ -79,7 +79,7 @@ class ItemRecipeService implements SyncableTable {
     ItemEntity item = found.get();
     ListEntity list = visibleLists.find(item.listId(), operation.memberId());
     if (list.kind() != ListKind.SHOPPING) {
-      throwInvalid("itemId");
+      throw FieldErrors.of("itemId", FieldErrors.VALUE_INVALID);
     }
     if (list.deleted() || (item.deleted() && !item.takenBack())) {
       return Outcome.IGNORED;
@@ -92,10 +92,6 @@ class ItemRecipeService implements SyncableTable {
       items.saveAndFlush(item);
     }
     return Outcome.APPLIED;
-  }
-
-  private static void throwInvalid(String field) {
-    new FieldErrors().add(field, FieldErrors.VALUE_INVALID).throwIfAny();
   }
 
   private Outcome delete(ItemRecipeEntity link) {

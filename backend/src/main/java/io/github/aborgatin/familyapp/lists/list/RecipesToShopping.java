@@ -52,9 +52,7 @@ class RecipesToShopping implements ShoppingLists {
       throw ListEntity.notFound(listId);
     }
     if (list.kind() != ListKind.SHOPPING) {
-      FieldErrors errors = new FieldErrors();
-      errors.add("listId", FieldErrors.VALUE_INVALID);
-      errors.throwIfAny();
+      throw FieldErrors.of("listId", FieldErrors.VALUE_INVALID);
     }
     List<ItemEntity> onList = items.findByListIdAndDeletedFalse(listId);
     List<Added> added = new ArrayList<>();

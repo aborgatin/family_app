@@ -1,9 +1,9 @@
 package io.github.aborgatin.familyapp.mcp;
 
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
-import static io.github.aborgatin.familyapp.mcp.McpClients.error;
+import static io.github.aborgatin.familyapp.mcp.McpClients.code;
+import static io.github.aborgatin.familyapp.mcp.McpClients.summaries;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
@@ -38,8 +38,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainer.class, TestClock.Config.class})
 class McpGoalPlanningTest {
-
-  private static final String ACTIONS = "/api/assistants/actions";
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -585,22 +583,5 @@ class McpGoalPlanningTest {
     return SyncRequests.changes(member, "list").stream()
         .filter(list -> ((Map<String, Object>) list.get("fields")).get("goalId") != null)
         .toList();
-  }
-
-  /** The Member's Assistant actions log, newest first: each row's summary. */
-  private static List<String> summaries(Browser member) throws Exception {
-    String page =
-        member
-            .get(ACTIONS)
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    return JsonPath.read(page, "$.actions[*].summary");
-  }
-
-  /** The error code of the tool's call, which must be an error. */
-  private static String code(McpSyncClient client, String tool, Map<String, Object> arguments) {
-    return JsonPath.read(error(client, tool, arguments), "$.code");
   }
 }

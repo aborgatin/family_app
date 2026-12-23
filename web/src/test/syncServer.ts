@@ -279,21 +279,13 @@ class FakeSyncServer {
       const { code, params = {} } = rejection === true ? VALIDATION_FAILED : rejection;
       return { status: 'rejected', code, params };
     }
-    if (operation.table === 'item') this.changeTakenBack(operation);
+    if (operation.table === 'item') {
+      const item = this.itemOperation(operation);
+      if (item === undefined) return { status: 'ignored' };
+      operation = item;
+    }
     const current = this.stored.get(key(operation.table, operation.id));
     if (operation.table === 'item_recipe') return this.applyToItemRecipe(operation, current);
-    if (operation.table === 'item' && current?.deleted !== true) {
-      operation = this.typedOrNot(operation, current);
-    }
-    if (
-      operation.table === 'item' &&
-      operation.op === 'upsert' &&
-      this.takenBack.has(operation.id)
-    ) {
-      // Still deleted, but the × undone brings the change too.
-      this.write('item', operation.id, { ...current?.fields, ...operation.fields }, true);
-      return { status: 'ignored' };
-    }
     if (operation.table === 'medicine') return this.applyToMedicine(operation, current);
     // An Area rating taken back comes back when rated again, unless its Life area is gone (#156);
     // a Check-in unchecked, when checked in again, unless its Habit is gone (#160).
@@ -397,6 +389,20 @@ class FakeSyncServer {
       this.write(operation.table, operation.id, { ...current?.fields, ...operation.fields }, false);
     }
     return { status: 'applied' };
+  }
+
+  /**
+   * What an Item's operation does besides setting its fields (#256); `undefined` when the Item stays
+   * taken back: still deleted, but the × undone brings the change too.
+   */
+  private itemOperation(operation: PushedOperation): PushedOperation | undefined {
+    this.changeTakenBack(operation);
+    const current = this.stored.get(key('item', operation.id));
+    if (operation.op === 'upsert' && this.takenBack.has(operation.id)) {
+      this.write('item', operation.id, { ...current?.fields, ...operation.fields }, true);
+      return undefined;
+    }
+    return current?.deleted === true ? operation : this.typedOrNot(operation, current);
   }
 
   /**

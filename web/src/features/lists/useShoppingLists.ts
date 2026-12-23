@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import { sortableTime } from '@/shared/dates';
 import { ingredientKey } from '@/shared/ingredientNames';
 import { useRows, type RowForget, type RowWrite } from '@/shared/sync';
-import { forgetLinks, linkWrite, useItemRecipes } from './itemRecipes';
+import { linkWrite, useItemRecipes } from './itemRecipes';
 import { compare, sameNamed } from './itemKeys';
 import type { Category, Item, ItemHistoryName, List } from './listTypes';
-import { newItemId, placedHere } from './useItems';
+import { addAgain, newItemId, placedHere } from './useItems';
 import { useLists } from './useLists';
 
 /** The Shopping lists as a Recipe sends its Ingredients to them; names compare by `ingredientKey`. */
@@ -72,14 +72,7 @@ export function useShoppingLists(): ShoppingLists | undefined {
             ];
           }
           return [
-            {
-              table: 'item',
-              id: there.id,
-              fields: { done: false, categoryId },
-              local: { doneById: null, doneAt: null, ...placedHere() },
-              always: { typed: false },
-            },
-            ...forgetLinks(links, there.id),
+            ...addAgain(there.id, { categoryId }, false, links),
             linkWrite(there.id, recipeId),
           ];
         }),

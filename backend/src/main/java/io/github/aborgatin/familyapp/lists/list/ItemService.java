@@ -91,8 +91,7 @@ class ItemService implements SyncableTable {
             .map(item -> visibleLists.find(item.listId(), operation.memberId()));
     if (existing.isPresent() && existing.get().takenBack() && !list.orElseThrow().deleted()) {
       ItemEntity item = existing.get();
-      changeTakenBack(operation, item);
-      if (item.takenBack()) {
+      if (staysTakenBack(operation, item)) {
         change(operation, item, list.orElseThrow());
         return Outcome.IGNORED;
       }
@@ -105,7 +104,11 @@ class ItemService implements SyncableTable {
         this::delete);
   }
 
-  private void changeTakenBack(Operation operation, ItemEntity item) {
+  /**
+   * Whether the taken back Item stays so after this operation. If not, it is on its List again or,
+   * by a Member's delete, deleted for good.
+   */
+  private boolean staysTakenBack(Operation operation, ItemEntity item) {
     if (operation.type() == Operation.Type.DELETE) {
       item.markDeleted();
       items.saveAndFlush(item);
@@ -115,6 +118,7 @@ class ItemService implements SyncableTable {
       bringBack(item);
       item.type(true);
     }
+    return item.takenBack();
   }
 
   /** The Item is back on its List, in its Category unless that was deleted meanwhile. */

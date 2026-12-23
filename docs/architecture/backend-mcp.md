@@ -249,7 +249,8 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     the app keeps Shared).
   - `add_items(listId, items[1–50])`, each `{name, category?, description?, dueDate?, dueTime?,
     assigneeId?}`: names open in the List, or twice in the call (trimmed, ignoring case), are
-    `skipped`; `category` names a Category of a Shopping list ignoring case, an unknown one (or
+    `skipped` (one open on a Shopping list becomes `typed`, so a Recipe's × leaves it, #256; no log
+    row); `category` names a Category of a Shopping list ignoring case, an unknown one (or
     one on another kind) goes into `unknownCategories` and the Item into the Unnamed category.
     Answers `list`, `added [{id, name, url}]`, `skipped`, `unknownCategories`.
   - `update_item(itemId, done?, dueDate?, dueTime?, assigneeId?, description?)`: only the

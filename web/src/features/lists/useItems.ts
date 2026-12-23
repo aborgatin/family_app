@@ -1,7 +1,14 @@
 import { useCallback, useMemo } from 'react';
 import { sortableTime } from '@/shared/dates';
-import { deleteRow, upsertRow, useRows, writeRows } from '@/shared/sync';
-import { forgetLinks, useItemRecipes } from './itemRecipes';
+import {
+  deleteRow,
+  upsertRow,
+  useRows,
+  writeRows,
+  type RowForget,
+  type RowWrite,
+} from '@/shared/sync';
+import { forgetLinks, useItemRecipes, type ItemRecipe } from './itemRecipes';
 import type { Item, List, ListKind, Repeat } from './listTypes';
 import { compare, sameNamed } from './itemKeys';
 
@@ -72,20 +79,11 @@ export function useItems(
         return match;
       }
       if (match !== undefined) {
-        await writeRows([
-          {
-            table: 'item',
-            id: match.id,
-            fields: {
-              done: false,
-              categoryId: categoryId ?? null,
-              ...(description !== undefined && { description }),
-            },
-            local: { doneById: null, doneAt: null, ...placedHere() },
-            always: { typed: true },
-          },
-          ...forgetLinks(links ?? [], match.id),
-        ]);
+        const fields = {
+          categoryId: categoryId ?? null,
+          ...(description !== undefined && { description }),
+        };
+        await writeRows(addAgain(match.id, fields, true, links ?? []));
         return undefined;
       }
       await upsertRow(
@@ -339,6 +337,28 @@ export function newItemId(): string {
   // A random version 4 UUID gives the random bits and the variant; version 7 replaces the version.
   const random = crypto.randomUUID();
   return `${time.slice(0, 8)}-${time.slice(8, 12)}-7${random.slice(15)}`;
+}
+
+/**
+ * The writes that put a bought Item back on the List with these fields, `typed` or for a Recipe:
+ * what it was bought for is over, so its links to Recipes go.
+ */
+export function addAgain(
+  id: string,
+  fields: Record<string, unknown>,
+  typed: boolean,
+  links: readonly ItemRecipe[],
+): (RowWrite | RowForget)[] {
+  return [
+    {
+      table: 'item',
+      id,
+      fields: { done: false, ...fields },
+      local: { doneById: null, doneAt: null, ...placedHere() },
+      always: { typed },
+    },
+    ...forgetLinks(links, id),
+  ];
 }
 
 /**

@@ -27,8 +27,7 @@ import org.springframework.transaction.interceptor.TransactionAspectSupport;
  * The Recipes write tools (spec #218, tickets #254, #256): {@code create_recipe}, {@code
  * update_recipe} and {@code add_recipe_to_shopping}. Each call is one {@code sync.Writes} push as
  * the Member, through the calling Assistant, so every rule of the tables applies, and one row of
- * the Assistant actions log, in one transaction under the {@link SyncLock}. Neither deletes a
- * Recipe.
+ * the Assistant actions log, in one transaction under the {@link SyncLock}. None deletes a Recipe.
  */
 @Component
 class RecipeWrites {

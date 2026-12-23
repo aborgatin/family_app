@@ -559,7 +559,8 @@ auth.required` without one) tells open apps when to pull:
   again.
 - **Writing a change** (`upsertRow`, `deleteRow`): the row changes locally and an operation is
   appended to the Outbox in the same transaction, then the engine is asked to sync. An upsert
-  carries only the fields that differ from the local row (none: nothing is written); one written
+  carries only the fields that differ from the local row (none: nothing is written), and those
+  given as `always`, which say that something happened (a name was typed, #256); one written
   when the device had no row with that id is marked `creates` (see "Applying a pull"). An upsert may
   also carry `local` fields: written to the local row and kept with the operation (so a pull
   while it is pending applies them again), never pushed; the server's copy replaces them. Used for
@@ -596,12 +597,13 @@ auth.required` without one) tells open apps when to pull:
   `DEPENDENT_TABLES` (`localStore.ts`): a List's Items, Categories and Item history, a Child's Child
   lists (which take their Items in turn; #90), and the Child field values of a Child and of a Child
   field (#91), a Child's Illnesses and Documents, an Illness's events and an event's Document (#129,
-  #133, #134), a Life area's Area ratings (#156), a Goal's Goal list (#158) and a Habit's Check-ins
-  (#160). So a tombstoned List (deleted, or made Private by its Owner) takes its local Items,
-  Categories and Item history, and the engine names no table. A Category is not a parent: its
-  tombstone leaves its Items, which then show in the Unnamed category. Nor is a List the parent of
-  its Pins (#214): a List made Private by the other Member leaves as a tombstone and the Pin stays,
-  to show again once the List is Shared again; a deleted List's Pins come as their own tombstones.
+  #133, #134), a Life area's Area ratings (#156), a Goal's Goal list (#158), a Habit's Check-ins
+  (#160) and an Item's links to Recipes (#256). So a tombstoned List (deleted, or made Private by
+  its Owner) takes its local Items, Categories and Item history, and the engine names no table. A
+  Category is not a parent: its tombstone leaves its Items, which then show in the Unnamed category.
+  Nor is a List the parent of its Pins (#214): a List made Private by the other Member leaves as a
+  tombstone and the Pin stays, to show again once the List is Shared again; a deleted List's Pins
+  come as their own tombstones.
 - **Ignored operation** (delete wins): dropped from the Outbox, and the local row is removed with
   its dependents: the record is deleted on the server, and a pull may not send its tombstone
   again (it was already pulled, or a full pull left it out).
