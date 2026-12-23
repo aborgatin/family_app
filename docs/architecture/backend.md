@@ -53,7 +53,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   Kotlin's standard library for the same three calls.
 - metadata-extractor (#253), only to read which way up a photo is (EXIF) before it becomes a
   Recipe's cover; the JDK's `ImageIO` does the rest.
-- Apache HttpClient 5 (#263, versioned by Spring Boot), only for reading the page of a saved Link:
+- Apache HttpClient 5 (#263; newer than Spring Boot 3.5's, whose core reads headers without a
+  limit, CVE-2026-54399), only for reading the page of a saved Link:
   it connects to the very addresses its `DnsResolver` answers, so what was checked is what is
   connected to; the JDK's client looks the name up itself. jsoup, only to parse that page.
 - Apache PDFBox 3 (#178), for an Assistant reading a PDF Document (`get_document`): a page's text
@@ -1253,17 +1254,22 @@ type it takes from there.
   - `links.preview.SafeFetch` is the only way out, for the page, oEmbed and the picture alike: http
     and https on their own ports; every address the name resolves to must be public
     (`PublicAddresses`, IPv4 and IPv6), and the connection goes to those very addresses; at most 5
-    redirects, each checked anew; 10 s and a byte limit in all, whatever the site does
-    (`links.previews.time-limit`, not an operator's setting).
-  - `LinkPictures`: at most 5 MB and 12.5 megapixels, checked before decoding, made a JPEG of at
+    redirects, each checked anew; 10 s in all, the name lookups included, and a limit on the bytes
+    and on the headers, whatever the site does (`links.previews.time-limit`, not an operator's
+    setting). No proxy setting applies. `RealInternet` is the JDK's part of it, which
+    `RealConnectionTest` runs against a server of its own, allowed by a constructor only tests call.
+    What the server's own network has at a public address isn't told apart from the internet.
+  - `LinkPictures`: at most 5 MB, 12.5 megapixels, 20,000 pixels a side and 200 scans (a JPEG can
+    be drawn over and over for minutes), checked before decoding, made a JPEG of at
     most 320 pixels and 40 KB (`picture.SmallPictures`, its own, so it never holds up a cover),
     stored encrypted under `link-pictures/<id>`. `GET /api/links/pictures/{id}` serves it to a
     Member who sees the Link. A new address, deleting the Link or its Folder delete the object soon
     after the commit, on a thread of its own. An app stopped just then leaves the object behind.
   - `links.previews.enabled: false` reads nothing: tests (`FakeInternet` stands in for the sites in
     those of previews) and screenshots.
-  - Tested by `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest` and
-    `links.PreviewsSurviveRestartTest`.
+  - Tested by `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest`,
+    `links.PreviewsSurviveRestartTest`, `links.PreviewsAndCoversTest` (a slow picture doesn't hold
+    up a cover) and `links.preview.RealConnectionTest`.
 - **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
   [`shortcut.md`](../shortcut.md)):
   - `ShortcutKeys`: a key per phone, 32 random bytes in base64url, answered once by `POST
@@ -1339,9 +1345,10 @@ Written only by the push and read only by the pull, but for the pictures of cove
 ### `picture`
 
 `SmallPictures` makes the small JPEG that is stored out of a file anybody could have sent (#253,
-#263): JPEG or PNG by its content, the pixels checked before decoding, the right way up, no
+#263): JPEG or PNG by its content, its `Limits` checked before decoding, the right way up, no
 metadata. Each maker has its own limits and reads one picture at a time, so Links' pictures never
-wait for a Recipe's cover, nor the other way round. `UnusablePictureException` says why there is
+wait for a Recipe's cover, nor the other way round. A stranger's picture takes at most ~75 MB
+meanwhile, on top of a cover's (`CoverImage`). `UnusablePictureException` says why there is
 none; the caller's error codes are its own.
 
 ### `files`

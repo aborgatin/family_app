@@ -20,6 +20,11 @@ repositories { mavenCentral() }
 // Spring Boot 3.5 manages a Flyway that predates PostgreSQL 18 support; production runs 18.
 extra["flyway.version"] = "11.20.3"
 
+// Spring Boot 3.5 manages an HttpClient whose core reads headers without a limit (CVE-2026-54399).
+extra["httpclient5.version"] = "5.6.6"
+
+extra["httpcore5.version"] = "5.4.4"
+
 dependencyManagement {
   imports {
     mavenBom("org.springframework.modulith:spring-modulith-bom:1.4.14")
@@ -76,8 +81,8 @@ dependencies {
   // stored the right way up (ticket #253).
   implementation("com.drewnoakes:metadata-extractor:2.19.0")
   // Reading the page of a saved Link (ticket #263): an HTTP client that connects to the very
-  // address
-  // it was given (its DnsResolver), which the JDK's can't, and a parser of whatever HTML there is.
+  // address it was given (its DnsResolver), which the JDK's can't, and a parser of whatever HTML
+  // there is.
   implementation("org.apache.httpcomponents.client5:httpclient5")
   implementation("org.jsoup:jsoup:1.24.1")
 

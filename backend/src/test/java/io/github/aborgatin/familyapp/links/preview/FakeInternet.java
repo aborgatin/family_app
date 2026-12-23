@@ -11,20 +11,25 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketAddress;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Collectors;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -50,6 +55,8 @@ public final class FakeInternet implements Internet, DisposableBean {
 
   private final Map<String, Deque<InetAddress[]>> names = new ConcurrentHashMap<>();
   private final Map<String, HttpHandler> answers = new ConcurrentHashMap<>();
+  private final Set<String> silentNames = ConcurrentHashMap.newKeySet();
+  private final Set<String> silentAddresses = ConcurrentHashMap.newKeySet();
   private final List<String> connections = new CopyOnWriteArrayList<>();
   private final List<String> requests = new CopyOnWriteArrayList<>();
   private final ExecutorService threads =
@@ -89,6 +96,17 @@ public final class FakeInternet implements Internet, DisposableBean {
   /** The name resolves to the first address when first asked, to the second one ever after. */
   public void resolvesInTurn(String name, String first, String then) {
     names.put(name, inTurn(parsed(first), parsed(then)));
+  }
+
+  /** Asking for the name's addresses is never answered. */
+  public void neverResolves(String name) {
+    silentNames.add(name);
+  }
+
+  /** The name resolves to all of these addresses, and none of them answers a connection. */
+  public void neverConnects(String name, String... addresses) {
+    resolves(name, addresses);
+    silentAddresses.addAll(List.of(addresses));
   }
 
   /** The site of the address, at {@link #PUBLIC}, answers it with this page. */
@@ -140,6 +158,8 @@ public final class FakeInternet implements Internet, DisposableBean {
 
   public void reset() {
     names.clear();
+    silentNames.clear();
+    silentAddresses.clear();
     answers.clear();
     connections.clear();
     requests.clear();
@@ -147,6 +167,9 @@ public final class FakeInternet implements Internet, DisposableBean {
 
   @Override
   public InetAddress[] resolve(String host) throws UnknownHostException {
+    if (silentNames.contains(host)) {
+      silence();
+    }
     Deque<InetAddress[]> known = names.get(host);
     if (known != null) {
       return known.size() > 1 ? known.pop() : known.peek();
@@ -165,9 +188,29 @@ public final class FakeInternet implements Internet, DisposableBean {
       public void connect(SocketAddress endpoint, int timeout) throws IOException {
         InetSocketAddress to = (InetSocketAddress) endpoint;
         connections.add(to.getAddress().getHostAddress() + ":" + to.getPort());
+        if (silentAddresses.contains(to.getAddress().getHostAddress())) {
+          long end = System.nanoTime() + Duration.ofMillis(timeout).toNanos();
+          while (System.nanoTime() < end) {
+            if (isClosed()) {
+              throw new SocketException("Socket closed");
+            }
+            LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
+          }
+          throw new SocketTimeoutException("Connect timed out");
+        }
         super.connect((to.getPort() == 443 ? https : http).getAddress(), timeout);
       }
     };
+  }
+
+  /** As a name server that doesn't answer: nothing but its own patience ends the wait. */
+  private static void silence() throws UnknownHostException {
+    long end = System.nanoTime() + Duration.ofMinutes(1).toNanos();
+    while (System.nanoTime() < end) {
+      LockSupport.parkNanos(Duration.ofMillis(100).toNanos());
+      Thread.interrupted(); // The JDK's lookup can't be interrupted either.
+    }
+    throw new UnknownHostException("no answer");
   }
 
   @Override

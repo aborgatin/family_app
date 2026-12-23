@@ -58,13 +58,16 @@ public class PagePreviews {
 
   /**
    * Of a stranger's picture: ~12 megapixels, a phone's photo. At worst (a progressive JPEG) that
-   * takes ~75 MB while it is read. One is read at a time, and never in a Recipe cover's way.
+   * takes ~75 MB while it is read; a row of more pixels than {@code side} would take more. The
+   * scans end what would be drawn over and over for minutes: a real photo has about ten. One
+   * picture is read at a time, and never in a Recipe cover's way.
    */
-  private static final long MAX_PICTURE_PIXELS = 12_500_000;
+  private static final SmallPictures.Limits PICTURE_LIMITS =
+      new SmallPictures.Limits(12_500_000, 20_000, 200);
 
   /** For a row's 40 points on a phone's screen, a wide picture cut to a square. */
   private final SmallPictures pictures =
-      new SmallPictures(List.of(320, 240, 160), 40 * 1024, MAX_PICTURE_PIXELS);
+      new SmallPictures(List.of(320, 240, 160), 40 * 1024, PICTURE_LIMITS);
 
   private static final Pattern YOUTUBE_HOST = Pattern.compile("(.+\\.)?(youtube\\.com|youtu\\.be)");
 

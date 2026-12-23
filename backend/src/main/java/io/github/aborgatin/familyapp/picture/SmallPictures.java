@@ -48,30 +48,62 @@ public final class SmallPictures {
   /** What ImageIO reads that a file may be, as it names the formats. */
   private static final Set<String> FORMATS = Set.of("jpeg", "png");
 
+  /**
+   * What a file may be, checked before it is decoded: a small file can claim far more than the
+   * memory holds, or keep the reader busy for as long as it likes.
+   *
+   * @param pixels the most pixels in all
+   * @param side the most pixels in a row or a column: a PNG is read by whole rows
+   * @param scans the most times a JPEG may be drawn over: each takes a pass over all of it
+   */
+  public record Limits(long pixels, int side, int scans) {
+
+    /** For files of people who are trusted not to send a trap. */
+    public static Limits ofPixels(long pixels) {
+      return new Limits(pixels, Integer.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    private boolean allow(int width, int height) {
+      return (long) width * height <= pixels && Math.max(width, height) <= side;
+    }
+
+    /**
+     * How many scans a JPEG has, at most: the bytes that start one are never among its pixels, and
+     * rare in what else is in the file.
+     */
+    private static int scansOf(byte[] jpeg) {
+      int scans = 0;
+      for (int i = 1; i < jpeg.length; i++) {
+        if (jpeg[i - 1] == (byte) 0xFF && jpeg[i] == (byte) 0xDA) {
+          scans++;
+        }
+      }
+      return scans;
+    }
+  }
+
   private static final float[] QUALITIES = {0.82f, 0.65f, 0.5f};
 
   /** The long edge, in pixels, largest first: the next ones are for a file over the limit. */
   private final List<Integer> longEdges;
 
   private final int maxBytes;
-  private final long maxPixels;
+  private final Limits limits;
   private final Semaphore reading = new Semaphore(1);
 
   /**
    * @param longEdges the long edge of the picture made, in pixels, and the smaller ones to try when
    *     it is over {@code maxBytes}
-   * @param maxPixels the most pixels a file may have, checked before it is decoded: a small file
-   *     can claim far more than the memory holds
    */
-  public SmallPictures(List<Integer> longEdges, int maxBytes, long maxPixels) {
+  public SmallPictures(List<Integer> longEdges, int maxBytes, Limits limits) {
     this.longEdges = List.copyOf(longEdges);
     this.maxBytes = maxBytes;
-    this.maxPixels = maxPixels;
+    this.limits = limits;
   }
 
   /**
    * The small picture made from the file; {@link UnusablePictureException} when it isn't a JPEG or
-   * a PNG, is a broken one, or has too many pixels.
+   * a PNG, is a broken one, or is over the limits.
    */
   public byte[] of(byte[] file) {
     reading.acquireUninterruptibly();
@@ -95,13 +127,15 @@ public final class SmallPictures {
       }
       ImageReader reader = readers.next();
       try {
-        if (!FORMATS.contains(reader.getFormatName().toLowerCase(Locale.ROOT))) {
+        String format = reader.getFormatName().toLowerCase(Locale.ROOT);
+        if (!FORMATS.contains(format)) {
           throw unsupported();
         }
         reader.setInput(in, true, true);
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
-        if ((long) width * height > maxPixels) {
+        if (!limits.allow(width, height)
+            || (format.equals("jpeg") && Limits.scansOf(file) > limits.scans())) {
           throw new UnusablePictureException(UnusablePictureException.Reason.TOO_LARGE);
         }
         // Every nth pixel of a large photo, still twice what is needed: a fraction of the memory.

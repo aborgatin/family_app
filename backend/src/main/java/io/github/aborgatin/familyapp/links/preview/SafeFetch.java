@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.IDN;
 import java.net.InetAddress;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.charset.Charset;
@@ -12,10 +14,17 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.hc.client5.http.DnsResolver;
@@ -27,14 +36,18 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.BasicHttpClientConnectionManager;
 import org.apache.hc.client5.http.impl.io.DefaultHttpClientConnectionOperator;
+import org.apache.hc.client5.http.impl.io.ManagedHttpClientConnectionFactory;
 import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
 import org.apache.hc.client5.http.ssl.TlsSocketStrategy;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.http.MessageConstraintException;
+import org.apache.hc.core5.http.config.Http1Config;
 import org.apache.hc.core5.http.config.RegistryBuilder;
 import org.apache.hc.core5.io.Closer;
 import org.apache.hc.core5.util.Timeout;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
@@ -46,7 +59,8 @@ import org.springframework.stereotype.Component;
  * <p>The client connects to exactly the addresses {@link #checked} gives it, so what was checked is
  * what is connected to: a name is never looked up a second time. A connection serves one request
  * and redirects are followed here, one by one, so each is checked anew. No proxy, cookies,
- * passwords, compression or retries.
+ * passwords, compression or retries. No message made here names the address, which may hold a
+ * secret.
  */
 @Component
 class SafeFetch {
@@ -58,10 +72,15 @@ class SafeFetch {
   private static final Pattern CHARSET =
       Pattern.compile("(?i);\\s*charset\\s*=\\s*\"?([^\\s;\"]+)");
 
+  /** Far above what a real site sends. Without them the headers alone could fill the memory. */
+  private static final Http1Config HEADER_LIMITS =
+      Http1Config.custom().setMaxLineLength(16 * 1024).setMaxHeaderCount(200).build();
+
   private final Internet internet;
   private final Duration timeLimit;
+  private final Predicate<InetAddress> allowed;
 
-  /** Stops a request whose time is over, wherever it is: connecting, or between two bytes. */
+  /** Ends each {@link Attempt} whose time is over. */
   private final ScheduledExecutorService deadlines =
       Executors.newSingleThreadScheduledExecutor(
           runnable -> {
@@ -70,9 +89,36 @@ class SafeFetch {
             return thread;
           });
 
+  /**
+   * Looks names up. The JDK's lookup can't be stopped, so one that a name server keeps waiting is
+   * left behind here until the system gives it up; a few of those, and the next names wait too.
+   */
+  private final ExecutorService lookups =
+      new ThreadPoolExecutor(
+          0,
+          8,
+          1,
+          TimeUnit.MINUTES,
+          new SynchronousQueue<>(),
+          runnable -> {
+            Thread thread = new Thread(runnable, "link-preview-lookup");
+            thread.setDaemon(true);
+            return thread;
+          });
+
+  @Autowired
   SafeFetch(Internet internet, @Value("${links.previews.time-limit:10s}") Duration timeLimit) {
+    this(internet, timeLimit, PublicAddresses::contain);
+  }
+
+  /**
+   * For the test of {@link RealInternet} only, which has no public address to connect to: no
+   * setting leads here, so the app can't be made to allow another address.
+   */
+  SafeFetch(Internet internet, Duration timeLimit, Predicate<InetAddress> allowed) {
     this.internet = internet;
     this.timeLimit = timeLimit;
+    this.allowed = allowed;
   }
 
   /**
@@ -97,8 +143,67 @@ class SafeFetch {
 
     private static final long serialVersionUID = 1L;
 
-    NotPublicException(String host) {
-      super(host + " is not a public address");
+    NotPublicException() {
+      super("not a public address");
+    }
+  }
+
+  /**
+   * One {@link #get}, and its time: once that is over, the wait for a name ends, the socket is
+   * closed wherever it is (connecting, or between two bytes), and no other is opened.
+   */
+  private final class Attempt implements AutoCloseable {
+
+    private final long end = System.nanoTime() + timeLimit.toNanos();
+    private final ScheduledFuture<?> deadline =
+        deadlines.schedule(this::stop, timeLimit.toNanos(), TimeUnit.NANOSECONDS);
+    private boolean over;
+    @Nullable private Socket socket;
+
+    /** The next socket to connect; the one before is done with. */
+    synchronized Socket socket() throws IOException {
+      if (over) {
+        throw new SocketTimeoutException("no answer in time");
+      }
+      socket = internet.socket();
+      return socket;
+    }
+
+    private synchronized void stop() {
+      over = true;
+      Closer.closeQuietly(socket);
+    }
+
+    /** Every address of the host, when all of them are allowed. */
+    InetAddress[] addresses(String host) throws UnknownHostException {
+      InetAddress[] addresses = lookedUp(host);
+      for (InetAddress address : addresses) {
+        if (!allowed.test(address)) {
+          throw new NotPublicException();
+        }
+      }
+      return addresses;
+    }
+
+    private InetAddress[] lookedUp(String host) throws UnknownHostException {
+      try {
+        // The client asks for «пример.рф», which DNS knows as xn--….
+        return lookups
+            .submit(() -> internet.resolve(IDN.toASCII(host, IDN.ALLOW_UNASSIGNED)))
+            .get(end - System.nanoTime(), TimeUnit.NANOSECONDS);
+      } catch (ExecutionException e) { // No such name, or one that can't be.
+        throw new UnknownHostException("no address");
+      } catch (TimeoutException | RejectedExecutionException e) {
+        throw new UnknownHostException("no address in time");
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new UnknownHostException("stopped");
+      }
+    }
+
+    @Override
+    public void close() {
+      deadline.cancel(false);
     }
   }
 
@@ -108,15 +213,13 @@ class SafeFetch {
    * it might (no answer in time, a server's failure).
    */
   Fetched get(URI address, String accept, int maxBytes) throws IOException {
-    long end = System.nanoTime() + timeLimit.toNanos();
-    try (CloseableHttpClient client = client()) {
+    try (Attempt attempt = new Attempt();
+        CloseableHttpClient client = client(attempt)) {
       URI next = address;
       for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
         HttpGet request = new HttpGet(next);
         request.setHeader("Accept", accept);
         request.setHeader("Accept-Language", "ru,en;q=0.7");
-        ScheduledFuture<?> deadline =
-            deadlines.schedule(request::cancel, end - System.nanoTime(), TimeUnit.NANOSECONDS);
         ClassicHttpResponse response = null;
         try {
           response = client.executeOpen(null, request, null);
@@ -126,9 +229,10 @@ class SafeFetch {
           }
           next = redirect.get();
         } catch (NotPublicException e) {
-          throw new RefusedException(e.getMessage());
+          throw new RefusedException("not a public address");
+        } catch (MessageConstraintException e) {
+          throw new RefusedException("too many headers, or too long");
         } finally {
-          deadline.cancel(false);
           // Whatever more there is of the answer, maybe endless, is dropped: closing it reads on.
           request.cancel();
           Closer.closeQuietly(response);
@@ -170,18 +274,18 @@ class SafeFetch {
     return new Fetched(address, entity.getContentType(), bytes, whole);
   }
 
-  private CloseableHttpClient client() {
+  private CloseableHttpClient client(Attempt attempt) {
     Timeout limit = Timeout.of(timeLimit);
     BasicHttpClientConnectionManager connections =
         new BasicHttpClientConnectionManager(
             new DefaultHttpClientConnectionOperator(
-                proxy -> internet.socket(),
+                proxy -> attempt.socket(),
                 null,
-                checked(),
+                checked(attempt),
                 RegistryBuilder.<TlsSocketStrategy>create()
                     .register("https", new DefaultClientTlsStrategy(internet.tls()))
                     .build()),
-            null);
+            ManagedHttpClientConnectionFactory.builder().http1Config(HEADER_LIMITS).build());
     connections.setConnectionConfig(
         ConnectionConfig.custom().setConnectTimeout(limit).setSocketTimeout(limit).build());
     connections.setTlsConfig(TlsConfig.custom().setHandshakeTimeout(limit).build());
@@ -198,19 +302,11 @@ class SafeFetch {
         .build();
   }
 
-  /** Every address of the host, when all of them are public. */
-  private DnsResolver checked() {
+  private static DnsResolver checked(Attempt attempt) {
     return new DnsResolver() {
       @Override
       public InetAddress[] resolve(String host) throws UnknownHostException {
-        // The client asks for «пример.рф», which DNS knows as xn--….
-        InetAddress[] addresses = internet.resolve(IDN.toASCII(host, IDN.ALLOW_UNASSIGNED));
-        for (InetAddress address : addresses) {
-          if (!PublicAddresses.contain(address)) {
-            throw new NotPublicException(host);
-          }
-        }
-        return addresses;
+        return attempt.addresses(host);
       }
 
       @Override

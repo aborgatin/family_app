@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.LinkOperations.link;
+import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.aborgatin.familyapp.recipes.Photos;
@@ -8,9 +10,14 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
  * What reading a stranger's page never does (spec #235, ticket #263): reach an address that isn't
@@ -54,6 +61,12 @@ class LinkPreviewSafetyTest extends PreviewTest {
         "[::]",
         "[::1]",
         "[::ffff:10.0.0.1]",
+        "[::ffff:7f00:1]",
+        "[0:0:0:0:0:ffff:a9fe:a9fe]",
+        "[64:ff9b:1::a00:1]",
+        "127。0。0。1",
+        "①②⑦.0.0.1",
+        "0x7f000001",
         "[::127.0.0.1]",
         "[64:ff9b::7f00:1]",
         "[100::1]",
@@ -73,6 +86,27 @@ class LinkPreviewSafetyTest extends PreviewTest {
 
     assertThat(connections()).isEmpty();
     assertThat(field(film, "pageTitle")).isNull();
+  }
+
+  /** Nothing is asked at all: no name looked up, no password sent. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://site.example:8080/page",
+        "http://site.example:443/page",
+        "https://site.example:22/page",
+        "http://anna:secret@site.example/page",
+        "http://site.example\\\\@inside.example/page",
+        "http://site.example%2f@inside.example/page"
+      })
+  void anAddressWithAnotherPortOrAPasswordIsNotAsked(String address) throws Exception {
+    internet.site("site.example");
+    internet.site("inside.example");
+
+    save(address);
+    previewsRead();
+
+    assertThat(connections()).isEmpty();
   }
 
   @ParameterizedTest
@@ -206,6 +240,76 @@ class LinkPreviewSafetyTest extends PreviewTest {
     assertThat(field(film, "pageTitle")).isNull();
   }
 
+  /** Its own time limit, not the name server's patience, ends the wait for a name. */
+  @Test
+  void aNameServerThatNeverAnswersIsGivenUp() throws Exception {
+    internet.neverResolves("site.example");
+
+    save(PAGE);
+    previewsRead();
+
+    assertThat(connections()).isEmpty();
+  }
+
+  /** The time is limited for all the addresses of a name together. */
+  @Test
+  void aNameOfManyAddressesThatNeverAnswerIsGivenUp() throws Exception {
+    internet.neverConnects(
+        "site.example", "93.184.215.1", "93.184.215.2", "93.184.215.3", "93.184.215.4");
+
+    save(PAGE);
+    previewsRead();
+
+    assertThat(connections()).containsExactly("93.184.215.1:80");
+  }
+
+  /** What is kept of the headers is limited, not only the body. */
+  @ParameterizedTest
+  @CsvSource({"1, 100000", "2000, 10"})
+  void aPageWithTooManyOrTooLongHeadersIsRefused(int headers, int length) throws Exception {
+    internet.handles(
+        PAGE,
+        exchange -> {
+          for (int i = 0; i < headers; i++) {
+            exchange.getResponseHeaders().add("X-Header-" + i, "x".repeat(length));
+          }
+          exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
+          byte[] page = TITLE.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, page.length);
+          exchange.getResponseBody().write(page);
+        });
+
+    save(PAGE);
+    previewsRead();
+    clock.set(clock.instant().plus(Duration.ofDays(1)));
+    previewsRead();
+
+    assertThat(field(film, "pageTitle")).isNull();
+    assertThat(internet.requests(PAGE)).isEqualTo(1);
+  }
+
+  /** An address may hold a password or a key to a document: the log never has it. */
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  void theLogDoesNotNameTheAddress(CapturedOutput log) throws Exception {
+    String longName = "secret-" + "a".repeat(60);
+    internet.resolves("secret-inside.example", "10.0.0.5");
+    internet.answers("http://secret-ill.example/", 503, "text/html", new byte[0]);
+    for (String address :
+        List.of(
+            "http://" + longName + ".example/secret",
+            "http://secret-nowhere.example/?key=secret",
+            "http://secret-inside.example/?key=secret",
+            "http://secret-ill.example/",
+            "http://anna:secret@site.example/",
+            "http://site.example:99999/secret")) {
+      pushApplied(anna, link(UUID.randomUUID(), cinema, address));
+    }
+    previewsRead();
+
+    assertThat(log.getAll()).doesNotContain("secret").doesNotContain("Could not read the page");
+  }
+
   private static void drip(OutputStream out) throws IOException {
     out.write(TITLE.getBytes(StandardCharsets.UTF_8));
     try {
@@ -309,6 +413,43 @@ class LinkPreviewSafetyTest extends PreviewTest {
 
     awaitTitle("Страница");
     assertThat(field(film, "pictureId")).isNull();
+  }
+
+  /** Few pixels in all, but a row of them alone takes a hundred megabytes. */
+  @Test
+  void aPictureTooLongIsLeftOut() throws Exception {
+    internet.page(PAGE, WITH_PICTURE);
+    internet.answers(
+        "http://pictures.example/a.jpg", 200, "image/png", Photos.plainPng(12_000_000, 1));
+
+    save(PAGE);
+
+    awaitTitle("Страница");
+    assertThat(field(film, "pictureId")).isNull();
+  }
+
+  /** 200 KB that would keep the reader busy for a minute, and 5 MB for half an hour. */
+  @Test
+  void aPictureDrawnOverAndOverIsLeftOut() throws Exception {
+    internet.page(PAGE, WITH_PICTURE);
+    internet.answers(
+        "http://pictures.example/a.jpg", 200, "image/jpeg", Photos.jpegOfScans(3500, 3500, 20_000));
+
+    save(PAGE);
+
+    awaitTitle("Страница");
+    assertThat(field(film, "pictureId")).isNull();
+  }
+
+  @Test
+  void aPictureAtAnEndlessAddressIsLeftOut() throws Exception {
+    String picture = "http://pictures.example/" + "a".repeat(10_000);
+    internet.page(PAGE, WITH_PICTURE.replace("http://pictures.example/a.jpg", picture));
+
+    save(PAGE);
+
+    awaitTitle("Страница");
+    assertThat(internet.connections()).hasSize(1);
   }
 
   /** A good picture, followed by so much more that reading it whole would fill the memory. */

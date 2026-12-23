@@ -15,6 +15,9 @@ import org.springframework.lang.Nullable;
  */
 final class WebAddress {
 
+  /** The longest address asked, as it is written: a Link's own is no longer. */
+  private static final int MAX_LENGTH = 4000;
+
   private static final Pattern PARTS =
       Pattern.compile("(?i)(https?)://([^/?#]*)([^?#]*)(\\?[^#]*)?(?:#.*)?", Pattern.DOTALL);
 
@@ -28,6 +31,9 @@ final class WebAddress {
 
   /** Empty for an address that is not to be asked. */
   static Optional<URI> of(String written) {
+    if (written.length() > MAX_LENGTH) {
+      return Optional.empty();
+    }
     Matcher parts = PARTS.matcher(written.strip());
     if (!parts.matches()) {
       return Optional.empty();
@@ -58,7 +64,7 @@ final class WebAddress {
    * What {@code reference}, a redirect or a picture's address, names on the page at {@code base}.
    */
   static Optional<URI> of(URI base, @Nullable String reference) {
-    if (reference == null || reference.isBlank()) {
+    if (reference == null || reference.isBlank() || reference.length() > MAX_LENGTH) {
       return Optional.empty();
     }
     String written = reference.strip();

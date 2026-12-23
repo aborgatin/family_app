@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.links.preview;
 
 import java.net.InetAddress;
+import java.net.Proxy;
 import java.net.Socket;
 import java.net.UnknownHostException;
 import java.security.NoSuchAlgorithmException;
@@ -16,9 +17,10 @@ class RealInternet implements Internet {
     return InetAddress.getAllByName(host);
   }
 
+  /** Never through a SOCKS proxy, which a plain {@code new Socket()} takes from the settings. */
   @Override
   public Socket socket() {
-    return new Socket();
+    return new Socket(Proxy.NO_PROXY);
   }
 
   @Override

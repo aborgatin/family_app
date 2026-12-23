@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.zip.CRC32;
@@ -93,18 +94,76 @@ public final class Photos {
   /** The PNG with one more chunk, right after its header. */
   static byte[] withChunk(byte[] png, String type, byte[] content) {
     int after = 8 + 4 + 4 + 13 + 4;
+    byte[] chunk = chunk(type, content);
+    return ByteBuffer.allocate(png.length + chunk.length)
+        .put(png, 0, after)
+        .put(chunk)
+        .put(png, after, png.length - after)
+        .array();
+  }
+
+  private static byte[] chunk(String type, byte[] content) {
     byte[] name = type.getBytes(StandardCharsets.US_ASCII);
     CRC32 crc = new CRC32();
     crc.update(name);
     crc.update(content);
-    return ByteBuffer.allocate(png.length + 12 + content.length)
-        .put(png, 0, after)
+    return ByteBuffer.allocate(12 + content.length)
         .putInt(content.length)
         .put(name)
         .put(content)
         .putInt((int) crc.getValue())
-        .put(png, after, png.length - after)
         .array();
+  }
+
+  /** A PNG of one colour, 16 bits for each of four channels: a large picture in a small file. */
+  public static byte[] plainPng(int width, int height) {
+    ByteArrayOutputStream pixels = new ByteArrayOutputStream();
+    try (DeflaterOutputStream rows = new DeflaterOutputStream(pixels)) {
+      byte[] row = new byte[1 + 8 * width];
+      for (int y = 0; y < height; y++) {
+        rows.write(row);
+      }
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    }
+    byte[] header =
+        ByteBuffer.allocate(13)
+            .putInt(width)
+            .putInt(height)
+            .put(new byte[] {16, 6, 0, 0, 0})
+            .array();
+    ByteArrayOutputStream png = new ByteArrayOutputStream();
+    png.writeBytes(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'});
+    png.writeBytes(chunk("IHDR", header));
+    png.writeBytes(chunk("IDAT", pixels.toByteArray()));
+    png.writeBytes(chunk("IEND", new byte[0]));
+    return png.toByteArray();
+  }
+
+  /**
+   * A grey progressive JPEG drawn over and over: each scan is ten bytes in the file, and takes the
+   * reader a pass over the whole picture.
+   */
+  public static byte[] jpegOfScans(int width, int height, int scans) {
+    ByteBuffer file = ByteBuffer.allocate(200 + 10 * scans);
+    file.putShort((short) 0xFFD8);
+    file.putShort((short) 0xFFDB).putShort((short) 67).put((byte) 0);
+    for (int i = 0; i < 64; i++) {
+      file.put((byte) 1);
+    }
+    file.putShort((short) 0xFFC2).putShort((short) 11).put((byte) 8);
+    file.putShort((short) height).putShort((short) width).put(new byte[] {1, 1, 0x11, 0});
+    // A code for each table, one bit long: no difference, and "nothing in the next 16,384 blocks".
+    for (int[] table : new int[][] {{0x00, 0x00}, {0x10, 0xE0}}) {
+      file.putShort((short) 0xFFC4).putShort((short) 20).put((byte) table[0]).put((byte) 1);
+      file.put(new byte[15]).put((byte) table[1]);
+    }
+    for (int scan = 0; scan < scans; scan++) {
+      file.putShort((short) 0xFFDA).putShort((short) 8).put(new byte[] {1, 1, 0});
+      file.put(scan == 0 ? new byte[] {0, 0, 0} : new byte[] {1, 63, 0});
+    }
+    file.putShort((short) 0xFFD9);
+    return Arrays.copyOf(file.array(), file.position());
   }
 
   /** A compressed text ({@code zTXt}) of 1 GB of zeros, about 1 MB as it is in the file. */

@@ -21,7 +21,8 @@ final class CoverImage {
    * MB, for a PNG of 16 bits a colour just too small to be read by every nth pixel.
    */
   private static final SmallPictures covers =
-      new SmallPictures(List.of(1280, 960, 640), 400 * 1024, MAX_PIXELS);
+      new SmallPictures(
+          List.of(1280, 960, 640), 400 * 1024, SmallPictures.Limits.ofPixels(MAX_PIXELS));
 
   private CoverImage() {}
 

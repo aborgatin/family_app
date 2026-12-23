@@ -398,7 +398,6 @@ class LinkPreviewsTest extends PreviewTest {
 
     save("http://пример.рф/Путь?q=a|b%20c#часть");
 
-    Thread.sleep(1500);
     awaitTitle("Путь");
   }
 

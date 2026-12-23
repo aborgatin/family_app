@@ -9,7 +9,7 @@ public final class UnusablePictureException extends RuntimeException {
   public enum Reason {
     /** Not a JPEG or a PNG, or a broken one. */
     UNSUPPORTED,
-    /** More pixels than the maker takes. */
+    /** Over the maker's {@link SmallPictures.Limits}. */
     TOO_LARGE
   }
 
