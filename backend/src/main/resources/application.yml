@@ -52,6 +52,17 @@ documents:
     access-key-id: ${DOCUMENTS_S3_ACCESS_KEY_ID:}
     secret-access-key: ${DOCUMENTS_S3_SECRET_ACCESS_KEY:}
 
+# The Links' Kept videos (ADR-0015): a bucket, an API token and an encryption key of their own, by
+# the same rules as the Documents'. VIDEOS_FOLDER is for local runs.
+videos:
+  encryption-key: ${VIDEOS_ENCRYPTION_KEY:}
+  folder: ${VIDEOS_FOLDER:}
+  s3:
+    endpoint: ${VIDEOS_S3_ENDPOINT:}
+    name: ${VIDEOS_S3_BUCKET:}
+    access-key-id: ${VIDEOS_S3_ACCESS_KEY_ID:}
+    secret-access-key: ${VIDEOS_S3_SECRET_ACCESS_KEY:}
+
 # Assistants (spec #167, ADR-0012): the OAuth issuer Assistants see, https://<DOMAIN>; the MCP
 # resource is <issuer>/mcp. ASSISTANTS_ISSUER replaces it where the app isn't reached over https at
 # DOMAIN (scripts/dev.sh). Client registrations are limited per IP like failed logins.

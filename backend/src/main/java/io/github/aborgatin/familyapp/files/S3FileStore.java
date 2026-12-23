@@ -1,14 +1,8 @@
 package io.github.aborgatin.familyapp.files;
 
-import io.github.aborgatin.familyapp.files.FilesProperties.Bucket;
-import java.net.URI;
 import java.util.Objects;
 import java.util.Optional;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
@@ -21,25 +15,12 @@ import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 final class S3FileStore implements FileStore, AutoCloseable {
 
   private final S3Client s3;
-  private final String endpoint;
   private final String bucket;
 
-  /** A store in the bucket, whose every value is set ({@link FilesProperties#bucket()}). */
+  /** A store in the bucket, whose every value is set. */
   S3FileStore(Bucket bucket) {
-    this.endpoint = Objects.requireNonNull(bucket.endpoint());
     this.bucket = Objects.requireNonNull(bucket.name());
-    this.s3 =
-        S3Client.builder()
-            .endpointOverride(URI.create(endpoint))
-            .region(Region.of("auto"))
-            .forcePathStyle(true)
-            .credentialsProvider(
-                StaticCredentialsProvider.create(
-                    AwsBasicCredentials.create(
-                        Objects.requireNonNull(bucket.accessKeyId()),
-                        Objects.requireNonNull(bucket.secretAccessKey()))))
-            .httpClientBuilder(UrlConnectionHttpClient.builder())
-            .build();
+    this.s3 = bucket.client().build();
   }
 
   @Override
@@ -60,12 +41,6 @@ final class S3FileStore implements FileStore, AutoCloseable {
   @Override
   public void delete(String key) {
     s3.deleteObject(request -> request.bucket(bucket).key(key));
-  }
-
-  /** The bucket and its endpoint, for the log; never the keys. */
-  @Override
-  public String toString() {
-    return bucket + " at " + endpoint;
   }
 
   @Override

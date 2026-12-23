@@ -1,7 +1,6 @@
 package io.github.aborgatin.familyapp.files;
 
-import java.nio.file.Path;
-import java.util.Optional;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -9,25 +8,38 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The {@link FileStore} the configuration selects: a folder when {@code DOCUMENTS_FOLDER} is set
- * (local development), otherwise the bucket of the {@code DOCUMENTS_S3_*} settings (production,
- * Cloudflare R2), which {@link FilesProperties} then requires.
+ * The stores the configuration selects, each by the same rule: a folder when {@code
+ * DOCUMENTS_FOLDER} / {@code VIDEOS_FOLDER} is set (local development), otherwise the bucket of the
+ * {@code DOCUMENTS_S3_*} / {@code VIDEOS_S3_*} settings (production, Cloudflare R2), which {@link
+ * StoreSettings} then requires.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(FilesProperties.class)
+@EnableConfigurationProperties({FilesProperties.class, VideosProperties.class})
 class FilesConfig {
 
   private static final Logger log = LoggerFactory.getLogger(FilesConfig.class);
 
   @Bean
   FileStore fileStore(FilesProperties properties) {
-    Optional<Path> folder = properties.folderPath();
-    if (folder.isPresent()) {
-      log.info("Files are stored in the folder {}", folder.get());
-      return new FolderFileStore(folder.get());
+    StoreSettings settings = properties.settings();
+    if (settings.folder().isPresent()) {
+      log.info("Files are stored in the folder {}", settings.folder().get());
+      return new FolderFileStore(settings.folder().get());
     }
-    S3FileStore store = new S3FileStore(properties.bucket());
-    log.info("Files are stored in the bucket {}", store);
-    return store;
+    Bucket bucket = Objects.requireNonNull(settings.bucket());
+    log.info("Files are stored in the bucket {}", bucket);
+    return new S3FileStore(bucket);
+  }
+
+  @Bean
+  LargeFileStore largeFileStore(VideosProperties properties) {
+    StoreSettings settings = properties.settings();
+    if (settings.folder().isPresent()) {
+      log.info("Videos are stored in the folder {}", settings.folder().get());
+      return new FolderLargeFileStore(settings.folder().get());
+    }
+    Bucket bucket = Objects.requireNonNull(settings.bucket());
+    log.info("Videos are stored in the bucket {}", bucket);
+    return new S3LargeFileStore(bucket);
   }
 }

@@ -24,9 +24,12 @@ final class Minio {
 
   /** A store in the bucket of the started container. */
   static S3FileStore store(MinIOContainer minio, String bucket) {
-    return new S3FileStore(
-        new FilesProperties.Bucket(
-            minio.getS3URL(), bucket, minio.getUserName(), minio.getPassword()));
+    return new S3FileStore(bucket(minio, bucket));
+  }
+
+  /** The settings of the bucket of the started container. */
+  static Bucket bucket(MinIOContainer minio, String name) {
+    return new Bucket(minio.getS3URL(), name, minio.getUserName(), minio.getPassword());
   }
 
   /** Creates the bucket in the started container, as the operator creates it in R2. */
