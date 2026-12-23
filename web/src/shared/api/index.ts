@@ -6,6 +6,7 @@ export {
   NETWORK_UNAVAILABLE,
   throwIfTooLong,
   type FieldError,
+  type UploadOptions,
 } from './apiClient';
 export {
   errorMessage,

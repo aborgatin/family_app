@@ -2,9 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
 import {
+  FileRow,
   GroupedSection,
   InputRow,
   ListRow,
+  ProgressRow,
   Sections,
   SelectRow,
   Sheet,
@@ -14,6 +16,8 @@ import {
 import { useNewFolderSheet } from './NewFolderSheet';
 import { folderOf } from './useFolders';
 import { detailProblems, newLinkId, type LinkDetails, type Links } from './useLinks';
+import { useVideoUpload } from './useVideoUpload';
+import { VIDEO_TYPES } from './videosApi';
 
 /**
  * «Новая ссылка» opened from a screen: `open` opens it with a new Link's id, made once per opening
@@ -53,12 +57,13 @@ interface NewLinkSheetProps {
 }
 
 /**
- * «Новая ссылка»: «Адрес», the only thing it needs, «Название» and «Заметка», and the «Папка» it
+ * «Новая ссылка»: «Адрес», the only thing it needs, or «Видео с телефона» instead of one, uploaded
+ * with «Готово» (which needs the internet; «Отмена» stops it); «Название» and «Заметка», and the «Папка» it
  * goes into: the Folder on show, else the one used last (`Links.offered`), which leads the choice.
  * It stays as it was when the sheet opened: a pull meanwhile doesn't switch it, and once it is gone
  * the Member chooses another themselves, so a private Link never goes into a Shared Folder unseen.
  * With no Folder at all the row «Новая папка» makes one, and the Link goes into it. Saved with
- * «Готово», offline too.
+ * «Готово», an address offline too.
  */
 function NewLinkSheet({ id, links, folderId, onClose }: NewLinkSheetProps) {
   const { t } = useTranslation();
@@ -69,6 +74,9 @@ function NewLinkSheet({ id, links, folderId, onClose }: NewLinkSheetProps) {
   if (offeredId === undefined && links.offered !== undefined) {
     setOfferedId(links.offered?.id ?? null);
   }
+  const [video, setVideo] = useState<File>();
+  const upload = useVideoUpload();
+  const uploading = upload.part !== undefined;
   const [chosen, setChosen] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<keyof LinkDetails>>({});
   const [folderMissing, setFolderMissing] = useState(false);
@@ -93,7 +101,8 @@ function NewLinkSheet({ id, links, folderId, onClose }: NewLinkSheetProps) {
   }
 
   async function done() {
-    const problems = detailProblems(details);
+    const { title, note } = details;
+    const problems = detailProblems(video === undefined ? details : { title, note });
     setFieldErrors({
       ...(problems.address !== undefined && { address: fieldMessageKey(problems.address) }),
       ...(problems.title !== undefined && { title: fieldMessageKey(problems.title) }),
@@ -101,7 +110,13 @@ function NewLinkSheet({ id, links, folderId, onClose }: NewLinkSheetProps) {
     });
     setFolderMissing(load.status === 'ready' && folder === undefined);
     if (Object.keys(problems).length > 0 || folder === undefined) return;
-    await links.add(id, folder.id, details);
+    if (video === undefined) {
+      await links.add(id, folder.id, details);
+    } else if (
+      !(await upload.run((options) => links.addWithVideo(id, folder.id, details, video, options)))
+    ) {
+      return;
+    }
     onClose();
   }
 
@@ -113,22 +128,46 @@ function NewLinkSheet({ id, links, folderId, onClose }: NewLinkSheetProps) {
       }}
       title={t('links.newTitle')}
       onDone={() => void done()}
+      busy={uploading}
     >
       <Sections>
         <GroupedSection
           messages={lines.form({
             fields: ['address', 'title', 'note'],
             fieldErrors,
+            formError: upload.failure,
             hints: { note: t('links.optional') },
           })}
         >
-          <InputRow
-            label={t('links.address')}
-            type="url"
-            autoComplete="off"
-            placeholder={t('links.addressExample')}
-            {...field('address')}
-          />
+          {video === undefined && (
+            <InputRow
+              label={t('links.address')}
+              type="url"
+              autoComplete="off"
+              placeholder={t('links.addressExample')}
+              {...field('address')}
+            />
+          )}
+          {upload.part === undefined ? (
+            <FileRow
+              label={t('links.video.fromPhone')}
+              name="video"
+              accept={VIDEO_TYPES}
+              value={video?.name ?? t('links.video.choose')}
+              onChange={setVideo}
+              atOnce
+            />
+          ) : (
+            <ProgressRow label={t('links.video.uploading')} part={upload.part} />
+          )}
+          {video !== undefined && !uploading && (
+            <ListRow
+              title={t('links.video.without')}
+              onClick={() => {
+                setVideo(undefined);
+              }}
+            />
+          )}
           <InputRow label={t('links.name')} autoComplete="off" {...field('title')} />
           <TextAreaRow label={t('links.note')} {...field('note')} />
         </GroupedSection>

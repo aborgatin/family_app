@@ -46,6 +46,8 @@ export function linkRow(
     note: null as string | null,
     pageTitle: null as string | null,
     pictureId: null as string | null,
+    videoId: null as string | null,
+    videoSize: null as number | null,
     creatorId: anna.id,
     createdAt: `2026-12-${String(n).padStart(2, '0')}T10:00:00Z`,
     ...fields,

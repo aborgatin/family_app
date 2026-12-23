@@ -42,7 +42,6 @@ goal.not_number      an MCP tool result for an Assistant (set_goal_value; its me
 document.unreadable  an MCP tool result for an Assistant (get_document of a broken or locked PDF; mcp.server.ToolErrors)
 medical.medicine_not_found  an MCP tool result for an Assistant (log_dose naming no Medicine or several; mcp.server.ToolErrors)
 idea.not_found       an MCP tool result for an Assistant (an Idea that is not there or deleted; mcp.server.ToolErrors)
-link.not_found       an MCP tool result for an Assistant (a Link that is not there or not seen; mcp.server.ToolErrors)
 assistant_import.not_found  an MCP tool result for an Assistant (undo_import of an import that is not theirs; mcp.server.ToolErrors)
 assistant_import.expired  an MCP tool result for an Assistant (undo_import after 7 days; mcp.server.ToolErrors)
 assistant_upload.gone  the 410 of an Assistant's used or expired upload URL (curl -T), never an answer the web app gets

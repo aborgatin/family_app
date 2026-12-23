@@ -56,6 +56,7 @@ import {
   TextAlignStart,
   // eslint-disable-next-line no-restricted-syntax -- lucide's name for its two-people icon (N1 is about our names)
   Users,
+  Video,
   type LucideIcon,
   Sparkles,
   SunMoon,
@@ -123,6 +124,7 @@ const ICONS = {
   tools: Wrench,
   toy: ToyBrick,
   tree: TreePine,
+  video: Video,
   web: Globe,
   work: Briefcase,
 } satisfies Record<string, LucideIcon>;

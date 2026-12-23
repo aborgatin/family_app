@@ -19,6 +19,7 @@ import {
 } from '@/shared/ui';
 import { linkSource } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
+import { VideoFields, VideoSection } from './LinkVideo';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
 import {
@@ -32,9 +33,11 @@ import {
 
 /**
  * A Link's own screen (`/links/:linkId`), titled with its title or its page's, back to its Folder (to the search
- * when opened from there): «Открыть», which opens the source in a new tab, naming it; «Название»,
- * «Заметка» and «Адрес», each saved on its own; «Папка», which moves it; who added it; «Удалить
- * ссылку», after asking. A Link that goes while open says so. Data only through `useLinks()`.
+ * when opened from there): its kept video, to play; «Открыть», which opens the source in a new tab,
+ * naming it; «Название», «Заметка» and «Адрес», each saved on its own; «Папка», which moves it; who
+ * added it; «Добавить видео» or what is kept; «Удалить ссылку», after asking. A video from the phone
+ * has no address: «Источник» says so instead of «Открыть». A Link that goes while open says so. Data
+ * only through `useLinks()`.
  */
 export function LinkPage() {
   const { t } = useTranslation();
@@ -50,19 +53,28 @@ export function LinkPage() {
 
   const back = from ?? { to: folderPath(link.folderId), title: link.folder.name };
   const source = linkSource(link.address);
+  const picture = <LinkPicture link={link} />;
   return (
-    <Page title={shownTitle(link) ?? t('links.link')} back={back}>
+    <Page title={shownTitle(link, t) ?? t('links.link')} back={back}>
       <Sections>
+        {typeof link.videoId === 'string' && (
+          <VideoSection key={link.videoId} link={link} videoId={link.videoId} />
+        )}
         <GroupedSection>
-          <ListRow
-            href={link.address}
-            title={t('links.open')}
-            subtitle={source.name}
-            leading={<LinkPicture link={link} />}
-          />
+          {link.address === null ? (
+            <ListRow title={t('links.source')} value={t('links.fromPhone')} leading={picture} />
+          ) : (
+            <ListRow
+              href={link.address}
+              title={t('links.open')}
+              subtitle={source.name}
+              leading={picture}
+            />
+          )}
         </GroupedSection>
         <LinkFields key={link.id} link={link} change={links.change} />
         <FolderSection key={`folder-${link.id}`} link={link} links={links} />
+        <VideoFields key={`video-${link.id}`} link={link} links={links} />
         <GroupedSection>
           <ConfirmRow
             title={t('links.delete')}
@@ -79,7 +91,7 @@ export function LinkPage() {
   );
 }
 
-/** «Название», «Заметка» and «Адрес», each saved on its own. */
+/** «Название», «Заметка» and «Адрес» (when it has one), each saved on its own. */
 function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
   const { t } = useTranslation();
   const title = useDetail(link, 'title', change);
@@ -90,11 +102,13 @@ function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
       <InputRow
         label={t('links.name')}
         autoComplete="off"
-        placeholder={link.pageTitle ?? undefined}
+        placeholder={link.pageTitle ?? (link.address === null ? t('links.video.label') : undefined)}
         {...title.input}
       />
       <TextAreaRow label={t('links.note')} {...note.input} />
-      <InputRow label={t('links.address')} type="url" autoComplete="off" {...address.input} />
+      {link.address !== null && (
+        <InputRow label={t('links.address')} type="url" autoComplete="off" {...address.input} />
+      )}
     </GroupedSection>
   );
 }

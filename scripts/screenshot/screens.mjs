@@ -1,5 +1,6 @@
 // Every screen and state of the web app, as shot for review (README.md has the format). When a
 // change adds or alters a screen, add or update its route here, so the next change shoots it too.
+import fs from "node:fs";
 import {
   announcementsArrived,
   answerFetch,
@@ -555,6 +556,54 @@ const cinemaFolder = [
   { click: "role=link[name=/^Кино/]" },
   { waitFor: "role=link[name=/^Дюна/]" },
 ];
+/** Two tiny real videos (#267): H.264 in MP4, ten seconds, and the same said to be of another codec. */
+const VIDEO = fs.readFileSync(
+  new URL("../../backend/src/test/resources/videos/h264.mp4", import.meta.url),
+);
+const video = (buffer = VIDEO) => ({ name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer });
+/** Steps on a Link's screen that upload a video onto it, for real, through the app. */
+const addVideo = [
+  (page) => page.getByLabel("Добавить видео").setInputFiles(video()),
+  { waitFor: "role=button[name=\"Удалить видео\"]" },
+];
+/** Steps on a Folder's screen that save a video there as a Link without an address. */
+const videoFromPhone = [
+  { click: 'role=banner >> role=button[name="Новая ссылка"]' },
+  (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+  { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Утренник, 20 декабря" },
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: "role=link[name=/С телефона/]" },
+];
+/**
+ * Plays the video on show and jumps to its ninth second, checking that a real browser does both, and
+ * read it by byte ranges: the one test of playback that isn't faked (#267).
+ */
+const playAndSeek = async (page) => {
+  const parts = [];
+  page.on("response", (response) => {
+    if (/\/api\/links\/videos\/./.test(response.url())) parts.push(response.status());
+  });
+  await page.reload();
+  const player = page.locator("video");
+  await player.waitFor();
+  const played = await player.evaluate(async (v) => {
+    const event = (name) => new Promise((resolve) => v.addEventListener(name, resolve, { once: true }));
+    v.muted = true;
+    await v.play();
+    await event("timeupdate");
+    v.pause();
+    const seeked = event("seeked");
+    v.currentTime = 9;
+    await seeked;
+    return { duration: v.duration, at: v.currentTime, width: v.videoWidth };
+  });
+  if (Math.round(played.duration) !== 10 || played.at !== 9 || played.width !== 320) {
+    throw new Error(`the video doesn't play and seek: ${JSON.stringify(played)}`);
+  }
+  if (parts.length === 0 || parts.some((status) => status !== 206)) {
+    throw new Error(`the video wasn't read by ranges: ${parts}`);
+  }
+};
 /** The «+» of «Ссылки» and of a Folder. */
 const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
 /** Steps on /links, as seeded, that delete Анна's only Folder, «Моё». */
@@ -4937,6 +4986,133 @@ export default {
         { click: "role=link[name=/^Дюна/]" },
         { select: 'role=combobox[name="Папка"]', value: "Моё" },
         { waitFor: 'role=banner >> role=link[name="Моё"]' },
+      ],
+    },
+    // Kept videos (#267): two rows of a Folder that say so, one from the phone.
+    {
+      name: "folder-videos",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        ...videoFromPhone,
+        { click: "role=link[name=/^Дюна/]" },
+        ...addVideo,
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        { waitFor: "text=youtube.com · видео" },
+      ],
+    },
+    // A Link with a video, played and at its ninth second.
+    {
+      name: "link-video",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        ...addVideo,
+        playAndSeek,
+        { waitFor: "text=/^Добавила Анна/" },
+      ],
+    },
+    // A video from the phone: no address.
+    {
+      name: "link-video-phone",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        ...videoFromPhone,
+        { click: "role=link[name=/С телефона/]" },
+        { waitFor: 'role=heading[name="Видео"]' },
+        { waitFor: "text=/^Добавила Анна/" },
+      ],
+    },
+    // Uploading: the server's answer is held back.
+    {
+      name: "link-video-uploading",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        async (page) => {
+          await page.route("**/api/links/videos", (route) =>
+            route.request().method() === "POST" ? undefined : route.continue(),
+          );
+          await page.getByLabel("Добавить видео").setInputFiles(video());
+          await page.getByRole("button", { name: "Отменить загрузку" }).scrollIntoViewIfNeeded();
+        },
+      ],
+    },
+    // A file of another codec, refused by the server.
+    {
+      name: "link-video-refused",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        async (page) => {
+          const other = Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1");
+          await page.getByLabel("Добавить видео").setInputFiles(video(other));
+        },
+        { waitFor: "role=alert" },
+      ],
+    },
+    // The bucket has lost the video.
+    {
+      name: "link-video-unavailable",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        ...addVideo,
+        async (page, { sql }) => {
+          await sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;");
+          await page.reload();
+        },
+        { waitFor: "text=Видео недоступно" },
+      ],
+    },
+    // Offline: the rest of the Link is there.
+    {
+      name: "link-video-offline",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        ...addVideo,
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        { waitFor: "text=youtube.com · видео" },
+        async (page) => {
+          await page.context().setOffline(true);
+          await page.getByRole("link", { name: /^Дюна/ }).click();
+        },
+        { waitFor: "text=Чтобы посмотреть видео, нужен интернет" },
+      ],
+    },
+    // «Новая ссылка» with a video instead of an address.
+    {
+      name: "link-new-video",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        NEW_LINK,
+        (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+        { waitFor: 'role=dialog >> role=button[name="Без видео"]' },
+        { wait: 400 },
       ],
     },
     // Recipes «Рецепты» (#252): both tabs, empty, filled, nothing found and filtered.

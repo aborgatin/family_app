@@ -28,17 +28,21 @@ const SITES: readonly { host: string; kind: LinkSourceKind }[] = [
   { host: 'telegram.org', kind: 'telegram' },
 ];
 
-/** Where a Link leads: which icon it has, and the site's name, its host without «www.». */
+/**
+ * Where a Link leads: which icon it has, and the site's name, its host without «www.»; no name for
+ * a video saved from the phone, which has no address.
+ */
 export interface LinkSource {
   kind: LinkSourceKind;
-  name: string;
+  name: string | null;
 }
 
 /**
- * The source of a web address. The host is taken from the text, not through `URL`, which turns
+ * The source of a Link, from its web address. The host is taken from the text, not through `URL`, which turns
  * «пример.рф» into «xn--…».
  */
-export function linkSource(address: string): LinkSource {
+export function linkSource(address: string | null): LinkSource {
+  if (address === null) return { kind: 'phone', name: null };
   const authority = /^https?:\/\/([^/?#]*)/i.exec(address)?.[1] ?? '';
   const name = authority
     .replace(/^.*@/, '')
