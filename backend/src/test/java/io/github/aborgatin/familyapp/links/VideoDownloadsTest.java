@@ -23,6 +23,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +41,7 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The downloader's jobs (spec #235, ticket #268): a saved Link becomes one, and what the downloader
@@ -63,6 +67,7 @@ class VideoDownloadsTest {
   @Autowired ApplicationEvents events;
   @Autowired Writes writes;
   @Autowired VideoDownloads downloads;
+  @Autowired TransactionTemplate transaction;
 
   Browser anna;
   Browser boris;
@@ -309,6 +314,28 @@ class VideoDownloadsTest {
     assertThat(downloader.take()).isNotNull();
   }
 
+  /** Two downloaders at the same moment: the second gets the next job, never the same one. */
+  @Test
+  void aJobIsNotTakenTwiceAtOnce() throws Exception {
+    pushApplied(anna, link(film, cinema, FILM));
+    try (ExecutorService second = Executors.newSingleThreadExecutor()) {
+      Future<Map<String, Object>> other =
+          transaction.execute(
+              status -> {
+                assertThat(downloads.take()).isPresent();
+                Future<Map<String, Object>> taking = second.submit(downloader::take);
+                try {
+                  LockWaits.waitUntil(
+                      () -> taking.isDone() || LockWaits.transactionsWaitingOnALock(jdbc) > 0);
+                } catch (InterruptedException e) {
+                  throw new IllegalStateException(e);
+                }
+                return taking;
+              });
+      assertThat(other.get()).isNull();
+    }
+  }
+
   @Test
   void aJobLostThreeTimesHasFailed() throws Exception {
     taken();
@@ -375,6 +402,36 @@ class VideoDownloadsTest {
     downloader.upload(id, VideoFiles.H264).andExpect(status().isGone());
     awaitNoFiles();
     assertThat(downloader.take()).isNull();
+  }
+
+  @Test
+  void aLinkMovedMeanwhileGetsItsVideoWhereItIsNow() throws Exception {
+    String id = taken();
+    UUID trips = UUID.randomUUID();
+    pushApplied(anna, folder(trips, "Поездки", "SHARED"));
+    duringTheUpload(
+        () ->
+            pushApplied(
+                boris, SyncRequests.upsert("link", film, "{\"folderId\":\"" + trips + "\"}")));
+    downloader.upload(id, VideoFiles.H264).andExpect(status().isNoContent());
+
+    assertThat(hasVideo()).isTrue();
+    assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("folderId", trips.toString());
+  }
+
+  @Test
+  void aDownloadIsNoSavingSoTheLastUsedFolderStays() throws Exception {
+    String id = taken();
+    UUID trips = UUID.randomUUID();
+    pushApplied(anna, folder(trips, "Поездки", "SHARED"));
+    pushApplied(anna, link(UUID.randomUUID(), trips, "https://vimeo.com/2"));
+
+    downloader.going(id, true);
+    downloader.upload(id, VideoFiles.H264).andExpect(status().isNoContent());
+
+    assertThat(SyncRequests.changes(anna, "last_folder").get(0))
+        .extracting(SyncRequests::fieldsOf)
+        .isEqualTo(Map.of("folderId", trips.toString()));
   }
 
   @Test

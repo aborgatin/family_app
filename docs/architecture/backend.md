@@ -1342,7 +1342,8 @@ is the one type it takes from there.
   - `guarded.py` runs yt-dlp under an audit hook: every connection goes to a public IP, whatever a
     name or a redirect says, and no other program (ffmpeg) is given an address. The key isn't in
     that process's environment.
-  - What a site says never reaches the app, and the log only as one line without addresses.
+  - What a site says reaches neither the app nor the log, which gives the reason in words of its
+    own (`processes.reason`).
   - Working files are in `/data/work`, emptied after every job and at start.
   - Tested by `scripts/downloader-test.sh` in the image itself without a network: the real yt-dlp
     and ffmpeg on a made-up site and app (`tests/fakes.py`). No test calls a real site.

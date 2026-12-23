@@ -317,9 +317,10 @@ class _Running:
         except processes.TooSlow:
             raise _Ended(Result.FAILED, "(too slow)") from None
         except processes.Failed as e:
-            why = processes.for_the_log(e.said)
-            none = _NO_VIDEO.search(why) and not _REFUSED.search(why)
-            raise _Ended(Result.NOT_VIDEO if none else Result.FAILED, why) from None
+            error = processes.last_error(e.said)
+            if _NO_VIDEO.search(error) and not _REFUSED.search(error):
+                raise _Ended(Result.NOT_VIDEO) from None
+            raise _Ended(Result.FAILED, processes.reason(error)) from None
 
     def _environment(self) -> dict[str, str]:
         """Nothing of this process's own, whose environment has the key."""

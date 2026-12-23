@@ -69,9 +69,34 @@ def run(
     return output.read_bytes()
 
 
-def for_the_log(said: str) -> str:
-    """A stranger's text on one short line, without control characters or addresses."""
+# What sites and yt-dlp say of a failure, and what the log says of it. The first that fits.
+_REASONS = (
+    (r"not a public address|no other program fetches", "it leads somewhere not public"),
+    (r"log(?:ged)?[ -]?in|sign in|cookies|not a bot", "it asks for a login"),
+    (r"\bprivate\b", "it is private"),
+    (r"\bgeo|(?:in|from) your (?:country|location|region)", "not in this country"),
+    (r"rate.?limit|too many requests|HTTP Error 429", "too many requests"),
+    (r"HTTP Error (\d{3})\b", "it answered {}"),
+    (r"timed? ?out|connection|resolve|network", "no connection to it"),
+    (r"\bDRM\b", "it is protected"),
+    (r"unavailable|not available|not exist|not found|removed|deleted", "it isn't there"),
+)
+
+
+def last_error(said: str) -> str:
+    """What yt-dlp gave up with, a stranger's text, without addresses and the video's own name."""
     line = next((s for s in reversed(said.splitlines()) if s.startswith("ERROR")), "")
-    line = re.sub(r"\S*://\S*", "(address)", line)
-    line = re.sub(r"^ERROR:\s*(\[[\w:.-]{1,40}\])\s+\S+:", r"\1", line)
-    return "".join(c if c.isprintable() else " " for c in line)[:200].strip() or "(nothing)"
+    line = re.sub(r"\S*://\S*", "", line)
+    return re.sub(r"^ERROR:\s*(\[[\w:.-]{1,40}\])\s+\S+:", r"\1", line)
+
+
+def reason(error: str) -> str:
+    """The `last_error` for the log: which of yt-dlp's sites it was, and why in words of our own."""
+    site = re.match(r"\[[\w:.-]+\] ", error)
+    for pattern, why in _REASONS:
+        found = re.search(pattern, error, re.IGNORECASE | re.ASCII)
+        if found:
+            break
+    else:
+        found, why = None, "for a reason not known here"
+    return (site[0] if site else "") + (why.format(*found.groups()) if found else why)

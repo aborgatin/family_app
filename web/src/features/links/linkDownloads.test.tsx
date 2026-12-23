@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { http } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { folderRow, linkRow, linkRows } from '@/test/links';
@@ -140,6 +141,27 @@ describe('«Скачать» in «⋯»', () => {
     expect(await screen.findByText('Ищем видео…')).toBeInTheDocument();
     expect(downloader.asked).toEqual([film.id]);
     expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument();
+  });
+
+  it('shows the answer at once, not with the next change from elsewhere', async () => {
+    downloaderServer();
+    syncServer.seed('link', [film]);
+    const user = userEvent.setup();
+    renderApp(LINK);
+    const menu = await openMenu(user);
+    const before = syncServer.pulls.length;
+    server.use(
+      // Sending the Outbox first pulls too: this answer comes after that pull.
+      http.post('/api/links/videos/downloads', async () => {
+        await waitFor(() => {
+          expect(syncServer.pulls.length).toBeGreaterThan(before);
+        });
+      }),
+    );
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Скачать' }));
+
+    expect(await screen.findByText('Ищем видео…')).toBeInTheDocument();
   });
 
   it('goes after what was changed here, as the address', async () => {

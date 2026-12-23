@@ -312,10 +312,28 @@ class JobsTest(unittest.TestCase):
         self.run_job(self.site.watch("film") + "?token=secret")
         self.run_job(self.site.video("other", *self.site.split()))
         log = "\n".join(self.lines)
-        for secret in ("secret", self.site.url, "Имя", KEY, "\x1b", "forged"):
+        for secret in ("secret", self.site.url, "Имя", KEY, "\x1b", "forged", "Bad"):
             self.assertNotIn(secret, log)
         self.assertFalse([line for line in self.lines if "\n" in line or "\r" in line])
         self.assertIn("[familyfake]", log)
+
+    def test_the_log_says_why_a_site_gave_nothing_in_words_of_its_own(self):
+        for said, why in (
+            ("Anna: sign in to confirm you’re not a bot", "it asks for a login"),
+            ("Anna made this video private", "it is private"),
+            ("Anna's video is not available in your country", "not in this country"),
+            ("Anna: HTTP Error 403: Forbidden", "it answered 403"),
+            ("Anna reached a rate-limit", "too many requests"),
+            ("Anna's video is unavailable", "it isn't there"),
+            ("Anna broke it", "for a reason not known here"),
+        ):
+            with self.subTest(said):
+                self.lines.clear()
+                self.site.pages["film"] = {"error": said}
+                self.run_job(self.site.watch("film"))
+                log = "\n".join(self.lines)
+                self.assertIn(f"[familyfake] {why}", log)
+                self.assertNotIn("Anna", log)
 
     def test_the_programs_it_starts_know_no_key(self):
         os.environ["DOWNLOADER_KEY"] = KEY
