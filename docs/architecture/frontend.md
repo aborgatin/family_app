@@ -1861,7 +1861,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   - `useRecipesOnList(listId)` (`features/lists/itemRecipes.ts`) → `{recipeIds, takeBack(recipeId),
     restore(taken)}`. `takeBack` sends only the deletes of the links. Items that are not `typed` and
     have no other link go from this device (`RowForget`); the server takes them back too, or sends
-    back one it knows another reason for (sync.md "Items' links to Recipes").
+    back one it knows another reason for (sync.md "Items' links to Recipes"). `restore` links an
+    Item whose name was typed again meanwhile instead of adding a second one, unless the one taken
+    back has a Description.
   - Typing the name of an open Item on a Shopping list sends `typed: true`, always (`RowWrite`'s
     `always`): this device may not know that it is a Recipe's.
 - **Its form** `RecipeEditPage`: fields auto-saved one by one; `EntriesSection` for the Ingredients

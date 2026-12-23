@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { ingredientKey } from '@/shared/ingredientNames';
 import {
   nameBasedId,
   useRows,
@@ -7,6 +8,7 @@ import {
   type RowForget,
   type RowWrite,
 } from '@/shared/sync';
+import { sameNamed } from './itemKeys';
 import type { Item } from './listTypes';
 
 const TABLE = 'item_recipe';
@@ -39,7 +41,10 @@ export interface RecipesOnList {
    * Recipe needs too, one a Member typed and a bought one stay. Resolves with what to `restore`.
    */
   takeBack: (recipeId: string) => Promise<TakenBack>;
-  /** «Отменить»: the Items and the Recipe's chip as they were. */
+  /**
+   * «Отменить»: the Items and the Recipe's chip as they were. A name asked for again meanwhile is
+   * not there twice: its new Item gets the link, unless that would lose a Description.
+   */
   restore: (taken: TakenBack) => Promise<void>;
 }
 
@@ -117,20 +122,25 @@ export function useRecipesOnList(listId: string): RecipesOnList | undefined {
   const restore = useCallback(
     async (taken: TakenBack): Promise<void> => {
       const here = new Set(items?.map(({ id }) => id));
+      const instead = new Map<string, string>();
+      for (const { id, text, description } of taken.items) {
+        const again = sameNamed(items ?? [], listId, text, ingredientKey);
+        if (again !== undefined && !again.done && !description) instead.set(id, again.id);
+      }
       await writeRows([
         ...taken.items
           // One the server sent back meanwhile, for another reason, is as it should be.
-          .filter(({ id }) => !here.has(id))
+          .filter(({ id }) => !here.has(id) && !instead.has(id))
           .map(({ id, ...row }): RowWrite => ({
             table: 'item',
             id,
             fields: { typed: false },
             local: row,
           })),
-        ...taken.itemIds.map((itemId) => linkWrite(itemId, taken.recipeId)),
+        ...taken.itemIds.map((itemId) => linkWrite(instead.get(itemId) ?? itemId, taken.recipeId)),
       ]);
     },
-    [items],
+    [items, listId],
   );
 
   return useMemo(

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, itemRow, listRow, moduleChoiceRow, sessionHandler } from '@/test/fixtures';
+import { upgradeStoreFrom } from '@/test/olderStore';
 import { ingredient, itemRecipeRow, recipeRow } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -248,6 +249,23 @@ describe('× on a chip', () => {
     await serverHas('Лук');
   });
 
+  it('takes back an Item ticked by mistake, once the tick is taken off', async () => {
+    itemFor('Лук', [borsch]);
+    const { user } = await openList();
+    await shows('Борщ');
+    await user.click(screen.getByRole('checkbox', { name: 'Куплено «Лук»' }));
+    await shows();
+    await serverHas('✓ Лук');
+    await user.click(screen.getByRole('checkbox', { name: 'Куплено «Лук»' }));
+    await shows('Борщ');
+    await serverHas('Лук');
+
+    await takeBack(user, 'Борщ');
+
+    await shows();
+    await serverHas();
+  });
+
   it('leaves a bought Item typed again, which is no Recipe’s any more', async () => {
     itemFor('Лук', [borsch, plov], { done: true });
     itemFor('Говядина', [borsch]);
@@ -344,6 +362,30 @@ describe('«Отменить»', () => {
     expect(items()).toEqual(['Лук']);
   });
 
+  it('leaves an Item bought meanwhile bought', async () => {
+    const onion = itemFor('Лук', [borsch]);
+    const { user } = await openList();
+    await shows('Борщ');
+    // The other Member bought it a moment ago: this device hasn't heard.
+    syncServer.change('item', onion.id, { done: true });
+    await takeBack(user, 'Борщ');
+    await takenBackOnServer();
+    await serverHas('✓ Лук');
+    syncServer.goOffline();
+
+    await undo(user);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Отменить' })).not.toBeInTheDocument();
+    });
+    expect(items()).toEqual(['✓ Лук']);
+    reconnect();
+    await waitFor(() => {
+      expect(syncServer.operations('item_recipe')).toHaveLength(2);
+    });
+    await serverHas('✓ Лук');
+  });
+
   it('is about the last ×', async () => {
     itemFor('Говядина', [borsch]);
     itemFor('Рис', [plov]);
@@ -362,6 +404,38 @@ describe('«Отменить»', () => {
 
     await shows('Плов');
     await serverHas('Рис');
+  });
+
+  it('gives the Recipe the Item typed again meanwhile, not a second one of the name', async () => {
+    itemFor('Лук', [borsch]);
+    itemFor('Говядина', [borsch]);
+    const { user } = await openList();
+    await shows('Борщ');
+    await takeBack(user, 'Борщ');
+    await shows();
+    await user.type(screen.getByRole('textbox', { name: 'Новый товар' }), 'лук{Enter}');
+    await serverHas('лук');
+
+    await undo(user);
+
+    await shows('Борщ');
+    await serverHas('Говядина', 'лук');
+    await takeBack(user, 'Борщ');
+    await serverHas('лук');
+  });
+
+  it('brings back an Item with a Description beside one typed again meanwhile', async () => {
+    itemFor('Лук', [borsch], { description: 'красный' });
+    const { user } = await openList();
+    await shows('Борщ');
+    await takeBack(user, 'Борщ');
+    await shows();
+    await user.type(screen.getByRole('textbox', { name: 'Новый товар' }), 'лук{Enter}');
+    await serverHas('лук');
+
+    await undo(user);
+
+    await serverHas('Лук', 'лук');
   });
 
   it('leaves an Item the other Member deleted meanwhile deleted', async () => {
@@ -425,5 +499,65 @@ describe('With no connection', () => {
     await serverHas('Лук');
     expect(syncServer.rows('item')).toEqual(before);
     await shows('Борщ');
+  });
+});
+
+describe('The local store', () => {
+  it('upgrades a version 20 store: what waited is sent, and its Items are nobody’s but the Members’', async () => {
+    const milk = itemRow(901, groceries.id, 'Молоко');
+    const bread = itemRow(902, groceries.id, 'Хлеб', { done: true });
+    syncServer.seed('item', [milk, bread]);
+    const onion = itemFor('Лук', [borsch]);
+    const added = '01900000-0000-7000-8000-000000000903';
+    await upgradeStoreFrom(20, async (older) => {
+      await older.table('meta').bulkPut([
+        { key: 'owner', value: anna.id },
+        { key: 'ownerCopy', value: anna },
+        { key: 'version', value: syncServer.latestVersion },
+        { key: 'tables', value: ['list', 'item', 'category', 'item_history', 'module_choice'] },
+      ]);
+      await older.table('list').put(groceries);
+      await older.table('item').bulkPut([
+        // As the app before Recipes kept and sent them: with no `typed`.
+        { ...milk, typed: undefined, text: 'Молоко 2 л' },
+        { ...bread, typed: undefined, done: false },
+        { id: added, listId: groceries.id, text: 'Рис', done: false },
+      ]);
+      await older.table('outbox').bulkAdd([
+        { table: 'item', id: milk.id, op: 'upsert', fields: { text: 'Молоко 2 л' } },
+        { table: 'item', id: bread.id, op: 'upsert', fields: { done: false } },
+        {
+          table: 'item',
+          id: added,
+          op: 'upsert',
+          fields: { listId: groceries.id, text: 'Рис', done: false },
+          creates: true,
+        },
+      ]);
+    });
+
+    // Offline, the update shows what was there, with no chips yet.
+    const first = await openList(groceries, { offline: true });
+    await waitFor(() => {
+      expect(items()).toEqual(['Молоко 2 л', 'Хлеб', 'Рис']);
+    });
+    expect(chips()).toEqual([]);
+
+    reconnect();
+    await shows('Борщ');
+    await serverHas('Молоко 2 л', 'Хлеб', 'Рис', 'Лук');
+    expect(syncServer.operations('item').map(({ id }) => id)).toEqual([milk.id, bread.id, added]);
+    await waitFor(() => {
+      expect(syncServer.row('item', added)).toMatchObject({ typed: true });
+    });
+
+    syncServer.seed(
+      'item_recipe',
+      [milk.id, bread.id, added].map((id) => itemRecipeRow(id, borsch.id)),
+    );
+    await announceChanges();
+    await takeBack(first.user, 'Борщ');
+    await serverHas('Молоко 2 л', 'Хлеб', 'Рис');
+    expect(syncServer.row('item', onion.id)).toBeUndefined();
   });
 });

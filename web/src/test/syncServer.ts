@@ -285,6 +285,15 @@ class FakeSyncServer {
     if (operation.table === 'item' && current?.deleted !== true) {
       operation = this.typedOrNot(operation, current);
     }
+    if (
+      operation.table === 'item' &&
+      operation.op === 'upsert' &&
+      this.takenBack.has(operation.id)
+    ) {
+      // Still deleted, but the × undone brings the change too.
+      this.write('item', operation.id, { ...current?.fields, ...operation.fields }, true);
+      return { status: 'ignored' };
+    }
     if (operation.table === 'medicine') return this.applyToMedicine(operation, current);
     // An Area rating taken back comes back when rated again, unless its Life area is gone (#156);
     // a Check-in unchecked, when checked in again, unless its Habit is gone (#160).
@@ -414,20 +423,22 @@ class FakeSyncServer {
   /**
    * An Item is `typed` unless it was created, or opened again, for a Recipe; an open one stays what
    * it is. One added again (`done` with `typed`) loses its links if it was bought, else they are
-   * sent again.
+   * sent again; one opened with neither `typed` nor `untick` (an older app) was typed.
    */
   private typedOrNot(operation: PushedOperation, current: StoredRow | undefined): PushedOperation {
     if (operation.op === 'delete') return operation;
-    const { typed, ...fields } = operation.fields ?? {};
+    const { typed: given, untick, ...fields } = operation.fields ?? {};
     if (current === undefined)
-      return { ...operation, fields: { ...fields, typed: typed !== false } };
-    if (typed === undefined) return operation;
+      return { ...operation, fields: { ...fields, typed: given !== false } };
     const opens = current.fields.done === true && fields.done === false;
+    const byAnOlderApp = opens && current.fields.typed === false && untick === undefined;
+    const typed = given ?? (byAnOlderApp ? true : undefined);
+    if (typed === undefined) return { ...operation, fields };
     if (fields.done !== undefined) {
       for (const link of this.linksOf(operation.id))
         this.put(link.table, link.id, link.fields, opens);
     }
-    return typed === true || opens ? operation : { ...operation, fields };
+    return { ...operation, fields: typed === true || opens ? { ...fields, typed } : fields };
   }
 
   /** The Item's links to Recipes that are there. */

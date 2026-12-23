@@ -3,9 +3,9 @@ import { sortableTime } from '@/shared/dates';
 import { ingredientKey } from '@/shared/ingredientNames';
 import { useRows, type RowForget, type RowWrite } from '@/shared/sync';
 import { forgetLinks, linkWrite, useItemRecipes } from './itemRecipes';
-import { compare } from './itemKeys';
+import { compare, sameNamed } from './itemKeys';
 import type { Category, Item, ItemHistoryName, List } from './listTypes';
-import { newItemId, placedHere, sameNamed } from './useItems';
+import { newItemId, placedHere } from './useItems';
 import { useLists } from './useLists';
 
 /** The Shopping lists as a Recipe sends its Ingredients to them; names compare by `ingredientKey`. */

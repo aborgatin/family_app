@@ -3,7 +3,7 @@ import { sortableTime } from '@/shared/dates';
 import { deleteRow, upsertRow, useRows, writeRows } from '@/shared/sync';
 import { forgetLinks, useItemRecipes } from './itemRecipes';
 import type { Item, List, ListKind, Repeat } from './listTypes';
-import { compare, normalizedName } from './itemKeys';
+import { compare, sameNamed } from './itemKeys';
 
 /**
  * One List's open and Done Items and the ways to change them: the only data access for Items. It reads the
@@ -194,19 +194,24 @@ export function useItems(
 /**
  * Ticks the Item off, or back on (`done` false); the server records who did it and when. Until
  * its copy arrives, the old done by / done at are cleared locally (never sent), so an Item ticked
- * back on and off again goes on top, not where it was last done.
+ * back on and off again goes on top, not where it was last done. A Recipe's Item ticked back on says
+ * so (`untick`, never kept by the server): it stays the Recipe's, while one an older app opens
+ * counts as typed (#256).
  */
 export async function setItemDone(item: Item, done: boolean): Promise<void> {
-  await upsertRow(
-    'item',
-    item.id,
-    { done },
+  await writeRows([
     {
-      doneById: null,
-      doneAt: null,
-      ...(done ? { doneHereAt: tickTime() } : placedHere()),
+      table: 'item',
+      id: item.id,
+      fields: { done },
+      local: {
+        doneById: null,
+        doneAt: null,
+        ...(done ? { doneHereAt: tickTime() } : placedHere()),
+      },
+      ...(!done && item.typed === false && { always: { untick: true } }),
     },
-  );
+  ]);
 }
 
 /**
@@ -306,27 +311,6 @@ function hidden(
   }
   if (doneHiddenHereAt !== undefined) return true;
   return doneHiddenAt != null && Date.parse(item.doneAt) <= Date.parse(doneHiddenAt);
-}
-
-/**
- * The List's Item named `text` (both by their `keyOf`: trimmed and lower-cased) to add again: an
- * open one if there is one, else the most recently created Done one (one not pulled back yet is
- * newer than every pulled one).
- */
-export function sameNamed(
-  rows: readonly Item[],
-  listId: string,
-  text: string,
-  keyOf: (name: string) => string = normalizedName,
-): Item | undefined {
-  const name = keyOf(text);
-  const named = rows
-    .filter((item) => item.listId === listId && keyOf(item.text) === name)
-    .sort(
-      (a, b) =>
-        compare(sortableTime(b.createdAt), sortableTime(a.createdAt)) || compare(b.id, a.id),
-    );
-  return named.find((item) => !item.done) ?? named[0];
 }
 
 let lastTickTime = 0;

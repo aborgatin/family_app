@@ -369,12 +369,17 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
     gets a new Version, because the device may have dropped its own copy; one bought becomes typed.
   - **A taken back Item comes back** when a change arrives that shows another reason for it, made on
     a device that hadn't seen the ×: a link to a Recipe, an upsert with `typed` (also «Отменить») or
-    `done: true`. So × and such a change end the same in either order. Any other upsert is
-    `ignored`, and a delete by a Member makes it deleted for good, «Отменить» or not. Its Category
-    is none if that was deleted meanwhile.
+    `done: true`. So × and such a change end the same in either order. Any other upsert is answered
+    `ignored` and leaves it deleted, but its fields are kept, so «Отменить» brings back a name, a
+    Category or a Description the other Member gave it meanwhile. A delete by a Member makes it
+    deleted for good, «Отменить» or not. Its Category is none if that was deleted meanwhile.
   - **Added again**: an upsert with `done: false` and `typed` puts a bought Item back on the List
     for a new reason, so its links are deleted. If the Item was open here already they stay and are
-    sent again to the device that dropped them. Plain `done: false` (a tick taken off) keeps them.
+    sent again to the device that dropped them. A tick taken off a Recipe's Item sends `untick:
+    true` (never stored) with `done: false`: it stays the Recipe's. `done: false` with neither, from
+    an app from before #256 or an Assistant's `update_item`, may be its name typed again, so it
+    counts as `typed: true`. That older app sends nothing for the name of an Item open already, so
+    such an Item stays the Recipe's.
 - **Module choices** (`module_choice`, ticket #234; owned by `home`): whether the Member's Home
   shows one Module, and its place. An upsert of an unknown id carries `module` (required, at most 50
   characters): any code, as the Modules are the web app's (`features/home/modules.ts`), and the app

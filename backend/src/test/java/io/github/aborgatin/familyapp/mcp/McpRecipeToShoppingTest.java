@@ -298,6 +298,12 @@ class McpRecipeToShoppingTest {
     UUID recipe = recipe("Борщ", List.of("Лук"));
 
     assertThat(code(recipe, todo)).isEqualTo("validation.failed");
+    String planned =
+        error(
+            claude,
+            TOOL,
+            Map.of("recipeId", recipe.toString(), "listId", todo.toString(), "dryRun", true));
+    assertThat(JsonPath.<String>read(planned, "$.code")).isEqualTo("validation.failed");
     assertThat(code(recipe, secret)).isEqualTo("list.not_found");
     assertThat(code(recipe, UUID.randomUUID())).isEqualTo("list.not_found");
     assertThat(code(UUID.randomUUID(), groceries)).isEqualTo("recipe.not_found");

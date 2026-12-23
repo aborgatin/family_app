@@ -246,14 +246,16 @@ function EventRow({
       wrapTitle
       subtitle={[when, event.description ?? ''].filter(Boolean).join(t('medical.eventSeparator'))}
       onClick={onOpen}
-      {...(document !== undefined && {
-        accessory: {
-          to: documentPath(document.id),
-          label: t('medical.openDocument', { title: document.title }),
-          icon: 'paperclip',
-          state: openedFrom(back),
-        },
-      })}
+      accessory={
+        document === undefined
+          ? null
+          : {
+              to: documentPath(document.id),
+              label: t('medical.openDocument', { title: document.title }),
+              icon: 'paperclip',
+              state: openedFrom(back),
+            }
+      }
     />
   );
 }

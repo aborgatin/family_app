@@ -4,7 +4,8 @@ import { useCoverIds } from './useRecipes';
 
 /**
  * Keeps every Recipe's cover on this device while `on` and a Member is logged in, whatever screen is
- * open (`keepCovers`); turned off, it fetches nothing more and leaves what is kept. Shows nothing; mount it once, for the whole app.
+ * open (`keepCovers`); turned off, it fetches nothing more and leaves what is kept. Shows nothing;
+ * mount it once, for the whole app.
  */
 export function CoverKeeper({ on }: { on: boolean }) {
   const coverIds = useCoverIds();

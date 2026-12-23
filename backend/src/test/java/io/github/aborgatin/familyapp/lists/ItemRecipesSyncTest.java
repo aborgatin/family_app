@@ -9,6 +9,7 @@ import static io.github.aborgatin.familyapp.ListOperations.itemRecipeId;
 import static io.github.aborgatin.familyapp.ListOperations.list;
 import static io.github.aborgatin.familyapp.ListOperations.takeBack;
 import static io.github.aborgatin.familyapp.ListOperations.typed;
+import static io.github.aborgatin.familyapp.ListOperations.untick;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -263,6 +264,34 @@ class ItemRecipesSyncTest {
     assertThat(item(boris)).isNull();
   }
 
+  /** «Отменить» after the other Member, offline, changed the Item without having seen the ×. */
+  @ParameterizedTest(name = "× arrives first: {0}")
+  @ValueSource(booleans = {true, false})
+  void undoKeepsWhatTheOtherMemberChangedMeanwhile(boolean takenBackFirst) throws Exception {
+    UUID vegetables = UUID.randomUUID();
+    onionForBorsch();
+    SyncRequests.pushApplied(anna, category(vegetables, groceries, "Овощи", 1));
+    String borisChanges =
+        SyncRequests.upsert(
+            "item",
+            onion,
+            "{\"text\":\"Шалот\",\"description\":\"мелкий\",\"categoryId\":\"%s\"}"
+                .formatted(vegetables));
+
+    SyncRequests.push(anna, takenBackFirst ? takeBack(onion, borsch) : borisChanges);
+    SyncRequests.push(boris, takenBackFirst ? borisChanges : takeBack(onion, borsch));
+    assertThat(item(boris)).isNull();
+    SyncRequests.pushApplied(
+        anna, SyncRequests.upsert("item", onion, "{\"typed\":false}"), forRecipe(onion, borsch));
+
+    assertThat(item(boris))
+        .containsEntry("text", "Шалот")
+        .containsEntry("description", "мелкий")
+        .containsEntry("categoryId", vegetables.toString())
+        .containsEntry("typed", false);
+    assertThat(recipesOf(boris)).containsExactly(borsch.toString());
+  }
+
   @Test
   void openedAgainForAnotherRecipeItIsThatRecipesOnly() throws Exception {
     onionForBorsch();
@@ -289,11 +318,22 @@ class ItemRecipesSyncTest {
   @Test
   void untickingABoughtItemLeavesItWithItsRecipe() throws Exception {
     onionForBorsch();
-    SyncRequests.pushApplied(boris, done(onion, true), done(onion, false));
+    SyncRequests.pushApplied(boris, done(onion, true), untick(onion));
 
     assertThat(recipesOf(anna)).containsExactly(borsch.toString());
     SyncRequests.pushApplied(boris, takeBack(onion, borsch));
     assertThat(item(anna)).isNull();
+  }
+
+  @Test
+  void aBoughtItemOpenedByAnAppFromBeforeRecipesIsTyped() throws Exception {
+    onionForBorsch();
+
+    // That app opens a bought Item the same way for its name typed again and for a tick taken off.
+    SyncRequests.pushApplied(boris, done(onion, true), done(onion, false));
+
+    assertThat(item(anna)).containsEntry("typed", true);
+    assertThat(recipesOf(anna)).isEmpty();
   }
 
   @Test
@@ -302,7 +342,7 @@ class ItemRecipesSyncTest {
     SyncRequests.pushApplied(boris, done(onion, true));
     long annaSaw = SyncRequests.version(SyncRequests.pull(anna, 0));
     // A mistaken tick, taken off again: Anna, offline, still sees it bought.
-    SyncRequests.pushApplied(boris, done(onion, false));
+    SyncRequests.pushApplied(boris, untick(onion));
 
     SyncRequests.pushApplied(anna, openedAgain(false), forRecipe(onion, plov));
 

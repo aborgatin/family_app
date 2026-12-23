@@ -638,7 +638,9 @@ wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text Voi
 row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine
 pointer), showing an `Icon` (`icon`, in `secondary-label`); `state` goes into the history entry it
 opens, as for `to`. An Illness event's paperclip («Открыть «Анализ крови»») opens its Document
-while a tap on the rest of the row opens the event's sheet.
+while a tap on the rest of the row opens the event's sheet. `null` where it may come later (the
+event's Document arrives with a sync): the row's button stays the same element, so a tap under way
+isn't lost.
 
 `toggle` (with `to`, instead of `leading`): a control of its own at the left end of the cell, in the
 leading slot (its 44px touch target overhangs the slot, so the text lines up with rows led by an

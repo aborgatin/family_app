@@ -78,17 +78,25 @@ class ItemService implements SyncableTable {
    *
    * <p>An Item × on a Recipe's chip took back (#256) is deleted too, but not by a Member: an upsert
    * that carries {@code typed} (its name asked for, or the × undone) or marks it Done (bought
-   * before that device saw the ×) brings it back; a delete makes it deleted for good.
+   * before that device saw the ×) brings it back; a delete makes it deleted for good. Any other
+   * upsert changes it and is ignored: it stays deleted, and the × undone brings the change too.
    */
   @Override
   public Outcome apply(Operation operation) {
     Optional<ItemEntity> existing = items.findById(operation.id());
-    existing.filter(ItemEntity::takenBack).ifPresent(item -> changeTakenBack(operation, item));
     // Looked up once: a change needs the List again for its Category and Item history.
     Optional<ListEntity> list =
         existing
-            .filter(item -> !item.deleted())
+            .filter(item -> !item.deleted() || item.takenBack())
             .map(item -> visibleLists.find(item.listId(), operation.memberId()));
+    if (existing.isPresent() && existing.get().takenBack() && !list.orElseThrow().deleted()) {
+      ItemEntity item = existing.get();
+      changeTakenBack(operation, item);
+      if (item.takenBack()) {
+        change(operation, item, list.orElseThrow());
+        return Outcome.IGNORED;
+      }
+    }
     return Outcome.deleteWins(
         operation,
         existing,
@@ -98,9 +106,6 @@ class ItemService implements SyncableTable {
   }
 
   private void changeTakenBack(Operation operation, ItemEntity item) {
-    if (visibleLists.find(item.listId(), operation.memberId()).deleted()) {
-      return;
-    }
     if (operation.type() == Operation.Type.DELETE) {
       item.markDeleted();
       items.saveAndFlush(item);
@@ -150,7 +155,7 @@ class ItemService implements SyncableTable {
     return Outcome.APPLIED;
   }
 
-  /** Changes a live Item of {@code list} (its own, checked visible by {@link #apply}). */
+  /** Changes a live or taken back Item of {@code list} (its own, seen by the Member: apply). */
   private Outcome change(Operation operation, ItemEntity item, ListEntity list) {
     RequestFields.sameList(operation, item.listId());
     ItemDetails details =
@@ -163,8 +168,12 @@ class ItemService implements SyncableTable {
     DueDate dueDate = dueDate(operation, item.dueDate(), list);
     Repeat repeat = repeat(operation, item.repeat(), dueDate, list);
     UUID assigneeId = assigneeId(operation, item.assigneeId(), list);
-    Boolean typed = operation.optionalNonNull("typed", operation::bool);
     boolean opens = item.done() && !done;
+    Boolean typed = operation.optionalNonNull("typed", operation::bool);
+    if (typed == null && opens && !item.typed() && !operation.has("untick")) {
+      // An app from before #256 opens it so when its name is typed: never lose what was asked for.
+      typed = true;
+    }
     // The history keeps a name when it is given (a new text) or used again (Done → open).
     boolean nameUsed = !details.text().equals(item.text()) || opens;
     boolean moved = !Objects.equals(categoryId, item.categoryId());

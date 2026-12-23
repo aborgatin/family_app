@@ -83,6 +83,11 @@ public final class ListOperations {
     return SyncRequests.upsert("item", id, "{\"typed\":true}");
   }
 
+  /** Takes a Member's own tick off again: the bought Item stays its Recipes' (#256). */
+  public static String untick(UUID id) {
+    return SyncRequests.upsert("item", id, "{\"done\":false,\"untick\":true}");
+  }
+
   /** Turns Keep bought in place on or off on a List (#147), a partial List upsert. */
   public static String keepBoughtInPlace(UUID listId, boolean keep) {
     return SyncRequests.upsert("list", listId, "{\"keepBoughtInPlace\":%s}".formatted(keep));

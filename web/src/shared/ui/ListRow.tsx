@@ -99,9 +99,10 @@ type ListRowProps = RowAction &
     /**
      * With `onClick`: a link of its own at the right end of the row, outside the row's button
      * (an Illness event's paperclip, which opens its Document). `label` names it (already
-     * translated), `icon` is what it shows, `state` goes into the history entry it opens.
+     * translated), `icon` is what it shows, `state` goes into the history entry it opens. `null`:
+     * none now, but one may come while the row is on the screen, so a tap under way isn't lost.
      */
-    accessory?: { to: string; label: string; icon: IconName; state?: unknown };
+    accessory?: { to: string; label: string; icon: IconName; state?: unknown } | null;
     /**
      * With `to`, instead of `leading`: a control of its own at the left end of the row, outside the
      * row's link (a todo item's `DoneToggle`: it ticks, a tap on the rest opens the Item screen).
@@ -198,7 +199,8 @@ export function ListRow({
     );
   }
   if (action.onClick !== undefined && accessory !== undefined) {
-    // Two controls side by side in one cell: the row's button, then the accessory's link.
+    // Two controls side by side in one cell: the row's button, then the accessory's link, if any.
+    // The button stays the same element when the link comes or goes.
     return (
       <div
         className={`${ROW_FRAME} flex items-stretch ${leading === undefined ? '' : LEADING_INSET}`}
@@ -207,18 +209,20 @@ export function ListRow({
           type="button"
           disabled={disabled}
           onClick={action.onClick}
-          className={`${ROW_LAYOUT} ${TAPPABLE} -ml-4 min-w-0 flex-1 pl-4 text-left disabled:cursor-default disabled:opacity-40`}
+          className={`${ROW_LAYOUT} ${TAPPABLE} -ml-4 min-w-0 flex-1 pl-4 ${accessory === null ? '-mr-4 pr-4' : ''} text-left disabled:cursor-default disabled:opacity-40`}
         >
           {inside}
         </button>
-        <RouterLink
-          to={accessory.to}
-          state={accessory.state}
-          aria-label={accessory.label}
-          className={`${TAPPABLE} -mr-4 flex min-w-11 shrink-0 items-center justify-center px-3 text-body no-underline pointer-fine:min-w-9`}
-        >
-          <Icon name={accessory.icon} size={20} secondary />
-        </RouterLink>
+        {accessory !== null && (
+          <RouterLink
+            to={accessory.to}
+            state={accessory.state}
+            aria-label={accessory.label}
+            className={`${TAPPABLE} -mr-4 flex min-w-11 shrink-0 items-center justify-center px-3 text-body no-underline pointer-fine:min-w-9`}
+          >
+            <Icon name={accessory.icon} size={20} secondary />
+          </RouterLink>
+        )}
       </div>
     );
   }
