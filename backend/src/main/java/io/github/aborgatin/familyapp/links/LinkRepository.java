@@ -32,6 +32,16 @@ interface LinkRepository extends Repository<Link, UUID> {
           + " AND l.pictureId IS NOT NULL")
   List<UUID> pictureIdsInFolder(@Param("folderId") UUID folderId);
 
+  /** The Link whose Kept video this is, unless it was deleted. */
+  @Query("SELECT l FROM Link l WHERE l.video.id = :videoId AND l.deleted = FALSE")
+  Optional<Link> findByVideoId(@Param("videoId") UUID videoId);
+
+  /** The Kept videos of the Folder's Links. */
+  @Query(
+      "SELECT l.video.id FROM Link l WHERE l.folderId = :folderId AND l.deleted = FALSE"
+          + " AND l.video.id IS NOT NULL")
+  List<UUID> videoIdsInFolder(@Param("folderId") UUID folderId);
+
   /** Every Link written after this Version, deleted ones included (for the pull). */
   List<Link> findByVersionGreaterThan(long version);
 

@@ -12,9 +12,10 @@ import org.hibernate.generator.EventType;
 import org.springframework.lang.Nullable;
 
 /**
- * A Link (GLOSSARY): a web address in a Folder, with an optional title and note. Syncable (S1): the
- * client generates the id (S3). The Creator and created at are set once, by the server; every other
- * field may change, the Folder included (moving).
+ * A Link (GLOSSARY): a web address in a Folder, with an optional title and note, or a video from a
+ * phone, which has no address (ticket #267); a Link with an address may have a Kept video too.
+ * Syncable (S1): the client generates the id (S3). The Creator and created at are set once, by the
+ * server; every other field may change, the Folder included (moving).
  */
 @Entity
 @Table(name = "link")
@@ -28,8 +29,8 @@ class Link implements SyncedRecord {
   @Column(nullable = false, updatable = false)
   private UUID creatorId;
 
-  @Column(nullable = false)
-  private String address;
+  /** {@code null} only with a {@link #video}. */
+  @Nullable private String address;
 
   @Nullable private String title;
 
@@ -39,6 +40,8 @@ class Link implements SyncedRecord {
   @Nullable private String pageTitle;
 
   @Nullable private UUID pictureId;
+
+  @Nullable private KeptVideo video;
 
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
@@ -76,6 +79,11 @@ class Link implements SyncedRecord {
     this.pictureId = pictureId;
   }
 
+  /** The Kept video, or {@code null}: none any more. */
+  void changeVideo(@Nullable KeptVideo video) {
+    this.video = video;
+  }
+
   void moveTo(UUID folderId) {
     this.folderId = folderId;
   }
@@ -98,6 +106,7 @@ class Link implements SyncedRecord {
     return creatorId;
   }
 
+  @Nullable
   String address() {
     return address;
   }
@@ -122,10 +131,9 @@ class Link implements SyncedRecord {
     return pictureId;
   }
 
-  /** The title shown: the Members' own, without one the page's. */
   @Nullable
-  String shownTitle() {
-    return title != null ? title : pageTitle;
+  KeptVideo video() {
+    return video;
   }
 
   Instant createdAt() {

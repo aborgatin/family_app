@@ -89,7 +89,9 @@ class LinkWrites {
     UUID memberId = writes.lockedMember();
     FolderContents contents = links.contents(folderId, memberId);
     Map<String, UUID> there = new HashMap<>();
-    contents.links().forEach(link -> there.putIfAbsent(link.address(), link.id()));
+    contents.links().stream()
+        .filter(link -> link.address() != null)
+        .forEach(link -> there.putIfAbsent(link.address(), link.id()));
 
     List<Write> toWrite = new ArrayList<>();
     List<Map<String, Object>> added = new ArrayList<>();

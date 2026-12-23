@@ -72,6 +72,8 @@ class LinksSyncTest {
         .containsEntry("creatorId", SyncRequests.memberId(anna))
         .containsEntry("pageTitle", null)
         .containsEntry("pictureId", null)
+        .containsEntry("videoId", null)
+        .containsEntry("videoSize", null)
         .containsOnlyKeys(
             "folderId",
             "address",
@@ -79,6 +81,8 @@ class LinksSyncTest {
             "note",
             "pageTitle",
             "pictureId",
+            "videoId",
+            "videoSize",
             "creatorId",
             "createdAt");
   }
