@@ -2,9 +2,9 @@
 # Runs every local check in one command, from any directory:
 #
 #   scripts/check.sh               # guards, web checks, backend build + tests, web tests + build,
-#                                  # the update flow in a real browser
+#                                  # the update flow in a real browser, the downloader's tests
 #   scripts/check.sh --keep-going  # after a failed step, run the later ones anyway
-#   scripts/check.sh --changed     # skips the web, backend or update-flow steps when CI would, too
+#   scripts/check.sh --changed     # skips the web, backend, update-flow or downloader steps CI would
 #   scripts/check.sh --image       # also builds the Docker image and runs scripts/image-smoke-test.sh
 #   scripts/check.sh --stack       # --image, then also the deploy stack and backup/restore tests
 #
@@ -19,7 +19,8 @@
 #      `format:check`, `lint`, `typecheck`;
 #   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
 #   4. web `test`, `build`, then scripts/update-flow-test.sh (needs Google Chrome);
-#   5. with --image or --stack: `docker build`, the image smoke test; with --stack the deploy stack
+#   5. scripts/downloader-test.sh: the downloader's image and its tests in it;
+#   6. with --image or --stack: `docker build`, the image smoke test; with --stack the deploy stack
 #      test (Compose + Caddy over HTTPS) and the backup/restore test, on an image tagged for this
 #      worktree.
 # Formatting is checked, not applied, as CI does: an unformatted file fails its step, which names
@@ -50,7 +51,7 @@
 # (`../scripts/with-toolchain.sh ./gradlew test --tests '*ThatTest'` from backend/) before
 # concluding anything.
 #
-# Needs Docker running (backend tests use Testcontainers), JDK 21 and Node 22+ (found as
+# Needs Docker running (backend tests use Testcontainers, the downloader's run in its image), JDK 21 and Node 22+ (found as
 # scripts/with-toolchain.sh finds them). CI runs the same checks as separate jobs
 # (.github/workflows/ci.yml).
 set -euo pipefail
@@ -84,6 +85,7 @@ die() {
 run_backend=true
 run_web=true
 run_update_flow=true
+run_downloader=true
 if $changed; then
   source "$root/scripts/lib/changed-parts.sh"
   files="$(changed_files "$root")" || die "--changed: no merge base with origin/main (git fetch origin main)."
@@ -91,11 +93,12 @@ if $changed; then
   part_changed "$ci" backend "$files" || run_backend=false
   part_changed "$ci" web "$files" || run_web=false
   part_changed "$ci" update_flow "$files" || run_update_flow=false
+  part_changed "$ci" downloader "$files" || run_downloader=false
 fi
 
 # --- preconditions: fail before spending minutes on a build ---------------------------------------
-{ ! $run_backend && ! $image; } || docker info >/dev/null 2>&1 ||
-  die "Docker is not running (backend tests and --image need it). Start Docker Desktop / the daemon and retry."
+{ ! $run_backend && ! $run_downloader && ! $image; } || docker info >/dev/null 2>&1 ||
+  die "Docker is not running (backend and downloader tests and --image need it). Start Docker Desktop / the daemon and retry."
 
 source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
@@ -250,7 +253,7 @@ step "toolchain wrapper self-test" "" self_test scripts/with-toolchain-test.sh
 step "lib-source.sh self-test" "" self_test scripts/lib-source-test.sh
 
 # The heavy steps start here. After a failed guard they are skipped, so there is nothing to wait for.
-if { $run_web || $run_backend || $run_update_flow || $image; } && { ! $failed || $keep_going; }; then
+if { $run_web || $run_backend || $run_update_flow || $run_downloader || $image; } && { ! $failed || $keep_going; }; then
   enter_check_queue "$root"
   deadline=$(($(date +%s) + time_limit * 60)) # the limit counts from the turn, not the wait
 fi
@@ -287,6 +290,15 @@ if $run_update_flow; then
   step "update flow in a real browser" "" "$root/scripts/update-flow-test.sh"
 else
   not_needed "update flow"
+fi
+
+if $run_downloader; then
+  # An image per worktree here too.
+  step "downloader: image, tests" "" env \
+    DOWNLOADER_IMAGE="family-downloader:check-$(basename "$root" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_.\n-' '-')" \
+    "$root/scripts/downloader-test.sh"
+else
+  not_needed "downloader"
 fi
 
 if $image; then
