@@ -35,6 +35,7 @@ class StrictTransportSecurityTest {
           "/.well-known/oauth-authorization-server", // the OAuth server's
           "/mcp", // the MCP endpoint's
           "/api/shortcut/folders", // the iOS Shortcut's
+          "/api/downloader/jobs", // the downloader's
           "/api/auth/session" // the API's
         }) {
       HttpHeaders headers = new HttpHeaders();

@@ -30,6 +30,7 @@ class LinkService implements SyncableTable {
   private final PendingPreviews previews;
   private final LinkPictures pictures;
   private final UnusedVideos unusedVideos;
+  private final VideoDownloads downloads;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -41,6 +42,7 @@ class LinkService implements SyncableTable {
       PendingPreviews previews,
       LinkPictures pictures,
       UnusedVideos unusedVideos,
+      VideoDownloads downloads,
       ApplicationEventPublisher events,
       Clock clock) {
     this.links = links;
@@ -50,6 +52,7 @@ class LinkService implements SyncableTable {
     this.previews = previews;
     this.pictures = pictures;
     this.unusedVideos = unusedVideos;
+    this.downloads = downloads;
     this.events = events;
     this.clock = clock;
   }
@@ -64,9 +67,10 @@ class LinkService implements SyncableTable {
    * becomes the Creator) or changes the fields it carries; {@code folderId} moves it. A delete
    * soft-deletes. {@code videoId: null} removes the Kept video, not from a Link without an address,
    * which would have nothing left ({@code link.video_only}); a video comes only by its upload
-   * ({@link KeptVideos}). A new address, on either, has its page read later ({@link LinkPreviews}).
-   * Delete wins, also over saving into a deleted Folder. A Link in another Member's Private Folder,
-   * and such a Folder, are {@code folder.not_found} (A1).
+   * ({@link KeptVideos}). A new address, on either, has its page read later ({@link LinkPreviews})
+   * and, without a Kept video, is a job for the downloader ({@link VideoDownloads}). Delete wins,
+   * also over saving into a deleted Folder. A Link in another Member's Private Folder, and such a
+   * Folder, are {@code folder.not_found} (A1).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -89,9 +93,10 @@ class LinkService implements SyncableTable {
       return Outcome.IGNORED;
     }
     LinkDetails details = LinkDetails.after(operation, null);
-    save(
-        new Link(operation.id(), folder.id(), operation.memberId(), clock.instant(), details),
-        operation.via());
+    Link link =
+        new Link(operation.id(), folder.id(), operation.memberId(), clock.instant(), details);
+    save(link, operation.via());
+    downloads.newAddress(link);
     previews.add(operation.id(), Objects.requireNonNull(details.address()));
     if (!operation.quiet()) {
       added(folder.id(), operation.id(), operation.memberId(), operation.via());
@@ -180,6 +185,12 @@ class LinkService implements SyncableTable {
     Link link = withoutVideo(linkId, memberId);
     link.changeVideo(video);
     links.saveAndFlush(link);
+    downloads.forget(linkId);
+  }
+
+  /** The Member asks for the Link's video ({@link #withoutVideo}) to be got from its source. */
+  void askForVideo(UUID linkId, UUID memberId) {
+    downloads.ask(withoutVideo(linkId, memberId));
   }
 
   private Link visible(UUID linkId, UUID memberId) {
@@ -209,6 +220,9 @@ class LinkService implements SyncableTable {
     }
     if (operation.has("videoId")) {
       removeVideo(operation, link);
+    }
+    if (anotherPage) {
+      downloads.newAddress(link);
     }
     links.saveAndFlush(link);
     if (from.isPrivate() && !to.id().equals(from.id()) && !operation.quiet()) {
@@ -266,6 +280,7 @@ class LinkService implements SyncableTable {
     if (link.video() != null) {
       unusedVideos.add(link.video().id());
     }
+    downloads.forget(link.id());
     link.markDeleted();
     links.saveAndFlush(link);
     return Outcome.APPLIED;
@@ -298,6 +313,8 @@ class LinkService implements SyncableTable {
           KeptVideo video = link.video();
           fields.put("videoId", video == null ? null : video.id().toString());
           fields.put("videoSize", video == null ? null : video.size());
+          VideoState state = link.videoState();
+          fields.put("videoState", state == null ? null : state.name());
           fields.put("creatorId", link.creatorId().toString());
           fields.put("createdAt", link.createdAt().toString());
         });

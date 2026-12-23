@@ -67,6 +67,9 @@ videos:
 links:
   videos:
     max-size: ${VIDEOS_MAX_SIZE:1GB}
+  # The downloader on the server (downloader/ at the repo root) sends this key; blank: it is off.
+  downloader:
+    server-key: ${DOWNLOADER_SERVER_KEY:}
 
 # Assistants (spec #167, ADR-0012): the OAuth issuer Assistants see, https://<DOMAIN>; the MCP
 # resource is <issuer>/mcp. ASSISTANTS_ISSUER replaces it where the app isn't reached over https at

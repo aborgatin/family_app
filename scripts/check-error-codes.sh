@@ -50,6 +50,8 @@ shortcut.rate_limited       an answer to the iOS Shortcut only (ShortcutMessages
 shortcut.no_folders         an answer to the iOS Shortcut only (ShortcutMessages)
 shortcut.folder_gone        an answer to the iOS Shortcut only (ShortcutMessages)
 shortcut.several_addresses  an answer to the iOS Shortcut only (ShortcutMessages)
+downloader_key.invalid      an answer to the downloader only, the program in downloader/ (links.downloader)
+downloader_job.gone         an answer to the downloader only: the job is no longer its (links.DownloaderController)
 "
 
 # Codes only the client produces (no server literal). Same format.

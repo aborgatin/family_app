@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -43,6 +44,9 @@ public class KeptVideos {
   /** Of them one Member's, their phones' too: however slow, they never keep out the others. */
   static final int MAX_UPLOADS_OF_ONE = MAX_UPLOADS - 1;
 
+  /** The downloader's own place besides those (ticket #268), so it never takes a Member's. */
+  static final int MAX_DOWNLOADS = 1;
+
   /** How long one upload may take: the largest file in a fifth of it over a slow line. */
   static final Duration UPLOAD_LIMIT = Duration.ofHours(3);
 
@@ -61,6 +65,8 @@ public class KeptVideos {
 
   /** Whose uploads are running, each Member as many times as they have some. */
   private final List<UUID> uploading = new ArrayList<>();
+
+  private final Semaphore downloads = new Semaphore(MAX_DOWNLOADS);
 
   KeptVideos(
       LinkService linkService,
@@ -103,13 +109,13 @@ public class KeptVideos {
    */
   public void saveAsLink(UUID memberId, InputStream file, Supplier<NewVideoLink> link)
       throws IOException {
-    store(memberId, file, video -> linkService.saveVideo(link.get(), memberId, video));
+    storeUpload(memberId, file, video -> linkService.saveVideo(link.get(), memberId, video));
   }
 
   /** Puts the file on a Link the Member sees that has no video. */
   void addTo(UUID linkId, UUID memberId, InputStream file) throws IOException {
     transaction.executeWithoutResult(status -> linkService.withoutVideo(linkId, memberId));
-    store(
+    storeUpload(
         memberId,
         file,
         video -> {
@@ -119,58 +125,95 @@ public class KeptVideos {
   }
 
   /**
-   * The one way a video comes into the app: checks and encrypts the file as it arrives, then has
-   * {@code use} give it to a Link, in a transaction under the lock. When {@code use} doesn't want
-   * it ({@code false}) or anything fails, the video is deleted. {@code link.video_busy} when too
-   * many files arrive already, of this Member's or of all.
+   * A Member's file, by {@link #store}; {@code link.video_busy} when too many arrive already, of
+   * this Member's or of all.
    */
-  void store(UUID memberId, InputStream file, Predicate<KeptVideo> use) throws IOException {
+  private void storeUpload(UUID memberId, InputStream file, Predicate<KeptVideo> use)
+      throws IOException {
     begin(memberId);
     try {
-      UUID videoId = UUID.randomUUID();
-      Instant deadline = clock.instant().plus(UPLOAD_LIMIT);
-      unused.uploading(videoId, deadline.plus(FINISHING));
-      boolean used = false;
-      try {
-        CheckedVideo checked = new CheckedVideo(file, maxBytes, clock, deadline);
-        Stored stored = files.put(KeptVideo.objectKey(videoId), checked);
-        KeptVideo video =
-            new KeptVideo(videoId, stored.size(), stored.chunkSize(), checked.contentType());
-        used =
-            Boolean.TRUE.equals(
-                transaction.execute(
-                    status -> {
-                      lock.lock();
-                      if (!use.test(video)) {
-                        return false;
-                      }
-                      unused.used(videoId);
-                      return true;
-                    }));
-      } finally {
-        if (!used) {
-          unused.add(videoId);
-        }
-      }
+      store(file, use);
     } finally {
       end(memberId);
     }
+  }
+
+  /**
+   * A file the downloader got, by {@link #store}; {@code link.video_busy} while another arrives.
+   * {@code false} when {@code use} didn't want it.
+   */
+  boolean storeDownload(InputStream file, Predicate<KeptVideo> use) throws IOException {
+    if (!downloads.tryAcquire()) {
+      throw busy();
+    }
+    try {
+      return store(file, use);
+    } finally {
+      downloads.release();
+    }
+  }
+
+  /**
+   * The one way a video comes into the app: checks and encrypts the file as it arrives, then has
+   * {@code use} give it to a Link, in a transaction under the lock. When {@code use} doesn't want
+   * it ({@code false}, answered here too) or anything fails, the video is deleted.
+   */
+  private boolean store(InputStream file, Predicate<KeptVideo> use) throws IOException {
+    UUID videoId = UUID.randomUUID();
+    Instant deadline = clock.instant().plus(UPLOAD_LIMIT);
+    unused.uploading(videoId, deadline.plus(FINISHING));
+    boolean used = false;
+    try {
+      CheckedVideo checked = new CheckedVideo(file, maxBytes, clock, deadline);
+      Stored stored = files.put(KeptVideo.objectKey(videoId), checked);
+      KeptVideo video =
+          new KeptVideo(videoId, stored.size(), stored.chunkSize(), checked.contentType());
+      used =
+          Boolean.TRUE.equals(
+              transaction.execute(
+                  status -> {
+                    lock.lock();
+                    if (!use.test(video)) {
+                      return false;
+                    }
+                    unused.used(videoId);
+                    return true;
+                  }));
+    } finally {
+      if (!used) {
+        unused.add(videoId);
+      }
+    }
+    return used;
   }
 
   private void begin(UUID memberId) {
     synchronized (uploading) {
       if (uploading.size() == MAX_UPLOADS
           || Collections.frequency(uploading, memberId) == MAX_UPLOADS_OF_ONE) {
-        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "link.video_busy");
+        throw busy();
       }
       uploading.add(memberId);
     }
+  }
+
+  private static ApiException busy() {
+    return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "link.video_busy");
   }
 
   private void end(UUID memberId) {
     synchronized (uploading) {
       uploading.remove(memberId);
     }
+  }
+
+  /** The Member asks for the Link's video to be got from its source (ticket #268). */
+  void askFor(UUID linkId, UUID memberId) {
+    transaction.executeWithoutResult(
+        status -> {
+          lock.lock();
+          linkService.askForVideo(linkId, memberId);
+        });
   }
 
   /** The video, when the Member sees its Link; {@code link.video_not_found} otherwise. */

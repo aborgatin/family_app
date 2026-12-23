@@ -38,6 +38,7 @@ const ERROR_KEYS: Readonly<Record<string, MessageKey>> = {
   'link.video_too_large': 'errors.linkVideoTooLarge',
   'link.video_unsupported': 'errors.linkVideoUnsupported',
   'link.video_exists': 'errors.linkVideoExists',
+  'link.downloads_off': 'errors.linkDownloadsOff',
   'link.video_busy': 'errors.linkVideoBusy',
   'recipe.cover_not_found': 'errors.recipeCoverNotFound',
   'recipe.cover_too_large': 'errors.recipeCoverTooLarge',
