@@ -10,6 +10,7 @@ import static io.github.aborgatin.familyapp.mcp.McpClients.code;
 import static io.github.aborgatin.familyapp.mcp.McpClients.error;
 import static io.github.aborgatin.familyapp.mcp.McpClients.summaries;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
@@ -17,6 +18,8 @@ import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
+import io.github.aborgatin.familyapp.files.InMemoryLargeFileStore;
+import io.github.aborgatin.familyapp.links.VideoFiles;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.Instant;
 import java.util.HashMap;
@@ -42,7 +45,7 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
-@Import({PostgresTestcontainer.class, TestClock.Config.class})
+@Import({PostgresTestcontainer.class, TestClock.Config.class, InMemoryLargeFileStore.Config.class})
 class McpLinksToolsTest {
 
   private static final String APP = "https://localhost";
@@ -171,6 +174,45 @@ class McpLinksToolsTest {
     cleared.put("title", null);
     assertThat(JsonPath.<String>read(call(annas, "update_link", cleared), "$.link.title"))
         .isEqualTo("Шарф на зиму");
+  }
+
+  /** A video saved from a phone (#267). */
+  @Test
+  void aLinkWithoutAnAddressHasANameAndGoesWithoutIt() throws Exception {
+    UUID video = UUID.randomUUID();
+    clock.set(Instant.parse("2026-12-20T18:20:00Z"));
+    anna.postBytes(
+            "/api/links/videos",
+            VideoFiles.FORM,
+            VideoFiles.form(
+                Map.of("linkId", video.toString(), "folderId", cinema.toString()), VideoFiles.H264))
+        .andExpect(status().isCreated());
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    assertThat(found(annas, "видео")).containsExactly(video.toString());
+    String folder = call(annas, "get_folder", Map.of("folderId", cinema.toString()));
+    assertThat(JsonPath.<Map<String, Object>>read(folder, "$.links[0]"))
+        .containsOnlyKeys("id", "title", "creator", "added", "url")
+        .containsEntry("title", "Видео");
+    // The addresses there are compared with those to add: this one has none.
+    String added =
+        call(
+            annas,
+            "add_links",
+            Map.of(
+                "folderId",
+                cinema.toString(),
+                "links",
+                List.of(Map.of("address", "https://example.com/new"))));
+    assertThat(JsonPath.<List<Object>>read(added, "$.added")).hasSize(1);
+
+    String changed =
+        call(annas, "update_link", Map.of("linkId", video.toString(), "title", "Утренник"));
+
+    assertThat(JsonPath.<Map<String, Object>>read(changed, "$.link"))
+        .containsEntry("title", "Утренник")
+        .doesNotContainKey("address");
+    assertThat(summaries(anna)).contains("Изменил ссылку «Видео»");
   }
 
   @Test

@@ -30,6 +30,8 @@ step with the headings).
   installation
 - [Document files](#document-files): the Cloudflare R2 bucket of Document files, its API tokens,
   the encryption key, its nightly copy in B2
+- [Videos of Links](#videos-of-links): the R2 bucket of kept videos, its token and key, not backed
+  up
 - [Backups](#backups): `deploy/backup.sh`, the B2 and R2 targets, encryption, pruning, the Documents
   mirror, cron
 - [Restore](#restore): `deploy/restore.sh`, listing and restoring a dump, restoring Document files
@@ -240,6 +242,10 @@ the backup scripts (`ENV_FILE` overrides the path; process environment wins over
 | `DOCUMENTS_ENCRYPTION_KEY`                                          | required; `openssl rand -base64 32`        | app: encrypts Document files (ADR-0010); kept next to `BACKUP_PASSPHRASE` in the password manager: losing it loses every file |
 | `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | `https://<account id>.r2.cloudflarestorage.com`, `family-documents` (required) | app: the R2 bucket of Document files; see [Document files](#document-files) |
 | `DOCUMENTS_S3_ACCESS_KEY_ID`, `DOCUMENTS_S3_SECRET_ACCESS_KEY`      | required                                   | app: that bucket's R2 API token                                        |
+| `VIDEOS_ENCRYPTION_KEY`                                             | required; `openssl rand -base64 32`        | app: encrypts the videos of Links (ADR-0015); a key of its own, in the password manager too |
+| `VIDEOS_S3_ENDPOINT`, `VIDEOS_S3_BUCKET`                            | `https://<account id>.r2.cloudflarestorage.com`, `family-videos` (required) | app: the R2 bucket of videos; see [Videos of Links](#videos-of-links) |
+| `VIDEOS_S3_ACCESS_KEY_ID`, `VIDEOS_S3_SECRET_ACCESS_KEY`            | required                                   | app: that bucket's R2 API token                                        |
+| `VIDEOS_MAX_SIZE`                                                   | `1GB`                                      | app: the largest video taken                                           |
 | `TZ`                                                                | `Europe/Berlin`                            | all containers; the host must use the same zone for cron               |
 | `BACKUP_REMOTES`                                                    | `"b2:<bucket> r2:<bucket>"` (required)     | `backup.sh`, `restore.sh`: rclone targets, space-separated             |
 | `BACKUP_PASSPHRASE`                                                 | required                                   | backup scripts: encrypts the dumps (rclone crypt)                      |
@@ -490,6 +496,31 @@ loses every file: the objects, in R2 and in the B2 copy alike, cannot be decrypt
 it on a running installation: files stored with the old key would no longer open. The API token can
 be rolled at any time (a new token, `.env`, `docker compose up -d`).
 
+## Videos of Links
+
+A Link can keep a video's file (ADR-0015). Videos live in an R2 bucket of their own, encrypted by
+the app in chunks with `VIDEOS_ENCRYPTION_KEY`. **The bucket, its token and the key must be there
+before the first deploy that has them**: Compose refuses an `.env` without them, and the app doesn't
+start with one blank.
+
+1. **R2 → Create bucket**, as for [Document files](#document-files): e.g. `family-videos`, Europe,
+   Standard storage class, no public access. Leave its default lifecycle rule, which aborts
+   multipart uploads left unfinished after 7 days: the app aborts its own, but for those it was
+   stopped in.
+2. **R2 → Manage API tokens → Create API token**: **Object Read & Write**, for that bucket only.
+3. In `.env`: `VIDEOS_S3_ENDPOINT`, `VIDEOS_S3_BUCKET`, `VIDEOS_S3_ACCESS_KEY_ID`,
+   `VIDEOS_S3_SECRET_ACCESS_KEY`, and `VIDEOS_ENCRYPTION_KEY` from a new `openssl rand -base64 32`
+   (never the Documents' key).
+4. **Save `VIDEOS_ENCRYPTION_KEY` in the password manager**, next to `DOCUMENTS_ENCRYPTION_KEY`.
+   Losing it loses every video; never change it on a running installation.
+5. After the deploy the log says `Videos are stored in the bucket <name> at <endpoint>`. Upload a
+   short video in the app and play it: a wrong token shows only then.
+
+**Videos are not backed up**: the nightly mirror copies the Documents bucket only. With the bucket
+gone, the Links stay and say «Видео недоступно». `VIDEOS_MAX_SIZE` is the largest file taken; the
+bucket has no limit of its own, so watch its size (R2 bills over 10 GB). As `DOCUMENTS_FOLDER`,
+`VIDEOS_FOLDER` is for local runs only and never goes into the compose file.
+
 ## Backups
 
 `deploy/backup.sh` (shared code in `deploy/backup-common.sh`):
@@ -618,7 +649,8 @@ now, add `, illness_event_id = NULL`. Then open it in the app.
    `POSTGRES_PASSWORD`, `DOMAIN`, `ACME_EMAIL`, the VAPID pair from
    [Push keys](#push-keys-vapid) and `VAPID_SUBJECT`, and `DOCUMENTS_ENCRYPTION_KEY` from
    `openssl rand -base64 32`, saved in the password manager next to `BACKUP_PASSPHRASE`, and the
-   `DOCUMENTS_S3_*` values of the R2 bucket of [Document files](#document-files)).
+   `DOCUMENTS_S3_*` values of the R2 bucket of [Document files](#document-files), and the `VIDEOS_*`
+   ones of [Videos of Links](#videos-of-links), with a key of their own in the password manager).
 6. Documents mirror (ADR-0014); the backup in step 7 needs it, since every run copies them:
    - **B2 bucket**: in the same account (EU Central), a private bucket for Document files only, e.g.
      `family-documents-xxxx`. Lifecycle settings: *Keep prior versions for this number of days: 30*

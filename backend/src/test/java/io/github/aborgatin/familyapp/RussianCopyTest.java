@@ -31,6 +31,8 @@ class RussianCopyTest {
           "seed data: the default Life areas a Member starts with",
           "java/io/github/aborgatin/familyapp/links/StartingFolders.java",
           "seed data: the name of the Folder a Member starts with",
+          "java/io/github/aborgatin/familyapp/links/SavedLink.java",
+          "the name of a video without a title, where a push or an Assistant names the Link (I1)",
           "java/io/github/aborgatin/familyapp/links/shortcut/ShortcutMessages.java",
           "the iOS Shortcut shows the server's texts as they are (I1)",
           "java/io/github/aborgatin/familyapp/lists/list/ShoppingListDefaults.java",

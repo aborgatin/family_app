@@ -27,27 +27,31 @@ final class ShortcutMessages {
   private static final String OTHER = "Не получилось. Попробуйте ещё раз.";
 
   private static final Map<String, String> TEXTS =
-      Map.of(
-          KEY_INVALID,
-          "Ключ не подходит или отозван. Создайте новый в настройках «Семьи».",
-          RATE_LIMITED,
-          "Слишком много запросов. Подождите минуту и попробуйте ещё раз.",
-          NO_FOLDERS,
-          "В «Ссылках» пока нет папок. Создайте папку в «Семье» и попробуйте ещё раз.",
-          FOLDER_GONE,
-          "Не сохранено: такой папки больше нет. Попробуйте ещё раз.",
-          SEVERAL_ADDRESSES,
-          "Не сохранено: здесь несколько адресов, а нужен один.",
-          "link.address_invalid",
-          "Не сохранено: здесь нет адреса сайта.");
+      Map.ofEntries(
+          Map.entry(
+              KEY_INVALID, "Ключ не подходит или отозван. Создайте новый в настройках «Семьи»."),
+          Map.entry(RATE_LIMITED, "Слишком много запросов. Подождите минуту и попробуйте ещё раз."),
+          Map.entry(
+              NO_FOLDERS,
+              "В «Ссылках» пока нет папок. Создайте папку в «Семье» и попробуйте ещё раз."),
+          Map.entry(FOLDER_GONE, "Не сохранено: такой папки больше нет. Попробуйте ещё раз."),
+          Map.entry(SEVERAL_ADDRESSES, "Не сохранено: здесь несколько адресов, а нужен один."),
+          Map.entry("link.address_invalid", "Не сохранено: здесь нет адреса сайта."),
+          Map.entry("link.video_unsupported", "Не сохранено: подойдёт только видео MP4 или MOV."),
+          Map.entry("link.video_too_large", "Не сохранено: видео слишком большое."),
+          Map.entry(
+              "link.video_busy",
+              "Сейчас загружаются другие видео. Попробуйте через несколько минут."));
 
-  /** What {@code validation.failed} can be about: the texts over their limits. */
+  /** What {@code validation.failed} can be about: a text over its limit, or no video. */
   private static final Map<String, String> FIELDS =
       Map.of(
           "note",
           "Не сохранено: заметка слишком длинная.",
           "address",
-          "Не сохранено: адрес слишком длинный.");
+          "Не сохранено: адрес слишком длинный.",
+          "file",
+          "Не сохранено: здесь нет видео.");
 
   private ShortcutMessages() {}
 
@@ -65,7 +69,7 @@ final class ShortcutMessages {
     if (error.params().get("errors") instanceof List<?> errors
         && !errors.isEmpty()
         && errors.get(0) instanceof Map<?, ?> first
-        && FieldErrors.TOO_LONG.equals(first.get("code"))) {
+        && (FieldErrors.TOO_LONG.equals(first.get("code")) || "file".equals(first.get("field")))) {
       return FIELDS.getOrDefault(String.valueOf(first.get("field")), OTHER);
     }
     return TEXTS.getOrDefault(error.code(), OTHER);

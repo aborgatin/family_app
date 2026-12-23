@@ -16,6 +16,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 /** The {@code link} table of the sync push and pull (spec #235, ticket #262). */
@@ -28,6 +29,7 @@ class LinkService implements SyncableTable {
   private final LastFolderService lastFolders;
   private final PendingPreviews previews;
   private final LinkPictures pictures;
+  private final UnusedVideos unusedVideos;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -38,6 +40,7 @@ class LinkService implements SyncableTable {
       LastFolderService lastFolders,
       PendingPreviews previews,
       LinkPictures pictures,
+      UnusedVideos unusedVideos,
       ApplicationEventPublisher events,
       Clock clock) {
     this.links = links;
@@ -46,6 +49,7 @@ class LinkService implements SyncableTable {
     this.lastFolders = lastFolders;
     this.previews = previews;
     this.pictures = pictures;
+    this.unusedVideos = unusedVideos;
     this.events = events;
     this.clock = clock;
   }
@@ -58,9 +62,11 @@ class LinkService implements SyncableTable {
   /**
    * An upsert saves the Link ({@code folderId} and {@code address} required; the pushing Member
    * becomes the Creator) or changes the fields it carries; {@code folderId} moves it. A delete
-   * soft-deletes. A new address, on either, has its page read later ({@link LinkPreviews}). Delete
-   * wins, also over saving into a deleted Folder. A Link in another Member's Private Folder, and
-   * such a Folder, are {@code folder.not_found} (A1).
+   * soft-deletes. {@code videoId: null} removes the Kept video, not from a Link without an address,
+   * which would have nothing left ({@code link.video_only}); a video comes only by its upload
+   * ({@link KeptVideos}). A new address, on either, has its page read later ({@link LinkPreviews}).
+   * Delete wins, also over saving into a deleted Folder. A Link in another Member's Private Folder,
+   * and such a Folder, are {@code folder.not_found} (A1).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -83,32 +89,148 @@ class LinkService implements SyncableTable {
       return Outcome.IGNORED;
     }
     LinkDetails details = LinkDetails.after(operation, null);
-    links.saveAndFlush(
-        new Link(operation.id(), folder.id(), operation.memberId(), clock.instant(), details));
-    previews.add(operation.id(), details.address());
-    if (operation.via() == null) {
-      lastFolders.savedInto(folder.id(), operation.memberId());
+    save(
+        new Link(operation.id(), folder.id(), operation.memberId(), clock.instant(), details),
+        operation.via());
+    previews.add(operation.id(), Objects.requireNonNull(details.address()));
+    if (!operation.quiet()) {
+      added(folder.id(), operation.id(), operation.memberId(), operation.via());
     }
-    added(operation, folder);
     return Outcome.APPLIED;
+  }
+
+  private void save(Link link, @Nullable String via) {
+    links.saveAndFlush(link);
+    if (via == null) {
+      lastFolders.savedInto(link.folderId(), link.creatorId());
+    }
+  }
+
+  /**
+   * Whether the uploaded video may become this Link as things are now: what {@link #saveVideo} will
+   * refuse is thrown here already. {@code false} when an earlier try has saved it.
+   */
+  boolean canSaveVideo(NewVideoLink link, UUID memberId) {
+    if (isSaved(link, memberId)) {
+      return false;
+    }
+    folderFor(link, memberId);
+    return true;
+  }
+
+  /**
+   * Saves the video as a Link without an address, the Member's own as any they save: its Folder
+   * becomes the last used and {@link LinkAdded} tells of it. {@code folder.not_found} when the
+   * Folder is gone or unseen by now, {@code link.not_found} when the Link itself was deleted. The
+   * same upload again changes nothing: {@code false}, and the video is not used.
+   */
+  boolean saveVideo(NewVideoLink link, UUID memberId, KeptVideo video) {
+    if (isSaved(link, memberId)) {
+      return false;
+    }
+    Folder folder = folderFor(link, memberId);
+    Link saved =
+        new Link(
+            link.linkId(),
+            folder.id(),
+            memberId,
+            clock.instant(),
+            LinkDetails.ofVideo(link.title(), link.note()));
+    saved.changeVideo(video);
+    save(saved, null);
+    added(folder.id(), link.linkId(), memberId, null);
+    return true;
+  }
+
+  /** {@code link.not_found} for a Link of this id that is deleted, unseen, or another one. */
+  private boolean isSaved(NewVideoLink link, UUID memberId) {
+    if (links.findById(link.linkId()).isEmpty()) {
+      return false;
+    }
+    if (visible(link.linkId(), memberId).video() == null) {
+      throw notFound(link.linkId());
+    }
+    return true;
+  }
+
+  private Folder folderFor(NewVideoLink link, UUID memberId) {
+    LinkDetails.ofVideo(link.title(), link.note());
+    Folder folder = visibleFolders.find(link.folderId(), memberId);
+    if (folder.deleted()) {
+      throw Folder.notFound(folder.id());
+    }
+    return folder;
+  }
+
+  /**
+   * The Link, for a video to be put on: {@code link.not_found} when it is gone, or its Folder is
+   * another Member's Private one by now, {@code link.video_exists} when it has a video.
+   */
+  Link withoutVideo(UUID linkId, UUID memberId) {
+    Link link = visible(linkId, memberId);
+    if (link.video() != null) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "link.video_exists", Map.of("linkId", linkId.toString()));
+    }
+    return link;
+  }
+
+  /** Puts the uploaded video on the Link ({@link #withoutVideo}); an edit, so no event. */
+  void addVideo(UUID linkId, UUID memberId, KeptVideo video) {
+    Link link = withoutVideo(linkId, memberId);
+    link.changeVideo(video);
+    links.saveAndFlush(link);
+  }
+
+  private Link visible(UUID linkId, UUID memberId) {
+    return links
+        .findById(linkId)
+        .filter(link -> !link.deleted())
+        .filter(link -> folders.findById(link.folderId()).orElseThrow().visibleTo(memberId))
+        .orElseThrow(() -> notFound(linkId));
+  }
+
+  private static ApiException notFound(UUID linkId) {
+    return new ApiException(
+        HttpStatus.NOT_FOUND, "link.not_found", Map.of("linkId", linkId.toString()));
   }
 
   private Outcome change(Operation operation, Link link, Folder from) {
     Folder to = operation.has("folderId") ? target(operation, link, from) : from;
     LinkDetails details = LinkDetails.after(operation, link);
-    boolean anotherPage = !details.address().equals(link.address());
+    String address = details.address();
+    boolean anotherPage = address != null && !address.equals(link.address());
     link.replace(details);
     link.moveTo(to.id());
     if (anotherPage) {
       pictures.deleteOnceUnused(link.pictureId());
       link.changePreview(null, null);
-      previews.add(link.id(), details.address());
+      previews.add(link.id(), address);
+    }
+    if (operation.has("videoId")) {
+      removeVideo(operation, link);
     }
     links.saveAndFlush(link);
-    if (from.isPrivate() && !to.id().equals(from.id())) {
-      added(operation, to);
+    if (from.isPrivate() && !to.id().equals(from.id()) && !operation.quiet()) {
+      added(to.id(), link.id(), operation.memberId(), operation.via());
     }
     return Outcome.APPLIED;
+  }
+
+  private void removeVideo(Operation operation, Link link) {
+    if (operation.text("videoId") != null) {
+      new FieldErrors().add("videoId", FieldErrors.VALUE_INVALID).throwIfAny();
+    }
+    KeptVideo video = link.video();
+    if (video == null) {
+      return;
+    }
+    if (link.address() == null) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "link.video_only", Map.of("linkId", link.id().toString()));
+    }
+    unusedVideos.add(video.id());
+    link.changeVideo(null);
   }
 
   /**
@@ -135,15 +257,15 @@ class LinkService implements SyncableTable {
     return to;
   }
 
-  private void added(Operation operation, Folder folder) {
-    if (!operation.quiet()) {
-      events.publishEvent(
-          new LinkAdded(folder.id(), operation.id(), operation.memberId(), operation.via()));
-    }
+  private void added(UUID folderId, UUID linkId, UUID memberId, @Nullable String via) {
+    events.publishEvent(new LinkAdded(folderId, linkId, memberId, via));
   }
 
   private Outcome delete(Link link) {
     pictures.deleteOnceUnused(link.pictureId());
+    if (link.video() != null) {
+      unusedVideos.add(link.video().id());
+    }
     link.markDeleted();
     links.saveAndFlush(link);
     return Outcome.APPLIED;
@@ -173,6 +295,9 @@ class LinkService implements SyncableTable {
           fields.put("note", link.note());
           fields.put("pageTitle", link.pageTitle());
           fields.put("pictureId", link.pictureId() == null ? null : link.pictureId().toString());
+          KeptVideo video = link.video();
+          fields.put("videoId", video == null ? null : video.id().toString());
+          fields.put("videoSize", video == null ? null : video.size());
           fields.put("creatorId", link.creatorId().toString());
           fields.put("createdAt", link.createdAt().toString());
         });

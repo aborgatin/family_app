@@ -89,3 +89,5 @@ export { CoverHeader, CoverPicture, PictureCard, PictureGrid, RowPicture } from 
 export { DefaultCover } from './DefaultCover';
 export { StepperRow } from './StepperRow';
 export { TextRow } from './TextRow';
+export { ProgressRow } from './ProgressRow';
+export { VideoPlayer } from './VideoPlayer';

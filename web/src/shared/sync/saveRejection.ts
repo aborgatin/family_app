@@ -115,6 +115,8 @@ const REJECTION_KEYS = {
   // meanwhile.
   'link.address_invalid': 'sync.rejected.linkAddressInvalid',
   'link.creator_only_to_private': 'sync.rejected.linkCreatorOnlyToPrivate',
+  // «Удалить видео» isn't offered on a Link without an address: from an older app or another client.
+  'link.video_only': 'sync.rejected.linkVideoOnly',
   // Another Member's Pin: the pull never brings one, so the app never sends it.
   'folder_pin.not_found': 'sync.saveRejected',
   // «Без уведомлений» picked while the Owner was making the Folder Private on another device (#264).

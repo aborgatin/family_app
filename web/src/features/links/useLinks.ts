@@ -1,10 +1,20 @@
+import type { TFunction } from 'i18next';
 import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
-import { ApiError } from '@/shared/api';
-import { byId, deleteRow, upsertRow, useRows, type LocalLoad } from '@/shared/sync';
+import { ApiError, type UploadOptions } from '@/shared/api';
+import {
+  byId,
+  deleteRow,
+  flushOutbox,
+  requestSync,
+  upsertRow,
+  useRows,
+  type LocalLoad,
+} from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { addressProblem } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
+import { uploadVideo } from './videosApi';
 
 const MAX_TITLE = 300;
 const MAX_NOTE = 4000;
@@ -13,12 +23,16 @@ const MAX_NOTE = 4000;
 interface LinkRow {
   id: string;
   folderId: string;
-  address: string;
+  /** `null` for a video saved from the phone, which came from no page. */
+  address: string | null;
   title: string | null;
   note: string | null;
   /** The title and picture of the page, which the server reads later; none until then. */
   pageTitle?: string | null;
   pictureId?: string | null;
+  /** The Link's kept video and its size in bytes; only an upload (`addVideo`) gives one. */
+  videoId?: string | null;
+  videoSize?: number | null;
   creatorId: string;
   /** ISO-8601: the server's moment, this device's until its copy arrives. */
   createdAt: string;
@@ -58,14 +72,23 @@ export function newLinkId(): string {
   return crypto.randomUUID();
 }
 
-/** The title shown: the Members' own, without one the page's (the server's `SavedLink`). */
-export function shownTitle(link: Pick<LinkRow, 'title' | 'pageTitle'>): string | null {
-  return link.title ?? link.pageTitle ?? null;
+/**
+ * The title shown: the Members' own, without one the page's, or «Видео» for a video without an
+ * address (the server's `SavedLink`).
+ */
+export function shownTitle(
+  link: Pick<LinkRow, 'title' | 'pageTitle' | 'address'>,
+  t: TFunction,
+): string | null {
+  return link.title ?? link.pageTitle ?? (link.address === null ? t('links.video.label') : null);
 }
 
 /** What a Link's row is called: the title shown, else its note, else its address. */
-export function shownName(link: Pick<LinkRow, 'title' | 'pageTitle' | 'note' | 'address'>): string {
-  return shownTitle(link) ?? link.note ?? link.address;
+export function shownName(
+  link: Pick<LinkRow, 'title' | 'pageTitle' | 'note' | 'address'>,
+  t: TFunction,
+): string {
+  return shownTitle(link, t) ?? link.note ?? link.address ?? '';
 }
 
 /** Newest first; those the server hasn't seen yet before the others, whatever this device's clock. */
@@ -114,10 +137,10 @@ function searched(text: string): string {
 }
 
 /** The Links whose title shown, note or address contains `text`, ignoring case and ё/е. */
-export function findLinks(links: readonly Link[], text: string): Link[] {
+export function findLinks(links: readonly Link[], text: string, t: TFunction): Link[] {
   const wanted = searched(text.trim());
   return links.filter((link) =>
-    [shownTitle(link), link.note, link.address].some(
+    [shownTitle(link, t), link.note, link.address].some(
       (field) => field !== null && searched(field).includes(wanted),
     ),
   );
@@ -196,13 +219,57 @@ export function useLinks() {
     [],
   );
 
+  /**
+   * Uploads a video onto the Link, or as a new Link into the Folder: online only, unlike the rest;
+   * the next pull brings it. What was changed offline goes first, so the Folder or the Link is there.
+   */
+  const addVideo = useCallback(async (id: string, file: File, options: UploadOptions) => {
+    await flushOutbox();
+    await uploadVideo({ linkId: id }, file, options);
+    requestSync();
+  }, []);
+  const addWithVideo = useCallback(
+    async (
+      id: string,
+      folderId: string,
+      { title, note }: Pick<LinkDetails, 'title' | 'note'>,
+      file: File,
+      options: UploadOptions,
+    ) => {
+      await flushOutbox();
+      await uploadVideo(
+        { linkId: id, folderId, title: trimmedOrNone(title), note: trimmedOrNone(note) },
+        file,
+        options,
+      );
+      requestSync();
+    },
+    [],
+  );
+  /** Deletes the video only; the Link, which must have an address, stays. */
+  const removeVideo = useCallback(
+    (id: string) => upsertRow('link', id, { videoId: null }, { videoSize: null }),
+    [],
+  );
+
   const move = useCallback(
     (id: string, folderId: string) => upsertRow('link', id, { folderId }),
     [],
   );
   const remove = useCallback((id: string) => deleteRow('link', id), []);
 
-  return { load, folders, offered, add, change, move, remove };
+  return {
+    load,
+    folders,
+    offered,
+    add,
+    addVideo,
+    addWithVideo,
+    removeVideo,
+    change,
+    move,
+    remove,
+  };
 }
 
 export type Links = ReturnType<typeof useLinks>;

@@ -82,8 +82,10 @@ async function send(
   path: string,
   body?: unknown,
   accept = 'application/json',
+  range?: string,
 ): Promise<Response> {
   const headers = new Headers({ Accept: accept });
+  if (range !== undefined) headers.set('Range', range);
   const form = body instanceof FormData;
   if (body !== undefined && !form) {
     headers.set('Content-Type', 'application/json');
@@ -124,20 +126,74 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (await response.json()) as T;
 }
 
+/** What the caller of an upload wants to know and to stop it with. */
+export interface UploadOptions {
+  /** Called as the file goes out, with the part sent so far, from 0 to 1. */
+  onProgress?: (part: number) => void;
+  /** Aborting it stops the upload, which then rejects with `signal.reason`. */
+  signal?: AbortSignal;
+}
+
+/**
+ * A `multipart/form-data` POST of a large file. As `send`, with `XMLHttpRequest`: `fetch` doesn't
+ * tell how much of a body has gone out.
+ */
+function upload(path: string, form: FormData, options: UploadOptions = {}): Promise<void> {
+  const { onProgress, signal } = options;
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted === true) {
+      reject(signal.reason as Error);
+      return;
+    }
+    const request = new XMLHttpRequest();
+    const abort = () => {
+      request.abort();
+    };
+    request.open('POST', new URL(path, window.location.origin));
+    request.setRequestHeader('Accept', 'application/json');
+    const token = csrfToken();
+    if (token !== undefined) request.setRequestHeader(CSRF_HEADER, token);
+    request.upload.onprogress = ({ loaded, total }) => {
+      if (total > 0) onProgress?.(loaded / total);
+    };
+    request.onload = () => {
+      reportServerReachable(true);
+      if (request.status >= 200 && request.status < 300) resolve();
+      else reject(apiErrorOf(request.status, request.responseText));
+    };
+    request.onerror = () => {
+      reportServerReachable(false);
+      reject(new ApiError(0, NETWORK_UNAVAILABLE));
+    };
+    request.onabort = () => {
+      reject(signal?.reason as Error);
+    };
+    request.onloadend = () => {
+      signal?.removeEventListener('abort', abort);
+    };
+    signal?.addEventListener('abort', abort);
+    request.send(form);
+  });
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
+  return apiErrorOf(response.status, await response.text().catch(() => ''));
+}
+
+function apiErrorOf(status: number, text: string): ApiError {
   try {
-    const body = (await response.json()) as { code?: unknown; params?: unknown };
+    const body = JSON.parse(text) as { code?: unknown; params?: unknown };
     if (typeof body.code === 'string') {
       const params =
         typeof body.params === 'object' && body.params !== null
           ? (body.params as Record<string, unknown>)
           : {};
-      return new ApiError(response.status, body.code, params);
+      return new ApiError(status, body.code, params);
     }
   } catch {
     // Not JSON (e.g. a proxy error page): fall through to the generic code.
   }
-  return new ApiError(response.status, 'unknown');
+  return new ApiError(status, 'unknown');
 }
 
 /** Thin fetch wrapper for `/api`: CSRF header on writes, JSON in and out, typed errors. */
@@ -151,4 +207,10 @@ export const api = {
   postForm: <T>(path: string, form: FormData) => request<T>('POST', path, form),
   /** A GET of a file: the whole successful response, to read or keep as it is. */
   file: (path: string) => send('GET', path, undefined, '*/*'),
+  /** Whether the file can be read now: asks for its first byte only. Rejects when it can't. */
+  checkFile: async (path: string): Promise<void> => {
+    await send('GET', path, undefined, '*/*', 'bytes=0-0');
+  },
+  /** A `multipart/form-data` POST of a large file, telling how much has gone out; stoppable. */
+  upload,
 };

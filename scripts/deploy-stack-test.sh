@@ -238,7 +238,9 @@ check_documents_in_the_bucket() {
   logs="$(compose logs --no-color app)"
   grep -q 'Files are stored in the bucket' <<<"$logs" ||
     fail "the app does not store Document files in the bucket"
-  echo "ok   Document files go to the bucket"
+  grep -q 'Videos are stored in the bucket dev-videos' <<<"$logs" ||
+    fail "the app does not store Links' videos in their own bucket"
+  echo "ok   Document files and videos go to their buckets"
 }
 
 # An Assistant's upload URL (#180) holds its secret in the path: neither Caddy nor the app may log

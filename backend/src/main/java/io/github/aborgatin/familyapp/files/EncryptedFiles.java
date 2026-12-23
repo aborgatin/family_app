@@ -9,7 +9,6 @@ import java.util.function.BooleanSupplier;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -37,7 +36,7 @@ public class EncryptedFiles {
 
   EncryptedFiles(FileStore store, FilesProperties properties) {
     this.store = store;
-    this.key = new SecretKeySpec(properties.encryptionKeyBytes(), "AES");
+    this.key = properties.settings().encryptionKey();
   }
 
   /** Encrypts the file and stores it under the object key, replacing any already there. */

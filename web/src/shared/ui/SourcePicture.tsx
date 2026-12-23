@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
-/** The sites a Link's source has an icon of its own for; `web` is any other. */
-export type LinkSourceKind = 'instagram' | 'youtube' | 'telegram' | 'web';
+/**
+ * The sites a Link's source has an icon of its own for; `web` is any other, `phone` none: a video
+ * from the phone, saved without an address.
+ */
+export type LinkSourceKind = 'instagram' | 'youtube' | 'telegram' | 'web' | 'phone';
 
 // Written out whole so Tailwind finds each class.
 const BACKGROUNDS: Record<LinkSourceKind, string> = {
@@ -10,10 +13,11 @@ const BACKGROUNDS: Record<LinkSourceKind, string> = {
   youtube: 'bg-icon-red',
   telegram: 'bg-icon-blue',
   web: 'bg-icon-grey',
+  phone: 'bg-icon-indigo',
 };
 
 /** Our own simple drawings: lucide has no brand icons. */
-const DRAWINGS: Record<Exclude<LinkSourceKind, 'web'>, ReactNode> = {
+const DRAWINGS: Record<Exclude<LinkSourceKind, 'web' | 'phone'>, ReactNode> = {
   instagram: (
     <g fill="none" stroke="currentColor" strokeWidth="2">
       <rect x="3" y="3" width="18" height="18" rx="5" />
@@ -44,7 +48,7 @@ interface SourcePictureProps {
 
 /**
  * The picture of a Link's row (it fills a `RowPicture`): its source's icon, white on the source's
- * colour, or a globe for any other site. The page's own `picture` covers it once it is loaded: until
+ * colour, a globe for any other site or a camera for a video from the phone. The page's own `picture` covers it once it is loaded: until
  * then, and when it can't be, the icon shows, in the same room. Decorative: the row names the source.
  */
 export function SourcePicture({ source, picture = null }: SourcePictureProps) {
@@ -55,8 +59,8 @@ export function SourcePicture({ source, picture = null }: SourcePictureProps) {
       data-source={source}
       className={`relative flex size-full items-center justify-center text-on-icon ${BACKGROUNDS[source]}`}
     >
-      {source === 'web' ? (
-        <Icon name="web" size={22} />
+      {source === 'web' || source === 'phone' ? (
+        <Icon name={source === 'web' ? 'web' : 'video'} size={22} />
       ) : (
         <svg viewBox="0 0 24 24" width={22} height={22} focusable="false">
           {DRAWINGS[source]}

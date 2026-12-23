@@ -270,6 +270,7 @@ function backendEnv(pg, port) {
     LINKS_PREVIEWS_ENABLED: 'false',
     // Document files of this run, next to its logs (the folder store, as `scripts/dev.sh` uses).
     DOCUMENTS_FOLDER: path.join(logDir, 'documents'),
+    VIDEOS_FOLDER: path.join(logDir, 'videos'),
   };
 }
 

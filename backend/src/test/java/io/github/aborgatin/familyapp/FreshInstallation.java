@@ -21,6 +21,8 @@ public final class FreshInstallation {
     jdbc.execute("TRUNCATE medicine CASCADE");
     // Recipes are the Family's, of no Member.
     jdbc.execute("TRUNCATE recipe CASCADE");
+    // Of no Link any more.
+    jdbc.execute("TRUNCATE unused_video");
     removeMembersOnly(jdbc);
   }
 

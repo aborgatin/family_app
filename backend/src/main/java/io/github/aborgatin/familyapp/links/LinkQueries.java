@@ -142,7 +142,7 @@ class LinkQueries implements Links {
         links.findByFolderIdInAndDeletedFalse(seen).stream()
             .filter(
                 link ->
-                    contains(link.shownTitle(), wanted)
+                    contains(saved(link, List.of()).shownTitle(), wanted)
                         || contains(link.note(), wanted)
                         || contains(link.address(), wanted))
             .toList());
@@ -173,19 +173,21 @@ class LinkQueries implements Links {
             .collect(Collectors.toMap(Folder::id, Function.identity()));
     List<UUID> everyMember = everyMember();
     return found.stream()
-        .map(
-            link ->
-                new SavedLink(
-                    link.id(),
-                    link.folderId(),
-                    link.creatorId(),
-                    link.address(),
-                    link.title(),
-                    link.pageTitle(),
-                    link.note(),
-                    link.createdAt(),
-                    seenBy(foldersById.get(link.folderId()), everyMember)))
+        .map(link -> saved(link, seenBy(foldersById.get(link.folderId()), everyMember)))
         .toList();
+  }
+
+  private static SavedLink saved(Link link, List<UUID> seenBy) {
+    return new SavedLink(
+        link.id(),
+        link.folderId(),
+        link.creatorId(),
+        link.address(),
+        link.title(),
+        link.pageTitle(),
+        link.note(),
+        link.createdAt(),
+        seenBy);
   }
 
   private List<UUID> everyMember() {

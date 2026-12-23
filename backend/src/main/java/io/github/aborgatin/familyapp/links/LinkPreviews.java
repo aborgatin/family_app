@@ -145,7 +145,7 @@ class LinkPreviews {
     lock.lock();
     links
         .findById(page.linkId())
-        .filter(link -> !link.deleted() && link.address().equals(page.address()))
+        .filter(link -> !link.deleted() && page.address().equals(link.address()))
         .ifPresent(
             link -> {
               pictures.deleteOnceUnused(link.pictureId());

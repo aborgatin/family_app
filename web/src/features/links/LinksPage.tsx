@@ -68,7 +68,7 @@ export function LinksPage({ homePath }: LinksPageProps) {
         <Sections>
           <SearchField label={t('links.search')} value={text} onChange={search} />
           {searching ? (
-            <Found links={findLinks(links.load.value, text)} text={text} />
+            <Found links={findLinks(links.load.value, text, t)} text={text} />
           ) : (
             <Folders
               folders={folders.value}

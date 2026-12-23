@@ -98,6 +98,26 @@ public final class HttpDevice {
             BodyPublishers.ofString("\r\n--" + boundary + "--\r\n")));
   }
 
+  /** A {@code GET} of a file, or of the {@code range} of it ({@code null}: all of it). */
+  public HttpResponse<byte[]> getBytes(String path, String range)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(
+            request("GET", path, "application/json", BodyPublishers.noBody()), (n, v) -> true);
+    if (range != null) {
+      request.header("Range", range);
+    }
+    return http.send(request.build(), BodyHandlers.ofByteArray());
+  }
+
+  /** The headers this device sends with a write, for a test that writes to the socket itself. */
+  public Map<String, String> writeHeaders() {
+    HttpRequest request = request("POST", "/", "text/plain", BodyPublishers.noBody());
+    return Map.of(
+        "Cookie", request.headers().firstValue("Cookie").orElse(""),
+        "X-XSRF-TOKEN", request.headers().firstValue("X-XSRF-TOKEN").orElse(""));
+  }
+
   /**
    * Opens a long-lived {@code GET} (such as an event stream) whose body is read line by line as it
    * arrives; the lines end when the server ends the response.

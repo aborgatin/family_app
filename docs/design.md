@@ -28,7 +28,7 @@ step with the headings).
   ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
   FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
-  CoverHeader, DefaultCover, StepperRow, TextRow, Toast, Spinner
+  CoverHeader, DefaultCover, StepperRow, TextRow, ProgressRow, VideoPlayer, Toast, Spinner
 
 ## Tokens
 
@@ -311,9 +311,9 @@ link leaving them (back to Home) takes nothing along.
 `offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
 drag handle), `settings`, `spinner`, and on Settings' `IconSquare`s (#223) `bell` («Уведомления»),
 `sparkles` («Ассистенты»), `sunMoon` («Тема»), `shared` («Взрослые и дети»), `pill` («Лекарства»),
-`gift` («Что нового»); a new icon is added to the map in `Icon.tsx`. Decorative
-(`aria-hidden`) unless given a `label`. Takes the current text colour, or `secondary-label` with
-`secondary`; default size 22px.
+`gift` («Что нового»), `video` (a camera: a Link's video from the phone, #267); a new icon is added
+to the map in `Icon.tsx`. Decorative (`aria-hidden`) unless given a `label`. Takes the current text
+colour, or `secondary-label` with `secondary`; default size 22px.
 
 ### EmptyState
 
@@ -1138,9 +1138,9 @@ lines between the rows start at the text.
 
 What fills a Link's `RowPicture`: its source's icon, white on `instagram` pink, `youtube` red,
 `telegram` blue (our own simple drawings, as lucide has no brand icons), or `web`, a globe on grey,
-for any other site. With `picture`, the page's own covers the icon once it is loaded, cut to the
-square, without moving the text; until then, and when it can't be, the icon shows. Decorative: the
-row names the source.
+for any other site; `phone`, a camera on indigo, for a video saved without an address (#267). With
+`picture`, the page's own covers the icon once it is loaded, cut to the square, without moving the
+text; until then, and when it can't be, the icon shows. Decorative: the row names the source.
 
 ### CoverPicture
 
@@ -1174,6 +1174,21 @@ the buttons, and the new number is read out.
 Text to read as a row of a `GroupedSection`: whole, selectable, with its line breaks, its http(s)
 addresses links as in `TextAreaRow` (a Recipe's «Заметка»). `number` puts its place in the list
 before it, semibold in `secondary-label` (a Recipe's steps).
+
+### ProgressRow
+
+How far something the Member waits for is, as a row of a `GroupedSection` («Загружаем видео»,
+#267): the `label`, the per cent in `secondary-label` at the right, and under them a 6px track in
+`fill`, filled in `accent`. A `progressbar` named by the label. Its way out («Отменить загрузку») is
+a `destructive` `ListRow` under it.
+
+### VideoPlayer
+
+A video a screen is about, first in its `Sections` (a Link's kept video, #267): a `<video>` with the
+browser's own controls (play, seek, sound, full screen, on a phone inside the page until then),
+across the column with 16px corners on `fill`, in its own shape and no taller than 70% of the
+window. Only its beginning is read before it is played. `onError` leaves saying why to the screen,
+which shows a `GroupedSection` instead: a message and «Попробовать ещё раз».
 
 ### Toast
 

@@ -1848,14 +1848,15 @@ the cards the Member may see (their own and the Children's); the client still fi
 «Ссылки» (spec #235, ticket #262), `features/links`; a Trial Module on Home
 ([Trial Modules](#home-дети-and-the-child-page)).
 
-- **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove}` on the local store
-  and the Outbox, offline too; `folders` is `useFolders()` → `{load, create, change, remove,
-  setPinned, setMuted}`, each Folder with `pinned` and `muted` (the Member's own `folder_pin` and
-  `folder_mute` rows). `load` stays `loading` until a pull has brought the Folders
-  (`useTablePulled`), so a device just updated doesn't say there are none. Folders come pinned
-  first, then by name; Links newest first, each with its `folder`; one whose Folder isn't here is
-  left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy
-  replaces them; until then (a row without a `version`) the Link is above the others.
+- **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove, addVideo,
+  addWithVideo, removeVideo}` on the local store and the Outbox, offline too (but the two uploads);
+  `folders` is `useFolders()` → `{load, create, change, remove, setPinned, setMuted}`, each Folder
+  with `pinned` and `muted` (the Member's own `folder_pin` and `folder_mute` rows). `load` stays
+  `loading` until a pull has brought the Folders (`useTablePulled`), so a device just updated
+  doesn't say there are none. Folders come pinned first, then by name; Links newest first, each with
+  its `folder`; one whose Folder isn't here is left out. `add` keeps `creatorId` and `createdAt` as
+  local fields until the server's copy replaces them; until then (a row without a `version`) the
+  Link is above the others.
 - **The Folder offered** for a new Link (`offered`): the one last saved into, `last_folder`; if it
   is gone, the Member's starting Folder, else the first shown; `null` without any, `undefined` until
   read. `add` writes the local `last_folder` row itself (`upsertRow`'s `records`), so it holds
@@ -1864,8 +1865,8 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`, `linkSource`: Instagram,
   YouTube, Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's
   never from a Shared Folder into a Private one), `findLinks` (the title shown, note, address,
-  ignoring case and ё/е), `shownTitle` (the Members', else the page's), `shownName` (the title
-  shown, else note, else address).
+  ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео» without an
+  address), `shownName` (the title shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
   text is in the address (`?q=`), so back from a Link finds it again. With no Folder, an
@@ -1881,10 +1882,28 @@ the cards the Member may see (their own and the Children's); the client still fi
   saved; a changed address drops both here at once. `LinkPicture` is the picture of a row and of
   «Открыть»: `GET /api/links/pictures/<id>` as a plain lazy image over the source's icon, never kept
   on the device, so offline the icon shows. The page's title is the placeholder of «Название».
-- **«Новая ссылка»** (`useNewLinkSheet`): only the address is required. The Folder offered is
-  the one from when it opened: a pull meanwhile doesn't switch it, and if it goes, «Папка» says
-  «Выберите папку» and «Готово» waits for a choice, so a private Link never lands in a Shared Folder
-  unseen. Without any Folder its row «Новая папка» makes one, and the Link goes into it.
+- **Kept videos** (#267): a Link with `videoId` plays it at the top of its screen (`VideoSection`,
+  the kit's `VideoPlayer`): a plain `<video>` on `/api/links/videos/<id>`, which asks for byte
+  ranges itself; the service worker answers nothing under `/api`, and nothing is kept on the device.
+  When the player fails, `api.checkFile` asks for one byte to tell «нужен интернет» (the player is
+  back with the connection) from «Видео недоступно» and from a video this browser can't show (HEVC
+  outside Apple's). A row says «· видео».
+  - Uploading (`videosApi.uploadVideo`, `useVideoUpload`): online only, by `api.upload`, the one
+    `XMLHttpRequest` here, as `fetch` doesn't tell how much has gone out. The size and the first
+    bytes are checked before sending. The Outbox goes first (`flushOutbox`), the Link comes with the
+    next pull. «Отменить загрузку», leaving the screen and closing the sheet stop it.
+  - `VideoFields`: «Добавить видео» on a Link without one; with one its size and «Удалить видео», a
+    push of `videoId: null`. A Link without an address (`address: null`, a video from the phone) has
+    «Источник: С телефона» instead of «Открыть» and «Адрес», is called «Видео» without a title, and
+    only the Link itself is deleted.
+  - Tested by `linkVideos.test.tsx` (`@/test/linkVideos` fakes the upload); playing and seeking for
+    real, in Chrome by the screenshot `link-video` (`playAndSeek` in `screens.mjs` fails when either
+    doesn't work).
+- **«Новая ссылка»** (`useNewLinkSheet`): only the address is required, or «Видео с телефона»
+  instead. The Folder offered is the one from when it opened: a pull meanwhile doesn't switch it,
+  and if it goes, «Папка» says «Выберите папку» and «Готово» waits for a choice, so a private Link
+  never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
+  Link goes into it.
 - Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
   `links/linkPreviews.test.tsx` and `links/linkAddress.test.ts`.
 

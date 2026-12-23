@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ListRow } from '@/shared/ui';
 import { linkSource } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
@@ -14,17 +15,19 @@ interface LinkRowProps {
 
 /**
  * A row opening a Link's screen: its page's small picture or its source's icon, its name
- * (`shownName`) and its source.
+ * (`shownName`) and its source, and that its video is kept.
  */
 export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
-  const source = linkSource(link.address);
+  const { t } = useTranslation();
+  const name = linkSource(link.address).name ?? t('links.fromPhone');
+  const source = typeof link.videoId === 'string' ? t('links.video.kept', { source: name }) : name;
   return (
     <ListRow
       to={linkPath(link.id)}
       state={state}
       leading={<LinkPicture link={link} />}
-      title={shownName(link)}
-      subtitle={showFolder ? `${link.folder.name} · ${source.name}` : source.name}
+      title={shownName(link, t)}
+      subtitle={showFolder ? `${link.folder.name} · ${source}` : source}
     />
   );
 }

@@ -300,7 +300,7 @@ _Avoid_: Meal prep, freezer, batch cooking (a Batch is a Notification's)
 ## Links
 
 **Link** — «Ссылка»:
-A web address a Member saved in a Folder, with a title (its page's, until a Member writes one) and an optional **note** («Заметка») on why; the Member who saved it is its Creator. It has no "read" state. For Links, note is the term, not an Item's Description.
+A web address a Member saved in a Folder, with a title (its page's, until a Member writes one) and an optional **note** («Заметка») on why; the Member who saved it is its Creator. A video saved from a phone is a Link without an address: its source reads «С телефона», and without a title it is called «Видео». It has no "read" state. For Links, note is the term, not an Item's Description.
 _Avoid_: Bookmark, URL, post, Issue link (an Idea's), Invite
 
 **Folder** — «Папка»:
@@ -308,7 +308,7 @@ A named collection of Links, never of Items. As a List does, it has an Owner, a 
 _Avoid_: List, collection, category, album, tag
 
 **Kept video** — —:
-The file of a Link's video held by the app itself, downloaded from the source or uploaded from a phone, so it plays without the source's app. It stays until a Member deletes it («Удалить видео») or its Link; a Link whose video couldn't be got is still a Link.
+The file of a Link's video held by the app itself, downloaded from the source or uploaded from a phone, so it plays without the source's app. It stays until a Member deletes it («Удалить видео») or its Link (of a Link without an address, only the Link can be deleted); a Link whose video couldn't be got is still a Link.
 _Avoid_: Archive, download, media, cached video, Document
 
 **Shortcut key** — —:
