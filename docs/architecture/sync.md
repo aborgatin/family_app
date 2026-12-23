@@ -61,7 +61,7 @@ table adds it here.
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `folder`      | `V52__links.sql`                | client (`newFolderId()`); a Member's starting Folder «Моё» by the server: the migration, bootstrap and Invite acceptance (#262) | #235  |
-| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle` and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267) | #235  |
+| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle` and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloader (#268) | #235  |
 | `folder_pin`  | `V52__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
@@ -424,10 +424,12 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   pulled as a tombstone. The pull also sends `pageTitle` and `pictureId` (#263), which the server
   sets some time after a Link is saved or its `address` changed, and clears with a changed address;
   a push of either is left out. `videoId` and `videoSize` (bytes) say that the Link has a video
-  (#267); the file never syncs. Only an upload (`POST /api/links/videos`) sets them, on a Link or as
-  a new one **without an address** (`address: null`); a push may only clear `videoId`, which deletes
-  the video, but not on a Link without an address (`link.video_only`). A push still can't create a
-  Link without an address or clear one (`link.address_invalid`).
+  (#267); the file never syncs. Only an upload (`POST /api/links/videos`) or a download sets them,
+  an upload also as a new Link **without an address** (`address: null`); a push may only clear
+  `videoId`, which deletes the video, but not on a Link without an address (`link.video_only`). A
+  push still can't create a Link without an address or clear one (`link.address_invalid`).
+  `videoState` (#268) is how far the server is with getting the video, `null` when it never tried or
+  has it; a push of it is left out.
 - **Folder Pins** (`folder_pin`, ticket #262; owned by `links`): as Pins of Lists (above), with
   `folderId` for `listId`: any Folder the Member sees; it never changes; pinning a deleted Folder is
   `ignored`; another Member's is `folder_pin.not_found` (`params.folderPinId`); kept while the other

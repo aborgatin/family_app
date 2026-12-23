@@ -87,6 +87,7 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 | `DOCUMENTS_S3_ACCESS_KEY_ID`, `DOCUMENTS_S3_SECRET_ACCESS_KEY`      | none (required without `DOCUMENTS_FOLDER`) | the bucket's API token (`S3FileStore`) |
 | `VIDEOS_ENCRYPTION_KEY`, `VIDEOS_FOLDER`, `VIDEOS_S3_ENDPOINT`, `VIDEOS_S3_BUCKET`, `VIDEOS_S3_ACCESS_KEY_ID`, `VIDEOS_S3_SECRET_ACCESS_KEY` | as `DOCUMENTS_*` | the kept videos of Links: a key and a bucket (or folder) of their own, with the same rules (`VideosProperties`, `LargeEncryptedFiles`) |
 | `VIDEOS_MAX_SIZE` (`links.videos.max-size`)                         | `1GB`             | the largest video taken (`KeptVideos`). The multipart limit of 20 MB stays for every other upload |
+| `DOWNLOADER_SERVER_KEY` (`links.downloader.server-key`)             | none: no downloads | the key of the downloader on the server (`DownloaderKeys`), at least 32 characters, or the app doesn't start |
 | `SCREENSHOT_CLOCK_START` (`screenshot.clock-start`), with the profile `screenshot` | unset | `scripts/screenshot.sh --date` only: the local date-time the `Clock` reads at startup (`TimeConfig`) |
 
 The `notifications.*` keys bind to `notifications.push.NotificationsProperties`. A missing or
@@ -144,7 +145,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
@@ -1282,7 +1283,8 @@ is the one type it takes from there.
     it is for is checked before and again after: a Link or Folder deleted, moved or made Private
     meanwhile counts as it is then, and of two uploads onto one Link the first to finish stays. At
     most 3 at once (each holds some 20 MB), 2 of one Member's, so a slow or stuck phone never keeps
-    out the others; 3 hours each. #268's downloads go through it too.
+    out the others; 3 hours each. A download goes through the same checks by `storeDownload`, with
+    one place of its own, so it never takes a Member's.
   - `CheckedVideo`: MP4 or MOV (`ftyp`) with a video track in `avc1` (H.264) or `hvc1` (HEVC as
     Apple writes it; an iPhone doesn't play `hev1`), kept as it is. `VideoTracks` reads the boxes
     from the stream, wherever `moov` is.
@@ -1290,10 +1292,11 @@ is the one type it takes from there.
     Spring's: nothing of the file is on the disk or whole in memory. **A handler that uses it must
     not ask the request for parameters or parts.** After a refusal it reads the rest of the body, so
     a client still sending gets the answer.
-  - `GET /api/links/videos` → `{maxBytes}`. `POST /api/links/videos` (`linkId`, `folderId?`,
-    `title?`, `note?`, then `file`) → `201`: with a `folderId` a new Link without an address, the
-    Member's own (`LinkAdded` with no `via`, its Folder the last used; the same `linkId` again
-    changes nothing), without one onto a Link without a video (no event).
+  - `GET /api/links/videos` → `{maxBytes, downloads}` (whether there is a downloader). `POST
+    /api/links/videos` (`linkId`, `folderId?`, `title?`, `note?`, then `file`) → `201`: with a
+    `folderId` a new Link without an address, the Member's own (`LinkAdded` with no `via`, its
+    Folder the last used; the same `linkId` again changes nothing), without one onto a Link without
+    a video (no event).
   - `GET|HEAD /api/links/videos/{videoId}` to a Member who sees the Link: whole, or one byte range
     (`206`, `416`), reading only the chunks it touches; `Cache-Control: no-store`. A piece that
     can't be read after the answer has begun closes the connection: the handler lets its own
@@ -1304,6 +1307,45 @@ is the one type it takes from there.
   - Tested by `links.LinkVideosTest`, `links.LinkVideosOverHttpTest` (a real connection: over 20 MB,
     a client that breaks off, a video that breaks while it plays) and `links.ShortcutVideoTest`;
     `links.VideoFiles` has two tiny real ones.
+- **Downloads** (#268): the program in `downloader/` (below) gets the videos of Links from their
+  sources; the app only keeps the queue, and never calls it. Off without `DOWNLOADER_SERVER_KEY`.
+  - `VideoDownloads` is the queue, `video_download`, one job a Link. A Link saved with an address,
+    or given another one while it has no video, is a job (`newAddress`, in the push itself, so quiet
+    writes count too); so is one a Member asks for (`ask`). Nothing here publishes `LinkAdded`,
+    changes the last-used Folder or sends a push.
+  - `link.video_state` (`VideoState`, synced as `videoState`) says how far it is: `CHECKING`,
+    `DOWNLOADING`, `LONG`, `TOO_LARGE`, `FAILED`, `NOT_VIDEO`; none while never tried, or with a
+    video. A client shows nothing for one it doesn't know, so more can come.
+  - Each **taking** of a job has an id of its own, for ten minutes, longer with every
+    `going`, three hours in all. One that runs out is given out again, three times at most, then it
+    is `FAILED`; so is one a Member asked for after a day. A late or second result finds no job and
+    changes nothing. A Link or Folder deleted, or a video put there by a Member, ends the job
+    (`forget`), and a file that arrives then is deleted again.
+  - `ask` lifts the ten minutes (`MAX_LENGTH`), never `VIDEOS_MAX_SIZE`; trying a failed one again
+    keeps the limit it had.
+  - The downloader's side, with its key only (Security, below): `POST /api/downloader/jobs` → `200
+    {id, address, maxSeconds, maxBytes}` (`maxSeconds: null` for any length) or `204`; `POST
+    …/{id}/going` `{video}`: still at it, and whether it is a video by now; `POST …/{id}/result`
+    `{result}`: `NOT_VIDEO`, `LONG`, `TOO_LARGE` or `FAILED`; `POST …/{id}/video`, the file as the
+    body. `410 downloader_job.gone` when the job is no longer its. A job tells the address and
+    nothing of the Member, Folder, title or note.
+  - Tested by `links.VideoDownloadsTest`, `links.DownloaderAccessTest` (its key opens nothing else,
+    no other login opens its endpoints) and `links.DownloaderOffTest`; `links.TestDownloader` plays
+    the program.
+- **The program** (`downloader/`, Python with yt-dlp and ffmpeg, an image of its own; running it:
+  [`deployment.md`](deployment.md#the-downloader)): `jobs.py` takes one job after another, asks
+  yt-dlp what the address is, picks formats (`formats.py`: H.264 with AAC up to 720p, joined, never
+  transcoded, the best that fits), downloads, checks the file with ffprobe and uploads it.
+  - **Limits it must keep**: no logins, cookies or proxies, nothing that gets around a site's
+    refusal; a refused video stays a Link. Only sites yt-dlp knows by name (`--ies
+    default,-generic`). The address goes after `--`, never through a shell.
+  - `guarded.py` runs yt-dlp under an audit hook: every connection goes to a public IP, whatever a
+    name or a redirect says, and no other program (ffmpeg) is given an address. The key isn't in
+    that process's environment.
+  - What a site says never reaches the app, and the log only as one line without addresses.
+  - Working files are in `/data/work`, emptied after every job and at start.
+  - Tested by `scripts/downloader-test.sh` in the image itself without a network: the real yt-dlp
+    and ffmpeg on a made-up site and app (`tests/fakes.py`). No test calls a real site.
 - **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
   [`shortcut.md`](../shortcut.md)):
   - `ShortcutKeys`: a key per phone, 32 random bytes in base64url, answered once by `POST
@@ -1512,6 +1554,8 @@ there):
 | `PUT /api/goals/switch`                                        | `{enabled}` → `{enabled}`: the Member's Goals switch, idempotent; the `goals_profile` row comes through the pull |
 | `GET/POST /api/shortcut-keys`, `DELETE /api/shortcut-keys/{id}` | the Member's Shortcut keys `[{id, name, createdAt, lastUsedAt}]`, newest first / create from `{name}` (`201`, the only answer with `key`) / revoke (`204`, idempotent) |
 | `GET /api/shortcut/folders`, `POST /api/shortcut/links` (a Shortcut key, no session) | the iOS Shortcut's (`links` above) |
+| `GET /api/links/videos`, `POST /api/links/videos/downloads`    | `{maxBytes, downloads}` / `{linkId}` → `204`: the server gets the Link's video from its source (#268) |
+| `POST /api/downloader/jobs…` (the downloader's key, no session) | the downloader's (`links` above) |
 | `GET /api/sync/events`                                         | SSE: `changed` `{version}` on connect and after each syncable commit; heartbeats   |
 | `GET /api/password-resets/by-token/{token}` (public)           | `{expiresAt}` or the reset's state error                                           |
 | `POST /api/password-resets/by-token/{token}/complete` (public) | `200 Member`; ends all the Member's sessions (same transaction), then logs in      |
@@ -1568,6 +1612,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
 | 409    | `link.video_exists`                               | `POST /api/links/videos`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
+| 409    | `link.downloads_off`                              | `POST /api/links/videos/downloads` without a downloader (#268) |
 | 413    | `link.video_too_large`                            | the video is over `VIDEOS_MAX_SIZE` (`params.maxBytes`) |
 | 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |
 | 503    | `link.video_busy`                                 | three videos are being uploaded already, or two of this Member's |
@@ -1676,14 +1721,18 @@ are `SERVER_ONLY`: `shortcut_key.invalid` (401: no key, a wrong or a revoked one
 `shortcut.rate_limited` (429), `shortcut.no_folders` (409), `shortcut.folder_gone` (404) and
 `shortcut.several_addresses` (400).
 
+The downloader's codes (#268) are `SERVER_ONLY` too: `downloader_key.invalid` (401) and
+`downloader_job.gone` (410).
+
 A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 [`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
 
 ## Security, sessions, CSRF
 
-Five chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
+Six chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
 (`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`), the
-iOS Shortcut's (`links.shortcut.ShortcutSecurityConfig`, `+3`) and the API chain. None of them sends
+iOS Shortcut's (`links.shortcut.ShortcutSecurityConfig`, `+3`), the downloader's
+(`links.downloader.DownloaderSecurityConfig`, `+4`) and the API chain. None of them sends
 `Strict-Transport-Security`: Caddy sets it (deployment.md, Caddy), and Spring's own, added to any
 request that arrives as HTTPS through the proxy, made it twice (#182). A new chain turns it off too
 (`StrictTransportSecurityTest`). The OAuth server's and `/mcp`'s chains:
@@ -1695,6 +1744,10 @@ stateless, so a session is nobody there, and without CSRF, as no cookie counts. 
 is a wrong key. The principal is named by the Member id, as a session's. Without a valid key: `401
 shortcut_key.invalid` with `WWW-Authenticate: Bearer`. No other chain reads a Shortcut key, so
 everywhere else, `/mcp` included, its holder is not logged in. The key is never logged.
+
+The downloader's chain (#268) matches `/api/downloader/**` and is built the same way: only the
+operator's key (`DOWNLOADER_SERVER_KEY`, compared by hash in constant time), else `401
+downloader_key.invalid`; without a key set, nobody gets in. It is no Member, and nobody elsewhere.
 
 `family.auth.SecurityConfig` holds the API chain (no matcher, no `@Order`, so it runs last):
 
@@ -1829,6 +1882,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V53__link_notifications.sql`   | `pending_link_batch` (key actor → `member`, Folder → `folder`; first and last change, `via`), `pending_link_batch_link` (→ `pending_link_batch` cascading, → `link`; `position` for the order), `folder_mute` (syncable; → `folder`, Member → `member`; indexed by Folder) (#264) |
 | `V54__shortcut_key.sql`         | `shortcut_key` (Member → `member` cascading; `name`, `key_hash` unique, `created_at`, `last_used_at`): Shortcut keys (#266) |
 | `V55__link_preview.sql`         | `link.page_title`, `link.picture_id` (unique; both optional): what the server read of the Link's page; `pending_link_preview` (→ `link` cascading; `address`, `attempts`, `due_at`): the pages still to be read (#263) |
+| `V56__link_video.sql`           | `link.video_id` (unique), `video_size`, `video_chunk_size`, `video_type`; `link.address` optional; `unused_video`: objects still to be deleted (#267) |
+| `V57__video_download.sql`       | `link.video_state` (none with a video); `video_download` (→ `link` cascading; the address, whose taking it is and until when): the downloader's jobs (#268) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1850,8 +1905,9 @@ Migrations are in `backend/src/main/resources/db/migration`:
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
   `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
   `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
-  `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`) have no sync columns
-  and may be hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a 32-byte check.
+  `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`, `unused_video`,
+  `video_download`) have no sync columns and may be hard-deleted. `token_hash` and `key_hash`
+  columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
 
