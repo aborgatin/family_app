@@ -181,6 +181,9 @@ tasks.withType<Test>().configureEach {
     .files("../web/eslint.config.js")
     .withPropertyName("glossaryAvoidWords")
     .withPathSensitivity(PathSensitivity.NONE)
+  // Without it a test that draws or reads a picture without Spring, which sets it, puts Java into
+  // the Mac's Dock and takes the focus.
+  systemProperty("java.awt.headless", "true")
   // Without it the JVM warns that class sharing is off once Mockito's agent attaches.
   jvmArgs("-Xshare:off")
   // A failing test prints its name, assertion and stack trace here, so nobody has to read
@@ -193,6 +196,9 @@ tasks.withType<Test>().configureEach {
     showStackTraces = true
   }
 }
+
+// Boot sets it too, but only once the app starts.
+tasks.bootRun { systemProperty("java.awt.headless", "true") }
 
 // The Child color palette and the Avatar set are defined once, in the web app's shared folder (spec
 // #5: "shared by API validation and the web picker"; ticket #124); the backend reads the same files
