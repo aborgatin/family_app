@@ -1039,8 +1039,8 @@ ring that keeps it apart from what it overlaps.
 
 ### NewYear
 
-The New Year look of a screen (Home, 15 December to 14 January): wraps its content, `on` or not.
-On, sparse snowflakes (`snow`) fall slowly over the window, behind the content, snow
+The New Year look of a screen (Home, while «Новогодний режим» is on): wraps its content, `on` or
+not. On, sparse snowflakes (`snow`) fall slowly over the window, behind the content, snow
 lies on the top edge of every `Tile` inside (under its `CountBadge`, clear of its picture), and
 every `card` `ChildAvatar` wears a red hat in the middle, on the drawing's head or over the initial.
 Off, or outside it, neither changes. Decorative: hidden from screen readers, and taps

@@ -4,12 +4,11 @@ import { ChildrenCards } from '@/features/children';
 import { useGoalHome, useGoalsSwitch } from '@/features/goals';
 import { useAwaitingIdeasCount } from '@/features/ideas';
 import { PinnedSection } from '@/features/lists';
-import { SETTINGS_PATH } from '@/features/settings';
+import { SETTINGS_PATH, useNewYearMode } from '@/features/settings';
 import { Link, NewYear, openedFrom, Page, Sections, Tile, TileGrid } from '@/shared/ui';
 import { useHomeBlocks, type HomeBlockId } from './homeBlocks';
 import { HOME_PATH, HOME_CHOICES_PATH } from './homePaths';
 import type { ModuleId } from './modules';
-import { useDaysToNewYear } from './newYear';
 import { TodaySection } from './TodaySection';
 import { useModules } from './useModules';
 
@@ -17,15 +16,15 @@ import { useModules } from './useModules';
  * Home («Семья»): the Children as cards, always on top, then the Home blocks this Member shows, in
  * their order (`useHomeBlocks`): «Разделы» (a tile per Module this Member shows), «Сегодня»
  * (`TodaySection`) and «Закреплённые», the Lists this Member pinned. Settings (and logging out)
- * behind the gear; the app's `tabBar` at the bottom. Around New Year it is dressed for it (`NewYear`), with the days
- * left, then the greeting, under the title.
+ * behind the gear; the app's `tabBar` at the bottom.
+ * While «Новогодний режим» is on (by itself around New Year, `useNewYearMode`) it is dressed for it
+ * (`NewYear`), with the days left, then the greeting, under the title.
  */
 export function HomePage({ tabBar }: { tabBar: ReactNode }) {
   const { t } = useTranslation();
   const { enabled } = useGoalsSwitch();
   const { items: blocks } = useHomeBlocks();
-  const daysToNewYear = useDaysToNewYear();
-  const newYear = daysToNewYear !== undefined;
+  const newYear = useNewYearMode();
   const contents: Record<HomeBlockId, ReactNode> = {
     modules: <ModuleTiles />,
     today: <TodaySection />,
@@ -34,16 +33,16 @@ export function HomePage({ tabBar }: { tabBar: ReactNode }) {
   return (
     <Page
       title={t('app.name')}
-      {...(newYear && {
+      {...(newYear.on && {
         subtitle:
-          daysToNewYear === 0
+          newYear.daysLeft === 0
             ? t('home.newYear.greeting')
-            : t('home.newYear.daysLeft', { count: daysToNewYear }),
+            : t('home.newYear.daysLeft', { count: newYear.daysLeft }),
       })}
       tabBar={tabBar}
       actions={<Link to={SETTINGS_PATH} icon="settings" label={t('settings.title')} />}
     >
-      <NewYear on={newYear}>
+      <NewYear on={newYear.on}>
         <Sections>
           <ChildrenCards />
           {blocks
