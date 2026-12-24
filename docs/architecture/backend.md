@@ -1265,8 +1265,9 @@ is the one type it takes from there.
     a row with `redo`, due after every new Link's. `LinkPreviews` reads an Instagram page again,
     with the usual tries; when it gives no title, or an hour after the last try, the texts are made
     of the stored `page_title`, as any other site's are at once, without its page. So are they when
-    the stored title is a post's and the page read has any other one, such as a login page's: its
-    picture isn't taken either. A picture stays unless a new one is read. **The row goes in the
+    the stored title is a post's and the page read has another one without a post's text, such as a
+    login page's («Войдите в Instagram» reads like a post without text): its picture isn't taken
+    either. A picture stays unless a new one is read. **The row goes in the
     transaction that writes the texts**, so a restart neither forgets a Link nor makes texts of
     texts already made, which would lose the description. A Link that fails every time is given up
     after six attempts and stays as it was. A Link whose page was still unread at `V61` stays a new

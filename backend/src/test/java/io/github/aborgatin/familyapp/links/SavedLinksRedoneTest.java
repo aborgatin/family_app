@@ -174,6 +174,46 @@ class SavedLinksRedoneTest {
     }
   }
 
+  /** «Войдите в Instagram» reads like a post of «Войдите» that has no text. */
+  @Test
+  void aStoredPostIsNotLostToAPageThatReadsLikeAPostWithoutText() throws Exception {
+    String login =
+        "<title>Войдите в Instagram</title><meta property=\"og:image\" content=\"/logo.jpg\">";
+    String wordless = "Кухня Пример в Instagram";
+    UUID picture = installation.picture();
+    UUID walk = installation.link(WALK, WALK_STORED, picture);
+    UUID wordlessPicture = installation.picture();
+    UUID wordlessStored = installation.link(WALK + "?wordless", wordless, wordlessPicture);
+    UUID stillWordless = installation.link(WALK + "?still", wordless, installation.picture());
+    UUID last = last();
+
+    try (Running app =
+        installation.start(
+            Duration.ZERO,
+            internet -> {
+              internet.page(WALK, login);
+              internet.page(WALK + "?wordless", login);
+              internet.page(WALK + "?still", login.replace("Войдите", "Кухня Пример"));
+              internet.answers(
+                  "http://www.instagram.com/logo.jpg", 200, "image/jpeg", Photos.jpeg(600, 600));
+            })) {
+      awaitRedone(app, last);
+
+      assertThat(app.field(walk, "pageTitle")).isEqualTo(WALK_TITLE);
+      assertThat(app.field(walk, "pageDescription")).isEqualTo(WALK_DESCRIPTION);
+      assertThat(app.field(walk, "pictureId")).isEqualTo(picture.toString());
+      assertThat(app.field(wordlessStored, "pageTitle")).isEqualTo("Видео от Кухня Пример");
+      assertThat(app.field(wordlessStored, "pictureId")).isEqualTo(wordlessPicture.toString());
+      assertThat(app.field(stillWordless, "pageTitle")).isEqualTo("Видео от Кухня Пример");
+      LockWaits.waitUntil(() -> installation.files.keys().size() == 3);
+      assertThat(installation.files.keys())
+          .containsExactlyInAnyOrder(
+              "link-pictures/" + picture,
+              "link-pictures/" + wordlessPicture,
+              "link-pictures/" + app.field(stillWordless, "pictureId"));
+    }
+  }
+
   @Test
   void otherLinksTakeTheirTextsFromTheStoredTitleWithoutReadingThePage() throws Exception {
     UUID picture = installation.picture();

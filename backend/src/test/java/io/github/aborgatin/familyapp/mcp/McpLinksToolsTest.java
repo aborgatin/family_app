@@ -539,6 +539,33 @@ class McpLinksToolsTest {
   }
 
   @Test
+  void updateLinkJudgesEachTextByItselfWhenSeveralFieldsAreSent() throws Exception {
+    pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"Первая серия\"}"));
+    pageSays(film, "Дюна", "О пустыне");
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    // The title is the page's and their own already; the description only the page's.
+    call(
+        annas,
+        "update_link",
+        Map.of(
+            "linkId",
+            film.toString(),
+            "title",
+            "Дюна",
+            "description",
+            "О пустыне",
+            "note",
+            "В субботу"));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", "Дюна")
+        .containsEntry("description", null)
+        .containsEntry("note", "В субботу");
+    assertThat(summaries(anna)).containsExactly("Изменил ссылку «Дюна»");
+  }
+
+  @Test
   void updateLinkRefusesATooLongDescription() throws Exception {
     String refused = error(clients.assistantOf(anna), "update_link", described("я".repeat(4001)));
 

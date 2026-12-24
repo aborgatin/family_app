@@ -125,6 +125,15 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return pageTitle != null && post(address, pageTitle).isPresent();
   }
 
+  /**
+   * Whether {@code pageTitle} names a post ({@link #isPost}) and has words of it. Without them it
+   * may be no post at all: «Войдите в Instagram» reads like one of «Войдите».
+   */
+  public static boolean isPostWithText(String address, @Nullable String pageTitle) {
+    return pageTitle != null
+        && post(address, pageTitle).filter(post -> !post.worded().isEmpty()).isPresent();
+  }
+
   /** Whether the address is Instagram's, whose title is a post's whole text. */
   public static boolean isInstagram(String address) {
     return instagram(address).isPresent();
@@ -134,8 +143,14 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return WebAddress.of(address).filter(uri -> INSTAGRAM.matcher(uri.getHost()).matches());
   }
 
-  /** What a post's page title says: whose it is, and its text from the opening quote on, if any. */
-  private record Post(URI address, String account, @Nullable String quoted) {}
+  /** What a post's page title says: whose it is, and its text's lines, without their hashtags. */
+  private record Post(URI address, String account, List<String> lines) {
+
+    /** The lines that aren't blank; none for a post without text or with only hashtags. */
+    List<String> worded() {
+      return lines.stream().filter(line -> !isBlank(line)).toList();
+    }
+  }
 
   private static Optional<Post> post(String address, String pageTitle) {
     Optional<URI> instagram = instagram(address);
@@ -150,13 +165,16 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     String quoted = post.group("quoted");
     return quoted == null && account.contains(PROFILE_DOT)
         ? Optional.empty()
-        : Optional.of(new Post(instagram.get(), account, quoted));
+        : Optional.of(
+            new Post(
+                instagram.get(),
+                account,
+                quoted == null ? List.of() : linesWithoutHashtags(quoted)));
   }
 
   private static PageTexts ofPost(Post post) {
     String account = post.account();
-    List<String> lines = post.quoted() == null ? List.of() : linesWithoutHashtags(post.quoted());
-    List<String> worded = lines.stream().filter(line -> !isBlank(line)).toList();
+    List<String> worded = post.worded();
     if (worded.isEmpty()) {
       String kind = isVideo(post.address()) ? "Видео от " : "Публикация от ";
       return new PageTexts(cut(kind + account, MAX_TITLE), null);
@@ -171,7 +189,7 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     String description =
         title.equals(name) && worded.size() == 1
             ? "Автор: " + account
-            : account + ": " + whole(lines);
+            : account + ": " + whole(post.lines());
     return new PageTexts(title, cut(description, SavedLink.MAX_DESCRIPTION));
   }
 

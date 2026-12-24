@@ -152,16 +152,21 @@ class LinkPreviews {
 
   /**
    * What wasn't read is made of the stored title, or stays. So is everything when the stored title
-   * is a post's and the page read has another one, a login page's say: the post would be lost. The
-   * texts made take the title's place: made of them again, they would lose the description.
+   * is a post's and the page read has no post's text but another title, a login page's say: the
+   * post would be lost. The texts made take the title's place: made of them again, they would lose
+   * the description.
    */
   private void redo(Link link, String address, PagePreview read, @Nullable UUID pictureId) {
-    String stored = link.pageTitle();
+    PageTexts stored = PageTexts.of(address, link.pageTitle());
     boolean noTitle = read.texts().title() == null;
-    boolean losesPost = !noTitle && !read.post() && PageTexts.isPost(address, stored);
+    boolean losesPost =
+        !noTitle
+            && !read.postWithText()
+            && PageTexts.isPost(address, link.pageTitle())
+            && !read.texts().equals(stored);
     change(
         link,
-        noTitle || losesPost ? PageTexts.of(address, stored) : read.texts(),
+        noTitle || losesPost ? stored : read.texts(),
         pictureId == null || losesPost ? link.pictureId() : pictureId);
   }
 
