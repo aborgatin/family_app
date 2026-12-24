@@ -34,8 +34,8 @@ export function ListPage({ homePath, useGoalHome, aboveShoppingList: Above }: Li
   const back = useListBack(list, homePath);
   const goalHome = useGoalHome(list?.goalId ?? undefined);
   const navigate = useNavigate();
-  const menu = useListMenu(list, () => {
-    void navigate(back.to, { replace: true });
+  const menu = useListMenu(list, async () => {
+    await navigate(back.to, { replace: true, flushSync: true });
   });
 
   if (list === undefined) {

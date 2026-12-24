@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter } from 'react-router';
+// This one honours a navigation's `flushSync` (useListMenu.tsx).
+import { RouterProvider } from 'react-router/dom';
 import { AppProviders } from '@/app/AppProviders';
 import { routes } from '@/app/routes';
 import { startAppUpdates } from '@/shared/pwa';

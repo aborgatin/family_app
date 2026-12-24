@@ -150,6 +150,7 @@ describe('«Удалить» in the List menu', () => {
       expect(app.location()).toBe('/lists');
     });
     expect(await screen.findByText('Списков пока нет')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Закрыть' }));
     expect(syncServer.operations('list')).toEqual([]);
 
     syncServer.goOnline();

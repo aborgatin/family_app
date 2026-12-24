@@ -21,10 +21,10 @@ interface ListMenu {
  * and, for the Owner, «Удалить». A Goal list has only the Pin entry: it has no settings, and it is
  * deleted with its Goal (the server would let the Owner delete it alone). None without a List.
  *
- * «Удалить» asks first, then calls `leave` (a screen of the List goes elsewhere) and deletes the
- * List, offline too.
+ * «Удалить» asks first, then waits for `leave` (a screen of the List goes elsewhere, with
+ * `flushSync`) and deletes the List (`deleteList`: it can be undone for 7 seconds), offline too.
  */
-export function useListMenu(list: List | undefined, leave?: () => void): ListMenu {
+export function useListMenu(list: List | undefined, leave?: () => Promise<void>): ListMenu {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const pinItem = usePinMenuItem(list?.id);
@@ -62,9 +62,10 @@ export function useListMenu(list: List | undefined, leave?: () => void): ListMen
             label: t('ui.delete'),
             destructive: true,
             onSelect: () => {
-              // Leave first: the List is gone from the local store as soon as it is deleted.
-              leave?.();
-              void deleteList(list.id);
+              // Leave first: a screen still open would say for a moment that there is no such List.
+              void (leave?.() ?? Promise.resolve()).then(() => {
+                deleteList(list);
+              });
             },
           },
         ]}

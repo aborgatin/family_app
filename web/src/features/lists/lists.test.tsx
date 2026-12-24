@@ -400,6 +400,8 @@ describe('The «Настройки списка» screen', () => {
     renderApp('/');
     const sheet = await askToDeleteFromHome(user);
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
+    // Not waiting for the time to undo it (deletedListUndo.test.tsx).
+    await user.click(await screen.findByRole('button', { name: 'Закрыть' }));
 
     expect(
       await screen.findByText('Не удалось сохранить: это может сделать только владелец списка'),
@@ -426,6 +428,7 @@ describe('The «Настройки списка» screen', () => {
     await waitFor(async () => {
       expect(await pinnedRows()).toEqual(['cart/green+shared · Аптека, Общий0']);
     });
+    await user.click(await screen.findByRole('button', { name: 'Закрыть' }));
     await waitFor(() => {
       expect(syncServer.operations('list')).toEqual([
         { table: 'list', id: groceries.id, op: 'delete' },

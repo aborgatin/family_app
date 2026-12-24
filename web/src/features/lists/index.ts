@@ -1,3 +1,4 @@
+export { DeletedListToast } from './DeletedListToast';
 export { ListsSection } from './ListsSection';
 export { DueItemRow } from './DueItemRow';
 export { useDueItems } from './useDueItems';

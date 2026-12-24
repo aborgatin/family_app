@@ -67,6 +67,12 @@ const listDeleteQuestion = (name) => [
   { click: 'role=menuitem[name="Удалить"]' },
   { waitFor: "role=dialog" },
 ];
+/** Steps from Home (or «Списки») that delete the List `name`; its message offers «Отменить» (#287). */
+const deleteList = (name) => [
+  ...listDeleteQuestion(name),
+  { click: 'role=dialog >> role=button[name="Удалить"]' },
+  { waitFor: `role=alert >> text=Список „${name}“ удалён` },
+];
 /** Steps from Home that turn «Переносить купленное вниз» off on «Гипермаркет» and go back to it. */
 const keepBoughtInPlaceOn = [
   ...listSettings("Гипермаркет"),
@@ -2878,14 +2884,44 @@ export default {
       fullPage: false,
       steps: [...listDeleteQuestion("Ремонт"), { wait: 400 }],
     },
+    // Deleted: back on Home, «Список „Аптека“ удалён» with «Отменить» for 7 seconds (#287).
     {
       name: "list-deleted",
       path: "/",
       isolate: true,
+      fullPage: false,
       steps: [
-        ...listDeleteQuestion("Аптека"),
-        { click: 'role=dialog >> role=button[name="Удалить"]' },
+        ...deleteList("Аптека"),
         { waitFor: 'role=heading[name="Семья"]' },
+        { wait: 400 },
+      ],
+    },
+    // The same on «Списки», which it was opened from.
+    {
+      name: "lists-deleted",
+      path: "/lists",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...deleteList("Гипермаркет"),
+        { waitFor: 'role=heading[level=1][name="Списки"]' },
+        { wait: 400 },
+      ],
+    },
+    // A second List deleted meanwhile finishes the first delete, which the server rejects: the
+    // reason and the second one's «Отменить», one above the other.
+    {
+      name: "list-deleted-rejected",
+      path: "/",
+      isolate: true,
+      fullPage: false,
+      initScript: rejectPushes("list.owner_only"),
+      steps: [
+        ...deleteList("Аптека"),
+        { waitFor: 'role=heading[name="Семья"]' },
+        ...deleteList("Супермаркет"),
+        { waitFor: "role=alert >> text=/Не удалось сохранить/" },
+        { waitFor: "role=alert >> text=Список „Супермаркет“ удалён" },
         { wait: 400 },
       ],
     },

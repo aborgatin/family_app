@@ -19,6 +19,15 @@ export {
   type RowForget,
   type RowWrite,
 } from './rows';
+export {
+  deferDelete,
+  dropDeferredDelete,
+  finishDelete,
+  undoDelete,
+  useDeferredDelete,
+  useDeferredDeleteIds,
+  type DeferredDelete,
+} from './deferredDelete';
 export { nameBasedId } from './nameBasedId';
 export { useSaveRejection } from './saveRejection';
 export type { Row, SyncedTable } from './localStore';
