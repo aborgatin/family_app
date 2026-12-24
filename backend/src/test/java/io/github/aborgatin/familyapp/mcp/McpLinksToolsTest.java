@@ -176,6 +176,26 @@ class McpLinksToolsTest {
         .isEqualTo("Шарф на зиму");
   }
 
+  @Test
+  void theDescriptionIsApartFromTheNoteWhereverALinkIsGiven() throws Exception {
+    // As the server writes what it read of the page (links.LinkPreviewsTest).
+    jdbc.update("UPDATE link SET page_description = 'О пустыне' WHERE id = ?", film);
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    String folder = call(annas, "get_folder", Map.of("folderId", cinema.toString()));
+    String search = call(annas, "search_links", Map.of("text", "пустыне"));
+    String updated = call(annas, "update_link", Map.of("linkId", film.toString(), "note", "Да"));
+
+    assertThat(JsonPath.<Map<String, Object>>read(folder, "$.links[0]"))
+        .containsEntry("description", "О пустыне")
+        .containsEntry("note", "На выходные");
+    assertThat(JsonPath.<List<String>>read(search, "$.links[*].description"))
+        .containsExactly("О пустыне");
+    assertThat(JsonPath.<Map<String, Object>>read(updated, "$.link"))
+        .containsEntry("description", "О пустыне")
+        .containsEntry("note", "Да");
+  }
+
   /** A video saved from a phone (#267). */
   @Test
   void aLinkWithoutAnAddressHasANameAndGoesWithoutIt() throws Exception {

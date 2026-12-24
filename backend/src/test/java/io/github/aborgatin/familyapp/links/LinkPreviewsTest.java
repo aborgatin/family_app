@@ -335,11 +335,111 @@ class LinkPreviewsTest extends PreviewTest {
   }
 
   @Test
-  void aVeryLongTitleIsCutAndControlCharactersAreNot() throws Exception {
+  void aLongTitleIsCutAndWholeInTheDescriptionWithoutControlCharacters() throws Exception {
     internet.page(FILM, "<title>&#1;🎬&#x202E;" + "я".repeat(400) + "</title>");
 
     save(FILM);
-    awaitTitle("🎬" + "я".repeat(299));
+    awaitTitle("🎬" + "я".repeat(58) + "…");
+    assertThat(field(film, "pageDescription")).isEqualTo("🎬" + "я".repeat(400));
+  }
+
+  static final String REEL = "http://www.instagram.com/reel/abc/";
+  static final String POST_TEXT =
+      "Кухня Пример: Сырники за 15 минут\nТворог, яйцо, мука\n\nЖарить на среднем огне";
+
+  /** A made-up post, as Instagram's page gives one. */
+  void postIsOnline() {
+    internet.page(
+        REEL,
+        """
+        <title>Instagram</title><meta property="og:site_name" content="Instagram">
+        <meta property="og:title" content="Кухня Пример в Instagram : &quot;Сырники за 15 минут
+        Творог, яйцо, мука
+
+        Жарить на среднем огне
+
+        #сырники #завтрак&quot;">
+        """);
+  }
+
+  @Test
+  void aPostGivesAShortTitleAndItsWholeTextToWhoSeesTheLink() throws Exception {
+    postIsOnline();
+    save(REEL);
+    awaitTitle("Сырники за 15 минут…");
+
+    assertThat(SyncRequests.fields(boris, "link", film))
+        .containsEntry("pageDescription", POST_TEXT)
+        .containsEntry("description", null)
+        .containsEntry("title", null)
+        .containsEntry("note", null);
+
+    long before = SyncRequests.version(SyncRequests.pull(boris, 0));
+    pushApplied(anna, move(film, annasOwn));
+
+    assertThat(annasFilm()).containsEntry("pageDescription", POST_TEXT);
+    assertThat(SyncRequests.change(boris, before, "link", film))
+        .containsEntry("deleted", true)
+        .doesNotContainKey("fields");
+  }
+
+  @Test
+  void aPushOfThePagesDescriptionIsLeftOutAndTheMembersOwnWins() throws Exception {
+    postIsOnline();
+    save(REEL);
+    awaitTitle("Сырники за 15 минут…");
+
+    pushApplied(boris, SyncRequests.upsert("link", film, "{\"pageDescription\":\"Чужое\"}"));
+    assertThat(field(film, "pageDescription")).isEqualTo(POST_TEXT);
+    assertThat(shownDescription()).isEqualTo(POST_TEXT);
+
+    pushApplied(boris, SyncRequests.upsert("link", film, "{\"description\":\" Наше \"}"));
+    assertThat(field(film, "description")).isEqualTo("Наше");
+    assertThat(field(film, "pageDescription")).isEqualTo(POST_TEXT);
+    assertThat(shownDescription()).isEqualTo("Наше");
+
+    pushApplied(boris, SyncRequests.upsert("link", film, "{\"description\":null}"));
+    assertThat(shownDescription()).isEqualTo(POST_TEXT);
+  }
+
+  @Test
+  void textsWrittenWhileThePageWasReadStay() throws Exception {
+    CountDownLatch reading = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    slowly(FILM, reading, answer);
+    save(FILM);
+    assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
+
+    pushApplied(
+        boris,
+        SyncRequests.upsert(
+            "link",
+            film,
+            "{\"title\":\"%s\",\"description\":\"Наше\"}".formatted("я".repeat(300))));
+    answer.countDown();
+
+    awaitTitle("Дюна: часть «третья»");
+    assertThat(field(film, "title")).isEqualTo("я".repeat(300));
+    assertThat(field(film, "description")).isEqualTo("Наше");
+  }
+
+  @Test
+  void theSearchLooksInTheDescriptionShown() throws Exception {
+    postIsOnline();
+    save(REEL);
+    awaitTitle("Сырники за 15 минут…");
+    UUID annaId = UUID.fromString(SyncRequests.memberId(anna));
+
+    assertThat(links.search(annaId, "среднем ОГНЕ")).extracting(SavedLink::id).contains(film);
+    assertThat(links.search(annaId, "завтрак")).isEmpty();
+
+    pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"К чаю\"}"));
+    assertThat(links.search(annaId, "огне")).isEmpty();
+    assertThat(links.search(annaId, "к чаю")).extracting(SavedLink::id).containsExactly(film);
+  }
+
+  String shownDescription() {
+    return links.links(List.of(film)).get(film).shownDescription();
   }
 
   @Test

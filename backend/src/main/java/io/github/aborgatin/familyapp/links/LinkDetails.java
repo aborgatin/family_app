@@ -10,9 +10,14 @@ import org.springframework.lang.Nullable;
 
 /**
  * What a Member writes about a Link, checked: its address, http or https ({@code null} only for a
- * video from a phone), and the optional title and note, trimmed ({@code null} when blank).
+ * video from a phone), and the optional title, description and note, trimmed ({@code null} when
+ * blank).
  */
-record LinkDetails(@Nullable String address, @Nullable String title, @Nullable String note) {
+record LinkDetails(
+    @Nullable String address,
+    @Nullable String title,
+    @Nullable String description,
+    @Nullable String note) {
 
   /** http(s), a host, no white space: as the web app's {@code linkAddress.ts} checks it. */
   private static final Pattern ADDRESS =
@@ -22,8 +27,9 @@ record LinkDetails(@Nullable String address, @Nullable String title, @Nullable S
   /**
    * The fields {@code operation} leaves on {@code link} ({@code null}: a new Link, whose address is
    * required). Anything but a web address is {@code link.address_invalid} (naming it), a text over
-   * its limit {@code validation.failed}. The address never changes, nor does a Link without one get
-   * it: a push may only repeat it ({@code link.address_immutable}).
+   * its limit {@code validation.failed}, as is a description of a video from a phone. The address
+   * never changes, nor does a Link without one get it: a push may only repeat it ({@code
+   * link.address_immutable}).
    */
   static LinkDetails after(Operation operation, @Nullable Link link) {
     String address = link == null ? newAddress(operation) : sameAddress(operation, link);
@@ -33,12 +39,20 @@ record LinkDetails(@Nullable String address, @Nullable String title, @Nullable S
         link == null || operation.has("title")
             ? errors.optionalText("title", operation.text("title"), SavedLink.MAX_TITLE)
             : link.title();
+    String description =
+        link == null || operation.has("description")
+            ? errors.optionalText(
+                "description", operation.text("description"), SavedLink.MAX_DESCRIPTION)
+            : link.description();
+    if (address == null && description != null) {
+      errors.add("description", FieldErrors.VALUE_INVALID);
+    }
     String note =
         link == null || operation.has("note")
             ? errors.optionalText("note", operation.text("note"), SavedLink.MAX_NOTE)
             : link.note();
     errors.throwIfAny();
-    return new LinkDetails(address, title, note);
+    return new LinkDetails(address, title, description, note);
   }
 
   private static String newAddress(Operation operation) {
@@ -72,6 +86,7 @@ record LinkDetails(@Nullable String address, @Nullable String title, @Nullable S
         new LinkDetails(
             null,
             errors.optionalText("title", title, SavedLink.MAX_TITLE),
+            null,
             errors.optionalText("note", note, SavedLink.MAX_NOTE));
     errors.throwIfAny();
     return details;

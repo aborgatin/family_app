@@ -297,7 +297,9 @@ class LinkService implements SyncableTable {
           fields.put("address", link.address());
           fields.put("title", link.title());
           fields.put("note", link.note());
+          fields.put("description", link.description());
           fields.put("pageTitle", link.pageTitle());
+          fields.put("pageDescription", link.pageDescription());
           fields.put("pictureId", link.pictureId() == null ? null : link.pictureId().toString());
           KeptVideo video = link.video();
           fields.put("videoId", video == null ? null : video.id().toString());

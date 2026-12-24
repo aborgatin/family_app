@@ -72,6 +72,8 @@ class LinksSyncTest {
         .containsEntry("note", null)
         .containsEntry("creatorId", SyncRequests.memberId(anna))
         .containsEntry("pageTitle", null)
+        .containsEntry("pageDescription", null)
+        .containsEntry("description", null)
         .containsEntry("pictureId", null)
         .containsEntry("videoId", null)
         .containsEntry("videoSize", null)
@@ -80,7 +82,9 @@ class LinksSyncTest {
             "address",
             "title",
             "note",
+            "description",
             "pageTitle",
+            "pageDescription",
             "pictureId",
             "videoId",
             "videoSize",
@@ -119,6 +123,8 @@ class LinksSyncTest {
             link(UUID.randomUUID(), cinema, "https://example.com/" + "a".repeat(4000)),
             SyncRequests.upsert("link", film, "{\"title\":\"%s\"}".formatted("я".repeat(301))),
             SyncRequests.upsert("link", film, "{\"note\":\"%s\"}".formatted("я".repeat(4001))),
+            SyncRequests.upsert(
+                "link", film, "{\"description\":\"%s\"}".formatted("я".repeat(4001))),
             SyncRequests.upsert("link", UUID.randomUUID(), "{\"address\":\"https://a.b\"}"))
         .andExpect(
             jsonPath(
@@ -128,8 +134,10 @@ class LinksSyncTest {
                     "validation.failed",
                     "validation.failed",
                     "validation.failed",
+                    "validation.failed",
                     "validation.failed")))
-        .andExpect(jsonPath("$.results[4].params.errors[0].field").value("folderId"));
+        .andExpect(jsonPath("$.results[4].params.errors[0].field").value("description"))
+        .andExpect(jsonPath("$.results[5].params.errors[0].field").value("folderId"));
   }
 
   @Test

@@ -508,6 +508,7 @@ class LinkVideosTest {
             address(video, "https://example.com/sea"),
             SyncRequests.upsert("link", video, "{\"videoId\":\"%s\"}".formatted(UUID.randomUUID())),
             SyncRequests.upsert("link", film, "{\"address\":null}"),
+            SyncRequests.upsert("link", video, "{\"description\":\"Море\"}"),
             SyncRequests.upsert(
                 "link", UUID.randomUUID(), "{\"folderId\":\"%s\"}".formatted(cinema)))
         .andExpect(
@@ -518,8 +519,11 @@ class LinkVideosTest {
                     "link.address_immutable",
                     "validation.failed",
                     "link.address_immutable",
+                    "validation.failed",
                     "link.address_invalid")));
-    assertThat(SyncRequests.fields(anna, "link", video)).containsKey("videoId");
+    assertThat(SyncRequests.fields(anna, "link", video))
+        .containsKey("videoId")
+        .containsEntry("description", null);
     assertThat(play(anna, video(video)).getStatus()).isEqualTo(200);
 
     // Everything else is as for any Link; that it has no address may be repeated.

@@ -4,7 +4,7 @@ import { linkSource } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { linkPath } from './linksPaths';
 import { downloadState } from './useDownloads';
-import { shownName, type Link } from './useLinks';
+import { shownDescription, shownName, type Link } from './useLinks';
 
 interface LinkRowProps {
   link: Link;
@@ -16,7 +16,7 @@ interface LinkRowProps {
 
 /**
  * A row opening a Link's screen: its page's small picture or its source's icon, its name
- * (`shownName`) and its source, and in short what there is to say of its video: kept, or how far the
+ * (`shownName`), one line of its description and its source, and in short what there is to say of its video: kept, or how far the
  * server is with getting it.
  */
 export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
@@ -31,6 +31,7 @@ export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
       state={state}
       leading={<LinkPicture link={link} />}
       title={shownName(link, t)}
+      excerpt={shownDescription(link) ?? undefined}
       subtitle={showFolder ? `${link.folder.name} · ${source}` : source}
     />
   );

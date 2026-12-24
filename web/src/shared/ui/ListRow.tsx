@@ -52,6 +52,11 @@ type RowAction =
 export interface RowContentProps {
   /** Already translated main text. */
   title: ReactNode;
+  /**
+   * The start of a longer text (a Link's description), under the title and above the subtitle: always
+   * one line, cut with «…», its line breaks as spaces.
+   */
+  excerpt?: string;
   /** A second, smaller line under the title (e.g. an email). */
   subtitle?: ReactNode;
   /**
@@ -119,6 +124,7 @@ type ListRowProps = RowAction &
  */
 export function ListRow({
   title,
+  excerpt,
   subtitle,
   spokenText,
   wrapSubtitle,
@@ -137,6 +143,7 @@ export function ListRow({
   const inside = (
     <RowInside
       title={title}
+      excerpt={excerpt}
       subtitle={subtitle}
       spokenText={spokenText}
       wrapSubtitle={wrapSubtitle}
@@ -261,6 +268,7 @@ const TONES = { label: '', destructive: 'text-destructive', accent: 'text-accent
 /** The parts of a row in their order; `chevron` for a row that opens another screen. */
 export function RowInside({
   title,
+  excerpt,
   subtitle,
   spokenText,
   wrapSubtitle,
@@ -300,6 +308,9 @@ export function RowInside({
           {spokenText !== undefined && <span className="sr-only">, {spokenText}</span>}
         </span>
         {below}
+        {excerpt !== undefined && (
+          <span className="block truncate text-subhead text-secondary-label">{excerpt}</span>
+        )}
         {subtitle !== undefined && (
           <span className={`block text-subhead text-secondary-label ${subtitleWrap(wrapSubtitle)}`}>
             {subtitle}

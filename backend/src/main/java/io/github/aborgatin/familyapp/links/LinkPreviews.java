@@ -5,6 +5,7 @@ import io.github.aborgatin.familyapp.links.PendingPreviews.PreviewWanted;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.NotNowException;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.PagePreview;
+import io.github.aborgatin.familyapp.links.preview.PageTexts;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.time.Duration;
 import java.util.Optional;
@@ -21,10 +22,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Gives saved Links their page's title and picture (spec #235 "Preview", ticket #263). One page is
- * read at a time, on a thread of its own, after the commit that saved the Link: no transaction or
- * lock is open meanwhile. The result is written like any other change of the Link, but quietly: it
- * is no {@link LinkAdded}.
+ * Gives saved Links their page's title, description and picture (spec #235 "Preview", ticket #263).
+ * One page is read at a time, on a thread of its own, after the commit that saved the Link: no
+ * transaction or lock is open meanwhile. The result is written like any other change of the Link,
+ * but quietly: it is no {@link LinkAdded}.
  *
  * <p>{@code links.previews.enabled=false} leaves every page unread: tests and screenshots never
  * call a real site.
@@ -110,20 +111,20 @@ class LinkPreviews {
     if (loop.stopped()) {
       return;
     }
-    if (preview.title() == null && preview.picture() == null) {
+    if (preview.texts().title() == null && preview.picture() == null) {
       pending.done(page.linkId());
       return;
     }
     UUID pictureId = preview.picture() == null ? null : pictures.store(preview.picture());
     try {
-      transaction.executeWithoutResult(status -> write(page.linkId(), preview.title(), pictureId));
+      transaction.executeWithoutResult(status -> write(page.linkId(), preview.texts(), pictureId));
     } finally {
       // The Link is gone by now, or the write failed.
       pictures.deleteUnused(pictureId);
     }
   }
 
-  private void write(UUID linkId, String title, UUID pictureId) {
+  private void write(UUID linkId, PageTexts texts, UUID pictureId) {
     lock.lock();
     links
         .findById(linkId)
@@ -131,7 +132,7 @@ class LinkPreviews {
         .ifPresent(
             link -> {
               pictures.deleteOnceUnused(link.pictureId());
-              link.changePreview(title, pictureId);
+              link.changePreview(texts, pictureId);
               links.saveAndFlush(link);
             });
     pending.done(linkId);

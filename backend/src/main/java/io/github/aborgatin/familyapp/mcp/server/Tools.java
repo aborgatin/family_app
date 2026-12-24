@@ -1252,9 +1252,10 @@ class Tools {
                 Effect.READ,
                 "get_folder",
                 "Folder",
-                "One folder with all its links, newest first: id, title, note, address, creator,"
+                "One folder with all its links, newest first: id, title, description (what the page"
+                    + " or post says beyond its title), note (the family's own words), address, creator,"
                     + " added (date and time) and url. What a link doesn't have is left out. A link"
-                    + " saved without a title has its page's, read some seconds later.",
+                    + " saved without a title has its page's, read some seconds later, with the description.",
                 schema(Map.of("folderId", UUID_TEXT), List.of("folderId"))),
             reads::getFolder),
         tool(
@@ -1263,7 +1264,7 @@ class Tools {
                 Effect.READ,
                 "search_links",
                 "Search links",
-                "Links whose title, note or address contains the text, ignoring case, across all"
+                "Links whose title, description, note or address contains the text, ignoring case, across all"
                     + " folders the Member sees, newest first, each as get_folder gives it and"
                     + " with its folder.",
                 schema(
