@@ -1364,7 +1364,9 @@ is the one type it takes from there.
   - **Why there is no video** is only in what yt-dlp writes (`_without_video`): with
     `--ignore-no-formats-error` a post without one is a warning and an answer without formats, or
     `null` (Telegram). A refusal goes before "no video", that before "no connection"; the rest is
-    `FAILED`.
+    `FAILED`. So is a video with a length but no formats, and an answer of X without a post, of
+    both of which yt-dlp says "no video". One video among pictures (Instagram) is the post's video;
+    several are none.
   - What a site says reaches neither the app nor the log, which gives the reason in words of its
     own (`processes.reason`).
   - The key is `DOWNLOADER_KEY`, or in the file `DOWNLOADER_KEY_FILE`, refused when others can read

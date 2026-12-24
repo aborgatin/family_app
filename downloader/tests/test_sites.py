@@ -22,7 +22,8 @@ class XTest(JobsCase):
         self.site.real["x.com/i/api/graphql/"] = answer
 
     def tweet(self, **legacy) -> dict:
-        return {"__typename": "Tweet", "legacy": {"full_text": "Привет", "entities": {}} | legacy}
+        text = {"full_text": "Привет", "entities": {}, "created_at": "Tue Dec 22 09:00:00 +0000 2026"}
+        return {"__typename": "Tweet", "legacy": text | legacy}
 
     def test_a_video(self):
         variants = [{"content_type": "video/mp4", "url": "https://video.twimg.com/1/320x180/a.mp4"}]
@@ -51,6 +52,14 @@ class XTest(JobsCase):
         self.api({"errors": [{"message": "Not authorized to view the specified user."}]})
         self.run_job(self.POST)
         self.assertRefused(f"[twitter] {login}")
+
+    def test_an_answer_without_a_post_is_a_refusal(self):
+        """yt-dlp says of it what it says of a post without a video."""
+        for post in ({}, {"__typename": "Tweet", "legacy": {}}):
+            with self.subTest(post):
+                self.app.said.clear()
+                self.post(post)
+                self.assertRefused("(not shown)")
 
     def test_too_many_requests_say_nothing_of_the_post(self):
         """yt-dlp then asks another endpoint, which leaves out what a login is needed for."""
@@ -141,6 +150,23 @@ class InstagramTest(JobsCase):
                 self.app.said.clear()
                 self.post(post)
                 self.assertEqual([("result", "NOT_VIDEO")], self.without_going(), self.lines)
+
+    def test_the_one_video_among_photos(self):
+        self.site.real["scontent.cdninstagram.com/"] = Media.folder() / "both.mp4"
+        self.post(self.PHOTO | {"carousel_media": [self.PHOTO, self.PHOTO, self.PHOTO, self.VIDEO]})
+        self.assertKept({"h264", "aac"})
+
+    def test_a_video_not_given_is_a_refusal(self):
+        video = self.VIDEO | {"video_versions": []}
+        for post in (
+            video,
+            self.PHOTO | {"carousel_media": [self.PHOTO, video]},
+            self.PHOTO | {"carousel_media": [video, video]},
+        ):
+            with self.subTest(post):
+                self.app.said.clear()
+                self.post(post)
+                self.assertRefused("(a video not given)")
 
     def test_refused(self):
         self.post(None)

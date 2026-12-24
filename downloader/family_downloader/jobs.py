@@ -23,6 +23,9 @@ JOB_SECONDS = 2 * 60 * 60
 
 UPLOAD_TRIES = 5
 
+# Instagram lists a post's pictures too, up to 20 with the videos. More is no post but a channel.
+POST_ITEMS = 20
+
 # What yt-dlp is told every time. Its own defaults for the rest: no login, no cookies of anybody, no
 # other browser or player than it asks as by itself. Of its sites only those it knows by name.
 COMMON = (
@@ -69,6 +72,25 @@ def _without_video(said: list[str]) -> _Ended:
         if any(map(processes.no_connection, said)):
             return _Ended(Result.NO_CONNECTION, processes.reason(said))
     return _Ended(Result.FAILED, processes.reason(said))
+
+
+def _withheld(video: dict[str, Any]) -> bool:
+    """Whether the site names a video, which has a length, but gives none of it."""
+    return not video.get("formats") and bool(video.get("duration"))
+
+
+def _only_video(entries: list[Any]) -> dict[str, Any]:
+    """The one video of a post, among pictures or alone; a channel, or several, is none."""
+    if not all(isinstance(e, dict) for e in entries):
+        raise _Ended(Result.FAILED, "(an answer that can't be read)")
+    # Those of a channel are only addresses, also with a length.
+    given = [e for e in entries if e.get("_type", "video") == "video"]
+    if any(map(_withheld, given)):
+        raise _Ended(Result.FAILED, "(a video not given)")
+    videos = [e for e in given if e.get("formats")]
+    if len(videos) != 1 or len(given) != len(entries) or len(entries) > POST_ITEMS:
+        raise _Ended(Result.NOT_VIDEO, "(a list)")
+    return videos[0]
 
 
 class _Stopping(Exception):
@@ -225,7 +247,7 @@ class _Running:
                 "--dump-single-json",
                 "--ignore-no-formats-error",
                 "--flat-playlist",
-                "--playlist-items=1:2",
+                f"--playlist-items=1:{POST_ITEMS + 1}",
                 "--",
                 self._job.address,
             ],
@@ -242,19 +264,22 @@ class _Running:
         if not isinstance(info, dict):
             raise _Ended(Result.FAILED, "(an answer that can't be read)")
         if info.get("_type", "video") != "video":
-            # A post with one video in it is that video; a channel, or several, is none.
             entries = info.get("entries") or []
             if not isinstance(entries, list):
                 raise _Ended(Result.FAILED, "(an answer that can't be read)")
-            entries = [e for e in entries if e]
-            if len(entries) != 1 or not isinstance(entries[0], dict) or not entries[0].get("formats"):
-                raise _Ended(Result.NOT_VIDEO, "(a list)")
-            info = entries[0]
+            info = _only_video([e for e in entries if e])
         if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming", "post_live"):
             raise _Ended(Result.FAILED, "(live)")
         if not isinstance(info.get("formats"), list) or not info["formats"]:
+            if _withheld(info):
+                raise _Ended(Result.FAILED, "(a video not given)")
             # With `--ignore-no-formats-error` why there is none is only a warning.
-            raise _without_video(processes.warnings(said.errors))
+            ended = _without_video(processes.warnings(said.errors))
+            unread = info.get("extractor_key") == "Twitter" and info.get("timestamp") is None
+            if ended.result is Result.NOT_VIDEO and unread:
+                # An answer without a post, of which yt-dlp says that the post has no video.
+                raise _Ended(Result.FAILED, "(not shown)")
+            raise ended
         return info
 
     def _fetch(self, info: dict[str, Any], chosen: list[formats.Format]) -> Path:
