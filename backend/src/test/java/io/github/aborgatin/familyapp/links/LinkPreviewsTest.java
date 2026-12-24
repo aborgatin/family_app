@@ -117,20 +117,7 @@ class LinkPreviewsTest extends PreviewTest {
 
   /** The page answers {@link #FILM_PAGE} once {@code answer} is counted down. */
   void slowly(String address, CountDownLatch reading, CountDownLatch answer) {
-    internet.handles(
-        address,
-        exchange -> {
-          reading.countDown();
-          try {
-            assertThat(answer.await(10, TimeUnit.SECONDS)).isTrue();
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-          }
-          byte[] page = FILM_PAGE.getBytes(StandardCharsets.UTF_8);
-          exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
-          exchange.sendResponseHeaders(200, page.length);
-          exchange.getResponseBody().write(page);
-        });
+    internet.pageOnce(answer, reading, address, FILM_PAGE);
   }
 
   @Test

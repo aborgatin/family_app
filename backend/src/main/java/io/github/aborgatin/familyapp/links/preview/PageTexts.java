@@ -17,7 +17,7 @@ import org.springframework.lang.Nullable;
  */
 public record PageTexts(@Nullable String title, @Nullable String description) {
 
-  static final PageTexts NOTHING = new PageTexts(null, null);
+  public static final PageTexts NOTHING = new PageTexts(null, null);
 
   /** The longest title taken from a page, «…» included; a Member's own may be longer. */
   private static final int MAX_TITLE = 60;
@@ -93,9 +93,12 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
   private static final Pattern HASHTAG_LINE =
       Pattern.compile(BESIDE_TAGS + "(?:" + TAGS + BESIDE_TAGS + ")++");
 
-  /** The hashtags a line ends with, the signs that led to them and the emoji after: «: #кофе ☕». */
+  /**
+   * The hashtags a line ends with, the signs that led to them and the emoji after: «: #кофе ☕»;
+   * also the sign alone, of one that was cut off in a stored title.
+   */
   private static final Pattern LAST_HASHTAGS =
-      Pattern.compile("[\\s,;:·•|–—-]*+(?:" + TAGS + "[\\s,;·•|" + EMOJI + "]*+)++$");
+      Pattern.compile("[\\s,;:·•|–—-]*+(?:" + TAGS + "[\\s,;·•|" + EMOJI + "]*+)++#*+$|\\s++#++$");
 
   /**
    * What a Link with this address takes from {@code pageTitle}: as the page gives it, with its line
@@ -106,8 +109,7 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
       return NOTHING;
     }
     String read = printable(truncated(pageTitle));
-    Optional<URI> instagram =
-        WebAddress.of(address).filter(uri -> INSTAGRAM.matcher(uri.getHost()).matches());
+    Optional<URI> instagram = instagram(address);
     Matcher post = POST.matcher(read);
     if (instagram.isPresent() && post.matches()) {
       String account = oneLine(post.group("account"));
@@ -122,6 +124,15 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     }
     String title = cut(whole, MAX_TITLE);
     return new PageTexts(title, title.equals(whole) ? null : cut(whole, SavedLink.MAX_DESCRIPTION));
+  }
+
+  /** Whether the address is Instagram's, whose title is a post's whole text. */
+  public static boolean isInstagram(String address) {
+    return instagram(address).isPresent();
+  }
+
+  private static Optional<URI> instagram(String address) {
+    return WebAddress.of(address).filter(uri -> INSTAGRAM.matcher(uri.getHost()).matches());
   }
 
   private static PageTexts ofPost(URI address, String account, @Nullable String quoted) {

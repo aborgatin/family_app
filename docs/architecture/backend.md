@@ -1261,6 +1261,14 @@ is the one type it takes from there.
   - The result is written under the `SyncLock` on the Link read again: not when it was deleted by
     then. It touches only the three columns: no `LinkAdded`, no last used
     Folder, never the Member's `title` or `description`.
+  - **Links saved before short titles** (#283) are redone once. `V61` gives each one with an address
+    a row with `redo`, due after every new Link's. `LinkPreviews` reads an Instagram page again,
+    with the usual tries; when it gives no title, or an hour after the last try, the texts are made
+    of the stored `page_title`, as any other site's are at once, without its page. A picture stays
+    unless a new one is read. **The row goes in the transaction that writes the texts**, so a
+    restart neither forgets a Link nor makes texts of texts already made, which would lose the
+    description. A Link that fails every time is given up after six attempts and stays as it was. A
+    Link whose page was still unread at `V61` stays a new one, with all its tries.
   - `links.preview.PagePreviews`: YouTube through its public oEmbed; any other page by
     `og:title` / `twitter:title` / `<title>` and `og:image` / `twitter:image`, from its first
     1 MB. A page that only names its site, or a redirect to a login page (Instagram), gives nothing.
@@ -1294,8 +1302,9 @@ is the one type it takes from there.
     those of previews) and screenshots.
   - Tested by `links.preview.PageTextsTest` (the rules), `links.LinkPreviewsTest`,
     `links.LinkPreviewSafetyTest`,
-    `links.PreviewsSurviveRestartTest`, `links.PreviewsAndCoversTest` (a slow picture doesn't hold
-    up a cover) and `links.preview.RealConnectionTest`.
+    `links.PreviewsSurviveRestartTest`, `links.SavedLinksRedoneTest` (the app of today started on a
+    database of `V59`, `links.InstallationBeforeShortTitles`), `links.PreviewsAndCoversTest` (a slow
+    picture doesn't hold up a cover) and `links.preview.RealConnectionTest`.
 - **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
   `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
   - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
@@ -1941,6 +1950,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V58__home_downloader.sql`      | `video_download.for_home`: the server's downloader failed, the job is for the one at home (#269) |
 | `V59__video_download_try_again.sql` | `video_download.tries_again_at`: the site wasn't reached, the job waits until then (#235) |
 | `V60__link_description.sql`     | `link.page_description` (the server's) and `link.description` (the Members' own), both optional (#281) |
+| `V61__redo_link_previews.sql`   | `pending_link_preview.redo`; a row for every Link there with an address, whose texts are to be made anew, once (#283) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -2137,7 +2147,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);
   see `SessionSurvivesRestartTest`, `ChildFieldDefaultsTest` and
-  `notifications.BatchesSurviveRestartTest`.
+  `notifications.BatchesSurviveRestartTest`. To start the app on the database of an older release,
+  migrate its `public` schema with `MigrationSchema` first (`links.InstallationBeforeShortTitles`).
 - **The scheduler step** never runs by itself in tests (`notifications.scheduler.enabled: false`
   in the test `application.yml`): a test sets the `TestClock` and calls `SchedulerStep.run()`, as
   `notifications.BatchesTest` does (`later(duration)`). `notifications.AnnouncementsTest` also
