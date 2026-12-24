@@ -403,6 +403,8 @@ describe('Several videos to save', () => {
     await user.click(await button('Сохранить на устройство'));
     expect(await screen.findByText('Продолжим, когда появится интернет')).toBeInTheDocument();
 
+    // Before the sync has brought anything.
+    syncServer.holdPulls();
     document.dispatchEvent(new Event('visibilitychange'));
 
     expect(await screen.findByText('На этом устройстве')).toBeInTheDocument();
