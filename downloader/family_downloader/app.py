@@ -19,6 +19,8 @@ class Result(Enum):
     LONG = "LONG"
     TOO_LARGE = "TOO_LARGE"
     FAILED = "FAILED"
+    # The site wasn't reached, so nothing is known: the app gives the job out again after a while.
+    NO_CONNECTION = "NO_CONNECTION"
 
 
 @dataclass(frozen=True)
