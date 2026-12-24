@@ -94,8 +94,8 @@ export function pagePictureIn(element: HTMLElement): string | undefined {
 }
 
 /**
- * The Link rows of the section `name`, top to bottom, as «source · title | second line»; none while
- * it isn't there.
+ * The Link rows of the section `name`, top to bottom, as «source · title | description | second
+ * line», without the description when there is none; none while it isn't there.
  */
 export function linkRows(name: string): string[] {
   const section = screen.queryByRole('region', { name });

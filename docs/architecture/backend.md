@@ -1244,8 +1244,8 @@ is the one type it takes from there.
     the title and description shown, note and address, ignoring case and ё/е, as the web's search
     does.
   - `SavedLink`: `title` and `description` are what a Member wrote, `pageTitle` and
-    `pageDescription` the page's; `shownDescription()` is the first of the two there is;
-    `shownTitle()` is the first of them there is, «Видео» for a Link without an address;
+    `pageDescription` the page's; `shownDescription()` is `description`, else `pageDescription`;
+    `shownTitle()` is `title`, else `pageTitle`, else «Видео» for a Link without an address;
     `shownName()` what a Link is called in a list or a push: the title shown, else its note, else
     its address. **`address` is `null`** for a video saved from a phone (#267).
 - Another module writes a Link through `sync.Writes`, as an Assistant's tools do (#265), so that
@@ -1269,11 +1269,13 @@ is the one type it takes from there.
     maybe cut.
     - Any page: a title of at most 60 characters, cut after a whole word with «…», never inside an
       emoji; the description is the whole title when it was cut, at most 4000 characters.
-    - An Instagram address whose title is `<author> в Instagram : "<text>"` («on Instagram» too):
-      the title is the first line with words, «…» also when more follows; the description is
+    - An Instagram address whose title is `<author> в Instagram : "<text>"` («on Instagram», “ ” and
+      « » too): the title is the first line with a letter or digit (a line of emoji is passed over),
+      «…» also when more follows; the description is
       `<author>: <text>` with its line breaks, or `Автор: <author>` when the title holds it all.
-      Hashtags go whole on lines of their own and at the end, elsewhere only the `#`. Without words
-      it is «Видео от <author>» (`/reel/`, `/tv/`) or «Публикация от <author>», no description.
+      Hashtags go whole on lines of their own (with the emoji and signs there) and at the end (with
+      emoji after them), elsewhere only the `#`. Without words it is «Видео от <author>» (`/reel/`,
+      `/tv/`) or «Публикация от <author>», no description.
   - `links.preview.SafeFetch` is the only way out, for the page, oEmbed and the picture alike: http
     and https on their own ports; every address the name resolves to must be public
     (`PublicAddresses`, IPv4 and IPv6), and the connection goes to those very addresses; at most 5

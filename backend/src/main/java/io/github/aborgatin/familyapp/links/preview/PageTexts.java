@@ -1,7 +1,10 @@
 package io.github.aborgatin.familyapp.links.preview;
 
+import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.links.SavedLink;
+import java.net.URI;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -22,13 +25,18 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
   /** Enough for the longest description, whatever of it is left out; the rest isn't looked at. */
   private static final int MAX_READ = 10_000;
 
-  /** What a text can't have: control characters, halves of characters, turns of direction. */
+  /**
+   * What a text can't have: control characters, halves of characters, turns of direction, and what
+   * takes no place (not the joiner inside an emoji).
+   */
   private static final Pattern UNPRINTABLE =
-      Pattern.compile("[\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069&&[^\\s]]");
+      Pattern.compile(
+          "[\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF"
+              + "&&[^\\s]]");
 
   private static final Pattern LINE_BREAK = Pattern.compile("\\R");
 
-  private static final Pattern SPACES = Pattern.compile("[\\s\\u00A0]+");
+  private static final Pattern SPACES = Pattern.compile("[\\s\\p{Z}\\u2800]+");
 
   /** A character as people see it, an emoji of several code points too. */
   private static final Pattern CHARACTER = Pattern.compile("\\X");
@@ -45,33 +53,49 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
   private static final Pattern VIDEO_PATH = Pattern.compile(".*/(reels?|tv)/.*");
 
   /**
-   * {@code <author> в Instagram : "<text>"}, or in English {@code <author> on Instagram: "<text>"};
-   * no text for a post without one, no closing quote when the title was cut. «•» is in the title of
-   * an account's own page, which is no post.
+   * {@code <account> в Instagram : "<text>"}, or in English {@code <account> on Instagram:
+   * "<text>"}; no text for a post without one, no closing quote when the title was cut.
    */
   private static final Pattern POST =
       Pattern.compile(
-          "\\s*(?<author>[^\\n•]*?[^\\s•])\\s+(?:в|on)\\s+Instagram\\s*(?::\\s*\"(?<text>.*))?",
+          "\\s*(?<account>[^\\n]*?\\S)[\\s\\p{Z}]+(?:в|on)[\\s\\p{Z}]+Instagram[\\s\\p{Z}]*"
+              + "(?::[\\s\\p{Z}]*(?<quoted>[\"“«].*))?",
           Pattern.DOTALL);
+
+  /** Each opening quote with its closing one after it. */
+  private static final String QUOTES = "\"\"“”«»";
+
+  /** What is in the title of an account's own page, which is no post. */
+  private static final String PROFILE_DOT = "•";
+
+  /** What makes a line one to call a post by; a line of emoji or signs only is not. */
+  private static final Pattern WORDS = Pattern.compile("[\\p{L}\\p{N}]");
 
   /** A line that only parts others: blank, or the dots and dashes people put for one. */
   private static final Pattern BLANK = Pattern.compile("[\\s\\u00A0\\p{Cf}\\u2800.…·•_*~=–—-]*");
 
-  /** What a hashtag is made of after its sign. */
-  private static final String TAG =
-      "[\\p{L}\\p{M}\\p{N}_\\p{IsExtended_Pictographic}\\p{IsEmoji_Modifier}\\x{1F1E6}-\\x{1F1FF}"
-          + "\\u200D]";
+  /** What emoji are made of, inside the brackets of a pattern. */
+  private static final String EMOJI =
+      "\\p{IsExtended_Pictographic}\\p{IsEmoji_Modifier}\\x{1F1E6}-\\x{1F1FF}\\uFE0F\\u200D";
 
-  /** Hashtags written together; «#1» is a number and the sign in «C#» no hashtag. */
+  /** What a hashtag is made of after its sign. */
+  private static final String TAG = "[\\p{L}\\p{M}\\p{N}_" + EMOJI + "]";
+
+  /** Hashtags written together; «#1» is a number, «#️⃣» an emoji, the sign in «C#» no hashtag. */
   private static final String TAGS =
-      "(?<!" + TAG + ")(?:#(?!\\p{N}++(?!" + TAG + "))" + TAG + "++)++";
+      "(?<!" + TAG + ")(?:#++(?!\\p{N}++(?!" + TAG + ")|\\uFE0F?\\u20E3)" + TAG + "++)++";
+
+  /** What may stand around the hashtags of a line of only them: signs and emoji. */
+  private static final String BESIDE_TAGS = "[\\s\\p{P}\\p{S}\\p{Cf}\\uFE0F&&[^#@]]*+";
 
   private static final Pattern HASHTAGS = Pattern.compile(TAGS);
 
   private static final Pattern HASHTAG_LINE =
-      Pattern.compile("[\\s\\p{P}|&&[^#@]]*+(?:" + TAGS + "[\\s\\p{P}|&&[^#@]]*+)++");
+      Pattern.compile(BESIDE_TAGS + "(?:" + TAGS + BESIDE_TAGS + ")++");
 
-  private static final Pattern LAST_HASHTAGS = Pattern.compile("(?:" + TAGS + "[\\s,;·•|]*+)++$");
+  /** The hashtags a line ends with, the signs that led to them and the emoji after: «: #кофе ☕». */
+  private static final Pattern LAST_HASHTAGS =
+      Pattern.compile("[\\s,;:·•|–—-]*+(?:" + TAGS + "[\\s,;·•|" + EMOJI + "]*+)++$");
 
   /**
    * What a Link with this address takes from {@code pageTitle}: as the page gives it, with its line
@@ -81,11 +105,15 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     if (pageTitle == null) {
       return NOTHING;
     }
-    String read = printable(first(pageTitle, MAX_READ));
-    if (isInstagram(address)) {
-      Matcher post = POST.matcher(read);
-      if (post.matches()) {
-        return ofPost(address, oneLine(post.group("author")), post.group("text"));
+    String read = printable(truncated(pageTitle));
+    Optional<URI> instagram =
+        WebAddress.of(address).filter(uri -> INSTAGRAM.matcher(uri.getHost()).matches());
+    Matcher post = POST.matcher(read);
+    if (instagram.isPresent() && post.matches()) {
+      String account = oneLine(post.group("account"));
+      String quoted = post.group("quoted");
+      if (quoted != null || !account.contains(PROFILE_DOT)) {
+        return ofPost(instagram.get(), account, quoted);
       }
     }
     String whole = oneLine(read);
@@ -96,25 +124,31 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return new PageTexts(title, title.equals(whole) ? null : cut(whole, SavedLink.MAX_DESCRIPTION));
   }
 
-  private static PageTexts ofPost(String address, String author, @Nullable String quoted) {
+  private static PageTexts ofPost(URI address, String account, @Nullable String quoted) {
     List<String> lines = quoted == null ? List.of() : linesWithoutHashtags(quoted);
     List<String> worded = lines.stream().filter(line -> !isBlank(line)).toList();
     if (worded.isEmpty()) {
       String kind = isVideo(address) ? "Видео от " : "Публикация от ";
-      return new PageTexts(cut(kind + author, MAX_TITLE), null);
+      return new PageTexts(cut(kind + account, MAX_TITLE), null);
     }
-    String first = worded.get(0);
-    String title = worded.size() > 1 ? cutBeforeMore(first, MAX_TITLE) : cut(first, MAX_TITLE);
+    String name =
+        worded.stream()
+            .filter(line -> WORDS.matcher(line).find())
+            .findFirst()
+            .orElse(worded.get(0));
+    boolean more = worded.indexOf(name) < worded.size() - 1;
+    String title = more ? cutBeforeMore(name, MAX_TITLE) : cut(name, MAX_TITLE);
     String description =
-        title.equals(first) && worded.size() == 1
-            ? "Автор: " + author
-            : author + ": " + whole(lines);
+        title.equals(name) && worded.size() == 1
+            ? "Автор: " + account
+            : account + ": " + whole(lines);
     return new PageTexts(title, cut(description, SavedLink.MAX_DESCRIPTION));
   }
 
   private static List<String> linesWithoutHashtags(String quoted) {
-    String text = quoted.strip();
-    if (text.endsWith("\"")) {
+    String text = quoted.substring(1).strip();
+    char closing = QUOTES.charAt(QUOTES.indexOf(quoted.charAt(0)) + 1);
+    if (text.endsWith(String.valueOf(closing))) {
       text = text.substring(0, text.length() - 1);
     }
     List<String> lines =
@@ -138,7 +172,7 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
   private static String withoutSigns(String line) {
     return HASHTAGS
         .matcher(line)
-        .replaceAll(tags -> Matcher.quoteReplacement(tags.group().substring(1).replace('#', ' ')));
+        .replaceAll(tags -> Matcher.quoteReplacement(tags.group().replaceAll("#+", " ").strip()));
   }
 
   /** The lines as one text; where lines of hashtags went, one empty line at most. */
@@ -148,7 +182,7 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
 
   /** The text, or when it is longer than {@code max} as much of it as fits, with «…». */
   private static String cut(String text, int max) {
-    return length(text) <= max ? text : cutBeforeMore(text, max);
+    return FieldErrors.fits(text, max) ? text : cutBeforeMore(text, max);
   }
 
   /**
@@ -182,8 +216,10 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return i;
   }
 
-  private static String first(String text, int max) {
-    return length(text) <= max ? text : text.substring(0, text.offsetByCodePoints(0, max));
+  private static String truncated(String text) {
+    return FieldErrors.fits(text, MAX_READ)
+        ? text
+        : text.substring(0, text.offsetByCodePoints(0, MAX_READ));
   }
 
   private static int length(String text) {
@@ -209,15 +245,7 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return BLANK.matcher(line).matches();
   }
 
-  private static boolean isInstagram(String address) {
-    return WebAddress.of(address)
-        .filter(uri -> INSTAGRAM.matcher(uri.getHost()).matches())
-        .isPresent();
-  }
-
-  private static boolean isVideo(String address) {
-    return WebAddress.of(address)
-        .filter(uri -> VIDEO_PATH.matcher(uri.getPath() + "/").matches())
-        .isPresent();
+  private static boolean isVideo(URI address) {
+    return VIDEO_PATH.matcher(address.getPath() + "/").matches();
   }
 }

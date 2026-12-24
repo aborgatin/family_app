@@ -28,12 +28,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
- * A Link's preview (spec #235, ticket #263): the title and picture of its page, read some time
- * after it is saved, through the pull and {@code GET /api/links/pictures/{id}}.
+ * A Link's preview (spec #235, ticket #263): the title, description and picture of its page, read
+ * some time after it is saved, through the pull and {@code GET /api/links/pictures/{id}}.
  */
 class LinkPreviewsTest extends PreviewTest {
 
   static final String FILM = "http://kino.example/film";
+  static final String REEL = "http://www.instagram.com/reel/abc/";
   static final String POSTER = "http://kino.example/poster.jpg";
   static final String FILM_PAGE =
       """
@@ -343,7 +344,6 @@ class LinkPreviewsTest extends PreviewTest {
     assertThat(field(film, "pageDescription")).isEqualTo("🎬" + "я".repeat(400));
   }
 
-  static final String REEL = "http://www.instagram.com/reel/abc/";
   static final String POST_TEXT =
       "Кухня Пример: Сырники за 15 минут\nТворог, яйцо, мука\n\nЖарить на среднем огне";
 
@@ -470,12 +470,11 @@ class LinkPreviewsTest extends PreviewTest {
   @ParameterizedTest
   @ValueSource(strings = {"Instagram", " instagram "})
   void aPageThatOnlyNamesItsSiteGivesNothing(String title) throws Exception {
-    String reel = "http://www.instagram.com/reel/abc/";
     internet.page(
-        reel,
+        REEL,
         "<title>%s</title><meta property=\"og:image\" content=\"/logo.png\">".formatted(title));
 
-    save(reel);
+    save(REEL);
     previewsRead();
 
     assertThat(field(film, "pageTitle")).isNull();
@@ -484,13 +483,12 @@ class LinkPreviewsTest extends PreviewTest {
 
   @Test
   void aRedirectToALoginPageGivesNothing() throws Exception {
-    String reel = "http://www.instagram.com/reel/abc/";
-    internet.redirects(reel, "/accounts/login/?next=%2Freel%2Fabc%2F");
+    internet.redirects(REEL, "/accounts/login/?next=%2Freel%2Fabc%2F");
     internet.page(
         "http://www.instagram.com/accounts/login/?next=%2Freel%2Fabc%2F",
         "<title>Login • Instagram</title>");
 
-    save(reel);
+    save(REEL);
     previewsRead();
 
     assertThat(internet.requests()).hasSize(3);

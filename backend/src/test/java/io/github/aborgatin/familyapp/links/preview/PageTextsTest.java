@@ -89,6 +89,9 @@ class PageTextsTest {
           Пирог "Мечта" и чай | Пирог "Мечта" и чай | Автор: Кухня Пример
           Пирог "Мечта" | Пирог "Мечта" | Автор: Кухня Пример
           "Мечта"⏎"Сон" | "Мечта"… | Кухня Пример: "Мечта"⏎"Сон"
+          🔥🔥🔥⏎Сырники за 15 минут | Сырники за 15 минут | Кухня Пример: 🔥🔥🔥⏎Сырники за 15 минут
+          !!!⏎Сырники⏎Творог | Сырники… | Кухня Пример: !!!⏎Сырники⏎Творог
+          ❤️ | ❤️ | Автор: Кухня Пример
           Сказала: в Instagram : "привет" | Сказала: в Instagram : "привет" | Автор: Кухня Пример
           """)
   void aPostsTitleIsItsFirstLineAndTheDescriptionTheWholeTextWithItsAuthor(
@@ -114,6 +117,14 @@ class PageTextsTest {
           #кофе @primer | кофе @primer | Автор: Кухня Пример
           Мы #1 в городе | Мы #1 в городе | Автор: Кухня Пример
           Мы снова #1 | Мы снова #1 | Автор: Кухня Пример
+          ✨ #кофе #утро ✨⏎Рецепт дня | Рецепт дня | Автор: Кухня Пример
+          Рецепт дня #кофе #утро 🤍 ❤️ | Рецепт дня | Автор: Кухня Пример
+          Рецепт дня: #кофе #утро | Рецепт дня | Автор: Кухня Пример
+          Рецепт дня — #кофе | Рецепт дня | Автор: Кухня Пример
+          Рецепт дня ##кофе ##утро | Рецепт дня | Автор: Кухня Пример
+          Любим ##кофе по утрам | Любим кофе по утрам | Автор: Кухня Пример
+          Нажми #️⃣ и звони | Нажми #️⃣ и звони | Автор: Кухня Пример
+          Меню на example.com/page#menu тут | Меню на example.com/page#menu тут | Автор: Кухня Пример
           Пишем на C# и пьём чай | Пишем на C# и пьём чай | Автор: Кухня Пример
           """)
   void hashtagsGoWholeAtTheEndAndOnlyTheSignInsideASentence(
@@ -144,6 +155,25 @@ class PageTextsTest {
   void theEnglishWordingIsUnderstoodToo() {
     assertThat(PageTexts.of(REEL, "Example Kitchen on Instagram: \"Pie\nFlour, eggs #pie\""))
         .isEqualTo(new PageTexts("Pie…", "Example Kitchen: Pie\nFlour, eggs"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"“Пирог”", "«Пирог»", "\"Пирог\""})
+  void theQuotesAroundTheTextMayBeOfAnyKind(String quoted) {
+    assertThat(PageTexts.of(PHOTO, "Кухня Пример в Instagram: " + quoted))
+        .isEqualTo(new PageTexts("Пирог", "Автор: Кухня Пример"));
+  }
+
+  @Test
+  void anAuthorsNameMayHaveADot() {
+    assertThat(PageTexts.of(PHOTO, "Пример • Кухня в Instagram : \"Пирог\""))
+        .isEqualTo(new PageTexts("Пирог", "Автор: Пример • Кухня"));
+  }
+
+  @Test
+  void invisibleCharactersAreLeftOutOfTheTitleAndTheHashtags() {
+    assertThat(post("\u2800\u2800Рецепт\u2009дня\u200B #кофе\u200B #утро\u2060"))
+        .isEqualTo(new PageTexts("Рецепт дня", "Автор: Кухня Пример"));
   }
 
   /** As {@code link.page_title} kept it before #281: one line, cut at 300, no closing quote. */

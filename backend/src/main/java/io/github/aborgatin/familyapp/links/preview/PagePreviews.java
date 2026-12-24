@@ -162,8 +162,8 @@ public class PagePreviews {
     if (address.getPath().equals("/")) {
       return false;
     }
-    String name = lowerCase(title);
-    String site = lowerCase(meta(html, "og:site_name"));
+    String name = comparable(title);
+    String site = comparable(meta(html, "og:site_name"));
     String host = address.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
     return name.equals(host)
         || name.equals(host.replaceFirst("\\.[^.]+$", ""))
@@ -171,7 +171,7 @@ public class PagePreviews {
   }
 
   /** The text on one line, ignoring case; empty for none. */
-  private static String lowerCase(@Nullable String text) {
+  private static String comparable(@Nullable String text) {
     String line = PageTexts.line(text);
     return line == null ? "" : line.toLowerCase(Locale.ROOT);
   }
