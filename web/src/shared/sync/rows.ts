@@ -122,6 +122,7 @@ export async function upsertRow(
   local?: Record<string, unknown>,
   records?: Operation['records'],
 ): Promise<void> {
+  dismissSaveRejection();
   await write(
     table,
     id,
@@ -218,8 +219,16 @@ export async function writeRows(
   if (written) requestSync();
 }
 
-/** Deletes the row, locally and in the Outbox. */
-export async function deleteRow(table: SyncedTable, id: string): Promise<void> {
+/**
+ * Deletes the row, locally and in the Outbox. `madeEarlier`: the Member asked for it a while ago
+ * (`deferredDelete.ts`), so «Не удалось сохранить» about another change stays.
+ */
+export async function deleteRow(
+  table: SyncedTable,
+  id: string,
+  { madeEarlier = false }: { madeEarlier?: boolean } = {},
+): Promise<void> {
+  if (!madeEarlier) dismissSaveRejection();
   await write(table, id, () => ({ table, id, op: 'delete' }));
 }
 
@@ -240,7 +249,9 @@ export async function setMarked(
 
 /**
  * Writes the operation `operationFor` makes from the local row (`undefined`: nothing to write) to
- * the local row and the Outbox, in one transaction, then asks the engine to sync.
+ * the local row and the Outbox, in one transaction, then asks the engine to sync. The caller calls
+ * `dismissSaveRejection()` first when the Member is making the change now: «Не удалось сохранить»
+ * about an earlier one goes.
  */
 async function write(
   table: SyncedTable,
@@ -248,8 +259,6 @@ async function write(
   operationFor: (existing: Row | undefined) => Operation | undefined,
   recordsTable: SyncedTable = table,
 ) {
-  // The Member is making the next change: «Не удалось сохранить» about an earlier one goes.
-  dismissSaveRejection();
   const written = await localStore.transaction(
     'rw',
     [localStore.rows(table), localStore.rows(recordsTable), localStore.outbox],

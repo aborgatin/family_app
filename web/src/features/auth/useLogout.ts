@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { asApiError, errorMessage, type ErrorMessage, NETWORK_UNAVAILABLE } from '@/shared/api';
 import { clearKeptFiles } from '@/shared/files';
 import { forgetSubscription } from '@/shared/push';
-import { flushOutbox, stopSyncAndWipe } from '@/shared/sync';
+import { dropDeferredDelete, flushOutbox, stopSyncAndWipe } from '@/shared/sync';
 import { logout, markLogoutPending } from './logoutApi';
 import { useSession } from './session';
 
 /**
  * Logging this device out (spec #3 "Logout"): the only data access of `LogoutSection`.
  *
- * `logOut()` sends unsent changes first. When they can't be sent (the server can't be reached, or
+ * `logOut()` drops a delete that can still be undone (the row stays, also when the logout is then
+ * cancelled or fails) and sends unsent changes first. When they can't be sent (the server can't be reached, or
  * the session has already ended) it sets `unsentWarning` instead: the Member confirms with
  * `logOut({discardUnsent: true})` or cancels with `dismissWarning()`. Then the server's logout,
  * and every table of the local store is wiped (rows, Outbox, the owner and its copy), and the files
@@ -27,6 +28,8 @@ export function useLogout() {
   async function logOut({ discardUnsent = false }: { discardUnsent?: boolean } = {}) {
     setError(undefined);
     setPending(true);
+    // First, so its time can't be up while the server answers.
+    dropDeferredDelete();
     if (!discardUnsent) {
       try {
         await flushOutbox();

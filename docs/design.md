@@ -195,10 +195,11 @@ plus spacing `n`).
   screen («Готово» in the nav bar).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
   whether it starts from a swipe, edit mode ⊖, right-click, «Удалить» in a menu or a «Удалить …»
-  row. A full swipe only reveals «Удалить». Two exceptions: the × on a suggestion (`SuggestionRows`)
-  removes the name from the Item history at once, since the name comes back as soon as it is used
-  again (#78); and the × of a `RemovableChips` chip, which takes Items off a List at once and offers
-  «Отменить» (#256).
+  row. A full swipe only reveals «Удалить». A List's delete asks too, and also offers «Отменить» for
+  7 seconds afterwards, in a `Toast` (#287). Two exceptions: the × on a suggestion
+  (`SuggestionRows`) removes the name from the Item history at once, since the name comes back as
+  soon as it is used again (#78); and the × of a `RemovableChips` chip, which takes Items off a List
+  at once and offers «Отменить» (#256).
 
 ## Components
 
@@ -234,7 +235,8 @@ Three more hooks keep screens from writing the same state twice:
 
 The layout route around every screen (`app/routes.tsx`): one content pane, as wide as the window,
 on every device (spec #208 keeps the single pane: no sidebar, and no tab bar). Screens never use it
-directly. Its `children` float over every screen (the app's `Toast`).
+directly. Its `children` float over every screen (the app's `Toast`), and it holds the one stack
+every `Toast` shows in.
 
 ### Page
 
@@ -1189,7 +1191,9 @@ above the bottom of the window in the 640px column (16px margins on a phone, abo
 indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
 the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
 Announced as an `alert`; it disables nothing. An optional `action` (`{label, onClick}`) is a text
-button before the ⓧ. Five uses:
+button before the ⓧ. Two at once stand one above the other, 8px apart, in the stack `AppShell`
+holds, whichever screen placed them: the later one on top, so the earlier doesn't move under a
+finger. Six uses:
 «Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
 (`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
 `info`, what an upcoming `Tile` will be, placed by its `TileGrid`; and the Goals hub's failure to
@@ -1197,7 +1201,9 @@ turn Goals off («Нужен интернет, чтобы выключить ц�
 `ActionSheet` that asked has closed and the hub has no footer; and `info`, what «В
 покупки» added to which List, placed by the Recipe, since the List is another screen (#255); and
 `info` with «Отменить», what the × of a «Из рецептов» chip took off the List, placed by the chips
-(#256). No other screen places one.
+(#256); and `info` with «Отменить» for 7 seconds, «Список „Продукты“ удалён», placed once by the app
+(`DeletedListToast`), since it stays while the Member moves between screens (#287). No other screen
+places one.
 
 ### Spinner
 

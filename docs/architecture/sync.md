@@ -709,12 +709,14 @@ auth.required` without one) tells open apps when to pull:
   never sent). Device and server order are never compared.
 - Children, Child fields, Lists and Items are on the store, and live updates (`changed` → pull) run.
   The List screen has its open Items (add, edit in place, delete; #57), Done and its Done group
-  (#58), List settings (rename, Visibility; #56) and deleting in the List menu (#286); Home shows
-  each List's open Items count (#58). Categories are on the store, and a Shopping list shows its
-  open Items by Category, with «Новая категория» (#70); a Shopping list's «Категории» screen adds,
-  renames, reorders and deletes them (#72). Item history is on the store, and a Shopping list's add
-  fields suggest names from it (#74); the × on a suggestion removes the name, offline too (#78).
-  Adding a name a Shopping list already has never makes a duplicate: an open Item is highlighted
-  (preferred to a Done one), else the most recently created Done one is set open in that field's
-  Category, offline too (#75). Child lists are created on the Child page, offline too, and Home
-  leaves them out (#90; store version 6 indexes `list` by `childId`).
+  (#58), List settings (rename, Visibility; #56) and deleting in the List menu (#286), whose
+  operation goes to the Outbox only once it can't be undone any more, 7 seconds later (#287;
+  `deferredDelete.ts` in frontend.md); Home shows each List's open Items count (#58). Categories are
+  on the store, and a Shopping list shows its open Items by Category, with «Новая категория» (#70);
+  a Shopping list's «Категории» screen adds, renames, reorders and deletes them (#72). Item history
+  is on the store, and a Shopping list's add fields suggest names from it (#74); the × on a
+  suggestion removes the name, offline too (#78). Adding a name a Shopping list already has never
+  makes a duplicate: an open Item is highlighted (preferred to a Done one), else the most recently
+  created Done one is set open in that field's Category, offline too (#75). Child lists are created
+  on the Child page, offline too, and Home leaves them out (#90; store version 6 indexes `list` by
+  `childId`).

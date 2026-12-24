@@ -385,7 +385,8 @@ code that touches IndexedDB or the sync API:
   (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
   device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
   `goals/cases/nameBasedId.json` in `goalsRows.test.ts`, which the server's `GoalRowIds` runs too).
-- `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`.
+- `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`,
+  `onPulled(listener)` (after each pull; internal to the folder).
   `AuthGuard` first calls `claimLocalStore(memberId)` (keeps the store when it is that Member's or
   nobody's, wipes it when it is another Member's), shows «Загрузка…» until it is done, then starts
   the engine while the Member is logged in and the server has confirmed the session (keyed on the
@@ -395,9 +396,10 @@ code that touches IndexedDB or the sync API:
   Outbox kept; logging in as the same Member goes back there and resumes. A stopped engine sends
   nothing more: a run in progress checks before each push and pull request that its start is still
   the current one (#153).
-- Logout (`useLogout()` in `features/auth`, used by `LogoutSection`): `flushOutbox()` sends the
-  whole Outbox now (pausing the engine meanwhile; it resumes afterwards, except after a `401`) and
-  rejects with the `ApiError` when it can't. Any failure, an unreachable server or a `401` (the
+- Logout (`useLogout()` in `features/auth`, used by `LogoutSection`): `dropDeferredDelete()` first
+  (a List whose delete can still be undone stays, `deferredDelete.ts`), then `flushOutbox()` sends
+  the whole Outbox now (pausing the engine meanwhile; it resumes afterwards, except after a `401`)
+  and rejects with the `ApiError` when it can't. Any failure, an unreachable server or a `401` (the
   session already gone), opens the unsent-changes warning; «Выйти» there goes on without them.
   After the server's logout (`auth.required` counts as logged out), or when the logout itself
   can't reach the server (then a pending logout, see the auth guard), `stopSyncAndWipe()` stops
@@ -409,6 +411,17 @@ code that touches IndexedDB or the sync API:
   stream (`readyState` `CLOSED` after an error: an error answer such as `401` or `502`), it is
   reopened with backoff (1 s doubling to 30 s), and at once on `online`, on the server becoming
   reachable, or on the app returning to the foreground. Internal to the folder.
+- `deferredDelete.ts` (#287): a delete the Member can undo for 7 seconds. The server's delete is
+  final, so `deferDelete({table, id, name})` writes nothing, not even locally: it only holds the row
+  in memory, one at a time (a second one finishes the first at once). `finishDelete()` (the time is
+  up, or ⓧ) is the `deleteRow`; `undoDelete()` and `dropDeferredDelete()` (logout, or the message's
+  component unmounting, as on a session's end) forget it, so the row stays. The time goes by the
+  clock: on return to the foreground it is checked again, since a phone stops timers in the
+  background. `useDeferredDelete()` is the one waiting; `useDeferredDeleteIds()` the ids a table's
+  data hook leaves out: the waiting one, and one just deleted until the next pull, so no screen
+  shows its old copy for a moment (after a rejection that pull brings the row back). Deleting
+  dismisses «Не удалось сохранить» like any change; finishing it later doesn't (`deleteRow`'s
+  `madeEarlier`).
 - `rows.ts`, what features use:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
@@ -508,91 +521,97 @@ The synced hooks:
   the value as saved, offline too; a value equal to the latest one (or empty with no entry) writes
   nothing; a `TEXT` value over 1000 code points rejects with `validation.failed` / `too_long`
   without writing, as the server would.
-- `useLists()` → `{load, save(id, fields), remove(id)}` (`useSyncedRows('list', …)`), like
-  `useChildren()`: `load` is `ready` with every List the pull brought (never the other Member's
-  Private ones: the server filters them), by name with `Intl.Collator('ru')`, then id. `save`
-  creates (all of `name`, `kind`, `visibility`) or sends only the given fields that differ from the
-  current local row (List settings pass only the changed one). `ownerId` and `createdAt` are set by
-  the server and absent locally until the pull after the create. `newListId()` makes the id once
-  when «Новый список» opens. Used by `ListsSection` (the Child page), `PinnedSection` (Home),
-  `ListsPage`, `ListPage` and `ListSettingsPage`. The List screen (`ListPage`, `/lists/:id`) has the
-  List's name as its title and only the Items (`ItemsSection`, below); its nav bar has a «⋯»
-  `NavMenu` («Ещё», #214) with the **List menu** (#286), whose entries, order and rules come from
-  one place, `useListMenu(list, leave?)` → `{items, question}`: «Настройки», the Pin entry
-  «Закрепить на главной» / «Открепить от главной» (`usePinMenuItem(listId)`, applied at once,
-  offline too; left out until the Pins are read) and, only for the Owner (`useOwnsList(list)`: also
-  while `ownerId` is still unset), «Удалить» in red. A Goal list gets only the Pin entry (the server
-  would let the Owner delete it without its Goal); its Goal page takes it as
-  `useGoalListMenuItems(goalId)`. «Удалить» opens `question`, an `ActionSheet` the screen places
-  beside its menu: «Удалить „{{name}}“ со всем содержимым?», for a Shared List with «Список пропадёт
-  у вас обоих.» after it; then `leave()` runs and the List is deleted (`deleteList(id)`), offline
-  too. The List screen's `leave` goes where its back goes (`useListBack`), replacing the history
-  entry. «Настройки» opens `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the
-  List's origin goes along, `ListScreens`), a `Page` «Настройки списка» back to the List (the back
-  button shows its name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212:
-  the List's `IconSquare` as its value, opening `IconChoice`; each pick is `save(id, {icon})` or
-  `save(id, {iconColor})` at once, only the field picked, so the other stays `null` (the kind's) if
-  it was, offline too, by either Member) and Visibility «Личный» / «Общий» only for the Owner
-  (`useOwnsList`), and never for a Wish list: `hasVisibility(kind)`; the segments are
-  `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared with «Новый список»), then on a
-  Shared list (Child lists included; none on a Private one) `MuteSection` (#111): a `GroupedSection`
-  with the `SwitchRow` «Без уведомлений» and the footer «Не присылать уведомления о новых товарах /
-  задачах / желаниях в этом списке. Напоминания и назначенные вам задачи придут.» (the noun by kind,
-  `KIND_TEXTS[kind].muteAbout`). It reads and writes through `useMute(listId)` (`useRows('mute')`,
-  `upsertRow` / `deleteRow`), so it switches at once, offline too: on creates a Mute (`listId`, a
-  new `crypto.randomUUID()`), off deletes every Mute of the List (two devices Muting offline make
-  two). The pull brings only the Member's own Mutes. Then on a Shopping list `CategoriesSection`: a
-  `GroupedSection` with a «Категории» row and under it the `SwitchRow` «Переносить купленное вниз»
-  (#147), the negation of the List's `keepBoughtInPlace` (on when it is `false` or absent),
-  auto-saved with `useAutoSaveChoice()` through `useLists().save(id, {keepBoughtInPlace})`, so a
-  flip is one List upsert, offline too; the footer reads «Выключите, чтобы купленное оставалось в
-  своей категории — например, в списке подарков.» Todo and Wish lists have neither. The «Категории»
-  row opens `CategoriesPage` (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page`
-  «Категории» back to the settings, one `GroupedSection` with `edit` whose `SortableList` has the
-  Categories and the Unnamed category («Без категории», `muted`, no `confirm`: it can only be moved)
-  in `categoryOrder()`, each Category renamed in place (auto-saved, «Категория „…“») and deleted
-  after «Удалить „…“?» with «N товар останется / товара останутся / товаров останутся в списке без
-  категории» (open and Done Items; no message when empty), and an `AddRow` «Новая категория» that
-  adds at the end. Any Member who sees the List may do it all, offline too. The settings have no way
-  to delete the List: that is in the List menu. A List that is unknown, or disappears while either
-  screen is open (deleted, or made Private by its Owner: the pull's tombstone removes it), shows
-  «Такого списка нет: возможно, его удалили.» with the back link to Home (`ListMissing`). **List
-  icons** (#211): `listIcon(list)` (`lists/listIcon.ts`) gives the
-  picture and colour a List row shows: the List's own `icon` and `iconColor` (#212), each its List
-  kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO `listChecks` on `blue`, Желания `gift`
-  on `pink`; grey `listChecks` with no kind yet) while it is `null`, absent, or a code this build
-  doesn't know. The pictures are
-  `ICON_PICTURES` (`shared/ui/iconSet.ts`, shared with Folders: 30 codes, each its `Icon` name, the
-  same as the backend's `IconSet`; names in `ui.iconPictures`), the colours `ICON_COLORS`;
-  `iconSet.test.ts` reads `IconSet.java` and fails when either set differs. `NewListSheet`
-  has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing the icon the List
-  will have, the kind's (grey `listChecks` while no kind is chosen) until the Member picks a picture
-  or colour in `IconChoice`; only what was picked goes into the create, as `icon` and/or
-  `iconColor`. Its switch «Закрепить на главной» (off; on when opened from Home) also pins the new
-  List (`pinNewList`, after the List's own create). `useNewListSheet(save, {childId?, pinned?})`
-  opens it with a new id (`open(kind?)`) for `ListsPage` and `ListsSection`; `ListsPage` keeps the
-  `isFamilyList` Lists of the kind and splits them with `byVisibility` (`listGroups.ts`). Kind texts
-  (segment, «Новый …» sheet title and its «+» on «Списки», the Child page's subtitle, empty state,
-  Items header, «Новый товар», «Товар «…»», the Done label and the Done toggle's name) are in
-  `KIND_TEXTS`. **Home** shows «Закреплённые» (`PinnedSection`, #214), see Pins below. **Child
-  lists** (#90): a List row may carry `childId` (`null` or absent for an ordinary List).
-  `ListsSection` takes the `childId`: it is «Списки» on that Child's page (the routes pass it to
-  `ChildPage` as `lists`): only that Child's lists by name, each row with the List's icon, the kind
-  as subtitle and its open Items count (always Shared), «Списков пока нет» with none, and «Добавить
-  список» opening `NewListSheet` with `childId`: «Вид» is TODO / Желания only (`CHILD_LIST_KINDS`),
-  there is no Visibility, and the create carries `visibility: 'SHARED'` and `childId` (offline too).
-  A Child list opens the same `ListPage` and `ListSettingsPage`. Goal lists (#158, a List with
-  `goalId`) are left out of «Списки» and the Child page (Home shows one only when pinned): they show
-  on their Goal page (`GoalListSection`, see Goals), and `ListPage` for one goes to the Goal page
-  (`Navigate replace`). `ListPage`, `ItemPage` and `DoneEarlierPage` take `useGoalHome` from the app
-  (`goals.useGoalHome`: the Goal page, titled with the Goal's name; lists never imports goals), the
-  back link of a Goal list's screens. `useListBack(list, homePath)` is the List screen's back link,
-  and where the List screen goes after «Удалить» in the List menu: «Семья» for a List opened from
-  Home, a Child list included; otherwise the Child page, titled with the Child's name
-  (`useChild(id)` and `childPath` from `features/children`), for a Child list, and «Списки» for any
-  other (see Routing). The settings' own back link stays the List. Settings show no Visibility for a
-  Child list (always Shared; the server enforces it). A missing List still goes back to Home (the
-  row that knew its Child is gone).
+- `useLists()` → `{load, save(id, fields)}` (`useSyncedRows('list', …)`), like `useChildren()`, but
+  without the List whose delete can still be undone (`deleteList`, below), so whoever shows Lists or
+  their Items goes by it, never by the `list` rows; `load` is `ready` with every List the pull
+  brought (never the other Member's Private ones: the server filters them), by name with
+  `Intl.Collator('ru')`, then id. `save` creates (all of `name`, `kind`, `visibility`) or sends only
+  the given fields that differ from the current local row (List settings pass only the changed one).
+  `ownerId` and `createdAt` are set by the server and absent locally until the pull after the
+  create. `newListId()` makes the id once when «Новый список» opens. Used by `ListsSection` (the
+  Child page), `PinnedSection` (Home), `ListsPage`, `ListPage` and `ListSettingsPage`. The List
+  screen (`ListPage`, `/lists/:id`) has the List's name as its title and only the Items
+  (`ItemsSection`, below); its nav bar has a «⋯» `NavMenu` («Ещё», #214) with the **List menu**
+  (#286), whose entries, order and rules come from one place, `useListMenu(list, leave?)` → `{items,
+  question}`: «Настройки», the Pin entry «Закрепить на главной» / «Открепить от главной»
+  (`usePinMenuItem(listId)`, applied at once, offline too; left out until the Pins are read) and,
+  only for the Owner (`useOwnsList(list)`: also while `ownerId` is still unset), «Удалить» in red. A
+  Goal list gets only the Pin entry (the server would let the Owner delete it without its Goal); its
+  Goal page takes it as `useGoalListMenuItems(goalId)`. «Удалить» opens `question`, an `ActionSheet`
+  the screen places beside its menu: «Удалить „{{name}}“ со всем содержимым?», for a Shared List
+  with «Список пропадёт у вас обоих.» after it; then `leave()` is awaited and the List is deleted
+  (`deleteList(list)`), offline too. The List screen's `leave` goes where its back goes
+  (`useListBack`), replacing the history entry, with `flushSync` (so `RouterProvider` is
+  `react-router/dom`'s): the screen has gone before the List does, and never says «Такого списка
+  нет» on the way. `deleteList` is a `deferDelete` (`deferredDelete.ts`, above): the List and its
+  Items are gone everywhere at once, its address says «Такого списка нет», and `DeletedListToast`,
+  placed in `routes.tsx` beside every screen while a Member is logged in, offers «Отменить» for 7
+  seconds (`useDeletedList()`; #287). «Настройки» opens `ListSettingsPage` (`/lists/:id/settings`,
+  `listSettingsPath(id)`; the List's origin goes along, `ListScreens`), a `Page` «Настройки списка»
+  back to the List (the back button shows its name): a `GroupedSection` with the auto-saved
+  «Название», the row «Иконка» (#212: the List's `IconSquare` as its value, opening `IconChoice`;
+  each pick is `save(id, {icon})` or `save(id, {iconColor})` at once, only the field picked, so the
+  other stays `null` (the kind's) if it was, offline too, by either Member) and Visibility «Личный»
+  / «Общий» only for the Owner (`useOwnsList`), and never for a Wish list: `hasVisibility(kind)`;
+  the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared with «Новый список»),
+  then on a Shared list (Child lists included; none on a Private one) `MuteSection` (#111): a
+  `GroupedSection` with the `SwitchRow` «Без уведомлений» and the footer «Не присылать уведомления о
+  новых товарах / задачах / желаниях в этом списке. Напоминания и назначенные вам задачи придут.»
+  (the noun by kind, `KIND_TEXTS[kind].muteAbout`). It reads and writes through `useMute(listId)`
+  (`useRows('mute')`, `upsertRow` / `deleteRow`), so it switches at once, offline too: on creates a
+  Mute (`listId`, a new `crypto.randomUUID()`), off deletes every Mute of the List (two devices
+  Muting offline make two). The pull brings only the Member's own Mutes. Then on a Shopping list
+  `CategoriesSection`: a `GroupedSection` with a «Категории» row and under it the `SwitchRow`
+  «Переносить купленное вниз» (#147), the negation of the List's `keepBoughtInPlace` (on when it is
+  `false` or absent), auto-saved with `useAutoSaveChoice()` through `useLists().save(id,
+  {keepBoughtInPlace})`, so a flip is one List upsert, offline too; the footer reads «Выключите,
+  чтобы купленное оставалось в своей категории — например, в списке подарков.» Todo and Wish lists
+  have neither. The «Категории» row opens `CategoriesPage` (`/lists/:id/categories`,
+  `listCategoriesPath(id)`, #72): a `Page` «Категории» back to the settings, one `GroupedSection`
+  with `edit` whose `SortableList` has the Categories and the Unnamed category («Без категории»,
+  `muted`, no `confirm`: it can only be moved) in `categoryOrder()`, each Category renamed in place
+  (auto-saved, «Категория „…“») and deleted after «Удалить „…“?» with «N товар останется / товара
+  останутся / товаров останутся в списке без категории» (open and Done Items; no message when
+  empty), and an `AddRow` «Новая категория» that adds at the end. Any Member who sees the List may
+  do it all, offline too. The settings have no way to delete the List: that is in the List menu. A
+  List that is unknown, or disappears while either screen is open (deleted, or made Private by its
+  Owner: the pull's tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with
+  the back link to Home (`ListMissing`). **List icons** (#211): `listIcon(list)`
+  (`lists/listIcon.ts`) gives the picture and colour a List row shows: the List's own `icon` and
+  `iconColor` (#212), each its List kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO
+  `listChecks` on `blue`, Желания `gift` on `pink`; grey `listChecks` with no kind yet) while it is
+  `null`, absent, or a code this build doesn't know. The pictures are `ICON_PICTURES`
+  (`shared/ui/iconSet.ts`, shared with Folders: 30 codes, each its `Icon` name, the same as the
+  backend's `IconSet`; names in `ui.iconPictures`), the colours `ICON_COLORS`; `iconSet.test.ts`
+  reads `IconSet.java` and fails when either set differs. `NewListSheet` has a button «Иконка» at
+  the right of «Название» (`InputRow` `trailing`) showing the icon the List will have, the kind's
+  (grey `listChecks` while no kind is chosen) until the Member picks a picture or colour in
+  `IconChoice`; only what was picked goes into the create, as `icon` and/or `iconColor`. Its switch
+  «Закрепить на главной» (off; on when opened from Home) also pins the new List (`pinNewList`, after
+  the List's own create). `useNewListSheet(save, {childId?, pinned?})` opens it with a new id
+  (`open(kind?)`) for `ListsPage` and `ListsSection`; `ListsPage` keeps the `isFamilyList` Lists of
+  the kind and splits them with `byVisibility` (`listGroups.ts`). Kind texts (segment, «Новый …»
+  sheet title and its «+» on «Списки», the Child page's subtitle, empty state, Items header, «Новый
+  товар», «Товар «…»», the Done label and the Done toggle's name) are in `KIND_TEXTS`. **Home**
+  shows «Закреплённые» (`PinnedSection`, #214), see Pins below. **Child lists** (#90): a List row
+  may carry `childId` (`null` or absent for an ordinary List). `ListsSection` takes the `childId`:
+  it is «Списки» on that Child's page (the routes pass it to `ChildPage` as `lists`): only that
+  Child's lists by name, each row with the List's icon, the kind as subtitle and its open Items
+  count (always Shared), «Списков пока нет» with none, and «Добавить список» opening `NewListSheet`
+  with `childId`: «Вид» is TODO / Желания only (`CHILD_LIST_KINDS`), there is no Visibility, and the
+  create carries `visibility: 'SHARED'` and `childId` (offline too). A Child list opens the same
+  `ListPage` and `ListSettingsPage`. Goal lists (#158, a List with `goalId`) are left out of
+  «Списки» and the Child page (Home shows one only when pinned): they show on their Goal page
+  (`GoalListSection`, see Goals), and `ListPage` for one goes to the Goal page (`Navigate replace`).
+  `ListPage`, `ItemPage` and `DoneEarlierPage` take `useGoalHome` from the app (`goals.useGoalHome`:
+  the Goal page, titled with the Goal's name; lists never imports goals), the back link of a Goal
+  list's screens. `useListBack(list, homePath)` is the List screen's back link, and where the List
+  screen goes after «Удалить» in the List menu: «Семья» for a List opened from Home, a Child list
+  included; otherwise the Child page, titled with the Child's name (`useChild(id)` and `childPath`
+  from `features/children`), for a Child list, and «Списки» for any other (see Routing). The
+  settings' own back link stays the List. Settings show no Visibility for a Child list (always
+  Shared; the server enforces it). A missing List still goes back to Home (the row that knew its
+  Child is gone).
 - Pins (`usePins.ts`, spec #13, #214): `usePinnedListIds()` → the ids of the Lists the Member pinned
   (`useRows('pin')`; the pull brings only the Member's own), `undefined` until read;
   `usePin(listId)` → `{pinned, setPinned}`: on creates a Pin (`listId`, a new
@@ -2227,6 +2246,8 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
 - Every `renderApp` test must mock `GET /api/auth/session` (`sessionHandler({...}).handler`; its
   `calls` counts requests). Every test that renders `/settings/family` must also mock `/api/members`
   and `/api/invites`; `/api/assistants` is answered for every test (no connections).
+- `lists/deletedListUndo.test.tsx`: «Отменить» after deleting a List, with `setTimeout` and `Date`
+  faked. Other tests that delete a List press the message's ⓧ («Закрыть») to send it at once.
 - Lists, Items, Categories and Item history tests (`lists/lists.test.tsx`, `lists/items.test.tsx`,
   `lists/categories.test.tsx`, `lists/categoriesScreen.test.tsx`, `lists/itemHistory.test.tsx`,
   `lists/reAdding.test.tsx`, `lists/doneEarlier.test.tsx`, `lists/itemScreen.test.tsx`: the Item

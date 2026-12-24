@@ -1,26 +1,54 @@
-import { deleteRow, useSyncedRows, type LocalLoad } from '@/shared/sync';
+import { useEffect, useMemo } from 'react';
+import {
+  deferDelete,
+  dropDeferredDelete,
+  finishDelete,
+  undoDelete,
+  useDeferredDelete,
+  useDeferredDeleteIds,
+  useSyncedRows,
+  type LocalLoad,
+} from '@/shared/sync';
 import type { List } from './listTypes';
 
 export type ListsLoad = LocalLoad<List>;
 
 /**
  * Every List the Member may see (the pull never brings the other Member's Private Lists) and the
- * ways to change them: the only data access of this feature. It reads the local store and writes
+ * way to change them: the only data access of this feature. It reads the local store and writes
  * through the Outbox (S4), so it works the same offline. `save(id, fields)` creates a List (`id`
  * from `newListId()`, all of name, kind and Visibility) or sets the given fields, sending only
- * those that differ from the local row; `remove(id)` deletes it (the server deletes its Items
- * with it).
+ * those that differ from the local row. A List being deleted (`deleteList`) is left out from the
+ * start, so whoever reads its Items goes by these Lists.
  */
 export function useLists() {
-  return useSyncedRows<List>('list', inOrder);
+  const { load: stored, save } = useSyncedRows<List>('list', inOrder);
+  const deletedIds = useDeferredDeleteIds();
+  const load = useMemo<ListsLoad>(
+    () =>
+      stored.status === 'loading'
+        ? stored
+        : { ...stored, value: stored.value.filter(({ id }) => !deletedIds.has(id)) },
+    [stored, deletedIds],
+  );
+  return { load, save };
 }
 
 /**
- * Deletes the List, through the Outbox, for whoever only deletes it (the List menu, once per row)
- * and needs no copy of every List to do it.
+ * Deletes the List: at once for the Member, through the Outbox once it can no longer be undone
+ * (`useDeletedList`). The server deletes its Items with it.
  */
-export async function deleteList(id: string): Promise<void> {
-  await deleteRow('list', id);
+export function deleteList({ id, name }: Pick<List, 'id' | 'name'>): void {
+  deferDelete({ table: 'list', id, name });
+}
+
+/**
+ * The List just deleted while that can be undone, `undo()` and `finish()` (delete it now), for
+ * `DeletedListToast`. Unmounting drops the delete: the List stays.
+ */
+export function useDeletedList() {
+  useEffect(() => dropDeferredDelete, []);
+  return { deleted: useDeferredDelete(), undo: undoDelete, finish: finishDelete };
 }
 
 /** Lists are created with an id the client generates (S3). */

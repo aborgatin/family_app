@@ -209,6 +209,7 @@
     "settingsLink": "Настройки",
     "confirmDelete": "Удалить „{{name}}“ со всем содержимым?",
     "confirmDeleteShared": "Удалить „{{name}}“ со всем содержимым? Список пропадёт у вас обоих.",
+    "deleted": "Список „{{name}}“ удалён",
     "unnamedCategory": "Без категории",
     "newCategory": "Новая категория",
     "categoryName": "Название категории",

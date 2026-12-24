@@ -256,6 +256,7 @@ describe('A Child list', () => {
     await waitFor(async () => {
       expect(await listRows()).toEqual(['ЖеланияЖелания0']);
     });
+    await user.click(await screen.findByRole('button', { name: 'Закрыть' }));
     await waitFor(() => {
       expect(syncServer.operations('list')).toEqual([
         { table: 'list', id: school.id, op: 'delete' },
