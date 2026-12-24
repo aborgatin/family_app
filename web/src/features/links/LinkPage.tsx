@@ -130,8 +130,10 @@ function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
   const description = useDetail(link, 'description', change);
   const note = useDetail(link, 'note', change);
   const fromPhone = link.address === null;
-  // The Kept page says all of it.
-  const described = !fromPhone && (typeof link.description === 'string' || !hasKeptPage(link));
+  const own = typeof link.description === 'string';
+  const typing = description.input.value !== (shownText(link, 'description') ?? '');
+  // The Kept page says all of the page's; one that comes while a Member writes leaves what they wrote.
+  const described = !fromPhone && (own || typing || !hasKeptPage(link));
   return (
     <GroupedSection messages={autoSaveMessages([title.failure, description.failure, note.failure])}>
       <InputRow

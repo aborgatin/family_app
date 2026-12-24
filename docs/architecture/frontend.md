@@ -1987,7 +1987,8 @@ the cards the Member may see (their own and the Children's); the client still fi
     state it doesn't know.
   - `LinkReadingPage` has every post whole, from the local store, so also on a cold start offline.
     Back leads to the Link, which keeps where it was opened from (`LinkStateScope`).
-  - «Описание» is hidden while there is a Kept page, unless a Member wrote their own.
+  - «Описание» is hidden while there is a Kept page, unless a Member wrote their own or is writing
+    it.
   - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
   - Tested by `keptPages.test.tsx` (`keptPage` in `@/test/links`, `layOutLines` in
     `@/test/textLines`, as jsdom has no layout) and `shared/ui/CutText.test.tsx`.

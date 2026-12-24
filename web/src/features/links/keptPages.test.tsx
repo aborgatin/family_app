@@ -148,6 +148,27 @@ describe('A Link whose page is being kept', () => {
     expect(screen.queryByText('Сохраняем пост…')).not.toBeInTheDocument();
   });
 
+  it('that comes while a Member writes their own «Описание» leaves it to them', async () => {
+    syncServer.seed('link', [{ ...post, pageState: 'SAVING' }]);
+    const user = userEvent.setup();
+    renderApp(LINK);
+    const description = await screen.findByRole('textbox', { name: 'Описание' });
+    await user.clear(description);
+    await user.type(description, 'Взять летом');
+
+    const { page, summary } = keptPage(post, 'olga.hike', ['Пластыри']);
+    syncServer.seed('kept_page', [page]);
+    syncServer.change('link', post.id, summary);
+    await announceChanges();
+    await screen.findByText('Пластыри');
+
+    expect(screen.getByRole('textbox', { name: 'Описание' })).toHaveValue('Взять летом');
+    await user.tab();
+    await waitFor(() => {
+      expect(syncServer.row('link', post.id)).toMatchObject({ description: 'Взять летом' });
+    });
+  });
+
   it('that failed can be tried again', async () => {
     const asked = asksServer();
     syncServer.seed('link', [{ ...post, pageState: 'FAILED' }]);
