@@ -504,7 +504,7 @@ class LinkVideosTest {
     SyncRequests.push(
             anna,
             withoutVideo(video),
-            SyncRequests.upsert("link", video, "{\"address\":null}"),
+            SyncRequests.upsert("link", video, "{\"address\":\"https://example.com/sea\"}"),
             SyncRequests.upsert("link", video, "{\"videoId\":\"%s\"}".formatted(UUID.randomUUID())),
             SyncRequests.upsert("link", film, "{\"address\":null}"),
             SyncRequests.upsert(
@@ -514,22 +514,21 @@ class LinkVideosTest {
                 "$.results[*].code",
                 contains(
                     "link.video_only",
-                    "link.address_invalid",
+                    "link.address_immutable",
                     "validation.failed",
-                    "link.address_invalid",
+                    "link.address_immutable",
                     "link.address_invalid")));
     assertThat(SyncRequests.fields(anna, "link", video)).containsKey("videoId");
     assertThat(play(anna, video(video)).getStatus()).isEqualTo(200);
 
-    // Everything else is as for any Link; also an address of its own later.
+    // Everything else is as for any Link; that it has no address may be repeated.
     pushApplied(
         boris,
         move(video, cinema),
-        SyncRequests.upsert("link", video, "{\"title\":\"Море\"}"),
-        SyncRequests.upsert("link", video, "{\"address\":\"https://example.com/sea\"}"));
+        SyncRequests.upsert("link", video, "{\"title\":\"Море\",\"address\":null}"));
     assertThat(SyncRequests.fields(anna, "link", video))
         .containsEntry("title", "Море")
-        .containsEntry("address", "https://example.com/sea");
+        .containsEntry("address", null);
   }
 
   @Test

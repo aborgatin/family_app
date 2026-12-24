@@ -5,6 +5,8 @@ import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.LinkOperations.move;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
@@ -231,49 +233,12 @@ class LinkPreviewsTest extends PreviewTest {
   }
 
   @Test
-  void anAddressChangedWhileThePageIsReadGetsItsOwnPreviewOnly() throws Exception {
-    filmIsOnline();
-    CountDownLatch reading = new CountDownLatch(1);
-    CountDownLatch answer = new CountDownLatch(1);
-    slowly(FILM, reading, answer);
-    internet.page("http://books.example/dune", "<title>Дюна, роман</title>");
-    save(FILM);
-    assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
-
-    pushApplied(
-        boris, SyncRequests.upsert("link", film, "{\"address\":\"http://books.example/dune\"}"));
-    answer.countDown();
-
-    LockWaits.waitUntil(() -> field(film, "pageTitle") != null);
-    assertThat(field(film, "pageTitle")).isEqualTo("Дюна, роман");
-    assertThat(field(film, "pictureId")).isNull();
-    awaitNoFiles();
-  }
-
-  @Test
-  void aChangedAddressGetsANewPreviewAndTheOldOneGoesAtOnce() throws Exception {
-    String old = savedWithPicture();
-    CountDownLatch reading = new CountDownLatch(1);
-    CountDownLatch answer = new CountDownLatch(1);
-    slowly("http://books.example/dune", reading, answer);
-
-    pushApplied(
-        boris, SyncRequests.upsert("link", film, "{\"address\":\"http://books.example/dune\"}"));
-
-    assertThat(field(film, "pageTitle")).isNull();
-    assertThat(field(film, "pictureId")).isNull();
-    assertThat(statusOf(anna, old)).isEqualTo(404);
-    awaitNoFiles();
-    internet.answers("http://books.example/poster.jpg", 200, "image/jpeg", Photos.jpeg(100, 100));
-    answer.countDown();
-    awaitTitle("Дюна: часть «третья»");
-    assertThat(field(film, "pictureId")).isNotNull().isNotEqualTo(old);
-  }
-
-  @Test
-  void theSameAddressAgainKeepsThePreview() throws Exception {
+  void aPushOfTheAddressReadsNoPageAgain() throws Exception {
     String picture = savedWithPicture();
 
+    SyncRequests.push(
+            boris, SyncRequests.upsert("link", film, "{\"address\":\"http://books.example/dune\"}"))
+        .andExpect(jsonPath("$.results[*].code", contains("link.address_immutable")));
     pushApplied(
         boris,
         SyncRequests.upsert("link", film, "{\"address\":\"%s\"}".formatted(FILM)),

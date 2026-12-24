@@ -1209,9 +1209,10 @@ Links' pictures and videos (below). It copies the patterns of `lists`, not its t
 is the one type it takes from there.
 
 - `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title and
-  note), `FolderPinService` (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written
-  by `LinkService` with the Link). `VisibleFolders.find` is the one place of "unknown, or another
-  Member's Private one: `folder.not_found`".
+  note, and that a saved Link's address stays as it is, #280), `FolderPinService` (`folder_pin`),
+  `LastFolderService` (`last_folder`, pull-only: written by `LinkService` with the Link).
+  `VisibleFolders.find` is the one place of "unknown, or another Member's Private one:
+  `folder.not_found`".
 - `StartingFolders`: the Private Folder «Моё» (`starting: true`) for a new Member, on
   `family.FirstMemberRegistered` and `family.MemberJoined`; the Members already there got theirs
   from `V52`. Deleted, it is never made again.
@@ -1246,13 +1247,13 @@ is the one type it takes from there.
   every rule and event above holds. A write with a `via` leaves the Member's last used Folder alone.
 - **Previews** (#263): the title and a small picture of a Link's page, `link.page_title` and
   `link.picture_id`, set only by the server, whatever way the Link came.
-  - `PendingPreviews` (`pending_link_preview`): written with the Link, or with its new address,
-    which also clears the old preview. `LinkPreviews` reads one page at a time on its own thread,
+  - `PendingPreviews` (`pending_link_preview`): written with the new Link, once, as its address
+    never changes. `LinkPreviews` reads one page at a time on its own thread,
     after the commit and with no transaction or lock open, and again after a restart. A page that
     can't be read now (no answer, 5xx, 429) is tried again after a minute and an hour, then never;
     one refused or giving nothing never is. A failure shows nowhere.
-  - The result is written under the `SyncLock` on the Link read again: not when it was deleted or
-    has another address by then. It touches only the two columns: no `LinkAdded`, no last used
+  - The result is written under the `SyncLock` on the Link read again: not when it was deleted by
+    then. It touches only the two columns: no `LinkAdded`, no last used
     Folder, never the Member's `title`.
   - `links.preview.PagePreviews`: YouTube through its public oEmbed; any other page by
     `og:title` / `twitter:title` / `<title>` and `og:image` / `twitter:image`, from its first
@@ -1269,7 +1270,7 @@ is the one type it takes from there.
     be drawn over and over for minutes), checked before decoding, made a JPEG of at
     most 320 pixels and 40 KB (`picture.SmallPictures`, its own, so it never holds up a cover),
     stored encrypted under `link-pictures/<id>`. `GET /api/links/pictures/{id}` serves it to a
-    Member who sees the Link. A new address, deleting the Link or its Folder delete the object soon
+    Member who sees the Link. Deleting the Link or its Folder deletes the object soon
     after the commit, on a thread of its own. An app stopped just then leaves the object behind.
   - `links.previews.enabled: false` reads nothing: tests (`FakeInternet` stands in for the sites in
     those of previews) and screenshots.
@@ -1311,10 +1312,9 @@ is the one type it takes from there.
     `links.VideoFiles` has two tiny real ones.
 - **Downloads** (#268): the program in `downloader/` (below) gets the videos of Links from their
   sources; the app only keeps the queue, and never calls it. Off without `DOWNLOADER_SERVER_KEY`.
-  - `VideoDownloads` is the queue, `video_download`, one job a Link. A Link saved with an address,
-    or given another one while it has no video, is a job (`newAddress`, in the push itself, so quiet
-    writes count too); so is one a Member asks for (`ask`). Nothing here publishes `LinkAdded`,
-    changes the last-used Folder or sends a push.
+  - `VideoDownloads` is the queue, `video_download`, one job a Link. A Link saved with an address
+    is a job (`add`, in the push itself, so quiet writes count too); so is one a Member asks for
+    (`ask`). Nothing here publishes `LinkAdded`, changes the last-used Folder or sends a push.
   - **Two downloaders** (#269, `Downloader`), told apart by their keys: the server's always tries
     first. With `DOWNLOADER_HOME_KEY` set, a job it ends as `FAILED` or loses for good goes on to
     the home one (`for_home`), and the Link says `WAITING_FOR_HOME` until that one knows of a
@@ -1642,6 +1642,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
 | 409    | `link.video_exists`                               | `POST /api/links/videos`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
+| 409    | `link.address_immutable`                          | a push of another `address`, or of one to a Link without it (`params.linkId`): it never changes (#280) |
 | 409    | `link.downloads_off`                              | `POST /api/links/videos/downloads` without a downloader (#268) |
 | 413    | `link.video_too_large`                            | the video is over `VIDEOS_MAX_SIZE` (`params.maxBytes`) |
 | 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |

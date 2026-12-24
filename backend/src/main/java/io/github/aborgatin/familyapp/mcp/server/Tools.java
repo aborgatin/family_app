@@ -1349,8 +1349,6 @@ class Tools {
                         NULLABLE_TEXT,
                         "note",
                         NULLABLE_TEXT,
-                        "address",
-                        Map.of("type", "string"),
                         "folderId",
                         UUID_TEXT),
                     List.of("linkId"))),

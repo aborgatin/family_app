@@ -111,29 +111,29 @@ class LinkPreviews {
       return;
     }
     if (preview.title() == null && preview.picture() == null) {
-      pending.done(page.linkId(), page.address());
+      pending.done(page.linkId());
       return;
     }
     UUID pictureId = preview.picture() == null ? null : pictures.store(preview.picture());
     try {
-      transaction.executeWithoutResult(status -> write(page, preview.title(), pictureId));
+      transaction.executeWithoutResult(status -> write(page.linkId(), preview.title(), pictureId));
     } finally {
-      // The Link is gone, has another address by now, or the write failed.
+      // The Link is gone by now, or the write failed.
       pictures.deleteUnused(pictureId);
     }
   }
 
-  private void write(Pending page, String title, UUID pictureId) {
+  private void write(UUID linkId, String title, UUID pictureId) {
     lock.lock();
     links
-        .findById(page.linkId())
-        .filter(link -> !link.deleted() && page.address().equals(link.address()))
+        .findById(linkId)
+        .filter(link -> !link.deleted())
         .ifPresent(
             link -> {
               pictures.deleteOnceUnused(link.pictureId());
               link.changePreview(title, pictureId);
               links.saveAndFlush(link);
             });
-    pending.done(page.linkId(), page.address());
+    pending.done(linkId);
   }
 }

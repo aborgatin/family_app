@@ -378,10 +378,12 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       id of the Link that is there). A bad address is the table's `link.address_invalid` with
       `params.address`, a missing one or a text over its limit `validation.failed` on
       `links[2].address`; nothing is written then. The Member's last used Folder stays as it is.
-    - `update_link(linkId, title?, note?, address?, folderId?)`: only the fields carried, `null`
-      clears `title` and `note`, another `folderId` moves it by the table's rules
-      (`link.creator_only_to_private`). What the Link already has is left out of the write, so a
-      call that changes nothing writes and logs nothing. Answers `link` with its `folder`.
+    - `update_link(linkId, title?, note?, folderId?)`: only the fields carried, `null` clears
+      `title` and `note`, another `folderId` moves it by the table's rules
+      (`link.creator_only_to_private`). The address is fixed (#280): not offered, and another one
+      from an Assistant that still sends it is the table's `link.address_immutable`. What the Link
+      already has is left out of the write, so a call that changes nothing writes and logs nothing.
+      Answers `link` with its `folder`.
     - Log targets `folder:<id>` (`create_folder`, `add_links`) and `link:<id>`; the summaries
       «Создал папку «Кино»», «Добавил 12 ссылок в «Кино», 2 пропустил», «Добавил ссылку «Дюна» в
       «Кино»», «Изменил ссылку «Дюна»», «Перенёс ссылку «Дюна» в «Кино»», «Изменил ссылку «Дюна» и

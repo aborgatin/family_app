@@ -49,11 +49,15 @@ export interface Link extends LinkRow {
   folder: ShownFolder;
 }
 
-/** What a Member writes about a Link, as typed. */
-export interface LinkDetails {
-  address: string;
+/** What a Member writes about a Link and may change later, as typed. */
+export interface LinkTexts {
   title: string;
   note: string;
+}
+
+/** What a Member writes to save a Link, as typed; its address never changes afterwards. */
+export interface LinkDetails extends LinkTexts {
+  address: string;
 }
 
 type DetailCode = 'required' | 'address.invalid' | 'too_long';
@@ -207,20 +211,17 @@ export function useLinks() {
   );
 
   /**
-   * Saves one detail as typed and resolves with it as saved; one with a problem is rejected as its
+   * Saves one text as typed and resolves with it as saved; one with a problem is rejected as its
    * field error, unsaved.
    */
   const change = useCallback(
-    async (id: string, field: keyof LinkDetails, typed: string): Promise<string> => {
+    async (id: string, field: keyof LinkTexts, typed: string): Promise<string> => {
       const code = detailProblems({ [field]: typed })[field];
       if (code !== undefined) {
         throw new ApiError(400, 'validation.failed', { errors: [{ field, code }] });
       }
-      const value = field === 'address' ? fullAddress(typed) : trimmedOrNone(typed);
-      // These were the old address's: the server drops them too, and tries the new one.
-      const local =
-        field === 'address' ? { pageTitle: null, pictureId: null, videoState: null } : undefined;
-      await upsertRow('link', id, { [field]: value }, local);
+      const value = trimmedOrNone(typed);
+      await upsertRow('link', id, { [field]: value });
       return value ?? '';
     },
     [],
@@ -239,7 +240,7 @@ export function useLinks() {
     async (
       id: string,
       folderId: string,
-      { title, note }: Pick<LinkDetails, 'title' | 'note'>,
+      { title, note }: LinkTexts,
       file: File,
       options: UploadOptions,
     ) => {

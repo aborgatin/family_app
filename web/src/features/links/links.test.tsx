@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { annasFolder, folderRow, lastFolderRow, linkRow, linkRows } from '@/test/links';
 import { backLink, navBarButton } from '@/test/navBar';
+import { upsertRow } from '@/shared/sync';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
@@ -487,7 +488,7 @@ describe('«Новая ссылка» while a pull comes', () => {
 });
 
 describe('A Link’s screen', () => {
-  it('opens from its row: title, note, address, who added it, and «Открыть» for the source', async () => {
+  it('opens from its row: title, note, who added it, and «Открыть» for the source', async () => {
     syncServer.seed('folder', [cinema]);
     syncServer.seed('link', [{ ...film, creatorId: boris.id }]);
     const user = userEvent.setup();
@@ -499,9 +500,9 @@ describe('A Link’s screen', () => {
     expect(app.location()).toBe(linkPath(film));
     expect(screen.getByRole('textbox', { name: 'Название' })).toHaveValue('Дюна');
     expect(screen.getByRole('textbox', { name: 'Заметка' })).toHaveValue('На выходные');
-    expect(screen.getByRole('textbox', { name: 'Адрес' })).toHaveValue('https://youtu.be/film');
+    expect(screen.queryByRole('textbox', { name: 'Адрес' })).not.toBeInTheDocument();
     expect(await screen.findByText(/^Добавил Борис, 1 дек\./)).toBeInTheDocument();
-    const open = screen.getByRole('link', { name: /Открыть/ });
+    const open = screen.getByRole('link', { name: /Открыть.*youtu\.be/ });
     expect(open).toHaveAttribute('href', 'https://youtu.be/film');
     expect(open).toHaveAttribute('target', '_blank');
     expect(backLink()).toHaveAccessibleName('Кино');
@@ -515,55 +516,44 @@ describe('A Link’s screen', () => {
 
     await user.clear(await screen.findByRole('textbox', { name: 'Название' }));
     await user.clear(screen.getByRole('textbox', { name: 'Заметка' }));
-    const address = screen.getByRole('textbox', { name: 'Адрес' });
-    await user.clear(address);
-    await user.type(address, 'https://example.com/dune{Enter}');
+    await user.tab();
 
     await waitFor(() => {
       expect(syncServer.operations('link').map(({ fields }) => fields)).toEqual([
         { title: null },
         { note: null },
-        { address: 'https://example.com/dune' },
       ]);
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Ссылка' })).toBeInTheDocument();
   });
 
-  it('adds the https:// left out of a changed address, and shows it', async () => {
+  it('keeps its address when an older version of the app changed it, and saves what came after', async () => {
     syncServer.seed('folder', [cinema]);
     syncServer.seed('link', [film]);
-    const user = userEvent.setup();
-    renderApp(linkPath(film));
-
-    const address = await screen.findByRole('textbox', { name: 'Адрес' });
-    await user.clear(address);
-    await user.type(address, 'youtu.be/dune{Enter}');
-
-    await waitFor(() => {
-      expect(address).toHaveValue('https://youtu.be/dune');
-    });
-    expect(screen.getByRole('link', { name: /Открыть/ })).toHaveAttribute(
-      'href',
-      'https://youtu.be/dune',
+    syncServer.rejectWhen(({ table, fields }) =>
+      table === 'link' && fields !== undefined && 'address' in fields
+        ? { code: 'link.address_immutable' }
+        : false,
     );
-  });
-
-  it('refuses an address that isn’t one, keeping what was typed', async () => {
-    syncServer.seed('folder', [cinema]);
-    syncServer.seed('link', [film]);
-    const user = userEvent.setup();
     renderApp(linkPath(film));
+    await screen.findByRole('heading', { level: 1, name: 'Дюна' });
+    syncServer.goOffline();
+    await upsertRow('link', film.id, { address: 'https://example.com/dune' });
+    await upsertRow('link', film.id, { title: 'Дюна 2' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Дюна 2' })).toBeInTheDocument();
 
-    const address = await screen.findByRole('textbox', { name: 'Адрес' });
-    await user.clear(address);
-    await user.type(address, 'dune{Enter}');
+    reconnect();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Нужен адрес сайта, например https://example.com',
+      'Не удалось сохранить: адрес ссылки не меняется, удалите её и добавьте новую',
     );
-    expect(address).toHaveValue('dune');
-    expect(screen.getByRole('link', { name: /Открыть/ })).toHaveAttribute('href', film.address);
-    expect(syncServer.operations('link')).toEqual([]);
+    await waitFor(() => {
+      expect(syncServer.rows('link')).toMatchObject([{ address: film.address, title: 'Дюна 2' }]);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /Открыть/ })).toHaveAttribute('href', film.address);
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'Дюна 2' })).toBeInTheDocument();
   });
 
   it('deletes the Link after asking, and goes back to its Folder', async () => {

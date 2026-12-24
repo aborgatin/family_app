@@ -4,6 +4,7 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -21,22 +22,12 @@ record LinkDetails(@Nullable String address, @Nullable String title, @Nullable S
 
   /**
    * The fields {@code operation} leaves on {@code link} ({@code null}: a new Link, whose address is
-   * required). A Link without an address may get one, and none loses its own. Anything but a web
-   * address is {@code link.address_invalid} (naming it), a text over its limit {@code
-   * validation.failed}.
+   * required). Anything but a web address is {@code link.address_invalid} (naming it), a text over
+   * its limit {@code validation.failed}. The address never changes, nor does a Link without one get
+   * it: a push may only repeat it ({@code link.address_immutable}).
    */
   static LinkDetails after(Operation operation, @Nullable Link link) {
-    String address =
-        link == null || operation.has("address")
-            ? operation.trimmedText("address")
-            : link.address();
-    boolean staysWithout = address == null && link != null && !operation.has("address");
-    if (!staysWithout && (address == null || !ADDRESS.matcher(address).matches())) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST,
-          "link.address_invalid",
-          address == null ? Map.of() : Map.of("address", address));
-    }
+    String address = link == null ? newAddress(operation) : sameAddress(operation, link);
     FieldErrors errors = new FieldErrors();
     errors.optionalText("address", address, SavedLink.MAX_ADDRESS);
     String title =
@@ -49,6 +40,27 @@ record LinkDetails(@Nullable String address, @Nullable String title, @Nullable S
             : link.note();
     errors.throwIfAny();
     return new LinkDetails(address, title, note);
+  }
+
+  private static String newAddress(Operation operation) {
+    String address = operation.trimmedText("address");
+    if (address == null || !ADDRESS.matcher(address).matches()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "link.address_invalid",
+          address == null ? Map.of() : Map.of("address", address));
+    }
+    return address;
+  }
+
+  @Nullable
+  private static String sameAddress(Operation operation, Link link) {
+    if (operation.has("address")
+        && !Objects.equals(operation.trimmedText("address"), link.address())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "link.address_immutable", Map.of("linkId", link.id().toString()));
+    }
+    return link.address();
   }
 
   /** What a Member writes about a video from their phone, which has no address. */

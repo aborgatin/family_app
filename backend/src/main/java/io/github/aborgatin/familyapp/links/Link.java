@@ -17,7 +17,7 @@ import org.springframework.lang.Nullable;
  * A Link (GLOSSARY): a web address in a Folder, with an optional title and note, or a video from a
  * phone, which has no address (ticket #267); a Link with an address may have a Kept video too.
  * Syncable (S1): the client generates the id (S3). The Creator and created at are set once, by the
- * server; every other field may change, the Folder included (moving).
+ * server; the address never changes either; every other field may, the Folder included (moving).
  */
 @Entity
 @Table(name = "link")
@@ -38,7 +38,7 @@ class Link implements SyncedRecord {
 
   @Nullable private String note;
 
-  /** What the server read of the page (ticket #263), for this address. */
+  /** What the server read of the page (ticket #263). */
   @Nullable private String pageTitle;
 
   @Nullable private UUID pictureId;
@@ -80,7 +80,7 @@ class Link implements SyncedRecord {
     this.note = details.note();
   }
 
-  /** The page's title and picture; both {@code null} once the address is another one. */
+  /** The page's title and picture, each {@code null} when the page gives none. */
   void changePreview(@Nullable String pageTitle, @Nullable UUID pictureId) {
     this.pageTitle = pageTitle;
     this.pictureId = pictureId;
