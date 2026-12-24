@@ -17,11 +17,6 @@ interface SheetProps {
   doneLabel?: string;
   /** «Готово» stays disabled, and Enter does nothing, until what it needs is filled in. */
   doneDisabled?: boolean;
-  /**
-   * `false`: opens without focus in its first field, so a phone's keyboard stays closed until a
-   * field is tapped.
-   */
-  focusFirstField?: boolean;
   /** The sheet's `GroupedSection`s. */
   children: ReactNode;
 }
@@ -31,7 +26,8 @@ interface SheetProps {
  * half-filled item is never saved. A header with «Отмена», the title and «Готово», then the rows.
  * Narrow windows: an iOS sheet sliding up from the bottom, almost the full height. Wide windows: a
  * centred dialog. Esc cancels; a tap outside does nothing (it would lose what was typed). Focus
- * starts in the first field (on the sheet itself with `focusFirstField={false}`) and goes back to the trigger.
+ * starts on the sheet itself, not in a field, so a phone's keyboard, which hides half of it, stays
+ * closed until a field is tapped; it goes back to the trigger.
  */
 export function Sheet({
   open,
@@ -41,7 +37,6 @@ export function Sheet({
   busy = false,
   doneLabel,
   doneDisabled = false,
-  focusFirstField = true,
   children,
 }: SheetProps) {
   const { t } = useTranslation();
@@ -64,12 +59,8 @@ export function Sheet({
             event.preventDefault();
           }}
           onOpenAutoFocus={(event) => {
-            const content = event.currentTarget as HTMLElement | null;
-            const field = focusFirstField ? content?.querySelector('input') : content;
-            if (field !== null && field !== undefined) {
-              event.preventDefault();
-              field.focus();
-            }
+            event.preventDefault();
+            (event.currentTarget as HTMLElement | null)?.focus();
           }}
           className={
             'fixed z-50 flex flex-col overflow-hidden bg-background text-label shadow-xl outline-none ' +

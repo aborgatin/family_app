@@ -123,6 +123,8 @@ describe('Settings «Команда «В Семью»»', () => {
     renderApp(SCREEN);
 
     const sheet = await newKeySheet(user);
+    // Not in the field: a phone's keyboard stays closed until it is tapped.
+    expect(sheet).toHaveFocus();
 
     expect(within(sheet).getByRole('button', { name: 'Готово' })).toBeDisabled();
     await user.type(within(sheet).getByRole('textbox', { name: 'Устройство' }), '  ');

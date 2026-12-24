@@ -91,6 +91,14 @@ describe('A Folder', () => {
 });
 
 describe('«Новая ссылка»', () => {
+  it('opens without focus in a field, so a phone’s keyboard stays closed', async () => {
+    syncServer.seed('folder', [annasFolder]);
+    const user = userEvent.setup();
+    renderApp('/links');
+
+    expect(await openSheet(user)).toHaveFocus();
+  });
+
   it('needs only an address', async () => {
     syncServer.seed('folder', [annasFolder]);
     const user = userEvent.setup();

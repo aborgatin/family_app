@@ -118,6 +118,8 @@ describe('«Новая папка»', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Новая папка' }));
     const sheet = await screen.findByRole('dialog', { name: 'Новая папка' });
+    // Not a field: a phone's keyboard stays closed until one is tapped.
+    expect(sheet).toHaveFocus();
     await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), ' Кино ');
     await user.click(within(sheet).getByRole('radio', { name: 'Личная' }));
     await user.click(within(sheet).getByRole('button', { name: 'Иконка' }));
