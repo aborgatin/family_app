@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Doc width guard: prose lines in docs/ are at most 100 characters, as Prettier wraps the web's
 # Markdown and google-java-format the Java, so a diff of a doc shows the sentence that changed, not
-# a whole paragraph. Fails on a longer line, unless it can't be wrapped: a table row, a heading, an
-# HTML line, a link reference, a line in a code fence, or one whose first space after its indent
+# a whole paragraph. Fails on a longer line, unless it can't be wrapped: a table row, a heading (`#`s
+# and a space; a line that starts with an issue number, `#12`, is prose), an HTML line, a link
+# reference, a line in a code fence, or one whose first space after its indent
 # comes after column 100 (a long URL). Files in ALLOWED below are skipped. Runs in CI (job
 # `migrations`) and in scripts/check.sh, from anywhere:
 #
@@ -49,12 +50,12 @@ wrap() { # wrap <file>
     close $in;
     chomp @lines;
     # What starts a block of its own, so it is not joined to the line above, nor made by a wrap.
-    my $block = qr/(?:[-*+]|\d+[.)])(?:\s|$)|[#|<>]|```|~~~|\[[^\]]+\]:|[-=*_]+\s*$/;
+    my $block = qr/(?:[-*+]|\d+[.)])(?:\s|$)|#{1,6}(?:\s|$)|[|<>]|```|~~~|\[[^\]]+\]:|[-=*_]+\s*$/;
     my ($fence, $changed);
     for (my $i = 0; $i < @lines; $i++) {
       my $line = $lines[$i];
       if ($line =~ /^\s*(```|~~~)/) { $fence = !$fence; next }
-      next if $fence || length($line) <= 100 || $line =~ /^\s*(\||#|<|\[[^\]]+\]:)/;
+      next if $fence || length($line) <= 100 || $line =~ /^\s*(\||#{1,6}(\s|$)|<|\[[^\]]+\]:)/;
       my ($quote, $marker) = $line =~ /^((?:\s*>\s?)*\s*)((?:(?:[-*+]|\d+[.)])\s+)?)/;
       my $indent = $quote . " " x length $marker;
       my $break = 101;
@@ -91,7 +92,7 @@ for f in "${files[@]}"; do
     if (/^\s*(```|~~~)/) { $fence = !$fence; next }
     next if $fence;
     chomp;
-    next if length($_) <= 100 || /^\s*(\||#|<|\[[^\]]+\]:)/;
+    next if length($_) <= 100 || /^\s*(\||#{1,6}(\s|$)|<|\[[^\]]+\]:)/;
     my ($prefix) = /^((?:\s*>\s?)*\s*(?:(?:[-*+]|\d+[.)])\s+)?)/;
     next if index(substr($_, length $prefix), " ") < 0
       || index(substr($_, length $prefix), " ") + length($prefix) >= 100;

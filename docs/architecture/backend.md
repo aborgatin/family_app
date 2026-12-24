@@ -971,8 +971,9 @@ Member sees them.
 ### `goals`
 
 «Цели и сферы» (spec #151; tickets #154, the Goals switch, #155, Life areas, #156, Area ratings,
-#157, Goals, #158, Goal lists and By tasks, #160, Habits and Check-ins, and #161, From habit). Every row of the module belongs to one Member and
-carries `memberId`. The Goal list itself lives in `lists` (see there); `goals → lists` only.
+#157, Goals, #158, Goal lists and By tasks, #160, Habits and Check-ins, and #161, From habit). Every
+row of the module belongs to one Member and carries `memberId`. The Goal list itself lives in
+`lists` (see there); `goals → lists` only.
 
 - `Owner(memberId)`: the one place of the visibility rule, as `medical.Person` for a Member's card:
   `visibleTo(viewer)` (only its Member) and `notFound(param, id)`, the `goals.not_found` (404)

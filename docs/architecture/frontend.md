@@ -551,37 +551,37 @@ The synced hooks:
   seconds (`useDeletedList()`; #287). Every List's row (`ListLinkRow`: «Списки», «Закреплённые», the
   Child page) has the same menu (`useListMenu(list)` without `leave`: the Member stays on the
   screen), opened by a long press, a right-click or the keyboard (`ListRow`'s `menu`, design.md;
-  #288); «Настройки» from «Закреплённые» takes `OPENED_FROM_HOME` along. «Настройки» opens `ListSettingsPage` (`/lists/:id/settings`,
-  `listSettingsPath(id)`; the List's origin goes along, `ListScreens`), a `Page` «Настройки списка»
-  back to the List (the back button shows its name): a `GroupedSection` with the auto-saved
-  «Название», the row «Иконка» (#212: the List's `IconSquare` as its value, opening `IconChoice`;
-  each pick is `save(id, {icon})` or `save(id, {iconColor})` at once, only the field picked, so the
-  other stays `null` (the kind's) if it was, offline too, by either Member) and Visibility «Личный»
-  / «Общий» only for the Owner (`useOwnsList`), and never for a Wish list: `hasVisibility(kind)`;
-  the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared with «Новый список»),
-  then on a Shared list (Child lists included; none on a Private one) `MuteSection` (#111): a
-  `GroupedSection` with the `SwitchRow` «Без уведомлений» and the footer «Не присылать уведомления о
-  новых товарах / задачах / желаниях в этом списке. Напоминания и назначенные вам задачи придут.»
-  (the noun by kind, `KIND_TEXTS[kind].muteAbout`). It reads and writes through `useMute(listId)`
-  (`useRows('mute')`, `upsertRow` / `deleteRow`), so it switches at once, offline too: on creates a
-  Mute (`listId`, a new `crypto.randomUUID()`), off deletes every Mute of the List (two devices
-  Muting offline make two). The pull brings only the Member's own Mutes. Then on a Shopping list
-  `CategoriesSection`: a `GroupedSection` with a «Категории» row and under it the `SwitchRow`
-  «Переносить купленное вниз» (#147), the negation of the List's `keepBoughtInPlace` (on when it is
-  `false` or absent), auto-saved with `useAutoSaveChoice()` through `useLists().save(id,
-  {keepBoughtInPlace})`, so a flip is one List upsert, offline too; the footer reads «Выключите,
-  чтобы купленное оставалось в своей категории — например, в списке подарков.» Todo and Wish lists
-  have neither. The «Категории» row opens `CategoriesPage` (`/lists/:id/categories`,
-  `listCategoriesPath(id)`, #72): a `Page` «Категории» back to the settings, one `GroupedSection`
-  with `edit` whose `SortableList` has the Categories and the Unnamed category («Без категории»,
-  `muted`, no `confirm`: it can only be moved) in `categoryOrder()`, each Category renamed in place
-  (auto-saved, «Категория „…“») and deleted after «Удалить „…“?» with «N товар останется / товара
-  останутся / товаров останутся в списке без категории» (open and Done Items; no message when
-  empty), and an `AddRow` «Новая категория» that adds at the end. Any Member who sees the List may
-  do it all, offline too. The settings have no way to delete the List: that is in the List menu. A
-  List that is unknown, or disappears while either screen is open (deleted, or made Private by its
-  Owner: the pull's tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with
-  the back link to Home (`ListMissing`). **List icons** (#211): `listIcon(list)`
+  #288); «Настройки» from «Закреплённые» takes `OPENED_FROM_HOME` along. «Настройки» opens
+  `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the List's origin goes along,
+  `ListScreens`), a `Page` «Настройки списка» back to the List (the back button shows its name): a
+  `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's `IconSquare`
+  as its value, opening `IconChoice`; each pick is `save(id, {icon})` or `save(id, {iconColor})` at
+  once, only the field picked, so the other stays `null` (the kind's) if it was, offline too, by
+  either Member) and Visibility «Личный» / «Общий» only for the Owner (`useOwnsList`), and never for
+  a Wish list: `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts`
+  and shared with «Новый список»), then on a Shared list (Child lists included; none on a Private
+  one) `MuteSection` (#111): a `GroupedSection` with the `SwitchRow` «Без уведомлений» and the
+  footer «Не присылать уведомления о новых товарах / задачах / желаниях в этом списке. Напоминания и
+  назначенные вам задачи придут.» (the noun by kind, `KIND_TEXTS[kind].muteAbout`). It reads and
+  writes through `useMute(listId)` (`useRows('mute')`, `upsertRow` / `deleteRow`), so it switches at
+  once, offline too: on creates a Mute (`listId`, a new `crypto.randomUUID()`), off deletes every
+  Mute of the List (two devices Muting offline make two). The pull brings only the Member's own
+  Mutes. Then on a Shopping list `CategoriesSection`: a `GroupedSection` with a «Категории» row and
+  under it the `SwitchRow` «Переносить купленное вниз» (#147), the negation of the List's
+  `keepBoughtInPlace` (on when it is `false` or absent), auto-saved with `useAutoSaveChoice()`
+  through `useLists().save(id, {keepBoughtInPlace})`, so a flip is one List upsert, offline too; the
+  footer reads «Выключите, чтобы купленное оставалось в своей категории — например, в списке
+  подарков.» Todo and Wish lists have neither. The «Категории» row opens `CategoriesPage`
+  (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page` «Категории» back to the
+  settings, one `GroupedSection` with `edit` whose `SortableList` has the Categories and the Unnamed
+  category («Без категории», `muted`, no `confirm`: it can only be moved) in `categoryOrder()`, each
+  Category renamed in place (auto-saved, «Категория „…“») and deleted after «Удалить „…“?» with «N
+  товар останется / товара останутся / товаров останутся в списке без категории» (open and Done
+  Items; no message when empty), and an `AddRow` «Новая категория» that adds at the end. Any Member
+  who sees the List may do it all, offline too. The settings have no way to delete the List: that is
+  in the List menu. A List that is unknown, or disappears while either screen is open (deleted, or
+  made Private by its Owner: the pull's tombstone removes it), shows «Такого списка нет: возможно,
+  его удалили.» with the back link to Home (`ListMissing`). **List icons** (#211): `listIcon(list)`
   (`lists/listIcon.ts`) gives the picture and colour a List row shows: the List's own `icon` and
   `iconColor` (#212), each its List kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO
   `listChecks` on `blue`, Желания `gift` on `pink`; grey `listChecks` with no kind yet) while it is
@@ -1759,13 +1759,14 @@ the cards the Member may see (their own and the Children's); the client still fi
   carry-over, the Habit delete ActionSheet, the Goal turned into a Number one; #161),
   `features/goals/monthlyReview.test.tsx` (the answers, «Слишком длинно», read-only months, «Как
   прошёл месяц», the archive, the store upgrade from version 15;
-  #162), `features/goals/reviewSummary.test.ts` and `features/goals/goalsRows.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
-  areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the
-  UUID v5 the app gives it), `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers,
-  more?)`, `goalListRow(n, goal)`, `habitGoalRow(n, name, year, habit, target, more?)`, `habitRow(n,
-  name, more?)`, `checkInRow(habit, day)` (its id the UUID v5 the app gives it),
-  `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app gives it), `STARTER_AREAS` and
-  `goalsSwitchServer()` (which seeds the starter set the first time on).
+  #162), `features/goals/reviewSummary.test.ts` and `features/goals/goalsRows.test.ts`;
+  `@/test/goals` has `goalsProfileRow(enabled, areasSeeded?)`, `lifeAreaRow(n, name, more?)`,
+  `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it), `goalRow(n, name, year,
+  more?)`, `numberGoalRow(n, name, year, numbers, more?)`, `goalListRow(n, goal)`, `habitGoalRow(n,
+  name, year, habit, target, more?)`, `habitRow(n, name, more?)`, `checkInRow(habit, day)` (its id
+  the UUID v5 the app gives it), `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app
+  gives it), `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time
+  on).
 
 ## Ideas
 
