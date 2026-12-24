@@ -42,27 +42,24 @@ beforeEach(() => {
 const button = (name: string) => screen.findByRole('button', { name });
 
 describe('A Link’s row', () => {
-  /** The names of the rows that say the video is on this device. */
-  function marked(): string[] {
-    return screen
-      .queryAllByRole('link', { name: /на этом устройстве/ })
-      .map((row) => row.querySelector('.truncate')?.textContent ?? '');
+  /** Only the row of «Дюна» says that the video is on this device. */
+  async function expectOnlyFilmMarked() {
+    await waitFor(() => {
+      const marked = screen.getAllByRole('link', { name: /на этом устройстве/ });
+      expect(marked).toEqual([screen.getByRole('link', { name: /^Дюна, на этом устройстве/ })]);
+    });
   }
 
   it('says that the video is on this device, once all of it is', async () => {
     await keepDeviceCopy('v1', film.videoSize);
     await keepPiece('v2', 0, 9, series.videoSize);
     const app = renderApp(`/links/folders/${cinema.id}`);
-    await waitFor(() => {
-      expect(marked()).toEqual(['Дюна, на этом устройстве']);
-    });
+    await expectOnlyFilmMarked();
     expect(screen.getByRole('link', { name: /^Дюна/ })).toHaveTextContent('youtu.be · видео');
     app.unmount();
 
     renderApp('/links?q=дюна', { offline: true });
-    await waitFor(() => {
-      expect(marked()).toEqual(['Дюна, на этом устройстве']);
-    });
+    await expectOnlyFilmMarked();
   });
 });
 

@@ -1950,16 +1950,19 @@ the cards the Member may see (their own and the Children's); the client still fi
     alone say whether a copy is complete (`completeVideos`) and what is missing (`missingPieces`);
     there is no flag beside them, as iOS may drop the cache. `videoPieces.ts` has the rules, pure.
   - **The queue** is in `localStorage`, so it goes on after a restart. Without a connection (or a
-    session) it is `paused` and tried again when the server is reachable, or after 5 seconds
-    doubling to 5 minutes. No room, or another failure, ends that video only; what is left of a
-    failed save is kept for «Попробовать ещё раз» and dropped at the next start.
+    session, or while the server is being updated: 502 to 504) it is `paused` and tried again when
+    the server is reachable or the app comes to the foreground, or after 5 seconds doubling to 5
+    minutes. No room, or another failure, ends that video only; what is left of a failed save is
+    kept for «Попробовать ещё раз» and dropped at the next start. One tab saves at a time (a Web
+    Lock); the others follow the queue by its `storage` event, without the per cent.
   - **Playing**: `VideoSection` plays `/device-videos/<video id>` when the copy was there as the
     Link was opened; only the service worker answers that address (see PWA). A copy that fails is
     dropped and the server's plays. Without a service worker in control (`useCanKeepVideos`) nothing
     is offered for saving, and the server's plays.
   - **It goes with its video**: `keepOnly` drops what no Link of the Member names, from
     `usePulledRows('link')`, which is `undefined` until a pull has brought the Links, so none is
-    dropped by mistake. Logout drops all, after a warning (`ProfilePage`).
+    dropped by mistake. Logout drops all, after a warning (`ProfilePage`), and so does another
+    Member logging in on this device (`claimLocalStore`), with every other kept file.
   - **Where it shows**: `DeviceVideoRows` on the Link's screen, a mark on `LinkRow`, and Settings
     «Видео на устройстве» (`DeviceVideosPage`), whose row shows the size of all, only with any.
   - Tested by `deviceVideos.test.tsx`, `deviceVideosPlaces.test.tsx` (`@/test/deviceVideos`: a

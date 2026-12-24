@@ -29,13 +29,14 @@ export class KeptFiles {
 
   /** Keeps a copy of the file's response (its body is read here: pass a clone). */
   async keep(url: string, response: Response): Promise<void> {
-    await this.put(url, response);
+    await this.put(url, response).catch(() => undefined);
   }
 
   /**
-   * Downloads the file and keeps it, whole or not at all; `false` when this device can't keep it
-   * (no room). Rejects as `download` does. `download` may answer `undefined`, that it isn't
-   * wanted any more; neither is one that arrives after a logout.
+   * Downloads the file and keeps it, whole or not at all; `false` when this device has no room for
+   * it. Rejects as `download` does, and when the file can't be kept for another reason. `download`
+   * may answer `undefined`, that it isn't wanted any more; neither is one that arrives after a
+   * logout.
    */
   async fetch(url: string, download: () => Promise<Response | undefined>): Promise<boolean> {
     const before = cleared;
@@ -82,11 +83,14 @@ export class KeptFiles {
 
   private async put(url: string, response: Response): Promise<boolean> {
     const cache = await this.open();
-    if (cache === undefined) return false;
-    return cache.put(url, response).then(
-      () => true,
-      () => false,
-    );
+    if (cache === undefined) throw new Error('No Cache Storage to keep the file in');
+    try {
+      await cache.put(url, response);
+      return true;
+    } catch (failure: unknown) {
+      if (failure instanceof DOMException && failure.name === 'QuotaExceededError') return false;
+      throw failure;
+    }
   }
 }
 

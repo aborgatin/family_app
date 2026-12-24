@@ -40,11 +40,13 @@ registerRoute(
 // never comes here.
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith(DEVICE_VIDEOS),
-  ({ url, request }) => {
+  ({ url, request, event }) => {
     const videoId = videoAtPath(url.pathname);
     return videoId === undefined
       ? Promise.resolve(new Response(null, { status: 404 }))
-      : playDeviceVideo(videoId, request.headers.get('Range'));
+      : playDeviceVideo(videoId, request.headers.get('Range'), (sending) => {
+          event.waitUntil(sending);
+        });
   },
 );
 

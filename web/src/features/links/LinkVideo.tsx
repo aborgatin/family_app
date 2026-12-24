@@ -40,15 +40,17 @@ export function VideoSection({ link, videoId }: { link: Link; videoId: string })
 /**
  * Plays the Device copy as long as it is there and works; one that doesn't is dropped, and the
  * server's takes its place. From the server, without a connection the screen says playing needs one
- * (or a Device copy), and the player is back with the connection. A video the server can't give, or this browser can't
- * show, says so too; the rest of the Link stays.
+ * (or a Device copy), and the player is back with the connection. A video the server can't give, or
+ * this browser can't show, says so too; the rest of the Link stays.
  */
 function Player({ link, videoId, onDevice }: { link: Link; videoId: string; onDevice: boolean }) {
   const { t } = useTranslation();
   const canKeep = useCanKeepVideos();
   // One saved while the Member watches doesn't take the player's place.
-  const [openedOnDevice] = useState(onDevice);
-  if (openedOnDevice && onDevice && canKeep) {
+  const [fromDevice, setFromDevice] = useState(onDevice);
+  // Nor does one removed and then saved again.
+  if (fromDevice && !onDevice) setFromDevice(false);
+  if (fromDevice && onDevice && canKeep) {
     return (
       <VideoPlayer
         key="device"

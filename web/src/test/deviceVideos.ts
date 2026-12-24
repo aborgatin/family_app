@@ -13,9 +13,6 @@ export const VIDEO_CACHE = 'family-app-device-videos';
 
 export const MEGABYTE = 1024 * 1024;
 
-/** The most the app asks for at once. */
-export const PIECE = 2 * MEGABYTE;
-
 let installed = false;
 
 /** The page is under a service worker, as an installed app is; jsdom has none. */

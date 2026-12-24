@@ -197,10 +197,10 @@ plus spacing `n`).
   screen («Готово» in the nav bar).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
   whether it starts from a swipe, edit mode ⊖, right-click or a «Удалить …» row. A full swipe only
-  reveals «Удалить». Two exceptions: the × on a suggestion (`SuggestionRows`) removes the name
+  reveals «Удалить». Three exceptions: the × on a suggestion (`SuggestionRows`) removes the name
   from the Item history at once, since the name comes back as soon as it is used again (#78); and
   the × of a `RemovableChips` chip, which takes Items off a List at once and offers «Отменить»
-  (#256).
+  (#256); and «Убрать» on a video kept on this device, which loses nothing (#290).
 
 ## Components
 
@@ -666,7 +666,8 @@ will be while its list loads («Взрослые», «Дети», «Поля п�
 A row that can be deleted, usually in an edit-mode list (`GroupedSection` with `edit`): `title` (a
 string: it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow`, optional `to`
 (opens a screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action sheet) and
-`onDelete`, which runs only after the action sheet's «Удалить». Every way in asks first:
+`onDelete`, which runs only after the action sheet's «Удалить». Every way in asks first (but see
+`removeLabel`):
 
 - **Edit mode**: a red ⊖ at the left, a button named «Удалить «<title>»» (Tab reaches it,
   Enter / Space presses it). In a `SortableList` (below) the row takes its `sortable` and shows

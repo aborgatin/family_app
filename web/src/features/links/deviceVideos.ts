@@ -73,8 +73,14 @@ export function useDeviceVideos(): DeviceVideos {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-/** The queue as this device remembers it: also after a restart. */
-const storedQueue = deviceValue('family-app.videos-to-save');
+/** The queue as this device remembers it: also after a restart, and in every tab. */
+const QUEUE_KEY = 'family-app.videos-to-save';
+const storedQueue = deviceValue(QUEUE_KEY);
+
+// Also while nobody's queue runs: another Member's goes as this one logs in.
+onKeptFilesCleared(() => {
+  storedQueue.write(null);
+});
 
 function readQueue(): QueuedVideo[] {
   try {
@@ -92,8 +98,12 @@ function isQueuedVideo(value: unknown): value is QueuedVideo {
 }
 
 function setQueue(queue: readonly QueuedVideo[]) {
-  const firstBefore = state.queue[0]?.videoId;
   storedQueue.write(queue.length === 0 ? null : JSON.stringify(queue));
+  showQueue(queue);
+}
+
+function showQueue(queue: readonly QueuedVideo[]) {
+  const firstBefore = state.queue[0]?.videoId;
   update({
     queue,
     // Another one's turn: nothing is known of it yet.
@@ -116,12 +126,18 @@ async function readCopies() {
   update({ copies: completeVideos(urls ?? []) });
 }
 
+/** The last forgetting: a save waits for it, or it would count pieces that are about to go. */
+let forgetting = Promise.resolve();
+
 /** Forgets the kept pieces of every video `keep` refuses. */
-async function forgetPiecesExcept(keep: (videoId: string) => boolean) {
-  await deviceVideos.forgetExcept((url) => {
-    const piece = pieceAt(url);
-    return piece !== undefined && keep(piece.videoId);
-  });
+function forgetPiecesExcept(keep: (videoId: string) => boolean): Promise<void> {
+  forgetting = forgetting.then(() =>
+    deviceVideos.forgetExcept((url) => {
+      const piece = pieceAt(url);
+      return piece !== undefined && keep(piece.videoId);
+    }),
+  );
+  return forgetting;
 }
 
 /** The save under way, to stop it. */
@@ -175,8 +191,16 @@ export async function keepOnly(videoIds: ReadonlySet<string>) {
 
 type Outcome = 'saved' | 'stopped' | 'paused' | SaveFailure;
 
-/** Fetches and keeps what is missing of the video, piece by piece. */
-async function save({ videoId, size }: QueuedVideo, signal: AbortSignal): Promise<Outcome> {
+/** Answers of a server that is being updated: it is back in a moment. */
+const COMING_BACK = [502, 503, 504];
+
+/** Fetches and keeps what is missing of the video, piece by piece; `onPiece` after each. */
+async function save(
+  { videoId, size }: QueuedVideo,
+  signal: AbortSignal,
+  onPiece: () => void,
+): Promise<Outcome> {
+  await forgetting;
   const kept = await deviceVideos.urls();
   if (kept === undefined) return 'failed';
   const missing = missingPieces(videoId, size, kept, PIECE);
@@ -200,6 +224,7 @@ async function save({ videoId, size }: QueuedVideo, signal: AbortSignal): Promis
       if (signal.aborted) return 'stopped';
       if (!fits) return 'noRoom';
       left -= length;
+      onPiece();
       if (state.paused) update({ paused: false });
       show();
     }
@@ -208,7 +233,8 @@ async function save({ videoId, size }: QueuedVideo, signal: AbortSignal): Promis
     if (signal.aborted) return 'stopped';
     const { code, status } = asApiError(failure);
     // Without a session, as without a connection, the others would fail too.
-    return code === NETWORK_UNAVAILABLE || status === 401 ? 'paused' : 'failed';
+    const wait = code === NETWORK_UNAVAILABLE || status === 401 || COMING_BACK.includes(status);
+    return wait ? 'paused' : 'failed';
   }
 }
 
@@ -222,13 +248,39 @@ async function bytesOf(response: Response): Promise<ArrayBuffer> {
 }
 
 /**
+ * Calls `work` once no other tab of the app is at it, and keeps the others from it until `ended`:
+ * two tabs would save the same video twice. A browser without locks calls it at once.
+ */
+function inOneTab(work: () => void, ended: AbortSignal) {
+  const { locks } = navigator as { locks?: LockManager };
+  if (locks === undefined) {
+    work();
+    return;
+  }
+  const untilEnded = () =>
+    new Promise<void>((resolve) => {
+      if (ended.aborted) {
+        resolve();
+        return;
+      }
+      ended.addEventListener('abort', () => {
+        resolve();
+      });
+      work();
+    });
+  // Ended while still waiting for the other tab: nothing to do any more.
+  locks.request('family-app.save-videos', { signal: ended }, untilEnded).catch(() => undefined);
+}
+
+/**
  * Runs the queue until the returned function is called, which leaves it, and what is on the device,
  * for the next time. One that waits for a connection goes on once the server is reachable again (the
- * sync engine finds out, also on coming to the foreground), and is tried after 5 seconds doubling to
- * 5 minutes.
+ * sync engine finds out) or the app comes to the foreground, and is tried after 5 seconds doubling
+ * to 5 minutes. One tab saves at a time; the others follow its queue.
  */
 export function startDeviceVideos(): () => void {
   const retry = backoff(5000, 5 * 60_000);
+  const ended = new AbortController();
   let stopped = false;
   // A function: across an `await`, TypeScript would take the variable for unchanged.
   const isStopped = () => stopped;
@@ -242,7 +294,7 @@ export function startDeviceVideos(): () => void {
       const { videoId } = video;
       const controller = new AbortController();
       saving = { videoId, controller };
-      const outcome = await save(video, controller.signal);
+      const outcome = await save(video, controller.signal, retry.worked);
       if (isStopped()) return;
       saving = undefined;
       if (outcome === 'paused') {
@@ -270,14 +322,20 @@ export function startDeviceVideos(): () => void {
   async function begin() {
     setQueue(readQueue());
     // What is left of a save that failed and wasn't tried again only takes room.
-    const complete = completeVideos((await deviceVideos.urls()) ?? []);
+    const urls = await deviceVideos.urls();
     if (isStopped()) return;
-    await forgetPiecesExcept((videoId) => complete.has(videoId) || isQueued(videoId));
-    if (isStopped()) return;
+    // Not read, for once: nothing says then what is complete.
+    if (urls !== undefined) {
+      const complete = completeVideos(urls);
+      await forgetPiecesExcept((videoId) => complete.has(videoId) || isQueued(videoId));
+      if (isStopped()) return;
+    }
     await readCopies();
     if (isStopped()) return;
-    run = goOn;
-    goOn();
+    inOneTab(() => {
+      run = goOn;
+      goOn();
+    }, ended.signal);
   }
   void begin();
 
@@ -289,14 +347,26 @@ export function startDeviceVideos(): () => void {
     stopSaving();
     update({ copies: new Map(), failures: new Map() });
   });
-  // The system may have made room while the app was away.
+  // The system may have made room while the app was away, and cut off a save.
   const onVisible = () => {
-    if (document.visibilityState === 'visible') void readCopies();
+    if (document.visibilityState !== 'visible') return;
+    void readCopies();
+    run?.();
   };
   document.addEventListener('visibilitychange', onVisible);
+  // Another tab changed the queue: it saved the first one, or its Member asked or cancelled there.
+  const onStored = ({ key }: StorageEvent) => {
+    if (key !== QUEUE_KEY) return;
+    showQueue(readQueue());
+    if (saving !== undefined && !isQueued(saving.videoId)) stopSaving();
+    void readCopies();
+    run?.();
+  };
+  window.addEventListener('storage', onStored);
 
   return () => {
     stopped = true;
+    ended.abort();
     run = undefined;
     retry.cancel();
     stopSaving();
@@ -304,6 +374,7 @@ export function startDeviceVideos(): () => void {
     unsubscribeReachable();
     unsubscribeCleared();
     document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('storage', onStored);
     state = NOTHING;
   };
 }

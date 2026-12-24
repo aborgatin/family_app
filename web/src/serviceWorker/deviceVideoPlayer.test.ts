@@ -55,4 +55,22 @@ describe('Playing a Device copy', () => {
 
     await expect(response.text()).rejects.toThrow();
   });
+
+  it('is under way until all is sent, or the player wants no more', async () => {
+    await keepVideo();
+    const ended: string[] = [];
+    const watch = (name: string) => (sending: Promise<void>) => {
+      void sending.then(() => ended.push(name));
+    };
+
+    const whole = await playDeviceVideo('v1', 'bytes=0-9', watch('whole'));
+    const left = await playDeviceVideo('v1', 'bytes=0-9', watch('left'));
+    await Promise.resolve();
+    expect(ended).toEqual([]);
+
+    await whole.text();
+    expect(ended).toEqual(['whole']);
+    await left.body?.cancel();
+    expect(ended).toEqual(['whole', 'left']);
+  });
 });

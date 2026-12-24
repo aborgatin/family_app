@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCaches } from '@/test/cacheStorage';
 import {
   installWorker,
@@ -12,7 +12,7 @@ import {
   rangesServer,
   VIDEO_CACHE,
 } from '@/test/deviceVideos';
-import { anna, sessionHandler } from '@/test/fixtures';
+import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { folderRow, linkRow } from '@/test/links';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -43,6 +43,10 @@ beforeEach(() => {
   syncServer.seed('folder', [cinema]);
   syncServer.seed('link', [film, series, party]);
   installWorker();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const button = (name: string) => screen.findByRole('button', { name });
@@ -134,6 +138,53 @@ describe('Saving a video on the device', () => {
     expect(videos.reads).toEqual(['v1 2', 'v1 4']);
   });
 
+  it('cancelled and asked for again at once is saved whole', async () => {
+    const videos = rangesServer({ v1: SIZE });
+    const release = videos.holdAfter(1);
+    const user = userEvent.setup();
+    renderApp(`/links/${film.id}`);
+    await user.click(await button('Сохранить на устройство'));
+    await waitFor(() => {
+      expect(keptPieces()).toEqual({ v1: [0] });
+    });
+    // Taking the first piece off the device takes a while.
+    const cache = await fakeCaches.open(VIDEO_CACHE);
+    const forget = cache.delete.bind(cache);
+    let forgetNow = () => {};
+    vi.spyOn(cache, 'delete').mockImplementationOnce(async (url) => {
+      await new Promise<void>((resolve) => {
+        forgetNow = resolve;
+      });
+      return forget(url);
+    });
+
+    await user.click(await button('Отменить'));
+    release();
+    await user.click(await button('Сохранить на устройство'));
+    forgetNow();
+
+    expect(await screen.findByText('На этом устройстве')).toBeInTheDocument();
+    expect(keptPieces()).toEqual({ v1: [0, 2, 4] });
+  });
+
+  it('says «Не получилось» for a device that fails for another reason than room', async () => {
+    rangesServer({ v1: SIZE });
+    const cache = await fakeCaches.open(VIDEO_CACHE);
+    const put = cache.put.bind(cache);
+    vi.spyOn(cache, 'put').mockImplementation((url, response) =>
+      typeof url === 'string' && url.includes('/v1/2')
+        ? Promise.reject(new DOMException('', 'UnknownError'))
+        : put(url, response),
+    );
+    const user = userEvent.setup();
+    renderApp(`/links/${film.id}`);
+
+    await user.click(await button('Сохранить на устройство'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не получилось сохранить');
+    expect(keptPieces()).toEqual({ v1: [0] });
+  });
+
   it('is offered for a video from the phone too, which has no «Удалить видео»', async () => {
     rangesServer({ v3: 100 });
     const user = userEvent.setup();
@@ -185,6 +236,30 @@ describe('A video on the device', () => {
     expect(await player()).toHaveAttribute('src', DEVICE_URL);
   });
 
+  it('removed and saved again while the Member watches doesn’t take the player’s place', async () => {
+    await keepDeviceCopy('v1', SIZE);
+    rangesServer({ v1: SIZE });
+    const user = userEvent.setup();
+    renderApp(`/links/${film.id}`);
+    await user.click(await button('Убрать с устройства'));
+    await user.click(await button('Сохранить на устройство'));
+    await screen.findByText('На этом устройстве');
+
+    expect(await player()).toHaveAttribute('src', SERVER_URL);
+  });
+
+  it('stays when the device can’t say at the start what it has', async () => {
+    await keepDeviceCopy('v1', SIZE);
+    const cache = await fakeCaches.open(VIDEO_CACHE);
+    vi.spyOn(cache, 'keys').mockRejectedValueOnce(new DOMException('', 'UnknownError'));
+    const app = renderApp('/settings');
+    await screen.findByRole('link', { name: /^Видео на устройстве/ });
+
+    await app.router.navigate(`/links/${film.id}`);
+
+    expect(await screen.findByText('На этом устройстве')).toBeInTheDocument();
+  });
+
   it('is removed at once, and is still there for the Family', async () => {
     await keepDeviceCopy('v1', SIZE);
     await keepDeviceCopy('v2', 3 * MEGABYTE);
@@ -223,12 +298,15 @@ describe('A video on the device', () => {
   it('goes on logout, with what is still being saved', async () => {
     server.use(http.post('/api/auth/logout', () => new HttpResponse(null, { status: 204 })));
     await keepDeviceCopy('v2', 3 * MEGABYTE);
-    const videos = rangesServer({ v1: SIZE });
+    const videos = rangesServer({ v1: SIZE, v3: 100 });
     const release = videos.holdAfter(1);
     const user = userEvent.setup();
     const app = renderApp(`/links/${film.id}`);
     await user.click(await button('Сохранить на устройство'));
     await bar();
+    await goTo(app, party, 'Видео');
+    await user.click(await button('Сохранить на устройство'));
+    await screen.findByText('В очереди');
 
     await app.router.navigate('/settings/profile');
     await user.click(await button('Выйти'));
@@ -237,12 +315,34 @@ describe('A video on the device', () => {
     );
     await screen.findByRole('button', { name: 'Войти' });
     release();
-
-    expect(keptPieces()).toEqual({});
     app.unmount();
     renderApp(`/links/${film.id}`);
     expect(await button('Сохранить на устройство')).toBeInTheDocument();
     expect(keptPieces()).toEqual({});
+    expect(videos.reads).toEqual(['v1 0', 'v1 2']);
+  });
+
+  it('goes, with the queue, when another Member logs in on this device', async () => {
+    await keepDeviceCopy('v2', 3 * MEGABYTE);
+    const videos = rangesServer({ v1: SIZE });
+    const release = videos.holdAfter(1);
+    const user = userEvent.setup();
+    const app = renderApp(`/links/${film.id}`);
+    await user.click(await button('Сохранить на устройство'));
+    await waitFor(() => {
+      expect(keptPieces()).toEqual({ v1: [0], v2: [0] });
+    });
+    // Anna's session ended, with no logout.
+    app.unmount();
+    release();
+    videos.reads.length = 0;
+    server.use(sessionHandler({ bootstrapRequired: false, member: boris }).handler);
+
+    renderApp(`/links/${film.id}`);
+
+    expect(await button('Сохранить на устройство')).toBeInTheDocument();
+    expect(keptPieces()).toEqual({});
+    expect(videos.reads).toEqual([]);
   });
 });
 
@@ -294,6 +394,79 @@ describe('Several videos to save', () => {
     expect(videos.reads.filter((read) => read === 'v1 0')).toHaveLength(1);
   });
 
+  it('go on as the app is opened again after a part broke off', async () => {
+    rangesServer({ v1: SIZE });
+    // The server answered, and the phone went to sleep in the middle of the part.
+    vi.spyOn(Response.prototype, 'arrayBuffer').mockRejectedValueOnce(new TypeError('Load failed'));
+    const user = userEvent.setup();
+    renderApp(`/links/${film.id}`);
+    await user.click(await button('Сохранить на устройство'));
+    expect(await screen.findByText('Продолжим, когда появится интернет')).toBeInTheDocument();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(await screen.findByText('На этом устройстве')).toBeInTheDocument();
+  });
+
+  it('wait while the server is being updated', async () => {
+    const videos = rangesServer({ v1: SIZE });
+    videos.failWith(502, 'unknown');
+    const user = userEvent.setup();
+    renderApp(`/links/${film.id}`);
+    await user.click(await button('Сохранить на устройство'));
+
+    expect(await screen.findByText('Продолжим, когда появится интернет')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('can be cancelled, and added to, in another tab', async () => {
+    const videos = rangesServer({ v1: SIZE, v3: 100 });
+    const release = videos.holdAfter(1);
+    const user = userEvent.setup();
+    renderApp(`/links/${film.id}`);
+    await user.click(await button('Сохранить на устройство'));
+    await waitFor(() => {
+      expect(keptPieces()).toEqual({ v1: [0] });
+    });
+
+    const key = 'family-app.videos-to-save';
+    localStorage.setItem(key, JSON.stringify([{ videoId: 'v3', size: 100 }]));
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+    release();
+
+    expect(await button('Сохранить на устройство')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(keptPieces()).toEqual({ v3: [0] });
+    });
+  });
+
+  it('are saved by one tab at a time', async () => {
+    const videos = rangesServer({ v1: SIZE });
+    let otherTabCloses = () => {};
+    const locks = {
+      request: async (_name: string, _options: LockOptions, hold: () => Promise<void>) => {
+        await new Promise<void>((resolve) => {
+          otherTabCloses = resolve;
+        });
+        await hold();
+      },
+    };
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+    try {
+      const user = userEvent.setup();
+      renderApp(`/links/${film.id}`);
+      await user.click(await button('Сохранить на устройство'));
+      expect(await bar()).toBeInTheDocument();
+      expect(videos.reads).toEqual([]);
+
+      otherTabCloses();
+
+      expect(await screen.findByText('На этом устройстве')).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
   it('can be asked for with no connection', async () => {
     rangesServer({ v1: SIZE });
     const user = userEvent.setup();
@@ -334,7 +507,8 @@ describe('Several videos to save', () => {
   });
 
   it('with no room says so, keeps nothing of that video, and goes on with the next', async () => {
-    rangesServer({ v1: SIZE, v3: 100 });
+    const videos = rangesServer({ v1: SIZE, v3: 100 });
+    const release = videos.holdAfter(0);
     const cache = await fakeCaches.open(VIDEO_CACHE);
     const put = cache.put.bind(cache);
     vi.spyOn(cache, 'put').mockImplementation((url, response) =>
@@ -345,14 +519,16 @@ describe('Several videos to save', () => {
     const user = userEvent.setup();
     const app = renderApp(`/links/${film.id}`);
     await user.click(await button('Сохранить на устройство'));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Не хватило места на устройстве');
-    expect(await button('Сохранить на устройство')).toBeInTheDocument();
-    expect(keptPieces()).toEqual({});
-
     await goTo(app, party, 'Видео');
     await user.click(await button('Сохранить на устройство'));
+    await screen.findByText('В очереди');
+    release();
+
     expect(await screen.findByText('На этом устройстве')).toBeInTheDocument();
+    expect(keptPieces()).toEqual({ v3: [0] });
+    await goTo(app, film, 'Дюна');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не хватило места на устройстве');
+    expect(await button('Сохранить на устройство')).toBeInTheDocument();
   });
 
   it('go on after one the server refuses', async () => {
@@ -411,6 +587,22 @@ describe('A video gone for the Member', () => {
     });
   });
 
+  it('goes from the device when the Member deletes it here', async () => {
+    await keepDeviceCopy('v1', SIZE);
+    const user = userEvent.setup();
+    renderApp(`/links/${film.id}`);
+    await screen.findByText('На этом устройстве');
+
+    await user.click(await button('Удалить видео'));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Удалить' }),
+    );
+
+    await waitFor(() => {
+      expect(keptPieces()).toEqual({});
+    });
+  });
+
   it('is no longer saved, nor waited for', async () => {
     const videos = rangesServer({ v1: SIZE, v2: 3 * MEGABYTE });
     const release = videos.holdAfter(1);
@@ -438,14 +630,12 @@ describe('A video gone for the Member', () => {
   it('is kept until a pull has said which Links there are', async () => {
     await keepDeviceCopy('v1', SIZE);
     const release = syncServer.holdPulls();
-    renderApp('/settings');
+    const app = renderApp('/settings');
     await screen.findByRole('heading', { level: 1, name: 'Настройки' });
     expect(keptPieces()).toEqual({ v1: [0] });
 
     release();
-    await waitFor(() => {
-      expect(syncServer.row('link', film.id)).toBeDefined();
-    });
-    expect(keptPieces()).toEqual({ v1: [0] });
+    await app.router.navigate(`/links/${film.id}`);
+    expect(await screen.findByText('На этом устройстве')).toBeInTheDocument();
   });
 });
