@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -15,8 +16,8 @@ import org.springframework.context.annotation.Primary;
 /**
  * The store of large files for tests: objects in a map. As {@link InMemoryFileStore}, a test sees
  * and changes what is stored, makes deletes fail, looks around while an object is being written
- * ({@link #whileWriting}), and sees which ranges were read ({@link #reads}). Import {@link Config}
- * and call {@link #reset} in {@code @BeforeEach}.
+ * ({@link #whileWriting}, {@link #onceWhileWriting}), and sees which ranges were read ({@link
+ * #reads}). Import {@link Config} and call {@link #reset} in {@code @BeforeEach}.
  */
 public final class InMemoryLargeFileStore implements LargeFileStore {
 
@@ -96,6 +97,27 @@ public final class InMemoryLargeFileStore implements LargeFileStore {
   /** From now on, runs {@code check} at every chunk that arrives, while the upload is open. */
   public void whileWriting(Runnable check) {
     onWrite = check;
+  }
+
+  /** Runs {@code change} once, while the next object is being written. */
+  public void onceWhileWriting(Change change) {
+    AtomicBoolean ran = new AtomicBoolean();
+    whileWriting(
+        () -> {
+          if (!ran.getAndSet(true)) {
+            try {
+              change.run();
+            } catch (Exception e) {
+              throw new IllegalStateException(e);
+            }
+          }
+        });
+  }
+
+  /** What a test does meanwhile; it may fail with any exception. */
+  @FunctionalInterface
+  public interface Change {
+    void run() throws Exception;
   }
 
   /** The ranges read since the last {@link #reset} or {@link #forgetReads}. */

@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.links.preview;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.aborgatin.familyapp.links.SavedLink;
 import io.github.aborgatin.familyapp.picture.SmallPictures;
 import io.github.aborgatin.familyapp.picture.UnusablePictureException;
 import java.io.ByteArrayInputStream;
@@ -47,9 +48,6 @@ public class PagePreviews {
   }
 
   private static final Logger log = LoggerFactory.getLogger(PagePreviews.class);
-
-  /** The longest title kept, in code points: as a Member's own. */
-  private static final int MAX_TITLE = 300;
 
   /** A page's metadata is at its start, so no more of it is read. */
   private static final int MAX_PAGE_BYTES = 1024 * 1024;
@@ -196,8 +194,8 @@ public class PagePreviews {
       return null;
     }
     String title = UNPRINTABLE.matcher(SPACES.matcher(text).replaceAll(" ")).replaceAll("").strip();
-    if (title.codePointCount(0, title.length()) > MAX_TITLE) {
-      title = title.substring(0, title.offsetByCodePoints(0, MAX_TITLE)).strip();
+    if (title.codePointCount(0, title.length()) > SavedLink.MAX_TITLE) {
+      title = title.substring(0, title.offsetByCodePoints(0, SavedLink.MAX_TITLE)).strip();
     }
     return title.isEmpty() ? null : title;
   }

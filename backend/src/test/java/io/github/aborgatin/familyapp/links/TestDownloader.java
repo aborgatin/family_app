@@ -3,7 +3,6 @@ package io.github.aborgatin.familyapp.links;
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import java.util.Map;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -83,13 +82,6 @@ record TestDownloader(MockMvc mvc, String key, String ip) {
   }
 
   ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
-    return mvc.perform(
-        request
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
-            .with(
-                r -> {
-                  r.setRemoteAddr(ip);
-                  return r;
-                }));
+    return KeyedCalls.send(mvc, key, ip, request);
   }
 }

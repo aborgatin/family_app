@@ -555,8 +555,8 @@ Links saved from then on are tried by themselves; older ones have «Скачат
 
 - **Log**: `docker compose logs -f downloader`. A line when a job is taken and one when it ends, by
   the job's id: `kept`, `LONG`, `TOO_LARGE`, `NOT_VIDEO`, or `FAILED` with the site and the
-  reason in our words; what the site said, addresses, titles and the key are never in it. To read
-  what a site says of an address:
+  reason in our words, or `NO_CONNECTION`, tried again later by itself; what the site said,
+  addresses, titles and the key are never in it. To read what a site says of an address:
   `docker compose exec downloader python -m family_downloader.guarded --ignore-config --simulate --
   '<address>'`. `the app refuses the key`: the key in `.env` changed without `docker compose up -d`.
 - **Update yt-dlp**, when a site that worked begins to fail (they change often):

@@ -647,6 +647,11 @@ describe('The search', () => {
     await waitFor(() => {
       expect(linkRows('Найдено')).toHaveLength(2);
     });
+    // ё as a Mac's file names have it: е with a combining diaeresis.
+    await search(user, 'зеле\u0308н');
+    await waitFor(() => {
+      expect(linkRows('Найдено')).toHaveLength(2);
+    });
     await search(user, 'elka');
     await waitFor(() => {
       expect(linkRows('Найдено')).toEqual(['web · Зелёная миля | Еда · shop.example']);

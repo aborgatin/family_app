@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -85,10 +86,20 @@ def answer(request: BaseHTTPRequestHandler, status: int, body: bytes = b"", **he
     request.wfile.write(body)
 
 
+@dataclass(frozen=True)
+class Redirect:
+    to: str
+
+
 class Site(_Server):
-    """`pages[name]` is what the site says `/watch/<name>` is; its files are `/media/<file>`."""
+    """`pages[name]` is what the site says `/watch/<name>` is; its files are `/media/<file>`.
+
+    `real` holds what yt-dlp's own sites answer, by the beginning of `<host>/<path>`: a page's text,
+    JSON, a file, a status, or where it redirects to. What isn't there is a 404.
+    """
 
     def __init__(self):
+        self.real: dict[str, str | dict | Path | int | Redirect] = {}
         self.pages: dict[str, dict] = {}
         self.asked: list[str] = []
         super().__init__(self._answer)
@@ -114,10 +125,30 @@ class Site(_Server):
 
     def _answer(self, request) -> None:
         self.asked.append(request.path)
+        request.rfile.read(int(request.headers.get("Content-Length") or 0))
         _, kind, name = request.path.split("/", 2)
         if kind == "api":
             page = self.pages.get(name)
             answer(request, 200 if page else 404, json.dumps(page).encode())
+        elif kind == "real":
+            said = next((said for start, said in self.real.items() if name.startswith(start)), 404)
+            if isinstance(said, int):
+                answer(request, said)
+            elif isinstance(said, Redirect):
+                answer(request, 302, Location=said.to)
+            elif isinstance(said, Path):
+                answer(request, 200, said.read_bytes())
+            else:
+                answer(request, 200, (said if isinstance(said, str) else json.dumps(said)).encode())
+        elif kind == "silent":  # Takes the question and never answers.
+            time.sleep(10)
+        elif kind in ("cut", "half"):  # The connection ends before the answer does.
+            request.close_connection = True
+            if kind == "half":
+                request.send_response(200)
+                request.send_header("Content-Length", "100000")
+                request.end_headers()
+                request.wfile.write(b"\0" * 5000)
         elif kind == "to":  # A redirect, wherever the test says.
             answer(request, 302, Location=self.pages[name]["location"])
         elif kind == "text":  # As a manifest the test wrote.

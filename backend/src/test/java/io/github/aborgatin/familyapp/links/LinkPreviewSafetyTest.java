@@ -121,7 +121,7 @@ class LinkPreviewSafetyTest extends PreviewTest {
 
     assertThat(connections()).isEmpty();
     // Refused for good, not tried again.
-    clock.set(clock.instant().plus(Duration.ofDays(1)));
+    clock.later(Duration.ofDays(1));
     internet.resolves("site.example", "93.184.215.14");
     previewsRead();
     assertThat(field(film, "pageTitle")).isNull();
@@ -281,7 +281,7 @@ class LinkPreviewSafetyTest extends PreviewTest {
 
     save(PAGE);
     previewsRead();
-    clock.set(clock.instant().plus(Duration.ofDays(1)));
+    clock.later(Duration.ofDays(1));
     previewsRead();
 
     assertThat(field(film, "pageTitle")).isNull();

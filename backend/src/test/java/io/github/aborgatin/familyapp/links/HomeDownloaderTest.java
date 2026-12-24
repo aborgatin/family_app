@@ -159,12 +159,73 @@ class HomeDownloaderTest {
   void whatTheServerLostThreeTimesWaitsForHomeToo() throws Exception {
     for (int i = 0; i < 3; i++) {
       server.takeId();
-      later(Duration.ofMinutes(10));
+      clock.later(Duration.ofMinutes(10));
     }
 
     assertThat(server.take()).isNull();
     assertThat(state()).isEqualTo(WAITING);
     assertThat(home.take()).isNotNull();
+  }
+
+  // No connection to the site
+
+  @Test
+  void aSiteNotReachedFromHomeIsTriedAgainThereAfterAWhile() throws Exception {
+    server.result(server.takeId(), "FAILED");
+    String cutOff = home.takeId();
+    home.going(cutOff, true);
+    home.result(cutOff, "NO_CONNECTION").andExpect(status().isNoContent());
+
+    assertThat(state()).isEqualTo(WAITING);
+    home.going(cutOff, true).andExpect(status().isGone());
+    assertThat(home.take()).isNull(); // Not at once: the downloader asks every few seconds.
+    clock.later(Duration.ofMinutes(10).minusSeconds(1));
+    assertThat(home.take()).isNull();
+    clock.later(Duration.ofSeconds(1));
+    assertThat(server.take()).isNull();
+    home.upload(home.takeId(), VideoFiles.H264).andExpect(status().isNoContent());
+    assertThat(fields().get("videoId")).isNotNull();
+  }
+
+  @Test
+  void aSiteNeverReachedFromHomeHasFailedAfterTwentyTries() throws Exception {
+    server.result(server.takeId(), "FAILED");
+    for (int tried = 1; tried <= 20; tried++) {
+      assertThat(state()).isEqualTo(WAITING);
+      home.result(home.takeId(), "NO_CONNECTION");
+      assertThat(home.take()).isNull();
+      clock.later(Duration.ofMinutes(10L * tried)); // Each wait is longer.
+    }
+
+    assertThat(state()).isEqualTo("FAILED");
+    assertThat(home.take()).isNull();
+  }
+
+  @Test
+  void aSiteNotReachedFromHomeWaitsNoLongerThanSevenDays() throws Exception {
+    server.result(server.takeId(), "FAILED");
+    home.result(home.takeId(), "NO_CONNECTION");
+    clock.later(Duration.ofDays(7));
+
+    downloads.endLost();
+
+    assertThat(state()).isEqualTo("FAILED");
+  }
+
+  @Test
+  void whatTheServerReachedInNoneOfThreeTriesGoesHome() throws Exception {
+    for (int tried = 1; tried <= 3; tried++) {
+      assertThat(home.take()).isNull();
+      server.result(server.takeId(), "NO_CONNECTION");
+      assertThat(server.take()).isNull();
+      if (tried < 3) {
+        assertThat(state()).isNotEqualTo(WAITING);
+        clock.later(Duration.ofMinutes(10L * tried));
+      }
+    }
+
+    assertThat(state()).isEqualTo(WAITING);
+    assertThat(home.take()).isNotNull(); // The server's wait is not home's.
   }
 
   // The Mac asleep
@@ -177,7 +238,7 @@ class HomeDownloaderTest {
       String lost = home.takeId();
       home.going(lost, true);
       assertThat(state()).isEqualTo("DOWNLOADING");
-      later(Duration.ofHours(20));
+      clock.later(Duration.ofHours(20));
       downloads.endLost(); // What the app does by itself every few minutes.
       assertThat(state()).isEqualTo(WAITING);
       home.going(lost, true).andExpect(status().isGone());
@@ -195,7 +256,7 @@ class HomeDownloaderTest {
     server.result(server.takeId(), "FAILED");
     String old = home.takeId();
     home.going(old, true);
-    later(Duration.ofDays(14));
+    clock.later(Duration.ofDays(14));
     downloads.endLost();
     assertThat(state()).isEqualTo("FAILED");
 
@@ -208,12 +269,12 @@ class HomeDownloaderTest {
 
   @Test
   void whatNobodyAtHomeTookForSevenDaysHasFailed() throws Exception {
-    later(Duration.ofDays(3)); // Not waiting for home yet.
+    clock.later(Duration.ofDays(3)); // Not waiting for home yet.
     server.result(server.takeId(), "FAILED");
-    later(Duration.ofDays(7).minusSeconds(1));
+    clock.later(Duration.ofDays(7).minusSeconds(1));
     downloads.endLost();
     assertThat(state()).isEqualTo(WAITING);
-    later(Duration.ofSeconds(1));
+    clock.later(Duration.ofSeconds(1));
 
     downloads.endLost();
 
@@ -225,12 +286,12 @@ class HomeDownloaderTest {
   @Test
   void whatTheMacTookLateHasSevenDaysMore() throws Exception {
     server.result(server.takeId(), "FAILED");
-    later(Duration.ofDays(6));
+    clock.later(Duration.ofDays(6));
     home.takeId();
-    later(Duration.ofDays(7).minusSeconds(1));
+    clock.later(Duration.ofDays(7).minusSeconds(1));
     downloads.endLost();
     assertThat(state()).isEqualTo(WAITING);
-    later(Duration.ofSeconds(1));
+    clock.later(Duration.ofSeconds(1));
     downloads.endLost();
     assertThat(state()).isEqualTo("FAILED");
   }
@@ -294,19 +355,11 @@ class HomeDownloaderTest {
     String homes = home.takeId();
     pushApplied(anna, link(UUID.randomUUID(), cinema, "https://vimeo.com/2"));
     String servers = server.takeId();
-    AtomicBoolean began = new AtomicBoolean();
     AtomicBoolean uploaded = new AtomicBoolean();
-    files.whileWriting(
+    files.onceWhileWriting(
         () -> {
-          if (began.getAndSet(true)) {
-            return;
-          }
-          try {
-            server.upload(servers, VideoFiles.H264).andExpect(status().isNoContent());
-            uploaded.set(true);
-          } catch (Exception e) {
-            throw new IllegalStateException(e);
-          }
+          server.upload(servers, VideoFiles.H264).andExpect(status().isNoContent());
+          uploaded.set(true);
         });
 
     home.upload(homes, VideoFiles.H264).andExpect(status().isNoContent());
@@ -325,9 +378,5 @@ class HomeDownloaderTest {
 
   private Object state() throws Exception {
     return fields().get("videoState");
-  }
-
-  private void later(Duration duration) {
-    clock.set(clock.instant().plus(duration));
   }
 }

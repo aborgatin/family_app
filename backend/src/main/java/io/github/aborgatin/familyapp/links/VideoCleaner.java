@@ -2,10 +2,8 @@ package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.files.LargeEncryptedFiles;
 import io.github.aborgatin.familyapp.links.UnusedVideos.VideoUnused;
+import java.time.Duration;
 import java.util.UUID;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -30,43 +28,32 @@ class VideoCleaner {
   private final LinkRepository links;
   private final LargeEncryptedFiles files;
 
-  private final ScheduledExecutorService cleaner =
-      Executors.newSingleThreadScheduledExecutor(
-          runnable -> {
-            Thread thread = new Thread(runnable, "video-cleaner");
-            thread.setDaemon(true);
-            return thread;
-          });
+  private final BackgroundLoop loop;
 
   VideoCleaner(UnusedVideos unused, LinkRepository links, LargeEncryptedFiles files) {
     this.unused = unused;
     this.links = links;
     this.files = files;
+    this.loop = new BackgroundLoop("video-cleaner", this::clean);
   }
 
   @EventListener(ApplicationReadyEvent.class)
   void start() {
-    var unusedFuture = cleaner.scheduleWithFixedDelay(this::clean, 0, 30, TimeUnit.MINUTES);
+    loop.start(Duration.ZERO, Duration.ofMinutes(30));
   }
 
   @TransactionalEventListener
   void onVideoUnused(VideoUnused event) {
-    if (!cleaner.isShutdown()) {
-      cleaner.execute(this::clean);
-    }
+    loop.runSoon();
   }
 
   @EventListener(ContextClosedEvent.class)
   void stop() {
-    cleaner.shutdownNow();
+    loop.stop();
   }
 
   private void clean() {
-    try {
-      unused.due().forEach(this::delete);
-    } catch (RuntimeException e) { // Thrown on, it would end the schedule.
-      log.warn("Could not look for unused videos", e);
-    }
+    unused.due().forEach(this::delete);
   }
 
   private void delete(UUID videoId) {

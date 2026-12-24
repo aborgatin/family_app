@@ -11,16 +11,19 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from family_downloader import jobs
 from family_downloader.app import App, AppUnavailable
 from family_downloader.jobs import Downloader
 from family_downloader.settings import Settings
 
-from .fakes import KEY, FakeApp, Media, Site
+from .fakes import KEY, FakeApp, Media, Redirect, Site
 
 
-class JobsTest(unittest.TestCase):
+class JobsCase(unittest.TestCase):
+    """A downloader between a site and an app; the tests are below, and in `test_sites`."""
+
     def setUp(self):
         self.site, self.app = Site(), FakeApp()
         self.addCleanup(self.site.close)
@@ -65,6 +68,22 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(codecs, {s["codec_name"] for s in found["streams"]})
         self.assertEqual([], self.app.results)
 
+    def assertRefused(self, why: str) -> None:
+        self.assertEqual([("result", "FAILED")], self.without_going(), self.lines)
+        self.assertIn(f"FAILED {why}", self.lines[-1])
+
+    def without_going(self) -> list:
+        """What it said but that it goes on, not knowing of a video."""
+        return [said for said in self.app.said if said != ("going", False)]
+
+    def wait_for(self, condition) -> None:
+        deadline = time.monotonic() + 30
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, f"never came; the log: {self.lines}")
+            time.sleep(0.02)
+
+
+class JobsTest(JobsCase):
     # A video
 
     def test_video_and_sound_apart_are_joined_and_uploaded(self):
@@ -190,6 +209,60 @@ class JobsTest(unittest.TestCase):
             if b"fake_ytdlp" in command or command.startswith(b"ffmpeg"):
                 found += command
         return found
+
+    def test_an_answer_of_another_shape_has_failed(self):
+        for said in ("", "7", "[]", '{"formats": 7}', '{"_type": "playlist", "entries": 7}'):
+            with self.subTest(said):
+                self.app.said.clear()
+                self.app.job("https://a.example")
+                downloader = self.downloader(ytdlp=(sys.executable, "-c", f"print({said!r})"))
+                downloader.finish(downloader._app.take())
+                self.assertEqual(["FAILED"], self.app.results)
+                self.assertNotIn("broken", self.lines[-1])
+
+    # No connection
+
+    def test_no_connection_to_the_site_is_no_refusal(self):
+        told = {"vcodec": "avc1", "acodec": "aac", "ext": "mp4", "format_id": "1"}
+        for what, there in (
+            ("no such name", Redirect("http://nowhere.invalid/")),
+            ("a timeout", Redirect(self.site.url + "/silent/")),
+            ("cut off", Redirect(self.site.url + "/cut/")),
+        ):
+            with self.subTest(what):
+                self.app.said.clear()
+                self.site.real["t.me/"] = there
+                self.run_job("https://t.me/anna/7")
+                self.assertEqual(["NO_CONNECTION"], self.app.results, self.lines)
+        # Lost on the way, also in the middle of one that comes in pieces: no video with a hole.
+        both, half = Media.folder() / "both.mp4", self.site.url + "/half/film"
+        piece = "#EXTINF:2,\n%s\n"
+        pieces = piece % f"{self.site.url}/media/{both.name}" + piece % half
+        text = f"#EXTM3U\n#EXT-X-TARGETDURATION:2\n{pieces}#EXT-X-ENDLIST\n"
+        self.site.pages["pieces"] = {"text": text}
+        for lost in (
+            {"url": half},
+            {"url": self.site.url + "/text/pieces", "protocol": "m3u8_native"},
+        ):
+            with self.subTest(lost):
+                self.app.said.clear()
+                self.run_job(self.site.video("film", told | lost))
+                self.assertEqual(["NO_CONNECTION"], self.app.results, self.lines)
+
+    def test_so_is_a_site_that_never_comes_to_an_end(self):
+        """Several timeouts one after another can take longer than finding out may."""
+        self.site.real["t.me/"] = Redirect(self.site.url + "/silent/")
+        with mock.patch.object(jobs, "PROBE_SECONDS", 1):
+            self.run_job("https://t.me/anna/7")
+        self.assertEqual(["NO_CONNECTION"], self.app.results)
+
+    def test_a_site_that_answers_with_an_error_refuses(self):
+        for status in (403, 404, 429, 500, 504):
+            with self.subTest(status):
+                self.app.said.clear()
+                self.site.real["t.me/"] = status
+                self.run_job("https://t.me/anna/7")
+                self.assertEqual(["FAILED"], self.app.results)
 
     # Where it may go
 
@@ -448,16 +521,6 @@ class JobsTest(unittest.TestCase):
             downloader._settings, downloader._app, self.stop, self.data, downloader._app.take()
         )
         self.assertNotIn(KEY, json.dumps(running._environment()))
-
-    def without_going(self) -> list:
-        """What it said but that it goes on, not knowing of a video."""
-        return [said for said in self.app.said if said != ("going", False)]
-
-    def wait_for(self, condition) -> None:
-        deadline = time.monotonic() + 30
-        while not condition():
-            self.assertLess(time.monotonic(), deadline, f"never came; the log: {self.lines}")
-            time.sleep(0.02)
 
 
 if __name__ == "__main__":

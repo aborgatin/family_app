@@ -3,15 +3,6 @@ import { GroupedSection, ListRow } from '@/shared/ui';
 import { downloadState, type useAskForVideo } from './useDownloads';
 import type { Link } from './useLinks';
 
-/** How each state is called, and what can be done then. */
-const STATES = {
-  DOWNLOADING: { title: 'links.video.downloading' },
-  WAITING_FOR_HOME: { title: 'links.video.waitingForHome' },
-  LONG: { title: 'links.video.long', action: 'links.video.download' },
-  TOO_LARGE: { title: 'links.video.tooLarge' },
-  FAILED: { title: 'links.video.failed', action: 'links.video.retry' },
-} as const;
-
 interface VideoDownloadProps {
   link: Link;
   asking: ReturnType<typeof useAskForVideo>;
@@ -26,10 +17,9 @@ interface VideoDownloadProps {
 export function VideoDownload({ link, asking }: VideoDownloadProps) {
   const { t } = useTranslation();
   const { looking, failure, ask } = asking;
-  const state = downloadState(link);
-  if (state === undefined && !looking && failure === undefined) return null;
+  const shown = downloadState(link);
+  if (shown === undefined && !looking && failure === undefined) return null;
 
-  const shown = state === undefined ? undefined : STATES[state];
   return (
     <GroupedSection
       messages={[failure !== undefined && { text: t(failure.key, failure.values), tone: 'error' }]}

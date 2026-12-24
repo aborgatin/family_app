@@ -106,7 +106,7 @@ abstract class PreviewTest {
    * they were saved, so one saved a moment later is read last.
    */
   void previewsRead() throws Exception {
-    clock.set(clock.instant().plus(Duration.ofSeconds(1)));
+    clock.later(Duration.ofSeconds(1));
     UUID marker = UUID.randomUUID();
     String address = "http://marker.example/" + marker;
     internet.page(address, "<title>Read last</title>");

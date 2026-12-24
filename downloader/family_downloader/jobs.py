@@ -43,16 +43,32 @@ COMMON = (
 _NO_VIDEO = re.compile(
     r"no suitable extractor|unsupported url|there is no video|is not a video|isn.t a video"
     r"|does(?: not|n.t) contain (?:a |any )?video|no videos? (?:in|on) th"
-    r"|no videos?(?: content|/audio)?(?: could be| was| were)? found",
+    r"|no videos?(?: content|/audio)?(?: could be| was| were)? found"
+    # Telegram's: the post was read, and holds none.
+    r"|\bextractor \S+ returned nothing",
     re.IGNORECASE,
 )
-_REFUSED = re.compile(r"log(?:ged)?[ -]?in|sign in|cookies|geo|restricted|private", re.IGNORECASE)
+# So it is when yt-dlp read less than all of it.
+_REFUSED = re.compile(
+    r"log(?:ged)?[ -]?in|sign in|cookies|geo|restricted|private|rate.?limit|unable to extract",
+    re.IGNORECASE,
+)
 
 
 class _Ended(Exception):
     def __init__(self, result: Result, why: str = ""):
         super().__init__(why)
         self.result = result
+
+
+def _without_video(said: list[str]) -> _Ended:
+    """Why there is no video, by what yt-dlp says; a refusal goes before all else."""
+    if not any(map(_REFUSED.search, said)):
+        if any(map(_NO_VIDEO.search, said)):
+            return _Ended(Result.NOT_VIDEO)
+        if any(map(processes.no_connection, said)):
+            return _Ended(Result.NO_CONNECTION, processes.reason(said))
+    return _Ended(Result.FAILED, processes.reason(said))
 
 
 class _Stopping(Exception):
@@ -182,8 +198,6 @@ class _Running:
         seconds = info.get("duration")
         if not isinstance(seconds, int | float):
             seconds = None
-        if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming", "post_live"):
-            raise _Ended(Result.FAILED, "(live)")
         chosen = formats.choose(info, self._job.max_bytes)
         if chosen is Result.NOT_VIDEO:
             raise _Ended(chosen)
@@ -205,7 +219,7 @@ class _Running:
             raise _Ended(Result.LONG)
 
     def _probe(self) -> dict[str, Any]:
-        """What yt-dlp knows of the address, before any of the video is downloaded."""
+        """What yt-dlp knows of the video, before any of it is downloaded; it has `formats`."""
         said = self._ytdlp(
             [
                 "--dump-single-json",
@@ -217,14 +231,30 @@ class _Running:
             ],
             PROBE_SECONDS,
             lambda: None,
+            too_slow=Result.NO_CONNECTION,  # One timeout after another.
         )
-        info = json.loads(said)
+        try:
+            info = json.loads(said.output)
+        except ValueError:
+            info = False
+        if info is None:  # A few sites' way to say that there is no video.
+            info = {}
+        if not isinstance(info, dict):
+            raise _Ended(Result.FAILED, "(an answer that can't be read)")
         if info.get("_type", "video") != "video":
             # A post with one video in it is that video; a channel, or several, is none.
-            entries = [e for e in info.get("entries") or [] if e]
-            if len(entries) != 1 or not entries[0].get("formats"):
+            entries = info.get("entries") or []
+            if not isinstance(entries, list):
+                raise _Ended(Result.FAILED, "(an answer that can't be read)")
+            entries = [e for e in entries if e]
+            if len(entries) != 1 or not isinstance(entries[0], dict) or not entries[0].get("formats"):
                 raise _Ended(Result.NOT_VIDEO, "(a list)")
             info = entries[0]
+        if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming", "post_live"):
+            raise _Ended(Result.FAILED, "(live)")
+        if not isinstance(info.get("formats"), list) or not info["formats"]:
+            # With `--ignore-no-formats-error` why there is none is only a warning.
+            raise _without_video(processes.warnings(said.errors))
         return info
 
     def _fetch(self, info: dict[str, Any], chosen: list[formats.Format]) -> Path:
@@ -290,7 +320,7 @@ class _Running:
             )
         except (processes.Failed, processes.TooSlow):
             raise _Ended(Result.FAILED, "(a broken file)") from None
-        found = json.loads(said)
+        found = json.loads(said.output)
         videos = [s for s in found["streams"] if s.get("codec_type") == "video"]
         sounds = [s for s in found["streams"] if s.get("codec_type") == "audio"]
         if not videos or any(
@@ -302,7 +332,9 @@ class _Running:
             raise _Ended(Result.FAILED, "(not AAC)")
         self._not_long(float(found["format"].get("duration") or 0))
 
-    def _ytdlp(self, arguments: list[str], seconds: float, check) -> bytes:
+    def _ytdlp(
+        self, arguments: list[str], seconds: float, check, too_slow: Result = Result.FAILED
+    ) -> processes.Said:
         def both() -> None:
             self._check()
             check()
@@ -316,12 +348,9 @@ class _Running:
                 both,
             )
         except processes.TooSlow:
-            raise _Ended(Result.FAILED, "(too slow)") from None
+            raise _Ended(too_slow, "(too slow)") from None
         except processes.Failed as e:
-            error = processes.last_error(e.said)
-            if _NO_VIDEO.search(error) and not _REFUSED.search(error):
-                raise _Ended(Result.NOT_VIDEO) from None
-            raise _Ended(Result.FAILED, processes.reason(error)) from None
+            raise _without_video(processes.errors(e.said)) from None
 
     def _environment(self) -> dict[str, str]:
         """Nothing of this process's own, whose environment has the key."""

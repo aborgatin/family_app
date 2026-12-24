@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
+import io.github.aborgatin.familyapp.lists.ItemNames;
 import java.text.Collator;
 import java.util.Collection;
 import java.util.Comparator;
@@ -133,7 +134,7 @@ class LinkQueries implements Links {
 
   @Override
   public List<SavedLink> search(UUID memberId, String text) {
-    String wanted = searched(text.strip());
+    String wanted = ItemNames.key(text);
     if (wanted.isEmpty()) {
       return List.of();
     }
@@ -148,13 +149,9 @@ class LinkQueries implements Links {
             .toList());
   }
 
+  /** Compared as names are, ignoring case and ё/е, as on the device ({@code findLinks}). */
   private static boolean contains(@Nullable String text, String wanted) {
-    return text != null && searched(text).contains(wanted);
-  }
-
-  /** As the search compares texts: in lower case, «ё» as «е» (the web app's {@code searched}). */
-  private static String searched(String text) {
-    return text.toLowerCase(Locale.ROOT).replace('ё', 'е');
+    return text != null && ItemNames.key(text).contains(wanted);
   }
 
   private List<Folder> foldersOf(UUID memberId) {

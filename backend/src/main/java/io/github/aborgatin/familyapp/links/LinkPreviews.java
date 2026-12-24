@@ -6,11 +6,9 @@ import io.github.aborgatin.familyapp.links.preview.PagePreviews;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.NotNowException;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.PagePreview;
 import io.github.aborgatin.familyapp.sync.SyncLock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -45,15 +43,7 @@ class LinkPreviews {
   private final SyncLock lock;
   private final TransactionTemplate transaction;
 
-  private final ScheduledExecutorService reader =
-      Executors.newSingleThreadScheduledExecutor(
-          runnable -> {
-            Thread thread = new Thread(runnable, "link-previews");
-            thread.setDaemon(true);
-            return thread;
-          });
-
-  private volatile boolean stopped;
+  private final BackgroundLoop loop;
 
   LinkPreviews(
       PendingPreviews pending,
@@ -68,41 +58,33 @@ class LinkPreviews {
     this.links = links;
     this.lock = lock;
     this.transaction = transaction;
+    this.loop = new BackgroundLoop("link-previews", this::readDue);
   }
 
   /** Those still waiting when the app stopped, at once; then, every minute, those to try again. */
   @EventListener(ApplicationReadyEvent.class)
   void start() {
-    var unused = reader.scheduleWithFixedDelay(this::readDue, 0, 1, TimeUnit.MINUTES);
+    loop.start(Duration.ZERO, Duration.ofMinutes(1));
   }
 
   @TransactionalEventListener
   void onPreviewWanted(PreviewWanted wanted) {
-    if (!stopped) {
-      reader.execute(this::readDue);
-    }
+    loop.runSoon();
   }
 
   /** The page being read is left, and read again after the next start. */
   @EventListener(ContextClosedEvent.class)
   void stop() {
-    stopped = true;
-    reader.shutdownNow();
+    loop.stop();
   }
 
   private void readDue() {
-    try {
-      while (!stopped) {
-        Optional<Pending> next = pending.takeDue();
-        if (next.isEmpty()) {
-          return;
-        }
-        readApart(next.get());
+    while (!loop.stopped()) {
+      Optional<Pending> next = pending.takeDue();
+      if (next.isEmpty()) {
+        return;
       }
-    } catch (RuntimeException e) { // Thrown on, it would end the schedule.
-      if (!stopped) {
-        log.warn("Could not look for Links whose page is to be read", e);
-      }
+      readApart(next.get());
     }
   }
 
@@ -111,7 +93,7 @@ class LinkPreviews {
     try {
       read(page);
     } catch (RuntimeException | StackOverflowError | OutOfMemoryError e) {
-      if (!stopped) {
+      if (!loop.stopped()) {
         log.warn("Could not read the page of Link {}", page.linkId(), e);
       }
     }
@@ -125,7 +107,7 @@ class LinkPreviews {
       log.debug("A Link's page can't be read now", e);
       return;
     }
-    if (stopped) {
+    if (loop.stopped()) {
       return;
     }
     if (preview.title() == null && preview.picture() == null) {
