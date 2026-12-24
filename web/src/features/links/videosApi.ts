@@ -2,7 +2,7 @@ import { api, ApiError, type UploadOptions } from '@/shared/api';
 
 /*
  * The videos of Links (spec #235, ADR-0015): not part of sync, so uploading and playing need a
- * connection. The server puts an uploaded video on its Link, which the next pull brings; deleting
+ * connection. The server makes a Link of an uploaded video, which the next pull brings; deleting
  * one goes through sync, as any change of a Link.
  */
 
@@ -11,12 +11,12 @@ const VIDEOS = '/api/links/videos';
 /** What the file picker offers: MP4 and MOV. */
 export const VIDEO_TYPES = 'video/mp4,video/quicktime,.mp4,.m4v,.mov';
 
-/** What an upload makes: a new Link in a Folder, or, without one, a video on the Link there is. */
-export interface VideoTarget {
+/** The new Link an upload makes, in its Folder. */
+export interface NewVideoLink {
   linkId: string;
-  folderId?: string;
-  title?: string | null;
-  note?: string | null;
+  folderId: string;
+  title: string | null;
+  note: string | null;
 }
 
 /** Where a Link's video is played from. */
@@ -54,7 +54,7 @@ export function checkVideo(videoId: string): Promise<void> {
  * the same error before it is sent.
  */
 export async function uploadVideo(
-  target: VideoTarget,
+  link: NewVideoLink,
   file: File,
   options: UploadOptions,
 ): Promise<void> {
@@ -68,10 +68,10 @@ export async function uploadVideo(
   }
   const form = new FormData();
   // The server reads the form as it arrives: the file last, once it knows where it goes.
-  form.append('linkId', target.linkId);
-  if (target.folderId !== undefined) form.append('folderId', target.folderId);
-  if (typeof target.title === 'string') form.append('title', target.title);
-  if (typeof target.note === 'string') form.append('note', target.note);
+  form.append('linkId', link.linkId);
+  form.append('folderId', link.folderId);
+  if (link.title !== null) form.append('title', link.title);
+  if (link.note !== null) form.append('note', link.note);
   form.append('file', file);
   await api.upload(VIDEOS, form, options);
 }

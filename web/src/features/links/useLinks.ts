@@ -37,7 +37,7 @@ interface LinkRow {
   pageTitle?: string | null;
   pageDescription?: string | null;
   pictureId?: string | null;
-  /** The Link's kept video and its size in bytes: uploaded (`addVideo`), or got by the server. */
+  /** The Link's kept video and its size in bytes: uploaded (`addWithVideo`), or got by the server. */
   videoId?: string | null;
   videoSize?: number | null;
   /** How far the server is with getting the video (`downloadState`); none once it is kept. */
@@ -272,14 +272,9 @@ export function useLinks() {
   );
 
   /**
-   * Uploads a video onto the Link, or as a new Link into the Folder: online only, unlike the rest;
-   * the next pull brings it. What was changed offline goes first, so the Folder or the Link is there.
+   * Uploads a video as a new Link into the Folder: online only, unlike the rest; the next pull
+   * brings it. What was changed offline goes first, so the Folder is there.
    */
-  const addVideo = useCallback(async (id: string, file: File, options: UploadOptions) => {
-    await flushOutbox();
-    await uploadVideo({ linkId: id }, file, options);
-    requestSync();
-  }, []);
   const addWithVideo = useCallback(
     async (
       id: string,
@@ -298,7 +293,7 @@ export function useLinks() {
     },
     [],
   );
-  /** Has the server get the Link's video from its source: online only, as `addVideo`. */
+  /** Has the server get the Link's video from its source: online only, as `addWithVideo`. */
   const askForVideo = useCallback(async (id: string) => {
     await flushOutbox();
     await requestDownload(id);
@@ -321,7 +316,6 @@ export function useLinks() {
     folders,
     offered,
     add,
-    addVideo,
     addWithVideo,
     askForVideo,
     downloads,

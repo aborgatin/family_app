@@ -615,14 +615,48 @@ const cinemaFolder = [
   { click: "role=link[name=/^Кино/]" },
   { waitFor: "role=link[name=/^Дюна/]" },
 ];
-/** Two tiny real videos (#267): H.264 in MP4, ten seconds, and the same said to be of another codec. */
+/** A tiny real video (#267): H.264 in MP4, ten seconds. */
 const VIDEO = fs.readFileSync(
   new URL("../../backend/src/test/resources/videos/h264.mp4", import.meta.url),
 );
-const video = (buffer = VIDEO) => ({ name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer });
-/** Steps on a Link's screen that upload a video onto it, for real, through the app. */
+const video = () => ({ name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer: VIDEO });
+/**
+ * Steps on the screen of «Дюна» that give it a video, as a downloader would: a real one, uploaded as
+ * a Link of its own and then moved here in the database, as no downloader runs.
+ */
 const addVideo = [
-  (page) => page.getByLabel("Добавить видео").setInputFiles(video()),
+  async (page, { sql }) => {
+    const uploaded = "11c00000-0000-4000-8000-0000000000ff";
+    const status = await page.evaluate(
+      async ({ linkId, file }) => {
+        const xsrf = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? "");
+        const form = new FormData();
+        form.append("linkId", linkId);
+        form.append("folderId", "f01de000-0000-4000-8000-000000000001");
+        form.append("file", new File([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))], "a.mp4"));
+        const answer = await fetch("/api/links/videos", {
+          method: "POST",
+          headers: { "X-XSRF-TOKEN": xsrf },
+          body: form,
+        });
+        return answer.status;
+      },
+      { linkId: uploaded, file: VIDEO.toString("base64") },
+    );
+    if (status !== 201) throw new Error(`the video wasn't taken: ${status}`);
+    await sql(`
+      BEGIN;
+      CREATE TEMP TABLE kept AS
+        SELECT video_id, video_size, video_chunk_size, video_type FROM link WHERE id = '${uploaded}';
+      UPDATE link SET deleted = TRUE, address = 'https://example.com/', video_id = NULL,
+        video_size = NULL, video_chunk_size = NULL, video_type = NULL
+      WHERE id = '${uploaded}';
+      UPDATE link SET video_id = kept.video_id, video_size = kept.video_size,
+        video_chunk_size = kept.video_chunk_size, video_type = kept.video_type
+      FROM kept WHERE id = '11c00000-0000-4000-8000-000000000001';
+      COMMIT;`);
+    await page.reload();
+  },
   { waitFor: "role=button[name=\"Удалить видео\"]" },
 ];
 /** Steps on a Folder's screen that save a video there as a Link without an address. */
@@ -5352,40 +5386,6 @@ export default {
         { click: "role=link[name=/С телефона/]" },
         { waitFor: 'role=heading[name="Видео"]' },
         { waitFor: "text=/^Добавила Анна/" },
-      ],
-    },
-    // Uploading: the server's answer is held back.
-    {
-      name: "link-video-uploading",
-      group: "Links",
-      path: "/links",
-      isolate: true,
-      steps: [
-        ...cinemaFolder,
-        { click: "role=link[name=/^Дюна/]" },
-        async (page) => {
-          await page.route("**/api/links/videos", (route) =>
-            route.request().method() === "POST" ? undefined : route.continue(),
-          );
-          await page.getByLabel("Добавить видео").setInputFiles(video());
-          await page.getByRole("button", { name: "Отменить загрузку" }).scrollIntoViewIfNeeded();
-        },
-      ],
-    },
-    // A file of another codec, refused by the server.
-    {
-      name: "link-video-refused",
-      group: "Links",
-      path: "/links",
-      isolate: true,
-      steps: [
-        ...cinemaFolder,
-        { click: "role=link[name=/^Дюна/]" },
-        async (page) => {
-          const other = Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1");
-          await page.getByLabel("Добавить видео").setInputFiles(video(other));
-        },
-        { waitFor: "role=alert" },
       ],
     },
     // What a downloader does with the videos of a Folder's Links (#268), in its rows…

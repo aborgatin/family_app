@@ -40,7 +40,7 @@ import {
  * when opened from there): its kept video, to play, or what the server says of getting it
  * (`VideoDownload`; «Скачать» in «⋯» while it never tried); «Открыть», which opens the source in a new tab,
  * naming it; «Название», «Описание» and «Заметка», each saved on its own; «Папка», which moves it; who
- * added it; «Добавить видео» or what is kept; «Удалить ссылку», after asking. A video from the phone
+ * added it; what is kept of its video; «Удалить ссылку», after asking. A video from the phone
  * has no address: «Источник» says so instead of «Открыть». A Link that goes while open says so. Data
  * only through `useLinks()`.
  */

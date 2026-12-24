@@ -112,8 +112,6 @@ describe('A Link whose video is being got', () => {
 
     expect(await screen.findByText('Видео слишком большое')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Скачать|ещё/i })).not.toBeInTheDocument();
-    // Their own copy can still be put there.
-    expect(screen.getByLabelText('Добавить видео')).toBeInTheDocument();
   });
 
   it('says it in short on its row, but nothing of what is not known to be a video', async () => {

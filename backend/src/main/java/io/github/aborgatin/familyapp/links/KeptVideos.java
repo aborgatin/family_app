@@ -108,34 +108,14 @@ public class KeptVideos {
 
   /**
    * Saves the file as a new Link without an address, the Member's own. {@code link} is asked once
-   * the file has arrived, inside the transaction and under the lock.
+   * the file has arrived, inside the transaction and under the lock. {@code link.video_busy} when
+   * too many arrive already, of this Member's or of all.
    */
   public void saveAsLink(UUID memberId, InputStream file, Supplier<NewVideoLink> link)
       throws IOException {
-    storeUpload(memberId, file, video -> linkService.saveVideo(link.get(), memberId, video));
-  }
-
-  /** Puts the file on a Link the Member sees that has no video. */
-  void addTo(UUID linkId, UUID memberId, InputStream file) throws IOException {
-    transaction.executeWithoutResult(status -> linkService.withoutVideo(linkId, memberId));
-    storeUpload(
-        memberId,
-        file,
-        video -> {
-          linkService.addVideo(linkId, memberId, video);
-          return true;
-        });
-  }
-
-  /**
-   * A Member's file, by {@link #store}; {@code link.video_busy} when too many arrive already, of
-   * this Member's or of all.
-   */
-  private void storeUpload(UUID memberId, InputStream file, Predicate<KeptVideo> use)
-      throws IOException {
     begin(memberId);
     try {
-      store(file, use);
+      store(file, video -> linkService.saveVideo(link.get(), memberId, video));
     } finally {
       end(memberId);
     }

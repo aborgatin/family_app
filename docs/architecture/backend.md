@@ -1317,7 +1317,7 @@ is the one type it takes from there.
     store (`files.LargeEncryptedFiles`, `links/<video id>`), then has `use` put it on a Link in a
     transaction under the `SyncLock`. No transaction or lock is open while the file arrives, so what
     it is for is checked before and again after: a Link or Folder deleted, moved or made Private
-    meanwhile counts as it is then, and of two uploads onto one Link the first to finish stays. At
+    meanwhile counts as it is then, and of the same upload sent twice the first to finish stays. At
     most 3 at once (each holds some 20 MB), 2 of one Member's, so a slow or stuck phone never keeps
     out the others; 3 hours each. A download goes through the same checks by `storeDownload`, with
     one place of its own, so it never takes a Member's.
@@ -1329,10 +1329,10 @@ is the one type it takes from there.
     not ask the request for parameters or parts.** After a refusal it reads the rest of the body, so
     a client still sending gets the answer.
   - `GET /api/links/videos` → `{maxBytes, downloads}` (whether there is a downloader). `POST
-    /api/links/videos` (`linkId`, `folderId?`, `title?`, `note?`, then `file`) → `201`: with a
-    `folderId` a new Link without an address, the Member's own (`LinkAdded` with no `via`, its
-    Folder the last used; the same `linkId` again changes nothing), without one onto a Link without
-    a video (no event).
+    /api/links/videos` (`linkId`, `folderId`, `title?`, `note?`, then `file`) → `201`: a
+    new Link without an address, the Member's own (`LinkAdded` with no `via`, its Folder the last
+    used; the same `linkId` again changes nothing). A Link with an address gets its video only from
+    a downloader (below).
   - `GET|HEAD /api/links/videos/{videoId}` to a Member who sees the Link: whole, or one byte range
     (`206`, `416`), reading only the chunks it touches; `Cache-Control: no-store`. A piece that
     can't be read after the answer has begun closes the connection: the handler lets its own
@@ -1671,9 +1671,9 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 409    | `document.event_has_document`                     | an upload to an Illness event that already carries a Document other than the one it `replaces` (`params.illnessEventId`) |
 | 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
 | 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
-| 404    | `link.not_found`                                  | `POST /api/links/videos` onto a Link the Member doesn't see, or that is gone by the end of the upload (`params.linkId`); `folder.not_found` for a new one's Folder |
+| 404    | `link.not_found`                                  | `POST /api/links/videos` again for a Link deleted since, `POST /api/links/videos/downloads` for one the Member doesn't see (`params.linkId`); `folder.not_found` for an upload's Folder |
 | 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
-| 409    | `link.video_exists`                               | `POST /api/links/videos`: the Link has a video already |
+| 409    | `link.video_exists`                               | `POST /api/links/videos/downloads`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
 | 409    | `link.address_immutable`                          | a push of another `address`, or of one to a Link without it (`params.linkId`): it never changes (#280) |
 | 409    | `link.downloads_off`                              | `POST /api/links/videos/downloads` without a downloader (#268) |
