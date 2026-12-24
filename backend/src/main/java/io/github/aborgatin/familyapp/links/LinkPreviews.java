@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,6 +27,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * One page is read at a time, on a thread of its own, after the commit that saved the Link: no
  * transaction or lock is open meanwhile. The result is written like any other change of the Link,
  * but quietly: it is no {@link LinkAdded}.
+ *
+ * <p>The Links saved before short titles are redone the same way, once (ticket #283): Instagram's
+ * by their page, or by the stored title when the page gives none; others by the stored title alone.
  *
  * <p>{@code links.previews.enabled=false} leaves every page unread: tests and screenshots never
  * call a real site.
@@ -101,6 +105,10 @@ class LinkPreviews {
   }
 
   private void read(Pending page) {
+    if (page.redo() && (page.triesOver() || !PageTexts.isInstagram(page.address()))) {
+      transaction.executeWithoutResult(status -> write(page, PageTexts.NOTHING, null));
+      return;
+    }
     PagePreview preview;
     try {
       preview = pages.read(page.address());
@@ -111,30 +119,43 @@ class LinkPreviews {
     if (loop.stopped()) {
       return;
     }
-    if (preview.texts().title() == null && preview.picture() == null) {
+    if (!page.redo() && preview.texts().title() == null && preview.picture() == null) {
       pending.done(page.linkId());
       return;
     }
     UUID pictureId = preview.picture() == null ? null : pictures.store(preview.picture());
     try {
-      transaction.executeWithoutResult(status -> write(page.linkId(), preview.texts(), pictureId));
+      transaction.executeWithoutResult(status -> write(page, preview.texts(), pictureId));
     } finally {
       // The Link is gone by now, or the write failed.
       pictures.deleteUnused(pictureId);
     }
   }
 
-  private void write(UUID linkId, PageTexts texts, UUID pictureId) {
+  /**
+   * Gives the Link what was read, and ends its row with it: texts made of a stored title take its
+   * place, so they must never be made twice.
+   */
+  private void write(Pending page, PageTexts read, @Nullable UUID readPictureId) {
     lock.lock();
     links
-        .findById(linkId)
+        .findById(page.linkId())
         .filter(link -> !link.deleted())
         .ifPresent(
             link -> {
-              pictures.deleteOnceUnused(link.pictureId());
+              PageTexts texts =
+                  page.redo() && read.title() == null
+                      ? PageTexts.of(page.address(), link.pageTitle())
+                      : read;
+              UUID pictureId = readPictureId;
+              if (page.redo() && readPictureId == null) {
+                pictureId = link.pictureId();
+              } else {
+                pictures.deleteOnceUnused(link.pictureId());
+              }
               link.changePreview(texts, pictureId);
               links.saveAndFlush(link);
             });
-    pending.done(linkId);
+    pending.done(page.linkId());
   }
 }
