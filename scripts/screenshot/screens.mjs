@@ -16,6 +16,7 @@ import {
   pushDevice,
   rejectPushes,
   rowActions,
+  rowMenu,
   section,
   shortenTimer,
   sqlEscaped,
@@ -1261,6 +1262,39 @@ export default {
       ],
     },
 
+    // The same menu on a List's row (#288): a long press on touch, a right-click with a mouse. The
+    // row stays grey, and the menu lies under it.
+    {
+      name: "list-row-menu",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        rowMenu("Гипермаркет"),
+        { waitFor: "role=menuitem[name=/главной/]" },
+      ],
+    },
+    // Its «Удалить» asks, on the same screen.
+    {
+      name: "list-row-menu-delete",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        rowMenu("Гипермаркет"),
+        { click: 'role=menuitem[name="Удалить"]' },
+        { waitFor: "role=dialog" },
+      ],
+    },
+    // On «Закреплённые» of Home, near the bottom of the screen.
+    {
+      name: "home-row-menu",
+      path: "/",
+      fullPage: false,
+      steps: [
+        rowMenu("Супермаркет", section("Закреплённые")),
+        { waitFor: 'role=menuitem[name="Открепить от главной"]' },
+      ],
+    },
+
     // «Списки» (#213), opened from its tile: «Покупки» the first time, one list by name, each List icon
     // with its Visibility badge (two people on a Shared list).
     {
@@ -1535,6 +1569,31 @@ export default {
         ...addSteps(["Смета"]),
         LIST_MENU,
         { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
+    },
+    // A pinned Goal list's row on Home: its menu holds only «Открепить от главной» (#288).
+    {
+      name: "home-row-menu-goal",
+      group: "Goals: a Goal",
+      path: "/",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
+        ...openGoal("Ремонт"),
+        ...addSteps(["Смета"]),
+        LIST_MENU,
+        { click: 'role=menuitem[name="Закрепить на главной"]' },
+        // Stored by now, so leaving the page keeps it.
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Открепить от главной"]' },
+        async (page) => {
+          await page.goto("/");
+        },
+        // The seed's own List «Ремонт» isn't pinned.
+        rowMenu("Ремонт", section("Закреплённые")),
+        { waitFor: 'role=menuitem[name="Открепить от главной"]' },
       ],
     },
     // Deleting a Goal with steps: «Вместе с ней удалятся 4 задачи.» (#158).
@@ -2941,6 +3000,12 @@ export default {
             .locator('role=dialog >> role=button[name="Удалить"]')
             .click();
           await other.locator('role=heading[name="Списки"]').waitFor();
+          // Closing the tab while «Отменить» is offered would keep the List: ⓧ deletes it now.
+          const sent = other.waitForResponse((r) => r.url().includes("/api/sync/push"));
+          await other
+            .locator('role=alert >> role=button[name="Закрыть"]')
+            .click();
+          await sent;
           await other.close();
         },
         { waitFor: "role=alert" },
@@ -3821,6 +3886,17 @@ export default {
           waitFor: `${section("Профиль")} >> role=textbox[name="Размер обуви"]`,
         },
         { waitFor: 'role=region[name="Списки"] >> role=link[name=/Школа/]' },
+      ],
+    },
+    {
+      // The List menu of a Child list's row (#288).
+      name: "child-row-menu",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: childCard("Маша") },
+        rowMenu("Школа", section("Списки")),
+        { waitFor: 'role=menuitem[name="Удалить"]' },
       ],
     },
     {

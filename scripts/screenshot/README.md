@@ -153,6 +153,7 @@ or update its route there, so the next change shoots it too. A route has:
   `screens.mjs` moves Goals to last year, since next year takes new Goals only from November and
   the screens must shoot on any day). `helpers.mjs` has `editIn(section)`,
   `toSection(section, by)`, `rowActions(section)` (swipe on touch, right-click on mouse),
+  `rowMenu(name, scope?)` (a List row's menu: a held finger on touch, right-click on mouse),
   `slowPut(prefix, ms)`, `connectAssistants(…{client, called})` (Анна's Assistant connections
   written in the database with each one's last call, minutes ago, for Settings «Ассистенты»; in an
   `isolate` route), `announcementsArrived(…{id, daysAgo})` (catalog Announcements recorded as

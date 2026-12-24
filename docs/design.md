@@ -641,6 +641,13 @@ leading slot (its 44px touch target overhangs the slot, so the text lines up wit
 it, a tap anywhere else on the row opens the Item screen. `caption`: the small line under the title,
 as an `EditableRow`'s (below): «Вчера · Дом», the overdue Due date red.
 
+`menu` (with `to`, not with `toggle`): what can be done with the thing the row opens, without
+opening it, as `NavMenu` entries, in a `RowContextMenu` (below) with its long press on. A held
+finger, a right-click or the keyboard opens it; a short tap opens the row as ever. The row keeps the
+pressed grey while its menu is open, and its `to` entries take the row's `state` along. Without
+entries there is no menu. Used by every List's row (`ListLinkRow`: «Списки», «Закреплённые» on Home,
+a Child page) for the List menu, the same as the List screen's «⋯» (#288).
+
 **Home «Сегодня»** (#209) is a `GroupedSection`, by default between «Разделы» and «Закреплённые»
 (each Member orders and hides the three, #237), not there with nothing to show. Its rows, top to
 bottom: up to five todo items (`toggle`, `caption`; one ticked there stays in its place, `muted`,
@@ -857,11 +864,25 @@ Goals hub, a Goal page); an entry that may be missing goes in as `...(item === u
 
 ### RowContextMenu
 
-Inside `EditableRow`. Right-click (or the context-menu key / Shift+F10) on a row opens a small menu
-next to the pointer: «Удалить» in red (an `EditableRow`'s `confirm.action`, «Отозвать» for an
-Invite). Fine pointer only: on a touch screen a long press does nothing (the row is swiped there).
-Keyboard: arrows move, Enter picks, Esc closes. Built on Radix Context Menu (non-modal, so the
-action sheet can open from it).
+Inside `EditableRow`, and `ListRow` with `menu`. Right-click on a row opens a small menu at the
+pointer, looking like `NavMenu`'s and with the same entries (`{label, to}` or `{label, onSelect,
+destructive}`): «Удалить» in red on an `EditableRow` (its `confirm.action`, «Отозвать» for an
+Invite). Keyboard: the context-menu key or Shift+F10 opens it under the row (the row listens for the
+keys itself, since browsers on the Mac don't), arrows move, Enter picks, Esc closes. The focus then
+goes back to the row, also after «Отменить» in an action sheet that an entry opened: an entry runs
+only once the menu has closed and the row has the focus. Without entries there is no menu.
+
+**On touch** it is opt-in, `longPress`, for a row that isn't swiped: a `ListRow`'s `menu` has it, an
+`EditableRow` doesn't, so there a long press does nothing. A finger held for 0.5 s opens the menu
+under the row (above it when there is no room below), entries 44px tall, and the row stays grey
+(`data-state="open"`). Moving the finger by 10px, or the browser starting to scroll, before that
+cancels it, and lifting the finger afterwards doesn't open the row. While the menu is open the rest
+of the page is out of reach (modal, with a clear layer over the page that takes the whole tap): a
+tap or click outside closes the menu and does nothing else. The browser's own long press is off on
+such a row: no iOS link preview (`-webkit-touch-callout`), no text selection, no dragging the link.
+
+Built on Radix Context Menu, whose own long press (0.7 s, not adjustable, cancelled by the slightest
+tremble) isn't used: `useLongPress` times the finger and opens the menu.
 
 ### Initials
 
