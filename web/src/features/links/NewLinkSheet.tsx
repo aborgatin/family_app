@@ -129,6 +129,7 @@ function NewLinkSheet({ id, links, folderId, onClose }: NewLinkSheetProps) {
       title={t('links.newTitle')}
       onDone={() => void done()}
       busy={uploading}
+      focusFirstField={false}
     >
       <Sections>
         <GroupedSection

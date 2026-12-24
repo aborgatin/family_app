@@ -195,6 +195,7 @@ function NewKeySheet({ onCreated, onClose }: NewKeySheetProps) {
       onDone={() => void create()}
       doneDisabled={name.trim() === ''}
       busy={creating}
+      focusFirstField={false}
     >
       <GroupedSection
         messages={lines.form({

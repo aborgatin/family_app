@@ -89,6 +89,7 @@ function NewFolderSheet({ id, onSaved, onClose }: NewFolderSheetProps) {
       }}
       title={t('links.folder.newTitle')}
       onDone={() => void done()}
+      focusFirstField={false}
     >
       <GroupedSection
         messages={lines.form({

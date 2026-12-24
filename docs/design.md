@@ -478,12 +478,12 @@ Enter doing nothing, until what it needs is filled in («Коротко»). The 
 Enter in a text field is «Готово». Narrow windows: slides up from the bottom and fills the
 window but a strip at the top, rounded top corners. Wide windows: a centred dialog at most 540px
 wide. Built on Radix Dialog: focus starts in the first field (with `focusFirstField={false}` on the
-sheet itself, so a phone's keyboard stays closed: «Новый список») and goes back to the trigger; Esc
-cancels; a click outside does nothing (it would lose what was typed). The screen owns the field
-state, validates on «Готово» and shows messages in the group footer like any form; it closes the
-sheet once saved. Mount it only while open (with a `key` per item being created), so it starts
-empty each time. A sheet may open another from one of its rows (IconChoice from «Новый список»):
-its submit stops there, so the inner «Готово» never confirms the outer sheet.
+sheet itself, so a phone's keyboard stays closed: «Новый список» and the sheets of «Ссылки») and
+goes back to the trigger; Esc cancels; a click outside does nothing (it would lose what was typed).
+The screen owns the field state, validates on «Готово» and shows messages in the group footer like
+any form; it closes the sheet once saved. Mount it only while open (with a `key` per item being
+created), so it starts empty each time. A sheet may open another from one of its rows (IconChoice
+from «Новый список»): its submit stops there, so the inner «Готово» never confirms the outer sheet.
 
 ### Swatch
 
