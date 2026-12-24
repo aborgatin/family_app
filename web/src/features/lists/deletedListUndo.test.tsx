@@ -22,6 +22,7 @@ import { beef, recipeRow } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
+import { updatingApp } from '@/test/updatingApp';
 
 // «Отменить» after deleting a List (spec #285, ticket #287): the List looks deleted at once, and
 // the server hears of it 7 seconds later. Anna is the Member on this device and the Lists' Owner.
@@ -343,6 +344,143 @@ describe('The time to undo a List’s delete, with the app in the background', (
     await waitFor(() => {
       expect(deletes()).toEqual([`delete ${groceries.id}`]);
     });
+  });
+});
+
+describe('A new version of the app, while a List’s delete can be undone', () => {
+  let update: ReturnType<typeof updatingApp>;
+  beforeEach(() => {
+    update = updatingApp();
+  });
+  afterEach(() => {
+    update.stop();
+  });
+
+  /** The Member comes back `ms` after leaving; the update hears of it before the delete does. */
+  function returnAfter(ms: number) {
+    update.hide();
+    vi.setSystemTime(Date.now() + ms);
+    update.show();
+    bringToForeground();
+  }
+
+  /** «Продукты» is deleted, and the new version is ready for the next return to the app. */
+  async function deleteWithUpdateReady(user: UserEvent) {
+    const app = renderApp('/');
+    await deleteList(user, 'Продукты');
+    await findMessage(GROCERIES_DELETED);
+    update.touch();
+    update.newWorkerTakesOver();
+    expect(update.reload).not.toHaveBeenCalled();
+    return app;
+  }
+
+  it('waits on an earlier return, and for the next one after «Отменить»', async () => {
+    const user = fakeTimeUser();
+    await deleteWithUpdateReady(user);
+
+    returnAfter(4_000);
+    expect(update.reload).not.toHaveBeenCalled();
+    update.touch();
+    await press(user, GROCERIES_DELETED, 'Отменить');
+    expect(await screen.findByRole('link', { name: /Продукты/ })).toBeInTheDocument();
+    await pass(10_000);
+    expect(update.reload).not.toHaveBeenCalled();
+
+    returnAfter(1_000);
+    expect(update.reload).toHaveBeenCalledTimes(1);
+    expect(syncServer.pushes).toEqual([]);
+  });
+
+  it.each([
+    ['after the 7 seconds', 7_000, 0],
+    ['before them, once they are over', 5_000, 2_000],
+  ])('comes on a return %s, when the delete is safe in the Outbox', async (_, away, left) => {
+    const user = fakeTimeUser();
+    const app = await deleteWithUpdateReady(user);
+    syncServer.goOffline();
+
+    returnAfter(away);
+    act(() => vi.advanceTimersByTime(left));
+    expect(screen.queryByText(GROCERIES_DELETED)).not.toBeInTheDocument();
+    // It is being written.
+    expect(update.reload).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(update.reload).toHaveBeenCalledTimes(1);
+    });
+
+    app.unmount();
+    syncServer.goOnline();
+    renderApp('/');
+    await waitFor(() => {
+      expect(deletes()).toEqual([`delete ${groceries.id}`]);
+    });
+  });
+
+  it('waits too when it arrives just after an earlier return', async () => {
+    const user = fakeTimeUser();
+    renderApp('/');
+    await deleteList(user, 'Продукты');
+    await findMessage(GROCERIES_DELETED);
+
+    returnAfter(1_000);
+    update.newWorkerTakesOver();
+
+    expect(update.reload).not.toHaveBeenCalled();
+    await pass(6_000);
+    await waitFor(() => {
+      expect(update.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('waits for the second delete when the first is finished by it', async () => {
+    const user = fakeTimeUser();
+    renderApp('/');
+    await deleteList(user, 'Продукты');
+    await findMessage(GROCERIES_DELETED);
+    await deleteList(user, 'Рынок');
+    await findMessage(MARKET_DELETED);
+    await waitFor(() => {
+      expect(deletes()).toEqual([`delete ${groceries.id}`]);
+    });
+
+    update.newWorkerTakesOver();
+    returnAfter(1_000);
+
+    expect(update.reload).not.toHaveBeenCalled();
+    expect(screen.getByText(MARKET_DELETED)).toBeInTheDocument();
+  });
+
+  it('waits at an address this version doesn’t know, and comes there once the delete is over', async () => {
+    const user = fakeTimeUser();
+    const app = await deleteWithUpdateReady(user);
+
+    await act(() => app.router.navigate('/new-screen'));
+    expect(await screen.findByText('Обновляем приложение…')).toBeInTheDocument();
+    expect(update.reload).not.toHaveBeenCalled();
+    await pass(7_000);
+
+    await waitFor(() => {
+      expect(update.reload).toHaveBeenCalledTimes(1);
+    });
+    expect(deletes()).toEqual([`delete ${groceries.id}`]);
+  });
+
+  it('doesn’t come once the Member has left that address, until the next return', async () => {
+    const user = fakeTimeUser();
+    const app = await deleteWithUpdateReady(user);
+
+    await act(() => app.router.navigate('/new-screen'));
+    await screen.findByText('Обновляем приложение…');
+    await act(() => app.router.navigate('/'));
+    await pass(7_000);
+    await waitFor(() => {
+      expect(deletes()).toEqual([`delete ${groceries.id}`]);
+    });
+    expect(update.reload).not.toHaveBeenCalled();
+
+    returnAfter(1_000);
+    expect(update.reload).toHaveBeenCalledTimes(1);
   });
 });
 

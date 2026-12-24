@@ -420,10 +420,11 @@ code that touches IndexedDB or the sync API:
   clock: on return to the foreground it is checked again, since a phone stops timers in the
   background. `useDeferredDelete()` is the one waiting; `useDeferredDeleteIds()` the ids a table's
   data hook leaves out: the waiting one, and one just deleted until the next pull, so no screen
-  shows its old copy for a moment (after a rejection that pull brings the row back). Deleting
-  dismisses «Не удалось сохранить» like any change; finishing it later doesn't (`deleteRow`'s
-  `madeEarlier`), and writes nothing when the row has gone meanwhile (deleted on another device or
-  in another tab).
+  shows its old copy for a moment (after a rejection that pull brings the row back). An update's own
+  reload waits until the delete is undone, forgotten or in the Outbox (`holdUpdate`, [PWA](#pwa)).
+  Deleting dismisses «Не удалось сохранить» like any change; finishing it later doesn't
+  (`deleteRow`'s `madeEarlier`), and writes nothing when the row has gone meanwhile (deleted on
+  another device or in another tab).
 - `rows.ts`, what features use:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
@@ -2136,18 +2137,21 @@ a Vite native-config-loader warning).
   worker takes control of a page that already had one, the page reloads once, at once if it came
   back (or loaded) less than 10 s ago and nothing was touched or typed since, else at the next
   return to the foreground. It never reloads under the Member's hands; offline changes are safe
-  anyway in the Outbox. **At an unknown address** (#232) there is nothing to lose, so
-  `takeUpdate(address, onNoUpdate)` doesn't wait for that moment: it checks for an update at once
-  and reloads whenever the new worker takes over while the screen is open, or right away when one
-  took over earlier: its reload is still pending, or it took over while the page was loading,
-  before anything listened (`isOutdated`: the worker's `index.html` names another script). It
-  reports `none` (no new version, no service worker, offline) or `late` (15 s, `UPDATE_WAIT_MS`,
-  the check included). Before reloading, unless for a pending reload, it
-  keeps the address in `sessionStorage` (`family-app.reloaded-at`); the page that loads there with
-  the address still unknown says `none` without another check, so it can't reload in a loop.
+  anyway in the Outbox. What isn't there yet (a List's delete that can still be undone) holds the
+  reload: `holdUpdate()` returns the function that releases it, and until then no update reloads the
+  page, not at an unknown address either. Released, it reloads at once if it may by these rules,
+  else at the next return. The Member's own reload isn't held. **At an unknown address** (#232)
+  there is nothing to lose, so `takeUpdate(address, onNoUpdate)` doesn't wait for that moment: it
+  checks for an update at once and reloads whenever the new worker takes over while the screen is
+  open, or right away when one took over earlier: its reload is still pending, or it took over while
+  the page was loading, before anything listened (`isOutdated`: the worker's `index.html` names
+  another script). It reports `none` (no new version, no service worker, offline) or `late` (15 s,
+  `UPDATE_WAIT_MS`, the check included). Before reloading, unless for a pending reload, it keeps the
+  address in `sessionStorage` (`family-app.reloaded-at`); the page that loads there with the address
+  still unknown says `none` without another check, so it can't reload in a loop.
   `scripts/update-flow-test.sh` checks this in a real browser ([Testing](#testing)).
-  `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`,
-  `index.html` and the manifest with `no-cache` and `/assets/**` as immutable.
+  `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`, `index.html` and the
+  manifest with `no-cache` and `/assets/**` as immutable.
 - Installability was checked with headless Chrome (`Page.getInstallabilityErrors`); Lighthouse no
   longer has a PWA audit.
 
@@ -2189,6 +2193,9 @@ helper a second test file needs moves here.
 | `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
 | `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()`, `askToDeleteFromHome(user, name)` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text»; a List opened from there and «Удалить» picked in its «⋯», up to the question |
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
+| `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout`: `userEvent.setup()` that moves it on, and `ms` of it passing |
+| `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
+| `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question it asks |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
@@ -2253,7 +2260,8 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   `calls` counts requests). Every test that renders `/settings/family` must also mock `/api/members`
   and `/api/invites`; `/api/assistants` is answered for every test (no connections).
 - `lists/deletedListUndo.test.tsx`: «Отменить» after deleting a List, with `setTimeout` and `Date`
-  faked. Other tests that delete a List press the message's ⓧ («Закрыть») to send it at once.
+  faked, and an update of the app waiting for it (`updatingApp`). Other tests that delete a List
+  press the message's ⓧ («Закрыть») to send it at once.
 - Lists, Items, Categories and Item history tests (`lists/lists.test.tsx`, `lists/items.test.tsx`,
   `lists/categories.test.tsx`, `lists/categoriesScreen.test.tsx`, `lists/itemHistory.test.tsx`,
   `lists/reAdding.test.tsx`, `lists/doneEarlier.test.tsx`, `lists/itemScreen.test.tsx`: the Item
