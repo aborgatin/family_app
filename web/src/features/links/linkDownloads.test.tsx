@@ -133,7 +133,7 @@ describe('A Link whose video is being got', () => {
     await waitFor(() => {
       expect(linkRows('Ссылки')).toEqual([
         'youtube · DOWNLOADING | youtu.be · скачиваем видео',
-        'youtube · WAITING_FOR_HOME | youtu.be · видео скачается позже',
+        'youtube · WAITING_FOR_HOME | youtu.be · видео позже',
         'youtube · FAILED | youtu.be · видео не скачалось',
         'youtube · TOO_LARGE | youtu.be · видео слишком большое',
         'youtube · LONG | youtu.be · длинное видео',

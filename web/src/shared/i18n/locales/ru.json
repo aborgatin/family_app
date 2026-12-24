@@ -959,7 +959,7 @@
       "without": "Без видео",
       "kept": "{{source}} · видео",
       "rowDownloading": "{{source}} · скачиваем видео",
-      "rowWaitingForHome": "{{source}} · видео скачается позже",
+      "rowWaitingForHome": "{{source}} · видео позже",
       "rowLong": "{{source}} · длинное видео",
       "rowTooLarge": "{{source}} · видео слишком большое",
       "rowFailed": "{{source}} · видео не скачалось",

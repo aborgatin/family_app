@@ -627,7 +627,7 @@ const waitingForHome = async (page, { sql }) => {
     "UPDATE link SET video_state = 'WAITING_FOR_HOME' WHERE id = '11c00000-0000-4000-8000-000000000001';",
   );
   await page.reload();
-  await page.waitForSelector("text=/видео скачается позже/");
+  await page.waitForSelector("text=/видео позже/");
 };
 /** The screen of one Link of «Кино», by its row's name, in its state. */
 const linkDownload = (name, row, shown, ...before) => ({
