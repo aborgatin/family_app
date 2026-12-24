@@ -397,7 +397,12 @@ describe('Several videos to save', () => {
   it('go on as the app is opened again after a part broke off', async () => {
     rangesServer({ v1: SIZE });
     // The server answered, and the phone went to sleep in the middle of the part.
-    vi.spyOn(Response.prototype, 'arrayBuffer').mockRejectedValueOnce(new TypeError('Load failed'));
+    // (Read all the same: a body left unread upsets the test's network.)
+    const breaksOff = async function (this: Response) {
+      await this.blob();
+      throw new TypeError('Load failed');
+    };
+    vi.spyOn(Response.prototype, 'arrayBuffer').mockImplementationOnce(breaksOff);
     const user = userEvent.setup();
     renderApp(`/links/${film.id}`);
     await user.click(await button('Сохранить на устройство'));
