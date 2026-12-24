@@ -1280,7 +1280,11 @@ export default {
       fullPage: false,
       steps: [
         rowMenu("Гипермаркет"),
-        { click: 'role=menuitem[name="Удалить"]' },
+        // A tap where the menu was opened by touch: a mouse click there would show a focus ring.
+        async (page, { hasTouch }) => {
+          const entry = page.locator('role=menuitem[name="Удалить"]');
+          await (hasTouch ? entry.tap() : entry.click());
+        },
         { waitFor: "role=dialog" },
       ],
     },
