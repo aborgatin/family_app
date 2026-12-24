@@ -4,7 +4,6 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
 import java.util.Map;
-import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -55,12 +54,15 @@ record LinkDetails(@Nullable String address, @Nullable String title, @Nullable S
 
   @Nullable
   private static String sameAddress(Operation operation, Link link) {
-    if (operation.has("address")
-        && !Objects.equals(operation.trimmedText("address"), link.address())) {
-      throw new ApiException(
-          HttpStatus.CONFLICT, "link.address_immutable", Map.of("linkId", link.id().toString()));
-    }
-    return link.address();
+    return operation.fixed(
+        "address",
+        operation::trimmedText,
+        link.address(),
+        () ->
+            new ApiException(
+                HttpStatus.CONFLICT,
+                "link.address_immutable",
+                Map.of("linkId", link.id().toString())));
   }
 
   /** What a Member writes about a video from their phone, which has no address. */

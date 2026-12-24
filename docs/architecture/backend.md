@@ -345,7 +345,10 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
   `has(field)`, `text(field)`, `number(field)`, `bool(field)` and `uuid(field)` (a value of another
   JSON type, or text that isn't a UUID, is `validation.failed` / `value.invalid`) read the raw JSON
   fields; `optionalNonNull(field, read)` reads a field an upsert may leave out but never send as
-  `null` (`null` when absent, `value.invalid` when `null`), e.g. `hideDone` and `keepBoughtInPlace`.
+  `null` (`null` when absent, `value.invalid` when `null`), e.g. `hideDone` and `keepBoughtInPlace`;
+  `fixed(field, read, stored, refusal)` is a known record's field that never changes once created:
+  the upsert may only repeat it (a Link's `address`, a List's `childId` and `goalId`, a Goal's
+  `progressKind`).
 - `SyncLock`: the lock the push takes; `family.FamilyLock` implements it, so `sync` doesn't depend
   on `family`.
 - `Writes.push(memberId, via, List<Write>)` with `Write(table, id, op, fields)` (`Write.upsert`):
@@ -1686,8 +1689,10 @@ or a deleted one a Link is moved to), `folder.owner_only` (403: Visibility and d
 `params.folderPinId`: another Member's), `folder_mute.private_folder` (400, `params.folderId`:
 Muting a Private Folder), `folder_mute.not_found` (404, `params.folderMuteId`: another Member's),
 `link.creator_only_to_private` (403, `params.linkId`, `params.folderId`: another Member's Link moved
-from a Shared Folder into a Private one) and `link.address_invalid` (400, `params.address` when
-there is one: not an http or https address), and for Medical cards `medical.not_found` (404,
+from a Shared Folder into a Private one), `link.address_invalid` (400, `params.address` when
+there is one: not an http or https address), `link.address_immutable` (409, `params.linkId`: another
+address for a saved Link, or one for a Link without it, #280) and `link.video_only` (409: `videoId:
+null` for a Link without an address), and for Medical cards `medical.not_found` (404,
 `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that
 never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`:
 another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409:

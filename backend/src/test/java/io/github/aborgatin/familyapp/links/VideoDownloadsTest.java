@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.LinkOperations.address;
 import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
@@ -490,8 +491,7 @@ class VideoDownloadsTest {
     String id = taken();
     downloader.going(id, true);
 
-    SyncRequests.push(
-            boris, SyncRequests.upsert("link", film, "{\"address\":\"https://vimeo.com/other\"}"))
+    SyncRequests.push(boris, address(film, "https://vimeo.com/other"))
         .andExpect(jsonPath("$.results[*].code", contains("link.address_immutable")));
     assertThat(state()).isEqualTo("DOWNLOADING");
     downloader.result(id, "NOT_VIDEO");

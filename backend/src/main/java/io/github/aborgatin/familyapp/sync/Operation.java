@@ -1,9 +1,12 @@
 package io.github.aborgatin.familyapp.sync;
 
+import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.springframework.lang.Nullable;
 
 /**
@@ -59,6 +62,20 @@ public record Operation(
       new FieldErrors().add(field, FieldErrors.VALUE_INVALID).throwIfAny();
     }
     return value;
+  }
+
+  /**
+   * The {@code stored} value of a known record's field that never changes once created: the upsert
+   * may only repeat it, as {@code read} gives it ({@link #uuid}, {@link #trimmedText}…). Another
+   * value, or {@code null} for one that is there, is {@code refusal}.
+   */
+  @Nullable
+  public <T> T fixed(
+      String field, Function<String, T> read, @Nullable T stored, Supplier<ApiException> refusal) {
+    if (has(field) && !Objects.equals(read.apply(field), stored)) {
+      throw refusal.get();
+    }
+    return stored;
   }
 
   /**

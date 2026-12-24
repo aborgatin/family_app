@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.LinkOperations.address;
 import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.folderVisibility;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
@@ -183,7 +184,7 @@ class LinksSyncTest {
 
     SyncRequests.push(
             boris,
-            SyncRequests.upsert("link", film, "{\"address\":\"https://example.com/2\"}"),
+            address(film, "https://example.com/2"),
             SyncRequests.upsert("link", film, "{\"title\":\"Дюна\"}"),
             link(later, cinema, "https://example.com/later"))
         .andExpect(jsonPath("$.results[*].status", contains("rejected", "applied", "applied")));

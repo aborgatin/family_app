@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.LinkOperations.address;
 import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.folderVisibility;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
@@ -504,7 +505,7 @@ class LinkVideosTest {
     SyncRequests.push(
             anna,
             withoutVideo(video),
-            SyncRequests.upsert("link", video, "{\"address\":\"https://example.com/sea\"}"),
+            address(video, "https://example.com/sea"),
             SyncRequests.upsert("link", video, "{\"videoId\":\"%s\"}".formatted(UUID.randomUUID())),
             SyncRequests.upsert("link", film, "{\"address\":null}"),
             SyncRequests.upsert(

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
 import { annasFolder, folderRow, lastFolderRow, linkRow, linkRows } from '@/test/links';
 import { backLink, navBarButton } from '@/test/navBar';
-import { upsertRow } from '@/shared/sync';
+import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
@@ -535,14 +535,27 @@ describe('A Link’s screen', () => {
         ? { code: 'link.address_immutable' }
         : false,
     );
-    renderApp(linkPath(film));
-    await screen.findByRole('heading', { level: 1, name: 'Дюна' });
-    syncServer.goOffline();
-    await upsertRow('link', film.id, { address: 'https://example.com/dune' });
-    await upsertRow('link', film.id, { title: 'Дюна 2' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Дюна 2' })).toBeInTheDocument();
+    // What it kept offline.
+    await upgradeStoreFrom(24, async (older) => {
+      await older.table('meta').bulkPut([
+        { key: 'version', value: 1 },
+        { key: 'tables', value: ['folder', 'link'] },
+      ]);
+      await older.table('folder').put(cinema);
+      await older
+        .table('link')
+        .put({ ...film, address: 'https://example.com/dune', title: 'Дюна 2' });
+      await older.table('outbox').bulkAdd(
+        [{ address: 'https://example.com/dune' }, { title: 'Дюна 2' }].map((fields) => ({
+          table: 'link',
+          id: film.id,
+          op: 'upsert',
+          fields,
+        })),
+      );
+    });
 
-    reconnect();
+    renderApp(linkPath(film));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Не удалось сохранить: адрес ссылки не меняется, удалите её и добавьте новую',

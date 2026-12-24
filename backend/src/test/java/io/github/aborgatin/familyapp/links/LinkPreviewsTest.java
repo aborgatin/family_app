@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.LinkOperations.address;
 import static io.github.aborgatin.familyapp.LinkOperations.folderVisibility;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.LinkOperations.move;
@@ -236,12 +237,11 @@ class LinkPreviewsTest extends PreviewTest {
   void aPushOfTheAddressReadsNoPageAgain() throws Exception {
     String picture = savedWithPicture();
 
-    SyncRequests.push(
-            boris, SyncRequests.upsert("link", film, "{\"address\":\"http://books.example/dune\"}"))
+    SyncRequests.push(boris, address(film, "http://books.example/dune"))
         .andExpect(jsonPath("$.results[*].code", contains("link.address_immutable")));
     pushApplied(
         boris,
-        SyncRequests.upsert("link", film, "{\"address\":\"%s\"}".formatted(FILM)),
+        address(film, FILM),
         SyncRequests.upsert("link", film, "{\"pageTitle\":\"Моё\",\"pictureId\":null}"));
     previewsRead();
 
