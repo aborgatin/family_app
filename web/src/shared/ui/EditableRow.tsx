@@ -56,7 +56,12 @@ interface EditableRowProps extends Omit<RowContentProps, 'title'> {
    * mode, and not with `to`, `textTo` or `input`.
    */
   onOpen?: () => void;
-  /** Deletes, after the action sheet. */
+  /**
+   * Instead of `confirm`: what the row does at once, without asking, as nothing is lost by it («Убрать»
+   * a video from this device). Already translated; names ⊖, the swipe and the right-click menu.
+   */
+  removeLabel?: string;
+  /** Deletes, after the action sheet; at once with `removeLabel`. */
   onDelete?: () => void;
   /**
    * From a `SortableList` around the rows (a list that can be reordered, e.g. Child fields): the
@@ -134,7 +139,7 @@ export interface RowSecondaryProps {
 
 /**
  * A row of an edit-mode list: a `GroupedSection` with `edit`. Deleting it always asks with the
- * action sheet, and starts from any of:
+ * action sheet (but `removeLabel`, which loses nothing), and starts from any of:
  * - edit mode: ⊖ at the left (a button, so the keyboard reaches it), and the drag handle at the
  *   right in a `SortableList`;
  * - touch: a swipe left reveals «Удалить» (`SwipeToDelete`), out of edit mode;
@@ -145,6 +150,7 @@ export function EditableRow({
   to,
   textTo,
   confirm,
+  removeLabel,
   askOnTap = false,
   onOpen,
   onDelete,
@@ -167,14 +173,15 @@ export function EditableRow({
   // The chip's menu is open: the focus is in it, outside the row, and the row is still edited.
   const [choosing, setChoosing] = useState(false);
   const ask = () => {
-    setAsking(true);
+    if (confirm === undefined) onDelete?.();
+    else setAsking(true);
   };
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (highlighted) row.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [highlighted]);
-  const deletable = confirm !== undefined && onDelete !== undefined;
-  const action = confirm?.action ?? t('ui.delete');
+  const deletable = (confirm ?? removeLabel) !== undefined && onDelete !== undefined;
+  const action = confirm?.action ?? removeLabel ?? t('ui.delete');
   const link = to !== undefined && !editing;
   const tapAsks = askOnTap && deletable && !editing && textTo === undefined && input === undefined;
   const onTap = tapAsks ? ask : editing ? undefined : onOpen;
@@ -297,7 +304,11 @@ export function EditableRow({
           {editing && deletable && (
             <button
               type="button"
-              aria-label={t('ui.deleteRow', { title })}
+              aria-label={
+                confirm === undefined
+                  ? t('ui.actionRow', { action, title })
+                  : t('ui.deleteRow', { title })
+              }
               onClick={ask}
               className={
                 'flex shrink-0 cursor-pointer items-center pl-4 text-destructive ' +
@@ -334,7 +345,7 @@ export function EditableRow({
           )}
         </SwipeToDelete>
       </RowContextMenu>
-      {deletable && (
+      {deletable && confirm !== undefined && (
         <ActionSheet
           open={asking}
           onOpenChange={setAsking}

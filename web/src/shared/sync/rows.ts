@@ -76,6 +76,24 @@ export function useTablePulled(table: SyncedTable): boolean | undefined {
   return pulled;
 }
 
+/**
+ * Every local row of `table` once a pull has brought them, kept up to date; `undefined` before. Both
+ * are read together, so rows that are only still to come never look like deleted ones: for dropping
+ * what belongs to rows that are gone.
+ */
+export function usePulledRows(table: SyncedTable): Row[] | undefined {
+  const [rows, setRows] = useState<Row[]>();
+  useEffect(() => {
+    const subscription = liveQuery(async () =>
+      (await storedVersionCovers(table)) ? localStore.rows(table).toArray() : undefined,
+    ).subscribe({ next: setRows });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [table]);
+  return rows;
+}
+
 /** The last tie-break of a synced table's order: by id, so every device agrees. */
 export function byId(a: { id: string }, b: { id: string }): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;

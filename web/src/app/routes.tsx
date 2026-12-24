@@ -27,6 +27,9 @@ import {
 } from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
 import {
+  DEVICE_VIDEOS_PATH,
+  DeviceVideoKeeper,
+  DeviceVideosPage,
   FOLDER_PATH,
   FOLDER_SETTINGS_PATH,
   FolderPage,
@@ -128,10 +131,12 @@ export const routes: RouteObject[] = [
       {
         // Asks the server for the session once, then redirects: to /setup on a fresh install, to
         // /login (and back afterwards) when this device is logged out.
-        // Beside every screen, each Recipe's cover is kept on the device (with the Module on).
+        // Beside every screen, each Recipe's cover is kept on the device (with the Module on), and
+        // the Links' videos a Member asked for.
         element: (
           <AuthGuard>
             <RecipeCovers />
+            <DeviceVideoKeeper />
           </AuthGuard>
         ),
         errorElement: <ScreenErrorPage />,
@@ -227,6 +232,10 @@ export const routes: RouteObject[] = [
           {
             path: SHORTCUT_SETTINGS_PATH,
             element: <ShortcutKeysPage settingsPath={SETTINGS_PATH} />,
+          },
+          {
+            path: DEVICE_VIDEOS_PATH,
+            element: <DeviceVideosPage settingsPath={SETTINGS_PATH} />,
           },
           { path: ACTIONS_PATH, element: <AssistantActionsPage /> },
           { path: SETTINGS_FAMILY_PATH, element: <FamilyPage /> },

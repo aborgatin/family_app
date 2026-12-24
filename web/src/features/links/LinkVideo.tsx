@@ -8,6 +8,7 @@ import {
   useServerReachable,
   type ErrorMessage,
 } from '@/shared/api';
+import { deviceVideoUrl } from '@/shared/files';
 import { formatFileSize } from '@/shared/numbers';
 import {
   ConfirmRow,
@@ -17,6 +18,8 @@ import {
   ProgressRow,
   VideoPlayer,
 } from '@/shared/ui';
+import { DeviceVideoRows, useDeviceVideoMessages } from './DeviceVideoRows';
+import { removeFromDevice, useCanKeepVideos, useDeviceVideos } from './deviceVideos';
 import { shownName, type Link, type Links } from './useLinks';
 import { useVideoUpload } from './useVideoUpload';
 import { checkVideo, VIDEO_TYPES, videoUrl } from './videosApi';
@@ -24,13 +27,46 @@ import { checkVideo, VIDEO_TYPES, videoUrl } from './videosApi';
 const OFFLINE: ErrorMessage = { key: 'links.video.playNeedsInternet', values: {} };
 
 /**
- * The Link's kept video, to play here. It isn't kept on the device (ADR-0015): without a connection
- * the screen says playing needs one, and the player is back with the connection. A video the server
- * can't give, or this browser can't show, says so too; the rest of the Link stays.
+ * The Link's kept video, to play here: from its Device copy when there was one as the Link was opened
+ * (spec #290), else from the server.
  */
 export function VideoSection({ link, videoId }: { link: Link; videoId: string }) {
+  const { copies } = useDeviceVideos();
+  // A moment, while the copies are read: the player shouldn't begin with the server and then change.
+  if (copies === undefined) return null;
+  return <Player link={link} videoId={videoId} onDevice={copies.has(videoId)} />;
+}
+
+/**
+ * Plays the Device copy as long as it is there and works; one that doesn't is dropped, and the
+ * server's takes its place. From the server, without a connection the screen says playing needs one
+ * (or a Device copy), and the player is back with the connection. A video the server can't give, or
+ * this browser can't show, says so too; the rest of the Link stays.
+ */
+function Player({ link, videoId, onDevice }: { link: Link; videoId: string; onDevice: boolean }) {
+  const { t } = useTranslation();
+  const canKeep = useCanKeepVideos();
+  // One saved while the Member watches doesn't take the player's place.
+  const [fromDevice, setFromDevice] = useState(onDevice);
+  // Nor does one removed and then saved again.
+  if (fromDevice && !onDevice) setFromDevice(false);
+  if (fromDevice && onDevice && canKeep) {
+    return (
+      <VideoPlayer
+        key="device"
+        src={deviceVideoUrl(videoId)}
+        label={shownName(link, t)}
+        onError={() => void removeFromDevice(videoId)}
+      />
+    );
+  }
+  return <ServerPlayer link={link} videoId={videoId} />;
+}
+
+function ServerPlayer({ link, videoId }: { link: Link; videoId: string }) {
   const { t } = useTranslation();
   const reachable = useServerReachable();
+  const canKeep = useCanKeepVideos();
   // Only what stops the player: one that plays on from what it has read isn't taken away.
   const [stopped, setStopped] = useState<ErrorMessage | undefined>(reachable ? undefined : OFFLINE);
 
@@ -64,7 +100,17 @@ export function VideoSection({ link, videoId }: { link: Link; videoId: string })
     );
   }
   return (
-    <GroupedSection messages={[{ text: t(stopped.key, stopped.values), announce: true }]}>
+    <GroupedSection
+      messages={[
+        {
+          text:
+            stopped === OFFLINE && canKeep
+              ? t('links.video.playNeedsInternetOrSaving')
+              : t(stopped.key, stopped.values),
+          announce: true,
+        },
+      ]}
+    >
       <ListRow
         accent
         title={t('links.video.retry')}
@@ -80,22 +126,30 @@ export function VideoSection({ link, videoId }: { link: Link; videoId: string })
 
 /**
  * «Видео» among the Link's details: «Добавить видео» uploads the chosen file at once, with its
- * progress and «Отменить загрузку»; a Link with one shows its size and «Удалить видео», which
- * asks. A Link without an address is nothing without its video: only the Link itself is deleted.
+ * progress and «Отменить загрузку»; a Link with one shows its size, what this device has of it
+ * (`DeviceVideoRows`) and «Удалить видео», which asks. A Link without an address is nothing without its video: only the Link itself is deleted.
  */
 export function VideoFields({ link, links }: { link: Link; links: Links }) {
   const { t } = useTranslation();
   const { part, failure, run, cancel } = useVideoUpload();
+  const deviceMessages = useDeviceVideoMessages(link.videoId ?? undefined);
   if (typeof link.videoId === 'string') {
     return (
-      <GroupedSection>
+      <GroupedSection messages={deviceMessages}>
         <ListRow title={t('links.video.label')} value={formatFileSize(link.videoSize ?? 0)} />
+        {typeof link.videoSize === 'number' && (
+          <DeviceVideoRows videoId={link.videoId} size={link.videoSize} />
+        )}
         {link.address !== null && (
           <ConfirmRow
             title={t('links.video.delete')}
             confirm={{
               title: t('links.video.confirmDelete'),
-              message: t('links.video.confirmDeleteMessage'),
+              message: t(
+                link.folder.visibility === 'SHARED'
+                  ? 'links.video.confirmDeleteShared'
+                  : 'links.video.confirmDeletePrivate',
+              ),
               action: t('ui.delete'),
             }}
             onConfirm={() => void links.removeVideo(link.id)}
