@@ -839,8 +839,6 @@ const keptPageLink = (name, row, shown, ...then) => ({
     ...then,
   ],
 });
-/** The «+» of «Ссылки» and of a Folder. */
-const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
 /** Steps on /links, as seeded, that delete Анна's only Folder, «Моё». */
 const noFolder = [
   { click: "role=link[name=/^Моё/]" },
