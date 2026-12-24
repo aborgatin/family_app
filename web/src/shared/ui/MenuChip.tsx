@@ -1,5 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Icon } from './Icon';
+import { MENU, MENU_ITEM } from './menuStyles';
 
 /** One choice in a `MenuChip`'s menu. */
 export interface MenuChipChoice {
@@ -45,11 +46,7 @@ export function MenuChip({ label, accessibleLabel, choices, onOpenChange }: Menu
         </span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="start"
-          sideOffset={4}
-          className="z-50 min-w-48 rounded-lg border border-separator bg-cell p-1 text-body shadow-xl"
-        >
+        <DropdownMenu.Content align="start" sideOffset={4} className={MENU}>
           <DropdownMenu.RadioGroup
             value={String(choices.findIndex(({ checked }) => checked))}
             onValueChange={(value) => {
@@ -61,9 +58,7 @@ export function MenuChip({ label, accessibleLabel, choices, onOpenChange }: Menu
                 key={n}
                 value={String(n)}
                 className={
-                  'flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-3 pl-2 outline-none ' +
-                  'select-none pointer-coarse:min-h-11 data-highlighted:bg-accent ' +
-                  'data-highlighted:text-on-accent ' +
+                  `${MENU_ITEM} gap-2 pr-3 pl-2 ` +
                   (choice.muted === true ? 'text-secondary-label' : 'text-label')
                 }
               >

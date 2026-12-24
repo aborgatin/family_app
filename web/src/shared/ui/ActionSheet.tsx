@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface ActionSheetAction {
@@ -25,17 +25,27 @@ interface ActionSheetProps {
 /**
  * Asks before something that can't be undone (deleting, logging out). Narrow windows: an iOS
  * action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a centred
- * dialog. Focus moves into it and back to the trigger; Esc or a tap outside cancels.
+ * dialog. Focus moves into it and back to what had it before (the row, or «⋯» for an entry of its
+ * menu), nowhere if that is gone; Esc or a tap outside cancels.
  */
 export function ActionSheet({ open, onOpenChange, title, message, actions }: ActionSheetProps) {
   const { t } = useTranslation();
   const messageId = useId();
+  const opener = useRef<Element | null>(null);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-overlay" />
         <Dialog.Content
           aria-describedby={message === undefined ? undefined : messageId}
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement;
+          }}
+          onCloseAutoFocus={(event) => {
+            // Radix gives the focus back only to a `Dialog.Trigger`, which this sheet has none of.
+            event.preventDefault();
+            if (opener.current instanceof HTMLElement) opener.current.focus();
+          }}
           className={
             'fixed z-50 flex flex-col gap-2 text-center text-label sm:gap-0 sm:rounded-[14px] sm:shadow-xl ' +
             // Narrow: a sheet at the bottom, above the home indicator.

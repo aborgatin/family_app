@@ -1,7 +1,9 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { useRef } from 'react';
 import { controlClasses } from './controlStyles';
 import { Icon } from './Icon';
 import { useScopedNavigate } from './linkState';
+import { MENU, menuItemClasses } from './menuStyles';
 
 /** One entry of a `NavMenu`: a screen it opens, or an action it runs. */
 export type NavMenuItem =
@@ -16,6 +18,8 @@ export type NavMenuItem =
       label: string;
       /** What picking it does («Скопировать ссылку»). */
       onSelect: () => void;
+      /** Red: it deletes something («Удалить»). */
+      destructive?: boolean;
     };
 
 interface NavMenuProps {
@@ -36,9 +40,11 @@ interface NavMenuProps {
  */
 export function NavMenu({ label, icon = 'more', items }: NavMenuProps) {
   const navigate = useScopedNavigate();
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
+        ref={trigger}
         aria-label={label}
         disabled={items.length === 0}
         className={controlClasses('plain')}
@@ -46,23 +52,19 @@ export function NavMenu({ label, icon = 'more', items }: NavMenuProps) {
         <Icon name={icon} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={4}
-          className="z-50 min-w-48 rounded-lg border border-separator bg-cell p-1 text-body shadow-xl"
-        >
+        <DropdownMenu.Content align="end" sideOffset={4} className={MENU}>
           {items.map((item) => (
             <DropdownMenu.Item
               key={item.label}
               onSelect={() => {
                 if ('to' in item) void navigate(item.to);
-                else item.onSelect();
+                else {
+                  // Before the menu goes: a sheet the action opens gives the focus back to «⋯».
+                  trigger.current?.focus();
+                  item.onSelect();
+                }
               }}
-              className={
-                'flex cursor-pointer items-center rounded-md px-3 py-1.5 text-label outline-none ' +
-                'select-none pointer-coarse:min-h-11 data-highlighted:bg-accent ' +
-                'data-highlighted:text-on-accent'
-              }
+              className={menuItemClasses(item)}
             >
               {item.label}
             </DropdownMenu.Item>

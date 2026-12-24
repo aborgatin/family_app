@@ -36,6 +36,7 @@ expect fail long-list-item "- $(words 17)"
 expect fail long-quote "> $(words 17)"
 expect pass table "| $(words 30) |"
 expect pass heading "## $(words 30)"
+expect fail issue-number-is-no-heading "#288; $(words 17)"
 expect pass fenced $'```\n'"$(words 30)"$'\n```'
 expect pass long-url "- https://example.com/$x100 and more"
 expect fail url-after-words "$(words 3) https://example.com/$x100"
@@ -62,6 +63,7 @@ expect_fix stops-at-a-blank-line "$(words 17)"$'\n\nnext' "$(words 16)"$'\nСл�
 expect_fix stops-at-a-fence "$(words 17)"$'\n```\ncode\n```' "$(words 16)"$'\nСлово\n```\ncode\n```'
 expect_fix keeps-a-hard-break "$(words 17)  "$'\nnext' "$(words 16)"$'\nСлово  \nnext'
 expect_fix starts-no-line-with-a-marker "$(words 16) word - x" "$(words 16)"$'\nword - x'
+expect_fix wraps-a-line-that-starts-with-an-issue-number "#288; $(words 16)" "#288; $(words 15)"$'\nСлово'
 expect_fix leaves-tables-and-fences "| $(words 30) |"$'\n\n```\n'"$(words 30)"$'\n```' "| $(words 30) |"$'\n\n```\n'"$(words 30)"$'\n```'
 
 if [[ $failures -gt 0 ]]; then

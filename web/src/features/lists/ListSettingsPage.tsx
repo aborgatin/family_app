@@ -1,10 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate } from 'react-router';
-import { useSession } from '@/features/auth';
+import { Navigate } from 'react-router';
 import {
   autoSaveMessages,
-  ConfirmRow,
   GroupedSection,
   IconChoice,
   IconSquare,
@@ -29,12 +27,12 @@ import {
   VISIBILITY_CHOICES,
 } from './listTypes';
 import type { GoalHome } from './useGoalLists';
-import { useListBack } from './useListBack';
 import { useLists } from './useLists';
 import { useMute } from './useMute';
+import { useOwnsList } from './useOwnsList';
 
 interface ListSettingsPageProps {
-  /** Path of Home, where the screen goes after deleting the List, or when the List is gone. */
+  /** Path of Home, the way back when the List is gone. */
   homePath: string;
   /** A Goal list's Goal page, which stands for its settings too. */
   useGoalHome: GoalHome;
@@ -45,18 +43,17 @@ interface ListSettingsPageProps {
  * «Иконка» for either Member (the List icon, chosen in IconChoice, each pick saved at once),
  * Visibility («Личный» / «Общий») only for the Owner and never for a Wish list or a Child list
  * (the server enforces all three), «Без уведомлений» on a Shared list (Child lists included; Mute,
- * the Member's own, through `useMute`), a Shopping list's «Категории» with «Переносить купленное
- * вниз» (Keep bought in place), and «Удалить список», only for the Owner (the server enforces
- * it), which asks first and then goes where the List's back goes: Home, «Списки» or the Child
- * page (`useListBack`). A List that disappears while open says so. A Goal list has no settings
- * (always Private, deleted with its Goal; the server refuses a Visibility change), so the screen,
- * reachable only by its address, goes to its Goal page. Data only through `useLists()`.
+ * the Member's own, through `useMute`) and a Shopping list's «Категории» with «Переносить
+ * купленное вниз» (Keep bought in place). Deleting is in the List menu (`useListMenu`). A List that
+ * disappears while open says so. A Goal list has no settings (always Private, deleted with its
+ * Goal; the server refuses a Visibility change), so the screen, reachable only by its address, goes
+ * to its Goal page. Data only through `useLists()`.
  */
 export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProps) {
   const { t } = useTranslation();
-  const { session } = useSession();
-  const { load, save, remove } = useLists();
+  const { load, save } = useLists();
   const list = useRouteList(load);
+  const owned = useOwnsList(list);
   const goalHome = useGoalHome(list?.goalId ?? undefined);
 
   if (list === undefined) {
@@ -65,8 +62,6 @@ export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProp
   if (goalHome !== undefined) {
     return <Navigate to={goalHome.to} replace />;
   }
-  // Until the pull after creating it, a List has no Owner yet: only its creator has it.
-  const owned = list.ownerId === undefined || list.ownerId === session.member?.id;
   return (
     <Page title={t('lists.settings')} back={{ to: listPath(list.id), title: list.name }}>
       <Sections>
@@ -75,7 +70,6 @@ export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProp
         {list.kind === 'SHOPPING' && (
           <CategoriesSection key={`categories-${list.id}`} list={list} save={save} />
         )}
-        {owned && <DeleteListSection list={list} remove={remove} homePath={homePath} />}
       </Sections>
     </Page>
   );
@@ -83,7 +77,7 @@ export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProp
 
 interface ListDetailsSectionProps {
   list: List;
-  /** Whether the Member is the List's Owner, who alone may change its Visibility or delete it. */
+  /** Whether the Member is the List's Owner, who alone may change its Visibility. */
   owned: boolean;
   save: (id: string, fields: Partial<ListDetails>) => Promise<void>;
 }
@@ -234,38 +228,6 @@ function CategoriesSection({
     >
       <ListRow title={t('lists.categories')} to={listCategoriesPath(id)} />
       <SwitchRow label={t('lists.keepBoughtInPlace.switch')} {...keepBoughtSwitch.control} />
-    </GroupedSection>
-  );
-}
-
-interface DeleteListSectionProps {
-  list: List;
-  remove: (id: string) => Promise<void>;
-  homePath: string;
-}
-
-/**
- * «Удалить список»: asks «Удалить „…“ со всем содержимым?», deletes, and goes where the List's
- * back goes (`useListBack`): Home or «Списки», the Child page for a Child list.
- */
-function DeleteListSection({ list, remove, homePath }: DeleteListSectionProps) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const back = useListBack(list, homePath);
-  return (
-    <GroupedSection>
-      <ConfirmRow
-        title={t('lists.delete')}
-        confirm={{
-          title: t('lists.confirmDelete', { name: list.name }),
-          action: t('ui.delete'),
-        }}
-        onConfirm={() => {
-          // Leave first: the List is gone from the local store as soon as it is deleted.
-          void navigate(back.to, { replace: true });
-          void remove(list.id);
-        }}
-      />
     </GroupedSection>
   );
 }

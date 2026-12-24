@@ -4,7 +4,7 @@ export const LISTS_PATH = '/lists';
 /** Route of the List screen, opened from «Списки» or Home. */
 export const LIST_PATH = '/lists/:id';
 
-/** Route of a List's «Настройки списка» screen, opened from the gear on the List screen. */
+/** Route of a List's «Настройки списка» screen, opened from the List menu. */
 export const LIST_SETTINGS_PATH = '/lists/:id/settings';
 
 /** Path of the screen of the List with this id. */

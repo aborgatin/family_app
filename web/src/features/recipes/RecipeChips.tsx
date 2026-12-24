@@ -53,7 +53,7 @@ export function RecipeChips({ listId }: { listId: string }) {
         tone="info"
         message={message()}
         action={{
-          label: t('recipes.chips.undo'),
+          label: t('ui.undo'),
           onClick: () => {
             if (removed !== undefined) void onList.restore(removed.taken);
             setRemoved(undefined);
