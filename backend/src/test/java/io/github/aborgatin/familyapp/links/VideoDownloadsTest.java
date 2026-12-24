@@ -516,9 +516,7 @@ class VideoDownloadsTest {
             .postBytes(
                 "/api/links/videos",
                 VideoFiles.FORM,
-                VideoFiles.form(
-                    Map.of("linkId", UUID.randomUUID().toString(), "folderId", cinema.toString()),
-                    VideoFiles.H264))
+                VideoFiles.form(VideoFiles.newLink(UUID.randomUUID(), cinema), VideoFiles.H264))
             .andReturn()
             .getResponse()
             .getStatus());

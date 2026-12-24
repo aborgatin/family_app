@@ -619,7 +619,7 @@ const cinemaFolder = [
 const VIDEO = fs.readFileSync(
   new URL("../../backend/src/test/resources/videos/h264.mp4", import.meta.url),
 );
-const video = () => ({ name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer: VIDEO });
+const VIDEO_FILE = { name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer: VIDEO };
 /**
  * Steps on the screen of «Дюна» that give it a video, as a downloader would: a real one, uploaded as
  * a Link of its own and then moved here in the database, as no downloader runs.
@@ -627,23 +627,17 @@ const video = () => ({ name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer
 const addVideo = [
   async (page, { sql }) => {
     const uploaded = "11c00000-0000-4000-8000-0000000000ff";
-    const status = await page.evaluate(
-      async ({ linkId, file }) => {
-        const xsrf = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? "");
-        const form = new FormData();
-        form.append("linkId", linkId);
-        form.append("folderId", "f01de000-0000-4000-8000-000000000001");
-        form.append("file", new File([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))], "a.mp4"));
-        const answer = await fetch("/api/links/videos", {
-          method: "POST",
-          headers: { "X-XSRF-TOKEN": xsrf },
-          body: form,
-        });
-        return answer.status;
+    const cookies = await page.context().cookies();
+    const xsrf = cookies.find(({ name }) => name === "XSRF-TOKEN")?.value ?? "";
+    const answer = await page.request.post(new URL("/api/links/videos", page.url()).href, {
+      headers: { "X-XSRF-TOKEN": decodeURIComponent(xsrf) },
+      multipart: {
+        linkId: uploaded,
+        folderId: "f01de000-0000-4000-8000-000000000001",
+        file: VIDEO_FILE,
       },
-      { linkId: uploaded, file: VIDEO.toString("base64") },
-    );
-    if (status !== 201) throw new Error(`the video wasn't taken: ${status}`);
+    });
+    if (!answer.ok()) throw new Error(`the video wasn't taken: ${answer.status()}`);
     await sql(`
       BEGIN;
       CREATE TEMP TABLE kept AS
@@ -659,10 +653,18 @@ const addVideo = [
   },
   { waitFor: "role=button[name=\"Удалить видео\"]" },
 ];
+/** The «+» of «Ссылки» and of a Folder. */
+const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
+/** Steps that choose this file in «Новая ссылка» and send it. */
+const sendVideo = (file) => [
+  NEW_LINK,
+  (page) => page.getByLabel("Видео с телефона").setInputFiles(file),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+];
 /** Steps on a Folder's screen that save a video there as a Link without an address. */
 const videoFromPhone = [
-  { click: 'role=banner >> role=button[name="Новая ссылка"]' },
-  (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+  NEW_LINK,
+  (page) => page.getByLabel("Видео с телефона").setInputFiles(VIDEO_FILE),
   { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Утренник, 20 декабря" },
   { click: 'role=dialog >> role=button[name="Готово"]' },
   { waitFor: "role=link[name=/С телефона/]" },
@@ -763,8 +765,6 @@ const linkDownload = (name, row, shown, ...before) => ({
     { waitFor: "text=/^Добавил/" },
   ],
 });
-/** The «+» of «Ссылки» and of a Folder. */
-const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
 /** Steps on /links, as seeded, that delete Анна's only Folder, «Моё». */
 const noFolder = [
   { click: "role=link[name=/^Моё/]" },
@@ -5659,9 +5659,40 @@ export default {
       steps: [
         { waitFor: "role=link[name=/^Моё/]" },
         NEW_LINK,
-        (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+        (page) => page.getByLabel("Видео с телефона").setInputFiles(VIDEO_FILE),
         { waitFor: 'role=dialog >> role=button[name="Без видео"]' },
         { wait: 400 },
+      ],
+    },
+    // …uploading, with the server's answer held back…
+    {
+      name: "link-new-video-uploading",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        (page) =>
+          page.route("**/api/links/videos", (route) =>
+            route.request().method() === "POST" ? undefined : route.continue(),
+          ),
+        ...sendVideo(VIDEO_FILE),
+        { waitFor: 'role=progressbar[name="Загружаем видео"]' },
+      ],
+    },
+    // …and one of another codec, refused by the server.
+    {
+      name: "link-new-video-refused",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        ...sendVideo({
+          ...VIDEO_FILE,
+          buffer: Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1"),
+        }),
+        { waitFor: "text=/^Подойдёт только видео/" },
       ],
     },
     // Recipes «Рецепты» (#252): both tabs, empty, filled, nothing found and filtered.

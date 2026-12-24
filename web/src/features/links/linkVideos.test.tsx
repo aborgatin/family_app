@@ -167,7 +167,8 @@ describe('A Link without a video', () => {
     renderApp(`/links/${film.id}`);
 
     expect(await screen.findByRole('button', { name: 'Удалить ссылку' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Добавить видео')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/видео/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/видео/i)).not.toBeInTheDocument();
   });
 });
 

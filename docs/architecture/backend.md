@@ -1314,10 +1314,11 @@ is the one type it takes from there.
   `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
   - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
     checks the file as it passes (`links.video.CheckedVideo`), encrypts it chunk by chunk into the
-    store (`files.LargeEncryptedFiles`, `links/<video id>`), then has `use` put it on a Link in a
+    store (`files.LargeEncryptedFiles`, `links/<video id>`), then has `use` give it to a Link in a
     transaction under the `SyncLock`. No transaction or lock is open while the file arrives, so what
-    it is for is checked before and again after: a Link or Folder deleted, moved or made Private
-    meanwhile counts as it is then, and of the same upload sent twice the first to finish stays. At
+    it is for is checked before and again after: an upload's Folder deleted or made Private
+    meanwhile takes no Link, a download's Link counts as it is then (moved, deleted), and of the
+    same upload sent twice the first to finish stays. At
     most 3 at once (each holds some 20 MB), 2 of one Member's, so a slow or stuck phone never keeps
     out the others; 3 hours each. A download goes through the same checks by `storeDownload`, with
     one place of its own, so it never takes a Member's.

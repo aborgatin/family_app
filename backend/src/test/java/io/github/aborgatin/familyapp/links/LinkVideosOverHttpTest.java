@@ -264,7 +264,7 @@ class LinkVideosOverHttpTest {
   }
 
   private Map<String, String> fields(UUID linkId) {
-    return Map.of("linkId", linkId.toString(), "folderId", folder.toString());
+    return VideoFiles.newLink(linkId, folder);
   }
 
   private HttpDevice boris() throws Exception {

@@ -102,7 +102,7 @@ class LinkVideosTest {
     clock.set(Instant.parse("2026-12-22T09:00:00Z"));
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
-    downloader = TestDownloader.of(mvc);
+    downloader = TestDownloader.of(mvc); // The film is the one Link with a job.
     pushApplied(
         anna,
         folder(cinema, "Кино", "SHARED"),
@@ -254,9 +254,7 @@ class LinkVideosTest {
             VIDEOS,
             VideoFiles.FORM,
             VideoFiles.joined(
-                VideoFiles.fields(
-                    Map.of("linkId", UUID.randomUUID().toString(), "folderId", cinema.toString())),
-                VideoFiles.end()))
+                VideoFiles.fields(VideoFiles.newLink(UUID.randomUUID(), cinema)), VideoFiles.end()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.params.errors[0].field").value("file"));
     refused(upload(anna, Map.of("folderId", cinema.toString()), VideoFiles.H264))
@@ -276,9 +274,7 @@ class LinkVideosTest {
   @Test
   void anUploadCutOffLeavesNothing() throws Exception {
     byte[] whole =
-        VideoFiles.form(
-            Map.of("linkId", UUID.randomUUID().toString(), "folderId", cinema.toString()),
-            VideoFiles.h264(3 * CHUNK));
+        VideoFiles.form(VideoFiles.newLink(UUID.randomUUID(), cinema), VideoFiles.h264(3 * CHUNK));
 
     refused(anna.postBytes(VIDEOS, VideoFiles.FORM, Arrays.copyOf(whole, 2 * CHUNK)))
         .andExpect(status().isBadRequest());
@@ -304,9 +300,7 @@ class LinkVideosTest {
                 .contentType(VideoFiles.FORM)
                 .content(
                     VideoFiles.form(
-                        Map.of(
-                            "linkId", UUID.randomUUID().toString(), "folderId", cinema.toString()),
-                        VideoFiles.H264)))
+                        VideoFiles.newLink(UUID.randomUUID(), cinema), VideoFiles.H264)))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("auth.csrf_invalid"));
     assertThat(files.keys()).isEmpty();
@@ -387,7 +381,7 @@ class LinkVideosTest {
   @ParameterizedTest
   @ValueSource(strings = {"bytes=15092-", "bytes=99999-100000", "bytes=-0"})
   void aRangeOutsideTheVideoIsRefused(String range) throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     MockHttpServletResponse response = play(anna, video(film), range);
 
@@ -398,7 +392,7 @@ class LinkVideosTest {
 
   @Test
   void severalRangesAtOnceAreAnsweredWithTheWholeVideo() throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     MockHttpServletResponse response = play(anna, video(film), "bytes=0-1,5-6");
 
@@ -408,7 +402,7 @@ class LinkVideosTest {
 
   @Test
   void aHeadRequestReadsNothing() throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     files.forgetReads();
 
     MockHttpServletResponse response =
@@ -423,7 +417,7 @@ class LinkVideosTest {
 
   @Test
   void onlyAMemberWhoSeesTheLinkPlaysItsVideo() throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     String video = video(film);
     assertThat(play(new Browser(mvc), video).getStatus()).isEqualTo(401);
     String path = VIDEOS + "/" + video;
@@ -445,7 +439,7 @@ class LinkVideosTest {
 
   @Test
   void aVideoTheStoreLostOrThatWasChangedIsNotFound() throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     String key = "links/" + video(film);
     byte[] object = files.object(key).orElseThrow();
     object[100] ^= 1;
@@ -465,7 +459,7 @@ class LinkVideosTest {
 
   @Test
   void removingTheVideoDeletesItsObjectAndTheLinkStays() throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     pushApplied(boris, withoutVideo(film));
 
@@ -518,7 +512,7 @@ class LinkVideosTest {
 
   @Test
   void deletingTheLinkDeletesTheObject() throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     pushApplied(boris, SyncRequests.delete("link", film));
 
@@ -529,7 +523,7 @@ class LinkVideosTest {
   void deletingTheFolderDeletesTheObjectsOfItsLinksOnly() throws Exception {
     UUID own = UUID.randomUUID();
     asLink(anna, own, annasOwn, Map.of(), VideoFiles.HEVC);
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     asLink(boris, UUID.randomUUID(), cinema, Map.of(), VideoFiles.HEVC);
     assertThat(files.keys()).hasSize(3);
 
@@ -540,7 +534,7 @@ class LinkVideosTest {
 
   @Test
   void aRefusedDeleteLeavesTheObjects() throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     SyncRequests.push(
             boris,
@@ -554,7 +548,7 @@ class LinkVideosTest {
 
   @Test
   void aDeleteTheStoreRefusedIsTriedAgainLater() throws Exception {
-    downloaded(VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     files.failDeletes(true);
     pushApplied(anna, SyncRequests.delete("link", film));
     LockWaits.waitUntil(() -> putOff() == 1);
@@ -577,17 +571,11 @@ class LinkVideosTest {
 
   // Helpers
 
-  /** Has the downloader put the video on the film, the one Link with a job. */
-  private void downloaded(byte[] file) throws Exception {
-    downloader.upload(downloader.takeId(), file).andExpect(status().isNoContent());
-  }
-
   private ResultActions asLink(
       Browser device, UUID linkId, UUID folderId, Map<String, String> more, byte[] file)
       throws Exception {
     Map<String, String> fields = new HashMap<>(more);
-    fields.put("linkId", linkId.toString());
-    fields.put("folderId", folderId.toString());
+    fields.putAll(VideoFiles.newLink(linkId, folderId));
     return upload(device, fields, file);
   }
 
@@ -599,7 +587,7 @@ class LinkVideosTest {
   /** Puts a video of more than {@code padding} bytes on the film; the file. */
   private byte[] kept(int padding) throws Exception {
     byte[] file = VideoFiles.h264(padding);
-    downloaded(file);
+    downloader.bringNext(file);
     return file;
   }
 
