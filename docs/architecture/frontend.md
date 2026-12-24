@@ -1856,11 +1856,11 @@ the cards the Member may see (their own and the Children's); the client still fi
   the number after `/issues/` or `/pull/`, else «Issue»), opening it in a new tab (#197).
   «Обсуждение» (#192): a `GroupedSection` of `CommentRow`s, oldest first, each the writer's
   `Initials`, `commentByline` «Анна · сегодня 10:12» («Анна через Claude · …» for one an Assistant
-  wrote, #197) («вчера 18:40», else «12 нояб. 09:05»), the text; the question awaiting an answer
-  tinted with the `Badge` «Ждёт ответа». Under the cell (`below`) the `Composer` «Комментарий» /
-  «Отправить», sending with `comment` and clearing, and for a Member other than the author the chip
-  «Вопрос к автору», off again after sending; the footer «Пишут оба взрослых и Claude от имени
-  подключившего. Вопрос к автору приходит ему уведомлением.».
+  wrote, #197) («вчера 18:40», else «12 нояб. 09:05»), the text with its web addresses as links; the
+  question awaiting an answer tinted with the `Badge` «Ждёт ответа». Under the cell (`below`) the
+  `Composer` «Комментарий» / «Отправить», sending with `comment` and clearing, and for a Member
+  other than the author the chip «Вопрос к автору», off again after sending; the footer «Пишут оба
+  взрослых и Claude от имени подключившего. Вопрос к автору приходит ему уведомлением.».
 - **Settings** `NewIdeasSection` (#195 as «Разработчик»; on «Уведомления» since #223, renamed by
   #225; «Предложить идею» left Settings for the «Идеи» tile): an untitled `GroupedSection` after
   the Notifications switch holding the `SwitchRow` «Новые идеи», the New Ideas switch, read and

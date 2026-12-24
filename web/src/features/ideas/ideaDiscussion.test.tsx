@@ -89,6 +89,23 @@ describe('The Discussion', () => {
     ).toBeInTheDocument();
   });
 
+  it('links the web addresses in a comment, opening them in a new tab', async () => {
+    const gifts = ideaRow('Подарки');
+    syncServer.seed('idea', [gifts]);
+    syncServer.seed('idea_comment', [
+      commentRow(gifts.id, boris.id, 'Два варианта:\nhttps://example.com/plans?id=2.\nБеру второй'),
+    ]);
+    renderApp(`/ideas/${gifts.id}`);
+
+    const link = await within(await discussion()).findByRole('link');
+    expect(link).toHaveTextContent(/^https:\/\/example\.com\/plans\?id=2$/);
+    expect(link).toHaveAttribute('href', 'https://example.com/plans?id=2');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(await comments()).toEqual([
+      'Борис · сегодня 10:12Два варианта:\nhttps://example.com/plans?id=2.\nБеру второй',
+    ]);
+  });
+
   it('sends a comment, which shows at once', async () => {
     const gifts = ideaRow('Подарки');
     syncServer.seed('idea', [gifts]);
