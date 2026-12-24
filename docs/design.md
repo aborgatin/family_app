@@ -875,11 +875,12 @@ only once the menu has closed and the row has the focus. Without entries there i
 **On touch** it is opt-in, `longPress`, for a row that isn't swiped: a `ListRow`'s `menu` has it, an
 `EditableRow` doesn't, so there a long press does nothing. A finger held for 0.5 s opens the menu
 under the row (above it when there is no room below), entries 44px tall, and the row stays grey
-(`data-state="open"`). Moving the finger by 10px, or the browser starting to scroll, before that
-cancels it, and lifting the finger afterwards doesn't open the row. While the menu is open the rest
-of the page is out of reach (modal, with a clear layer over the page that takes the whole tap): a
-tap or click outside closes the menu and does nothing else. The browser's own long press is off on
-such a row: no iOS link preview (`-webkit-touch-callout`), no text selection, no dragging the link.
+(`data-state="open"`). Moving the finger by 10px, a second finger on the row, or the browser
+starting to scroll, before that cancels it, and lifting the finger afterwards doesn't open the row.
+While the menu is open the rest of the page is out of reach (modal, with a clear layer over the page
+that takes the whole tap): a tap or click outside closes the menu and does nothing else. The
+browser's own long press is off on such a row: no iOS link preview (`-webkit-touch-callout`), no
+text selection, no dragging the link.
 
 Built on Radix Context Menu, whose own long press (0.7 s, not adjustable, cancelled by the slightest
 tremble) isn't used: `useLongPress` times the finger and opens the menu.

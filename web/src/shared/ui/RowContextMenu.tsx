@@ -112,6 +112,7 @@ export function RowContextMenu({
     if (event.defaultPrevented) return;
     asked.current = true;
     left.current = false;
+    tapped.current = false;
     picked.current = null;
     opener.current = focusTarget(event.currentTarget);
     setRowHeight(underRow.current ? event.currentTarget.getBoundingClientRect().height : undefined);

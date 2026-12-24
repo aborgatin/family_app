@@ -81,6 +81,22 @@ function pick(user: UserEvent, entry: string) {
   return user.click(screen.getByRole('menuitem', { name: entry }));
 }
 
+/** What lies over the page while a menu opened by touch is open, and takes the taps outside it. */
+function overThePage(): Element {
+  const over = document.querySelector('[data-menu-backdrop]');
+  if (over === null) throw new Error('nothing lies over the page');
+  return over;
+}
+
+/** The List `name` is deleted on another device, and its row has gone from this one. */
+async function deletedElsewhere(name: string, id: string) {
+  syncServer.change('list', id, 'deleted');
+  reconnect();
+  await waitFor(() => {
+    expect(screen.queryByRole('link', { name: new RegExp(name), hidden: true })).toBeNull();
+  });
+}
+
 function expectNoMenu() {
   expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 }
@@ -228,15 +244,133 @@ describe('Holding a finger on a List’s row', () => {
     await expect(user.pointer({ keys: '[TouchA]', target: other })).rejects.toThrow(
       /pointer-events/,
     );
-    const over = document.querySelector('[data-menu-backdrop]');
-    if (over === null) throw new Error('nothing lies over the page');
-    await user.pointer({ keys: '[TouchA>]', target: over });
+    await user.pointer({ keys: '[TouchA>]', target: overThePage() });
     // Until the finger is up: closing sooner would leave the rest of the tap to the row under it.
     expect(screen.getByRole('menu')).toBeInTheDocument();
     await lift(user);
 
     await waitFor(expectNoMenu);
     expect(app.location()).toBe('/lists');
+  });
+
+  it('leaves the next tap on the row alone once the menu is closed', async () => {
+    const user = setUp();
+    const app = renderApp('/lists');
+    const row = await findRow('Продукты');
+    await hold(user, row, 500);
+    await screen.findByRole('menu');
+    await lift(user);
+    await user.keyboard('{Escape}');
+    await waitFor(expectNoMenu);
+
+    await user.pointer({ keys: '[TouchA]', target: row });
+
+    await screen.findByRole('heading', { level: 1, name: 'Продукты' });
+    expect(app.location()).toBe(`/lists/${groceries.id}`);
+  });
+
+  it('keeps the menu open as the finger lifts, also after one dragged over the page before', async () => {
+    const user = setUp();
+    renderApp('/lists');
+    const row = await findRow('Продукты');
+    await hold(user, row, 500);
+    await screen.findByRole('menu');
+    await lift(user);
+    // A finger that goes down beside the menu and slides away is no tap.
+    fireEvent.pointerDown(overThePage());
+    await user.keyboard('{Escape}');
+    await waitFor(expectNoMenu);
+
+    await hold(user, row, 500);
+    await screen.findByRole('menu');
+    // The browser gives the click of the lifted finger to what is under it by now.
+    fireEvent.click(overThePage());
+    await pass(100);
+
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('opens no menu after the finger is up, also when the browser makes no tap of it', async () => {
+    const user = setUp();
+    renderApp('/lists');
+    const row = await findRow('Продукты');
+
+    await hold(user, row, 450);
+    fireEvent.pointerUp(row);
+    await pass(1_000);
+
+    expectNoMenu();
+  });
+
+  it('opens no menu once a second finger is on the row', async () => {
+    const user = setUp();
+    renderApp('/lists');
+    const row = await findRow('Продукты');
+
+    await hold(user, row, 300);
+    await user.pointer({ keys: '[TouchB>]', target: row });
+    await pass(1_000);
+
+    expectNoMenu();
+  });
+
+  it('opens one menu for two fingers on two rows', async () => {
+    const user = setUp();
+    renderApp('/lists');
+    const row = await findRow('Продукты');
+    const other = await findRow('Рынок');
+
+    await user.pointer([
+      { keys: '[TouchA>]', target: row },
+      { keys: '[TouchB>]', target: other },
+    ]);
+    await pass(1_000);
+
+    expect(row).toHaveAttribute('data-state', 'open');
+    expect(other).toHaveAttribute('data-state', 'closed');
+  });
+
+  it('opens nothing for a row that goes away under the finger', async () => {
+    const user = setUp();
+    renderApp('/lists');
+    await hold(user, await findRow('Продукты'), 300);
+
+    await deletedElsewhere('Продукты', groceries.id);
+    await pass(1_000);
+
+    expectNoMenu();
+  });
+
+  it('gives the page back when the row goes away under its open menu', async () => {
+    const user = setUp();
+    const app = renderApp('/lists');
+    await hold(user, await findRow('Продукты'), 500);
+    await screen.findByRole('menu');
+    await lift(user);
+
+    await deletedElsewhere('Продукты', groceries.id);
+    await waitFor(expectNoMenu);
+    expect(document.querySelector('[data-menu-backdrop]')).toBeNull();
+    // Refused while the page is out of reach.
+    await user.click(await findRow('Рынок'));
+
+    await screen.findByRole('heading', { level: 1, name: 'Рынок' });
+    expect(app.location()).toBe(`/lists/${market.id}`);
+  });
+
+  it('has the iOS link preview and dragging the link off, with the menu closed and open', async () => {
+    const user = setUp();
+    renderApp('/lists');
+    const row = await findRow('Продукты');
+    // jsdom doesn't know the property, so it isn't in the `style` attribute.
+    const callout = () => (row.style as unknown as Record<string, unknown>).WebkitTouchCallout;
+
+    expect(callout()).toBe('none');
+    expect(row).toHaveAttribute('draggable', 'false');
+    await hold(user, row, 500);
+    await screen.findByRole('menu');
+    expect(callout()).toBe('none');
+    expect(row).toHaveAttribute('draggable', 'false');
   });
 });
 

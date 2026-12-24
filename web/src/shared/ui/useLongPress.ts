@@ -35,9 +35,9 @@ export function useLongPress(onHold: (element: HTMLElement, x: number) => void) 
 
   return {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      const second = press.current !== null;
       cancel();
-      if (event.pointerType === 'mouse' || second) return;
+      // `isPrimary`: not a second finger; `button`: not a pen's right-click.
+      if (event.pointerType === 'mouse' || !event.isPrimary || event.button !== 0) return;
       const element = event.currentTarget;
       const { pointerId, clientX: x, clientY: y } = event;
       const timer = window.setTimeout(() => {
