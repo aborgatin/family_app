@@ -259,6 +259,7 @@ class VideoDownloadsTest {
         .andExpect(jsonPath("$.code").value("link.not_found"));
     anna.postJson(DOWNLOADS, "{}").andExpect(status().isBadRequest());
 
+    downloader.takeId(); // The secret Link's job, so that the film's is the next.
     downloader.upload(taken(), VideoFiles.H264).andExpect(status().isNoContent());
     anna.postJson(DOWNLOADS, "{\"linkId\":\"%s\"}".formatted(film))
         .andExpect(status().isConflict())
