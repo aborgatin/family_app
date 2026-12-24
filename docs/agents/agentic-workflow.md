@@ -21,7 +21,10 @@ Everything the workflow needs is in the repo, except accounts and tools:
 3. Run `scripts/check.sh` once. It builds and tests backend and web; when it is green the laptop
    is ready. Local development: [`docs/architecture/`](../architecture/).
 4. Personal copies of these skills in `~/.claude/skills/` take precedence over the repo's. Keep
-   none there, or edits made in the repo won't take effect on that laptop.
+   none there, or edits made in the repo won't take effect on that laptop. The plugin
+   `mattpocock-skills` has skills of the same names without what this repo added, so
+   `.claude/settings.json` turns it off here, even when your own settings turn it on. To use one of
+   its other skills in this repo, copy it into `.claude/skills/`.
 
 ## 1. Grill: `/grill-with-docs` (user-only)
 
@@ -37,6 +40,8 @@ with a recommended answer ("yes" accepts it).
 - It offers an ADR only for a decision that is hard to reverse, surprising, and a real trade-off.
 - For each list or section a screen gains, it settles what shows with no rows, with 30 rows, once
   opened in full (and how that closes again), and right after a row is ticked or deleted.
+- It sketches each new or changed row and field in text at phone width, with a long text and empty;
+  the accepted sketches go into the spec's "UI and Copy".
 - It settles the **Announcement**: the push text telling every Member what is new (or none, for
   work no Member sees), so its wording is the human's, never an agent's guess.
 - It ends with a summary of everything decided and waits for "yes" before writing anything.
@@ -106,7 +111,8 @@ Start it in a **new session**, on an up-to-date `main`. It runs the ticket graph
   worktree, built test-first with `/tdd`, run in the background so tickets run in parallel;
 - merges each finished ticket through a merger agent, which checks the diff against the ticket's
   acceptance criteria and the spec's user stories in the files it touches, runs the Standards
-  review and `scripts/check.sh`;
+  review, and ends with `scripts/merge-gate.sh`: one merge at a time, checked and pushed in one turn
+  of the check queue;
 - starts newly unblocked tickets as soon as their blockers merge;
 - takes a **gated ticket** (a production check before the rest) to `main` in its own PR with a QA
   checklist for the human, then merges `main` back into the integration branch; the ticket stays

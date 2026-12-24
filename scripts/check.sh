@@ -13,8 +13,9 @@
 #      check-error-codes.sh (I3, the mcp registry), check-ci-filters.sh (files a job reads from the
 #      other folder), check-shell.sh (pipes under pipefail),
 #      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
-#      clicks), and the screenshot-test.sh, dev-test.sh, check-queue.sh, changed-parts.sh, time limit,
-#      with-toolchain.sh, lib-source.sh and .claude/hooks/no-pattern-kill.sh and behind-main.sh self-tests;
+#      clicks), and the self-tests of screenshot.sh, dev.sh, check-queue.sh, merge-gate.sh,
+#      changed-parts.sh, the time limit, with-toolchain.sh, lib-source.sh and the agent hooks
+#      (.claude/hooks/no-pattern-kill.sh, behind-main.sh);
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
 #      `format:check`, `lint`, `typecheck`;
 #   3. backend `./gradlew spotlessCheck`, then `build` (Error Prone, the tests);
@@ -31,13 +32,14 @@
 # ci.yml (scripts/lib/changed-parts.sh): the guards always run, a part that is not needed shows as
 # n/a. A branch that needs no part needs no Docker and doesn't queue.
 #
-# One run per worktree: check.sh holds .check.lock at the repo root while it runs. A second check.sh
-# in the same worktree waits for it; a `gradlew test` there fails at once, naming it (the lock in
-# backend/build.gradle.kts). A lock whose process is gone is taken over.
+# One run per worktree: check.sh holds .check.lock at the repo root while it runs
+# (scripts/lib/worktree-lock.sh). A second check.sh in the same worktree waits for it; a `gradlew
+# test` there fails at once, naming it.
 #
 # One check's heavy steps at a time on this computer: from the web steps on, check.sh waits for its
 # turn (scripts/lib/check-queue.sh), saying every minute which worktree it waits for; the guards run
 # at once. CHECK_MAX_RUNS=2 lets two run together. Only full checks queue, not a `gradlew test`.
+# Started by scripts/merge-gate.sh, it runs under the lock and the turn the gate holds.
 #
 # A time limit: CHECK_TIME_LIMIT minutes (default 20) from its turn in the queue (from its start for
 # a run that doesn't queue). A step still running then is stopped, with all it started
@@ -104,6 +106,7 @@ source "$root/scripts/lib/toolchain.sh"
 use_node22 || die "Node 22+ not found on PATH or in /opt/homebrew/opt/node@22/bin (brew install node@22)."
 use_jdk21 || die "JDK 21 not found: set JAVA_HOME or brew install openjdk@21."
 ! $run_update_flow || has_chrome || die "Google Chrome not found (the update-flow test runs in it)."
+source "$root/scripts/lib/worktree-lock.sh"
 source "$root/scripts/lib/check-queue.sh"
 source "$root/scripts/lib/time-limit.sh"
 time_limit="${CHECK_TIME_LIMIT:-20}"
@@ -111,29 +114,7 @@ time_limit="${CHECK_TIME_LIMIT:-20}"
 deadline=$(($(date +%s) + time_limit * 60))
 
 # --- one run per worktree -------------------------------------------------------------------------
-lock="$root/.check.lock"
-token="check-$$-$RANDOM"
-export FAMILY_APP_CHECK_TOKEN="$token" # lets this run's own `gradlew test` through the lock
-held=false
-release() { if $held && grep -qx "token=$token" "$lock/owner" 2>/dev/null; then rm -rf "$lock"; fi; }
-waiting=false
-until mkdir "$lock" 2>/dev/null; do
-  owner="$(cat "$lock/owner" 2>/dev/null || true)"
-  pid="$(sed -n 's/^pid=//p' <<<"$owner")"
-  if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
-    rm -rf "$lock" # stale: its process is gone
-    continue
-  fi
-  if [[ -n "$pid" ]] && ! $waiting; then
-    echo "check.sh: waiting for $(sed -n 's/^by=//p' <<<"$owner") (pid $pid, since" \
-      "$(sed -n 's/^started=//p' <<<"$owner")) to finish in this worktree; Ctrl-C to give up." >&2
-    waiting=true
-  fi
-  sleep 2
-done
-held=true
-printf 'pid=%s\nby=scripts/check.sh\nstarted=%s\ntoken=%s\n' "$$" "$(date +%Y-%m-%dT%H:%M:%S)" "$token" \
-  >"$lock/owner"
+enter_worktree_lock "$root" scripts/check.sh
 
 # --- steps ----------------------------------------------------------------------------------------
 names=()
@@ -144,7 +125,7 @@ finished=false
 
 summary() {
   leave_check_queue
-  release
+  leave_worktree_lock
   ((${#names[@]} > 0)) || return 0
   echo
   echo "=== summary"
@@ -247,6 +228,7 @@ step "screenshot guard (real clicks)" "" guard_screens
 step "screenshot script self-test (dates, gallery, layout)" "" "$root/scripts/screenshot-test.sh"
 step "dev.sh new-migration gate self-test" "" self_test scripts/dev-test.sh
 step "check queue self-test" "" self_test scripts/check-queue-test.sh
+step "merge gate self-test" "" self_test scripts/merge-gate-test.sh
 step "changed parts self-test" "" self_test scripts/changed-parts-test.sh
 step "time limit self-test" "" self_test scripts/with-time-limit-test.sh
 step "toolchain wrapper self-test" "" self_test scripts/with-toolchain-test.sh

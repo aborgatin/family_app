@@ -10,6 +10,8 @@ Before the first round, the branch holds all of `origin/main` (`git fetch`, then
 
 Before the round about screens, dispatch a subagent to find each screen, control and row the brief takes as given (a menu, a button, a section) in the code on main, and report which exist. One that does not exist is a new piece: its own question in the round.
 
+The round about screens **sketches** every new or changed row and field in text at phone width (about 40 characters a line), twice: with a realistic long text, and empty. Words hide what a sketch shows: a line that repeats the title, empty fields that take five lines each. The branch is settled when the user has accepted the sketches. When the grill started from an Idea, invent the texts: the sketches go into the spec, under the privacy rule.
+
 The design tree always has an **Announcement** branch (GLOSSARY): the push that tells every Member what this work gives them. Put it in the round after the feature's screens settle, with your recommended Russian `title`, `body` and `url` (the screen a tap opens), within the limits in `docs/architecture/deployment.md` "Adding an Announcement to a release". When no Member sees anything new (a fix, tooling, internal work), recommend **none** and say why. The branch is settled when the user accepts the text, or accepts none.
 
 ## Starting from an Idea
