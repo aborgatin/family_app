@@ -1,0 +1,20 @@
+package io.github.aborgatin.familyapp.links;
+
+import java.time.Duration;
+import java.util.List;
+
+/** How often a Link's page is asked for, for its preview or to be kept: again after a pause. */
+final class PageTries {
+
+  /** How long after each attempt but the last one that failed the next one is due. */
+  private static final List<Duration> PAUSES = List.of(Duration.ofMinutes(1), Duration.ofHours(1));
+
+  static final int MAX = PAUSES.size() + 1;
+
+  private PageTries() {}
+
+  /** The pause after the attempt that follows {@code before} others; the longest from then on. */
+  static Duration pauseAfter(int before) {
+    return PAUSES.get(Math.min(before, PAUSES.size() - 1));
+  }
+}

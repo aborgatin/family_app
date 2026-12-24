@@ -129,11 +129,16 @@ class KeptPagesTest extends PreviewTest {
    * so one that becomes due now is read last.
    */
   void pagesRead() throws Exception {
+    pagesRead(cinema);
+  }
+
+  /** {@link #pagesRead()}, told by a Link saved into this Folder. */
+  void pagesRead(UUID folder) throws Exception {
     clock.later(Duration.ofSeconds(1));
     UUID marker = UUID.randomUUID();
     String address = ThreadsPage.address("marker.example", ++markers);
     internet.page(address, ThreadsPage.at("marker.example", markers, "Last").html());
-    pushApplied(anna, link(marker, cinema, address));
+    pushApplied(anna, link(marker, folder, address));
     LockWaits.waitUntil(() -> field(marker, "keptPosts") != null);
   }
 
@@ -151,6 +156,16 @@ class KeptPagesTest extends PreviewTest {
     internet.heldPage(POST, ThreadsPage.of("olga.hike", "Раз", "Два").html(), asked, answer);
     save(POST);
     assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+  }
+
+  @Test
+  void aPostOfSomeoneElseAmongTheContinuationsIsLeftOut() throws Exception {
+    answers(
+        POST, 200, ThreadsPage.of("olga.hike", "Раз", "Два").joined("petr.primer", "Чужое").html());
+
+    save(POST);
+
+    assertThat(awaitKept()).containsEntry("parts", posts("Раз", "Два"));
   }
 
   @Test
@@ -483,19 +498,14 @@ class KeptPagesTest extends PreviewTest {
     Map<String, Object> tombstone = SyncRequests.change(anna, before, "link", film);
     assertThat(tombstone).containsEntry("deleted", true);
     answer.countDown();
-    pushApplied(anna, folder(cinema2, "Другая", "SHARED"));
-    UUID marker = UUID.randomUUID();
-    String address = ThreadsPage.address("marker.example", 90);
-    internet.page(address, ThreadsPage.at("marker.example", 90, "Last").html());
-    pushApplied(anna, link(marker, cinema2, address));
-    LockWaits.waitUntil(() -> field(marker, "keptPosts") != null);
+    UUID other = UUID.randomUUID();
+    pushApplied(anna, folder(other, "Другая", "SHARED"));
+    pagesRead(other);
 
     assertThat(kept(anna)).isNull();
     // Not even written again, as it would be with a Kept page.
     assertThat(SyncRequests.change(anna, before, "link", film)).isEqualTo(tombstone);
   }
-
-  final UUID cinema2 = UUID.randomUUID();
 
   UUID savedThread() throws Exception {
     answers(POST, 200, ThreadsPage.of("olga.hike", "Раз", "Два").html());

@@ -63,19 +63,14 @@ class LinkVideosController {
     return new Limits(videos.maxBytes(), downloads.enabled());
   }
 
-  record Wanted(@Nullable String linkId) {}
-
   /**
    * «Скачать» and «Попробовать ещё раз»: has the downloader get the Link's video. The Link says how
    * it goes ({@link VideoState}); asking again meanwhile changes nothing.
    */
   @PostMapping("/downloads")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  void download(@RequestBody Wanted wanted) {
-    FieldErrors errors = new FieldErrors();
-    UUID linkId = errors.requiredUuid("linkId", wanted.linkId());
-    errors.throwIfAny();
-    videos.askFor(Objects.requireNonNull(linkId), members.current().id());
+  void download(@RequestBody WantedLink wanted) {
+    videos.askFor(wanted.id(), members.current().id());
   }
 
   /**

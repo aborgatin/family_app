@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links.page;
 
+import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.links.preview.PageTexts;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,10 +13,10 @@ import java.util.List;
  */
 public record KeptContent(String author, List<KeptPart> parts, boolean incomplete) {
 
-  public static final int MAX_POSTS = 100;
+  private static final int MAX_POSTS = 100;
 
-  /** Of all the parts together, counted as people do: an emoji is one. */
-  public static final int MAX_CHARACTERS = 100_000;
+  /** Of all the parts together, as {@link FieldErrors#length} counts them. */
+  private static final int MAX_CHARACTERS = 100_000;
 
   /**
    * As it may be kept: without what a text can't have, and only its start when it is over the
@@ -31,14 +32,12 @@ public record KeptContent(String author, List<KeptPart> parts, boolean incomplet
         break;
       }
       String text = cleaned(part.text());
-      int length = text.codePointCount(0, text.length());
-      if (length > left) {
-        text = text.substring(0, text.offsetByCodePoints(0, left)).stripTrailing();
-        length = left;
+      if (!FieldErrors.fits(text, left)) {
+        text = FieldErrors.start(text, left);
         cut = true;
       }
-      left -= length;
-      fitted.add(part.with(text));
+      left -= FieldErrors.length(text);
+      fitted.add(part.with(text.stripTrailing()));
     }
     return new KeptContent(cleaned(author), List.copyOf(fitted), incomplete || cut);
   }

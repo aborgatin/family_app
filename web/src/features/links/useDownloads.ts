@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { uploadFailureMessages, useServerReachable, type ErrorMessage } from '@/shared/api';
+import { useServerReachable } from '@/shared/api';
 import { deviceValue } from '@/shared/deviceStorage';
+import { useAsking } from './useAsking';
 import type { Link, Links } from './useLinks';
 import { downloadsVideos } from './videosApi';
 
@@ -74,16 +75,11 @@ export function useHasDownloader(): boolean {
  */
 export function useAskForVideo(link: Link, askForVideo: Links['askForVideo']) {
   const [asked, setAsked] = useState(false);
-  const [failure, setFailure] = useState<ErrorMessage>();
   const { id } = link;
-  const ask = useCallback(async () => {
-    setFailure(undefined);
-    try {
-      await askForVideo(id);
-      setAsked(true);
-    } catch (error: unknown) {
-      setFailure(uploadFailureMessages(error, [], 'links.video.downloadNeedsInternet').formMessage);
-    }
+  const send = useCallback(async () => {
+    await askForVideo(id);
+    setAsked(true);
   }, [id, askForVideo]);
+  const { failure, ask } = useAsking(send, 'links.video.downloadNeedsInternet');
   return { looking: asked && link.videoState === 'CHECKING', failure, ask };
 }

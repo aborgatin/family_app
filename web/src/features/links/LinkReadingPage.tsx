@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useLocation, useParams } from 'react-router';
-import { EmptyState, GroupedSection, LinkStateScope, Page, Sections, TextRow } from '@/shared/ui';
+import { GroupedSection, LinkStateScope, Page, Sections, TextRow } from '@/shared/ui';
 import { LinksMissing } from './LinksMissing';
 import { linkPath } from './linksPaths';
 import { keptPageHeading, useKeptPage } from './useKeptPage';
@@ -33,13 +33,7 @@ function Reading({ link }: { link: Link }) {
     // The Link gets back where it was opened from.
     <LinkStateScope state={from} covers={(to) => to === path}>
       {page === undefined || page === null ? (
-        <Page title={t('links.link')} back={back}>
-          {page === undefined ? (
-            <EmptyState role="status">{t('common.loading')}</EmptyState>
-          ) : (
-            <EmptyState role="alert">{t('links.page.notFound')}</EmptyState>
-          )}
-        </Page>
+        <LinksMissing loading={page === undefined} text={t('links.page.notFound')} back={back} />
       ) : (
         <Page title={keptPageHeading(page, t)} back={back}>
           <Sections>

@@ -435,6 +435,8 @@ code that touches IndexedDB or the sync API:
     adds it, until the full pull (the screen «Главный экран», #234);
   - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
     unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
+  - `useRowsWith(table, key, value)`: the same, only the rows whose `key`, an index of the table, is
+    `value`: for rows too large to read them all (a Link's Kept page, #308);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
     table on the local store; `load` is a `LocalLoad` (`loading` until the first read, then
     `ready` with the rows sorted by `inOrder`; it never fails); `save` is `upsertRow`, `remove`
@@ -1894,14 +1896,14 @@ the cards the Member may see (their own and the Children's); the client still fi
 ([Trial Modules](#home-дети-and-the-child-page)).
 
 - **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove,
-  addWithVideo, askForVideo, askForPage, downloads, removeVideo}` on the local store and the Outbox, offline too
-  (but `addWithVideo`, `askForVideo` and `askForPage`); `folders` is `useFolders()` → `{load, create, change,
-  remove, setPinned, setMuted}`, each Folder with `pinned` and `muted` (the Member's own
-  `folder_pin` and `folder_mute` rows). `load` stays `loading` until a pull has brought the Folders
-  (`useTablePulled`), so a device just updated doesn't say there are none. Folders come pinned
-  first, then by name; Links newest first, each with its `folder`; one whose Folder isn't here is
-  left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy replaces
-  them; until then (a row without a `version`) the Link is above the others.
+  addWithVideo, askForVideo, askForPage, downloads, removeVideo}` on the local store and the Outbox,
+  offline too (but `addWithVideo`, `askForVideo` and `askForPage`); `folders` is `useFolders()` →
+  `{load, create, change, remove, setPinned, setMuted}`, each Folder with `pinned` and `muted` (the
+  Member's own `folder_pin` and `folder_mute` rows). `load` stays `loading` until a pull has brought
+  the Folders (`useTablePulled`), so a device just updated doesn't say there are none. Folders come
+  pinned first, then by name; Links newest first, each with its `folder`; one whose Folder isn't
+  here is left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy
+  replaces them; until then (a row without a `version`) the Link is above the others.
 - **The Folder offered** for a new Link (`offered`): the one last saved into, `last_folder`; if it
   is gone, the Member's starting Folder, else the first shown; `null` without any, `undefined` until
   read. `add` writes the local `last_folder` row itself (`upsertRow`'s `records`), so it holds
@@ -2270,6 +2272,8 @@ helper a second test file needs moves here.
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
+| `keptPage(link, author, texts, incomplete)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`) |
+| `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |

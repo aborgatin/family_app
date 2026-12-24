@@ -1,7 +1,9 @@
 package io.github.aborgatin.familyapp.links.preview;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.IDN;
 import java.net.InetAddress;
 import java.net.Socket;
@@ -47,6 +49,8 @@ import org.apache.hc.core5.http.config.Http1Config;
 import org.apache.hc.core5.http.config.RegistryBuilder;
 import org.apache.hc.core5.io.Closer;
 import org.apache.hc.core5.util.Timeout;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.Nullable;
@@ -126,7 +130,18 @@ class SafeFetch {
    * only its start when not {@code whole}.
    */
   @SuppressWarnings("ArrayRecordComponent") // Handed over once, never compared.
-  record Fetched(URI address, @Nullable String contentType, byte[] body, boolean whole) {}
+  record Fetched(URI address, @Nullable String contentType, byte[] body, boolean whole) {
+
+    /** The body as a page; without a charset in the header jsoup finds the page's own. */
+    Document html() {
+      try {
+        return Jsoup.parse(
+            new ByteArrayInputStream(body), charset(contentType), address.toString());
+      } catch (IOException e) { // From memory.
+        throw new UncheckedIOException(e);
+      }
+    }
+  }
 
   /** Not worth asking again: a refused address, or an answer that isn't one. */
   static final class RefusedException extends IOException {

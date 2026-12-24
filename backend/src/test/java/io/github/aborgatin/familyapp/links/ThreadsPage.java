@@ -18,6 +18,7 @@ final class ThreadsPage {
   private final int first;
   private final List<String> thread;
   private final List<String> blocks = new ArrayList<>();
+  private final List<String> joined = new ArrayList<>();
   private boolean more;
   private boolean continued = true;
   @Nullable private String above;
@@ -57,6 +58,12 @@ final class ThreadsPage {
     return this;
   }
 
+  /** Somebody else's post among the author's continuations. */
+  ThreadsPage joined(String account, String text) {
+    joined.add(post(account, 701, text, true));
+    return this;
+  }
+
   /** The thread goes on, says the page, beyond what it gives. */
   ThreadsPage more() {
     more = true;
@@ -86,6 +93,7 @@ final class ThreadsPage {
     for (int i = 1; i < thread.size(); i++) {
       rest.add(post(account, first + i, thread.get(i), true));
     }
+    rest.addAll(joined);
     if (continued) {
       all.add(media("\"self_thread\":{\"posts\":" + posts(rest, more) + "}"));
     }

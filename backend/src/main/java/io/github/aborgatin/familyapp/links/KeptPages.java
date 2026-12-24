@@ -63,18 +63,13 @@ class KeptPages implements SyncableTable {
    */
   @Override
   public Outcome apply(Operation operation) {
-    Optional<KeptPage> existing =
-        pages
-            .findById(operation.id())
-            .filter(page -> page.deleted() || isSeen(page, operation.memberId()));
+    Optional<KeptPage> existing = pages.findById(operation.id());
+    existing
+        .filter(page -> !page.deleted())
+        .map(page -> linkOf(page.linkId()))
+        .ifPresent(link -> visibleFolders.find(link.folderId(), operation.memberId()));
     return Outcome.deleteWins(
         operation, existing, (upsert, page) -> SyncableTable.super.apply(upsert), this::delete);
-  }
-
-  /** {@code true}, or {@code folder.not_found}. */
-  private boolean isSeen(KeptPage page, UUID memberId) {
-    visibleFolders.find(linkOf(page.linkId()).folderId(), memberId);
-    return true;
   }
 
   private Outcome delete(KeptPage page) {

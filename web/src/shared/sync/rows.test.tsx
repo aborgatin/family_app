@@ -1,0 +1,43 @@
+import { render, screen } from '@testing-library/react';
+import { beforeEach, expect, it } from 'vitest';
+import { localStore } from './localStore';
+import { useRowsWith } from './rows';
+
+// The rows of a table found by an index of it (#308).
+
+const shown: string[] = [];
+
+function Rows({ linkId }: { linkId: string }) {
+  const rows = useRowsWith('kept_page', 'linkId', linkId);
+  const text = `${linkId}: ${rows?.map(({ id }) => id).join() ?? 'not read'}`;
+  shown.push(text);
+  return <p>{text}</p>;
+}
+
+beforeEach(async () => {
+  shown.length = 0;
+  await localStore.rows('kept_page').bulkPut([
+    { id: 'p1', linkId: 'a' },
+    { id: 'p2', linkId: 'b' },
+  ]);
+});
+
+it('gives only the rows with the value, and those written later', async () => {
+  render(<Rows linkId="a" />);
+  expect(await screen.findByText('a: p1')).toBeInTheDocument();
+
+  await localStore.rows('kept_page').put({ id: 'p3', linkId: 'a' });
+
+  expect(await screen.findByText('a: p1,p3')).toBeInTheDocument();
+});
+
+it('never gives one value’s rows for another', async () => {
+  const { rerender } = render(<Rows linkId="a" />);
+  await screen.findByText('a: p1');
+
+  rerender(<Rows linkId="b" />);
+
+  expect(await screen.findByText('b: p2')).toBeInTheDocument();
+  expect(shown).toContain('b: not read');
+  expect(shown).not.toContain('b: p1');
+});

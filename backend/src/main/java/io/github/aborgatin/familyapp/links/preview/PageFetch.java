@@ -1,11 +1,8 @@
 package io.github.aborgatin.familyapp.links.preview;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URI;
 import java.util.Optional;
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
@@ -73,17 +70,6 @@ public class PageFetch {
     if (!page.whole()) {
       throw NotReadException.refusal("a page too large");
     }
-    return new FetchedPage(page.address(), parsed(page));
-  }
-
-  private static Document parsed(SafeFetch.Fetched page) {
-    try {
-      return Jsoup.parse(
-          new ByteArrayInputStream(page.body()),
-          SafeFetch.charset(page.contentType()),
-          page.address().toString());
-    } catch (IOException e) { // From memory.
-      throw new UncheckedIOException(e);
-    }
+    return new FetchedPage(page.address(), page.html());
   }
 }

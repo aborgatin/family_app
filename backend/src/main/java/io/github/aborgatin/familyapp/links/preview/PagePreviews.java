@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aborgatin.familyapp.links.preview.PageTexts.ReadTitle;
 import io.github.aborgatin.familyapp.picture.SmallPictures;
 import io.github.aborgatin.familyapp.picture.UnusablePictureException;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -14,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,12 +115,7 @@ public class PagePreviews {
     if (!isHtml(page.contentType()) || isLoginInstead(address, page.address())) {
       return new Found(null, Optional.empty());
     }
-    // Without a charset in the header jsoup finds the page's own.
-    Document html =
-        Jsoup.parse(
-            new ByteArrayInputStream(page.body()),
-            SafeFetch.charset(page.contentType()),
-            page.address().toString());
+    Document html = page.html();
     String title = first(meta(html, "og:title"), meta(html, "twitter:title"), html.title());
     if (title != null && namesOnlyTheSite(title, html, address)) {
       return new Found(null, Optional.empty());

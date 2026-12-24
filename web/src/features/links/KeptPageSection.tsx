@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
-import { uploadFailureMessages, type ErrorMessage } from '@/shared/api';
 import { CutText, GroupedSection, ListRow } from '@/shared/ui';
 import { linkReadingPath } from './linksPaths';
+import { useAsking } from './useAsking';
 import { keepingState, keptPageHeading, useKeptPage } from './useKeptPage';
 import type { Link, Links } from './useLinks';
 
@@ -53,18 +53,13 @@ export function KeptPageSection({
 
 function Keeping({ link, askForPage }: { link: Link; askForPage: Links['askForPage'] }) {
   const { t } = useTranslation();
-  const [failure, setFailure] = useState<ErrorMessage>();
+  const { id } = link;
+  const { failure, ask } = useAsking(
+    useCallback(() => askForPage(id), [id, askForPage]),
+    'links.page.needsInternet',
+  );
   const state = keepingState(link);
   if (state === undefined) return null;
-
-  async function ask() {
-    setFailure(undefined);
-    try {
-      await askForPage(link.id);
-    } catch (error: unknown) {
-      setFailure(uploadFailureMessages(error, [], 'links.page.needsInternet').formMessage);
-    }
-  }
 
   return (
     <GroupedSection

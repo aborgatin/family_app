@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { localStore } from '@/shared/sync/localStore';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { folderRow, keptPage, linkRow, linkRows } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
@@ -205,8 +206,9 @@ describe('A Link whose page is being kept', () => {
     await opened();
     expect(screen.queryByText(/пост|скачать/i)).not.toBeInTheDocument();
 
-    syncServer.change('link', post.id, { pageState: 'LATER' });
+    syncServer.change('link', post.id, { pageState: 'LATER', title: 'Аптечка' });
     await announceChanges();
+    await screen.findByRole('heading', { level: 1, name: 'Аптечка' });
     expect(screen.queryByText(/пост|скачать/i)).not.toBeInTheDocument();
   });
 });
@@ -373,6 +375,9 @@ describe('The local store', () => {
     await user.click(within(question).getByRole('button', { name: 'Удалить' }));
     await waitFor(() => {
       expect(syncServer.rows('kept_page')).toEqual([]);
+    });
+    await waitFor(async () => {
+      expect(await localStore.rows('kept_page').count()).toBe(0);
     });
     unmount();
 

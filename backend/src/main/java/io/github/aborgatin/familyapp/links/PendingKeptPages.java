@@ -2,8 +2,6 @@ package io.github.aborgatin.familyapp.links;
 
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -19,11 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 class PendingKeptPages {
-
-  /** How long after each attempt but the last one that failed the next one is due. */
-  private static final List<Duration> PAUSES = List.of(Duration.ofMinutes(1), Duration.ofHours(1));
-
-  private static final int MAX_ATTEMPTS = PAUSES.size() + 1;
 
   /** A Link's page is to be read, once the transaction that says so has committed. */
   record PageWanted() {}
@@ -86,16 +79,15 @@ class PendingKeptPages {
         row ->
             jdbc.update(
                 "UPDATE pending_kept_page SET attempts = attempts + 1, due_at = ? WHERE link_id = ?",
-                Timestamp.from(
-                    now.toInstant().plus(PAUSES.get(Math.min(row.attempts(), PAUSES.size() - 1)))),
+                Timestamp.from(now.toInstant().plus(PageTries.pauseAfter(row.attempts()))),
                 row.linkId()));
     return due.map(
         row ->
             new Pending(
                 row.linkId(),
                 row.address(),
-                row.attempts() + 1 >= MAX_ATTEMPTS,
-                row.attempts() >= MAX_ATTEMPTS));
+                row.attempts() + 1 >= PageTries.MAX,
+                row.attempts() >= PageTries.MAX));
   }
 
   /** Nobody waits for the Link's page any more; {@code false}: nobody did. */

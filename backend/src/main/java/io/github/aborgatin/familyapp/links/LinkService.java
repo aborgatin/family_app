@@ -4,6 +4,7 @@ import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
+import io.github.aborgatin.familyapp.sync.SyncLock;
 import io.github.aborgatin.familyapp.sync.SyncRow;
 import io.github.aborgatin.familyapp.sync.SyncableTable;
 import java.time.Clock;
@@ -18,6 +19,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** The {@code link} table of the sync push and pull (spec #235, ticket #262). */
 @Service
@@ -32,6 +34,7 @@ class LinkService implements SyncableTable {
   private final UnusedVideos unusedVideos;
   private final VideoDownloads downloads;
   private final KeptPages keptPages;
+  private final SyncLock lock;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -45,6 +48,7 @@ class LinkService implements SyncableTable {
       UnusedVideos unusedVideos,
       VideoDownloads downloads,
       KeptPages keptPages,
+      SyncLock lock,
       ApplicationEventPublisher events,
       Clock clock) {
     this.links = links;
@@ -56,6 +60,7 @@ class LinkService implements SyncableTable {
     this.unusedVideos = unusedVideos;
     this.downloads = downloads;
     this.keptPages = keptPages;
+    this.lock = lock;
     this.events = events;
     this.clock = clock;
   }
@@ -70,11 +75,11 @@ class LinkService implements SyncableTable {
    * becomes the Creator) or changes the fields it carries, never the address ({@code
    * link.address_immutable}); {@code folderId} moves it. A delete soft-deletes. {@code videoId:
    * null} removes the Kept video, not from a Link without an address, which would have nothing left
-   * ({@code link.video_only}); a video comes only through {@link KeptVideos}. A new Link
-   * has its page read later, for its preview ({@link LinkPreviews}) and, of a known source, to be
-   * kept ({@link KeptPageReading}), and is a job for the downloader ({@link VideoDownloads}).
-   * Delete wins, also over saving into a deleted Folder. A Link in another Member's Private Folder,
-   * and such a Folder, are {@code folder.not_found} (A1).
+   * ({@code link.video_only}); a video comes only through {@link KeptVideos}. A new Link has its
+   * page read later, for its preview ({@link LinkPreviews}) and, of a known source, to be kept
+   * ({@link KeptPageReading}), and is a job for the downloader ({@link VideoDownloads}). Delete
+   * wins, also over saving into a deleted Folder. A Link in another Member's Private Folder, and
+   * such a Folder, are {@code folder.not_found} (A1).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -188,7 +193,9 @@ class LinkService implements SyncableTable {
   }
 
   /** The Member asks for the Link's page to be kept ({@link KeptPages#ask}). */
+  @Transactional
   void askForPage(UUID linkId, UUID memberId) {
+    lock.lock();
     keptPages.ask(visible(linkId, memberId));
   }
 

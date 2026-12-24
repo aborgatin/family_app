@@ -15,7 +15,6 @@ export interface KeptPost {
 
 /** A Kept page as the screens show it. */
 export interface KeptPage {
-  id: string;
   author: string;
   posts: KeptPost[];
 }
@@ -37,7 +36,6 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
     const [row] = rows;
     if (row === undefined) return null;
     return {
-      id: row.id,
       author: row.author,
       posts: row.parts.filter(({ kind }) => kind === 'POST').map(({ text }) => ({ text })),
     };
