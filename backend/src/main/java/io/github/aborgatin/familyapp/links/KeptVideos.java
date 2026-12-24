@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.files.LargeEncryptedFiles;
 import io.github.aborgatin.familyapp.files.LargeEncryptedFiles.Stored;
+import io.github.aborgatin.familyapp.links.downloader.Downloader;
 import io.github.aborgatin.familyapp.links.video.CheckedVideo;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.io.IOException;
@@ -44,9 +45,6 @@ public class KeptVideos {
   /** Of them one Member's, their phones' too: however slow, they never keep out the others. */
   static final int MAX_UPLOADS_OF_ONE = MAX_UPLOADS - 1;
 
-  /** The downloader's own place besides those (ticket #268), so it never takes a Member's. */
-  static final int MAX_DOWNLOADS = 1;
-
   /** How long one upload may take: the largest file in a fifth of it over a slow line. */
   static final Duration UPLOAD_LIMIT = Duration.ofHours(3);
 
@@ -66,7 +64,12 @@ public class KeptVideos {
   /** Whose uploads are running, each Member as many times as they have some. */
   private final List<UUID> uploading = new ArrayList<>();
 
-  private final Semaphore downloads = new Semaphore(MAX_DOWNLOADS);
+  /**
+   * A place for each downloader besides the Members', so it never takes one of theirs (ticket
+   * #268), nor does a slow line at home hold up the server's (#269).
+   */
+  private final Map<Downloader, Semaphore> downloads =
+      Map.of(Downloader.SERVER, new Semaphore(1), Downloader.HOME, new Semaphore(1));
 
   KeptVideos(
       LinkService linkService,
@@ -139,17 +142,19 @@ public class KeptVideos {
   }
 
   /**
-   * A file the downloader got, by {@link #store}; {@code link.video_busy} while another arrives.
-   * {@code false} when {@code use} didn't want it.
+   * A file a downloader got, by {@link #store}; {@code link.video_busy} while another of its own
+   * arrives. {@code false} when {@code use} didn't want it.
    */
-  boolean storeDownload(InputStream file, Predicate<KeptVideo> use) throws IOException {
-    if (!downloads.tryAcquire()) {
+  boolean storeDownload(Downloader downloader, InputStream file, Predicate<KeptVideo> use)
+      throws IOException {
+    Semaphore place = downloads.get(downloader);
+    if (!place.tryAcquire()) {
       throw busy();
     }
     try {
       return store(file, use);
     } finally {
-      downloads.release();
+      place.release();
     }
   }
 

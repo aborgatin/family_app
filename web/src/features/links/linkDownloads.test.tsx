@@ -77,6 +77,21 @@ describe('A Link whose video is being got', () => {
     });
   });
 
+  it('refused to the server says that it comes later, until the computer at home is at it', async () => {
+    downloaderServer();
+    syncServer.seed('link', [withState('WAITING_FOR_HOME')]);
+    renderApp(LINK);
+
+    expect(await screen.findByText('Видео скачается позже')).toBeInTheDocument();
+    expect(screen.queryByText('Скачиваем видео…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Скачать|ещё/i })).not.toBeInTheDocument();
+
+    syncServer.change('link', film.id, { videoState: 'DOWNLOADING' });
+    reconnect();
+    expect(await screen.findByText('Скачиваем видео…')).toBeInTheDocument();
+    expect(screen.queryByText('Видео скачается позже')).not.toBeInTheDocument();
+  });
+
   it('longer than ten minutes is downloaded when asked', async () => {
     const downloader = downloaderServer();
     syncServer.seed('link', [withState('LONG')]);
@@ -103,7 +118,10 @@ describe('A Link whose video is being got', () => {
 
   it('says it in short on its row, but nothing of what is not known to be a video', async () => {
     downloaderServer();
-    const states = ['DOWNLOADING', 'FAILED', 'TOO_LARGE', 'LONG', 'CHECKING', 'NOT_VIDEO', 'NEW'];
+    const states = [
+      ...['DOWNLOADING', 'WAITING_FOR_HOME', 'FAILED', 'TOO_LARGE', 'LONG'],
+      ...['CHECKING', 'NOT_VIDEO', 'NEW'],
+    ];
     syncServer.seed(
       'link',
       states.map((videoState, i) =>
@@ -115,6 +133,7 @@ describe('A Link whose video is being got', () => {
     await waitFor(() => {
       expect(linkRows('Ссылки')).toEqual([
         'youtube · DOWNLOADING | youtu.be · скачиваем видео',
+        'youtube · WAITING_FOR_HOME | youtu.be · видео позже',
         'youtube · FAILED | youtu.be · видео не скачалось',
         'youtube · TOO_LARGE | youtu.be · видео слишком большое',
         'youtube · LONG | youtu.be · длинное видео',

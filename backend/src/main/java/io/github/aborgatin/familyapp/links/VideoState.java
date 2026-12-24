@@ -10,6 +10,8 @@ enum VideoState {
   CHECKING,
   /** It is a video, and the downloader is at it, or will be again. */
   DOWNLOADING,
+  /** The server's downloader failed, and the one at home hasn't got to it yet (ticket #269). */
+  WAITING_FOR_HOME,
   /** Longer than {@link VideoDownloads#MAX_LENGTH}: only when a Member asks. */
   LONG,
   /** Larger than a video may be. */

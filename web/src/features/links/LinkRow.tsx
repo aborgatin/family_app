@@ -8,6 +8,7 @@ import { shownName, type Link } from './useLinks';
 
 const DOWNLOADS = {
   DOWNLOADING: 'links.video.rowDownloading',
+  WAITING_FOR_HOME: 'links.video.rowWaitingForHome',
   LONG: 'links.video.rowLong',
   TOO_LARGE: 'links.video.rowTooLarge',
   FAILED: 'links.video.rowFailed',

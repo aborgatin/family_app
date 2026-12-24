@@ -53,6 +53,7 @@ services:
       VIDEOS_MAX_SIZE: ${VIDEOS_MAX_SIZE:-1GB}
       # The optional downloader's key; blank: the app has no downloads (deployment.md "The downloader").
       DOWNLOADER_SERVER_KEY: ${DOWNLOADER_SERVER_KEY:-}
+      DOWNLOADER_HOME_KEY: ${DOWNLOADER_HOME_KEY:-}
       TZ: ${TZ:-Europe/Berlin}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/actuator/health"]

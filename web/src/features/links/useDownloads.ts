@@ -10,7 +10,7 @@ import { downloadsVideos } from './videosApi';
  */
 
 /** What there is to say of a video that isn't kept; anything else the server knows, nothing. */
-const SHOWN = ['DOWNLOADING', 'LONG', 'TOO_LARGE', 'FAILED'] as const;
+const SHOWN = ['DOWNLOADING', 'WAITING_FOR_HOME', 'LONG', 'TOO_LARGE', 'FAILED'] as const;
 export type DownloadState = (typeof SHOWN)[number];
 
 export function downloadState({ videoState }: Link): DownloadState | undefined {

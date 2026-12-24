@@ -108,9 +108,27 @@ class DownloaderOffTest {
 
   @Test
   void aKeyTooShortToBeSafeStopsTheAppNamingIt() {
-    assertThatThrownBy(() -> new DownloaderKeys("change-me"))
+    assertThatThrownBy(() -> new DownloaderKeys("change-me", ""))
         .hasMessageContaining("DOWNLOADER_SERVER_KEY")
         .hasMessageNotContaining("change-me");
+  }
+
+  @Test
+  void theHomeKeyIsCheckedAsTheServersAndIsAnother() {
+    assertThatThrownBy(() -> new DownloaderKeys(TestDownloader.KEY, "change-me"))
+        .hasMessageContaining("DOWNLOADER_HOME_KEY")
+        .hasMessageNotContaining("change-me");
+    assertThatThrownBy(() -> new DownloaderKeys(TestDownloader.KEY, TestDownloader.KEY))
+        .hasMessageContaining("DOWNLOADER_HOME_KEY")
+        .hasMessageNotContaining(TestDownloader.KEY);
+  }
+
+  /** The server's always tries first, so a home key alone turns nothing on. */
+  @Test
+  void aHomeKeyAloneIsOff() {
+    DownloaderKeys keys = new DownloaderKeys("", TestDownloader.HOME_KEY);
+    assertThat(keys.enabled()).isFalse();
+    assertThat(keys.home()).isFalse();
   }
 
   private static String saved(UUID folder, String address) {

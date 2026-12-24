@@ -1901,9 +1901,10 @@ the cards the Member may see (their own and the Children's); the client still fi
     doesn't work).
 - **Downloads** (#268, `useDownloads.ts`): the server gets a Link's video by itself and says how far
   it is by `videoState`, which comes with the pull. `VideoDownload` shows it where the video will
-  be: «Скачиваем видео…», «Не получилось скачать» with «Попробовать ещё раз», longer than 10 minutes
-  with «Скачать», too large; `LinkRow` says the same in short. **Nothing for the rest** (still
-  looking, no video, a state a newer server has), but «Ищем видео…» for who has just asked.
+  be: «Скачиваем видео…», «Видео скачается позже» (`WAITING_FOR_HOME`, #269: the server was refused,
+  the computer at home is next), «Не получилось скачать» with «Попробовать ещё раз», longer than 10
+  minutes with «Скачать», too large; `LinkRow` says the same in short. **Nothing for the rest**
+  (still looking, no video, a state a newer server has), but «Ищем видео…» for who has just asked.
   «Скачать» is in «⋯» of a Link the server never tried (`canAskForVideo`: saved before, or its video
   deleted).
   - Asking (`askForVideo`) is online only and sends the Outbox first; offline the screen says it
