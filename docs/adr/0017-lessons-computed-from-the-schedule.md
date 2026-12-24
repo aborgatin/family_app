@@ -23,10 +23,11 @@ Alternatives considered:
 - Not stored: the Lessons that went as scheduled, and the count of paid Lessons left. Both are
   computed from the above and today's date.
 - A changed schedule is a new version from a chosen day; earlier Lessons keep the one they had.
-- The day is over by the installation's time zone, on the server and on the devices alike.
+- Whether a day is over is judged by the installation's time zone on the server and by the device's
+  clock on a device, as for Due dates.
 
 ## Consequences
 - The count is right offline, and any correction, however late, changes it at once.
 - The rule exists twice: in the web app, and on the server for Reminders and Assistants. One set of
-  example cases tests both.
+  example cases tests both. In different time zones the two can differ for a few hours.
 - A schedule is never edited in place, or past Lessons would change.

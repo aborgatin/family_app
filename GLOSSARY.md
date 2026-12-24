@@ -212,7 +212,7 @@ _Avoid_: Drug, medication, preparation
 ## Lessons
 
 **Course** — «Занятие» (plural «Занятия»):
-One subject one Child is taught, with its own weekly schedule (one or more weekdays, or none) and its own count of paid Lessons left. Two Children taught the same subject have two Courses. A Course can be finished and resumed, keeping its history.
+One subject one Child or one Member is taught, with its own weekly schedule (one or more weekdays, or none) and its own count of paid Lessons left. Two people taught the same subject have two Courses. A Child's Course is seen and changed by both Members, a Member's own always only by that Member. A Course can be finished and resumed, keeping its history.
 _Avoid_: Subject, class, activity, lesson (for the whole Course)
 
 **Lesson** — «Урок»:
@@ -424,7 +424,7 @@ A Member's own choice about one Module on their Home: whether it shows, and its 
 _Avoid_: Module setting, layout, home configuration
 
 **Today** — «Сегодня»:
-What needs this Member's attention today, on Home: the open todo items due today or overdue that are assigned to them or to nobody, from every List they see (a Goal list's only while its Goal is active), and, while the Goals switch is on, the Habits not done yet, last month if it has no Area rating in the first week of a month, and the nearest step of an active Goal, even one not due yet; and, for every Member, each Course due a Payment, from the morning of the Lesson's day until a Payment is recorded, though not during a Break or once the Course is finished. Each Member has their own.
+What needs this Member's attention today, on Home: the open todo items due today or overdue that are assigned to them or to nobody, from every List they see (a Goal list's only while its Goal is active), and, while the Goals switch is on, the Habits not done yet, last month if it has no Area rating in the first week of a month, and the nearest step of an active Goal, even one not due yet; and each Course due a Payment, a Child's or their own, from the morning of the Lesson's day until a Payment is recorded, though not during a Break or once the Course is finished. Each Member has their own.
 _Avoid_: Agenda, dashboard, inbox, upcoming
 
 ## Settings
@@ -448,7 +448,7 @@ A push message telling a Member about another Member's change: to a Shared list 
 _Avoid_: Alert, push, message, reminder
 
 **Reminder** — «Напоминание»:
-A push message telling a Member that a todo item's Due date has arrived: at its time, or in the morning of the day when it has none. It goes to the Assignee, or, without one, to everyone who sees the List (the Owner of a private list, both Members on a Shared one). One per Due date; an item Done before then gets none. An item in a Goal list gets one only while its Goal is active and the Goals switch is on; none missed meanwhile is sent later. Also the push on the morning of the 1st telling a Member with the Goals switch on that the month just ended has no Area rating yet («Пора оценить ноябрь»), and the push to every Member on the morning of a Lesson's day when its Course is due a Payment.
+A push message telling a Member that a todo item's Due date has arrived: at its time, or in the morning of the day when it has none. It goes to the Assignee, or, without one, to everyone who sees the List (the Owner of a private list, both Members on a Shared one). One per Due date; an item Done before then gets none. An item in a Goal list gets one only while its Goal is active and the Goals switch is on; none missed meanwhile is sent later. Also the push on the morning of the 1st telling a Member with the Goals switch on that the month just ended has no Area rating yet («Пора оценить ноябрь»), and the push on the morning of a Lesson's day when its Course is due a Payment, to both Members for a Child's Course and to the Member alone for their own.
 _Avoid_: Notification, alert, due notification
 
 **Announcement** — «Что нового»:
