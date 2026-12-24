@@ -143,9 +143,30 @@ class VideoDownloadsTest {
     downloader.result(id, result).andExpect(status().isNoContent());
 
     assertThat(state()).isEqualTo(state);
-    later(Duration.ofDays(30));
+    clock.later(Duration.ofDays(30));
     assertThat(downloader.take()).isNull();
     assertThat(state()).isEqualTo(state);
+  }
+
+  @Test
+  void aSiteTheServerDidNotReachIsTriedThreeTimesWithAWhileBetween() throws Exception {
+    String first = taken();
+    downloader.going(first, true);
+    downloader.result(first, "NO_CONNECTION").andExpect(status().isNoContent());
+    assertThat(state()).isEqualTo("DOWNLOADING");
+    downloader.going(first, true).andExpect(status().isGone());
+    assertThat(downloader.take()).isNull();
+    clock.later(Duration.ofMinutes(10));
+
+    downloader.result(downloader.takeId(), "NO_CONNECTION");
+    clock.later(Duration.ofMinutes(20).minusSeconds(1));
+    assertThat(downloader.take()).isNull();
+    clock.later(Duration.ofSeconds(1));
+    downloader.result(downloader.takeId(), "NO_CONNECTION");
+
+    assertThat(state()).isEqualTo("FAILED");
+    clock.later(Duration.ofDays(1));
+    assertThat(downloader.take()).isNull();
   }
 
   @Test
@@ -175,7 +196,7 @@ class VideoDownloadsTest {
     Map<String, Object> fields = Map.of("folderId", cinema.toString(), "address", FILM);
     writes.pushQuietly(borisId, "Claude", List.of(Write.upsert("link", film, fields)));
     UUID second = UUID.randomUUID();
-    later(Duration.ofSeconds(1));
+    clock.later(Duration.ofSeconds(1));
     pushApplied(anna, link(second, cinema, "https://vimeo.com/2"));
 
     assertThat(downloader.take()).containsEntry("address", FILM);
@@ -273,12 +294,12 @@ class VideoDownloadsTest {
   void aJobNotFinishedIsTakenAgainAndTheFirstTakersResultCountsNoMore() throws Exception {
     String first = taken();
     downloader.going(first, true);
-    later(Duration.ofMinutes(9));
+    clock.later(Duration.ofMinutes(9));
     assertThat(downloader.take()).isNull();
     downloader.going(first, true).andExpect(status().isNoContent()); // Ten minutes from here.
-    later(Duration.ofMinutes(9));
+    clock.later(Duration.ofMinutes(9));
     assertThat(downloader.take()).isNull();
-    later(Duration.ofMinutes(1));
+    clock.later(Duration.ofMinutes(1));
 
     downloader.going(first, true).andExpect(status().isGone());
     String second = downloader.takeId();
@@ -304,7 +325,7 @@ class VideoDownloadsTest {
   @Test
   void aResultAfterTheJobRanOutChangesNothingEvenWhenNobodyTookItSince() throws Exception {
     String id = taken();
-    later(Duration.ofMinutes(10));
+    clock.later(Duration.ofMinutes(10));
 
     downloader.result(id, "FAILED").andExpect(status().isNoContent());
     downloader.upload(id, VideoFiles.H264).andExpect(status().isGone());
@@ -340,11 +361,11 @@ class VideoDownloadsTest {
   void aJobLostThreeTimesHasFailed() throws Exception {
     taken();
     for (int i = 0; i < 2; i++) {
-      later(Duration.ofMinutes(10));
+      clock.later(Duration.ofMinutes(10));
       assertThat(downloader.take()).isNotNull();
       assertThat(state()).isNull();
     }
-    later(Duration.ofMinutes(10));
+    clock.later(Duration.ofMinutes(10));
 
     assertThat(downloader.take()).isNull();
     assertThat(state()).isEqualTo("FAILED");
@@ -356,7 +377,7 @@ class VideoDownloadsTest {
     String id = taken();
     for (int i = 0; i < 20; i++) {
       downloader.going(id, true).andExpect(status().isNoContent());
-      later(Duration.ofMinutes(9));
+      clock.later(Duration.ofMinutes(9));
     }
 
     downloader.going(id, true).andExpect(status().isGone());
@@ -369,10 +390,10 @@ class VideoDownloadsTest {
     UUID waiting = UUID.randomUUID();
     downloader.going(taken(), true);
     pushApplied(anna, link(waiting, cinema, "https://vimeo.com/2"));
-    later(Duration.ofHours(23));
+    clock.later(Duration.ofHours(23));
     downloads.endLost();
     assertThat(state()).isEqualTo("DOWNLOADING");
-    later(Duration.ofHours(1));
+    clock.later(Duration.ofHours(1));
 
     downloads.endLost(); // What the app does by itself every few minutes.
 
@@ -397,7 +418,7 @@ class VideoDownloadsTest {
   @Test
   void aLinkDeletedMeanwhileThrowsTheResultAway() throws Exception {
     String id = taken();
-    duringTheUpload(() -> pushApplied(anna, SyncRequests.delete("link", film)));
+    files.onceWhileWriting(() -> pushApplied(anna, SyncRequests.delete("link", film)));
     downloader.upload(id, VideoFiles.H264).andExpect(status().isGone());
     awaitNoFiles();
     downloader.going(id, true).andExpect(status().isGone());
@@ -409,7 +430,7 @@ class VideoDownloadsTest {
     String id = taken();
     UUID other = UUID.randomUUID();
     pushApplied(anna, link(other, cinema, "https://vimeo.com/2"));
-    duringTheUpload(() -> pushApplied(anna, SyncRequests.delete("folder", cinema)));
+    files.onceWhileWriting(() -> pushApplied(anna, SyncRequests.delete("folder", cinema)));
     downloader.upload(id, VideoFiles.H264).andExpect(status().isGone());
     awaitNoFiles();
     assertThat(downloader.take()).isNull();
@@ -420,7 +441,7 @@ class VideoDownloadsTest {
     String id = taken();
     UUID trips = UUID.randomUUID();
     pushApplied(anna, folder(trips, "Поездки", "SHARED"));
-    duringTheUpload(
+    files.onceWhileWriting(
         () ->
             pushApplied(
                 boris, SyncRequests.upsert("link", film, "{\"folderId\":\"" + trips + "\"}")));
@@ -502,7 +523,7 @@ class VideoDownloadsTest {
   void aDownloadTakesNoPlaceOfAMembersUpload() throws Exception {
     String id = taken();
     AtomicBoolean ran = new AtomicBoolean();
-    duringTheUpload(
+    files.onceWhileWriting(
         () -> {
           for (Browser member : List.of(anna, anna, boris)) {
             nestedUploads.add(member);
@@ -529,7 +550,7 @@ class VideoDownloadsTest {
           .andExpect(jsonPath("$.code").value("link.video_busy"));
       return;
     }
-    duringTheUpload(() -> startNested(index + 1));
+    files.onceWhileWriting(() -> startNested(index + 1));
     nestedStatuses.add(
         0,
         nestedUploads
@@ -580,32 +601,8 @@ class VideoDownloadsTest {
         VideoFiles.form(Map.of("linkId", film.toString()), VideoFiles.HEVC));
   }
 
-  private void later(Duration duration) {
-    clock.set(clock.instant().plus(duration));
-  }
-
   private void awaitNoFiles() throws Exception {
     LockWaits.waitUntil(() -> files.keys().isEmpty());
     assertThat(files.keys()).isEmpty();
-  }
-
-  /** Runs {@code change} once, while the next file is arriving. */
-  private void duringTheUpload(Change change) {
-    AtomicBoolean ran = new AtomicBoolean();
-    files.whileWriting(
-        () -> {
-          if (!ran.getAndSet(true)) {
-            try {
-              change.run();
-            } catch (Exception e) {
-              throw new IllegalStateException(e);
-            }
-          }
-        });
-  }
-
-  @FunctionalInterface
-  private interface Change {
-    void run() throws Exception;
   }
 }

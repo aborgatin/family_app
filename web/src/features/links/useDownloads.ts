@@ -9,12 +9,31 @@ import { downloadsVideos } from './videosApi';
  * Link's source, and says with the sync how far that is.
  */
 
-/** What there is to say of a video that isn't kept; anything else the server knows, nothing. */
-const SHOWN = ['DOWNLOADING', 'WAITING_FOR_HOME', 'LONG', 'TOO_LARGE', 'FAILED'] as const;
-export type DownloadState = (typeof SHOWN)[number];
+/**
+ * What there is to say of a video that isn't kept, on the Link's screen (`title`, and what can be
+ * done then) and on its row; of anything else the server knows, nothing.
+ */
+const STATES = {
+  DOWNLOADING: { title: 'links.video.downloading', row: 'links.video.rowDownloading' },
+  WAITING_FOR_HOME: { title: 'links.video.waitingForHome', row: 'links.video.rowWaitingForHome' },
+  LONG: {
+    title: 'links.video.long',
+    action: 'links.video.download',
+    row: 'links.video.rowLong',
+  },
+  TOO_LARGE: { title: 'links.video.tooLarge', row: 'links.video.rowTooLarge' },
+  FAILED: {
+    title: 'links.video.failed',
+    action: 'links.video.retry',
+    row: 'links.video.rowFailed',
+  },
+} as const;
+type DownloadState = (typeof STATES)[keyof typeof STATES];
+
+const byName = new Map<string, DownloadState>(Object.entries(STATES));
 
 export function downloadState({ videoState }: Link): DownloadState | undefined {
-  return SHOWN.find((state) => state === videoState);
+  return byName.get(videoState ?? '');
 }
 
 /**

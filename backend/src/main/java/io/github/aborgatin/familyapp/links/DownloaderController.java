@@ -54,11 +54,13 @@ class DownloaderController {
     LONG(VideoState.LONG),
     TOO_LARGE(VideoState.TOO_LARGE),
     /** Refused by the site, or broken: the video isn't to be had. */
-    FAILED(VideoState.FAILED);
+    FAILED(VideoState.FAILED),
+    /** The site wasn't reached: tried again later ({@link VideoDownloads#unreached}). */
+    NO_CONNECTION(null);
 
-    private final VideoState state;
+    @Nullable private final VideoState state;
 
-    Result(VideoState state) {
+    Result(@Nullable VideoState state) {
       this.state = state;
     }
   }
@@ -100,7 +102,12 @@ class DownloaderController {
     if (ended.result() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
     }
-    downloads.ended(downloader, jobId, ended.result().state);
+    VideoState state = ended.result().state;
+    if (state == null) {
+      downloads.unreached(downloader, jobId);
+    } else {
+      downloads.ended(downloader, jobId, state);
+    }
   }
 
   /**

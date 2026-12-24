@@ -1936,8 +1936,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   messages. An Ingredient's amount left as the sheet showed it stays exactly as stored.
 - **Comparing Ingredient names** (`@/shared/ingredientNames`, as `lists` uses it too):
   `ingredientKey(name)` ignores case, spaces around and ё/е. It is the only rule: use it wherever
-  two Ingredient names are compared. The server's `ItemNames.key` runs the same cases
-  (`shared/cases/ingredientNames.json`).
+  two Ingredient names are compared, and in the search of Links (`findLinks`). The server's
+  `ItemNames.key` runs the same cases (`shared/cases/ingredientNames.json`).
 - **The list** `RecipesPage` (`/recipes`, back to «Семья»): a `SegmentedControl` «Сохранённые» /
   «Избранные», kept on the device (`recipesTab.ts`). «Сохранённые» are `ListRow`s with the minutes;
   those with nothing but a name and an http(s) link (`isOnlyLink`) are last under «Не разобраны».

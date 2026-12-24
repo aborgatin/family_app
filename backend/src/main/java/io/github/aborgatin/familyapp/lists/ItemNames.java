@@ -7,8 +7,9 @@ import java.util.regex.Pattern;
 /**
  * The rule for comparing names in the Item history and those of a Recipe's Ingredients (spec #218),
  * as the web's {@code ingredientKey} ({@code shared/ingredientNames.ts}) has it: both run the cases
- * of {@code web/src/shared/cases/ingredientNames.json}. Adding an Item by hand (the web's {@code
- * normalizedName}) and an Assistant's {@code add_items} keep an older one that tells ё from е.
+ * of {@code web/src/shared/cases/ingredientNames.json}. The search of Links finds by the key too,
+ * on both sides. Adding an Item by hand (the web's {@code normalizedName}) and an Assistant's
+ * {@code add_items} keep an older one that tells ё from е.
  */
 public final class ItemNames {
 

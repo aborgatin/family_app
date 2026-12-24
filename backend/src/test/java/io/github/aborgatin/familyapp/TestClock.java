@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -39,6 +40,11 @@ public final class TestClock extends Clock {
   /** Moves the clock to this instant. */
   public void set(Instant instant) {
     now.set(instant);
+  }
+
+  /** Moves the clock on by this much. */
+  public void later(Duration duration) {
+    now.updateAndGet(instant -> instant.plus(duration));
   }
 
   /**

@@ -146,7 +146,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `VideoCleaner`, `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
@@ -167,15 +167,15 @@ three events), `notifications → error`, `medical → sync`, `medical → famil
 (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `medical → files`, `ideas
 → sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes →
 picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`), `links → sync`, `links → error`, `links
-→ icon`, `links → files`, `links → picture`, `links → lists` (`Visibility`), `links → family`
-(`Members`, `FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home → sync`, `home
-→ error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`, `goals →
-lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`, #158),
-`goals → notifications` (it implements `UnratedMonths`, owned by `notifications`, for the month
-Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest` checks both
-directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists`
-(`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp →
-ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
+→ icon`, `links → files`, `links → picture`, `links → lists` (`Visibility`, `ItemNames`), `links →
+family` (`Members`, `FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home →
+sync`, `home → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`,
+`goals → lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by
+`lists`, #158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`,
+for the month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest`
+checks both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp →
+lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp
+→ ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
 `RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
 (`lists` reaches Members through `Operation.memberId()`, and `family` for the
 `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
@@ -503,8 +503,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
 - `RecipesOfItems.deleted(recipeId)`: the interface `lists` owns and `recipes` implements: a link to
   a deleted Recipe holds no Item (sync.md "Items' links to Recipes").
 - `ItemNames.key(name)`: the rule for comparing names in the Item history and Ingredients' (#255:
-  case, ё/е and spaces around ignored), the web's `ingredientKey`. Adding by hand (the web's
-  `normalizedName`) and `mcp`'s `add_items` keep their own, which ignore case and spaces only.
+  case, ё/е and spaces around ignored), the web's `ingredientKey`. The search of Links compares by
+  it too. Adding by hand (the web's `normalizedName`) and `mcp`'s `add_items` keep their own, which
+  ignore case and spaces only.
 - Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
   (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
   `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
@@ -1322,6 +1323,10 @@ is the one type it takes from there.
     days is `FAILED`, whether or not the Mac was ever on. Asking again after that
     starts from the server; asking while it waits changes nothing. Each has an upload place of its
     own (`KeptVideos.storeDownload`), as a home line can take hours.
+  - **No connection to the site** (`NO_CONNECTION`) is no refusal: the job goes back (`unreached`)
+    and the same downloader gets it again after 10 minutes times its takings so far
+    (`tries_again_at`), within the same numbers of takings (3 on the server, 20 at home); after the
+    last it is as `FAILED`.
   - `link.video_state` (`VideoState`, synced as `videoState`) says how far it is: `CHECKING`,
     `DOWNLOADING`, `WAITING_FOR_HOME`, `LONG`, `TOO_LARGE`, `FAILED`, `NOT_VIDEO`; none while never
     tried, or with a video. A client shows nothing for one it doesn't know, so more can come.
@@ -1335,9 +1340,9 @@ is the one type it takes from there.
   - A downloader's side, with its key only (Security, below): `POST /api/downloader/jobs` → `200
     {id, address, maxSeconds, maxBytes}` (`maxSeconds: null` for any length) or `204`; `POST
     …/{id}/going` `{video}`: still at it, and whether it is a video by now; `POST …/{id}/result`
-    `{result}`: `NOT_VIDEO`, `LONG`, `TOO_LARGE` or `FAILED`; `POST …/{id}/video`, the file as the
-    body. `410 downloader_job.gone` when the job is no longer its. A job tells the address and
-    nothing of the Member, Folder, title or note.
+    `{result}`: `NOT_VIDEO`, `LONG`, `TOO_LARGE`, `FAILED` or `NO_CONNECTION`; `POST …/{id}/video`,
+    the file as the body. `410 downloader_job.gone` when the job is no longer its. A job tells the
+    address and nothing of the Member, Folder, title or note.
   - Tested by `links.VideoDownloadsTest`, `links.HomeDownloaderTest`, `links.DownloaderAccessTest`
     (its key opens nothing else, no other login opens its endpoints) and `links.DownloaderOffTest`;
     `links.TestDownloader` plays the program.
@@ -1356,12 +1361,18 @@ is the one type it takes from there.
     yt-dlp's configuration, plugins and cookies on that computer nor its proxy settings are used,
     and the key isn't in the environment of what is started. What is left: yt-dlp runs with the
     rights of its user.
+  - **Why there is no video** is only in what yt-dlp writes (`_without_video`): with
+    `--ignore-no-formats-error` a post without one is a warning and an answer without formats, or
+    `null` (Telegram). A refusal goes before "no video", that before "no connection"; the rest is
+    `FAILED`.
   - What a site says reaches neither the app nor the log, which gives the reason in words of its
     own (`processes.reason`).
   - The key is `DOWNLOADER_KEY`, or in the file `DOWNLOADER_KEY_FILE`, refused when others can read
     it. Working files are in `/data/work`, emptied after every job and at start.
   - Tested by `scripts/downloader-test.sh` in the image itself without a network: the real yt-dlp
-    and ffmpeg on a made-up site and app (`tests/fakes.py`). No test calls a real site.
+    and ffmpeg on a made-up site and app (`tests/fakes.py`). `tests/test_sites.py` runs yt-dlp's own
+    extractors of X, Telegram, Instagram and YouTube against answers cut down to what they read:
+    when a newer yt-dlp breaks them, write the answers anew. No test calls a real site.
 - **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
   [`shortcut.md`](../shortcut.md)):
   - `ShortcutKeys`: a key per phone, 32 random bytes in base64url, answered once by `POST
@@ -1389,7 +1400,8 @@ is the one type it takes from there.
     IP (over it, `429` before the key is looked up), with `Retry-After`.
   - Tests: `links.ShortcutKeysTest`, `links.ShortcutFoldersTest`, `links.ShortcutSaveTest`,
     `links.ShortcutAccessTest` (every other endpoint of the app answers a key as it does nobody),
-    `mcp.AssistantTokenOnShortcutTest`; their phone is `links.ShortcutPhone`.
+    `mcp.AssistantTokenOnShortcutTest`; their phone is `links.ShortcutPhone`. That a key opens
+    nothing else is one check for both keys, `links.KeyedCalls`.
 - Tested by `links.FoldersSyncTest`, `links.LinksSyncTest`, `links.FolderPinsSyncTest`,
   `links.StartingFolderMigrationTest` (V52 on a database with Members), `links.LinkEventsTest` and
   `links.LinksQueryTest`.
@@ -1748,7 +1760,8 @@ A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 Six chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
 (`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`), the
 iOS Shortcut's (`links.shortcut.ShortcutSecurityConfig`, `+3`), the downloader's
-(`links.downloader.DownloaderSecurityConfig`, `+4`) and the API chain. None of them sends
+(`links.downloader.DownloaderSecurityConfig`, `+4`; both built by `links.access.BearerChain`) and
+the API chain. None of them sends
 `Strict-Transport-Security`: Caddy sets it (deployment.md, Caddy), and Spring's own, added to any
 request that arrives as HTTPS through the proxy, made it twice (#182). A new chain turns it off too
 (`StrictTransportSecurityTest`). The OAuth server's and `/mcp`'s chains:
@@ -1902,6 +1915,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V56__link_video.sql`           | `link.video_id` (unique), `video_size`, `video_chunk_size`, `video_type`; `link.address` optional; `unused_video`: objects still to be deleted (#267) |
 | `V57__video_download.sql`       | `link.video_state` (none with a video); `video_download` (→ `link` cascading; the address, whose taking it is and until when): the downloader's jobs (#268) |
 | `V58__home_downloader.sql`      | `video_download.for_home`: the server's downloader failed, the job is for the one at home (#269) |
+| `V59__video_download_try_again.sql` | `video_download.tries_again_at`: the site wasn't reached, the job waits until then (#235) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

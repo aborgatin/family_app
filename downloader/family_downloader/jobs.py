@@ -67,7 +67,7 @@ def _without_video(said: list[str]) -> _Ended:
         if any(map(_NO_VIDEO.search, said)):
             return _Ended(Result.NOT_VIDEO)
         if any(map(processes.no_connection, said)):
-            return _Ended(Result.NO_CONNECTION)
+            return _Ended(Result.NO_CONNECTION, processes.reason(said))
     return _Ended(Result.FAILED, processes.reason(said))
 
 

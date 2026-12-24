@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -268,7 +267,7 @@ class LinkVideosTest {
 
   @Test
   void anUploadThatTakesTooLongIsGivenUp() throws Exception {
-    files.whileWriting(() -> clock.set(clock.instant().plus(KeptVideos.UPLOAD_LIMIT)));
+    files.whileWriting(() -> clock.later(KeptVideos.UPLOAD_LIMIT));
 
     refused(asLink(anna, UUID.randomUUID(), cinema, Map.of(), VideoFiles.h264(3 * CHUNK)))
         .andExpect(status().isBadRequest());
@@ -304,7 +303,7 @@ class LinkVideosTest {
   void nothingWaitsForAnUploadAndWhatChangedMeanwhileCounts() throws Exception {
     UUID other = UUID.randomUUID();
     pushApplied(anna, folder(other, "Другое", "SHARED"));
-    duringTheUpload(
+    files.onceWhileWriting(
         () ->
             pushApplied(
                 anna, move(film, other), SyncRequests.upsert("link", film, "{\"title\":\"А\"}")));
@@ -319,19 +318,19 @@ class LinkVideosTest {
 
   @Test
   void theLinkDeletedOrOutOfSightMeanwhileTakesNoVideo() throws Exception {
-    duringTheUpload(() -> pushApplied(anna, folderVisibility(cinema, "PRIVATE")));
+    files.onceWhileWriting(() -> pushApplied(anna, folderVisibility(cinema, "PRIVATE")));
     refused(onto(boris, film, VideoFiles.H264))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("link.not_found"));
 
-    duringTheUpload(() -> pushApplied(anna, SyncRequests.delete("link", film)));
+    files.onceWhileWriting(() -> pushApplied(anna, SyncRequests.delete("link", film)));
     refused(onto(anna, film, VideoFiles.H264))
         .andExpect(jsonPath("$.code").value("link.not_found"));
   }
 
   @Test
   void theFolderDeletedMeanwhileTakesNoLink() throws Exception {
-    duringTheUpload(() -> pushApplied(anna, SyncRequests.delete("folder", cinema)));
+    files.onceWhileWriting(() -> pushApplied(anna, SyncRequests.delete("folder", cinema)));
 
     refused(asLink(anna, UUID.randomUUID(), cinema, Map.of(), VideoFiles.H264))
         .andExpect(status().isNotFound())
@@ -340,7 +339,8 @@ class LinkVideosTest {
 
   @Test
   void ofTwoUploadsOntoOneLinkTheFirstToArriveIsKept() throws Exception {
-    duringTheUpload(() -> onto(boris, film, VideoFiles.HEVC).andExpect(status().isCreated()));
+    files.onceWhileWriting(
+        () -> onto(boris, film, VideoFiles.HEVC).andExpect(status().isCreated()));
 
     onto(anna, film, VideoFiles.H264)
         .andExpect(status().isConflict())
@@ -576,7 +576,7 @@ class LinkVideosTest {
     LockWaits.waitUntil(() -> putOff() == 1);
     files.failDeletes(false);
 
-    clock.set(clock.instant().plus(Duration.ofHours(1)));
+    clock.later(Duration.ofHours(1));
     // Any later clean-up takes it along; here one that another video starts.
     refused(asLink(anna, UUID.randomUUID(), cinema, Map.of(), new byte[10]));
 
@@ -640,26 +640,6 @@ class LinkVideosTest {
 
   private static String withoutVideo(UUID linkId) {
     return SyncRequests.upsert("link", linkId, "{\"videoId\":null}");
-  }
-
-  /** Runs {@code change} once, while the next upload's file is arriving. */
-  private void duringTheUpload(Change change) {
-    AtomicBoolean ran = new AtomicBoolean();
-    files.whileWriting(
-        () -> {
-          if (!ran.getAndSet(true)) {
-            try {
-              change.run();
-            } catch (Exception e) {
-              throw new IllegalStateException(e);
-            }
-          }
-        });
-  }
-
-  @FunctionalInterface
-  private interface Change {
-    void run() throws Exception;
   }
 
   /** The upload answered an error, and left no object, video or Link. */

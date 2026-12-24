@@ -6,14 +6,6 @@ import { linkPath } from './linksPaths';
 import { downloadState } from './useDownloads';
 import { shownName, type Link } from './useLinks';
 
-const DOWNLOADS = {
-  DOWNLOADING: 'links.video.rowDownloading',
-  WAITING_FOR_HOME: 'links.video.rowWaitingForHome',
-  LONG: 'links.video.rowLong',
-  TOO_LARGE: 'links.video.rowTooLarge',
-  FAILED: 'links.video.rowFailed',
-} as const;
-
 interface LinkRowProps {
   link: Link;
   /** Names the Link's Folder before its source, in the search's results. */
@@ -30,9 +22,8 @@ interface LinkRowProps {
 export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
   const { t } = useTranslation();
   const name = linkSource(link.address).name ?? t('links.fromPhone');
-  const download = downloadState(link);
   const kept = typeof link.videoId === 'string' ? 'links.video.kept' : undefined;
-  const video = download === undefined ? kept : DOWNLOADS[download];
+  const video = downloadState(link)?.row ?? kept;
   const source = video === undefined ? name : t(video, { source: name });
   return (
     <ListRow

@@ -14,12 +14,9 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.family.PasswordResets;
 import io.github.aborgatin.familyapp.links.ShortcutPhone.NewKey;
-import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,14 +29,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
@@ -153,37 +145,11 @@ class ShortcutAccessTest {
     assertThat(SyncRequests.changes(anna, "link")).isEmpty();
   }
 
-  /**
-   * Every endpoint the app has, asked with a working key and without anything: the answers are the
-   * same. Both carry a CSRF token, so that no write is refused for the lack of one.
-   */
   @Test
   void withAKeyEveryOtherEndpointAnswersAsToSomeoneNotLoggedIn() throws Exception {
     ShortcutPhone phone = ShortcutPhone.of(mvc, anna);
-    String token = csrfToken();
-    List<String> compared = new ArrayList<>();
-
-    for (Endpoint endpoint : everyOtherEndpoint()) {
-      MockHttpServletResponse anonymous =
-          mvc.perform(
-                  endpoint
-                      .request(token)
-                      .with(
-                          request -> {
-                            request.setRemoteAddr(phone.ip());
-                            return request;
-                          }))
-              .andReturn()
-              .getResponse();
-      MockHttpServletResponse withKey =
-          phone.send(endpoint.request(token)).andReturn().getResponse();
-
-      assertThat(withKey.getStatus()).as(endpoint.toString()).isEqualTo(anonymous.getStatus());
-      assertThat(withKey.getContentAsString())
-          .as(endpoint.toString())
-          .isEqualTo(anonymous.getContentAsString());
-      compared.add(endpoint.toString());
-    }
+    List<String> compared =
+        KeyedCalls.assertOpensNothingBut("/api/shortcut/", phone.key(), phone.ip(), mvc, endpoints);
 
     assertThat(compared)
         .contains(
@@ -220,7 +186,7 @@ class ShortcutAccessTest {
     for (int i = 0; i < 30; i++) {
       phone.folders().andExpect(status().isOk());
     }
-    clock.set(clock.instant().plusSeconds(20));
+    clock.later(Duration.ofSeconds(20));
 
     phone
         .folders()
@@ -232,7 +198,7 @@ class ShortcutAccessTest {
                 .value("Слишком много запросов. Подождите минуту и попробуйте ещё раз."));
     other.folders().andExpect(status().isOk());
 
-    clock.set(clock.instant().plusSeconds(40));
+    clock.later(Duration.ofSeconds(40));
     phone.folders().andExpect(status().isOk());
   }
 
@@ -251,58 +217,7 @@ class ShortcutAccessTest {
         .andExpect(jsonPath("$.code").value("shortcut.rate_limited"));
     right.folders().andExpect(status().isOk());
 
-    clock.set(clock.instant().plus(Duration.ofMinutes(1)));
+    clock.later(Duration.ofMinutes(1));
     guessing.folders().andExpect(status().isUnauthorized());
-  }
-
-  private String csrfToken() throws Exception {
-    Browser nobody = new Browser(mvc);
-    nobody.openApp();
-    return nobody.cookie("XSRF-TOKEN");
-  }
-
-  private record Endpoint(HttpMethod method, String path) {
-
-    MockHttpServletRequestBuilder request(String csrfToken) {
-      return MockMvcRequestBuilders.request(method, path)
-          .contentType(MediaType.APPLICATION_JSON)
-          .content("{}")
-          .cookie(new Cookie("XSRF-TOKEN", csrfToken))
-          .header("X-XSRF-TOKEN", csrfToken);
-    }
-
-    @Override
-    public String toString() {
-      return method + " " + path;
-    }
-  }
-
-  /**
-   * The app's endpoints but the Shortcut's own, their path variables filled in; and {@code /mcp}.
-   */
-  private List<Endpoint> everyOtherEndpoint() {
-    List<Endpoint> found = new ArrayList<>();
-    endpoints
-        .getHandlerMethods()
-        .forEach(
-            (mapping, handler) -> {
-              Set<RequestMethod> methods = mapping.getMethodsCondition().getMethods();
-              for (String pattern : mapping.getPatternValues()) {
-                // Spring's error page is no endpoint: it answers the time.
-                if (pattern.startsWith("/api/shortcut/") || pattern.equals("/error")) {
-                  continue;
-                }
-                String path =
-                    pattern.replaceAll("\\{[^}]+}", "00000000-0000-4000-8000-000000000000");
-                for (RequestMethod method :
-                    methods.isEmpty() ? Set.of(RequestMethod.GET, RequestMethod.POST) : methods) {
-                  found.add(new Endpoint(method.asHttpMethod(), path));
-                }
-              }
-            });
-    found.add(new Endpoint(HttpMethod.GET, "/mcp"));
-    found.add(new Endpoint(HttpMethod.POST, "/mcp"));
-    found.add(new Endpoint(HttpMethod.GET, "/actuator/info"));
-    return found;
   }
 }

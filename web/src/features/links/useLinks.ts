@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
 import { ApiError, type UploadOptions } from '@/shared/api';
+import { ingredientKey } from '@/shared/ingredientNames';
 import {
   byId,
   deleteRow,
@@ -134,17 +135,15 @@ export function foldersFor(
   return folders.filter(({ visibility }) => !stays || visibility === 'SHARED');
 }
 
-/** As the search compares texts: in lower case, «ё» as «е» (the server's `LinkQueries.searched`). */
-function searched(text: string): string {
-  return text.toLowerCase().replaceAll('ё', 'е');
-}
-
-/** The Links whose title shown, note or address contains `text`, ignoring case and ё/е. */
+/**
+ * The Links whose title shown, note or address contains `text`, compared as names are (ignoring case
+ * and ё/е), as the server's `LinkQueries.search` does.
+ */
 export function findLinks(links: readonly Link[], text: string, t: TFunction): Link[] {
-  const wanted = searched(text.trim());
+  const wanted = ingredientKey(text);
   return links.filter((link) =>
     [shownTitle(link, t), link.note, link.address].some(
-      (field) => field !== null && searched(field).includes(wanted),
+      (field) => field !== null && ingredientKey(field).includes(wanted),
     ),
   );
 }

@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links.shortcut;
 
+import io.github.aborgatin.familyapp.links.access.BearerKeys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,15 +8,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.lang.Nullable;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -33,8 +29,6 @@ final class ShortcutKeyFilter extends OncePerRequestFilter {
   static final int WRONG_KEYS_PER_ADDRESS = 20;
   static final Duration WINDOW = Duration.ofMinutes(1);
 
-  private static final String BEARER = "Bearer ";
-
   private final ShortcutKeys keys;
   private final ShortcutErrors errors;
   private final CallLimit<UUID> calls;
@@ -51,7 +45,7 @@ final class ShortcutKeyFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    String key = bearer(request);
+    String key = BearerKeys.of(request);
     if (key != null) {
       String address = request.getRemoteAddr();
       Optional<Duration> wait = wrongKeys.retryAfter(address);
@@ -63,7 +57,7 @@ final class ShortcutKeyFilter extends OncePerRequestFilter {
           wait = calls.count(holder.get().keyId());
           if (wait.isEmpty()) {
             keys.used(holder.get().keyId());
-            authenticate(holder.get().memberId());
+            BearerKeys.authenticate(holder.get().memberId().toString());
           }
         }
       }
@@ -74,22 +68,6 @@ final class ShortcutKeyFilter extends OncePerRequestFilter {
       }
     }
     chain.doFilter(request, response);
-  }
-
-  private static void authenticate(UUID memberId) {
-    SecurityContext context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(
-        new PreAuthenticatedAuthenticationToken(memberId.toString(), "", List.of()));
-    SecurityContextHolder.setContext(context);
-  }
-
-  /** The key the request carries, or {@code null}. The scheme's case doesn't matter (RFC 9110). */
-  @Nullable
-  private static String bearer(HttpServletRequest request) {
-    String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-    return header != null && header.regionMatches(true, 0, BEARER, 0, BEARER.length())
-        ? header.substring(BEARER.length()).strip()
-        : null;
   }
 
   /** Whole seconds, rounded up, so that a call made then is allowed. */

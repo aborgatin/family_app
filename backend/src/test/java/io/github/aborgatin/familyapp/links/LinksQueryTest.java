@@ -158,6 +158,8 @@ class LinksQueryTest {
 
     assertThat(found(annaId, " ЗЕЛЕН ")).containsExactly(gift, film);
     assertThat(found(annaId, "зелён")).containsExactly(gift, film);
+    // ё as a Mac's file names have it: е with a combining diaeresis.
+    assertThat(found(annaId, "зеле\u0308н")).containsExactly(gift, film);
     assertThat(found(borisId, "зелен")).containsExactly(film);
     assertThat(found(borisId, "elka")).containsExactly(tree);
     assertThat(found(annaId, "поезд")).isEmpty();

@@ -439,7 +439,7 @@ class LinkPreviewsTest extends PreviewTest {
 
     save(FILM);
     previewsRead();
-    clock.set(clock.instant().plus(Duration.ofDays(2)));
+    clock.later(Duration.ofDays(2));
     previewsRead();
 
     assertThat(field(film, "pageTitle")).isNull();
@@ -455,7 +455,7 @@ class LinkPreviewsTest extends PreviewTest {
     assertThat(internet.requests(FILM)).isEqualTo(1);
 
     for (int day = 0; day < 5; day++) {
-      clock.set(clock.instant().plus(Duration.ofDays(1)));
+      clock.later(Duration.ofDays(1));
       previewsRead();
       previewsRead();
     }
@@ -471,7 +471,7 @@ class LinkPreviewsTest extends PreviewTest {
     previewsRead();
 
     filmIsOnline();
-    clock.set(clock.instant().plus(Duration.ofMinutes(2)));
+    clock.later(Duration.ofMinutes(2));
     previewsRead();
 
     awaitTitle("Дюна: часть «третья»");

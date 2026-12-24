@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import java.util.Map;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -64,13 +63,6 @@ record ShortcutPhone(MockMvc mvc, String key, String ip) {
   }
 
   ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
-    return mvc.perform(
-        request
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + key)
-            .with(
-                r -> {
-                  r.setRemoteAddr(ip);
-                  return r;
-                }));
+    return KeyedCalls.send(mvc, key, ip, request);
   }
 }
