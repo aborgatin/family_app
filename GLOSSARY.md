@@ -311,6 +311,10 @@ _Avoid_: List, collection, category, album, tag
 The file of a Link's video held by the app itself, downloaded from the source or uploaded from a phone, so it plays without the source's app. It stays until a Member deletes it («Удалить видео») or its Link (of a Link without an address, only the Link can be deleted); a Link whose video couldn't be got is still a Link.
 _Avoid_: Archive, download, media, cached video, Document
 
+**Kept page** — —:
+What the page of a Link says and shows, held by the app itself so it is read without the source's app or an account there: a post, a thread (its author's first post and their own continuations, without anyone's replies) or an article, with its author, text and pictures in the source's order. It stays as it was when the source changes or removes the page, until a Member gets it again («Скачать заново») or deletes it («Удалить сохранённое»), which leaves the Link. One got only in part says «Сохранено не полностью».
+_Avoid_: Archive, snapshot, copy, HTML, PDF, reader view, saved post
+
 **Device copy** — «На этом устройстве»:
 A copy of a Kept video that a Member saved on one device («Сохранить на устройство»), so it plays there without a connection. It belongs to that device alone: no other device and no other Member sees it, and removing it leaves the Kept video. It goes with its Kept video, when its Link is no longer visible to the Member, and on logout; the device itself may also drop it when short of space.
 _Avoid_: Download, offline video, cached video, saved video
