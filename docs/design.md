@@ -921,8 +921,8 @@ chevron while letting go does nothing, `accent` with an `on-accent` one once it 
 again when the finger returns. It is hidden from screen readers: for them, and for a keyboard, there
 is the button.
 
-**What counts as one** is decided as the finger is lifted; the numbers are in `sidewaysSwipe.ts`
-only:
+**What counts as one** is decided as the finger is lifted; in the code these
+numbers are in `sidewaysSwipe.ts` only:
 
 | | |
 | --- | --- |
@@ -935,11 +935,11 @@ only:
 A second finger, or the browser taking the touch over to scroll, cancels it. A click that follows a
 swipe is swallowed, and no long-press menu opens.
 
-**Off** (`swipeAreas.ts`): while a sheet, menu or question is open; while a list is in edit mode
-(`GroupedSection` marks itself; not one that is `'always'` in it, «Главный экран»); while text is
-selected; while the page is zoomed in, when a finger moves it; for a touch that starts on a video,
-in the field being edited, or in an area with sideways swipes of its own. Such an area spreads
-`OWN_SWIPES` on its element: a drag handle and a row with «Удалить» do.
+**Off** (`swipeAreas.ts`): while a sheet, menu, question or the message «Нет связи с сервером» is
+open; while a list is in edit mode (`GroupedSection` marks itself; not one that is `'always'` in it,
+«Главный экран»); while text is selected; while the page is zoomed in, when a finger moves it; for a
+touch that starts on a video, in the field being edited, or in an area with sideways swipes of its
+own. Such an area spreads `OWN_SWIPES` on its element: a drag handle and a row with «Удалить» do.
 
 ### Initials
 

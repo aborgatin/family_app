@@ -30,8 +30,9 @@ export function SwipeBack() {
 
     /** Shows the swipe as it is now, and returns it unless it has ended. */
     function follow(next: SidewaysSwipe | undefined): SidewaysSwipe | undefined {
-      // Also once it has begun: a long press may have opened a menu since.
-      swipe = pageKeepsTouches() ? undefined : next;
+      // Also once it has begun: since then a long press may have opened a menu, or another screen,
+      // one without a back button, may have opened.
+      swipe = shownBackLink() === null || pageKeepsTouches() ? undefined : next;
       window.clearTimeout(flickEnd);
       if (swipe?.recognised !== true) {
         setCircle(undefined);
@@ -52,7 +53,7 @@ export function SwipeBack() {
       clickIgnoredUntil = 0;
       if (event.pointerType !== 'touch') return;
       // A second finger ends the swipe of the first, and starts none.
-      const starts = event.isPrimary && shownBackLink() !== null && !keepsTouch(event.target);
+      const starts = event.isPrimary && !keepsTouch(event.target);
       follow(starts ? swipeFrom(event) : undefined);
     }
 

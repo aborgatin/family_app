@@ -323,12 +323,7 @@ export const rowActions = (sectionName, rowText) => async (page, ctx) => {
     return;
   }
   const y = box.y + box.height / 2;
-  const cdp = await page.context().newCDPSession(page);
-  const at = (x) => [{ x, y }];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(box.x + 300) });
-  for (let x = 290; x >= 40; x -= 25)
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(box.x + x) });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await (await drag(page, { x: box.x + 300, y }, [-260, 0])).lift();
   await page.waitForTimeout(400);
 };
 
@@ -346,13 +341,9 @@ export const rowMenu = (name, scope = 'role=main') => async (page, ctx) => {
   if (!ctx.hasTouch) {
     await row.click({ button: 'right', position: at });
   } else {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: box.x + at.x, y: box.y + at.y }],
-    });
+    const finger = await drag(page, { x: box.x + at.x, y: box.y + at.y }, [0, 0]);
     await page.waitForTimeout(700);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await finger.lift();
   }
   await page.locator('role=menu').waitFor();
 };
@@ -365,7 +356,10 @@ async function startOn(page, selector) {
   return { x: 100, y: box.y + box.height / 2 };
 }
 
-/** A real finger through CDP (Playwright has no swipe), moving by at most 10px at a time. */
+/**
+ * A real finger through CDP (Playwright has no swipe) put down and moved by `[dx, dy]`, at most 10px
+ * at a time; it stays on the screen until `lift`.
+ */
 async function drag(page, { x, y }, [dx, dy]) {
   const cdp = await page.context().newCDPSession(page);
   const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });

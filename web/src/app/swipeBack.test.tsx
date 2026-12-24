@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
-import { fakeTimeUser, pass } from '@/test/fakeTime';
+import { fakeTime, fakeTimeUser, pass } from '@/test/fakeTime';
+import { bringToForeground } from '@/test/foreground';
 import { homeChoiceSwitch, pinnedSection } from '@/test/home';
 import { annasFolder, linkRow } from '@/test/links';
 import { documentRow, documentsServer } from '@/test/medical';
@@ -19,11 +20,7 @@ import { reconnect, syncServer } from '@/test/syncServer';
 const groceries = listRow(1, 'Продукты', 'SHOPPING');
 
 beforeEach(() => {
-  vi.useFakeTimers({
-    toFake: ['setTimeout', 'clearTimeout', 'Date'],
-    shouldAdvanceTime: true,
-    now: new Date(2026, 10, 10, 12, 0),
-  });
+  fakeTime(new Date(2026, 10, 10, 12, 0));
   document.cookie = 'XSRF-TOKEN=token-from-server';
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
 });
@@ -220,6 +217,20 @@ describe('Which touches go back', () => {
     finger.lift();
 
     expect(await wentBack()).toBe(false);
+  });
+
+  it('a screen without a back button that opens under the finger ends it', async () => {
+    const app = renderApp('/settings');
+    const finger = touch(await findTitle('Настройки'), [100, 300]).move(250, 300);
+    expect(backIndicator()).toBe('blue');
+
+    await act(() => app.router.navigate('/'));
+    const home = await findTitle('Семья');
+    fireEvent.pointerMove(home, { pointerId: 2, pointerType: 'touch', clientX: 260, clientY: 300 });
+
+    expect(backIndicator()).toBe('none');
+    finger.lift();
+    expect(app.location()).toBe('/');
   });
 
   it.each(['mouse', 'pen'] as const)('a %s does not', async (pointerType) => {
@@ -507,6 +518,62 @@ describe('Swiping back is off', () => {
     expect(document.documentElement).not.toHaveAttribute('data-zoomed-in');
     swipe(name);
     await findTitle('Списки');
+  });
+
+  it('while «Нет связи с сервером» is open, until a tap closes it', async () => {
+    const user = fakeTimeUser();
+    const app = renderApp(LIST);
+    const name = await findTitle('Продукты');
+    network.goOffline();
+    bringToForeground();
+    await user.click(await screen.findByRole('button', { name: 'Нет связи с сервером' }));
+    await screen.findByRole('dialog');
+
+    await expectOff(app, name);
+
+    await user.click(name);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    swipe(name);
+    await findTitle('Списки');
+  });
+
+  it.each<[string, (field: HTMLInputElement) => Element]>([
+    [
+      'the field being edited has the touch',
+      (field) => {
+        field.focus();
+        return field;
+      },
+    ],
+    [
+      'text is selected',
+      () => {
+        window.getSelection()?.selectAllChildren(title());
+        return title();
+      },
+    ],
+    [
+      'the page is zoomed in',
+      () => {
+        vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1.5 }));
+        return title();
+      },
+    ],
+  ])('while %s, and the back button works right after', async (_, start) => {
+    const app = renderApp(`${LIST}/settings`);
+    const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Название' });
+    let target: Element = field;
+    act(() => {
+      target = start(field);
+    });
+    await expectOff(app, target);
+
+    // A click with no touch before it: nothing of the swipe may swallow it.
+    fireEvent.click(backLink());
+
+    await findTitle('Продукты');
   });
 
   it('on «Главный экран» only for the drag handles, though it is always in edit mode', async () => {
