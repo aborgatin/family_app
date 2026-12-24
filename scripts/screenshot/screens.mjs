@@ -67,7 +67,7 @@ const listDeleteQuestion = (name) => [
   { click: 'role=menuitem[name="Удалить"]' },
   { waitFor: "role=dialog" },
 ];
-/** Steps from Home (or «Списки») that delete the List `name`; its message offers «Отменить» (#287). */
+/** Steps from Home or «Списки» that delete the List `name`; the message offers «Отменить» (#287). */
 const deleteList = (name) => [
   ...listDeleteQuestion(name),
   { click: 'role=dialog >> role=button[name="Удалить"]' },

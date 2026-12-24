@@ -147,7 +147,8 @@ or that would double-apply on retry (e.g. increments, appends), is a finding.
 
 **S4 — Client mutations go through the outbox.** UI code writes to the local Dexie store and enqueues
 an outbox operation; it never calls a mutating REST endpoint directly. Reads render from the local
-store, refreshed by the sync pull (triggered by SSE).
+store, refreshed by the sync pull (triggered by SSE). A delete that can be undone for a few seconds
+(`deferDelete`, #287) is written to both only once it can't be: until then it is in memory.
 _Exception_: auth, Invites, Member account changes and push subscriptions (bootstrap, login, logout,
 creating/revoking/accepting an Invite, display name, password, the Notifications switch, the Goals switch, the New Ideas switch, this
 device's push subscription, disconnecting an Assistant in Settings «Ассистенты», creating and revoking a Shortcut key) call their REST endpoints directly and are online-only by design,

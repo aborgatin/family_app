@@ -122,7 +122,6 @@ export async function upsertRow(
   local?: Record<string, unknown>,
   records?: Operation['records'],
 ): Promise<void> {
-  dismissSaveRejection();
   await write(
     table,
     id,
@@ -221,15 +220,21 @@ export async function writeRows(
 
 /**
  * Deletes the row, locally and in the Outbox. `madeEarlier`: the Member asked for it a while ago
- * (`deferredDelete.ts`), so «Не удалось сохранить» about another change stays.
+ * (`deferredDelete.ts`), so «Не удалось сохранить» about another change stays, and nothing is
+ * written for a row that has gone meanwhile (deleted on another device or in another tab).
  */
 export async function deleteRow(
   table: SyncedTable,
   id: string,
   { madeEarlier = false }: { madeEarlier?: boolean } = {},
 ): Promise<void> {
-  if (!madeEarlier) dismissSaveRejection();
-  await write(table, id, () => ({ table, id, op: 'delete' }));
+  await write(
+    table,
+    id,
+    (existing) => (madeEarlier && existing === undefined ? undefined : { table, id, op: 'delete' }),
+    table,
+    { madeEarlier },
+  );
 }
 
 /**
@@ -249,16 +254,17 @@ export async function setMarked(
 
 /**
  * Writes the operation `operationFor` makes from the local row (`undefined`: nothing to write) to
- * the local row and the Outbox, in one transaction, then asks the engine to sync. The caller calls
- * `dismissSaveRejection()` first when the Member is making the change now: «Не удалось сохранить»
- * about an earlier one goes.
+ * the local row and the Outbox, in one transaction, then asks the engine to sync.
  */
 async function write(
   table: SyncedTable,
   id: string,
   operationFor: (existing: Row | undefined) => Operation | undefined,
   recordsTable: SyncedTable = table,
+  { madeEarlier = false }: { madeEarlier?: boolean } = {},
 ) {
+  // The Member is making the next change: «Не удалось сохранить» about an earlier one goes.
+  if (!madeEarlier) dismissSaveRejection();
   const written = await localStore.transaction(
     'rw',
     [localStore.rows(table), localStore.rows(recordsTable), localStore.outbox],

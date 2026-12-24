@@ -975,14 +975,14 @@ Same on every device.
 
 ### ActionSheet
 
-Asks before something that can't be undone, or that hides a whole part of the app at once
-(«Выключить цели и сферы?» on the Goals hub, #224): `title` (the question), optional `message`,
-`actions` (usually one `destructive`; a milder way out may follow it, as «Остановить» when
-deleting an active Habit, #161), and «Отменить» added last. Narrow windows (< 640px): an
-iOS action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a centred
-dialog, «Отменить» its last line. Built on Radix Dialog: focus moves in and, once it closes, back
-to what had it before (the row; «⋯» when an entry of a `NavMenu` opened it), Esc or a tap outside
-cancels.
+Asks before something that can't be undone (or only for 7 seconds: a List's delete), or that hides a
+whole part of the app at once («Выключить цели и сферы?» on the Goals hub, #224): `title` (the
+question), optional `message`, `actions` (usually one `destructive`; a milder way out may follow it,
+as «Остановить» when deleting an active Habit, #161), and «Отменить» added last. Narrow windows (<
+640px): an iOS action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a
+centred dialog, «Отменить» its last line. Built on Radix Dialog: focus moves in and, once it closes,
+back to what had it before (the row; «⋯» when an entry of a `NavMenu` opened it), Esc or a tap
+outside cancels.
 
 ### CardGrid and Card
 

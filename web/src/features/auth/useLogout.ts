@@ -10,9 +10,9 @@ import { useSession } from './session';
  * Logging this device out (spec #3 "Logout"): the only data access of `LogoutSection`.
  *
  * `logOut()` drops a delete that can still be undone (the row stays, also when the logout is then
- * cancelled or fails) and sends unsent changes first. When they can't be sent (the server can't be reached, or
- * the session has already ended) it sets `unsentWarning` instead: the Member confirms with
- * `logOut({discardUnsent: true})` or cancels with `dismissWarning()`. Then the server's logout,
+ * cancelled or fails) and sends unsent changes first. When they can't be sent (the server can't be
+ * reached, or the session has already ended) it sets `unsentWarning` instead: the Member confirms
+ * with `logOut({discardUnsent: true})` or cancels with `dismissWarning()`. Then the server's logout,
  * and every table of the local store is wiped (rows, Outbox, the owner and its copy), and the files
  * kept here (opened Documents, covers) are deleted, so nothing of the Member's data stays on the device and
  * an offline start can't open as them. When the server can't be reached the device logs out at

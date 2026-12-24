@@ -56,12 +56,13 @@ step with the headings).
 ## Stack
 
 React 19, TypeScript 6 (`strict`, `noUncheckedIndexedAccess`), Vite 8, `vite-plugin-pwa` 2
-(Workbox), React Router 8 (import from `react-router`), i18next 27 + react-i18next, Tailwind CSS 4
-(`@tailwindcss/vite`), Radix primitives (`@radix-ui/react-popover`, `-dialog`, `-context-menu`, only
-inside `shared/ui`), `lucide-react` (only inside `shared/ui/Icon.tsx`), Vitest 5 + Testing Library +
-MSW 3 + `fake-indexeddb`, Dexie 4 (local store), ESLint 10 flat config, Prettier 3. Prettier formats
-code only: the root `.prettierrc.json` makes it skip every `*.md`, wherever it runs from, since it
-strips the indent of a `code` span that wraps and re-pads tables. Node 22 or newer.
+(Workbox), React Router 8 (import from `react-router`; `RouterProvider` from `react-router/dom`),
+i18next 27 + react-i18next, Tailwind CSS 4 (`@tailwindcss/vite`), Radix primitives
+(`@radix-ui/react-popover`, `-dialog`, `-context-menu`, only inside `shared/ui`), `lucide-react`
+(only inside `shared/ui/Icon.tsx`), Vitest 5 + Testing Library + MSW 3 + `fake-indexeddb`, Dexie 4
+(local store), ESLint 10 flat config, Prettier 3. Prettier formats code only: the root
+`.prettierrc.json` makes it skip every `*.md`, wherever it runs from, since it strips the indent of
+a `code` span that wraps and re-pads tables. Node 22 or newer.
 
 Scripts (`web/package.json`): `dev`, `build` (does not typecheck), `typecheck` (`tsc --noEmit`),
 `lint` (`--max-warnings 0`), `format` / `format:check`, `test` (`vitest run`), `test:next-year` (the
@@ -421,7 +422,8 @@ code that touches IndexedDB or the sync API:
   data hook leaves out: the waiting one, and one just deleted until the next pull, so no screen
   shows its old copy for a moment (after a rejection that pull brings the row back). Deleting
   dismisses «Не удалось сохранить» like any change; finishing it later doesn't (`deleteRow`'s
-  `madeEarlier`).
+  `madeEarlier`), and writes nothing when the row has gone meanwhile (deleted on another device or
+  in another tab).
 - `rows.ts`, what features use:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
@@ -2181,7 +2183,7 @@ helper a second test file needs moves here.
 | `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |
 | `listIconOf(row)`, `visibilityBadgeOf(row)` (`@/test/listIcon`) | the List icon a row or button shows, as «cart/green» («none» without one); the Visibility badge on it, «private» / «shared» («none» without one) |
 | `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
-| `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text» |
+| `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()`, `askToDeleteFromHome(user, name)` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text»; a List opened from there and «Удалить» picked in its «⋯», up to the question |
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
@@ -2190,7 +2192,7 @@ helper a second test file needs moves here.
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |
-| `isAfter(later, earlier)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document |
+| `isAfter(later, earlier)`, `watchPage(look)` (`@/test/dom`) | an order on the screen: whether `later` comes after `earlier` in the document; `look` called on every change of the page, for what shows only for a moment |
 | `profileSaves(member?)` (`@/test/profile`) | Settings saving the Member's profile: `PATCH /api/members/me` answering with `member` (`anna` by default) and each save's body, kept across saves; returns the bodies received |
 | `sectionName(region)`, `sectionNames()` (`@/test/sections`) | a section's name, its `aria-label` or its header's text; the names of the sections on show, top to bottom |
 | `type UserEvent` (`@testing-library/user-event`) | a test helper taking `userEvent.setup()`'s result: no local `ReturnType<…>` alias |

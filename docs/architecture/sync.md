@@ -688,13 +688,13 @@ auth.required` without one) tells open apps when to pull:
   with a session) `AuthGuard` claims it for the Member before the engine starts: kept when it is
   theirs or nobody's, wiped first when it is another Member's, so their Outbox is never sent under
   this session. A `401` during sync therefore keeps unsent changes for the same Member, who is sent
-  to `/login`. An explicit logout always wipes: it pushes the Outbox first; when that can't be done
-  (the server can't be reached, or the push gets a `401` because the session has already ended)
-  the Member is warned that the unsent changes will be lost (confirm or cancel); after the
-  server's logout (a `401` there counts as logged out) every table of the store (rows, Outbox,
-  meta, so the owner and its copy too) is wiped, so the next person on the device sees none of the
-  Member's data and an offline start can't open as them. When the
-  logout can't reach the server either, the store is wiped at once and the device stays logged
+  to `/login`. An explicit logout always wipes: it drops a List delete that can still be undone
+  (#287), then pushes the Outbox; when that can't be done (the server can't be reached, or the push
+  gets a `401` because the session has already ended) the Member is warned that the unsent changes
+  will be lost (confirm or cancel); after the server's logout (a `401` there counts as logged out)
+  every table of the store (rows, Outbox, meta, so the owner and its copy too) is wiped, so the next
+  person on the device sees none of the Member's data and an offline start can't open as them. When
+  the logout can't reach the server either, the store is wiped at once and the device stays logged
   out (no sync) until the server is told or someone logs in (`frontend.md`, "Pending logout").
 - **Start with no connection**: the store also keeps a copy of its owner as the server last
   confirmed them. When the app opens and the session request can't reach the server, with no

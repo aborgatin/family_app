@@ -50,7 +50,7 @@ export function deferDelete(row: DeferredDelete): void {
   dismissSaveRejection();
   until = Date.now() + UNDO_MS;
   document.addEventListener('visibilitychange', onVisibilityChange);
-  wait();
+  finishWhenDue();
   set({ waiting: row, hiddenIds: new Set([...state.hiddenIds, row.id]) });
 }
 
@@ -92,7 +92,7 @@ function without(id: string): ReadonlySet<string> {
 }
 
 /** Finishes the delete when its time is up, now if it already is. */
-function wait() {
+function finishWhenDue() {
   clearTimeout(timer);
   const left = until - Date.now();
   if (left <= 0) finishDelete();
@@ -106,7 +106,7 @@ function stopWaiting() {
 
 /** A phone stops the timer while the app is in the background; the time goes on. */
 function onVisibilityChange() {
-  if (document.visibilityState === 'visible') wait();
+  if (document.visibilityState === 'visible') finishWhenDue();
 }
 
 function subscribe(listener: () => void) {
@@ -121,7 +121,10 @@ export function useDeferredDelete(): DeferredDelete | undefined {
   return useSyncExternalStore(subscribe, () => state.waiting);
 }
 
-/** The ids of the rows to leave out, for the data hook of a table whose deletes are deferred. */
+/**
+ * The ids of the rows to leave out (of every table: ids are UUIDs), for the data hook of a table
+ * whose deletes are deferred.
+ */
 export function useDeferredDeleteIds(): ReadonlySet<string> {
   return useSyncExternalStore(subscribe, () => state.hiddenIds);
 }

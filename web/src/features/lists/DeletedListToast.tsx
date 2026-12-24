@@ -16,7 +16,7 @@ export function DeletedListToast() {
       key={deleted?.id}
       tone="info"
       message={deleted === undefined ? undefined : t('lists.deleted', { name: deleted.name })}
-      action={{ label: t('ui.cancel'), onClick: undo }}
+      action={{ label: t('ui.undo'), onClick: undo }}
       onClose={finish}
     />
   );

@@ -12,9 +12,9 @@ import {
   pinRow,
   sessionHandler,
 } from '@/test/fixtures';
+import { watchPage } from '@/test/dom';
 import { bringToForeground } from '@/test/foreground';
-import { expectNoToday, expectToday } from '@/test/home';
-import { pickFromMoreMenu } from '@/test/navBar';
+import { askToDeleteFromHome, expectNoToday, expectToday, pinnedSection } from '@/test/home';
 import { beef, recipeRow } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -44,6 +44,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 function setUp() {
@@ -56,13 +57,8 @@ function pass(ms: number) {
 
 /** Opens the List from Home and deletes it from its «⋯». */
 async function deleteList(user: UserEvent, name: string) {
-  const pinned = await screen.findByRole('region', { name: 'Закреплённые' });
-  await user.click(await within(pinned).findByRole('link', { name: new RegExp(name) }));
-  await screen.findByRole('heading', { level: 1, name });
-  await pickFromMoreMenu(user, 'Удалить');
-  await user.click(
-    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Удалить' }),
-  );
+  const question = await askToDeleteFromHome(user, name);
+  await user.click(within(question).getByRole('button', { name: 'Удалить' }));
 }
 
 /** The message at the bottom of the screen with this text. */
@@ -80,20 +76,19 @@ function deletes() {
   return syncServer.operations('list').map(({ op, id }) => `${op} ${id}`);
 }
 
-/** Collects every text matching `pattern` that is on the screen at any moment from now on. */
+/**
+ * Collects every text matching `pattern` that is on the screen at any moment from now on, until
+ * `stop()`.
+ */
 function watchFor(pattern: RegExp) {
   const seen: string[] = [];
-  const observer = new MutationObserver(() => {
-    const found = pattern.exec(document.body.textContent);
-    if (found !== null) seen.push(found[0]);
+  const stop = watchPage((added) => {
+    for (const { textContent } of [document.body, ...added]) {
+      const found = pattern.exec(textContent ?? '');
+      if (found !== null) seen.push(found[0]);
+    }
   });
-  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  return {
-    seen,
-    stop: () => {
-      observer.disconnect();
-    },
-  };
+  return { seen, stop };
 }
 
 describe('After deleting a List', () => {
@@ -150,6 +145,8 @@ describe('After deleting a List', () => {
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
     await pass(8_000);
+    // Sending it was tried, and failed.
+    expect(await screen.findByRole('button', { name: 'Нет связи с сервером' })).toBeInTheDocument();
     expect(screen.queryByText(GROCERIES_DELETED)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Продукты/ })).not.toBeInTheDocument();
 
@@ -164,17 +161,15 @@ describe('After deleting a List', () => {
   it('never shows the List again, nor that it is gone, on the way', async () => {
     const user = setUp();
     renderApp('/');
-    await user.click(await screen.findByRole('link', { name: /Продукты/ }));
-    await screen.findByRole('heading', { level: 1, name: 'Продукты' });
-    await pickFromMoreMenu(user, 'Удалить');
-    const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
-      name: 'Удалить',
-    });
+    const question = await askToDeleteFromHome(user, 'Продукты');
     const missing = watchFor(/Такого списка нет/);
-    await user.click(confirm);
+    // As in a browser: `act` would show the List's end and the way back as one change.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    within(question).getByRole('button', { name: 'Удалить' }).click();
     await findMessage(GROCERIES_DELETED);
     await screen.findByRole('link', { name: /Рынок/ });
     missing.stop();
+    vi.unstubAllGlobals();
     expect(missing.seen).toEqual([]);
 
     const row = watchFor(/Продукты(?!“)/);
@@ -251,8 +246,9 @@ describe('«Отменить» after deleting a List', () => {
       await press(user, GROCERIES_DELETED, 'Отменить');
 
       expect(screen.queryByText(GROCERIES_DELETED)).not.toBeInTheDocument();
-      const pinned = screen.getByRole('region', { name: 'Закреплённые' });
-      await user.click(await within(pinned).findByRole('link', { name: /Продукты/ }));
+      await user.click(
+        await within(await pinnedSection()).findByRole('link', { name: /Продукты/ }),
+      );
       expect(await screen.findByDisplayValue('Кефир')).toBeInTheDocument();
       expect(screen.getByRole('region', { name: 'Молочное' })).toBeInTheDocument();
 
@@ -422,6 +418,56 @@ describe('A List whose delete could still be undone is kept', () => {
     expect(await screen.findByRole('link', { name: /Продукты/ })).toBeInTheDocument();
     await pass(10_000);
     expect(syncServer.pushes).toEqual([]);
+  });
+
+  it('when the session ends, and is there after logging in again', async () => {
+    server.use(http.post('/api/auth/login', () => HttpResponse.json(anna)));
+    const user = setUp();
+    renderApp('/');
+    await deleteList(user, 'Продукты');
+    await findMessage(GROCERIES_DELETED);
+
+    server.use(
+      http.get('/api/sync/pull', () =>
+        HttpResponse.json({ code: 'auth.required', params: {} }, { status: 401 }),
+      ),
+    );
+    bringToForeground();
+    await user.type(await screen.findByLabelText('Электронная почта'), anna.email);
+    expect(screen.queryByText(GROCERIES_DELETED)).not.toBeInTheDocument();
+    await pass(10_000);
+    server.use(...syncServer.handlers);
+    await user.type(screen.getByLabelText('Пароль'), 'secret123');
+    await user.click(screen.getByRole('button', { name: 'Войти' }));
+
+    expect(await screen.findByRole('link', { name: /Продукты/ })).toBeInTheDocument();
+    await pass(10_000);
+    expect(syncServer.pushes).toEqual([]);
+  });
+});
+
+describe('A List whose delete could still be undone', () => {
+  it('is not deleted again when another device or tab deleted it meanwhile', async () => {
+    const user = setUp();
+    renderApp('/');
+    await deleteList(user, 'Продукты');
+    await findMessage(GROCERIES_DELETED);
+
+    syncServer.change('list', groceries.id, 'deleted');
+    // Its Pin went with it; a List that arrives with the same pull shows that the pull is here.
+    const pharmacy = listRow(3, 'Аптека', 'SHOPPING');
+    syncServer.seed('list', [pharmacy]);
+    syncServer.seed('pin', [pinRow(3, pharmacy.id)]);
+    bringToForeground();
+    expect(await screen.findByRole('link', { name: /Аптека/ })).toBeInTheDocument();
+
+    // The next delete finishes this one, and is the only one sent.
+    await deleteList(user, 'Рынок');
+    await press(user, MARKET_DELETED, 'Закрыть');
+    await waitFor(() => {
+      expect(deletes()).toContain(`delete ${market.id}`);
+    });
+    expect(deletes()).toEqual([`delete ${market.id}`]);
   });
 });
 

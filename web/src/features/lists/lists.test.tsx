@@ -5,7 +5,7 @@ import ru from '@/shared/i18n/locales/ru.json';
 import { UUID_V4, anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { navBarButton, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
-import { pinnedRows, pinnedSection } from '@/test/home';
+import { askToDeleteFromHome, pinnedRows } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -32,18 +32,6 @@ async function listRows() {
 /** Picks «Настройки» from the List screen's «⋯». */
 async function openSettingsFromMenu(user: UserEvent) {
   await pickFromMoreMenu(user, 'Настройки');
-}
-
-/** Opens «Супермаркет» from «Закреплённые» on Home, then the question of «Удалить» in its «⋯». */
-async function askToDeleteFromHome(user: UserEvent) {
-  await user.click(
-    await within(await pinnedSection()).findByRole('link', {
-      name: /Супермаркет/,
-    }),
-  );
-  await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
-  await pickFromMoreMenu(user, 'Удалить');
-  return screen.findByRole('dialog');
 }
 
 /** Chooses the kind on «Списки» and opens its «Новый …» sheet from the nav bar's «+». */
@@ -398,7 +386,7 @@ describe('The «Настройки списка» screen', () => {
     const user = userEvent.setup();
 
     renderApp('/');
-    const sheet = await askToDeleteFromHome(user);
+    const sheet = await askToDeleteFromHome(user, 'Супермаркет');
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
     // Not waiting for the time to undo it (deletedListUndo.test.tsx).
     await user.click(await screen.findByRole('button', { name: 'Закрыть' }));
@@ -418,7 +406,7 @@ describe('The «Настройки списка» screen', () => {
     const user = userEvent.setup();
 
     const app = renderApp('/');
-    const sheet = await askToDeleteFromHome(user);
+    const sheet = await askToDeleteFromHome(user, 'Супермаркет');
     expect(syncServer.operations('list')).toEqual([]);
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
 

@@ -19,9 +19,9 @@ interface ToastProps {
 
 /**
  * A short message about something that happened away from the screen, floating above the bottom
- * of the window, in the 640px column, above another one on show (`AppShell`), until closed: «Не удалось сохранить» after the server
- * rejected a change, or, `info`, what a button just did («Отменить» as its `action`). Announced as
- * an `alert`. design.md "Toast" lists its uses.
+ * of the window, in the 640px column, above another one on show (`AppShell`), until closed:
+ * «Не удалось сохранить» after the server rejected a change, or, `info`, what a button just did
+ * («Отменить» as its `action`). Announced as an `alert`. design.md "Toast" lists its uses.
  */
 export function Toast({ message, onClose, action, tone = 'error' }: ToastProps) {
   const { t } = useTranslation();
