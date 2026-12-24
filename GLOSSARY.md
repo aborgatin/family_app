@@ -370,7 +370,7 @@ _Avoid_: Developer switch, developer role, admin, maintainer
 ## Home
 
 **Module** — «Раздел» (Home's tiles: «Разделы»):
-A part of the app with its own screens, reached from a tile on Home: Medical cards, Goals and Ideas today, Links and Recipes as Trial Modules; trips shown greyed (named «скоро» for screen readers) until they ship. A Module is upcoming, a Trial Module or live. Each Member picks the tiles on their own Home by their Module choices.
+A part of the app with its own screens, reached from a tile on Home: Lists, Medical cards, Goals and Ideas today, Links and Recipes as Trial Modules; trips shown greyed (named «скоро» for screen readers) until they ship. A Module is upcoming, a Trial Module or live. Each Member picks the tiles on their own Home by their Module choices.
 _Avoid_: Feature, section (in code), app
 
 **Trial Module** — «Пробуем»:
@@ -386,7 +386,7 @@ A Member's own choice about one Home block: whether their Home shows it, and its
 _Avoid_: Layout, home configuration
 
 **Module choice** — «Разделы» (on the screen «Главный экран»):
-A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay, except that a Trial Module sends no Notifications to a Member who hasn't turned it on. Only the Member's own app changes it, never an Assistant.
+A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. The Lists' tile and the Home block «Закреплённые» can't both be hidden: one stays as the way to every List and to a new one. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay, except that a Trial Module sends no Notifications to a Member who hasn't turned it on. Only the Member's own app changes it, never an Assistant.
 _Avoid_: Module setting, layout, home configuration
 
 **Today** — «Сегодня»:

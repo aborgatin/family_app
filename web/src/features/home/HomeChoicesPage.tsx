@@ -20,15 +20,15 @@ import {
   type SectionMessage,
   type SortableRow,
 } from '@/shared/ui';
-import { useHomeBlocks } from './homeBlocks';
 import type { Choosable, Chosen, HomeChoices } from './useHomeChoices';
-import { useModules } from './useModules';
+import { useHomeLayout } from './useHomeLayout';
 
 /**
  * The screen «Главный экран» (`HOME_CHOICES_PATH`): «Блоки», the Home blocks (#237), and under them
  * «Разделы», the Modules (#234), each with a switch, whether this Member's Home shows it, and a drag
  * handle, its place there; an upcoming Module is marked «Скоро», a trial one «Пробуем». The footers
- * say why «Разделы» isn't on Home: every Module is hidden, or the block is. Opened from «Изменить»
+ * say why «Разделы» isn't on Home: every Module is hidden, or the block is; and why a switch is
+ * disabled: it is the last way to the Lists (`useHomeLayout`). Opened from «Изменить»
  * on Home, back goes there; otherwise to Settings.
  */
 export function HomeChoicesPage() {
@@ -37,9 +37,11 @@ export function HomeChoicesPage() {
     to: SETTINGS_PATH,
     title: t('settings.title'),
   };
-  const blocks = useHomeBlocks();
-  const modules = useModules();
+  const { blocks, modules } = useHomeLayout();
   const modulesBlock = blocks.items?.find((block) => block.id === 'modules');
+  const locked = [...(blocks.items ?? []), ...(modules.items ?? [])]
+    .filter((item) => item.locked === true)
+    .map((item) => item.code);
   const noModule = modules.items?.every((module) => !module.shown) === true;
 
   return (
@@ -52,6 +54,14 @@ export function HomeChoicesPage() {
           about={[
             modulesBlock?.shown === true &&
               noModule && { text: t('home.choices.allModulesOff'), row: modulesBlock.code },
+            locked.includes('block:pinned') && {
+              text: t('home.choices.pinnedLocked'),
+              row: 'block:pinned',
+            },
+            locked.includes('block:modules') && {
+              text: t('home.choices.modulesBlockLocked'),
+              row: 'block:modules',
+            },
             { text: t('home.choices.blocksAbout') },
           ]}
         />
@@ -65,6 +75,7 @@ export function HomeChoicesPage() {
           })}
           about={[
             modulesBlock?.shown === false && { text: t('home.choices.modulesBlockOff') },
+            locked.includes('lists') && { text: t('home.choices.listsLocked'), row: 'lists' },
             { text: t('home.choices.modulesAbout') },
           ]}
         />
@@ -118,6 +129,7 @@ function ChoiceList<T extends Choosable>({ header, choices, rowOf, about }: Choi
             <ChoiceRow
               code={item.code}
               shown={item.shown}
+              locked={item.locked === true}
               look={rowOf(item)}
               sortable={sortable}
               setShown={setShown}
@@ -133,6 +145,8 @@ function ChoiceList<T extends Choosable>({ header, choices, rowOf, about }: Choi
 interface ChoiceRowProps {
   code: string;
   shown: boolean;
+  /** Can't be switched off now: the switch is disabled. */
+  locked: boolean;
   look: ChoiceLook;
   sortable: SortableRow;
   setShown: (code: string, shown: boolean) => Promise<void>;
@@ -140,7 +154,7 @@ interface ChoiceRowProps {
   onFailure: ReportFailure;
 }
 
-function ChoiceRow({ code, shown, look, sortable, setShown, onFailure }: ChoiceRowProps) {
+function ChoiceRow({ code, shown, locked, look, sortable, setShown, onFailure }: ChoiceRowProps) {
   const toggle = useAutoSaveChoice<boolean>({
     name: code,
     saved: shown,
@@ -154,5 +168,5 @@ function ChoiceRow({ code, shown, look, sortable, setShown, onFailure }: ChoiceR
   });
   useReportFailure(onFailure, code, toggle.failure);
 
-  return <SwitchRow {...look} sortable={sortable} {...toggle.control} />;
+  return <SwitchRow {...look} sortable={sortable} disabled={locked} {...toggle.control} />;
 }

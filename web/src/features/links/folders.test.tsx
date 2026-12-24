@@ -200,7 +200,11 @@ describe('Pinning a Folder', () => {
     await screen.findByRole('heading', { level: 1, name: 'Семья' });
 
     const pinned = await screen.findByRole('region', { name: 'Закреплённые' });
-    expect(within(pinned).queryByRole('link')).not.toBeInTheDocument();
+    // Its hint for no pinned List: the block is read, and the Folder isn't in it.
+    expect(
+      await within(pinned).findByText('Закрепите список через «⋯», чтобы он был здесь'),
+    ).toBeInTheDocument();
+    expect(within(pinned).queryByRole('link', { name: /Кино/ })).not.toBeInTheDocument();
   });
 
   it('comes back when the other Member makes the Folder Shared again', async () => {

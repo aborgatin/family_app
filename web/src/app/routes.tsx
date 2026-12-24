@@ -111,7 +111,6 @@ import {
   ReviewsArchivePage,
 } from '@/features/goals';
 import { AppShell } from '@/shared/ui';
-import { AppTabBar } from './AppTabBar';
 import { RecipeCovers, RecipesOnShoppingList } from './RecipesModule';
 import { SaveRejectedToast } from './SaveRejectedToast';
 import { ScreenErrorPage } from './ScreenErrorPage';
@@ -137,8 +136,8 @@ export const routes: RouteObject[] = [
         ),
         errorElement: <ScreenErrorPage />,
         children: [
-          { path: HOME_PATH, element: <HomePage tabBar={<AppTabBar />} /> },
-          { path: LISTS_PATH, element: <ListsPage tabBar={<AppTabBar />} /> },
+          { path: HOME_PATH, element: <HomePage /> },
+          { path: LISTS_PATH, element: <ListsPage homePath={HOME_PATH} /> },
           {
             path: CHILD_PATH,
             element: (

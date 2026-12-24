@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, GroupedSection, Page, Sections, SegmentedControl } from '@/shared/ui';
 import { ListLinkRow } from './ListLinkRow';
@@ -10,12 +10,12 @@ import { useNewListSheet } from './NewListSheet';
 import { useLists } from './useLists';
 
 interface ListsPageProps {
-  /** The app's tab bar. */
-  tabBar: ReactNode;
+  /** Path of Home, where its back button goes. */
+  homePath: string;
 }
 
 /**
- * «Списки» (`/lists`), the second tab: the Lists of one List kind, chosen with the segments
+ * «Списки» (`/lists`), a Module, back to Home: the Lists of one List kind, chosen with the segments
  * «Покупки» / «TODO» / «Желания» (kept on the device, `listsKindChoice`; «Покупки» the first
  * time). One group by name, Shared and Private lists together, every row with its List icon
  * carrying its Visibility badge (a lock or two people) and its count of open Items. Child lists
@@ -23,7 +23,7 @@ interface ListsPageProps {
  * the new List sheet for the chosen kind, named by its «Новый список …» title. Data only through
  * `useLists()`.
  */
-export function ListsPage({ tabBar }: ListsPageProps) {
+export function ListsPage({ homePath }: ListsPageProps) {
   const { t } = useTranslation();
   const { load, save } = useLists();
   const openCounts = useOpenItemCounts();
@@ -39,7 +39,7 @@ export function ListsPage({ tabBar }: ListsPageProps) {
   return (
     <Page
       title={t('lists.title')}
-      tabBar={tabBar}
+      back={{ to: homePath, title: t('app.name') }}
       actions={
         <Button
           icon="add"

@@ -3,26 +3,23 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   anna,
-  boris,
   childListRow,
-  invitesHandler,
   itemRow,
   listRow,
   masha,
-  membersHandler,
   pinRow,
   sessionHandler,
 } from '@/test/fixtures';
 import ru from '@/shared/i18n/locales/ru.json';
 import { goalListRow, goalRow } from '@/test/goals';
-import { pinnedSection } from '@/test/home';
+import { moduleTile, pinnedSection } from '@/test/home';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { backLink, navBarButton, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
 
-// The tab bar «Главная» / «Списки» and the «Списки» screen (spec #13 / #208, ticket #213).
+// The «Списки» screen (spec #13 / #208, ticket #213), a Module opened from its tile on Home.
 
 /** The todo List kind's segment and its new List sheet, as the kind texts name them. */
 const TODO = ru.lists.kind.todo;
@@ -33,57 +30,18 @@ beforeEach(() => {
   server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
 });
 
-/** The tab bar, or null where it isn't shown. */
-function tabBar() {
-  return screen.queryByRole('navigation', { name: 'Вкладки' });
-}
-
-/** The tab bar, which must be shown. */
-function shownTabBar() {
-  const bar = tabBar();
-  if (bar === null) throw new Error('no tab bar');
-  return bar;
-}
-
-/** Each tab as «label» with «*» after the current one. */
-function tabs() {
-  const bar = tabBar();
-  if (bar === null) return null;
-  return within(bar)
-    .getAllByRole('link')
-    .map((tab) => `${tab.textContent}${tab.getAttribute('aria-current') === 'page' ? '*' : ''}`);
-}
-
-describe('The tab bar', () => {
-  it('shows on Home with «Главная» current, and «Списки» opens the «Списки» screen', async () => {
+describe('Getting to «Списки»', () => {
+  it('opens from its tile on Home and goes back there', async () => {
     const user = userEvent.setup();
     const app = renderApp('/');
-    await screen.findByRole('heading', { level: 1, name: 'Семья' });
 
-    expect(tabs()).toEqual(['Главная*', 'Списки']);
-
-    await user.click(within(shownTabBar()).getByRole('link', { name: 'Списки' }));
+    await user.click(await moduleTile('Списки'));
     expect(app.location()).toBe('/lists');
     expect(await screen.findByRole('heading', { level: 1, name: 'Списки' })).toBeInTheDocument();
-    expect(tabs()).toEqual(['Главная', 'Списки*']);
 
-    await user.click(within(shownTabBar()).getByRole('link', { name: 'Главная' }));
+    expect(backLink()).toHaveAccessibleName('Семья');
+    await user.click(backLink());
     expect(app.location()).toBe('/');
-  });
-
-  it.each([
-    ['a List', `/lists/${listRow(1, 'Супермаркет', 'SHOPPING').id}`, 'Супермаркет'],
-    ['a Child page', `/children/${masha.id}`, 'Маша'],
-    ['Settings', '/settings', 'Настройки'],
-  ])('doesn’t show on %s', async (_, path, title) => {
-    syncServer.seed('list', [listRow(1, 'Супермаркет', 'SHOPPING')]);
-    syncServer.seed('child', [masha]);
-    server.use(membersHandler([anna, boris]), invitesHandler([]));
-
-    renderApp(path);
-    await screen.findByRole('heading', { level: 1, name: title });
-
-    expect(tabBar()).toBeNull();
   });
 });
 
@@ -427,55 +385,5 @@ describe('Deleting a List', () => {
     await waitFor(() => {
       expect(app.location()).toBe('/lists');
     });
-  });
-});
-
-describe('A toast on the tab screens', () => {
-  const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
-
-  /**
-   * Whether the toast's floating frame, which sets how far above the window's bottom it sits, keeps
-   * clear of the tab bar: jsdom lays nothing out, so its bottom padding (`pb-tab-bar-*`) is the one
-   * thing a test can see of its position.
-   */
-  async function aboveTabBar() {
-    const frame = (await screen.findByRole('alert')).parentElement;
-    if (frame === null) throw new Error('no toast frame');
-    return /\bpb-tab-bar-/.test(frame.className);
-  }
-
-  it('sits above the tab bar on «Списки» and «Главная», and at the bottom on other screens', async () => {
-    syncServer.seed('list', [groceries]);
-    syncServer.rejectWhen((op) => op.table === 'list' && { code: 'list.owner_only' });
-    const user = userEvent.setup();
-    await listsScreen();
-
-    await user.click(navBarButton('Новый список покупок'));
-    const sheet = screen.getByRole('dialog', { name: 'Новый список покупок' });
-    await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Ремонт');
-    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
-
-    expect(await aboveTabBar()).toBe(true);
-
-    await user.click(await screen.findByRole('link', { name: /Супермаркет/ }));
-    await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
-    expect(await aboveTabBar()).toBe(false);
-
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Списки' }));
-    await screen.findByRole('radiogroup', { name: 'Вид' });
-    await user.click(within(shownTabBar()).getByRole('link', { name: 'Главная' }));
-    await screen.findByRole('heading', { level: 1, name: 'Семья' });
-    expect(await aboveTabBar()).toBe(true);
-  });
-
-  it('sits above the tab bar for an upcoming tile on Home too', async () => {
-    const user = userEvent.setup();
-    renderApp('/');
-    const section = await screen.findByRole('region', { name: 'Разделы' });
-
-    await user.click(within(section).getByRole('button', { name: 'Поездки, скоро' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Поездки появятся скоро');
-    expect(await aboveTabBar()).toBe(true);
   });
 });

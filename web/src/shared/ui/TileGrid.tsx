@@ -49,8 +49,8 @@ export function TileGrid({ header, action, children }: TileGridProps) {
 
 /**
  * Fixed 76px columns (the 52px square and a one-line «Медкарта» under it), as many to a row as fit,
- * from the left, 12px apart on a row and between rows: four to a row at a 390px phone, all six
- * on a desktop.
+ * from the left, 12px apart on a row and between rows: four to a row at a 390px phone, six on a
+ * desktop.
  */
 const GRID = 'grid grid-cols-[repeat(auto-fill,76px)] gap-3 rounded-xl bg-cell p-2';
 

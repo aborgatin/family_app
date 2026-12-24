@@ -1,4 +1,4 @@
-/** Path of «Списки», the second tab: every List of one List kind at a time. */
+/** Path of «Списки», a Module: every List of one List kind at a time. */
 export const LISTS_PATH = '/lists';
 
 /** Route of the List screen, opened from «Списки» or Home. */

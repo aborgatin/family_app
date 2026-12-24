@@ -178,24 +178,12 @@
 @utility pb-safe-* {
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing) * --value(integer));
 }
-/*
- * Padding that keeps clear of the `TabBar` (`--tab-bar-height` over the bottom inset) plus a gap:
- * `pb-tab-bar-5` is the bar plus 1.25rem (a `Toast` above it), `pb-tab-bar-12` plus 3rem (a
- * `Page`'s content under it).
- */
-@utility pb-tab-bar-* {
-  padding-bottom: calc(
-    env(safe-area-inset-bottom) + var(--tab-bar-height) + var(--spacing) * --value(integer)
-  );
-}
 
 @layer base {
   :root {
     color-scheme: light;
     /* How much Child color is in `child-tint` (theme.test.ts checks `label` on it). */
     --child-tint-amount: 22%;
-    /* The `TabBar`'s row above the bottom inset; what a `Page` and a `Toast` keep clear of. */
-    --tab-bar-height: 3rem;
   }
 
   :root[data-theme='dark'] {

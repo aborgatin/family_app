@@ -19,7 +19,7 @@ step with the headings).
   keyboard and focus, motion, text and names
 - [Saving and deleting](#saving-and-deleting): auto-save, spinners, rejected changes, delete with
   undo or confirmation
-- [Components](#components): one `###` per `shared/ui` component: AppShell, TabBar, Page, Button,
+- [Components](#components): one `###` per `shared/ui` component: AppShell, Page, Button,
   EditButton, Link, Icon, EmptyState, StatusScreen, OfflineIndicator, CenteredPage, Form,
   GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow,
   TextAreaRow, SegmentedControl, SwitchRow, CheckRow, SelectRow, ListRow, LoadingRow, EditableRow,
@@ -145,8 +145,7 @@ iOS 26+ blurs the top of a Home Screen app's page over the nav bar's buttons, an
 style nor a solid bar stopped it on iOS 27.2.1. The page bottom pads by `safe-area-inset-bottom`,
 the sides by `safe-area-inset-left/right`. Components pad with the utilities in `theme.css`:
 `px-safe-<n>` (the side inset, but at least spacing `n`), `pt-safe-<n>` / `pb-safe-<n>` (the inset
-plus spacing `n`), `pb-tab-bar-<n>` (the inset, the `TabBar`'s row `--tab-bar-height`, plus spacing
-`n`: what a `Page` and a `Toast` keep clear of on the tab screens).
+plus spacing `n`).
 
 ## Rules every component follows
 
@@ -234,21 +233,8 @@ Three more hooks keep screens from writing the same state twice:
 ### AppShell
 
 The layout route around every screen (`app/routes.tsx`): one content pane, as wide as the window,
-on every device (spec #208 keeps the single pane: no sidebar; the two tab screens get a bottom
-`TabBar` instead). Screens never use it directly. Its `children` float over every screen (the
-app's `Toast`); they and the screens (a `TileGrid`'s `Toast`) know whether a `TabBar` is shown.
-
-### TabBar
-
-The iOS tab bar (#213), fixed at the bottom of the window over `bar` (with the backdrop blur) and a
-top hairline (`separator`). `tabs`: `{to, label, icon}` in order; each tab is a link with an `Icon`
-(24px) over its label in `caption`, `accent` for the current one (`aria-current="page"`: its path is
-the location's, exactly) and `secondary-label` for the others. A `nav` named by `label` («Вкладки»).
-Its row is `--tab-bar-height` (3rem, `theme.css`) tall, padded by `safe-area-inset-bottom`; a
-`Page` (`pb-tab-bar-12`) and a `Toast` (`pb-tab-bar-5`) read the same height. Wide windows get the
-same bar along the bottom, its tabs spread across the 640px column. Keyboard: Tab reaches each tab
-after the content, Enter opens it. Given to a `Page` as `tabBar`, by Home and «Списки» only
-(`app/AppTabBar`: «Главная», «Списки»), so inner screens have none.
+on every device (spec #208 keeps the single pane: no sidebar, and no tab bar). Screens never use it
+directly. Its `children` float over every screen (the app's `Toast`).
 
 ### Page
 
@@ -256,8 +242,7 @@ Every logged-in screen is one `Page`: `title`, optional `back` (`{to, title}` of
 screen) and `actions` (the nav bar's trailing slot), then the content. Optional `subtitle`: a
 line in `subhead` `secondary-label` under the large title, scrolling away with it (an Idea's
 «Анна · вчера»). The back button carries the `LinkStateScope`'s history state, as every link
-(see Link). Optional `tabBar`: a `TabBar` at the bottom, given only by the tab screens (Home and
-«Списки»); the content then leaves room under it for the bar.
+(see Link).
 
 - The nav bar is sticky. At the top it is transparent; once content scrolls under it, it turns
   translucent (`bar` + backdrop blur) with a hairline. The large title (`h1`) scrolls away with the
@@ -423,6 +408,9 @@ which shows only its header until opened.
 `after` puts rows on the same cell after the list but outside it (an accent «Добавить …» row):
 they stay when the list is empty, and the «Изменить» button is left out then (pass no `edit`).
 
+`controls`: small icon `Button`s and `Link`s at the right of the header, 44px targets on touch
+(«Закреплённые» on Home: a new List, every List).
+
 ### ColorChoice
 
 One colour of a few (the Child color palette, 8), as a row of a `GroupedSection` in the style of
@@ -489,7 +477,8 @@ confirming button otherwise («Отправить» on «Новая идея»);
 Enter doing nothing, until what it needs is filled in («Коротко»). The sheet is a `form`:
 Enter in a text field is «Готово». Narrow windows: slides up from the bottom and fills the
 window but a strip at the top, rounded top corners. Wide windows: a centred dialog at most 540px
-wide. Built on Radix Dialog: focus starts in the first field and goes back to the trigger; Esc
+wide. Built on Radix Dialog: focus starts in the first field (with `focusFirstField={false}` on the
+sheet itself, so a phone's keyboard stays closed: «Новый список») and goes back to the trigger; Esc
 cancels; a click outside does nothing (it would lose what was typed). The screen owns the field
 state, validates on «Готово» and shows messages in the group footer like any form; it closes the
 sheet once saved. Mount it only while open (with a `key` per item being created), so it starts
@@ -566,7 +555,8 @@ Auto-saved with `useAutoSaveChoice()` (spread `control`): a flip saves at once, 
 `Spinner` before the switch, and a failed save flips it back. Settings «Уведомления» is the first; a
 Shopping list's «Переносить купленное вниз» (#147) is another. `disabled` (#179) is a switch that
 depends on another one: the row is dimmed (40% opacity), the checkbox disabled (Tab skips it, a tap
-does nothing); the consent screen's «Запись» while «Чтение» is off. `leading` puts an `IconSquare`
+does nothing); the consent screen's «Запись» while «Чтение» is off; or the
+last way to the Lists on «Главный экран». `leading` puts an `IconSquare`
 before the label, in a `ListRow`'s slot; `badge` a neutral `Badge` after it, which describes the
 switch («Скоро», «Пробуем»). With `sortable` (from a `SortableList`) the row is an item of an
 edit-mode list, its drag handle after the switch: a tap on the handle flips nothing. A Module's row
@@ -1015,8 +1005,8 @@ the header, where a `GroupedSection` has «Изменить») and `Tile`s as ch
 rounded corners. **Each tile is a fixed 76px column** (the 52px square, and «Медкарта», the longest
 label, in one line under it), and as many go in a row as fit, from the left (an auto-fill grid of
 fixed columns), **12px apart on a row and 12px between rows** (from one row's labels to the next
-row's squares); the list's 8px padding all round. Four to a row at a 390px phone, all six in one row
-on a desktop. A tile is only its square and its label: no caption line under it, live or upcoming.
+row's squares); the list's 8px padding all round. Four to a row at a 390px phone, six on a desktop.
+A tile is only its square and its label: no caption line under it, live or upcoming.
 
 A `Tile` is a `large` `IconSquare` (`icon`, `color`) with its `label` under it (`caption`, one
 line, cut with an ellipsis), centred in its column:
@@ -1196,9 +1186,8 @@ A short message about something that happened away from the screen the Member is
 above the bottom of the window in the 640px column (16px margins on a phone, above the home
 indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
 the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
-Announced as an `alert`; it disables nothing. On the tab screens it floats above the `TabBar`
-instead of over it (`AppShell` counts the mounted tab bars, as it does nav bars). An optional
-`action` (`{label, onClick}`) is a text button before the ⓧ. Five uses:
+Announced as an `alert`; it disables nothing. An optional `action` (`{label, onClick}`) is a text
+button before the ⓧ. Five uses:
 «Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
 (`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
 `info`, what an upcoming `Tile` will be, placed by its `TileGrid`; and the Goals hub's failure to

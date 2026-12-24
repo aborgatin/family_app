@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { setMarked, useRows } from '@/shared/sync';
+import { setMarked, upsertRow, useRows } from '@/shared/sync';
 import type { NavMenuItem } from '@/shared/ui';
 import { useGoalLists } from './useGoalLists';
 
@@ -8,6 +8,11 @@ import { useGoalLists } from './useGoalLists';
 interface Pin {
   id: string;
   listId: string;
+}
+
+/** A new Pin's id, made on the client (S3). */
+export function newPinId(): string {
+  return crypto.randomUUID();
 }
 
 /**
@@ -23,8 +28,14 @@ export function usePinnedListIds(): ReadonlySet<string> | undefined {
   );
 }
 
+/** Pins a List just created, which has no Pin yet, under an id from `newPinId()`. */
+export async function pinNewList(pinId: string, listId: string): Promise<void> {
+  await upsertRow('pin', pinId, { listId });
+}
+
 /**
- * The Member's Pin of the List: the only data access for it besides `usePinnedListIds`. It reads
+ * The Member's Pin of the List: the only data access for it besides `usePinnedListIds` and
+ * `pinNewList`. It reads
  * the local store and writes through the Outbox (S4), so it works the same offline. `undefined`
  * until the first local read; then `setPinned(true)` creates a Pin under a new id unless the List
  * has one, and `setPinned(false)` deletes every Pin of the List (two devices pinning offline make
