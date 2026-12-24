@@ -27,6 +27,8 @@ beforeAll(() => {
 });
 // jsdom lays nothing out, so it has no scrolling and nothing resizes.
 Element.prototype.scrollIntoView = () => undefined;
+// Nor does it know pointer capture: a finger's events go to what the test fires them on.
+Element.prototype.setPointerCapture = () => undefined;
 globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}

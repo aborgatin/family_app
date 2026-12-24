@@ -2245,6 +2245,7 @@ helper a second test file needs moves here.
 | `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()`, `askToDeleteFromHome(user, name)` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text»; a List opened from there and «Удалить» picked in its «⋯», up to the question |
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
 | `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout`: `userEvent.setup()` that moves it on, and `ms` of it passing |
+| `swipe(target, { from, by, ms })`, `touch(target, point, options)`, `backIndicator()` (`@/test/swipe`) | a finger on the screen, with a fake `setTimeout` and `Date`: a whole swipe right; one led step by step (`move`, `wait`, `lift`, `cancel`), or a second finger, a mouse or a pen; the circle of a swipe back, «none», «grey» or «blue» |
 | `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
 | `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question it asks |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
@@ -2376,14 +2377,18 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   `matchMedia`, so `RowContextMenu` treats the pointer as fine there. A long press: `[TouchA>]` on
   the row, 500 ms of fake time, `[/TouchA]` (`rowMenu.test.tsx`); what the browser makes of a held
   finger (scrolling, its own menu, where the tap lands) needs a real one: `rowMenu` in the
-  screenshots' `helpers.mjs`, and an iPhone. Swipes can't be tested in
-  jsdom (screenshots instead).
+  screenshots' `helpers.mjs`, and an iPhone.
+- A swipe's own rules (which touches go back, the circle, what is off) are tested in jsdom, with
+  `swipe` and `touch` and a fake clock (`app/swipeBack.test.tsx`). What jsdom can't show, the
+  browser taking the touch over to scroll or to zoom, needs a real finger in Chrome:
+  `holdSwipeBack`, `swipeBackTo`, `scrollWithFinger` and `rowActions` in the screenshots'
+  `helpers.mjs`, and an iPhone.
 
 ## Screenshots
 
-What jsdom can't check (layout, touch vs pointer, narrow vs wide, light vs dark, swipes) is checked
-by looking: `scripts/screenshot.sh --out <dir>` runs the app from this checkout and shoots every
-route in `scripts/screenshot/screens.mjs` at 390px touch and 1280px mouse, in light and dark. A
-change to a screen adds or updates its route there. `--gallery` adds `<out>/index.html` with every
+What jsdom can't check (layout, touch vs pointer, narrow vs wide, light vs dark, a real finger) is
+checked by looking: `scripts/screenshot.sh --out <dir>` runs the app from this checkout and shoots
+every route in `scripts/screenshot/screens.mjs` at 390px touch and 1280px mouse, in light and dark.
+A change to a screen adds or updates its route there. `--gallery` adds `<out>/index.html` with every
 shot; `--date YYYY-MM-DD` (or a route's `date`) shoots as if today were that day, on the device
 and the server alike. Options, seed data and route format: `scripts/screenshot/README.md`.

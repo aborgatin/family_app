@@ -1,0 +1,60 @@
+/**
+ * Where and when swiping back (`SwipeBack`) leaves a touch alone. The state is read from the page as
+ * it is: open overlays by their role, the rest by the attributes here.
+ */
+
+const OWN_SWIPES_MARK = 'data-own-swipes';
+const EDIT_MODE_MARK = 'data-edit-mode';
+
+/**
+ * Spread onto an element that handles its own sideways swipes (a row with «Удалить», a drag
+ * handle, a strip of pictures): a touch that starts in it never goes back.
+ */
+export const OWN_SWIPES = { [OWN_SWIPES_MARK]: '' };
+
+/** Spread onto a list while its edit mode is on: swiping back is off on the whole screen. */
+export const IN_EDIT_MODE = { [EDIT_MODE_MARK]: '' };
+
+/** Whether a touch that starts on `target` belongs to what is there: its own swipes, a video, text. */
+export function keepsTouch(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest(`[${OWN_SWIPES_MARK}], video`) !== null) return true;
+  const field = focusedTextField();
+  return field !== undefined && field === target;
+}
+
+/**
+ * Whether the page is busy with something else than its screen: a sheet, menu or question is open,
+ * a list is in edit mode, text is selected, or the page is zoomed in, where a finger moves it.
+ */
+export function pageKeepsTouches(): boolean {
+  return (
+    document.querySelector(
+      `[role="dialog"], [role="alertdialog"], [role="menu"], [${EDIT_MODE_MARK}]`,
+    ) !== null ||
+    isTextSelected() ||
+    isZoomedIn()
+  );
+}
+
+/** Whether the Member has zoomed the page in (a hair over 1 is rounding). */
+export function isZoomedIn(): boolean {
+  return (window.visualViewport?.scale ?? 1) > 1.01;
+}
+
+function isTextSelected(): boolean {
+  if (window.getSelection()?.isCollapsed === false) return true;
+  const field = focusedTextField();
+  // `null` in a field whose text can't be selected (a date).
+  return field !== undefined && field.selectionStart !== field.selectionEnd;
+}
+
+/** The field being written in, not a switch or a segment, which are inputs too. */
+function focusedTextField(): HTMLInputElement | HTMLTextAreaElement | undefined {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLTextAreaElement) return focused;
+  if (focused instanceof HTMLInputElement && !NOT_TEXT.has(focused.type)) return focused;
+  return undefined;
+}
+
+const NOT_TEXT = new Set(['checkbox', 'radio', 'button', 'submit', 'file']);

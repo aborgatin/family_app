@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
+import { OWN_SWIPES } from './swipeAreas';
 
 /** How far the row slides to reveal «Удалить» (px); a longer swipe stops there. */
 const REVEAL = 88;
@@ -110,6 +111,7 @@ export function SwipeToDelete({
   return (
     <div
       {...rest}
+      {...(!disabled && OWN_SWIPES)}
       ref={(element) => {
         root.current = element;
         if (typeof ref === 'function') ref(element);

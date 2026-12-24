@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Outlet } from 'react-router';
 import { NavBarRegistry, OfflineCorner } from './OfflineIndicator';
 import { useMountCount } from './mountRegistry';
+import { SwipeBack } from './SwipeBack';
 import { ToastStack } from './toastStack';
 
 /**
@@ -26,6 +27,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <Outlet />
           </div>
         </div>
+        <SwipeBack />
         <OfflineCorner navBarShown={navBars.shown} />
         {children}
       </ToastStack>

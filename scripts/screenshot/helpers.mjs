@@ -356,3 +356,61 @@ export const rowMenu = (name, scope = 'role=main') => async (page, ctx) => {
   }
   await page.locator('role=menu').waitFor();
 };
+
+/** Where a finger goes down on `selector`: 100px from the left edge, in its middle. */
+async function startOn(page, selector) {
+  const target = page.locator(selector).first();
+  await target.waitFor();
+  const box = await target.boundingBox();
+  return { x: 100, y: box.y + box.height / 2 };
+}
+
+/** A real finger through CDP (Playwright has no swipe), moving by at most 10px at a time. */
+async function drag(page, { x, y }, [dx, dy]) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', { x, y });
+  const count = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 10);
+  for (let i = 1; i <= count; i++) {
+    await send('touchMove', { x: x + (dx * i) / count, y: y + (dy * i) / count });
+    await page.waitForTimeout(16);
+  }
+  return { lift: () => send('touchEnd') };
+}
+
+/**
+ * A finger on `selector` swiping back by `by` px and still on the screen: the circle at the left
+ * edge must be `accent` from 80px, else grey. Mouse: nothing, there is no such gesture.
+ */
+export const holdSwipeBack = (selector, by) => async (page, ctx) => {
+  if (!ctx.hasTouch) return;
+  await drag(page, await startOn(page, selector), [by, 0]);
+  // Longer than a quick flick, after which only the distance counts.
+  await page.waitForTimeout(500);
+  const state = await page.locator('[data-swipe-back]').getAttribute('data-swipe-back', { timeout: 2000 });
+  const wanted = by >= 80 ? 'ready' : 'waiting';
+  if (state !== wanted) throw new Error(`swiped back by ${by}px: the circle is ${state}, not ${wanted}`);
+};
+
+/**
+ * Checks that a finger going up from `selector`, a little sideways too, scrolls the page and doesn't
+ * go back. Mouse: nothing.
+ */
+export const scrollWithFinger = (selector) => async (page, ctx) => {
+  if (!ctx.hasTouch) return;
+  const address = page.url();
+  const finger = await drag(page, await startOn(page, selector), [100, -250]);
+  if (await page.locator('[data-swipe-back]').count()) throw new Error('scrolling shows the circle of a swipe back');
+  await finger.lift();
+  await page.waitForTimeout(600);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  if (scrolled < 100) throw new Error(`the finger scrolled the page by ${scrolled}px only`);
+  if (page.url() !== address) throw new Error(`scrolling left the screen for ${page.url()}`);
+};
+
+/** A swipe back from `selector`, lifted: the screen titled `title` must open. Mouse: its back link. */
+export const swipeBackTo = (title, selector) => async (page, ctx) => {
+  if (ctx.hasTouch) await (await drag(page, await startOn(page, selector), [150, 0])).lift();
+  else await page.locator('role=banner >> role=link').first().click();
+  await page.locator(`role=heading[level=1][name="${title}"]`).waitFor({ timeout: 5000 });
+};

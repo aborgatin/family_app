@@ -24,11 +24,12 @@ step with the headings).
   GroupedSection, ColorChoice, DateRow, FileRow, FileViewer, Sheet, Swatch, Sections, InputRow,
   TextAreaRow, SegmentedControl, SwitchRow, CheckRow, SelectRow, ListRow, LoadingRow, EditableRow,
   AddRow, SuggestionRows, DoneToggle, SortableList, SwipeToDelete, MenuChip, NavMenu,
-  RowContextMenu, Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice,
-  ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
-  CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
-  FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
-  CoverHeader, DefaultCover, StepperRow, TextRow, ProgressRow, VideoPlayer, Toast, Spinner
+  RowContextMenu, SwipeBack, Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare,
+  IconChoice, ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and
+  Tile, CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections,
+  SearchField, FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture,
+  CoverPicture, CoverHeader, DefaultCover, StepperRow, TextRow, ProgressRow, VideoPlayer, Toast,
+  Spinner
 
 ## Tokens
 
@@ -239,7 +240,7 @@ Three more hooks keep screens from writing the same state twice:
 The layout route around every screen (`app/routes.tsx`): one content pane, as wide as the window,
 on every device (spec #208 keeps the single pane: no sidebar, and no tab bar). Screens never use it
 directly. Its `children` float over every screen (the app's `Toast`), and it holds the one stack
-every `Toast` shows in.
+every `Toast` shows in and the one `SwipeBack`.
 
 ### Page
 
@@ -257,6 +258,8 @@ line in `subhead` `secondary-label` under the large title, scrolling away with i
   disabled until the screen can be confirmed.
 - Narrow: full width with 16px margins. Wide: the bar spans the window, its contents and the page
   sit in the 640px column.
+- Touch: a screen with `back` can also be swiped back from anywhere, with no code of its own
+  (`SwipeBack`). The button (`BackLink`, which `FileViewer` shares) is what the swipe presses.
 - Keyboard: the bar comes first in tab order (back, then actions), then the content.
 
 ### Button
@@ -471,7 +474,8 @@ rest of the window: a photo as an `img` fitted inside (`object-contain`). A PDF 
 «PDF откроется в отдельном окне, со всеми страницами» and a `primary` «Открыть PDF», which opens
 the file in a window of its own, where the browser's viewer zooms, scrolls, shares and prints every
 page. Instead of the file, `message` shows a loading `status` or an `alert` («Файл недоступен») as
-an `EmptyState`. No large title: the file gets the room.
+an `EmptyState`. No large title: the file gets the room. A swipe right goes back, as on a `Page`
+(`SwipeBack`); a photo zoomed in moves under the finger instead.
 
 ### Sheet
 
@@ -553,7 +557,8 @@ edges (48px tall). Fine pointer: 24px segments. Its `name` links it to footer me
 every move; `busy` shows the `Spinner` after the label. `labelHidden` keeps the label for screen
 readers only and gives the segments the whole row, for a choice whose options say it all (Visibility
 «Личный» / «Общий» in «Новый список», named «Видимость»); not for auto-saved rows yet, since the
-spinner sits with the label.
+spinner sits with the label. A sideways swipe never moves the choice: one to the right that starts
+on it goes back (`SwipeBack`).
 
 ### SwitchRow
 
@@ -829,7 +834,8 @@ the list; the others make room. After a drop the list shows the new order until 
 returns settles; if `items` didn't change by then (the save failed), the rows go back and the screen
 shows the error in the footer.
 
-- Touch: drag the handle (44px target); the rest of the row still swipes and scrolls.
+- Touch: drag the handle (44px target); the rest of the row still swipes and scrolls. A touch that
+  starts on the handle never goes back (`OWN_SWIPES`, see SwipeBack).
 - Fine pointer: drag the handle (28px wide) with the mouse.
 - Keyboard: Tab to the handle; Space or Enter picks the row up, ↑ / ↓ move it, Space or Enter puts
   it down, Esc puts it back. Screen readers get the instructions and each step in Russian
@@ -843,7 +849,8 @@ screen and a red «Удалить» slides in from the right (88px). A full swip
 deleting is a separate tap, which then asks. Swiping right, tapping the row or tapping anywhere
 else closes it; edit mode closes it too. A vertical move scrolls the page as usual. Touch only
 (`pointerType === 'touch'`): mouse and pen never move the row. Not reachable by keyboard (edit
-mode is).
+mode is). The row handles its own sideways swipes (`OWN_SWIPES`): one that starts on it never goes
+back, unless it is `disabled`.
 
 ### MenuChip
 
@@ -899,6 +906,40 @@ text selection, no dragging the link.
 
 Built on Radix Context Menu, whose own long press (0.7 s, not adjustable, cancelled by the slightest
 tremble) isn't used: `useLongPress` times the finger and opens the menu.
+
+### SwipeBack
+
+Swiping back (spec #321), once in `AppShell` for every screen: on a touch screen a swipe to the
+right that starts anywhere does exactly what the screen's back button does, by pressing it (its
+path, its history state; never the browser's back). The field being edited loses the focus first, so
+an auto-saved one saves. A screen without a back button (Home, login, the error screen) has no
+gesture. Nothing slides: the screen changes at once. Mouse, trackpad and pen do nothing.
+
+**The back indicator** is a 44px circle with the back chevron, 8px from the left edge, at the
+finger's height, over the screen, with a shadow; it moves nothing. `fill` with a `secondary-label`
+chevron while letting go does nothing, `accent` with an `on-accent` one once it goes back, grey
+again when the finger returns. It is hidden from screen readers: for them, and for a keyboard, there
+is the button.
+
+**What counts as one** is decided as the finger is lifted; the numbers are in `sidewaysSwipe.ts`
+only:
+
+| | |
+| --- | --- |
+| Not started by touches within | 24px of the left edge (the system's own gesture) |
+| Direction decided after | 10px, until the finger is lifted |
+| Nearly horizontal | sideways at least twice the vertical move |
+| Far enough | 80px |
+| Quick flick | from 40px, within 0.3 s |
+
+A second finger, or the browser taking the touch over to scroll, cancels it. A click that follows a
+swipe is swallowed, and no long-press menu opens.
+
+**Off** (`swipeAreas.ts`): while a sheet, menu or question is open; while a list is in edit mode
+(`GroupedSection` marks itself; not one that is `'always'` in it, «Главный экран»); while text is
+selected; while the page is zoomed in, when a finger moves it; for a touch that starts on a video,
+in the field being edited, or in an area with sideways swipes of its own. Such an area spreads
+`OWN_SWIPES` on its element: a drag handle and a row with «Удалить» do.
 
 ### Initials
 

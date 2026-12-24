@@ -9,6 +9,7 @@ import {
   failClipboard,
   failFetch,
   hang,
+  holdSwipeBack,
   logAssistantActions,
   noChildFields,
   noLists,
@@ -17,9 +18,11 @@ import {
   rejectPushes,
   rowActions,
   rowMenu,
+  scrollWithFinger,
   section,
   shortenTimer,
   sqlEscaped,
+  swipeBackTo,
   toSection,
   today,
   updateInstalling,
@@ -2231,6 +2234,58 @@ export default {
       ],
     },
     {
+      // Swiping back (#322), not far enough: the grey circle over a List with long names.
+      name: "list-swipe-back-short",
+      path: "/",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...listSettings("Супермаркет"),
+        {
+          fill: 'role=textbox[name="Название"]',
+          value: "Продукты на неделю и к празднику",
+        },
+        { press: "Enter" },
+        swipeBackTo("Продукты на неделю и к празднику", "role=heading[level=1]"),
+        {
+          fill: 'role=textbox[name="Новый товар"]',
+          value: "Молоко безлактозное 2,5%, две бутылки по литру",
+        },
+        { press: "Enter" },
+        { waitFor: 'role=textbox[name=/Молоко безлактозное/]' },
+        holdSwipeBack("role=heading[level=1]", 60),
+      ],
+    },
+    {
+      // Far enough: the circle is blue, over an empty List.
+      name: "list-swipe-back-far",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Аптека/]" },
+        { waitFor: "text=Товаров пока нет" },
+        holdSwipeBack("text=Товаров пока нет", 120),
+      ],
+    },
+    {
+      // A finger that goes up scrolls the List and never goes back.
+      name: "list-swipe-back-scroll",
+      path: "/",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        { click: "role=link[name=/^Дела по дому/]" },
+        { waitFor: "text=Выполненные ранее" },
+        // Longer than the phone's screen, so that there is something to scroll.
+        ...["Окна", "Полки", "Ковёр", "Шторы", "Плита"].flatMap((name) => [
+          { fill: 'role=textbox[name="Новая задача"]', value: name },
+          { press: "Enter" },
+          { waitFor: `role=textbox[name="Задача «${name}»"]` },
+        ]),
+        scrollWithFinger('role=textbox[name="Новая задача"]'),
+      ],
+    },
+    {
       // A Shopping list with Categories: «Еда», «Бытовая химия» (empty), then the untitled Unnamed
       // category, each with its own «Новый товар»; «Новая категория» above «Куплено».
       name: "list-categories",
@@ -4167,6 +4222,19 @@ export default {
         { click: "role=link[name=/Заключение ЛОРа/]" },
         { waitFor: 'img[title="Заключение ЛОРа"]' },
         { wait: 400 },
+      ],
+    },
+    {
+      // Swiping back from the photo (#322).
+      name: "medical-document-photo-swipe-back",
+      path: "/",
+      fullPage: false,
+      steps: [
+        ...mashasDocuments,
+        { click: "role=link[name=/Заключение ЛОРа/]" },
+        { waitFor: 'img[title="Заключение ЛОРа"]' },
+        { wait: 400 },
+        holdSwipeBack('img[title="Заключение ЛОРа"]', 120),
       ],
     },
     {
