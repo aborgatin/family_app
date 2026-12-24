@@ -13,6 +13,7 @@ import {
   type LocalLoad,
 } from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
+import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
 import { useHasDownloader } from './useDownloads';
@@ -20,6 +21,7 @@ import { requestDownload, uploadVideo } from './videosApi';
 
 const MAX_TITLE = 300;
 const MAX_NOTE = 4000;
+const MAX_DESCRIPTION = 4000;
 
 /** A Link as the local store keeps it (the fields the sync pull sends). */
 interface LinkRow {
@@ -29,8 +31,11 @@ interface LinkRow {
   address: string | null;
   title: string | null;
   note: string | null;
-  /** The title and picture of the page, which the server reads later; none until then. */
+  /** The Members' own; none on a row pulled by an app from before it. */
+  description?: string | null;
+  /** The page's texts and picture, which the server reads later; none until then. */
   pageTitle?: string | null;
+  pageDescription?: string | null;
   pictureId?: string | null;
   /** The Link's kept video and its size in bytes: uploaded (`addVideo`), or got by the server. */
   videoId?: string | null;
@@ -49,25 +54,36 @@ export interface Link extends LinkRow {
   folder: ShownFolder;
 }
 
-/** What a Member writes about a Link, as typed. */
-export interface LinkDetails {
-  address: string;
+/** What a Member writes about a Link and may change later, as typed. */
+export interface LinkTexts {
   title: string;
   note: string;
+}
+
+/** What a Member may change on a Link's screen, as typed. */
+export interface EditedTexts extends LinkTexts {
+  /** The server fills it in for a new Link. */
+  description: string;
+}
+
+/** What a Member writes to save a Link, as typed; its address never changes afterwards. */
+export interface LinkDetails extends LinkTexts {
+  address: string;
 }
 
 type DetailCode = 'required' | 'address.invalid' | 'too_long';
 
 /** What is wrong with the details as typed: field → error code; empty when they can be saved. */
 export function detailProblems(
-  details: Partial<LinkDetails>,
-): Partial<Record<keyof LinkDetails, DetailCode>> {
-  const { address, title = '', note = '' } = details;
+  details: Partial<LinkDetails & EditedTexts>,
+): Partial<Record<keyof LinkDetails | keyof EditedTexts, DetailCode>> {
+  const { address, title = '', note = '', description = '' } = details;
   const problem = address === undefined ? undefined : addressProblem(address);
   return {
     ...(problem !== undefined && { address: problem }),
     ...(isTooLong(title.trim(), MAX_TITLE) && { title: 'too_long' }),
     ...(isTooLong(note.trim(), MAX_NOTE) && { note: 'too_long' }),
+    ...(isTooLong(description.trim(), MAX_DESCRIPTION) && { description: 'too_long' }),
   };
 }
 
@@ -85,6 +101,35 @@ export function shownTitle(
   t: TFunction,
 ): string | null {
   return link.title ?? link.pageTitle ?? (link.address === null ? t('links.video.label') : null);
+}
+
+/** The description shown: the Members' own, without one the page's (the server's `SavedLink`). */
+export function shownDescription(link: LinkRow): string | null {
+  return shownText(link, 'description');
+}
+
+/**
+ * What a row shows of the description: how it goes on after the title while both are the page's,
+ * since the page's description repeats its title; one with a Member's own text from its start.
+ */
+export function rowDescription(link: LinkRow): string | null {
+  const shown = shownDescription(link);
+  const fromPage = link.title === null && (link.description ?? null) === null;
+  return shown !== null && fromPage ? descriptionLine(link.pageTitle ?? null, shown) : shown;
+}
+
+/** The text a field of the Link's screen holds: the Members' own, without one the page's. */
+export function shownText(link: LinkRow, field: keyof EditedTexts): string | null {
+  return link[field] ?? pageText(link, field);
+}
+
+/** What the page says where a Member may write their own text; `null` for nothing, or a note. */
+function pageText(
+  link: Pick<LinkRow, 'pageTitle' | 'pageDescription'>,
+  field: keyof EditedTexts,
+): string | null {
+  if (field === 'note') return null;
+  return (field === 'title' ? link.pageTitle : link.pageDescription) ?? null;
 }
 
 /** What a Link's row is called: the title shown, else its note, else its address. */
@@ -136,13 +181,13 @@ export function foldersFor(
 }
 
 /**
- * The Links whose title shown, note or address contains `text`, compared as names are (ignoring case
- * and ё/е), as the server's `LinkQueries.search` does.
+ * The Links whose title or description shown, note or address contains `text`, compared as names are
+ * (ignoring case and ё/е), as the server's `LinkQueries.search` does.
  */
 export function findLinks(links: readonly Link[], text: string, t: TFunction): Link[] {
   const wanted = ingredientKey(text);
   return links.filter((link) =>
-    [shownTitle(link, t), link.note, link.address].some(
+    [shownTitle(link, t), shownDescription(link), link.note, link.address].some(
       (field) => field !== null && ingredientKey(field).includes(wanted),
     ),
   );
@@ -207,21 +252,21 @@ export function useLinks() {
   );
 
   /**
-   * Saves one detail as typed and resolves with it as saved; one with a problem is rejected as its
-   * field error, unsaved.
+   * Saves one text as typed and resolves with the one then shown. A title or description left
+   * empty, or equal to the page's, is none of the Members' own, so the page's shows (as the
+   * server's `SavedLink.ownText`). A text with a problem is rejected as its field error, unsaved.
    */
   const change = useCallback(
-    async (id: string, field: keyof LinkDetails, typed: string): Promise<string> => {
+    async (link: Link, field: keyof EditedTexts, typed: string): Promise<string> => {
       const code = detailProblems({ [field]: typed })[field];
       if (code !== undefined) {
         throw new ApiError(400, 'validation.failed', { errors: [{ field, code }] });
       }
-      const value = field === 'address' ? fullAddress(typed) : trimmedOrNone(typed);
-      // These were the old address's: the server drops them too, and tries the new one.
-      const local =
-        field === 'address' ? { pageTitle: null, pictureId: null, videoState: null } : undefined;
-      await upsertRow('link', id, { [field]: value }, local);
-      return value ?? '';
+      const page = pageText(link, field);
+      const value = trimmedOrNone(typed);
+      const own = value === page ? null : value;
+      await upsertRow('link', link.id, { [field]: own });
+      return own ?? page ?? '';
     },
     [],
   );
@@ -239,7 +284,7 @@ export function useLinks() {
     async (
       id: string,
       folderId: string,
-      { title, note }: Pick<LinkDetails, 'title' | 'note'>,
+      { title, note }: LinkTexts,
       file: File,
       options: UploadOptions,
     ) => {

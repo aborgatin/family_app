@@ -94,15 +94,10 @@ class VideoDownloads {
 
   // For a Member
 
-  /**
-   * The Link, saved or about to be, has a new address: it is tried from the start, unless a video
-   * is kept.
-   */
+  /** The Link, new and with an address, has its video got without a Member asking. */
   @Transactional(propagation = Propagation.MANDATORY)
-  void newAddress(Link link) {
-    forget(link.id());
-    link.changeVideoState(null);
-    if (enabled() && link.video() == null && link.address() != null) {
+  void add(Link link) {
+    if (enabled()) {
       want(link, false, null);
     }
   }

@@ -100,7 +100,9 @@ it; `Summaries.newIllnessName`), the name «Задачи» of the Goal list `cre
 web's `goalListWrite` names it; `GoalWrites.GOAL_LIST_NAME`), and its tool descriptions and
 `instructions` are English prose for the model (`backend-mcp.md`). The iOS Shortcut can't map codes
 either: every answer under `/api/shortcut/` adds a short Russian `message` it shows as it is (spec
-#235, `links.shortcut.ShortcutMessages`).
+#235, `links.shortcut.ShortcutMessages`). The title and description a Link takes from a post's page are
+stored texts, so the server's words in them are Russian too («Видео от …», «Публикация от …»,
+«Автор: …»; spec #279, `links.preview.PageTexts`).
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
 placeholders, `aria-label`, `title`, toasts, empty states) goes through the i18n function with a key

@@ -74,9 +74,9 @@ describe('A Link’s preview', () => {
     fireEvent.load(image(open));
     expect(pagePictureIn(open)).toBe(PICTURE);
     const title = screen.getByRole('textbox', { name: 'Название' });
-    expect(title).toHaveValue('');
-    expect(title).toHaveAttribute('placeholder', 'Дюна — Кино');
+    expect(title).toHaveValue('Дюна — Кино');
 
+    await user.clear(title);
     await user.type(title, 'Песок{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'Песок' })).toBeInTheDocument();
 
@@ -89,24 +89,6 @@ describe('A Link’s preview', () => {
       expect(syncServer.operations('link').map(({ fields }) => fields)).toEqual([
         { title: 'Песок' },
         { title: null },
-      ]);
-    });
-  });
-
-  it('goes with the address it was of', async () => {
-    syncServer.seed('link', [pictured]);
-    const user = userEvent.setup();
-    renderApp(`/links/${bare.id}`);
-    const address = await screen.findByRole('textbox', { name: 'Адрес' });
-
-    await user.clear(address);
-    await user.type(address, 'https://example.com/book{Enter}');
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ссылка' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Открыть/ }).querySelector('img')).toBeNull();
-    await waitFor(() => {
-      expect(syncServer.operations('link').map(({ fields }) => fields)).toEqual([
-        { address: 'https://example.com/book' },
       ]);
     });
   });

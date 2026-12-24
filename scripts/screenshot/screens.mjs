@@ -543,6 +543,50 @@ const linkPreviews = async (page, { sql }) => {
     WHERE id = '11c00000-0000-4000-8000-000000000005';`);
   await page.reload();
 };
+/**
+ * Gives two Links of `fillLinks` the descriptions the server makes of their pages (#281), by SQL: the
+ * Instagram one a made-up post's text, long and with line breaks; the site's one its whole title.
+ */
+const linkDescriptions = async (page, { sql }) => {
+  await sql(`
+    UPDATE link SET page_title = 'Дюны на закате снимали четыре вечера подряд…',
+      page_description = 'Пример Кино: Дюны на закате снимали четыре вечера подряд.' || E'\\n\\n'
+        || 'Свет держится минут двадцать, поэтому каждый кадр сначала репетировали днём, а вечером снимали с первого раза.'
+        || E'\\n\\nЧто взяли с собой:\\n— три камеры и запасные батареи\\n— палатку от ветра\\n— много воды\\n\\n'
+        || 'Спасибо @primer за фотографии со съёмок. Следующая часть будет о звуке: как записать тишину в пустыне и не записать ветер.'
+    WHERE id = '11c00000-0000-4000-8000-000000000002';
+    UPDATE link SET page_title = 'Зелёная миля (1999): о фильме, актёры, отзывы зрителей и…',
+      page_description = 'Зелёная миля (1999): о фильме, актёры, отзывы зрителей и критиков, где посмотреть'
+    WHERE id = '11c00000-0000-4000-8000-000000000004';`);
+  await page.reload();
+};
+/**
+ * Checks in a real browser, which lays text out, that an empty «Описание» and «Заметка» are one line
+ * high (on touch a whole 44px target) and grow with what is typed; Esc puts the saved text back.
+ */
+const textsGrowFromOneLine = async (page) => {
+  for (const name of ["Описание", "Заметка"]) {
+    const field = page.getByRole("textbox", { name });
+    const measure = () =>
+      field.evaluate((element) => ({
+        height: element.getBoundingClientRect().height,
+        line: parseFloat(getComputedStyle(element).lineHeight),
+        touch: matchMedia("(pointer: coarse)").matches,
+      }));
+    const empty = await measure();
+    const wanted = empty.touch ? 44 : empty.line;
+    if (Math.abs(empty.height - wanted) > 1) {
+      throw new Error(`empty «${name}» isn't one line high: ${JSON.stringify(empty)}`);
+    }
+    await field.fill("Раз\nДва\nТри\nЧетыре");
+    const filled = await measure();
+    if (filled.height < 4 * filled.line) {
+      throw new Error(`«${name}» doesn't grow with its text: ${JSON.stringify(filled)}`);
+    }
+    await field.press("Escape");
+    await field.blur();
+  }
+};
 /** Steps on /links that fill it, with previews, and open the Folder «Кино» with its pictures drawn. */
 const cinemaPictures = [
   fillLinks,
@@ -4830,6 +4874,32 @@ export default {
         { waitFor: 'role=link[name=/^Зелёная миля/] >> img[style*="visible"]' },
       ],
     },
+    // Descriptions (#281): one line of a post and of a long page title, after the title; two Links without.
+    {
+      name: "folder-descriptions",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { click: "role=link[name=/^Кино/]" },
+        { waitFor: "role=link[name=/^Дюны на закате/]" },
+      ],
+    },
+    // A Link found by a word of its description only.
+    {
+      name: "links-search-description",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { fill: 'role=searchbox[name="Поиск"]', value: "палатку" },
+        { waitFor: "role=link[name=/^Дюны на закате/]" },
+      ],
+    },
     // A Link found whose picture can't be loaded shows its source's icon.
     {
       name: "links-search-picture-missing",
@@ -5008,7 +5078,7 @@ export default {
         { waitFor: "text=/^Добавила Анна/" },
       ],
     },
-    // A Link without a title of its own: its page's, in grey in «Название», and its picture (#263).
+    // A Link without a title of its own: its page's in «Название», to edit (#282), and its picture (#263).
     {
       name: "link-picture",
       group: "Links",
@@ -5020,7 +5090,36 @@ export default {
         { waitFor: 'role=main >> img[style*="visible"]' },
       ],
     },
-    // A Link of only an address, a long one.
+    // A Link with a long description, whole (#281), between its title and its note.
+    {
+      name: "link-description",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { click: "role=link[name=/^Кино/]" },
+        { click: "role=link[name=/^Дюны на закате/]" },
+        { waitFor: 'role=textbox[name="Описание"]' },
+        { waitFor: "text=/^Добавил Борис/" },
+      ],
+    },
+    // A title over its limit isn't saved, and says so under the fields (#282).
+    {
+      name: "link-title-too-long",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        { fill: 'role=textbox[name="Название"]', value: "Дюна ".repeat(61) },
+        { click: 'role=textbox[name="Описание"]' },
+        { waitFor: "text=Слишком длинно" },
+      ],
+    },
+    // A Link of only an address, a long one; its empty «Описание» and «Заметка» are one line high.
     {
       name: "link-address-only",
       group: "Links",
@@ -5030,6 +5129,7 @@ export default {
         ...cinemaFolder,
         { click: "role=link[name=/zelyonaya/]" },
         { waitFor: 'role=combobox[name="Папка"]' },
+        textsGrowFromOneLine,
       ],
     },
     // Анна's Link moved into «Моё», where its back goes now.

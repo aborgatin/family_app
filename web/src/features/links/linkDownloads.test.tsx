@@ -183,20 +183,15 @@ describe('«Скачать» in «⋯»', () => {
     expect(await screen.findByText('Ищем видео…')).toBeInTheDocument();
   });
 
-  it('goes after what was changed here, as the address', async () => {
+  it('goes after what was changed here', async () => {
     const downloader = downloaderServer();
-    syncServer.seed('link', [withState('FAILED')]);
+    syncServer.seed('link', [film]);
     const user = userEvent.setup();
     renderApp(LINK);
-    await retry();
+    await opened();
     syncServer.goOffline();
-    const address = screen.getByRole('textbox', { name: 'Адрес' });
-    await user.clear(address);
-    await user.type(address, 'https://youtu.be/other{Enter}');
-    // The old address failed, not this one.
-    await waitFor(() => {
-      expect(screen.queryByText('Не получилось скачать')).not.toBeInTheDocument();
-    });
+    await user.type(screen.getByRole('textbox', { name: 'Название' }), ' 2{Enter}');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Дюна 2' })).toBeInTheDocument();
     const menu = await openMenu(user);
     // Back, before the app has noticed.
     syncServer.goOnline();
@@ -205,7 +200,7 @@ describe('«Скачать» in «⋯»', () => {
     await waitFor(() => {
       expect(downloader.asked).toEqual([film.id]);
     });
-    expect(downloader.addresses).toEqual(['https://youtu.be/other']);
+    expect(downloader.titles).toEqual(['Дюна 2']);
   });
 
   it('is not there for a Link the server hasn’t seen yet: it tries that one by itself', async () => {
@@ -222,7 +217,8 @@ describe('«Скачать» in «⋯»', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
     await user.click(await screen.findByRole('link', { name: /kino\/9/ }));
 
-    expect(await screen.findByRole('textbox', { name: 'Адрес' })).toHaveValue(
+    expect(await screen.findByRole('link', { name: /^Открыть/ })).toHaveAttribute(
+      'href',
       'https://t.me/kino/9',
     );
     expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument();

@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp.links.preview;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -27,8 +29,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Collectors;
 import javax.net.ssl.KeyManagerFactory;
@@ -112,6 +116,23 @@ public final class FakeInternet implements Internet, DisposableBean {
   /** The site of the address, at {@link #PUBLIC}, answers it with this page. */
   public void page(String address, String html) {
     answers(address, 200, "text/html; charset=utf-8", html.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** As {@link #page}, but counts {@code asked} down and answers once {@code answer} is. */
+  public void heldPage(String address, String html, CountDownLatch asked, CountDownLatch answer) {
+    page(address, html);
+    HttpHandler page = answers.get(address);
+    handles(
+        address,
+        exchange -> {
+          asked.countDown();
+          try {
+            assertThat(answer.await(10, TimeUnit.SECONDS)).isTrue();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          page.handle(exchange);
+        });
   }
 
   public void answers(String address, int status, String contentType, byte[] body) {
