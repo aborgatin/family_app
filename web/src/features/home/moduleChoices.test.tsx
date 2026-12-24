@@ -17,7 +17,7 @@ import type { Module } from './modules';
 
 const PATH = '/settings/modules';
 /** The tiles of a Member who never chose: «Рецепты», a trial Module (#252), isn't among them. */
-const TODAY = ['Медкарта', 'Цели', 'Идеи', 'Ссылки', 'Поездки'];
+const TODAY = ['Списки', 'Медкарта', 'Цели', 'Идеи', 'Ссылки', 'Поездки'];
 
 /** The Modules of the app for one test, instead of the real catalog. */
 const catalog = vi.hoisted(() => ({ modules: undefined as readonly Module[] | undefined }));
@@ -97,15 +97,16 @@ describe('Home «Разделы»', () => {
     renderApp('/');
 
     // Those without a place come after, in the app's order.
-    await showing(['Идеи', 'Цели', 'Ссылки']);
+    await showing(['Идеи', 'Цели', 'Списки', 'Ссылки']);
   });
 
   it('is not there at all with every Module hidden, and comes back with one', async () => {
-    const ids = ['medical', 'goals', 'ideas', 'links', 'recipes', 'trips'];
+    const ids = ['lists', 'medical', 'goals', 'ideas', 'links', 'recipes', 'trips'];
     syncServer.seed(
       'module_choice',
       ids.map((id) => moduleChoiceRow(id, { shown: false })),
     );
+
     syncServer.seed('child', [masha]);
     const user = userEvent.setup();
 
@@ -132,10 +133,10 @@ describe('Home «Разделы»', () => {
     ]);
 
     const app = renderApp('/');
-    await showing(TODAY.slice(0, 4));
+    await showing(TODAY.slice(0, -1));
     await app.router.navigate(PATH);
 
-    expect(await rows()).toHaveLength(6);
+    expect(await rows()).toHaveLength(7);
   });
 });
 
@@ -178,7 +179,7 @@ describe('The Modules on the screen «Главный экран»', () => {
       expect(await screen.findByRole('switch', { name })).toHaveAccessibleDescription('Скоро');
     }
     expect(screen.getByRole('switch', { name: 'Рецепты' })).toHaveAccessibleDescription('Пробуем');
-    for (const name of ['Медкарта', 'Цели', 'Идеи']) {
+    for (const name of ['Списки', 'Медкарта', 'Цели', 'Идеи']) {
       expect(screen.getByRole('switch', { name })).not.toHaveAccessibleDescription();
     }
     expect(screen.getAllByText('Скоро')).toHaveLength(2);
@@ -220,11 +221,12 @@ describe('The Modules on the screen «Главный экран»', () => {
     const user = userEvent.setup();
     const app = renderApp(PATH);
 
-    await moveRow(user, 'Идеи', '[ArrowUp][ArrowUp]');
+    await moveRow(user, 'Идеи', '[ArrowUp][ArrowUp][ArrowUp]');
 
     await waitFor(async () => {
       expect(await rows()).toEqual([
         'Идеи on',
+        'Списки on',
         'Медкарта on',
         'Цели on',
         'Ссылки on',
@@ -233,25 +235,25 @@ describe('The Modules on the screen «Главный экран»', () => {
       ]);
     });
     await waitFor(() => {
-      expect(syncServer.rows('module_choice')).toHaveLength(6);
+      expect(syncServer.rows('module_choice')).toHaveLength(7);
     });
     for (const operation of syncServer.operations('module_choice')) {
       expect(operation.fields).not.toHaveProperty('shown');
     }
     await app.router.navigate('/');
-    await showing(['Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Поездки']);
+    await showing(['Идеи', 'Списки', 'Медкарта', 'Цели', 'Ссылки', 'Поездки']);
   });
 
   it('sends one place for the next move, once each Module has one', async () => {
     syncServer.seed(
       'module_choice',
-      ['trips', 'medical', 'goals', 'ideas', 'links', 'recipes'].map((id, index) =>
+      ['trips', 'lists', 'medical', 'goals', 'ideas', 'links', 'recipes'].map((id, index) =>
         moduleChoiceRow(id, { position: index }),
       ),
     );
     const user = userEvent.setup();
     const app = renderApp('/');
-    await showing(['Поездки', ...TODAY.slice(0, 4)]);
+    await showing(['Поездки', ...TODAY.slice(0, -1)]);
     await app.router.navigate(PATH);
 
     await moveRow(user, 'Цели', '[ArrowDown]');
@@ -262,7 +264,7 @@ describe('The Modules on the screen «Главный экран»', () => {
           table: 'module_choice',
           id: moduleChoiceRow('goals', {}).id,
           op: 'upsert',
-          fields: { position: 3.5 },
+          fields: { position: 4.5 },
         },
       ]);
     });
@@ -270,19 +272,20 @@ describe('The Modules on the screen «Главный экран»', () => {
 
   it('moves a Module between two in the same place (moved on two devices offline)', async () => {
     syncServer.seed('module_choice', [
+      moduleChoiceRow('lists', { position: 0 }),
       moduleChoiceRow('ideas', { position: 1 }),
       moduleChoiceRow('medical', { position: 2 }),
       moduleChoiceRow('goals', { position: 2 }),
     ]);
     const user = userEvent.setup();
     const app = renderApp('/');
-    await showing(['Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Поездки']);
+    await showing(['Списки', 'Идеи', 'Медкарта', 'Цели', 'Ссылки', 'Поездки']);
     await app.router.navigate(PATH);
 
     await moveRow(user, 'Ссылки', '[ArrowUp]');
     await app.router.navigate('/');
 
-    await showing(['Идеи', 'Медкарта', 'Ссылки', 'Цели', 'Поездки']);
+    await showing(['Списки', 'Идеи', 'Медкарта', 'Ссылки', 'Цели', 'Поездки']);
   });
 
   it.each([
@@ -318,7 +321,7 @@ describe('The Modules on the screen «Главный экран»', () => {
       release();
       await moveRow(user, 'Рецепты', '[ArrowUp]');
       await app.router.navigate('/');
-      await showing(['Рецепты', 'Поездки', 'Медкарта', 'Цели', 'Идеи', 'Ссылки']);
+      await showing(['Рецепты', 'Поездки', 'Списки', 'Медкарта', 'Цели', 'Идеи', 'Ссылки']);
     },
   );
 
@@ -332,7 +335,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     await moveRow(user, 'Цели', '[ArrowUp]');
     await app.router.navigate('/');
 
-    const chosen = ['Цели', 'Медкарта', 'Идеи', 'Ссылки'];
+    const chosen = ['Списки', 'Цели', 'Медкарта', 'Идеи', 'Ссылки'];
     await showing(chosen);
     expect(syncServer.operations('module_choice')).toEqual([]);
 
@@ -356,7 +359,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     syncServer.seed('module_choice', [moduleChoiceRow('trips', { position: 1 })]);
     reconnect();
 
-    await showing(['Поездки', 'Медкарта', 'Идеи', 'Ссылки']);
+    await showing(['Поездки', 'Списки', 'Медкарта', 'Идеи', 'Ссылки']);
   });
 });
 
@@ -444,6 +447,6 @@ describe('The local store', () => {
 
     renderApp('/');
 
-    await showing(TODAY.slice(0, 4));
+    await showing(TODAY.slice(0, -1));
   });
 });

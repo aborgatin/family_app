@@ -74,6 +74,8 @@ interface GroupedSectionProps {
    * `header`. `expanded`: it shows or hides the group's rows (`aria-expanded`).
    */
   action?: { label: string; onClick: () => void; expanded?: boolean };
+  /** Small icon `Button`s and `Link`s at the right of the header, after `action`. Needs a `header`. */
+  controls?: ReactNode;
   /**
    * Rows after an edit-mode list's rows, on the same cell but not part of the list (e.g.
    * «Добавить ребёнка»).
@@ -135,6 +137,7 @@ export function GroupedSection({
   messages = [],
   edit,
   action,
+  controls,
   after,
   below,
   children,
@@ -168,7 +171,7 @@ export function GroupedSection({
           ) : (
             <SectionHeading id={headerId}>{header}</SectionHeading>
           )}
-          {(action !== undefined || editInHeader) && (
+          {(action !== undefined || controls !== undefined || editInHeader) && (
             <div className="flex gap-4">
               {action !== undefined && (
                 <Button
@@ -179,6 +182,7 @@ export function GroupedSection({
                   {action.label}
                 </Button>
               )}
+              {controls}
               {editInHeader && (
                 <EditButton
                   size="small"

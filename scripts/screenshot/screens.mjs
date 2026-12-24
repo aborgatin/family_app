@@ -110,9 +110,9 @@ const doneEarlier = [
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
 /** The Modules on the screen «Главный экран» that are on until a Member hides them (#234). */
-const MODULES = ["Медкарта", "Цели", "Идеи", "Ссылки", "Поездки"];
-/** The Home blocks on the screen «Главный экран» (#237). */
-const BLOCKS = ["Разделы", "Сегодня", "Закреплённые"];
+const MODULES = ["Списки", "Медкарта", "Цели", "Идеи", "Ссылки", "Поездки"];
+/** The Home blocks on the screen «Главный экран» (#237) that can be hidden together: the third stays. */
+const BLOCKS = ["Разделы", "Сегодня"];
 /** A step on the screen «Главный экран» that flips this switch of its list «Блоки» or «Разделы». */
 const switchIn = (list, checked) => (name) => async (page) => {
   await page.getByRole("list", { name: list }).getByText(name, { exact: true }).click();
@@ -122,18 +122,18 @@ const hideModule = switchIn("Разделы", false);
 /** «Рецепты», a trial Module, is off until this (#252). */
 const showModule = switchIn("Разделы", true);
 const hideBlock = switchIn("Блоки", false);
-/** A step on the screen «Главный экран» that moves the third row of a list to its top with the keyboard. */
-const moveThirdFirst = (list, name) => async (page) => {
+/** A step on the screen «Главный экран» that moves this row of a list, at `index` from 0, to its top with the keyboard. */
+const moveFirst = (list, name, index) => async (page) => {
   await page.getByRole("button", { name: `Переместить «${name}»` }).focus();
-  for (const key of ["Space", "ArrowUp", "ArrowUp", "Space"]) {
+  for (const key of ["Space", ...Array(index).fill("ArrowUp"), "Space"]) {
     await page.keyboard.press(key);
     await page.waitForTimeout(300);
   }
   const rows = page.getByRole("list", { name: list }).getByRole("listitem");
   await rows.first().getByRole("switch", { name }).waitFor();
 };
-const moveIdeasFirst = moveThirdFirst("Разделы", "Идеи");
-const movePinnedFirst = moveThirdFirst("Блоки", "Закреплённые");
+const moveIdeasFirst = moveFirst("Разделы", "Идеи", 3);
+const movePinnedFirst = moveFirst("Блоки", "Закреплённые", 2);
 /** Steps from the screen «Главный экран», opened by its address, back through Settings to Home. */
 const backToHome = [
   { click: 'role=banner >> role=link[name="Настройки"]' },
@@ -393,7 +393,7 @@ const sixDue = [
   ]),
   ...RENOVATION.flatMap((text) => dueStep(text, 0)),
   { click: 'role=banner >> role=link[name="Списки"]' },
-  { click: 'role=link[name="Главная"]' },
+  { click: 'role=banner >> role=link[name="Семья"]' },
 ];
 /** Steps on a Goal's page back to Home, through the hub. */
 const goalToHome = [
@@ -901,7 +901,7 @@ export default {
         },
         { click: 'role=link[name="Списки"]' },
         { waitFor: "text=Гипермаркет" },
-        { click: 'role=link[name="Главная"]' },
+        { click: 'role=banner >> role=link[name="Семья"]' },
         { waitFor: "text=Дела по дому" },
         async (page) => {
           await page.locator(section("Сегодня")).waitFor({ state: "detached", timeout: 10_000 });
@@ -926,7 +926,7 @@ export default {
       isolate: true,
       steps: [...MODULES.map(hideModule), ...backToHome],
     },
-    // The Home blocks (#237): «Закреплённые» moved to the top, then all three hidden: «Дети» alone.
+    // The Home blocks (#237): «Закреплённые» moved to the top, then the other two hidden.
     {
       name: "home-blocks-moved",
       path: "/settings/modules",
@@ -964,7 +964,7 @@ export default {
         { waitFor: 'role=link[name="Идеи, ждут вашего ответа: 2"]' },
       ],
     },
-    // A greyed tile's tap: «Поездки появятся скоро» in a toast above the tab bar (#215).
+    // A greyed tile's tap: «Поездки появятся скоро» in a toast at the bottom (#215).
     {
       name: "home-soon-toast",
       path: "/",
@@ -1001,11 +1001,11 @@ export default {
       ],
     },
 
-    // «Списки», the second tab (#213): «Покупки» the first time, one list by name, each List icon
+    // «Списки» (#213), opened from its tile: «Покупки» the first time, one list by name, each List icon
     // with its Visibility badge (two people on a Shared list).
     {
       name: "lists-shopping",
-      group: "Lists tab",
+      group: "Lists screen",
       path: "/lists",
       steps: [{ waitFor: "text=Гипермаркет" }],
     },
@@ -1013,7 +1013,7 @@ export default {
     // the lock on the Private «Ремонт».
     {
       name: "lists-todo",
-      group: "Lists tab",
+      group: "Lists screen",
       path: "/lists",
       steps: [
         { waitFor: "text=Гипермаркет" },
@@ -1024,7 +1024,7 @@ export default {
     // «Желания», remembered on the device from the last visit.
     {
       name: "lists-wish",
-      group: "Lists tab",
+      group: "Lists screen",
       path: "/lists",
       localStorage: { "family-app.lists-kind": "WISH" },
       steps: [{ waitFor: "text=Книги" }],
@@ -1032,7 +1032,7 @@ export default {
     // A kind with no Lists: «Списков пока нет».
     {
       name: "lists-empty",
-      group: "Lists tab",
+      group: "Lists screen",
       path: "/lists",
       initScript: noLists,
       steps: [{ waitFor: "text=Списков пока нет" }],
@@ -1040,7 +1040,7 @@ export default {
     // «+»: the new List sheet for the chosen kind.
     {
       name: "lists-new",
-      group: "Lists tab",
+      group: "Lists screen",
       path: "/lists",
       fullPage: false,
       steps: [
@@ -2741,7 +2741,8 @@ export default {
     },
     // «Главный экран» (#234, #237): a switch and a drag handle per Home block and per Module, «Рецепты»
     // «Пробуем» and off (#252); then two Modules off and «Идеи» first; then «Закреплённые» first and
-    // «Разделы» off, its footer saying so; then every Module off, said under «Блоки».
+    // «Разделы» off, its footer saying so; then every Module off, said under «Блоки»; then
+    // «Закреплённые» off, which locks «Списки» and «Разделы» on.
     {
       name: "settings-modules",
       path: "/settings/modules",
@@ -2764,6 +2765,23 @@ export default {
       path: "/settings/modules",
       isolate: true,
       steps: [...MODULES.map(hideModule), { waitFor: "text=Все разделы ниже выключены" }],
+    },
+    {
+      name: "settings-pinned-off",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [hideBlock("Закреплённые"), { waitFor: "text=«Списки» не выключить" }],
+    },
+    // «Новый список» from the icon in the header of «Закреплённые»: «Закрепить на главной» on.
+    {
+      name: "home-new-list",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: 'role=button[name="Новый список"]' },
+        { waitFor: 'role=switch[name="Закрепить на главной"][checked=true]' },
+        { wait: 300 },
+      ],
     },
     // «Ассистенты» with Claude connected: its name as the row's value.
     {

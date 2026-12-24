@@ -80,7 +80,7 @@ URLs (header of that script). Vite proxies `/api` to `BACKEND_URL` (default
 ```
 web/src/
   main.tsx              createBrowserRouter(routes) inside <AppProviders>; imports shared/ui/theme.css
-  app/                  what joins the features: the routes, the providers, the tab bar, the screens
+  app/                  what joins the features: the routes, the providers, the screens
                         for an unknown address and for a screen that threw
   features/
     auth/               session, guard, setup (bootstrap), login, logout, Invite acceptance, password
@@ -160,8 +160,8 @@ frame around every screen.
 | `/invite/:token`         | `InvitePage`        | always (public)                |
 | `/reset-password/:token` | `ResetPasswordPage` | always (public)                |
 | `/oauth/consent`         | `ConsentPage` (an Assistant's consent screen) | logged in |
-| `/`                      | `HomePage` (tab «Главная») | logged in               |
-| `/lists`                 | `ListsPage` (tab «Списки») | logged in               |
+| `/`                      | `HomePage`          | logged in                      |
+| `/lists`                 | `ListsPage`         | logged in                      |
 | `/lists/:id`             | `ListPage`          | logged in                      |
 | `/lists/:id/settings`    | `ListSettingsPage`  | logged in                      |
 | `/lists/:id/categories`  | `CategoriesPage`    | logged in                      |
@@ -210,9 +210,8 @@ address, so a check that a path is a screen has to leave it out (`announcementRo
 «Что-то пошло не так» with «Обновить» (reloads the page) and «На главную». It never reloads by
 itself.
 
-**Tabs** (#213): Home (`HOME_PATH`) and «Списки» (`LISTS_PATH`, a valid Announcement `url`) each
-give their `Page` the app's `tabBar` (`app/AppTabBar`: the `TabBar` «Главная», «Списки»), so inner
-screens have none; `AppShell` draws no tab bar. «Списки» shows the Lists of one List kind, chosen
+**«Списки»** (`LISTS_PATH`, #213, a valid Announcement `url`) is a Module, opened from its tile on
+Home and going back there; the app has no tab bar. It shows the Lists of one List kind, chosen
 with the segments «Покупки» / «TODO» / «Желания» (the kind texts) and kept on the device in
 `localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): one group by
 name, Shared and Private lists together, each List icon with its Visibility badge (a lock or two
@@ -435,8 +434,7 @@ code that touches IndexedDB or the sync API:
     `sync.rejected.*`, «Не удалось сохранить: …» with the reason; any other code to
     `sync.saveRejected`, plain «Не удалось сохранить»). It is recorded whatever screen is open and
     cleared by the Member's next change, `dismiss()` or a logout. Its one user is
-    `app/SaveRejectedToast`, placed inside `AppShell` in `routes.tsx` (above the tab bar on the tab
-    screens), which shows it in a `Toast`
+    `app/SaveRejectedToast`, placed inside `AppShell` in `routes.tsx`, which shows it in a `Toast`
     once, wherever the Member is (not in a screen's footer: the screen that made the change may be
     gone).
 
@@ -549,9 +547,10 @@ The synced hooks:
   has a button «Иконка» at the right of «Название» (`InputRow` `trailing`) showing the icon the List
   will have, the kind's (grey `listChecks` while no kind is chosen) until the Member picks a picture
   or colour in `IconChoice`; only what was picked goes into the create, as `icon` and/or
-  `iconColor`. `useNewListSheet(save, childId?)` opens it with a new id (`open(kind?)`) for
-  `ListsPage` and `ListsSection`; `ListsPage` keeps the `isFamilyList` Lists of the kind and splits
-  them with `byVisibility` (`listGroups.ts`). Kind texts
+  `iconColor`. Its switch «Закрепить на главной» (off; on when opened from Home) also pins the new
+  List (`pinNewList`, after the List's own create). `useNewListSheet(save, {childId?, pinned?})`
+  opens it with a new id (`open(kind?)`) for `ListsPage` and `ListsSection`; `ListsPage` keeps the
+  `isFamilyList` Lists of the kind and splits them with `byVisibility` (`listGroups.ts`). Kind texts
   (segment, «Новый …» sheet title and its «+» on «Списки», the Child page's subtitle, empty state,
   Items header, «Новый товар», «Товар «…»», the Done label and the Done toggle's name) are in
   `KIND_TEXTS`. **Home** shows «Закреплённые» (`PinnedSection`, #214), see Pins below. **Child
@@ -569,10 +568,10 @@ The synced hooks:
   back link of a Goal list's screens. `useListBack(list, homePath)` is the List screen's back link,
   and where the settings go after «Удалить список»: «Семья» for a List opened from Home, a Child
   list included; otherwise the Child page, titled with the Child's name (`useChild(id)` and
-  `childPath` from `features/children`), for a Child list, and «Списки» for any other (see Routing,
-  Tabs). The settings' own back link stays the List. Settings show no Visibility for a Child list
-  (always Shared; the server enforces it). A missing List still goes back to Home (the row that knew
-  its Child is gone).
+  `childPath` from `features/children`), for a Child list, and «Списки» for any other (see Routing).
+  The settings' own back link stays the List. Settings show no Visibility for a Child list (always
+  Shared; the server enforces it). A missing List still goes back to Home (the row that knew its
+  Child is gone).
 - Pins (`usePins.ts`, spec #13, #214): `usePinnedListIds()` → the ids of the Lists the Member pinned
   (`useRows('pin')`; the pull brings only the Member's own), `undefined` until read;
   `usePin(listId)` → `{pinned, setPinned}`: on creates a Pin (`listId`, a new
@@ -587,8 +586,9 @@ The synced hooks:
   Goal list's row is named after its Goal and opens its Goal page, and is left out while the Goals
   switch is off; a Pin of a List the device doesn't have (made Private by the other Member) is left
   out, and shows again when the List comes back. With none, the hint «Закрепите список через «⋯»,
-  чтобы он был здесь» under the header. Every List of a kind is on «Списки» (`ListsPage`); Home has
-  no «Добавить …» rows.
+  чтобы он был здесь» under the header. The header's icons (`controls`) are «Новый список», the
+  sheet with «Закрепить на главной» on, and «Все списки». Every List of a kind is on «Списки»
+  (`ListsPage`); Home has no «Добавить …» rows.
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
   undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the
@@ -1090,14 +1090,15 @@ unknown id shows «Такого ребёнка нет: возможно, его 
 
 Home (`HomePage`) is `Sections` of `ChildrenCards`, always on top, and the **Home blocks** (#237)
 this Member shows, in their order: by default «Разделы», `TodaySection` («Сегодня») and
-`PinnedSection` («Закреплённые», see [Data access](#data-access)). With all three hidden Home is
-«Дети» and the gear; Settings is the way back. No block shows until the first local read, so a
+`PinnedSection` («Закреплённые», see [Data access](#data-access)). A way
+to the Lists always stays (`useHomeLayout`, below). No block shows until the first local read, so a
 hidden one never flashes.
 
 «Разделы» (spec #208, tickets #215, #234) is a `TileGrid` of the Modules this Member shows, in their
 order. `MODULES` (`features/home/modules.ts`) has each Module's id, label key, icon, colour and
 `state`: `upcoming` with its `soon` toast key, or `trial` or `live` with its `path`. For a Member
-who never chose, live, in order: «Медкарта» red (`/medical`, see
+who never chose, live, in order: «Списки» blue (`/lists`, see
+[Routing and the auth guard](#routing-and-the-auth-guard)), «Медкарта» red (`/medical`, see
 [Medical cards](#medical-cards)), «Цели» orange (`/goals`, whatever the Goals switch: with it off
 the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
 `useAwaitingIdeasCount()`, see [Ideas](#ideas)). Trial: «Рецепты» green (`/recipes`, see
@@ -1114,11 +1115,17 @@ from when it had only the Modules: a sent Announcement links to it. Two lists, a
 a `SortableList`: «Блоки», the three Home blocks, then «Разделы», every Module with its icon,
 upcoming ones too. An upcoming Module's row has a «Скоро» `Badge`, a trial one's «Пробуем»
 (`home.state.*`). Hiding takes a block or a tile off Home only; the footers say so. They also say
-why «Разделы» isn't on Home: under «Блоки» while its switch is on but every Module is hidden (it
-turns no Module on), under «Разделы» while the block is off.
+why «Разделы» isn't on Home (under «Блоки» while its switch is on but every Module is hidden, which
+it doesn't change; under «Разделы» while the block is off) and why a switch is disabled (`locked`).
 
-`useHomeBlocks()` and `useModules()` are the only data access, both `useHomeChoices(all)` over a
-catalog of their own: `items` (every one with `shown` and `position`, in the Member's order),
+**The way to the Lists** (`useHomeLayout()`, what Home and this screen read): the tile «Списки»,
+shown with the block «Разделы», or the block «Закреплённые», whose header has icons for a new List
+and for every List. The last one left is `locked`, its switch on and disabled: «Закреплённые» while
+the tile isn't on Home, «Списки» and «Разделы» while «Закреплённые» is off. Hidden both, on two
+devices, «Закреплённые» shows.
+
+Under it `useHomeBlocks()` and `useModules()` are the only data access, both `useHomeChoices(all)`
+over a catalog of their own: `items` (every one with `shown` and `position`, in the Member's order),
 `setShown` and `move`, over the synced table `module_choice` through the Outbox, so offline too. A
 Module's choice is stored under its id, a block's under `block:` and its id (`block:today`), so the
 two lists never mix. The rules, the same for both:

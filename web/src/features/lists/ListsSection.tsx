@@ -22,7 +22,7 @@ export function ListsSection({ childId }: ListsSectionProps) {
   const { t } = useTranslation();
   const { load, save } = useLists();
   const openCounts = useOpenItemCounts();
-  const newList = useNewListSheet(save, childId);
+  const newList = useNewListSheet(save, { childId });
 
   const loading = load.status === 'loading';
   const lists =

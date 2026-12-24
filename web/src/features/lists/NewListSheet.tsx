@@ -8,6 +8,7 @@ import {
   InputRow,
   SegmentedControl,
   Sheet,
+  SwitchRow,
   useFooterLines,
 } from '@/shared/ui';
 import { kindIcon, type ListIcon } from './listIcon';
@@ -23,6 +24,7 @@ import {
   VISIBILITY_CHOICES,
 } from './listTypes';
 import { newListId } from './useLists';
+import { newPinId, pinNewList } from './usePins';
 
 type Field = 'name' | 'kind';
 
@@ -31,11 +33,12 @@ const FIELDS: readonly Field[] = ['name', 'kind'];
 /**
  * «Новый список» opened from a screen («Списки», a Child page): `open` opens it with a new List's
  * id, made once per opening (S3), for `kind` (or a kind to choose); `sheet` is the open sheet, to
- * render, or nothing. With `childId` it creates that Child's Child list.
+ * render, or nothing. With `childId` it creates that Child's Child list; with `pinned` «Закрепить на
+ * главной» starts on.
  */
 export function useNewListSheet(
   save: NewListSheetProps['save'],
-  childId?: string,
+  { childId, pinned }: Pick<NewListSheetProps, 'childId' | 'pinned'> = {},
 ): { open: (kind?: ListKind) => void; sheet: ReactNode } {
   const [adding, setAdding] = useState<{ id: string; kind?: ListKind }>();
   const sheet = adding !== undefined && (
@@ -44,6 +47,7 @@ export function useNewListSheet(
       id={adding.id}
       save={save}
       childId={childId}
+      pinned={pinned}
       kind={adding.kind}
       onClose={() => {
         setAdding(undefined);
@@ -67,6 +71,8 @@ interface NewListSheetProps {
   onClose: () => void;
   /** Opened on a Child page: the Child the new List is about (a Child list). */
   childId?: string;
+  /** Whether «Закрепить на главной» starts on: opened from «Закреплённые» on Home. */
+  pinned?: boolean;
   /**
    * Opened by «+» on «Списки» for its selected kind: the new List's kind, so there is no Вид to
    * choose, and the sheet is titled for it («Новый список покупок»).
@@ -82,13 +88,25 @@ interface NewListSheetProps {
  * kind is given and Вид is left out. The button next to Название shows the List icon, the kind's
  * (grey while no kind is chosen) until the Member picks a picture or colour in IconChoice; only
  * what was picked is sent, so a List keeps showing its kind's picture or colour for the other.
+ * «Закрепить на главной», off unless opened from Home, also pins the new List for this Member. It opens
+ * without focus in Название, so a phone's keyboard stays closed until it is tapped.
  */
-export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: NewListSheetProps) {
+export function NewListSheet({
+  id,
+  save,
+  onClose,
+  childId,
+  pinned: startsPinned = false,
+  kind: givenKind,
+}: NewListSheetProps) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<ListKind | undefined>(givenKind);
   const [visibility, setVisibility] = useState<Visibility>('SHARED');
+  const [pinned, setPinned] = useState(startsPinned);
+  /** The Pin's id, one per sheet, so a second «Готово» makes no second Pin. */
+  const [pinId] = useState(newPinId);
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<Field>>({});
   const pictures = useListIconPictures();
   /** The picture and colour the Member picked, each `undefined` until picked. */
@@ -115,6 +133,8 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
       ...(picked.icon !== undefined && { icon: picked.icon }),
       ...(picked.color !== undefined && { iconColor: picked.color }),
     });
+    // After the List: the server refuses a Pin of a List it doesn't have yet.
+    if (pinned) await pinNewList(pinId, id);
     onClose();
   }
 
@@ -137,6 +157,7 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
       }}
       title={t(givenKind === undefined ? 'lists.newTitle' : KIND_TEXTS[givenKind].newTitle)}
       onDone={() => void done()}
+      focusFirstField={false}
     >
       <GroupedSection messages={lines.form({ fields: FIELDS, fieldErrors })}>
         <InputRow
@@ -174,6 +195,7 @@ export function NewListSheet({ id, save, onClose, childId, kind: givenKind }: Ne
             onChange={setVisibility}
           />
         )}
+        <SwitchRow label={t('lists.pin.pin')} name="pinned" value={pinned} onChange={setPinned} />
       </GroupedSection>
       <IconChoice
         open={choosingIcon}

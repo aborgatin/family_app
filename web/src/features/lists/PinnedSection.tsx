@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { GroupedSection, LoadingRow } from '@/shared/ui';
+import { Button, GroupedSection, Link, LoadingRow } from '@/shared/ui';
 import { ListLinkRow } from './ListLinkRow';
+import { LISTS_PATH } from './listPaths';
 import { LIST_KINDS, type List } from './listTypes';
+import { useNewListSheet } from './NewListSheet';
 import { type GoalHome, isGoalList } from './useGoalLists';
 import { useOpenItemCounts } from './useItems';
 import { OPENED_FROM_HOME } from './useListBack';
@@ -21,10 +23,13 @@ interface PinnedSectionProps {
  * Visibility badge, name and count of open Items, opened from Home (`OPENED_FROM_HOME`). A Pin of
  * a List this device does not have (made Private by the other Member) is left out, and so is a
  * Goal list's while the Goals switch is off. With none, the hint how to pin one.
+ * The header's two icons, always there: «Новый список» (the sheet with «Закрепить на главной» on)
+ * and «Все списки», the screen «Списки».
  */
 export function PinnedSection({ goalsEnabled, useGoalHome }: PinnedSectionProps) {
   const { t } = useTranslation();
-  const { load } = useLists();
+  const { load, save } = useLists();
+  const newList = useNewListSheet(save, { pinned: true });
   const pinned = usePinnedListIds();
   const openCounts = useOpenItemCounts();
   const loading = load.status === 'loading' || pinned === undefined;
@@ -39,15 +44,31 @@ export function PinnedSection({ goalsEnabled, useGoalHome }: PinnedSectionProps)
       : [];
 
   return (
-    <GroupedSection
-      header={t('lists.pin.title')}
-      messages={[!loading && lists.length === 0 && { text: t('lists.pin.empty') }]}
-      after={loading ? <LoadingRow /> : undefined}
-    >
-      {lists.map((list) => (
-        <PinnedRow key={list.id} list={list} openCounts={openCounts} useGoalHome={useGoalHome} />
-      ))}
-    </GroupedSection>
+    <>
+      {newList.sheet}
+      <GroupedSection
+        header={t('lists.pin.title')}
+        controls={
+          <>
+            <Button
+              size="small"
+              icon="add"
+              label={t('lists.newTitle')}
+              onClick={() => {
+                newList.open();
+              }}
+            />
+            <Link size="small" icon="lists" label={t('lists.pin.all')} to={LISTS_PATH} />
+          </>
+        }
+        messages={[!loading && lists.length === 0 && { text: t('lists.pin.empty') }]}
+        after={loading ? <LoadingRow /> : undefined}
+      >
+        {lists.map((list) => (
+          <PinnedRow key={list.id} list={list} openCounts={openCounts} useGoalHome={useGoalHome} />
+        ))}
+      </GroupedSection>
+    </>
   );
 }
 

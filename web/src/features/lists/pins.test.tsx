@@ -15,7 +15,7 @@ import {
 import { goalListRow, goalRow, goalsProfileRow } from '@/test/goals';
 import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
-import { pinnedRows, pinnedSection } from '@/test/home';
+import { pinnedLinks, pinnedRows, pinnedSection } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -92,7 +92,7 @@ describe('«Закреплённые» on Home', () => {
         'Закрепите список через «⋯», чтобы он был здесь',
       ),
     ).toBeInTheDocument();
-    expect(within(await pinnedSection()).queryAllByRole('link')).toEqual([]);
+    expect(await pinnedLinks()).toEqual([]);
   });
 
   it('hides a Pin of a List the other Member made Private, and shows it again once Shared', async () => {
@@ -157,6 +157,35 @@ describe('«Закреплённые» on Home', () => {
     await waitFor(async () => {
       expect(await pinnedRows()).toEqual(['cart/green+shared · Супермаркет, Общий0']);
     });
+  });
+});
+
+describe('The icons of «Закреплённые»', () => {
+  it('create a List with «Закрепить на главной» on, which then shows there', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+
+    await user.click(within(await pinnedSection()).getByRole('button', { name: 'Новый список' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Новый список' });
+    expect(within(sheet).getByRole('switch', { name: 'Закрепить на главной' })).toBeChecked();
+    await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Дача');
+    await user.click(within(sheet).getByRole('radio', { name: 'Покупки' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    await waitFor(async () => {
+      expect(await pinnedRows()).toEqual(['cart/green+shared · Дача, Общий0']);
+    });
+  });
+
+  it('open every List, going back to Home', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+
+    await user.click(within(await pinnedSection()).getByRole('link', { name: 'Все списки' }));
+
+    expect(app.location()).toBe('/lists');
+    await screen.findByRole('heading', { level: 1, name: 'Списки' });
+    expect(backLink()).toHaveAccessibleName('Семья');
   });
 });
 
@@ -238,7 +267,7 @@ describe('«⋯» on the List screen', () => {
 
     expect(backLink()).toHaveAccessibleName('Списки');
     await user.click(backLink());
-    await user.click(await screen.findByRole('link', { name: 'Главная' }));
+    await user.click(await screen.findByRole('link', { name: 'Семья' }));
     expect(app.location()).toBe('/');
     await waitFor(async () => {
       expect(await pinnedRows()).toEqual(['listChecks/blue+shared · Дом, Общий0']);

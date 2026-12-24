@@ -82,7 +82,7 @@ describe('Home’s blocks', () => {
     await expectHomeBlocks(['Дети', 'Закреплённые', 'Разделы']);
   });
 
-  it('can all be hidden, leaving «Дети» and the gear', async () => {
+  it('keep «Закреплённые», the way to the Lists, with all of them hidden', async () => {
     syncServer.seed('module_choice', [
       homeBlockRow('modules', { shown: false }),
       homeBlockRow('today', { shown: false }),
@@ -91,8 +91,7 @@ describe('Home’s blocks', () => {
 
     renderApp('/');
 
-    await expectHomeBlocks(['Дети']);
-    expect(screen.getByRole('link', { name: 'Настройки' })).toBeInTheDocument();
+    await expectHomeBlocks(['Дети', 'Закреплённые']);
   });
 
   it('ignore a choice of a block, or a Module, this app doesn’t know', async () => {
@@ -128,12 +127,11 @@ describe('The blocks on the screen «Главный экран»', () => {
     await expectPinned();
     await app.router.navigate(PATH);
 
-    for (const name of ['Разделы', 'Сегодня', 'Закреплённые'])
-      await user.click(await homeChoiceSwitch(name));
+    for (const name of ['Разделы', 'Сегодня']) await user.click(await homeChoiceSwitch(name));
 
     await waitFor(() => {
       expect(syncServer.operations('module_choice')).toEqual(
-        ['modules', 'today', 'pinned'].map((block) => ({
+        ['modules', 'today'].map((block) => ({
           table: 'module_choice',
           id: homeBlockRow(block, {}).id,
           op: 'upsert',
@@ -142,20 +140,26 @@ describe('The blocks on the screen «Главный экран»', () => {
       );
     });
     await app.router.navigate('/');
-    await expectHomeBlocks(['Дети']);
+    await expectHomeBlocks(['Дети', 'Закреплённые']);
 
     // Settings is the way back.
     await user.click(screen.getByRole('link', { name: 'Настройки' }));
     await user.click(await screen.findByRole('link', { name: 'Главный экран' }));
-    await expectBlockRows(['Разделы off', 'Сегодня off', 'Закреплённые off']);
-    for (const name of ['Разделы', 'Сегодня', 'Закреплённые'])
-      await user.click(await homeChoiceSwitch(name));
+    await expectBlockRows(['Разделы off', 'Сегодня off', 'Закреплённые on']);
+    for (const name of ['Разделы', 'Сегодня']) await user.click(await homeChoiceSwitch(name));
     await app.router.navigate('/');
 
     await expectHomeBlocks(ALL);
     await expectToday(today);
     await expectPinned();
-    expect(await moduleLabels()).toEqual(['Медкарта', 'Цели', 'Идеи', 'Ссылки', 'Поездки']);
+    expect(await moduleLabels()).toEqual([
+      'Списки',
+      'Медкарта',
+      'Цели',
+      'Идеи',
+      'Ссылки',
+      'Поездки',
+    ]);
     expect(syncServer.operations('pin')).toEqual([]);
     expect(syncServer.operations('item')).toEqual([]);
   });
@@ -262,5 +266,49 @@ describe('Why «Разделы» isn’t on Home', () => {
 
     expect(await screen.findByText(BLOCK_OFF)).toBeInTheDocument();
     expect(await homeChoiceSwitch('Идеи')).toBeChecked();
+  });
+});
+
+describe('The way to the Lists', () => {
+  const PINNED_LOCKED = '«Закреплённые» не выключить, пока на главной нет раздела «Списки».';
+
+  it.each(['Списки', 'Разделы'])(
+    'keeps «Закреплённые» on while «%s» is off, and lets it go once back on',
+    async (name) => {
+      const user = userEvent.setup();
+      renderApp(PATH);
+      expect(await homeChoiceSwitch('Закреплённые')).toBeEnabled();
+
+      await user.click(await homeChoiceSwitch(name));
+
+      await waitFor(async () => {
+        expect(await homeChoiceSwitch('Закреплённые')).toBeDisabled();
+      });
+      expect(await homeChoiceSwitch('Закреплённые')).toBeChecked();
+      expect(await homeChoiceSwitch('Закреплённые')).toHaveAccessibleDescription(PINNED_LOCKED);
+
+      await user.click(await homeChoiceSwitch(name));
+      await waitFor(async () => {
+        expect(await homeChoiceSwitch('Закреплённые')).toBeEnabled();
+      });
+    },
+  );
+
+  it('keeps «Списки» and «Разделы» on while «Закреплённые» is off', async () => {
+    const user = userEvent.setup();
+    const app = renderApp(PATH);
+
+    await user.click(await homeChoiceSwitch('Закреплённые'));
+
+    for (const name of ['Списки', 'Разделы']) {
+      await waitFor(async () => {
+        expect(await homeChoiceSwitch(name)).toBeDisabled();
+      });
+      expect(await homeChoiceSwitch(name)).toBeChecked();
+      expect(await homeChoiceSwitch(name)).toHaveAccessibleDescription(/не выключить/);
+    }
+    expect(await homeChoiceSwitch('Идеи')).toBeEnabled();
+    await app.router.navigate('/');
+    await expectHomeBlocks(['Дети', 'Разделы', 'Сегодня']);
   });
 });
