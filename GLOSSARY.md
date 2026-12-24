@@ -47,7 +47,7 @@ _Avoid_: Task, product, wish, entry, todo (as a noun for an item)
 
 **Description** — «Описание»:
 Optional plain text under an Item's name, of any length: details, links.
-_Avoid_: Note (but a Recipe's and a Link's note are their own terms, see Recipe and Link), comment, details (but an Idea's details are its own term, see Idea)
+_Avoid_: Note (but a Recipe's and a Link's note, and a Link's description, are their own terms, see Recipe and Link), comment, details (but an Idea's details are its own term, see Idea)
 
 **Done** — «Куплено» (shopping) / «Выполнено» (todo) / «Исполнено» (wish):
 The checked-off state of an Item, recorded together with who marked it done.
@@ -300,7 +300,7 @@ _Avoid_: Meal prep, freezer, batch cooking (a Batch is a Notification's)
 ## Links
 
 **Link** — «Ссылка»:
-A web address a Member saved in a Folder, with a title (its page's, until a Member writes one) and an optional **note** («Заметка») on why; the Member who saved it is its Creator. A video saved from a phone is a Link without an address: its source reads «С телефона», and without a title it is called «Видео». It has no "read" state. For Links, note is the term, not an Item's Description.
+A web address a Member saved in a Folder, with a title and a **description** («Описание»: what the page or post says beyond its title), both its page's, shortened and cleaned, until a Member writes their own, and an optional **note** («Заметка») on why it was saved; the Member who saved it is its Creator. Its address never changes. A video saved from a phone is a Link without an address: its source reads «С телефона», and without a title it is called «Видео». It has no "read" state. A Link's description is the source's words, its note the Family's; neither is an Item's Description.
 _Avoid_: Bookmark, URL, post, Issue link (an Idea's), Invite
 
 **Folder** — «Папка»:
