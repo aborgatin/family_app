@@ -34,6 +34,16 @@ export function requestDownload(linkId: string): Promise<void> {
   return api.post(`${VIDEOS}/downloads`, { linkId });
 }
 
+/** Bytes `start` to `end` of the video, both included. */
+export function readVideo(
+  videoId: string,
+  start: number,
+  end: number,
+  signal: AbortSignal,
+): Promise<Response> {
+  return api.file(videoUrl(videoId), { range: `bytes=${String(start)}-${String(end)}`, signal });
+}
+
 /** Why the video can't be read now: resolves when it can. */
 export function checkVideo(videoId: string): Promise<void> {
   return api.checkFile(videoUrl(videoId));

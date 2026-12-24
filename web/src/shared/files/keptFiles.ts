@@ -7,6 +7,15 @@
 
 /** Bumped by `clearKeptFiles`: a download from before it is not kept any more. */
 let cleared = 0;
+const clearedListeners = new Set<() => void>();
+
+/** Calls `listener` as every kept file is about to go (logout), so nothing goes on fetching more. */
+export function onKeptFilesCleared(listener: () => void): () => void {
+  clearedListeners.add(listener);
+  return () => {
+    clearedListeners.delete(listener);
+  };
+}
 
 /** The files of one kind kept on this device. */
 export class KeptFiles {
@@ -87,8 +96,14 @@ export const openedDocuments = new KeptFiles('family-app-documents');
 /** The covers of all Recipes, fetched ahead of time. */
 export const recipeCovers = new KeptFiles('family-app-recipe-covers');
 
+/** The pieces of Device copies (`videoPieces.ts`), only of the videos a Member saved here. */
+export const deviceVideos = new KeptFiles('family-app-device-videos');
+
 /** Forgets every file kept on this device (logout), and any still being fetched. */
 export async function clearKeptFiles(): Promise<void> {
   cleared += 1;
-  await Promise.all([openedDocuments.clear(), recipeCovers.clear()]);
+  clearedListeners.forEach((listener) => {
+    listener();
+  });
+  await Promise.all([openedDocuments.clear(), recipeCovers.clear(), deviceVideos.clear()]);
 }

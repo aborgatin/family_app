@@ -7,6 +7,8 @@ import {
   type PrecacheEntry,
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { DEVICE_VIDEOS, videoAtPath } from '@/shared/files';
+import { playDeviceVideo } from './deviceVideoPlayer';
 import { SERVER_PATHS } from './serverPaths';
 import { openScreen } from './notificationClick';
 import { readPushMessage } from './pushMessages';
@@ -32,6 +34,18 @@ registerRoute(
   new NavigationRoute(createHandlerBoundToURL('index.html'), {
     denylist: [...SERVER_PATHS],
   }),
+);
+
+// A video a Member saved on this device (spec #290). Playing from the server has another address and
+// never comes here.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith(DEVICE_VIDEOS),
+  ({ url, request }) => {
+    const videoId = videoAtPath(url.pathname);
+    return videoId === undefined
+      ? Promise.resolve(new Response(null, { status: 404 }))
+      : playDeviceVideo(videoId, request.headers.get('Range'));
+  },
 );
 
 // Every push shows a notification, even one whose data can't be read: iOS revokes the

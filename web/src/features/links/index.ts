@@ -1,3 +1,4 @@
+export { DeviceVideoKeeper } from './DeviceVideoKeeper';
 export { FolderPage } from './FolderPage';
 export { FolderSettingsPage } from './FolderSettingsPage';
 export { LinkPage } from './LinkPage';
