@@ -345,7 +345,10 @@ The push and the pull ([`sync.md`](sync.md) has the semantics). Public API:
   `has(field)`, `text(field)`, `number(field)`, `bool(field)` and `uuid(field)` (a value of another
   JSON type, or text that isn't a UUID, is `validation.failed` / `value.invalid`) read the raw JSON
   fields; `optionalNonNull(field, read)` reads a field an upsert may leave out but never send as
-  `null` (`null` when absent, `value.invalid` when `null`), e.g. `hideDone` and `keepBoughtInPlace`.
+  `null` (`null` when absent, `value.invalid` when `null`), e.g. `hideDone` and `keepBoughtInPlace`;
+  `fixed(field, read, stored, refusal)` is a known record's field that never changes once created:
+  the upsert may only repeat it (a Link's `address`, a List's `childId` and `goalId`, a Goal's
+  `progressKind`).
 - `SyncLock`: the lock the push takes; `family.FamilyLock` implements it, so `sync` doesn't depend
   on `family`.
 - `Writes.push(memberId, via, List<Write>)` with `Write(table, id, op, fields)` (`Write.upsert`):
@@ -971,8 +974,9 @@ Member sees them.
 ### `goals`
 
 «Цели и сферы» (spec #151; tickets #154, the Goals switch, #155, Life areas, #156, Area ratings,
-#157, Goals, #158, Goal lists and By tasks, #160, Habits and Check-ins, and #161, From habit). Every row of the module belongs to one Member and
-carries `memberId`. The Goal list itself lives in `lists` (see there); `goals → lists` only.
+#157, Goals, #158, Goal lists and By tasks, #160, Habits and Check-ins, and #161, From habit). Every
+row of the module belongs to one Member and carries `memberId`. The Goal list itself lives in
+`lists` (see there); `goals → lists` only.
 
 - `Owner(memberId)`: the one place of the visibility rule, as `medical.Person` for a Member's card:
   `visibleTo(viewer)` (only its Member) and `notFound(param, id)`, the `goals.not_found` (404)
@@ -1208,10 +1212,11 @@ Folder each used last. Written only by the push and read only by the pull (rules
 Links' pictures and videos (below). It copies the patterns of `lists`, not its tables; `Visibility`
 is the one type it takes from there.
 
-- `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title and
-  note), `FolderPinService` (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written
-  by `LinkService` with the Link). `VisibleFolders.find` is the one place of "unknown, or another
-  Member's Private one: `folder.not_found`".
+- `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title,
+  description and note, and that a saved Link's address stays as it is, #280), `FolderPinService`
+  (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written by `LinkService` with the
+  Link). `VisibleFolders.find` is the one place of "unknown, or another Member's Private one:
+  `folder.not_found`".
 - `StartingFolders`: the Private Folder «Моё» (`starting: true`) for a new Member, on
   `family.FirstMemberRegistered` and `family.MemberJoined`; the Members already there got theirs
   from `V52`. Deleted, it is never made again.
@@ -1237,26 +1242,52 @@ is the one type it takes from there.
     `folderToOfferFirst(memberId)`, the Folder they last saved a Link into themselves, else their
     starting one, else the first they see; `contents(folderId, memberId)`, the Folder with its Links
     newest first, or `folder.not_found`; `link(linkId, memberId)`; `search(memberId, text)` over
-    the title shown, note and address, ignoring case and ё/е, as the web's search does.
-  - `SavedLink`: `title` is the one a Member wrote, `pageTitle` the page's; `shownTitle()` is the
-    first of them there is, «Видео» for a Link without an address; `shownName()` what a Link is
-    called in a list or a push: the title shown, else its note, else its address. **`address` is
-    `null`** for a video saved from a phone (#267).
+    the title and description shown, note and address, ignoring case and ё/е, as the web's search
+    does.
+  - `SavedLink`: `title` and `description` are what a Member wrote, `pageTitle` and
+    `pageDescription` the page's; `shownDescription()` is `description`, else `pageDescription`;
+    `shownTitle()` is `title`, else `pageTitle`, else «Видео» for a Link without an address;
+    `shownName()` what a Link is called in a list or a push: the title shown, else its note, else
+    its address. **`address` is `null`** for a video saved from a phone (#267).
 - Another module writes a Link through `sync.Writes`, as an Assistant's tools do (#265), so that
   every rule and event above holds. A write with a `via` leaves the Member's last used Folder alone.
-- **Previews** (#263): the title and a small picture of a Link's page, `link.page_title` and
-  `link.picture_id`, set only by the server, whatever way the Link came.
-  - `PendingPreviews` (`pending_link_preview`): written with the Link, or with its new address,
-    which also clears the old preview. `LinkPreviews` reads one page at a time on its own thread,
+- **Previews** (#263, #281): the title, description and a small picture of a Link's page,
+  `link.page_title`, `link.page_description` and `link.picture_id`, set only by the server, whatever
+  way the Link came.
+  - `PendingPreviews` (`pending_link_preview`): written with the new Link, once, as its address
+    never changes. `LinkPreviews` reads one page at a time on its own thread,
     after the commit and with no transaction or lock open, and again after a restart. A page that
     can't be read now (no answer, 5xx, 429) is tried again after a minute and an hour, then never;
     one refused or giving nothing never is. A failure shows nowhere.
-  - The result is written under the `SyncLock` on the Link read again: not when it was deleted or
-    has another address by then. It touches only the two columns: no `LinkAdded`, no last used
-    Folder, never the Member's `title`.
+  - The result is written under the `SyncLock` on the Link read again: not when it was deleted by
+    then. It touches only the three columns: no `LinkAdded`, no last used
+    Folder, never the Member's `title` or `description`.
+  - **Links saved before short titles** (#283) are redone once. `V61` gives each one with an address
+    a row with `redo`, due after every new Link's. `LinkPreviews` reads an Instagram page again,
+    with the usual tries; when it gives no title, or an hour after the last try, the texts are made
+    of the stored `page_title`, as any other site's are at once, without its page. So are they when
+    the stored title is a post's and the page read has another one without a post's text, such as a
+    login page's («Войдите в Instagram» reads like a post without text): its picture isn't taken
+    either. A picture stays unless a new one is read. **The row goes in the
+    transaction that writes the texts**, so a restart neither forgets a Link nor makes texts of
+    texts already made, which would lose the description. A Link that fails every time is given up
+    after six attempts and stays as it was. A Link whose page was still unread at `V61` stays a new
+    one, with all its tries.
   - `links.preview.PagePreviews`: YouTube through its public oEmbed; any other page by
     `og:title` / `twitter:title` / `<title>` and `og:image` / `twitter:image`, from its first
     1 MB. A page that only names its site, or a redirect to a login page (Instagram), gives nothing.
+  - `links.preview.PageTexts.of(address, pageTitle)` makes the title and description of the page's
+    title (spec #279): a pure function, for a title just read or one stored earlier, on one line and
+    maybe cut.
+    - Any page: a title of at most 60 characters, cut after a whole word with «…», never inside an
+      emoji; the description is the whole title when it was cut, at most 4000 characters.
+    - An Instagram address whose title is `<account> в Instagram : "<text>"` («on Instagram», “ ”
+      and « » too): the title is the first line with a letter or digit (a line of emoji is passed
+      over), «…» also when more follows; the description is
+      `<account>: <text>` with its line breaks, or `Автор: <account>` when the title holds it all.
+      Hashtags go whole on lines of their own (with the emoji and signs there) and at the end (with
+      emoji after them), elsewhere only the `#`. Without words it is «Видео от <account>» (`/reel/`,
+      `/tv/`) or «Публикация от <account>», no description.
   - `links.preview.SafeFetch` is the only way out, for the page, oEmbed and the picture alike: http
     and https on their own ports; every address the name resolves to must be public
     (`PublicAddresses`, IPv4 and IPv6), and the connection goes to those very addresses; at most 5
@@ -1269,13 +1300,16 @@ is the one type it takes from there.
     be drawn over and over for minutes), checked before decoding, made a JPEG of at
     most 320 pixels and 40 KB (`picture.SmallPictures`, its own, so it never holds up a cover),
     stored encrypted under `link-pictures/<id>`. `GET /api/links/pictures/{id}` serves it to a
-    Member who sees the Link. A new address, deleting the Link or its Folder delete the object soon
+    Member who sees the Link. Deleting the Link or its Folder deletes the object soon
     after the commit, on a thread of its own. An app stopped just then leaves the object behind.
   - `links.previews.enabled: false` reads nothing: tests (`FakeInternet` stands in for the sites in
     those of previews) and screenshots.
-  - Tested by `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest`,
-    `links.PreviewsSurviveRestartTest`, `links.PreviewsAndCoversTest` (a slow picture doesn't hold
-    up a cover) and `links.preview.RealConnectionTest`.
+  - Tested by `links.preview.PageTextsTest` (the rules, also on the web's
+    `shared/cases/pageTexts.json`: a row's `descriptionLine.ts` relies on these shapes),
+    `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest`, `links.PreviewsSurviveRestartTest`,
+    `links.SavedLinksRedoneTest` (the app of today started on a database of `V59`,
+    `links.InstallationBeforeShortTitles`), `links.PreviewsAndCoversTest` (a slow picture doesn't
+    hold up a cover) and `links.preview.RealConnectionTest`.
 - **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
   `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
   - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
@@ -1311,10 +1345,9 @@ is the one type it takes from there.
     `links.VideoFiles` has two tiny real ones.
 - **Downloads** (#268): the program in `downloader/` (below) gets the videos of Links from their
   sources; the app only keeps the queue, and never calls it. Off without `DOWNLOADER_SERVER_KEY`.
-  - `VideoDownloads` is the queue, `video_download`, one job a Link. A Link saved with an address,
-    or given another one while it has no video, is a job (`newAddress`, in the push itself, so quiet
-    writes count too); so is one a Member asks for (`ask`). Nothing here publishes `LinkAdded`,
-    changes the last-used Folder or sends a push.
+  - `VideoDownloads` is the queue, `video_download`, one job a Link. A Link saved with an address
+    is a job (`add`, in the push itself, so quiet writes count too); so is one a Member asks for
+    (`ask`). Nothing here publishes `LinkAdded`, changes the last-used Folder or sends a push.
   - **Two downloaders** (#269, `Downloader`), told apart by their keys: the server's always tries
     first. With `DOWNLOADER_HOME_KEY` set, a job it ends as `FAILED` or loses for good goes on to
     the home one (`for_home`), and the Link says `WAITING_FOR_HOME` until that one knows of a
@@ -1642,6 +1675,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
 | 409    | `link.video_exists`                               | `POST /api/links/videos`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
+| 409    | `link.address_immutable`                          | a push of another `address`, or of one to a Link without it (`params.linkId`): it never changes (#280) |
 | 409    | `link.downloads_off`                              | `POST /api/links/videos/downloads` without a downloader (#268) |
 | 413    | `link.video_too_large`                            | the video is over `VIDEOS_MAX_SIZE` (`params.maxBytes`) |
 | 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |
@@ -1685,8 +1719,10 @@ or a deleted one a Link is moved to), `folder.owner_only` (403: Visibility and d
 `params.folderPinId`: another Member's), `folder_mute.private_folder` (400, `params.folderId`:
 Muting a Private Folder), `folder_mute.not_found` (404, `params.folderMuteId`: another Member's),
 `link.creator_only_to_private` (403, `params.linkId`, `params.folderId`: another Member's Link moved
-from a Shared Folder into a Private one) and `link.address_invalid` (400, `params.address` when
-there is one: not an http or https address), and for Medical cards `medical.not_found` (404,
+from a Shared Folder into a Private one), `link.address_invalid` (400, `params.address` when
+there is one: not an http or https address), `link.address_immutable` (409, `params.linkId`: another
+address for a saved Link, or one for a Link without it, #280) and `link.video_only` (409: `videoId:
+null` for a Link without an address), and for Medical cards `medical.not_found` (404,
 `params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that
 never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`:
 another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409:
@@ -1918,6 +1954,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V57__video_download.sql`       | `link.video_state` (none with a video); `video_download` (→ `link` cascading; the address, whose taking it is and until when): the downloader's jobs (#268) |
 | `V58__home_downloader.sql`      | `video_download.for_home`: the server's downloader failed, the job is for the one at home (#269) |
 | `V59__video_download_try_again.sql` | `video_download.tries_again_at`: the site wasn't reached, the job waits until then (#235) |
+| `V60__link_description.sql`     | `link.page_description` (the server's) and `link.description` (the Members' own), both optional (#281) |
+| `V61__redo_link_previews.sql`   | `pending_link_preview.redo`; a row for every Link there with an address, whose texts are to be made anew, once (#283) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -2106,15 +2144,17 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   (T1)**: no HTTP answer can tell a request blocked on the Family lock from a slow one, so the
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
 - **Shared rule cases** (`RuleCases`; `lists.ItemNamesTest` runs the web's
-  `shared/cases/ingredientNames.json`, #255; `goals.GoalRuleCasesTest`, #176): the Java ports of the
-  Goals rules (`Progress`, `YearMarker`, `Streak`, `GoalRowIds`) are called directly on the web's
-  case files, not through HTTP, because the cases are the contract both sides keep (spec #167 "Java
-  ports"); what an Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
+  `shared/cases/ingredientNames.json`, #255; `links.preview.PageTextsTest`, `pageTexts.json`, #279;
+  `goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules (`Progress`, `YearMarker`,
+  `Streak`, `GoalRowIds`) are called directly on the web's case files, not through HTTP, because the
+  cases are the contract both sides keep (spec #167 "Java ports"); what an Assistant reads of them
+  is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
 - **Restart tests**: `HttpDevice` (real port, cookies survive restarts) with
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);
   see `SessionSurvivesRestartTest`, `ChildFieldDefaultsTest` and
-  `notifications.BatchesSurviveRestartTest`.
+  `notifications.BatchesSurviveRestartTest`. To start the app on the database of an older release,
+  migrate its `public` schema with `MigrationSchema` first (`links.InstallationBeforeShortTitles`).
 - **The scheduler step** never runs by itself in tests (`notifications.scheduler.enabled: false`
   in the test `application.yml`): a test sets the `TestClock` and calls `SchedulerStep.run()`, as
   `notifications.BatchesTest` does (`later(duration)`). `notifications.AnnouncementsTest` also
@@ -2166,7 +2206,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `scripts/quick-check.sh --fix` formats, and without `--fix` runs the fast guards, the format
   checks, lint, typecheck and Error Prone in about 20 s. From the web steps on, one `check.sh` runs
   at a time on a computer: others wait their turn and say every minute which worktree they wait for
-  (`scripts/lib/check-queue.sh`; `CHECK_MAX_RUNS=2` lets two run).
+  (`scripts/lib/check-queue.sh`; `CHECK_MAX_RUNS=2` lets two run). `scripts/merge-gate.sh
+  <integration branch>` merges into that branch within one turn, so the branch doesn't move under a
+  merge being checked (its header).
 
 ## Local development
 

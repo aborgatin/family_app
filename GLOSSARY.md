@@ -47,7 +47,7 @@ _Avoid_: Task, product, wish, entry, todo (as a noun for an item)
 
 **Description** — «Описание»:
 Optional plain text under an Item's name, of any length: details, links.
-_Avoid_: Note (but a Recipe's and a Link's note are their own terms, see Recipe and Link), comment, details (but an Idea's details are its own term, see Idea)
+_Avoid_: Note (but a Recipe's and a Link's note, and a Link's description, are their own terms, see Recipe and Link), comment, details (but an Idea's details are its own term, see Idea)
 
 **Done** — «Куплено» (shopping) / «Выполнено» (todo) / «Исполнено» (wish):
 The checked-off state of an Item, recorded together with who marked it done.
@@ -300,7 +300,7 @@ _Avoid_: Meal prep, freezer, batch cooking (a Batch is a Notification's)
 ## Links
 
 **Link** — «Ссылка»:
-A web address a Member saved in a Folder, with a title (its page's, until a Member writes one) and an optional **note** («Заметка») on why; the Member who saved it is its Creator. A video saved from a phone is a Link without an address: its source reads «С телефона», and without a title it is called «Видео». It has no "read" state. For Links, note is the term, not an Item's Description.
+A web address a Member saved in a Folder, with a title and a **description** («Описание»: what the page or post says beyond its title), both its page's, shortened and cleaned, until a Member writes their own, and an optional **note** («Заметка») on why it was saved; the Member who saved it is its Creator. Its address never changes. A video saved from a phone is a Link without an address: its source reads «С телефона», and without a title it is called «Видео». It has no "read" state. A Link's description is the source's words, its note the Family's; neither is an Item's Description.
 _Avoid_: Bookmark, URL, post, Issue link (an Idea's), Invite
 
 **Folder** — «Папка»:
@@ -310,6 +310,10 @@ _Avoid_: List, collection, category, album, tag
 **Kept video** — —:
 The file of a Link's video held by the app itself, downloaded from the source or uploaded from a phone, so it plays without the source's app. It stays until a Member deletes it («Удалить видео») or its Link (of a Link without an address, only the Link can be deleted); a Link whose video couldn't be got is still a Link.
 _Avoid_: Archive, download, media, cached video, Document
+
+**Device copy** — «На этом устройстве»:
+A copy of a Kept video that a Member saved on one device («Сохранить на устройство»), so it plays there without a connection. It belongs to that device alone: no other device and no other Member sees it, and removing it leaves the Kept video. It goes with its Kept video, when its Link is no longer visible to the Member, and on logout; the device itself may also drop it when short of space.
+_Avoid_: Download, offline video, cached video, saved video
 
 **Downloader** — —:
 The program that gets a Link's Kept video from its source, one after another and without a login; the one on the server tries first, up to ten minutes of video unless a Member asks («Скачать»). When the page has no video, the Link says nothing of it; a video refused by the source says «Не получилось скачать». Without a connection to the source it tries again later.

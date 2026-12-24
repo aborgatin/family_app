@@ -2,21 +2,43 @@ import { Fragment, type ReactNode } from 'react';
 import { RouterLink } from './linkState';
 import { ROW_FRAME } from './GroupedSection';
 import { Icon, type IconName } from './Icon';
+import type { NavMenuItem } from './NavMenu';
+import { RowContextMenu } from './RowContextMenu';
 import { Spinner } from './Spinner';
+
+/** What a row that opens a screen (`to`) may have besides: one of the two, or neither. */
+type LinkExtra =
+  | {
+      /**
+       * Instead of `leading`: a control of its own at the left end of the row, outside the row's
+       * link (a todo item's `DoneToggle`: it ticks, a tap on the rest opens the Item screen).
+       */
+      toggle?: ReactNode;
+      menu?: never;
+    }
+  | {
+      /**
+       * A menu of what can be done with what the row opens (a List's «Настройки», «Закрепить на
+       * главной», «Удалить»), next to the row: `RowContextMenu` with a long press. Its `to` entries
+       * get the row's `state`. The row keeps the pressed grey while it is open. Empty: none.
+       */
+      menu?: readonly NavMenuItem[];
+      toggle?: never;
+    };
 
 type RowAction =
   /**
    * Opens another screen: the row gets a chevron. `state` goes into the history entry it opens
    * (where the screen was opened from).
    */
-  | {
+  | (LinkExtra & {
       to: string;
       state?: unknown;
       href?: never;
       onClick?: never;
       destructive?: never;
       accent?: never;
-    }
+    })
   /** Opens a page outside the app in a new tab: an accent-coloured row (an Idea's issue link). */
   | {
       href: string;
@@ -25,6 +47,8 @@ type RowAction =
       onClick?: never;
       destructive?: never;
       accent?: never;
+      toggle?: never;
+      menu?: never;
     }
   /**
    * Does something; `destructive` makes it a red row (e.g. «Выйти», «Удалить …»), `accent` an
@@ -37,6 +61,8 @@ type RowAction =
       to?: never;
       state?: never;
       href?: never;
+      toggle?: never;
+      menu?: never;
     }
   /** Only shows something: not tappable. */
   | {
@@ -46,12 +72,19 @@ type RowAction =
       onClick?: never;
       destructive?: never;
       accent?: never;
+      toggle?: never;
+      menu?: never;
     };
 
 /** What a row shows, the same in a `ListRow` and an `EditableRow`. */
 export interface RowContentProps {
   /** Already translated main text. */
   title: ReactNode;
+  /**
+   * The start of a longer text (a Link's description), under the title and above the subtitle: always
+   * one line, cut with «…», its line breaks as spaces.
+   */
+  excerpt?: string;
   /** A second, smaller line under the title (e.g. an email). */
   subtitle?: ReactNode;
   /**
@@ -103,11 +136,6 @@ type ListRowProps = RowAction &
      * none now, but one may come while the row is on the screen, so a tap under way isn't lost.
      */
     accessory?: { to: string; label: string; icon: IconName; state?: unknown } | null;
-    /**
-     * With `to`, instead of `leading`: a control of its own at the left end of the row, outside the
-     * row's link (a todo item's `DoneToggle`: it ticks, a tap on the rest opens the Item screen).
-     */
-    toggle?: ReactNode;
     /** A small grey line under the title, as an `EditableRow`'s: its Due date, red once overdue. */
     caption?: readonly RowCaptionPart[];
   };
@@ -119,6 +147,7 @@ type ListRowProps = RowAction &
  */
 export function ListRow({
   title,
+  excerpt,
   subtitle,
   spokenText,
   wrapSubtitle,
@@ -132,11 +161,13 @@ export function ListRow({
   accessory,
   toggle,
   caption = [],
+  menu,
   ...action
 }: ListRowProps) {
   const inside = (
     <RowInside
       title={title}
+      excerpt={excerpt}
       subtitle={subtitle}
       spokenText={spokenText}
       wrapSubtitle={wrapSubtitle}
@@ -181,10 +212,21 @@ export function ListRow({
     );
   }
   if (action.to !== undefined) {
-    return (
-      <RouterLink to={action.to} state={action.state} className={`${ROW} ${TAPPABLE}`}>
+    const link = (
+      <RouterLink
+        to={action.to}
+        state={action.state}
+        className={`${ROW} ${TAPPABLE} data-[state=open]:bg-cell-pressed`}
+      >
         {inside}
       </RouterLink>
+    );
+    return menu === undefined ? (
+      link
+    ) : (
+      <RowContextMenu items={menu} state={action.state} longPress>
+        {link}
+      </RowContextMenu>
     );
   }
   if (action.href !== undefined) {
@@ -261,6 +303,7 @@ const TONES = { label: '', destructive: 'text-destructive', accent: 'text-accent
 /** The parts of a row in their order; `chevron` for a row that opens another screen. */
 export function RowInside({
   title,
+  excerpt,
   subtitle,
   spokenText,
   wrapSubtitle,
@@ -300,6 +343,9 @@ export function RowInside({
           {spokenText !== undefined && <span className="sr-only">, {spokenText}</span>}
         </span>
         {below}
+        {excerpt !== undefined && (
+          <span className="block truncate text-subhead text-secondary-label">{excerpt}</span>
+        )}
         {subtitle !== undefined && (
           <span className={`block text-subhead text-secondary-label ${subtitleWrap(wrapSubtitle)}`}>
             {subtitle}

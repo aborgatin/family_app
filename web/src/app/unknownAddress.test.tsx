@@ -1,6 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeTimeUser, pass } from '@/test/fakeTime';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -66,16 +67,16 @@ describe('an unknown address', () => {
     'says «Не удалось обновить» when after 15 s the new version %s, and «Попробовать ещё раз» starts over',
     async (_, check) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const user = fakeTimeUser();
       app = updatingApp({ check });
       renderApp(UNKNOWN);
       await waitFor(() => {
         expect(app?.update).toHaveBeenCalledTimes(1);
       });
 
-      await act(() => vi.advanceTimersByTimeAsync(13_000));
+      await pass(13_000);
       expect(screen.getByText('Обновляем приложение…')).toBeInTheDocument();
-      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      await pass(2_000);
       expect(screen.getByRole('alert')).toHaveTextContent('Не удалось обновить');
 
       await user.click(screen.getByRole('button', { name: 'Попробовать ещё раз' }));
@@ -83,7 +84,7 @@ describe('an unknown address', () => {
       await waitFor(() => {
         expect(app?.update).toHaveBeenCalledTimes(2);
       });
-      await act(() => vi.advanceTimersByTimeAsync(13_000));
+      await pass(13_000);
       expect(screen.getByText('Обновляем приложение…')).toBeInTheDocument();
       app.newWorkerTakesOver();
       expect(app.reload).toHaveBeenCalledTimes(1);
@@ -100,7 +101,7 @@ describe('an unknown address', () => {
 
     app.newWorkerTakesOver();
     expect(app.reload).toHaveBeenCalledTimes(1);
-    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    await pass(20_000);
 
     expect(screen.getByText('Обновляем приложение…')).toBeInTheDocument();
   });
@@ -188,7 +189,7 @@ describe('an unknown address', () => {
   it('looks for an update at another unknown address, right after the reload at this one', async () => {
     app = updatingApp({ check: 'newVersion' });
     const old = renderApp(UNKNOWN);
-    // Its text comes a moment before it watches for the new version.
+    // The text shows a moment before the screen asks for the update.
     await waitFor(() => {
       expect(app?.update).toHaveBeenCalled();
     });

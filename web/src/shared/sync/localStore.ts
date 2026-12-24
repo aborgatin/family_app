@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { clearKeptFiles } from '@/shared/files';
 
 /*
  * The local store (ADR-0003, spec #3 "Client"): an IndexedDB database (Dexie) with one table per
@@ -290,9 +291,12 @@ export async function wipeLocalStore(): Promise<void> {
 /**
  * Makes the store `memberId`'s before sync starts: kept when it already is theirs (a session that
  * ended keeps unsent changes for the same Member) or nobody's yet, wiped first when it holds
- * another Member's data, so their Outbox is never sent under this session.
+ * another Member's data, so their Outbox is never sent under this session. The files kept on the
+ * device go first: were the app closed in between, the store would still be the other Member's.
  */
 export async function claimLocalStore(memberId: string): Promise<void> {
+  const before = (await localStore.meta.get(OWNER_KEY))?.value;
+  if (before !== undefined && before !== memberId) await clearKeptFiles();
   await localStore.transaction('rw', localStore.tables, async () => {
     const owner = (await localStore.meta.get(OWNER_KEY))?.value;
     if (owner === memberId) return;

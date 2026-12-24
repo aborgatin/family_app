@@ -5,6 +5,7 @@ import { listIcon } from './listIcon';
 import { listPath } from './listPaths';
 import type { Visibility } from './listTypes';
 import type { List } from './listTypes';
+import { useListMenu } from './useListMenu';
 
 interface ListLinkRowProps {
   list: List;
@@ -30,7 +31,11 @@ const VISIBILITY_BADGES: Record<Visibility, { badge: IconBadge; spoken: ParseKey
   SHARED: { badge: 'shared', spoken: 'lists.visibility.shared' },
 };
 
-/** A row opening a List's screen: its List icon, its name and its count of open Items. */
+/**
+ * A row opening a List's screen: its List icon, its name and its count of open Items. Held,
+ * right-clicked or from the keyboard, it opens the List menu (`useListMenu`), as the List screen's
+ * «⋯» does.
+ */
 export function ListLinkRow({
   list,
   openCounts,
@@ -41,16 +46,21 @@ export function ListLinkRow({
   showVisibility = false,
 }: ListLinkRowProps) {
   const { t } = useTranslation();
+  const menu = useListMenu(list);
   const visibility = showVisibility ? VISIBILITY_BADGES[list.visibility] : undefined;
   return (
-    <ListRow
-      to={to ?? listPath(list.id)}
-      state={state}
-      title={title ?? list.name}
-      subtitle={subtitle}
-      spokenText={visibility === undefined ? undefined : t(visibility.spoken)}
-      leading={<IconSquare {...listIcon(list)} badge={visibility?.badge} />}
-      value={openCounts === undefined ? undefined : (openCounts.get(list.id) ?? 0)}
-    />
+    <>
+      <ListRow
+        to={to ?? listPath(list.id)}
+        state={state}
+        title={title ?? list.name}
+        subtitle={subtitle}
+        spokenText={visibility === undefined ? undefined : t(visibility.spoken)}
+        leading={<IconSquare {...listIcon(list)} badge={visibility?.badge} />}
+        value={openCounts === undefined ? undefined : (openCounts.get(list.id) ?? 0)}
+        menu={menu.items}
+      />
+      {menu.question}
+    </>
   );
 }

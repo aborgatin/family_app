@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeCaches } from '@/test/cacheStorage';
 import { COVER_CACHE, coverAddress, coversServer, pictureIn } from '@/test/covers';
+import { pass } from '@/test/fakeTime';
 import { anna, moduleChoiceRow, sessionHandler } from '@/test/fixtures';
 import { bringToForeground } from '@/test/foreground';
 import { documentRow, documentsServer } from '@/test/medical';
@@ -286,7 +287,7 @@ describe('Covers on the device', () => {
     await picture(page, 'default');
     await kept();
 
-    await vi.advanceTimersByTimeAsync(5000);
+    await pass(5000);
 
     await picture(page, 'борщ');
   });
@@ -335,7 +336,7 @@ describe('Covers on the device', () => {
     await picture(link(/^Уха/), 'default');
     const asked = () => covers.requests.filter((id) => id === gone).length;
     const before = asked();
-    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    await pass(6 * 60_000);
 
     await waitFor(() => {
       expect(asked()).toBeGreaterThan(before);

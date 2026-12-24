@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { listIconOf, visibilityBadgeOf } from './listIcon';
+import { pickFromMoreMenu } from './navBar';
 
 /** Home «Разделы»: its tiles (`li`s), in order, once it shows. */
 export async function moduleTiles(): Promise<HTMLElement[]> {
@@ -36,6 +37,19 @@ export async function pinnedRows(): Promise<string[]> {
   return (await pinnedLinks()).map(
     (row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`,
   );
+}
+
+/**
+ * Opens the List `name` from Home «Закреплённые» and picks «Удалить» from its «⋯»: the dialog that
+ * asks.
+ */
+export async function askToDeleteFromHome(user: UserEvent, name: string): Promise<HTMLElement> {
+  await user.click(
+    await within(await pinnedSection()).findByRole('link', { name: new RegExp(name) }),
+  );
+  await screen.findByRole('heading', { level: 1, name });
+  await pickFromMoreMenu(user, 'Удалить');
+  return screen.findByRole('dialog');
 }
 
 /** The tiles' labels in Home «Разделы», in order, once it shows. */

@@ -5,6 +5,8 @@ import io.github.aborgatin.familyapp.links.PendingPreviews.PreviewWanted;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.NotNowException;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.PagePreview;
+import io.github.aborgatin.familyapp.links.preview.PageTexts;
+import io.github.aborgatin.familyapp.links.preview.PageTexts.ReadTitle;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.time.Duration;
 import java.util.Optional;
@@ -16,15 +18,20 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Gives saved Links their page's title and picture (spec #235 "Preview", ticket #263). One page is
- * read at a time, on a thread of its own, after the commit that saved the Link: no transaction or
- * lock is open meanwhile. The result is written like any other change of the Link, but quietly: it
- * is no {@link LinkAdded}.
+ * Gives saved Links their page's title, description and picture (spec #235 "Preview", ticket #263).
+ * One page is read at a time, on a thread of its own, after the commit that saved the Link: no
+ * transaction or lock is open meanwhile. The result is written like any other change of the Link,
+ * but quietly: it is no {@link LinkAdded}.
+ *
+ * <p>The Links saved before short titles are redone the same way, once (ticket #283): Instagram's
+ * by their page, or by the stored title when the page gives none or loses the post; others by the
+ * stored title alone.
  *
  * <p>{@code links.previews.enabled=false} leaves every page unread: tests and screenshots never
  * call a real site.
@@ -100,6 +107,10 @@ class LinkPreviews {
   }
 
   private void read(Pending page) {
+    if (page.redo() && (page.triesOver() || !PageTexts.isInstagram(page.address()))) {
+      transaction.executeWithoutResult(status -> write(page, PagePreview.NOTHING, null));
+      return;
+    }
     PagePreview preview;
     try {
       preview = pages.read(page.address());
@@ -110,30 +121,56 @@ class LinkPreviews {
     if (loop.stopped()) {
       return;
     }
-    if (preview.title() == null && preview.picture() == null) {
-      pending.done(page.linkId(), page.address());
+    if (!page.redo() && preview.title().texts().title() == null && preview.picture() == null) {
+      pending.done(page.linkId());
       return;
     }
     UUID pictureId = preview.picture() == null ? null : pictures.store(preview.picture());
     try {
-      transaction.executeWithoutResult(status -> write(page, preview.title(), pictureId));
+      transaction.executeWithoutResult(status -> write(page, preview, pictureId));
     } finally {
-      // The Link is gone, has another address by now, or the write failed.
+      // The Link is gone by now or keeps its own, or the write failed.
       pictures.deleteUnused(pictureId);
     }
   }
 
-  private void write(Pending page, String title, UUID pictureId) {
+  /** Gives the Link what was read, and ends its row with it: a Link is never redone twice. */
+  private void write(Pending page, PagePreview preview, @Nullable UUID pictureId) {
     lock.lock();
     links
         .findById(page.linkId())
-        .filter(link -> !link.deleted() && page.address().equals(link.address()))
+        .filter(link -> !link.deleted())
         .ifPresent(
             link -> {
-              pictures.deleteOnceUnused(link.pictureId());
-              link.changePreview(title, pictureId);
-              links.saveAndFlush(link);
+              if (page.redo()) {
+                redo(link, page.address(), preview, pictureId);
+              } else {
+                change(link, preview.title().texts(), pictureId);
+              }
             });
-    pending.done(page.linkId(), page.address());
+    pending.done(page.linkId());
+  }
+
+  /**
+   * What wasn't read is made of the stored title, or stays. So is everything when the stored title
+   * is a post's and the page read has no post's text but another title, a login page's say: the
+   * post would be lost. The texts made take the title's place: made of them again, they would lose
+   * the description.
+   */
+  private void redo(Link link, String address, PagePreview read, @Nullable UUID pictureId) {
+    ReadTitle stored = PageTexts.read(address, link.pageTitle());
+    boolean noTitle = read.title().texts().title() == null;
+    boolean losesPost = stored.isPostLostTo(read.title());
+    change(
+        link,
+        (noTitle || losesPost ? stored : read.title()).texts(),
+        pictureId == null || losesPost ? link.pictureId() : pictureId);
+  }
+
+  private void change(Link link, PageTexts texts, @Nullable UUID pictureId) {
+    // Stays in the store when the Link keeps it.
+    pictures.deleteOnceUnused(link.pictureId());
+    link.changePreview(texts, pictureId);
+    links.saveAndFlush(link);
   }
 }

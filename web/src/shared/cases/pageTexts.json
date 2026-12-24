@@ -1,0 +1,277 @@
+{
+  "_about": "The short title and the description the server makes of a page's title, and how a Link's row goes on after that title (spec #279). The pages, posts and accounts are made up. Run by the server's PageTextsTest (title, description) and the web's descriptionLine.test.ts (line).",
+  "cases": [
+    {
+      "name": "a page title that was cut",
+      "address": "https://example.com/page",
+      "pageTitle": "Зелёный шарф за один вечер: схема, пряжа, спицы и советы для начинающих",
+      "title": "Зелёный шарф за один вечер: схема, пряжа, спицы и советы…",
+      "description": "Зелёный шарф за один вечер: схема, пряжа, спицы и советы для начинающих",
+      "line": "для начинающих"
+    },
+    {
+      "name": "a page title cut at a bar",
+      "address": "https://example.com/page",
+      "pageTitle": "Самые простые ужины из трёх продуктов без духовки и миксера | Кухня Пример",
+      "title": "Самые простые ужины из трёх продуктов без духовки и миксера…",
+      "description": "Самые простые ужины из трёх продуктов без духовки и миксера | Кухня Пример",
+      "line": "Кухня Пример"
+    },
+    {
+      "name": "a page title that names its author first",
+      "address": "https://example.com/page",
+      "pageTitle": "Автор: Мария Примерова — рассказы о зиме, лесе и долгих вечерах у печки",
+      "title": "Автор: Мария Примерова — рассказы о зиме, лесе и долгих…",
+      "description": "Автор: Мария Примерова — рассказы о зиме, лесе и долгих вечерах у печки",
+      "line": "вечерах у печки"
+    },
+    {
+      "name": "a post's other lines",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники за 15 минут\nТворог, яйцо, мука\n\nЖарить на среднем огне\"",
+      "title": "Сырники за 15 минут…",
+      "description": "Кухня Пример: Сырники за 15 минут\nТворог, яйцо, мука\n\nЖарить на среднем огне",
+      "line": "Творог, яйцо, мука\n\nЖарить на среднем огне"
+    },
+    {
+      "name": "the rest of a long first line",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники на завтрак для всей большой семьи и гостей с вареньем из вишни\nТворог\"",
+      "title": "Сырники на завтрак для всей большой семьи и гостей с…",
+      "description": "Кухня Пример: Сырники на завтрак для всей большой семьи и гостей с вареньем из вишни\nТворог",
+      "line": "вареньем из вишни\nТворог"
+    },
+    {
+      "name": "a title of exactly 60 characters with its «…»",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники на завтрак для всей большой семьи и для всех гостей\nТворог\"",
+      "title": "Сырники на завтрак для всей большой семьи и для всех гостей…",
+      "description": "Кухня Пример: Сырники на завтрак для всей большой семьи и для всех гостей\nТворог",
+      "line": "Творог"
+    },
+    {
+      "name": "a dash dropped before «…»",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники на завтрак для всей большой семьи и для всех гостей — это просто\"",
+      "title": "Сырники на завтрак для всей большой семьи и для всех гостей…",
+      "description": "Кухня Пример: Сырники на завтрак для всей большой семьи и для всех гостей — это просто",
+      "line": "это просто"
+    },
+    {
+      "name": "a closing quote",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Пирог к чаю на праздник для всей большой семьи «Новая осень», с яблоками\"",
+      "title": "Пирог к чаю на праздник для всей большой семьи «Новая осень…",
+      "description": "Кухня Пример: Пирог к чаю на праздник для всей большой семьи «Новая осень», с яблоками",
+      "line": "с яблоками"
+    },
+    {
+      "name": "a quoted word next",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники на завтрак для всей большой семьи и для всех гостей: «Те самые»\"",
+      "title": "Сырники на завтрак для всей большой семьи и для всех гостей…",
+      "description": "Кухня Пример: Сырники на завтрак для всей большой семьи и для всех гостей: «Те самые»",
+      "line": "«Те самые»"
+    },
+    {
+      "name": "a straight quote next",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники на завтрак для всей большой семьи и для всех гостей, \"те самые\"\"",
+      "title": "Сырники на завтрак для всей большой семьи и для всех гостей…",
+      "description": "Кухня Пример: Сырники на завтрак для всей большой семьи и для всех гостей, \"те самые\"",
+      "line": "\"те самые\""
+    },
+    {
+      "name": "a bracket next",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники\n(без муки)\"",
+      "title": "Сырники…",
+      "description": "Кухня Пример: Сырники\n(без муки)",
+      "line": "(без муки)"
+    },
+    {
+      "name": "a mention next",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Спасибо за рецепт\n@primer\"",
+      "title": "Спасибо за рецепт…",
+      "description": "Кухня Пример: Спасибо за рецепт\n@primer",
+      "line": "@primer"
+    },
+    {
+      "name": "an emoji next",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники\n🥞 и чай\"",
+      "title": "Сырники…",
+      "description": "Кухня Пример: Сырники\n🥞 и чай",
+      "line": "🥞 и чай"
+    },
+    {
+      "name": "a number below zero next",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Скидки на формы\n-10% до пятницы\"",
+      "title": "Скидки на формы…",
+      "description": "Кухня Пример: Скидки на формы\n-10% до пятницы",
+      "line": "-10% до пятницы"
+    },
+    {
+      "name": "a list",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники:\n- творог\n- яйцо\"",
+      "title": "Сырники…",
+      "description": "Кухня Пример: Сырники:\n- творог\n- яйцо",
+      "line": "творог\n- яйцо"
+    },
+    {
+      "name": "dots and hashtags between the lines",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники...\n.\n.\n#завтрак #творог\n\n\n\nТворог, яйцо\"",
+      "title": "Сырники…",
+      "description": "Кухня Пример: Сырники...\n.\n.\n\nТворог, яйцо",
+      "line": "Творог, яйцо"
+    },
+    {
+      "name": "lines of emoji before the title",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"✨✨\n\n🥞\nСырники\nТворог\"",
+      "title": "Сырники…",
+      "description": "Кухня Пример: ✨✨\n\n🥞\nСырники\nТворог",
+      "line": "Творог"
+    },
+    {
+      "name": "a colon in the account",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Дом: кухня в Instagram : \"Сырники\nТворог\"",
+      "title": "Сырники…",
+      "description": "Дом: кухня: Сырники\nТворог",
+      "line": "Творог"
+    },
+    {
+      "name": "a colon in the title",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Рецепт: сырники\nТворог\"",
+      "title": "Рецепт: сырники…",
+      "description": "Кухня Пример: Рецепт: сырники\nТворог",
+      "line": "Творог"
+    },
+    {
+      "name": "an account that starts as the title",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Сырники дома в Instagram : \"Сырники\nТворог\"",
+      "title": "Сырники…",
+      "description": "Сырники дома: Сырники\nТворог",
+      "line": "Творог"
+    },
+    {
+      "name": "an account that has the title's start",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Дом: Сырная в Instagram : \"Сыр\nТворог\"",
+      "title": "Сыр…",
+      "description": "Дом: Сырная: Сыр\nТворог",
+      "line": "Творог"
+    },
+    {
+      "name": "a long word cut inside",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"ОченьдлинноесловоОченьдлинноесловоОченьдлинноесловоОченьдлинноеслово, а потом другие\"",
+      "title": "ОченьдлинноесловоОченьдлинноесловоОченьдлинноесловоОченьдли…",
+      "description": "Кухня Пример: ОченьдлинноесловоОченьдлинноесловоОченьдлинноесловоОченьдлинноеслово, а потом другие",
+      "line": "а потом другие"
+    },
+    {
+      "name": "a long address cut at its hyphen",
+      "address": "https://example.com/page",
+      "pageTitle": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-b и чай",
+      "title": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "description": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-b и чай",
+      "line": "и чай"
+    },
+    {
+      "name": "a straight quote that closes",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Пирог к чаю на праздник для всей большой семьи \"Новая осень\", с яблоками\"",
+      "title": "Пирог к чаю на праздник для всей большой семьи \"Новая осень…",
+      "description": "Кухня Пример: Пирог к чаю на праздник для всей большой семьи \"Новая осень\", с яблоками",
+      "line": "с яблоками"
+    },
+    {
+      "name": "an account named «Автор»",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Автор в Instagram : \"Сырники\nТворог\"",
+      "title": "Сырники…",
+      "description": "Автор: Сырники\nТворог",
+      "line": "Творог"
+    },
+    {
+      "name": "a long address cut at its «#»",
+      "address": "https://example.com/page",
+      "pageTitle": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa# и чай",
+      "title": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "description": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa# и чай",
+      "line": "и чай"
+    },
+    {
+      "name": "nothing but the title, after emoji",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"✨\nСырники\"",
+      "title": "Сырники",
+      "description": "Кухня Пример: ✨\nСырники",
+      "line": null
+    },
+    {
+      "name": "nothing but a title with its own dots, after emoji",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"✨\nЖдём…\"",
+      "title": "Ждём…",
+      "description": "Кухня Пример: ✨\nЖдём…",
+      "line": null
+    },
+    {
+      "name": "only signs",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Сырники\n!!!\"",
+      "title": "Сырники…",
+      "description": "Кухня Пример: Сырники\n!!!",
+      "line": null
+    },
+    {
+      "name": "only the end of a cut word",
+      "address": "https://example.com/page",
+      "pageTitle": "ОченьдлинноесловоОченьдлинноесловоОченьдлинноесловоОченьдлинноеслово",
+      "title": "ОченьдлинноесловоОченьдлинноесловоОченьдлинноесловоОченьдли…",
+      "description": "ОченьдлинноесловоОченьдлинноесловоОченьдлинноесловоОченьдлинноеслово",
+      "line": null
+    },
+    {
+      "name": "the account alone, that starts as the title",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Сырники дома в Instagram : \"Сырники\"",
+      "title": "Сырники",
+      "description": "Автор: Сырники дома",
+      "line": "Автор: Сырники дома"
+    },
+    {
+      "name": "the account alone, named as the title",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Сырники в Instagram : \"Сырники\"",
+      "title": "Сырники",
+      "description": "Автор: Сырники",
+      "line": "Автор: Сырники"
+    },
+    {
+      "name": "the account alone, of the post «Автор»",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Автор\"",
+      "title": "Автор",
+      "description": "Автор: Кухня Пример",
+      "line": "Автор: Кухня Пример"
+    },
+    {
+      "name": "the account alone, under a title with its own dots",
+      "address": "https://www.instagram.com/p/abc/",
+      "pageTitle": "Кухня Пример в Instagram : \"Кухня…\"",
+      "title": "Кухня…",
+      "description": "Автор: Кухня Пример",
+      "line": "Автор: Кухня Пример"
+    }
+  ]
+}

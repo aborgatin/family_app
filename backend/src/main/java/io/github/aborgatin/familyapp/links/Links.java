@@ -51,8 +51,9 @@ public interface Links {
   Optional<SavedLink> link(UUID linkId, UUID memberId);
 
   /**
-   * The Links this Member sees whose title shown ({@link SavedLink#shownTitle}), note or address
-   * contains {@code text}, ignoring case and ё/е, newest first; none for a blank text.
+   * The Links this Member sees whose title or description shown ({@link SavedLink#shownTitle},
+   * {@link SavedLink#shownDescription}), note or address contains {@code text}, ignoring case and
+   * ё/е, newest first; none for a blank text.
    */
   List<SavedLink> search(UUID memberId, String text);
 }

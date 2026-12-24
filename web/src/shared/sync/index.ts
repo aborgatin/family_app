@@ -6,6 +6,7 @@ export { claimLocalStore, ownerCopy, saveOwnerCopy } from './localStore';
 export {
   byId,
   usePulled,
+  usePulledRows,
   useTablePulled,
   useRows,
   useSyncedRows,
@@ -19,6 +20,15 @@ export {
   type RowForget,
   type RowWrite,
 } from './rows';
+export {
+  deferDelete,
+  dropDeferredDelete,
+  finishDelete,
+  undoDelete,
+  useDeferredDelete,
+  useDeferredDeleteIds,
+  type DeferredDelete,
+} from './deferredDelete';
 export { nameBasedId } from './nameBasedId';
 export { useSaveRejection } from './saveRejection';
 export type { Row, SyncedTable } from './localStore';

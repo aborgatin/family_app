@@ -27,6 +27,11 @@ public final class LinkOperations {
         "link", id, "{\"folderId\":\"%s\",\"address\":\"%s\"}".formatted(folderId, address));
   }
 
+  /** Pushes this address for a Link that is there. */
+  public static String address(UUID id, String address) {
+    return SyncRequests.upsert("link", id, "{\"address\":\"%s\"}".formatted(address));
+  }
+
   /** Moves the Link to the Folder. */
   public static String move(UUID id, UUID folderId) {
     return SyncRequests.upsert("link", id, "{\"folderId\":\"%s\"}".formatted(folderId));

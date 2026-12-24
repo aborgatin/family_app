@@ -1,10 +1,13 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.LinkOperations.address;
 import static io.github.aborgatin.familyapp.LinkOperations.folderVisibility;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.LinkOperations.move;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
@@ -25,12 +28,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
- * A Link's preview (spec #235, ticket #263): the title and picture of its page, read some time
- * after it is saved, through the pull and {@code GET /api/links/pictures/{id}}.
+ * A Link's preview (spec #235, ticket #263): the title, description and picture of its page, read
+ * some time after it is saved, through the pull and {@code GET /api/links/pictures/{id}}.
  */
 class LinkPreviewsTest extends PreviewTest {
 
   static final String FILM = "http://kino.example/film";
+  static final String REEL = "http://www.instagram.com/reel/abc/";
   static final String POSTER = "http://kino.example/poster.jpg";
   static final String FILM_PAGE =
       """
@@ -113,20 +117,7 @@ class LinkPreviewsTest extends PreviewTest {
 
   /** The page answers {@link #FILM_PAGE} once {@code answer} is counted down. */
   void slowly(String address, CountDownLatch reading, CountDownLatch answer) {
-    internet.handles(
-        address,
-        exchange -> {
-          reading.countDown();
-          try {
-            assertThat(answer.await(10, TimeUnit.SECONDS)).isTrue();
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-          }
-          byte[] page = FILM_PAGE.getBytes(StandardCharsets.UTF_8);
-          exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
-          exchange.sendResponseHeaders(200, page.length);
-          exchange.getResponseBody().write(page);
-        });
+    internet.heldPage(address, FILM_PAGE, reading, answer);
   }
 
   @Test
@@ -231,52 +222,14 @@ class LinkPreviewsTest extends PreviewTest {
   }
 
   @Test
-  void anAddressChangedWhileThePageIsReadGetsItsOwnPreviewOnly() throws Exception {
-    filmIsOnline();
-    CountDownLatch reading = new CountDownLatch(1);
-    CountDownLatch answer = new CountDownLatch(1);
-    slowly(FILM, reading, answer);
-    internet.page("http://books.example/dune", "<title>Дюна, роман</title>");
-    save(FILM);
-    assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
-
-    pushApplied(
-        boris, SyncRequests.upsert("link", film, "{\"address\":\"http://books.example/dune\"}"));
-    answer.countDown();
-
-    LockWaits.waitUntil(() -> field(film, "pageTitle") != null);
-    assertThat(field(film, "pageTitle")).isEqualTo("Дюна, роман");
-    assertThat(field(film, "pictureId")).isNull();
-    awaitNoFiles();
-  }
-
-  @Test
-  void aChangedAddressGetsANewPreviewAndTheOldOneGoesAtOnce() throws Exception {
-    String old = savedWithPicture();
-    CountDownLatch reading = new CountDownLatch(1);
-    CountDownLatch answer = new CountDownLatch(1);
-    slowly("http://books.example/dune", reading, answer);
-
-    pushApplied(
-        boris, SyncRequests.upsert("link", film, "{\"address\":\"http://books.example/dune\"}"));
-
-    assertThat(field(film, "pageTitle")).isNull();
-    assertThat(field(film, "pictureId")).isNull();
-    assertThat(statusOf(anna, old)).isEqualTo(404);
-    awaitNoFiles();
-    internet.answers("http://books.example/poster.jpg", 200, "image/jpeg", Photos.jpeg(100, 100));
-    answer.countDown();
-    awaitTitle("Дюна: часть «третья»");
-    assertThat(field(film, "pictureId")).isNotNull().isNotEqualTo(old);
-  }
-
-  @Test
-  void theSameAddressAgainKeepsThePreview() throws Exception {
+  void aPushOfTheAddressReadsNoPageAgain() throws Exception {
     String picture = savedWithPicture();
 
+    SyncRequests.push(boris, address(film, "http://books.example/dune"))
+        .andExpect(jsonPath("$.results[*].code", contains("link.address_immutable")));
     pushApplied(
         boris,
-        SyncRequests.upsert("link", film, "{\"address\":\"%s\"}".formatted(FILM)),
+        address(film, FILM),
         SyncRequests.upsert("link", film, "{\"pageTitle\":\"Моё\",\"pictureId\":null}"));
     previewsRead();
 
@@ -370,11 +323,132 @@ class LinkPreviewsTest extends PreviewTest {
   }
 
   @Test
-  void aVeryLongTitleIsCutAndControlCharactersAreNot() throws Exception {
+  void aLongTitleIsCutAndWholeInTheDescriptionWithoutControlCharacters() throws Exception {
     internet.page(FILM, "<title>&#1;🎬&#x202E;" + "я".repeat(400) + "</title>");
 
     save(FILM);
-    awaitTitle("🎬" + "я".repeat(299));
+    awaitTitle("🎬" + "я".repeat(58) + "…");
+    assertThat(field(film, "pageDescription")).isEqualTo("🎬" + "я".repeat(400));
+  }
+
+  static final String POST_TEXT =
+      "Кухня Пример: Сырники за 15 минут\nТворог, яйцо, мука\n\nЖарить на среднем огне";
+
+  /** A made-up post, as Instagram's page gives one. */
+  void postIsOnline() {
+    internet.page(
+        REEL,
+        """
+        <title>Instagram</title><meta property="og:site_name" content="Instagram">
+        <meta property="og:title" content="Кухня Пример в Instagram : &quot;Сырники за 15 минут
+        Творог, яйцо, мука
+
+        Жарить на среднем огне
+
+        #сырники #завтрак&quot;">
+        """);
+  }
+
+  @Test
+  void aPostGivesAShortTitleAndItsWholeTextToWhoSeesTheLink() throws Exception {
+    postIsOnline();
+    save(REEL);
+    awaitTitle("Сырники за 15 минут…");
+
+    assertThat(SyncRequests.fields(boris, "link", film))
+        .containsEntry("pageDescription", POST_TEXT)
+        .containsEntry("description", null)
+        .containsEntry("title", null)
+        .containsEntry("note", null);
+
+    long before = SyncRequests.version(SyncRequests.pull(boris, 0));
+    pushApplied(anna, move(film, annasOwn));
+
+    assertThat(annasFilm()).containsEntry("pageDescription", POST_TEXT);
+    assertThat(SyncRequests.change(boris, before, "link", film))
+        .containsEntry("deleted", true)
+        .doesNotContainKey("fields");
+  }
+
+  @Test
+  void aPushOfThePagesDescriptionIsLeftOutAndTheMembersOwnWins() throws Exception {
+    postIsOnline();
+    save(REEL);
+    awaitTitle("Сырники за 15 минут…");
+
+    pushApplied(boris, SyncRequests.upsert("link", film, "{\"pageDescription\":\"Чужое\"}"));
+    assertThat(field(film, "pageDescription")).isEqualTo(POST_TEXT);
+    assertThat(shownDescription()).isEqualTo(POST_TEXT);
+
+    pushApplied(boris, SyncRequests.upsert("link", film, "{\"description\":\" Наше \"}"));
+    assertThat(field(film, "description")).isEqualTo("Наше");
+    assertThat(field(film, "pageDescription")).isEqualTo(POST_TEXT);
+    assertThat(shownDescription()).isEqualTo("Наше");
+
+    pushApplied(boris, SyncRequests.upsert("link", film, "{\"description\":null}"));
+    assertThat(shownDescription()).isEqualTo(POST_TEXT);
+  }
+
+  @Test
+  void aTextEqualToThePagesIsNotKeptAsTheMembersOwn() throws Exception {
+    postIsOnline();
+    save(REEL);
+    awaitTitle("Сырники за 15 минут…");
+    pushApplied(
+        boris,
+        SyncRequests.upsert("link", film, "{\"title\":\"Завтрак\",\"description\":\"Наше\"}"));
+
+    pushApplied(
+        boris,
+        SyncRequests.upsert("link", film, "{\"title\":\" Сырники за 15 минут… \"}"),
+        SyncRequests.upsert(
+            "link", film, "{\"description\":\"%s\"}".formatted(POST_TEXT.replace("\n", "\\n"))));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", null)
+        .containsEntry("description", null)
+        .containsEntry("pageTitle", "Сырники за 15 минут…")
+        .containsEntry("pageDescription", POST_TEXT);
+  }
+
+  @Test
+  void textsWrittenWhileThePageWasReadStay() throws Exception {
+    CountDownLatch reading = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    slowly(FILM, reading, answer);
+    save(FILM);
+    assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
+
+    pushApplied(
+        boris,
+        SyncRequests.upsert(
+            "link",
+            film,
+            "{\"title\":\"%s\",\"description\":\"Наше\"}".formatted("я".repeat(300))));
+    answer.countDown();
+
+    awaitTitle("Дюна: часть «третья»");
+    assertThat(field(film, "title")).isEqualTo("я".repeat(300));
+    assertThat(field(film, "description")).isEqualTo("Наше");
+  }
+
+  @Test
+  void theSearchLooksInTheDescriptionShown() throws Exception {
+    postIsOnline();
+    save(REEL);
+    awaitTitle("Сырники за 15 минут…");
+    UUID annaId = UUID.fromString(SyncRequests.memberId(anna));
+
+    assertThat(links.search(annaId, "среднем ОГНЕ")).extracting(SavedLink::id).contains(film);
+    assertThat(links.search(annaId, "завтрак")).isEmpty();
+
+    pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"К чаю\"}"));
+    assertThat(links.search(annaId, "огне")).isEmpty();
+    assertThat(links.search(annaId, "к чаю")).extracting(SavedLink::id).containsExactly(film);
+  }
+
+  String shownDescription() {
+    return links.links(List.of(film)).get(film).shownDescription();
   }
 
   @Test
@@ -405,12 +479,11 @@ class LinkPreviewsTest extends PreviewTest {
   @ParameterizedTest
   @ValueSource(strings = {"Instagram", " instagram "})
   void aPageThatOnlyNamesItsSiteGivesNothing(String title) throws Exception {
-    String reel = "http://www.instagram.com/reel/abc/";
     internet.page(
-        reel,
+        REEL,
         "<title>%s</title><meta property=\"og:image\" content=\"/logo.png\">".formatted(title));
 
-    save(reel);
+    save(REEL);
     previewsRead();
 
     assertThat(field(film, "pageTitle")).isNull();
@@ -419,13 +492,12 @@ class LinkPreviewsTest extends PreviewTest {
 
   @Test
   void aRedirectToALoginPageGivesNothing() throws Exception {
-    String reel = "http://www.instagram.com/reel/abc/";
-    internet.redirects(reel, "/accounts/login/?next=%2Freel%2Fabc%2F");
+    internet.redirects(REEL, "/accounts/login/?next=%2Freel%2Fabc%2F");
     internet.page(
         "http://www.instagram.com/accounts/login/?next=%2Freel%2Fabc%2F",
         "<title>Login • Instagram</title>");
 
-    save(reel);
+    save(REEL);
     previewsRead();
 
     assertThat(internet.requests()).hasSize(3);

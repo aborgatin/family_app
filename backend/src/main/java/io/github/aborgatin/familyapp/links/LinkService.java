@@ -64,13 +64,13 @@ class LinkService implements SyncableTable {
 
   /**
    * An upsert saves the Link ({@code folderId} and {@code address} required; the pushing Member
-   * becomes the Creator) or changes the fields it carries; {@code folderId} moves it. A delete
-   * soft-deletes. {@code videoId: null} removes the Kept video, not from a Link without an address,
-   * which would have nothing left ({@code link.video_only}); a video comes only by its upload
-   * ({@link KeptVideos}). A new address, on either, has its page read later ({@link LinkPreviews})
-   * and, without a Kept video, is a job for the downloader ({@link VideoDownloads}). Delete wins,
-   * also over saving into a deleted Folder. A Link in another Member's Private Folder, and such a
-   * Folder, are {@code folder.not_found} (A1).
+   * becomes the Creator) or changes the fields it carries, never the address ({@code
+   * link.address_immutable}); {@code folderId} moves it. A delete soft-deletes. {@code videoId:
+   * null} removes the Kept video, not from a Link without an address, which would have nothing left
+   * ({@code link.video_only}); a video comes only by its upload ({@link KeptVideos}). A new Link
+   * has its page read later ({@link LinkPreviews}) and is a job for the downloader ({@link
+   * VideoDownloads}). Delete wins, also over saving into a deleted Folder. A Link in another
+   * Member's Private Folder, and such a Folder, are {@code folder.not_found} (A1).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -96,7 +96,7 @@ class LinkService implements SyncableTable {
     Link link =
         new Link(operation.id(), folder.id(), operation.memberId(), clock.instant(), details);
     save(link, operation.via());
-    downloads.newAddress(link);
+    downloads.add(link);
     previews.add(operation.id(), Objects.requireNonNull(details.address()));
     if (!operation.quiet()) {
       added(folder.id(), operation.id(), operation.memberId(), operation.via());
@@ -208,21 +208,10 @@ class LinkService implements SyncableTable {
 
   private Outcome change(Operation operation, Link link, Folder from) {
     Folder to = operation.has("folderId") ? target(operation, link, from) : from;
-    LinkDetails details = LinkDetails.after(operation, link);
-    String address = details.address();
-    boolean anotherPage = address != null && !address.equals(link.address());
-    link.replace(details);
+    link.replace(LinkDetails.after(operation, link));
     link.moveTo(to.id());
-    if (anotherPage) {
-      pictures.deleteOnceUnused(link.pictureId());
-      link.changePreview(null, null);
-      previews.add(link.id(), address);
-    }
     if (operation.has("videoId")) {
       removeVideo(operation, link);
-    }
-    if (anotherPage) {
-      downloads.newAddress(link);
     }
     links.saveAndFlush(link);
     if (from.isPrivate() && !to.id().equals(from.id()) && !operation.quiet()) {
@@ -308,7 +297,9 @@ class LinkService implements SyncableTable {
           fields.put("address", link.address());
           fields.put("title", link.title());
           fields.put("note", link.note());
+          fields.put("description", link.description());
           fields.put("pageTitle", link.pageTitle());
+          fields.put("pageDescription", link.pageDescription());
           fields.put("pictureId", link.pictureId() == null ? null : link.pictureId().toString());
           KeptVideo video = link.video();
           fields.put("videoId", video == null ? null : video.id().toString());

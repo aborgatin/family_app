@@ -16,12 +16,14 @@ import {
   pushDevice,
   rejectPushes,
   rowActions,
+  rowMenu,
   section,
   shortenTimer,
   sqlEscaped,
   toSection,
   today,
   updateInstalling,
+  underWorker,
 } from "./helpers.mjs";
 
 /** The «+» of «Взрослые и дети», named «Добавить» (#226). */
@@ -51,7 +53,7 @@ const ACTION_ADDED = {
 const childCard = (name) =>
   `role=region[name="Дети"] >> role=link[name=/${name}/]`;
 const ITEM = 'role=textbox[name="Товар «Молоко 3,2%»"]';
-/** Steps from the List screen to its «⋯» menu: «Закрепить на главной» … «Настройки» (#214). */
+/** Opens the nav bar's «⋯»: on the List screen the List menu, «Настройки» … «Удалить» (#286). */
 const LIST_MENU = { click: 'role=banner >> role=button[name="Ещё"]' };
 /** Steps from Home (or «Списки») to the «Настройки списка» screen of the List with this name. */
 const listSettings = (name) => [
@@ -59,6 +61,19 @@ const listSettings = (name) => [
   LIST_MENU,
   { click: 'role=menuitem[name="Настройки"]' },
   { waitFor: 'role=textbox[name="Название"]' },
+];
+/** Steps from Home (or «Списки») to the question of «Удалить» in the «⋯» of the List `name`. */
+const listDeleteQuestion = (name) => [
+  { click: `role=link[name=/${name}/]` },
+  LIST_MENU,
+  { click: 'role=menuitem[name="Удалить"]' },
+  { waitFor: "role=dialog" },
+];
+/** Steps from Home or «Списки» that delete the List `name`; the message offers «Отменить» (#287). */
+const deleteList = (name) => [
+  ...listDeleteQuestion(name),
+  { click: 'role=dialog >> role=button[name="Удалить"]' },
+  { waitFor: `role=alert >> text=Список „${name}“ удалён` },
 ];
 /** Steps from Home that turn «Переносить купленное вниз» off on «Гипермаркет» and go back to it. */
 const keepBoughtInPlaceOn = [
@@ -543,6 +558,50 @@ const linkPreviews = async (page, { sql }) => {
     WHERE id = '11c00000-0000-4000-8000-000000000005';`);
   await page.reload();
 };
+/**
+ * Gives two Links of `fillLinks` the descriptions the server makes of their pages (#281), by SQL: the
+ * Instagram one a made-up post's text, long and with line breaks; the site's one its whole title.
+ */
+const linkDescriptions = async (page, { sql }) => {
+  await sql(`
+    UPDATE link SET page_title = 'Дюны на закате снимали четыре вечера подряд…',
+      page_description = 'Пример Кино: Дюны на закате снимали четыре вечера подряд.' || E'\\n\\n'
+        || 'Свет держится минут двадцать, поэтому каждый кадр сначала репетировали днём, а вечером снимали с первого раза.'
+        || E'\\n\\nЧто взяли с собой:\\n— три камеры и запасные батареи\\n— палатку от ветра\\n— много воды\\n\\n'
+        || 'Спасибо @primer за фотографии со съёмок. Следующая часть будет о звуке: как записать тишину в пустыне и не записать ветер.'
+    WHERE id = '11c00000-0000-4000-8000-000000000002';
+    UPDATE link SET page_title = 'Зелёная миля (1999): о фильме, актёры, отзывы зрителей и…',
+      page_description = 'Зелёная миля (1999): о фильме, актёры, отзывы зрителей и критиков, где посмотреть'
+    WHERE id = '11c00000-0000-4000-8000-000000000004';`);
+  await page.reload();
+};
+/**
+ * Checks in a real browser, which lays text out, that an empty «Описание» and «Заметка» are one line
+ * high (on touch a whole 44px target) and grow with what is typed; Esc puts the saved text back.
+ */
+const textsGrowFromOneLine = async (page) => {
+  for (const name of ["Описание", "Заметка"]) {
+    const field = page.getByRole("textbox", { name });
+    const measure = () =>
+      field.evaluate((element) => ({
+        height: element.getBoundingClientRect().height,
+        line: parseFloat(getComputedStyle(element).lineHeight),
+        touch: matchMedia("(pointer: coarse)").matches,
+      }));
+    const empty = await measure();
+    const wanted = empty.touch ? 44 : empty.line;
+    if (Math.abs(empty.height - wanted) > 1) {
+      throw new Error(`empty «${name}» isn't one line high: ${JSON.stringify(empty)}`);
+    }
+    await field.fill("Раз\nДва\nТри\nЧетыре");
+    const filled = await measure();
+    if (filled.height < 4 * filled.line) {
+      throw new Error(`«${name}» doesn't grow with its text: ${JSON.stringify(filled)}`);
+    }
+    await field.press("Escape");
+    await field.blur();
+  }
+};
 /** Steps on /links that fill it, with previews, and open the Folder «Кино» with its pictures drawn. */
 const cinemaPictures = [
   fillLinks,
@@ -574,6 +633,32 @@ const videoFromPhone = [
   { click: 'role=dialog >> role=button[name="Готово"]' },
   { waitFor: "role=link[name=/С телефона/]" },
 ];
+/** Plays Device copies (#290) in the blocked service worker's place. */
+const playsFromDevice = (page) =>
+  page.route("**/device-videos/*", (route) =>
+    route.fulfill({ contentType: "video/mp4", body: VIDEO }),
+  );
+/** Steps on /links to the screen of «Дюна» with its video, with a service worker as it were. */
+const filmWithVideo = [
+  playsFromDevice,
+  ...cinemaFolder,
+  { click: "role=link[name=/^Дюна/]" },
+  ...addVideo,
+];
+/** Steps on that screen that save the video on the device, for real. */
+const saveOnDevice = [
+  { click: 'role=button[name="Сохранить на устройство"]' },
+  { waitFor: "text=На этом устройстве" },
+];
+/** Reads of a video's bytes by the app wait for ever, or are answered with `status`. */
+const videoReads = (status) => (page) =>
+  page.route("**/api/links/videos/*", (route) =>
+    route.request().resourceType() === "media"
+      ? route.continue()
+      : status === undefined
+        ? undefined
+        : route.fulfill({ status, json: { code: "internal", params: {} } }),
+  );
 /**
  * Plays the video on show and jumps to its ninth second, checking that a real browser does both, and
  * read it by byte ranges: the one test of playback that isn't faked (#267).
@@ -1209,7 +1294,8 @@ export default {
         { waitFor: "role=alert >> text=Поездки появятся скоро" },
       ],
     },
-    // A List's «⋯» (#214): «Открепить от главной» on a pinned one, then «Настройки».
+    // The List menu (#286), the Owner's: «Настройки», «Открепить от главной» on a pinned List, and
+    // «Удалить» in red.
     {
       name: "list-menu",
       path: "/",
@@ -1232,6 +1318,55 @@ export default {
         { waitFor: "text=Задач пока нет" },
         LIST_MENU,
         { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
+    },
+    // Борис's List: no «Удалить» for Анна.
+    {
+      name: "list-menu-not-owner",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Гараж/]" },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
+    },
+
+    // The same menu on a List's row (#288): a long press on touch, a right-click with a mouse. The
+    // row stays grey, and the menu lies under it.
+    {
+      name: "list-row-menu",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        rowMenu("Гипермаркет"),
+        { waitFor: "role=menuitem[name=/главной/]" },
+      ],
+    },
+    // Its «Удалить» asks, on the same screen.
+    {
+      name: "list-row-menu-delete",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        rowMenu("Гипермаркет"),
+        // A tap where the menu was opened by touch: a mouse click there would show a focus ring.
+        async (page, { hasTouch }) => {
+          const entry = page.locator('role=menuitem[name="Удалить"]');
+          await (hasTouch ? entry.tap() : entry.click());
+        },
+        { waitFor: "role=dialog" },
+      ],
+    },
+    // On «Закреплённые» of Home, near the bottom of the screen.
+    {
+      name: "home-row-menu",
+      path: "/",
+      fullPage: false,
+      steps: [
+        rowMenu("Супермаркет", section("Закреплённые")),
+        { waitFor: 'role=menuitem[name="Открепить от главной"]' },
       ],
     },
 
@@ -1509,6 +1644,31 @@ export default {
         ...addSteps(["Смета"]),
         LIST_MENU,
         { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
+    },
+    // A pinned Goal list's row on Home: its menu holds only «Открепить от главной» (#288).
+    {
+      name: "home-row-menu-goal",
+      group: "Goals: a Goal",
+      path: "/",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...goalsHub,
+        ...newGoal({ name: "Ремонт", area: "Дом", byTasks: true }),
+        ...openGoal("Ремонт"),
+        ...addSteps(["Смета"]),
+        LIST_MENU,
+        { click: 'role=menuitem[name="Закрепить на главной"]' },
+        // Stored by now, so leaving the page keeps it.
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Открепить от главной"]' },
+        async (page) => {
+          await page.goto("/");
+        },
+        // The seed's own List «Ремонт» isn't pinned.
+        rowMenu("Ремонт", section("Закреплённые")),
+        { waitFor: 'role=menuitem[name="Открепить от главной"]' },
       ],
     },
     // Deleting a Goal with steps: «Вместе с ней удалятся 4 задачи.» (#158).
@@ -2766,7 +2926,7 @@ export default {
 
     // «Настройки списка», opened from «Настройки» in the List screen's «⋯»
     { name: "list-settings", path: "/", steps: listSettings("Супермаркет") },
-    // Борис's Shared List: Анна may rename it, but sees no Visibility and no «Удалить список».
+    // Борис's Shared List: Анна may rename it, but sees no Visibility.
     {
       name: "list-settings-not-owner",
       path: "/lists",
@@ -2844,26 +3004,58 @@ export default {
       localStorage: { "family-app.lists-kind": "TODO" },
       steps: listSettings("Ремонт"),
     },
+    // «Удалить» in the List menu (#286): a Shared List's question says it goes for both Members.
     {
       name: "list-delete-confirm",
       path: "/",
       fullPage: false,
-      steps: [
-        ...listSettings("Аптека"),
-        { click: 'role=button[name="Удалить список"]' },
-        { waitFor: "role=dialog" },
-        { wait: 400 },
-      ],
+      steps: [...listDeleteQuestion("Аптека"), { wait: 400 }],
     },
+    {
+      name: "list-delete-confirm-private",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      fullPage: false,
+      steps: [...listDeleteQuestion("Ремонт"), { wait: 400 }],
+    },
+    // Deleted: back on Home, «Список „Аптека“ удалён» with «Отменить» for 7 seconds (#287).
     {
       name: "list-deleted",
       path: "/",
       isolate: true,
+      fullPage: false,
       steps: [
-        ...listSettings("Аптека"),
-        { click: 'role=button[name="Удалить список"]' },
-        { click: 'role=dialog >> role=button[name="Удалить"]' },
+        ...deleteList("Аптека"),
         { waitFor: 'role=heading[name="Семья"]' },
+        { wait: 400 },
+      ],
+    },
+    // The same on «Списки», which it was opened from.
+    {
+      name: "lists-deleted",
+      path: "/lists",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...deleteList("Гипермаркет"),
+        { waitFor: 'role=heading[level=1][name="Списки"]' },
+        { wait: 400 },
+      ],
+    },
+    // A second List deleted meanwhile finishes the first delete, which the server rejects: the
+    // reason and the second one's «Отменить», one above the other.
+    {
+      name: "list-deleted-rejected",
+      path: "/",
+      isolate: true,
+      fullPage: false,
+      initScript: rejectPushes("list.owner_only"),
+      steps: [
+        ...deleteList("Аптека"),
+        { waitFor: 'role=heading[name="Семья"]' },
+        ...deleteList("Супермаркет"),
+        { waitFor: "role=alert >> text=/Не удалось сохранить/" },
+        { waitFor: "role=alert >> text=Список „Супермаркет“ удалён" },
         { wait: 400 },
       ],
     },
@@ -2876,12 +3068,19 @@ export default {
         ...listSettings("Аптека"),
         async (page) => {
           const other = await page.context().newPage();
-          await other.goto(page.url());
-          await other.locator('role=button[name="Удалить список"]').click();
+          await other.goto(page.url().replace(/\/settings$/, ""));
+          await other.locator(LIST_MENU.click).click();
+          await other.locator('role=menuitem[name="Удалить"]').click();
           await other
             .locator('role=dialog >> role=button[name="Удалить"]')
             .click();
-          await other.locator('role=heading[name="Семья"]').waitFor();
+          await other.locator('role=heading[name="Списки"]').waitFor();
+          // Closing the tab while «Отменить» is offered would keep the List: ⓧ deletes it now.
+          const sent = other.waitForResponse((r) => r.url().includes("/api/sync/push"));
+          await other
+            .locator('role=alert >> role=button[name="Закрыть"]')
+            .click();
+          await sent;
           await other.close();
         },
         { waitFor: "role=alert" },
@@ -3762,6 +3961,17 @@ export default {
           waitFor: `${section("Профиль")} >> role=textbox[name="Размер обуви"]`,
         },
         { waitFor: 'role=region[name="Списки"] >> role=link[name=/Школа/]' },
+      ],
+    },
+    {
+      // The List menu of a Child list's row (#288).
+      name: "child-row-menu",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: childCard("Маша") },
+        rowMenu("Школа", section("Списки")),
+        { waitFor: 'role=menuitem[name="Удалить"]' },
       ],
     },
     {
@@ -4830,6 +5040,32 @@ export default {
         { waitFor: 'role=link[name=/^Зелёная миля/] >> img[style*="visible"]' },
       ],
     },
+    // Descriptions (#281): one line of a post and of a long page title, after the title; two Links without.
+    {
+      name: "folder-descriptions",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { click: "role=link[name=/^Кино/]" },
+        { waitFor: "role=link[name=/^Дюны на закате/]" },
+      ],
+    },
+    // A Link found by a word of its description only.
+    {
+      name: "links-search-description",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { fill: 'role=searchbox[name="Поиск"]', value: "палатку" },
+        { waitFor: "role=link[name=/^Дюны на закате/]" },
+      ],
+    },
     // A Link found whose picture can't be loaded shows its source's icon.
     {
       name: "links-search-picture-missing",
@@ -5008,7 +5244,7 @@ export default {
         { waitFor: "text=/^Добавила Анна/" },
       ],
     },
-    // A Link without a title of its own: its page's, in grey in «Название», and its picture (#263).
+    // A Link without a title of its own: its page's in «Название», to edit (#282), and its picture (#263).
     {
       name: "link-picture",
       group: "Links",
@@ -5020,7 +5256,36 @@ export default {
         { waitFor: 'role=main >> img[style*="visible"]' },
       ],
     },
-    // A Link of only an address, a long one.
+    // A Link with a long description, whole (#281), between its title and its note.
+    {
+      name: "link-description",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { click: "role=link[name=/^Кино/]" },
+        { click: "role=link[name=/^Дюны на закате/]" },
+        { waitFor: 'role=textbox[name="Описание"]' },
+        { waitFor: "text=/^Добавил Борис/" },
+      ],
+    },
+    // A title over its limit isn't saved, and says so under the fields (#282).
+    {
+      name: "link-title-too-long",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        { fill: 'role=textbox[name="Название"]', value: "Дюна ".repeat(61) },
+        { click: 'role=textbox[name="Описание"]' },
+        { waitFor: "text=Слишком длинно" },
+      ],
+    },
+    // A Link of only an address, a long one; its empty «Описание» and «Заметка» are one line high.
     {
       name: "link-address-only",
       group: "Links",
@@ -5030,6 +5295,7 @@ export default {
         ...cinemaFolder,
         { click: "role=link[name=/zelyonaya/]" },
         { waitFor: 'role=combobox[name="Папка"]' },
+        textsGrowFromOneLine,
       ],
     },
     // Анна's Link moved into «Моё», where its back goes now.
@@ -5200,6 +5466,188 @@ export default {
           await page.getByRole("link", { name: /^Дюна/ }).click();
         },
         { waitFor: "text=Чтобы посмотреть видео, нужен интернет" },
+      ],
+    },
+    // Device copies (#290): a video not here yet, being saved, waiting for a connection, refused, here.
+    {
+      name: "link-device-none",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        { waitFor: 'role=button[name="Сохранить на устройство"]' },
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-device-saving",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        videoReads(),
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: 'role=progressbar[name="Сохраняем на устройство"]' },
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-device-waiting",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        videoReads(),
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: "role=progressbar" },
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        ...videoFromPhone,
+        { click: "role=link[name=/С телефона/]" },
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: "text=В очереди" },
+      ],
+    },
+    {
+      name: "link-device-paused",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        (page) => page.context().setOffline(true),
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: "text=Продолжим, когда появится интернет" },
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-device-failed",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        videoReads(500),
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: "text=Не получилось сохранить" },
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-device-here",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-video-offline-hint",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        { waitFor: "text=youtube.com · видео" },
+        async (page) => {
+          await page.reload();
+          await page.getByRole("link", { name: /^Дюна/ }).waitFor();
+          await page.context().setOffline(true);
+          await page.getByRole("link", { name: /^Дюна/ }).click();
+        },
+        { waitFor: "text=/^Чтобы посмотреть видео, нужен интернет. Сохраните/" },
+      ],
+    },
+    {
+      name: "link-video-delete",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      fullPage: false,
+      steps: [
+        ...filmWithVideo,
+        { click: 'role=button[name="Удалить видео"]' },
+        { waitFor: "text=Видео удалится у всей семьи. Сама ссылка останется." },
+      ],
+    },
+    {
+      name: "folder-device",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        { waitFor: "role=link[name=/на этом устройстве/]" },
+      ],
+    },
+    {
+      name: "settings-device-videos-row",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        (page) => page.goto(new URL("/settings", page.url()).href),
+        { waitFor: "role=link[name=/^Видео на устройстве/]" },
+      ],
+    },
+    {
+      name: "settings-device-videos",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        (page) => page.goto(new URL("/settings/videos", page.url()).href),
+        { waitFor: 'role=button[name="Убрать все"]' },
+      ],
+    },
+    {
+      name: "settings-device-videos-none",
+      group: "Links",
+      path: "/settings/videos",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        { waitFor: "text=Здесь будут видео, сохранённые на это устройство" },
+      ],
+    },
+    {
+      name: "logout-device-videos",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      fullPage: false,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        (page) => page.goto(new URL("/settings/profile", page.url()).href),
+        { waitFor: 'role=button[name="Выйти"]' },
+        { click: 'role=button[name="Выйти"]' },
+        { waitFor: "text=/^Сохранённые на устройстве видео удалятся/" },
       ],
     },
     // «Новая ссылка» with a video instead of an address.

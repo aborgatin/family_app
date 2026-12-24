@@ -174,10 +174,11 @@ class GoalService implements SyncableTable {
       return errors.requiredChoice(
           "progressKind", operation.text("progressKind"), ProgressKind.values());
     }
-    if (operation.has("progressKind")
-        && !goal.progressKind().name().equals(operation.text("progressKind"))) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "goal.progress_kind_immutable");
-    }
+    operation.fixed(
+        "progressKind",
+        operation::text,
+        goal.progressKind().name(),
+        () -> new ApiException(HttpStatus.BAD_REQUEST, "goal.progress_kind_immutable"));
     return goal.progressKind();
   }
 

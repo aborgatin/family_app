@@ -168,8 +168,10 @@ plus spacing `n`).
 
 - **Auto-save** for editing what exists: text saves on blur or Enter, a choice saves on tap. Esc
   puts the saved value back. When the saved value changes from elsewhere (a pull, or the server's
-  copy after a rejected change), a row the Member isn't editing shows it. A spinner appears at the
-  right of the row only after ~400 ms. No success toast or checkmark.
+  copy after a rejected change), a row the Member isn't editing shows it, also a text field they are
+  in with nothing typed yet; what they typed stays. Typed back to what it was, a field saves nothing
+  and shows the new value. A spinner appears at the right of the row only after ~400 ms. No success
+  toast or checkmark.
 - **On failure** the typed value stays; a red message goes in the group footer under the row («Не
   удалось сохранить. Проверьте соединение.») with «Повторить». A change the server rejected later,
   after the sync push, is not a footer line: the screen may be gone by then, so a `Toast` says «Не
@@ -194,11 +196,13 @@ plus spacing `n`).
   event's sheet, which edits the event with the same rows it was logged with, and the password
   screen («Готово» in the nav bar).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
-  whether it starts from a swipe, edit mode ⊖, right-click or a «Удалить …» row. A full swipe only
-  reveals «Удалить». Two exceptions: the × on a suggestion (`SuggestionRows`) removes the name
-  from the Item history at once, since the name comes back as soon as it is used again (#78); and
-  the × of a `RemovableChips` chip, which takes Items off a List at once and offers «Отменить»
-  (#256).
+  whether it starts from a swipe, edit mode ⊖, right-click, «Удалить» in a menu or a «Удалить …»
+  row. A full swipe only reveals «Удалить». A List's delete asks too, and also offers «Отменить» for
+  7 seconds afterwards, in a `Toast` (#287). Three exceptions: the × on a suggestion
+  (`SuggestionRows`) removes the name from the Item history at once, since the name comes back as
+  soon as it is used again (#78); the × of a `RemovableChips` chip, which takes Items off a List
+  at once and offers «Отменить» (#256); and «Убрать» on a video kept on this device, which loses
+  nothing (#290).
 
 ## Components
 
@@ -234,7 +238,8 @@ Three more hooks keep screens from writing the same state twice:
 
 The layout route around every screen (`app/routes.tsx`): one content pane, as wide as the window,
 on every device (spec #208 keeps the single pane: no sidebar, and no tab bar). Screens never use it
-directly. Its `children` float over every screen (the app's `Toast`).
+directly. Its `children` float over every screen (the app's `Toast`), and it holds the one stack
+every `Toast` shows in.
 
 ### Page
 
@@ -293,7 +298,8 @@ link leaving them (back to Home) takes nothing along.
 `IconSquare`), `check` (the chosen colour), `chevron`, `clear` (a circled ×), `description`
 (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a
 `NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`),
-`offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
+`offline` (crossed globe), `onDevice` (an arrow down in a circle: a Link's video is on this device,
+#296), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
 drag handle), `settings`, `spinner`, and on Settings' `IconSquare`s (#223) `bell` («Уведомления»),
 `sparkles` («Ассистенты»), `sunMoon` («Тема»), `shared` («Взрослые и дети»), `pill` («Лекарства»),
 `gift` («Что нового»), `video` (a camera: a Link's video from the phone, #267); a new icon is added
@@ -505,7 +511,7 @@ submits the surrounding `Form`, unless the row auto-saves: with `onCommit` (from
 `useAutoSaveText()`), leaving the field or Enter saves, Esc (`onRevert`) puts the saved value back,
 and `busy` shows the `Spinner` at the right of the row. `placeholder` shows an example of what to
 type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/мл», «например, 5 мл»), or
-what holds until something is typed (a Link's title from its page); the
+what holds until something is typed («Видео», a phone's video without a title); the
 label stays the field's name. `inputMode` `decimal` asks touch keyboards for digits and a decimal
 separator (a Goal's numbers); the text stays as typed, a decimal comma included. `labelHidden`:
 under a group header that already names the field («Коротко» on «Новая идея»), the label names it
@@ -518,17 +524,22 @@ A large multi-line text field as a row of a `GroupedSection` (ticket #83): an It
 on the Item screen, under the «Название» `InputRow`. Plain text, as many paragraphs as needed:
 the row is at least five lines of `body` tall and grows with its text, never scrolling inside.
 `label` is its accessible name and, in `secondary-label`, what the empty field shows; there is no
-inline label. While the field isn't being edited its text shows with its line breaks and its
-http(s) addresses as links in `accent`, underlined, that open in a new tab (`LinkedText`, also
-used by `EditableRow`'s secondary line; punctuation after an address isn't part of it); a tap
-beside them starts editing the whole text with the caret at its end, and the links come back
-when the field is left. Auto-saved like an `InputRow` (spread `input` of `useAutoSaveText()`):
-leaving the field saves, Esc puts the saved text back, Enter starts a new line; `busy` shows the
-`Spinner` at the top right, and its `name` links it to the footer messages. Keyboard: Tab goes
-through the links, then into the field, which then shows for editing. Touch: the caret is the
-focus sign; fine pointer: the accent outline around the field. Same on narrow and wide windows.
-`readOnly` (a past month's Monthly review answers, #162): the text can be read, selected and its
-links followed, not changed; an empty one shows no placeholder (the review leaves empty ones out).
+inline label. `labelShown` (a Link's «Описание» and «Заметка», #282): the label stays above the
+text, `footnote` in `secondary-label` (`destructive` when the text is refused), and the empty field
+shows nothing else; for texts under each other, which couldn't be told apart once filled. Such a
+field is one line high while empty or short (#279), not five, and grows the same way; on touch the
+field reaches down to the row's edge, at least 44px tall. While the field isn't being edited its
+text shows with its line breaks and its http(s) addresses as links in `accent`, underlined, that
+open in a new tab (`LinkedText`, also used by `EditableRow`'s secondary line; punctuation after an
+address isn't part of it); a tap beside them starts editing the whole text with the caret at its
+end, and the links come back when the field is left. Auto-saved like an `InputRow` (spread `input`
+of `useAutoSaveText()`): leaving the field saves, Esc puts the saved text back, Enter starts a new
+line; `busy` shows the `Spinner` at the top right, and its `name` links it to the footer messages.
+Keyboard: Tab goes through the links, then into the field, which then shows for editing. Touch: the
+caret is the focus sign; fine pointer: the accent outline around the field. Same on narrow and wide
+windows. `readOnly` (a past month's Monthly review answers, #162): the text can be read, selected
+and its links followed, not changed; an empty one shows no placeholder (the review leaves empty ones
+out).
 
 ### SegmentedControl
 
@@ -600,6 +611,8 @@ area's Anchor), and a `hint`, short `subhead` text in `secondary-label` right be
 ### ListRow
 
 A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (second, smaller line),
+`excerpt` (one line of a longer text between the two, as small and grey, cut with «…»: a Link's
+description),
 `leading` (an `Initials`, a `ChildAvatar`, an `IconSquare`, a colour dot; centred in an
 `Initials`-wide slot, and the hairline above the row then starts at the text, as on iOS), `value`
 (right-aligned, secondary colour), `busy` (spinner). What it does decides what it is:
@@ -639,6 +652,13 @@ leading slot (its 44px touch target overhangs the slot, so the text lines up wit
 it, a tap anywhere else on the row opens the Item screen. `caption`: the small line under the title,
 as an `EditableRow`'s (below): «Вчера · Дом», the overdue Due date red.
 
+`menu` (with `to`, not with `toggle`): what can be done with the thing the row opens, without
+opening it, as `NavMenu` entries, in a `RowContextMenu` (below) with its long press on. A held
+finger, a right-click or the keyboard opens it; a short tap opens the row as ever. The row keeps the
+pressed grey while its menu is open, and its `to` entries take the row's `state` along. Without
+entries there is no menu. Used by every List's row (`ListLinkRow`: «Списки», «Закреплённые» on Home,
+a Child page) for the List menu, the same as the List screen's «⋯» (#288).
+
 **Home «Сегодня»** (#209) is a `GroupedSection`, by default between «Разделы» and «Закреплённые»
 (each Member orders and hides the three, #237), not there with nothing to show. Its rows, top to
 bottom: up to five todo items (`toggle`, `caption`; one ticked there stays in its place, `muted`,
@@ -656,13 +676,17 @@ will be while its list loads («Взрослые», «Дети», «Поля п�
 A row that can be deleted, usually in an edit-mode list (`GroupedSection` with `edit`): `title` (a
 string: it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow`, optional `to`
 (opens a screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action sheet) and
-`onDelete`, which runs only after the action sheet's «Удалить». Every way in asks first:
+`onDelete`, which runs only after the action sheet's «Удалить». Every way in asks first (but see
+`removeLabel`):
 
 - **Edit mode**: a red ⊖ at the left, a button named «Удалить «<title>»» (Tab reaches it,
   Enter / Space presses it). In a `SortableList` (below) the row takes its `sortable` and shows
   the drag handle at the right. Swipe and right-click are off.
 - **Touch**: `SwipeToDelete` (below).
 - **Fine pointer**: `RowContextMenu` with «Удалить» (below).
+
+`removeLabel` instead of `confirm` is for what loses nothing: every way in does it at once, under
+that name (a video taken off this device, «Убрать», ⊖ «Убрать «<title>»», #297).
 
 `confirm.action` names the sheet's red button, the swipe and the right-click entry when the
 action isn't «Удалить» (an Invite's «Отозвать», #226). `askOnTap` makes a tap on the row ask too,
@@ -839,26 +863,42 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 «Добавить ребёнка» and «Пригласить взрослого» on Settings «Взрослые и дети», #226) that looks like
 an icon `Button` and opens a menu of the screen's less used places, each `{label, to}` (with the
 `LinkStateScope`'s history state), opening that screen, or its actions, each `{label, onSelect}` (a
-copy says it worked in a section footer, `useCopy()`). The menu opens under the button, aligned to
+copy says it worked in a section footer, `useCopy()`), in red with `destructive` («Удалить» on the
+List screen, #286), which asks with an `ActionSheet`. The menu opens under the button, aligned to
 its right edge, in `cell` with a hairline border, rows in `body`, the highlighted one `accent` with
 white text. With no entries the button is there but disabled. The Goals hub has «Сферы», «Все итоги»
 and the action «Выключить цели» (#224); an Idea has «Скопировать ссылку» (#193); the List screen has
-«Закрепить на главной» (or «Открепить от главной») and «Настройки», a Folder its Pin, «Без
-уведомлений» (or «Включить уведомления», on a Shared one) and «Настройки» (#262, #264), and a Goal
-page with a Goal list the first of them (#214). Tap, click, Enter or Space opens it; arrows move,
-Enter opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine
-pointer: compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries
-leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry
-that may be missing goes in as `...(item === undefined ? [] : [item])` (the List screen's pin
-entry).
+the List menu: «Настройки», «Закрепить на главной» (or «Открепить от главной») and, for the Owner,
+«Удалить» (#286); a Folder its Pin, «Без уведомлений» (or «Включить уведомления», on a Shared one)
+and «Настройки» (#262, #264), and a Goal page with a Goal list its Pin entry (#214). Tap, click,
+Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes back to the button.
+Touch: 44px button and rows; fine pointer: compact. Built on Radix DropdownMenu (non-modal). A
+screen whose «⋯» may have no entries leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the
+Goals hub, a Goal page); an entry that may be missing goes in as `...(item === undefined ? [] :
+[item])` (the List menu's pin entry).
 
 ### RowContextMenu
 
-Inside `EditableRow`. Right-click (or the context-menu key / Shift+F10) on a row opens a small menu
-next to the pointer: «Удалить» in red (an `EditableRow`'s `confirm.action`, «Отозвать» for an
-Invite). Fine pointer only: on a touch screen a long press does nothing (the row is swiped there).
-Keyboard: arrows move, Enter picks, Esc closes. Built on Radix Context Menu (non-modal, so the
-action sheet can open from it).
+Inside `EditableRow`, and `ListRow` with `menu`. Right-click on a row opens a small menu at the
+pointer, looking like `NavMenu`'s and with the same entries (`{label, to}` or `{label, onSelect,
+destructive}`): «Удалить» in red on an `EditableRow` (its `confirm.action`, «Отозвать» for an
+Invite). Keyboard: the context-menu key or Shift+F10 opens it under the row (the row listens for the
+keys itself, since browsers on the Mac don't), arrows move, Enter picks, Esc closes. The focus then
+goes back to the row, also after «Отменить» in an action sheet that an entry opened: an entry runs
+only once the menu has closed and the row has the focus. Without entries there is no menu.
+
+**On touch** it is opt-in, `longPress`, for a row that isn't swiped: a `ListRow`'s `menu` has it, an
+`EditableRow` doesn't, so there a long press does nothing. A finger held for 0.5 s opens the menu
+under the row (above it when there is no room below), entries 44px tall, and the row stays grey
+(`data-state="open"`). Moving the finger by 10px, a second finger on the row, or the browser
+starting to scroll, before that cancels it, and lifting the finger afterwards doesn't open the row.
+While the menu is open the rest of the page is out of reach (modal, with a clear layer over the page
+that takes the whole tap): a tap or click outside closes the menu and does nothing else. The
+browser's own long press is off on such a row: no iOS link preview (`-webkit-touch-callout`), no
+text selection, no dragging the link.
+
+Built on Radix Context Menu, whose own long press (0.7 s, not adjustable, cancelled by the slightest
+tremble) isn't used: `useLongPress` times the finger and opens the menu.
 
 ### Initials
 
@@ -972,13 +1012,14 @@ Same on every device.
 
 ### ActionSheet
 
-Asks before something that can't be undone, or that hides a whole part of the app at once
-(«Выключить цели и сферы?» on the Goals hub, #224): `title` (the question), optional `message`,
-`actions` (usually one `destructive`; a milder way out may follow it, as «Остановить» when
-deleting an active Habit, #161), and «Отменить» added last. Narrow windows (< 640px): an
-iOS action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a centred
-dialog, «Отменить» its last line. Built on Radix Dialog: focus moves in and back to the trigger,
-Esc or a tap outside cancels.
+Asks before something that can't be undone (or only for 7 seconds: a List's delete), or that hides a
+whole part of the app at once («Выключить цели и сферы?» on the Goals hub, #224): `title` (the
+question), optional `message`, `actions` (usually one `destructive`; a milder way out may follow it,
+as «Остановить» when deleting an active Habit, #161), and «Отменить» added last. Narrow windows (<
+640px): an iOS action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a
+centred dialog, «Отменить» its last line. Built on Radix Dialog: focus moves in and, once it closes,
+back to what had it before (the row; «⋯» when an entry of a `NavMenu` opened it), Esc or a tap
+outside cancels.
 
 ### CardGrid and Card
 
@@ -1187,7 +1228,9 @@ above the bottom of the window in the 640px column (16px margins on a phone, abo
 indicator): `cell` with a hairline border and shadow, the text in `destructive` (`tone: 'error'`,
 the default) or `label` (`info`), and an ⓧ (`clear` icon, named «Закрыть») that closes it.
 Announced as an `alert`; it disables nothing. An optional `action` (`{label, onClick}`) is a text
-button before the ⓧ. Five uses:
+button before the ⓧ. Two at once stand one above the other, 8px apart, in the stack `AppShell`
+holds, whichever screen placed them: the later one on top, so the earlier doesn't move under a
+finger. Six uses:
 «Не удалось сохранить» (with the reason) after the server rejected a change, placed once by the app
 (`app/SaveRejectedToast`, inside `AppShell`), shown once, until closed or the Member's next change;
 `info`, what an upcoming `Tile` will be, placed by its `TileGrid`; and the Goals hub's failure to
@@ -1195,7 +1238,9 @@ turn Goals off («Нужен интернет, чтобы выключить ц�
 `ActionSheet` that asked has closed and the hub has no footer; and `info`, what «В
 покупки» added to which List, placed by the Recipe, since the List is another screen (#255); and
 `info` with «Отменить», what the × of a «Из рецептов» chip took off the List, placed by the chips
-(#256). No other screen places one.
+(#256); and `info` with «Отменить» for 7 seconds, «Список „Продукты“ удалён», placed once by the app
+(`DeletedListToast`), since it stays while the Member moves between screens (#287). No other screen
+places one.
 
 ### Spinner
 

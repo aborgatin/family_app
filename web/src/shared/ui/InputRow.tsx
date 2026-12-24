@@ -28,7 +28,7 @@ interface InputRowProps {
   autoComplete?: string;
   /**
    * Shown while the field is empty: an example of what to type, already translated, or what holds
-   * without anything typed (a Link's title from its page).
+   * without anything typed («Видео», a phone's video without a title).
    */
   placeholder?: string;
   /** `decimal`: a number, maybe with a decimal comma; touch keyboards show digits and a comma. */

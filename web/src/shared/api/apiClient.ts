@@ -72,6 +72,14 @@ function csrfToken(): string | undefined {
   return cookie === undefined ? undefined : decodeURIComponent(cookie.slice(prefix.length));
 }
 
+/** Which part of a file to read, and how to stop. */
+export interface FileOptions {
+  /** The `Range` header, e.g. `bytes=0-99`. */
+  range?: string;
+  /** Aborting it stops the request, which then rejects with `signal.reason`. */
+  signal?: AbortSignal;
+}
+
 /**
  * Sends the request and answers the response when it is a success (2xx). A JSON `body` is sent as
  * JSON, a `FormData` as `multipart/form-data`; `accept` is what the answer may be. Every
@@ -82,7 +90,7 @@ async function send(
   path: string,
   body?: unknown,
   accept = 'application/json',
-  range?: string,
+  { range, signal }: FileOptions = {},
 ): Promise<Response> {
   const headers = new Headers({ Accept: accept });
   if (range !== undefined) headers.set('Range', range);
@@ -104,8 +112,11 @@ async function send(
       headers,
       credentials: 'same-origin',
       body: body === undefined || form ? body : JSON.stringify(body),
+      ...(signal !== undefined && { signal }),
     });
   } catch {
+    // Stopped here: it says nothing of the server.
+    if (signal?.aborted === true) throw signal.reason as Error;
     reportServerReachable(false);
     throw new ApiError(0, NETWORK_UNAVAILABLE);
   }
@@ -205,11 +216,11 @@ export const api = {
   delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
   /** A `multipart/form-data` POST (a file upload), JSON answer. */
   postForm: <T>(path: string, form: FormData) => request<T>('POST', path, form),
-  /** A GET of a file: the whole successful response, to read or keep as it is. */
-  file: (path: string) => send('GET', path, undefined, '*/*'),
+  /** A GET of a file, or a part of it: the whole successful response, to read or keep as it is. */
+  file: (path: string, options?: FileOptions) => send('GET', path, undefined, '*/*', options),
   /** Whether the file can be read now: asks for its first byte only. Rejects when it can't. */
   checkFile: async (path: string): Promise<void> => {
-    await send('GET', path, undefined, '*/*', 'bytes=0-0');
+    await send('GET', path, undefined, '*/*', { range: 'bytes=0-0' });
   },
   /** A `multipart/form-data` POST of a large file, telling how much has gone out; stoppable. */
   upload,

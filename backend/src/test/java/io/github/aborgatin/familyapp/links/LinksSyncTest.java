@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.LinkOperations.address;
 import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.folderVisibility;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
@@ -71,6 +72,8 @@ class LinksSyncTest {
         .containsEntry("note", null)
         .containsEntry("creatorId", SyncRequests.memberId(anna))
         .containsEntry("pageTitle", null)
+        .containsEntry("pageDescription", null)
+        .containsEntry("description", null)
         .containsEntry("pictureId", null)
         .containsEntry("videoId", null)
         .containsEntry("videoSize", null)
@@ -79,7 +82,9 @@ class LinksSyncTest {
             "address",
             "title",
             "note",
+            "description",
             "pageTitle",
+            "pageDescription",
             "pictureId",
             "videoId",
             "videoSize",
@@ -113,24 +118,89 @@ class LinksSyncTest {
     pushApplied(anna, link(film, cinema, "https://example.com"));
     SyncRequests.push(
             anna,
-            SyncRequests.upsert("link", film, "{\"address\":null}"),
             SyncRequests.upsert(
                 "link", UUID.randomUUID(), "{\"folderId\":\"%s\"}".formatted(cinema)),
             link(UUID.randomUUID(), cinema, "https://example.com/" + "a".repeat(4000)),
             SyncRequests.upsert("link", film, "{\"title\":\"%s\"}".formatted("я".repeat(301))),
             SyncRequests.upsert("link", film, "{\"note\":\"%s\"}".formatted("я".repeat(4001))),
+            SyncRequests.upsert(
+                "link", film, "{\"description\":\"%s\"}".formatted("я".repeat(4001))),
             SyncRequests.upsert("link", UUID.randomUUID(), "{\"address\":\"https://a.b\"}"))
         .andExpect(
             jsonPath(
                 "$.results[*].code",
                 contains(
                     "link.address_invalid",
-                    "link.address_invalid",
+                    "validation.failed",
                     "validation.failed",
                     "validation.failed",
                     "validation.failed",
                     "validation.failed")))
+        .andExpect(jsonPath("$.results[4].params.errors[0].field").value("description"))
         .andExpect(jsonPath("$.results[5].params.errors[0].field").value("folderId"));
+  }
+
+  @Test
+  void theAddressNeverChanges() throws Exception {
+    UUID film = UUID.randomUUID();
+    pushApplied(anna, link(film, cinema, "https://example.com/film"));
+
+    for (String other :
+        List.of("\"https://example.com/2\"", "\"example.com/film\"", "\" \"", "null")) {
+      SyncRequests.push(
+              boris,
+              SyncRequests.upsert(
+                  "link", film, "{\"address\":%s,\"title\":\"Дюна\"}".formatted(other)))
+          .andExpect(jsonPath("$.results[*].code", contains("link.address_immutable")))
+          .andExpect(jsonPath("$.results[0].params.linkId").value(film.toString()));
+    }
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("address", "https://example.com/film")
+        .containsEntry("title", null);
+  }
+
+  @Test
+  void theSameAddressIsAcceptedWithTheOtherFields() throws Exception {
+    UUID film = UUID.randomUUID();
+    pushApplied(anna, link(film, cinema, "https://example.com/film"));
+
+    pushApplied(
+        boris,
+        SyncRequests.upsert(
+            "link",
+            film,
+            """
+            {"address":" https://example.com/film ","title":"Дюна","note":"На выходные",
+             "folderId":"%s"}
+            """
+                .formatted(food)));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("address", "https://example.com/film")
+        .containsEntry("title", "Дюна")
+        .containsEntry("note", "На выходные")
+        .containsEntry("folderId", food.toString());
+  }
+
+  /** What an older version of the app kept offline: its later changes are saved all the same. */
+  @Test
+  void aRefusedAddressDoesNotHoldUpTheLaterChanges() throws Exception {
+    UUID film = UUID.randomUUID();
+    UUID later = UUID.randomUUID();
+    pushApplied(anna, link(film, cinema, "https://example.com/film"));
+
+    SyncRequests.push(
+            boris,
+            address(film, "https://example.com/2"),
+            SyncRequests.upsert("link", film, "{\"title\":\"Дюна\"}"),
+            link(later, cinema, "https://example.com/later"))
+        .andExpect(jsonPath("$.results[*].status", contains("rejected", "applied", "applied")));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("address", "https://example.com/film")
+        .containsEntry("title", "Дюна");
+    assertThat(SyncRequests.fields(anna, "link", later)).isNotNull();
   }
 
   @Test
@@ -148,6 +218,21 @@ class LinksSyncTest {
         .containsEntry("creatorId", SyncRequests.memberId(anna));
     pushApplied(boris, SyncRequests.upsert("link", film, "{\"title\":\"  \"}"));
     assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("title", null);
+  }
+
+  @Test
+  void whoSeesTheLinkEditsItsTitleAndDescription() throws Exception {
+    UUID film = UUID.randomUUID();
+    pushApplied(anna, link(film, cinema, "https://example.com/film"));
+
+    pushApplied(
+        boris,
+        SyncRequests.upsert("link", film, "{\"title\":\"Дюна\",\"description\":\"О пустыне\"}"));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", "Дюна")
+        .containsEntry("description", "О пустыне")
+        .containsEntry("creatorId", SyncRequests.memberId(anna));
   }
 
   @Test
@@ -178,6 +263,7 @@ class LinksSyncTest {
     SyncRequests.push(
             boris,
             SyncRequests.upsert("link", film, "{\"title\":\"Чужое\"}"),
+            SyncRequests.upsert("link", film, "{\"description\":\"Чужое\"}"),
             SyncRequests.delete("link", film),
             move(film, cinema),
             link(UUID.randomUUID(), annasOwn, "https://example.com/b"),
@@ -192,8 +278,11 @@ class LinksSyncTest {
                     "folder.not_found",
                     "folder.not_found",
                     "folder.not_found",
+                    "folder.not_found",
                     "folder.not_found")));
-    assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("title", null);
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", null)
+        .containsEntry("description", null);
   }
 
   @Test

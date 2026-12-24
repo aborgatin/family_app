@@ -260,6 +260,21 @@ export const updateInstalling = `
   } });
 `;
 
+/**
+ * Init script: the page is under a service worker, so videos can be saved on the device (service
+ * workers are blocked in these runs; `playsFromDevice` in screens.mjs answers in its place).
+ */
+export const underWorker = `
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {
+    ready: new Promise(() => {}),
+    register: () => new Promise(() => {}),
+    getRegistration: () => Promise.resolve(undefined),
+    controller: {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  } });
+`;
+
 /** Init script: a timer of `ms` ends after a second (a state that comes only after a long wait);
  * `ms` is the app's own constant, so a route that uses it follows a change there. */
 export const shortenTimer = (ms) =>
@@ -315,4 +330,29 @@ export const rowActions = (sectionName, rowText) => async (page, ctx) => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(box.x + x) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(400);
+};
+
+/**
+ * Opens the menu of the List row (a link) named `name` as a person does. Touch: a finger held on it
+ * for longer than half a second through CDP (Playwright has no long press), then lifted. Mouse: a
+ * right-click.
+ */
+export const rowMenu = (name, scope = 'role=main') => async (page, ctx) => {
+  const row = page.locator(`${scope} >> role=link[name=/${name}/]`).first();
+  await row.waitFor();
+  await row.scrollIntoViewIfNeeded();
+  const box = await row.boundingBox();
+  const at = { x: Math.min(120, box.width / 2), y: box.height / 2 };
+  if (!ctx.hasTouch) {
+    await row.click({ button: 'right', position: at });
+  } else {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: box.x + at.x, y: box.y + at.y }],
+    });
+    await page.waitForTimeout(700);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await page.locator('role=menu').waitFor();
 };

@@ -2,7 +2,7 @@ package io.github.aborgatin.familyapp.links.preview;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.aborgatin.familyapp.links.SavedLink;
+import io.github.aborgatin.familyapp.links.preview.PageTexts.ReadTitle;
 import io.github.aborgatin.familyapp.picture.SmallPictures;
 import io.github.aborgatin.familyapp.picture.UnusablePictureException;
 import java.io.ByteArrayInputStream;
@@ -22,19 +22,19 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * What a web page says of itself (spec #235 "Preview"): its title and a small picture. YouTube
- * answers through its public oEmbed, any other site through its page's metadata (Open Graph,
- * Twitter's, {@code <title>}). The addresses are anybody's: everything is read by {@link
- * SafeFetch}.
+ * What a web page says of itself (spec #235 "Preview"): what its title gives ({@link PageTexts})
+ * and a small picture. YouTube answers through its public oEmbed, any other site through its page's
+ * metadata (Open Graph, Twitter's, {@code <title>}). The addresses are anybody's: everything is
+ * read by {@link SafeFetch}.
  */
 @Component
 public class PagePreviews {
 
   /** What was found; neither, from a page that gives nothing. The picture is a JPEG. */
   @SuppressWarnings("ArrayRecordComponent") // Handed over once, never compared.
-  public record PagePreview(@Nullable String title, @Nullable byte[] picture) {
+  public record PagePreview(ReadTitle title, @Nullable byte[] picture) {
 
-    static final PagePreview NOTHING = new PagePreview(null, null);
+    public static final PagePreview NOTHING = new PagePreview(ReadTitle.NOTHING, null);
   }
 
   /** The page couldn't be read now, and may be later. */
@@ -73,12 +73,6 @@ public class PagePreviews {
   private static final Pattern LOGIN_PATH =
       Pattern.compile("(?i).*/(login|signin|sign-in|sign_in)(/.*|\\.[a-z]+)?");
 
-  private static final Pattern SPACES = Pattern.compile("[\\s\\u00A0]+");
-
-  /** What a title can't have: control characters, halves of characters, turns of direction. */
-  private static final Pattern UNPRINTABLE =
-      Pattern.compile("[\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]");
-
   private final SafeFetch fetch;
   private final ObjectMapper json;
 
@@ -87,7 +81,7 @@ public class PagePreviews {
     this.json = json;
   }
 
-  /** What is found before the picture itself is fetched. */
+  /** What is found before the picture itself is fetched; the title as the page writes it. */
   private record Found(@Nullable String title, Optional<URI> picture) {}
 
   /** Reads the page at the address: seconds, at worst twice the time limit of a fetch. */
@@ -99,7 +93,8 @@ public class PagePreviews {
     try {
       URI uri = page.get();
       Found found = YOUTUBE_HOST.matcher(uri.getHost()).matches() ? oembed(uri) : metadata(uri);
-      return new PagePreview(found.title(), found.picture().map(this::picture).orElse(null));
+      return new PagePreview(
+          PageTexts.read(address, found.title()), found.picture().map(this::picture).orElse(null));
     } catch (SafeFetch.RefusedException e) {
       return PagePreview.NOTHING;
     } catch (IOException e) {
@@ -114,7 +109,7 @@ public class PagePreviews {
                 + URLEncoder.encode(video.toString(), StandardCharsets.UTF_8));
     JsonNode answer = json.readTree(fetch.get(question, "application/json", MAX_PAGE_BYTES).body());
     return new Found(
-        title(answer.path("title").asText()), WebAddress.of(answer.path("thumbnail_url").asText()));
+        answer.path("title").asText(), WebAddress.of(answer.path("thumbnail_url").asText()));
   }
 
   private Found metadata(URI address) throws IOException {
@@ -128,9 +123,7 @@ public class PagePreviews {
             new ByteArrayInputStream(page.body()),
             SafeFetch.charset(page.contentType()),
             page.address().toString());
-    String title =
-        first(
-            title(meta(html, "og:title")), title(meta(html, "twitter:title")), title(html.title()));
+    String title = first(meta(html, "og:title"), meta(html, "twitter:title"), html.title());
     if (title != null && namesOnlyTheSite(title, html, address)) {
       return new Found(null, Optional.empty());
     }
@@ -170,12 +163,18 @@ public class PagePreviews {
     if (address.getPath().equals("/")) {
       return false;
     }
-    String name = title.toLowerCase(Locale.ROOT);
-    String site = title(meta(html, "og:site_name"));
+    String name = comparable(title);
+    String site = comparable(meta(html, "og:site_name"));
     String host = address.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
     return name.equals(host)
         || name.equals(host.replaceFirst("\\.[^.]+$", ""))
-        || (site != null && name.equals(site.toLowerCase(Locale.ROOT)));
+        || name.equals(site);
+  }
+
+  /** The text on one line, ignoring case; empty for none. */
+  private static String comparable(@Nullable String text) {
+    String line = PageTexts.line(text);
+    return line == null ? "" : line.toLowerCase(Locale.ROOT);
   }
 
   @Nullable
@@ -187,23 +186,11 @@ public class PagePreviews {
         .orElse(null);
   }
 
-  /** The text on one line, not too long; {@code null} when nothing of it is left. */
-  @Nullable
-  private static String title(@Nullable String text) {
-    if (text == null) {
-      return null;
-    }
-    String title = UNPRINTABLE.matcher(SPACES.matcher(text).replaceAll(" ")).replaceAll("").strip();
-    if (title.codePointCount(0, title.length()) > SavedLink.MAX_TITLE) {
-      title = title.substring(0, title.offsetByCodePoints(0, SavedLink.MAX_TITLE)).strip();
-    }
-    return title.isEmpty() ? null : title;
-  }
-
+  /** The first of the texts with something in it, as the page writes it. */
   @Nullable
   private static String first(@Nullable String... texts) {
     for (String text : texts) {
-      if (text != null) {
+      if (PageTexts.line(text) != null) {
         return text;
       }
     }

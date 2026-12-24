@@ -100,7 +100,9 @@ it; `Summaries.newIllnessName`), the name «Задачи» of the Goal list `cre
 web's `goalListWrite` names it; `GoalWrites.GOAL_LIST_NAME`), and its tool descriptions and
 `instructions` are English prose for the model (`backend-mcp.md`). The iOS Shortcut can't map codes
 either: every answer under `/api/shortcut/` adds a short Russian `message` it shows as it is (spec
-#235, `links.shortcut.ShortcutMessages`).
+#235, `links.shortcut.ShortcutMessages`). The title and description a Link takes from a post's page are
+stored texts, so the server's words in them are Russian too («Видео от …», «Публикация от …»,
+«Автор: …»; spec #279, `links.preview.PageTexts`).
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
 placeholders, `aria-label`, `title`, toasts, empty states) goes through the i18n function with a key
@@ -147,7 +149,8 @@ or that would double-apply on retry (e.g. increments, appends), is a finding.
 
 **S4 — Client mutations go through the outbox.** UI code writes to the local Dexie store and enqueues
 an outbox operation; it never calls a mutating REST endpoint directly. Reads render from the local
-store, refreshed by the sync pull (triggered by SSE).
+store, refreshed by the sync pull (triggered by SSE). A delete that can be undone for a few seconds
+(`deferDelete`, #287) is written to both only once it can't be: until then it is in memory.
 _Exception_: auth, Invites, Member account changes and push subscriptions (bootstrap, login, logout,
 creating/revoking/accepting an Invite, display name, password, the Notifications switch, the Goals switch, the New Ideas switch, this
 device's push subscription, disconnecting an Assistant in Settings «Ассистенты», creating and revoking a Shortcut key) call their REST endpoints directly and are online-only by design,
@@ -203,6 +206,12 @@ store's copy, which re-renders when a push or pull lands, so the assertion that 
 or a wait on the fake sync server, is an awaiting one (`findBy…`, or `waitFor` around the
 expectation). A synchronous `getBy…` assertion on a value the write or sync changes, right after
 awaiting the server, is a finding: it passes alone and fails under load (46f81fc, 2e005f1).
+
+**T4 — A shared piece's behaviour is tested on the piece itself.** A diff that changes what a shared
+hook, component or helper does has tests of that piece, not only of the screen that needed the
+change; without them it is a finding. The other screens that use it have no reason to be in the
+diff: a change to the auto-save hook made for one screen would have let one Member's text overwrite
+the other's, unseen, on every screen (#279).
 
 ## Naming
 
