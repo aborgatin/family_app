@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -13,8 +13,11 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { watchPage } from '@/test/dom';
+import { fakeTimeUser, pass } from '@/test/fakeTime';
 import { bringToForeground } from '@/test/foreground';
 import { askToDeleteFromHome, expectNoToday, expectToday, pinnedSection } from '@/test/home';
+import { confirmDelete } from '@/test/listMenu';
+import { findMessage } from '@/test/messages';
 import { beef, recipeRow } from '@/test/recipes';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -47,25 +50,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setUp() {
-  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-}
-
-function pass(ms: number) {
-  return act(() => vi.advanceTimersByTimeAsync(ms));
-}
-
 /** Opens the List from Home and deletes it from its «⋯». */
 async function deleteList(user: UserEvent, name: string) {
-  const question = await askToDeleteFromHome(user, name);
-  await user.click(within(question).getByRole('button', { name: 'Удалить' }));
-}
-
-/** The message at the bottom of the screen with this text. */
-async function findMessage(text: string) {
-  const message = (await screen.findByText(text)).closest<HTMLElement>('[role="alert"]');
-  if (message === null) throw new Error(`«${text}» is not in a message`);
-  return message;
+  await askToDeleteFromHome(user, name);
+  await confirmDelete(user);
 }
 
 async function press(user: UserEvent, message: string, button: string) {
@@ -93,7 +81,7 @@ function watchFor(pattern: RegExp) {
 
 describe('After deleting a List', () => {
   it('says so on the screen the app went back to, and tells the server after 7 seconds, once', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/');
 
     await deleteList(user, 'Продукты');
@@ -123,7 +111,7 @@ describe('After deleting a List', () => {
   });
 
   it('tells the server at once on ⓧ', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
 
@@ -138,7 +126,7 @@ describe('After deleting a List', () => {
   });
 
   it('keeps the delete with no connection, and sends it once the server is back', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await screen.findByRole('link', { name: /Продукты/ });
     syncServer.goOffline();
@@ -159,7 +147,7 @@ describe('After deleting a List', () => {
   });
 
   it('never shows the List again, nor that it is gone, on the way', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     const question = await askToDeleteFromHome(user, 'Продукты');
     const missing = watchFor(/Такого списка нет/);
@@ -183,7 +171,7 @@ describe('After deleting a List', () => {
   });
 
   it('keeps the message and its time while the Member moves between screens', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -202,7 +190,7 @@ describe('After deleting a List', () => {
   });
 
   it('finishes the first delete at once when a second List is deleted, and «Отменить» is for the second', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -235,7 +223,7 @@ describe('«Отменить» after deleting a List', () => {
       const dairy = categoryRow(1, groceries.id, 'Молочное', 1);
       syncServer.seed('category', [dairy]);
       syncServer.seed('item', [itemRow(1, groceries.id, 'Кефир', { categoryId: dairy.id })]);
-      const user = setUp();
+      const user = fakeTimeUser();
       renderApp('/');
       await screen.findByRole('link', { name: /Продукты/ });
       if (offline) syncServer.goOffline();
@@ -273,7 +261,7 @@ describe('While a List’s delete can be undone', () => {
     syncServer.seed('list', [chores]);
     syncServer.seed('pin', [pinRow(3, chores.id)]);
     syncServer.seed('item', [itemRow(1, chores.id, 'Полить цветы', { dueDate: '2026-11-10' })]);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await expectToday(['○ Полить цветыСегодня · Дела']);
 
@@ -289,7 +277,7 @@ describe('While a List’s delete can be undone', () => {
     const goulash = recipeRow('Гуляш', { ingredients: [beef] });
     syncServer.seed('list', [listRow(4, 'Аптека', 'SHOPPING')]);
     syncServer.seed('recipe', [goulash]);
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -309,7 +297,7 @@ describe('While a List’s delete can be undone', () => {
     ['the address of its Item', `/items/${itemRow(1, groceries.id, 'Кефир').id}`],
   ])('%s says there is no such List', async (_, path) => {
     syncServer.seed('item', [itemRow(1, groceries.id, 'Кефир')]);
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -328,7 +316,7 @@ describe('The time to undo a List’s delete, with the app in the background', (
   }
 
   it('is up on return after 7 seconds', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -342,7 +330,7 @@ describe('The time to undo a List’s delete, with the app in the background', (
   });
 
   it('goes on with what is left on an earlier return', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -360,7 +348,7 @@ describe('The time to undo a List’s delete, with the app in the background', (
 
 describe('A List whose delete could still be undone is kept', () => {
   it('when the app is closed and opened again', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -391,7 +379,7 @@ describe('A List whose delete could still be undone is kept', () => {
       }),
       http.post('/api/auth/login', () => HttpResponse.json(anna)),
     );
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -422,7 +410,7 @@ describe('A List whose delete could still be undone is kept', () => {
 
   it('when the session ends, and is there after logging in again', async () => {
     server.use(http.post('/api/auth/login', () => HttpResponse.json(anna)));
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -448,7 +436,7 @@ describe('A List whose delete could still be undone is kept', () => {
 
 describe('A List whose delete could still be undone', () => {
   it('is not deleted again when another device or tab deleted it meanwhile', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -478,18 +466,20 @@ describe('A rejected delete of a List', () => {
 
   it('brings the List back and says why', async () => {
     rejectDeleting(groceries.id);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await press(user, GROCERIES_DELETED, 'Закрыть');
 
     expect(await findMessage(REJECTED)).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /Продукты/ })).toBeInTheDocument();
+    expect(
+      await within(await pinnedSection()).findByRole('link', { name: /Продукты/ }),
+    ).toBeInTheDocument();
   });
 
   it('says why beside the message about another List, each with its own buttons', async () => {
     rejectDeleting(groceries.id);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -510,7 +500,7 @@ describe('A rejected delete of a List', () => {
 
   it('is still explained when the time to undo the other delete is up', async () => {
     rejectDeleting(groceries.id);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
@@ -527,7 +517,7 @@ describe('A rejected delete of a List', () => {
 
   it('is no longer explained once the Member deletes another List', async () => {
     rejectDeleting(groceries.id);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await deleteList(user, 'Продукты');
     await press(user, GROCERIES_DELETED, 'Закрыть');

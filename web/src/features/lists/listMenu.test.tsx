@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, boris, childListRow, listRow, masha, pinRow, sessionHandler } from '@/test/fixtures';
 import { goalListRow, goalRow, goalsProfileRow } from '@/test/goals';
+import { confirmDelete, listMenuEntries } from '@/test/listMenu';
 import { navBarButton, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -22,11 +23,10 @@ beforeEach(() => {
   syncServer.seed('child', [masha]);
 });
 
-/** Opens «⋯» once the Pins are read (with the Pin entry), and gives its entries top to bottom. */
+/** Opens «⋯» and gives its entries. */
 async function menuEntries(user: UserEvent) {
   await openMoreMenu(user);
-  await screen.findByRole('menuitem', { name: /главной/ });
-  return screen.getAllByRole('menuitem').map((entry) => entry.textContent);
+  return listMenuEntries();
 }
 
 describe('The List menu', () => {
@@ -142,9 +142,7 @@ describe('«Удалить» in the List menu', () => {
     await screen.findByRole('heading', { level: 1, name: 'Продукты' });
     syncServer.goOffline();
     await pickFromMoreMenu(user, 'Удалить');
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Удалить' }),
-    );
+    await confirmDelete(user);
 
     await waitFor(() => {
       expect(app.location()).toBe('/lists');
