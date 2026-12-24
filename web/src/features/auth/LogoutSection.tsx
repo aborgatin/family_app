@@ -8,10 +8,12 @@ import { useLogout } from './useLogout';
  * the footer «Вы вошли как anna@example.com». Logs this device
  * out (the Member's other devices stay logged in) and wipes the local store (`useLogout`).
  *
+ * `warning` (already translated) goes under the question: what else goes from this device.
+ *
  * When unsent changes can't be sent first, a second action sheet warns that they will be lost:
  * «Выйти» goes on without them, «Отменить» keeps everything.
  */
-export function LogoutSection() {
+export function LogoutSection({ warning }: { warning?: string | undefined }) {
   const { t } = useTranslation();
   const lines = useFooterLines();
   const { logOut, pending, error, unsentWarning, dismissWarning } = useLogout();
@@ -27,7 +29,11 @@ export function LogoutSection() {
       <ConfirmRow
         title={pending ? t('logout.inProgress') : t('logout.action')}
         disabled={pending}
-        confirm={{ title: t('logout.question'), action: t('logout.action') }}
+        confirm={{
+          title: t('logout.question'),
+          ...(warning !== undefined && { message: warning }),
+          action: t('logout.action'),
+        }}
         onConfirm={() => {
           void logOut();
         }}

@@ -114,8 +114,8 @@ web/src/
     sync/               local store (Dexie), sync engine, reading and writing synced rows
     push/               this device and push: its permission and subscription
     pwa/                taking a new version (see PWA, Updates)
-    files/              files kept on the device (Cache Storage): opened Documents, covers; the
-                        largest file an upload takes
+    files/              files kept on the device (Cache Storage): opened Documents, covers,
+                        videos in pieces; the largest file an upload takes
     palette/            Child color palette and Avatar set, read by the backend too
     text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
                         (`isTooLong`)
@@ -405,7 +405,8 @@ code that touches IndexedDB or the sync API:
   After the server's logout (`auth.required` counts as logged out), or when the logout itself
   can't reach the server (then a pending logout, see the auth guard), `stopSyncAndWipe()` stops
   the engine and wipes the store: an explicit logout always wipes, owner copy included; then
-  `clearKeptFiles()` (`@/shared/files`) deletes the opened Document files and the covers.
+  `clearKeptFiles()` (`@/shared/files`) deletes the opened Document files, the covers and the Device
+  copies; `onKeptFilesCleared` tells who is still fetching some.
 - `liveUpdates.ts`: `openLiveUpdates(onNewerVersion)`, opened by `startSync` and closed by
   `stopSync`. One `EventSource` on `/api/sync/events`; a `changed` event whose Version is above
   the stored one calls `requestSync()`, any other causes no pull. When the browser gives up on the
@@ -959,11 +960,13 @@ a large `Initials`, the Member's name and «Имя, пароль, выход», 
 while loading, offline, failed or with none), «Команда «В Семью»» (#266: only while «Ссылки» is on,
 `useModuleOn` of `features/home` passed in by `app/routes.tsx`, or while the Member has a Shortcut
 key, `useHasShortcutKey()` of `features/links`), «Главный экран» (what Home shows and in what order,
-below), «Тема» (`ThemeRow`, a `SelectRow`) and «Новогодний режим» (`NewYearRow`, a `SwitchRow`, see
-"New Year" below); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with
-the one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening
-`/whats-new`, see "Data access"). Every row starts with an `IconSquare`: bell red, sparkles teal,
-link indigo, home green, sunMoon indigo, tree green, shared blue, pill pink, gift orange.
+below), «Тема» (`ThemeRow`, a `SelectRow`), «Новогодний режим» (`NewYearRow`, a `SwitchRow`, see
+"New Year" below) and «Видео на устройстве» (#297: only with videos saved on this device, value
+their size together, `useDeviceVideosSize()` of `features/links`); «Общее для семьи» with «Взрослые
+и дети» and «Лекарства»; and last the group with the one row «Что нового» (`AnnouncementListSection`
+from `features/notifications`, opening `/whats-new`, see "Data access"). Every row starts with an
+`IconSquare`: bell red, sparkles teal, link indigo, home green, sunMoon indigo, tree green, video
+indigo, shared blue, pill pink, gift orange.
 
 | Screen | Route | Built by | Back to |
 | --- | --- | --- | --- |
@@ -973,6 +976,7 @@ link indigo, home green, sunMoon indigo, tree green, shared blue, pill pink, gif
 | «Ассистенты» | `/settings/assistants` | `AssistantsPage` (`assistants`) | «Настройки» |
 | «Действия ассистентов» | `/settings/assistants/actions` | `AssistantActionsPage` (`assistants`) | «Ассистенты» |
 | «Команда «В Семью»» | `/settings/shortcut` | `ShortcutKeysPage` (`links`) | «Настройки» |
+| «Видео на устройстве» | `/settings/videos` | `DeviceVideosPage` (`links`) | «Настройки» |
 | «Взрослые и дети» | `/settings/family` | `FamilyPage` (`settings`): `ChildrenSettings`, the «Поля профиля» row, `useMembersSettings()`; «+» `NavMenu` | «Настройки» |
 | «Поля профиля» | `/settings/family/fields` | `ChildFieldsPage` (`child-fields`) | «Взрослые и дети» |
 | a Child's settings | `/settings/children/:id` | `ChildSettingsPage` (`children`) | the Child page from its «Изменить», else «Взрослые и дети» |
@@ -1940,7 +1944,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   on the device, so offline the icon shows.
 - **Kept videos** (#267): a Link with `videoId` plays it at the top of its screen (`VideoSection`,
   the kit's `VideoPlayer`): a plain `<video>` on `/api/links/videos/<id>`, which asks for byte
-  ranges itself; the service worker answers nothing under `/api`, and nothing is kept on the device.
+  ranges itself; the service worker answers nothing under `/api`. Without a Device copy (below)
+  nothing is kept on the device.
   When the player fails, `api.checkFile` asks for one byte to tell «нужен интернет» (the player is
   back with the connection) from «Видео недоступно» and from a video this browser can't show (HEVC
   outside Apple's). A row says «· видео».
@@ -1968,6 +1973,33 @@ the cards the Member may see (their own and the Children's); the client still fi
   - `downloads` (`useHasDownloader`) is `GET /api/links/videos`'s, kept on the device for offline.
     Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads.
   - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
+- **Device copies** (spec #290, `deviceVideos.ts`): the videos a Member saved on this device, and
+  the queue of those to be saved, one for the whole app. `DeviceVideoKeeper`, mounted beside every
+  screen in `app/routes.tsx`, runs it. Never synced; the server isn't told.
+  - **In pieces.** `deviceVideos` (`@/shared/files`, a `KeptFiles` of its own,
+    `family-app-device-videos`) keeps pieces of 2 MB at most, each fetched as a byte range and
+    stored as it arrives, under `/device-videos/<video id>/<first>-<last>-of-<size>`. The addresses
+    alone say whether a copy is complete (`completeVideos`) and what is missing (`missingPieces`);
+    there is no flag beside them, as iOS may drop the cache. `videoPieces.ts` has the rules, pure.
+  - **The queue** is in `localStorage`, so it goes on after a restart. Without a connection (or a
+    session, or while the server is being updated: 502 to 504) it is `paused` and tried again when
+    the server is reachable or the app comes to the foreground, or after 5 seconds doubling to 5
+    minutes. No room, or another failure, ends that video only; what is left of a failed save is
+    kept for «Попробовать ещё раз» and dropped at the next start. One tab saves at a time (a Web
+    Lock); the others follow the queue by its `storage` event, without the per cent.
+  - **Playing**: `VideoSection` plays `/device-videos/<video id>` when the copy was there as the
+    Link was opened; only the service worker answers that address (see PWA). A copy that fails is
+    dropped and the server's plays. Without a service worker in control (`useCanKeepVideos`) nothing
+    is offered for saving, and the server's plays.
+  - **It goes with its video**: `keepOnly` drops what no Link of the Member names, from
+    `usePulledRows('link')`, which is `undefined` until a pull has brought the Links, so none is
+    dropped by mistake. Logout drops all, after a warning (`ProfilePage`), and so does another
+    Member logging in on this device (`claimLocalStore`), with every other kept file.
+  - **Where it shows**: `DeviceVideoRows` on the Link's screen, a mark on `LinkRow`, and Settings
+    «Видео на устройстве» (`DeviceVideosPage`), whose row shows the size of all, only with any.
+  - Tested by `deviceVideos.test.tsx`, `deviceVideosPlaces.test.tsx` (`@/test/deviceVideos`: a
+    service worker in control, a server that gives ranges), `videoPieces.test.ts` and
+    `deviceVideoPlayer.test.ts`. No test plays one on an iPhone: that is checked by hand.
 - **«Новая ссылка»** (`useNewLinkSheet`): only the address is required, or «Видео с телефона»
   instead. The Folder offered is the one from when it opened: a pull meanwhile doesn't switch it,
   and if it goes, «Папка» says «Выберите папку» and «Готово» waits for a choice, so a private Link
@@ -2088,7 +2120,9 @@ a Vite native-config-loader warning).
   `web/src/serviceWorker/sw.ts`, built by `vite-plugin-pwa` with `strategies: 'injectManifest'`
   (which injects the precache list into `self.__WB_MANIFEST`; Workbox modules `workbox-core`,
   `-precaching`, `-routing` are bundled in). It precaches the built shell
-  (`**/*.{js,css,html,svg,png,ico}` + manifest), has no runtime caching, and falls back to
+  (`**/*.{js,css,html,svg,png,ico}` + manifest), caches nothing while it runs, plays the Device
+  copies of videos (`/device-videos/<video id>`, `deviceVideoPlayer.ts`: byte ranges answered from
+  the pieces the app keeps, read one at a time; see [Links](#links)), and falls back to
   `index.html` for navigations except the server's own paths (`serverPaths.ts`: `/api`, `/actuator`,
   and for Assistants `/oauth2`, `/.well-known`, `/mcp`). So the shell opens offline, and the API is
   always fetched from the network. `sw.ts` is glue only; its logic is in pure functions next to it,

@@ -23,6 +23,7 @@ import {
   toSection,
   today,
   updateInstalling,
+  underWorker,
 } from "./helpers.mjs";
 
 /** The «+» of «Взрослые и дети», named «Добавить» (#226). */
@@ -632,6 +633,32 @@ const videoFromPhone = [
   { click: 'role=dialog >> role=button[name="Готово"]' },
   { waitFor: "role=link[name=/С телефона/]" },
 ];
+/** Plays Device copies (#290) in the blocked service worker's place. */
+const playsFromDevice = (page) =>
+  page.route("**/device-videos/*", (route) =>
+    route.fulfill({ contentType: "video/mp4", body: VIDEO }),
+  );
+/** Steps on /links to the screen of «Дюна» with its video, with a service worker as it were. */
+const filmWithVideo = [
+  playsFromDevice,
+  ...cinemaFolder,
+  { click: "role=link[name=/^Дюна/]" },
+  ...addVideo,
+];
+/** Steps on that screen that save the video on the device, for real. */
+const saveOnDevice = [
+  { click: 'role=button[name="Сохранить на устройство"]' },
+  { waitFor: "text=На этом устройстве" },
+];
+/** Reads of a video's bytes by the app wait for ever, or are answered with `status`. */
+const videoReads = (status) => (page) =>
+  page.route("**/api/links/videos/*", (route) =>
+    route.request().resourceType() === "media"
+      ? route.continue()
+      : status === undefined
+        ? undefined
+        : route.fulfill({ status, json: { code: "internal", params: {} } }),
+  );
 /**
  * Plays the video on show and jumps to its ninth second, checking that a real browser does both, and
  * read it by byte ranges: the one test of playback that isn't faked (#267).
@@ -5439,6 +5466,188 @@ export default {
           await page.getByRole("link", { name: /^Дюна/ }).click();
         },
         { waitFor: "text=Чтобы посмотреть видео, нужен интернет" },
+      ],
+    },
+    // Device copies (#290): a video not here yet, being saved, waiting for a connection, refused, here.
+    {
+      name: "link-device-none",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        { waitFor: 'role=button[name="Сохранить на устройство"]' },
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-device-saving",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        videoReads(),
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: 'role=progressbar[name="Сохраняем на устройство"]' },
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-device-waiting",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        videoReads(),
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: "role=progressbar" },
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        ...videoFromPhone,
+        { click: "role=link[name=/С телефона/]" },
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: "text=В очереди" },
+      ],
+    },
+    {
+      name: "link-device-paused",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        (page) => page.context().setOffline(true),
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: "text=Продолжим, когда появится интернет" },
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-device-failed",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        videoReads(500),
+        { click: 'role=button[name="Сохранить на устройство"]' },
+        { waitFor: "text=Не получилось сохранить" },
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-device-here",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        (page) => page.getByRole("button", { name: "Удалить видео" }).scrollIntoViewIfNeeded(),
+      ],
+    },
+    {
+      name: "link-video-offline-hint",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        { waitFor: "text=youtube.com · видео" },
+        async (page) => {
+          await page.reload();
+          await page.getByRole("link", { name: /^Дюна/ }).waitFor();
+          await page.context().setOffline(true);
+          await page.getByRole("link", { name: /^Дюна/ }).click();
+        },
+        { waitFor: "text=/^Чтобы посмотреть видео, нужен интернет. Сохраните/" },
+      ],
+    },
+    {
+      name: "link-video-delete",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      fullPage: false,
+      steps: [
+        ...filmWithVideo,
+        { click: 'role=button[name="Удалить видео"]' },
+        { waitFor: "text=Видео удалится у всей семьи. Сама ссылка останется." },
+      ],
+    },
+    {
+      name: "folder-device",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        { waitFor: "role=link[name=/на этом устройстве/]" },
+      ],
+    },
+    {
+      name: "settings-device-videos-row",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        (page) => page.goto(new URL("/settings", page.url()).href),
+        { waitFor: "role=link[name=/^Видео на устройстве/]" },
+      ],
+    },
+    {
+      name: "settings-device-videos",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        (page) => page.goto(new URL("/settings/videos", page.url()).href),
+        { waitFor: 'role=button[name="Убрать все"]' },
+      ],
+    },
+    {
+      name: "settings-device-videos-none",
+      group: "Links",
+      path: "/settings/videos",
+      isolate: true,
+      initScript: underWorker,
+      steps: [
+        { waitFor: "text=Здесь будут видео, сохранённые на это устройство" },
+      ],
+    },
+    {
+      name: "logout-device-videos",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      initScript: underWorker,
+      fullPage: false,
+      steps: [
+        ...filmWithVideo,
+        ...saveOnDevice,
+        (page) => page.goto(new URL("/settings/profile", page.url()).href),
+        { waitFor: 'role=button[name="Выйти"]' },
+        { click: 'role=button[name="Выйти"]' },
+        { waitFor: "text=/^Сохранённые на устройстве видео удалятся/" },
       ],
     },
     // «Новая ссылка» with a video instead of an address.

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { vi } from 'vitest';
+import { MEGABYTE } from './deviceVideos';
 import { linkRow } from './links';
 import { network } from './network';
 import { server } from './server';
@@ -10,8 +11,6 @@ import { syncServer } from './syncServer';
  * `XMLHttpRequest`, faked here so a test holds it halfway; jsdom plays no video, so a test says
  * what the browser's player does with `fireEvent`.
  */
-
-const MEGABYTE = 1024 * 1024;
 
 /** A file that begins as an MP4 does, and holds nothing more. */
 export function videoFile(name = 'IMG_0001.MOV'): File {

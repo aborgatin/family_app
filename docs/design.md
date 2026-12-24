@@ -198,10 +198,11 @@ plus spacing `n`).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
   whether it starts from a swipe, edit mode ⊖, right-click, «Удалить» in a menu or a «Удалить …»
   row. A full swipe only reveals «Удалить». A List's delete asks too, and also offers «Отменить» for
-  7 seconds afterwards, in a `Toast` (#287). Two exceptions: the × on a suggestion
+  7 seconds afterwards, in a `Toast` (#287). Three exceptions: the × on a suggestion
   (`SuggestionRows`) removes the name from the Item history at once, since the name comes back as
-  soon as it is used again (#78); and the × of a `RemovableChips` chip, which takes Items off a List
-  at once and offers «Отменить» (#256).
+  soon as it is used again (#78); the × of a `RemovableChips` chip, which takes Items off a List
+  at once and offers «Отменить» (#256); and «Убрать» on a video kept on this device, which loses
+  nothing (#290).
 
 ## Components
 
@@ -297,7 +298,8 @@ link leaving them (back to Home) takes nothing along.
 `IconSquare`), `check` (the chosen colour), `chevron`, `clear` (a circled ×), `description`
 (left-aligned lines, `AddRow`'s «Добавить описание»), `home`, `minus` (edit mode's ⊖), `more` (⋯, a
 `NavMenu`), `expand` (a small ⌄ on a `MenuChip`), `file` (a page with lines: a PDF in `FileViewer`),
-`offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
+`offline` (crossed globe), `onDevice` (an arrow down in a circle: a Link's video is on this device,
+#296), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
 drag handle), `settings`, `spinner`, and on Settings' `IconSquare`s (#223) `bell` («Уведомления»),
 `sparkles` («Ассистенты»), `sunMoon` («Тема»), `shared` («Взрослые и дети»), `pill` («Лекарства»),
 `gift` («Что нового»), `video` (a camera: a Link's video from the phone, #267); a new icon is added
@@ -674,13 +676,17 @@ will be while its list loads («Взрослые», «Дети», «Поля п�
 A row that can be deleted, usually in an edit-mode list (`GroupedSection` with `edit`): `title` (a
 string: it also names ⊖), `subtitle`, `leading`, `value`, `busy` as a `ListRow`, optional `to`
 (opens a screen, chevron; not in edit mode), `confirm` (`{title, message}` of the action sheet) and
-`onDelete`, which runs only after the action sheet's «Удалить». Every way in asks first:
+`onDelete`, which runs only after the action sheet's «Удалить». Every way in asks first (but see
+`removeLabel`):
 
 - **Edit mode**: a red ⊖ at the left, a button named «Удалить «<title>»» (Tab reaches it,
   Enter / Space presses it). In a `SortableList` (below) the row takes its `sortable` and shows
   the drag handle at the right. Swipe and right-click are off.
 - **Touch**: `SwipeToDelete` (below).
 - **Fine pointer**: `RowContextMenu` with «Удалить» (below).
+
+`removeLabel` instead of `confirm` is for what loses nothing: every way in does it at once, under
+that name (a video taken off this device, «Убрать», ⊖ «Убрать «<title>»», #297).
 
 `confirm.action` names the sheet's red button, the swipe and the right-click entry when the
 action isn't «Удалить» (an Invite's «Отозвать», #226). `askOnTap` makes a tap on the row ask too,

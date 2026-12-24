@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MEGABYTE } from '@/test/deviceVideos';
 import { anna, sessionHandler } from '@/test/fixtures';
 import { folderRow, linkRow, linkRows } from '@/test/links';
 import { videoFile, videosServer } from '@/test/linkVideos';
@@ -12,7 +13,6 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // Kept videos of Links (spec #235, ticket #267): uploading one onto a Link or as a new Link,
 // playing it on the Link's screen, deleting it. Playing for real: the screenshot `link-video`.
 
-const MEGABYTE = 1024 * 1024;
 const cinema = folderRow(1, 'Кино');
 const film = linkRow(1, cinema.id, 'https://youtu.be/film', { title: 'Дюна' });
 const kept = { ...film, videoId: 'v1', videoSize: 48 * MEGABYTE };

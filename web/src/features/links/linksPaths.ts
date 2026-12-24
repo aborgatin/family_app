@@ -37,3 +37,6 @@ export function searchPath(text: string): string {
  * this one, so the prefix is written out here.
  */
 export const SHORTCUT_SETTINGS_PATH = '/settings/shortcut';
+
+/** Settings «Видео на устройстве», the Device copies (#297); written out for the same reason. */
+export const DEVICE_VIDEOS_PATH = '/settings/videos';
