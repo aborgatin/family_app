@@ -47,6 +47,7 @@ export const SYNCED_TABLES = [
   'folder_pin',
   'last_folder',
   'folder_mute',
+  'kept_page',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -116,6 +117,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
     { parent: 'folder', table: 'link', key: 'folderId' },
     { parent: 'folder', table: 'folder_mute', key: 'folderId' },
+    { parent: 'link', table: 'kept_page', key: 'linkId' },
   ];
 
 /**
@@ -206,6 +208,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   },
   // The Member's own Mutes of Folders (#264), dependent on their Folder, as Lists' Mutes.
   { folder_mute: 'id, folderId' },
+  // The Links' Kept pages (#308), dependent on their Link.
+  { kept_page: 'id, linkId' },
 ];
 
 interface Meta {

@@ -76,6 +76,7 @@ export { Card, CardGrid } from './CardGrid';
 export { Tile, TileGrid } from './TileGrid';
 export { NewYear } from './NewYear';
 export { CountBadge } from './CountBadge';
+export { CutText } from './CutText';
 export { PictureChoice } from './PictureChoice';
 export { ChildAvatar } from './ChildAvatar';
 export { RadarWheel } from './RadarWheel';

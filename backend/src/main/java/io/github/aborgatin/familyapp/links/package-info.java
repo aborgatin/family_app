@@ -5,8 +5,9 @@
  * Shortcut's and its keys' ({@code links.shortcut}, ticket #266), the Links' pictures and their
  * Kept videos ({@link KeptVideos}, ticket #267), and the downloader's jobs ({@code
  * DownloaderController}, its access {@code links.downloader}, ticket #268). What a Link's page says
- * of itself is read by {@code links.preview} (ticket #263). It copies the patterns of {@code
- * lists}, not its tables.
+ * of itself is read by {@code links.preview} (ticket #263), and what the app keeps of it, its Kept
+ * page, by {@code links.page} (ticket #308; {@code KeptPagesController} asks for one again). It
+ * copies the patterns of {@code lists}, not its tables.
  *
  * <p>Public API: the events {@link LinkAdded} and {@link FolderUnshared}, and the {@link Links}
  * query interface with what it answers ({@link FolderSummary}, {@link SeenFolder}, {@link

@@ -51,9 +51,39 @@ export function linkRow(
     videoId: null as string | null,
     videoSize: null as number | null,
     videoState: null as string | null,
+    pageState: null as string | null,
+    keptPosts: null as number | null,
+    keptPictures: null as number | null,
+    keptIncomplete: null as boolean | null,
     creatorId: anna.id,
     createdAt: `2026-12-${String(n).padStart(2, '0')}T10:00:00Z`,
     ...fields,
+  };
+}
+
+/**
+ * What the server keeps of a Link's page (#308): the Kept page's own row, for `kept_page`, and what
+ * the Link then says of it, for its own.
+ */
+export function keptPage(
+  link: { id: string },
+  author: string,
+  texts: string[],
+  incomplete = false,
+) {
+  return {
+    page: {
+      id: link.id.replace(/^......../, '9a9e0000'),
+      linkId: link.id,
+      author,
+      parts: texts.map((text) => ({ kind: 'POST', text })),
+    },
+    summary: {
+      pageState: null,
+      keptPosts: texts.length,
+      keptPictures: 0,
+      keptIncomplete: incomplete,
+    },
   };
 }
 

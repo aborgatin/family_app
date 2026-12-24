@@ -17,6 +17,7 @@ import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
 import { useHasDownloader } from './useDownloads';
+import { requestKeptPage } from './keptPagesApi';
 import { requestDownload, uploadVideo } from './videosApi';
 
 const MAX_TITLE = 300;
@@ -42,6 +43,12 @@ interface LinkRow {
   videoSize?: number | null;
   /** How far the server is with getting the video (`downloadState`); none once it is kept. */
   videoState?: string | null;
+  /** How keeping the page goes (`keepingState`); none once it is kept. */
+  pageState?: string | null;
+  /** What there is in the Link's Kept page (`useKeptPage`); none without one. */
+  keptPosts?: number | null;
+  keptPictures?: number | null;
+  keptIncomplete?: boolean | null;
   creatorId: string;
   /** ISO-8601: the server's moment, this device's until its copy arrives. */
   createdAt: string;
@@ -304,6 +311,12 @@ export function useLinks() {
     await requestDownload(id);
     requestSync();
   }, []);
+  /** Has the server read the Link's page again, to keep it: online only, as `askForVideo`. */
+  const askForPage = useCallback(async (id: string) => {
+    await flushOutbox();
+    await requestKeptPage(id);
+    requestSync();
+  }, []);
   /** Deletes the video only; the Link, which must have an address, stays. */
   const removeVideo = useCallback(
     (id: string) => upsertRow('link', id, { videoId: null }, { videoSize: null }),
@@ -324,6 +337,7 @@ export function useLinks() {
     addVideo,
     addWithVideo,
     askForVideo,
+    askForPage,
     downloads,
     removeVideo,
     change,

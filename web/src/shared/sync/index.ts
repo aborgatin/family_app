@@ -9,6 +9,7 @@ export {
   usePulledRows,
   useTablePulled,
   useRows,
+  useRowsWith,
   useSyncedRows,
   upsertRow,
   upsertRows,

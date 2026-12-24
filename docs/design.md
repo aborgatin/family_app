@@ -28,7 +28,7 @@ step with the headings).
   ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
   FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
-  CoverHeader, DefaultCover, StepperRow, TextRow, ProgressRow, VideoPlayer, Toast, Spinner
+  CoverHeader, DefaultCover, StepperRow, TextRow, CutText, ProgressRow, VideoPlayer, Toast, Spinner
 
 ## Tokens
 
@@ -1205,6 +1205,14 @@ the buttons, and the new number is read out.
 Text to read as a row of a `GroupedSection`: whole, selectable, with its line breaks, its http(s)
 addresses links as in `TextAreaRow` (a Recipe's «Заметка»). `number` puts its place in the list
 before it, semibold in `secondary-label` (a Recipe's steps).
+
+### CutText
+
+The start of a text to be read on a screen of its own, as rows of a `GroupedSection` (a Link's Kept
+page, #308): an optional `heading` in `secondary-label`, 15px (who wrote it), then the text as in
+`TextRow`, cut after `lines` lines with «…». Only when it is cut, or `more.always` says there is
+more than this text, a `ListRow` under it leads to the whole («Читать полностью»). Whether it is cut
+is measured, again when its width changes.
 
 ### ProgressRow
 

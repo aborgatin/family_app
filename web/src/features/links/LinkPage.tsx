@@ -18,6 +18,7 @@ import {
   useAutoSaveChoice,
   useAutoSaveText,
 } from '@/shared/ui';
+import { KeptPageSection } from './KeptPageSection';
 import { linkSource } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { VideoFields, VideoSection } from './LinkVideo';
@@ -25,6 +26,7 @@ import { canAskForVideo, useAskForVideo } from './useDownloads';
 import { VideoDownload } from './VideoDownload';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
+import { hasKeptPage } from './useKeptPage';
 import {
   foldersFor,
   shownText,
@@ -38,7 +40,8 @@ import {
 /**
  * A Link's own screen (`/links/:linkId`), titled with its title or its page's, back to its Folder (to the search
  * when opened from there): its kept video, to play, or what the server says of getting it
- * (`VideoDownload`; «Скачать» in «⋯» while it never tried); «Открыть», which opens the source in a new tab,
+ * (`VideoDownload`; «Скачать» in «⋯» while it never tried); its Kept page, or how far that is
+ * (`KeptPageSection`); «Открыть», which opens the source in a new tab,
  * naming it; «Название», «Описание» and «Заметка», each saved on its own; «Папка», which moves it; who
  * added it; «Добавить видео» or what is kept; «Удалить ссылку», after asking. A video from the phone
  * has no address: «Источник» says so instead of «Открыть». A Link that goes while open says so. Data
@@ -84,6 +87,7 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
           <VideoSection key={link.videoId} link={link} videoId={link.videoId} />
         )}
         <VideoDownload link={link} asking={asking} />
+        <KeptPageSection link={link} askForPage={links.askForPage} />
         <GroupedSection>
           {link.address === null ? (
             <ListRow title={t('links.source')} value={t('links.fromPhone')} leading={picture} />
@@ -116,7 +120,7 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
 }
 
 /**
- * «Название», «Описание» (not for a video from a phone) and «Заметка», each saved on its own. The
+ * «Название», «Описание» (not for a video from a phone, and with a Kept page only the Members' own) and «Заметка», each saved on its own. The
  * first two hold the text shown: the Members' own, else the source's, which clearing brings back.
  * The address never changes.
  */
@@ -126,6 +130,8 @@ function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
   const description = useDetail(link, 'description', change);
   const note = useDetail(link, 'note', change);
   const fromPhone = link.address === null;
+  // The Kept page says all of it.
+  const described = !fromPhone && (typeof link.description === 'string' || !hasKeptPage(link));
   return (
     <GroupedSection messages={autoSaveMessages([title.failure, description.failure, note.failure])}>
       <InputRow
@@ -134,7 +140,7 @@ function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
         placeholder={fromPhone ? t('links.video.label') : undefined}
         {...title.input}
       />
-      {!fromPhone && (
+      {described && (
         <TextAreaRow label={t('links.description')} labelShown {...description.input} />
       )}
       <TextAreaRow label={t('links.note')} labelShown {...note.input} />

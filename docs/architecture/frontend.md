@@ -203,6 +203,7 @@ frame around every screen.
 | `/links/folders/:folderId` | `FolderPage` (an unknown Folder says so) | logged in |
 | `/links/folders/:folderId/settings` | `FolderSettingsPage` «Настройки папки» | logged in |
 | `/links/:linkId`         | `LinkPage` (an unknown Link says so) | logged in |
+| `/links/:linkId/read`    | `LinkReadingPage` (an unknown Link, or one without a Kept page, says so) | logged in |
 | `/recipes`               | `RecipesPage` «Рецепты» | logged in |
 | `/recipes/:recipeId`     | `RecipePage` (an unknown Recipe says «Такого рецепта нет») | logged in |
 | `/recipes/:recipeId/edit` | `RecipeEditPage` (as `RecipePage`) | logged in |
@@ -373,7 +374,8 @@ code that touches IndexedDB or the sync API:
   adds `item_recipe`, the Items' links to Recipes, indexed by `itemId`, a dependent table of its
   Item, #256; version 24 adds `folder`, `link`, indexed by `folderId`, a dependent table of its
   Folder, `folder_pin`, not one, and `last_folder`, #262; version 25 adds `folder_mute`, indexed by
-  `folderId`, a dependent table of its Folder, #264). A row of
+  `folderId`, a dependent table of its Folder, #264; version 26 adds `kept_page`, indexed by
+  `linkId`, a dependent table of its Link, #308). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -1892,14 +1894,14 @@ the cards the Member may see (their own and the Children's); the client still fi
 ([Trial Modules](#home-дети-and-the-child-page)).
 
 - **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove, addVideo,
-  addWithVideo, askForVideo, downloads, removeVideo}` on the local store and the Outbox, offline too
-  (but the uploads and `askForVideo`); `folders` is `useFolders()` → `{load, create, change, remove,
-  setPinned, setMuted}`, each Folder with `pinned` and `muted` (the Member's own `folder_pin` and
-  `folder_mute` rows). `load` stays `loading` until a pull has brought the Folders
-  (`useTablePulled`), so a device just updated doesn't say there are none. Folders come pinned
-  first, then by name; Links newest first, each with its `folder`; one whose Folder isn't here is
-  left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy replaces
-  them; until then (a row without a `version`) the Link is above the others.
+  addWithVideo, askForVideo, askForPage, downloads, removeVideo}` on the local store and the Outbox,
+  offline too (but the uploads, `askForVideo` and `askForPage`); `folders` is `useFolders()` →
+  `{load, create, change, remove, setPinned, setMuted}`, each Folder with `pinned` and `muted` (the
+  Member's own `folder_pin` and `folder_mute` rows). `load` stays `loading` until a pull has brought
+  the Folders (`useTablePulled`), so a device just updated doesn't say there are none. Folders come
+  pinned first, then by name; Links newest first, each with its `folder`; one whose Folder isn't
+  here is left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy
+  replaces them; until then (a row without a `version`) the Link is above the others.
 - **The Folder offered** for a new Link (`offered`): the one last saved into, `last_folder`; if it
   is gone, the Member's starting Folder, else the first shown; `null` without any, `undefined` until
   read. `add` writes the local `last_folder` row itself (`upsertRow`'s `records`), so it holds
@@ -1973,6 +1975,22 @@ the cards the Member may see (their own and the Children's); the client still fi
   - `downloads` (`useHasDownloader`) is `GET /api/links/videos`'s, kept on the device for offline.
     Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads.
   - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
+- **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
+  Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
+  «25 постов» (nothing for a single post), «сохраняем пост» or «пост не скачался», before a video's
+  mark. The text is a row of its own, read only where it is shown: `useKeptPage(linkId)`, over
+  `useRowsWith`, which reads by an index.
+  - `KeptPageSection`, on the Link's screen under the video: the author and the first post, by the
+    kit's `CutText` whole up to 8 lines; a longer one, and any thread, with «Читать полностью».
+    «Сохранено не полностью» stands under it. While there is none: «Сохраняем пост…», or
+    «Не получилось скачать» with «Попробовать ещё раз» (`askForPage`, online only); nothing for a
+    state it doesn't know.
+  - `LinkReadingPage` has every post whole, from the local store, so also on a cold start offline.
+    Back leads to the Link, which keeps where it was opened from (`LinkStateScope`).
+  - «Описание» is hidden while there is a Kept page, unless a Member wrote their own.
+  - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
+  - Tested by `keptPages.test.tsx` (`keptPage` in `@/test/links`, `layOutLines` in
+    `@/test/textLines`, as jsdom has no layout) and `shared/ui/CutText.test.tsx`.
 - **Device copies** (spec #290, `deviceVideos.ts`): the videos a Member saved on this device, and
   the queue of those to be saved, one for the whole app. `DeviceVideoKeeper`, mounted beside every
   screen in `app/routes.tsx`, runs it. Never synced; the server isn't told.

@@ -61,10 +61,11 @@ table adds it here.
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `folder`      | `V52__links.sql`                | client (`newFolderId()`); a Member's starting Folder «Моё» by the server: the migration, bootstrap and Invite acceptance (#262) | #235  |
-| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql`, `V60__link_description.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle`, `pageDescription` (#281) and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269) | #235  |
+| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql`, `V60__link_description.sql`, `V62__kept_page.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle`, `pageDescription` (#281) and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269); `pageState`, `keptPosts`, `keptPictures` and `keptIncomplete` by the server (#308) | #235  |
 | `folder_pin`  | `V52__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
+| `kept_page`   | `V62__kept_page.sql`            | the server, at most one a Link; seen as its Link is; a push may only delete it (#308) | #305  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
@@ -437,6 +438,14 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   one (`link.address_immutable`).
   `videoState` (#268) is how far the server is with getting the video, `null` when it never tried or
   has it; a push of it is left out.
+  `pageState` and `keptPosts`, `keptPictures`, `keptIncomplete` (#308) are how far keeping the
+  Link's page is, and what its Kept page holds; a push of them is left out.
+- **Kept pages** (`kept_page`, ticket #308; owned by `links`): `linkId`, `author` and `parts`, a
+  list in order of `{kind, text}`; a client leaves out a `kind` it doesn't know. Only the server
+  writes one: an upsert is `sync.read_only`. A push may delete it, by who sees the Link
+  (`folder.not_found` otherwise), and the Link's `kept…` fields then clear. Pulled by who sees the
+  Link: moved into a Private Folder, or its Folder made Private, it is a tombstone for the others,
+  and comes to them when it is Shared again. It goes with its Link, and with its Folder.
 - **Folder Pins** (`folder_pin`, ticket #262; owned by `links`): as Pins of Lists (above), with
   `folderId` for `listId`: any Folder the Member sees; it never changes; pinning a deleted Folder is
   `ignored`; another Member's is `folder_pin.not_found` (`params.folderPinId`); kept while the other

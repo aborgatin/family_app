@@ -5,6 +5,7 @@ import { linkSource } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { linkPath } from './linksPaths';
 import { downloadState } from './useDownloads';
+import { keptPageMark } from './useKeptPage';
 import { rowDescription, shownName, type Link } from './useLinks';
 
 interface LinkRowProps {
@@ -18,8 +19,8 @@ interface LinkRowProps {
 /**
  * A row opening a Link's screen: its page's small picture or its source's icon, its name
  * (`shownName`), one line of how its description goes on after that (`rowDescription`) and its
- * source, and in short what there is to say of its video: kept, or how far the server is with
- * getting it. A mark at the right says that the video is on this device (#296).
+ * source, and in short what there is to say of its Kept page (a thread's «25 постов») and of its
+ * video: kept, or how far the server is with getting it. A mark at the right says that the video is on this device (#296).
  */
 export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
   const { t } = useTranslation();
@@ -28,7 +29,8 @@ export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
   const name = linkSource(link.address).name ?? t('links.fromPhone');
   const kept = typeof link.videoId === 'string' ? 'links.video.kept' : undefined;
   const video = downloadState(link)?.row ?? kept;
-  const source = video === undefined ? name : t(video, { source: name });
+  const marks = [keptPageMark(link, t), video && t(video)].filter((mark) => mark !== undefined);
+  const source = marks.length === 0 ? name : `${name} · ${marks.join(', ')}`;
   return (
     <ListRow
       to={linkPath(link.id)}

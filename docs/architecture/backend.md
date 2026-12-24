@@ -146,7 +146,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `VideoCleaner`, `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `KeptPagesController` (Kept pages, #308), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `VideoCleaner`, `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
@@ -1209,8 +1209,8 @@ read only by the pull, no REST endpoints.
 Links «Ссылки» (spec #235, #262): Folders, the Links in them, each Member's Pins of Folders and the
 Folder each used last. Written only by the push and read only by the pull (rules: sync.md "Folders",
 "Links", "Folder Pins"); its only REST endpoints are the iOS Shortcut's and its keys', and the
-Links' pictures and videos (below). It copies the patterns of `lists`, not its tables; `Visibility`
-is the one type it takes from there.
+Links' pictures and videos, and the one that asks for a Kept page again (below). It copies the
+patterns of `lists`, not its tables; `Visibility` is the one type it takes from there.
 
 - `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title,
   description and note, and that a saved Link's address stays as it is, #280), `FolderPinService`
@@ -1310,6 +1310,39 @@ is the one type it takes from there.
     `links.SavedLinksRedoneTest` (the app of today started on a database of `V59`,
     `links.InstallationBeforeShortTitles`), `links.PreviewsAndCoversTest` (a slow picture doesn't
     hold up a cover) and `links.preview.RealConnectionTest`.
+- **Kept pages** (spec #305, #308): what the page of a Link says, held by the app, so far a Threads
+  post or thread. One a Link at most, in one form for every source: the `author` and the `parts` in
+  order (`links.page.KeptPart`: a `kind`, `POST` so far, and its text), `kept_page.parts`.
+  - **The Link's row carries the summary**, for lists: `link.page_state` (`PageState`: `SAVING`,
+    `FAILED`, `NOTHING` for a page read with nothing to keep; `null` for an unknown source and once
+    there is a Kept page) and `KeptSummary` (`kept_posts`, `kept_pictures`, `kept_incomplete`,
+    `null` without one).
+  - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
+    which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
+    (`knows`, `read`), a `@Component`; `ThreadsReader` is the first. It gets
+    `links.preview.PageFetch`, the fetch all of them share: through `SafeFetch`, at most 5 MB, as
+    `FamilyAppLinkPreview/1.0` asking for `text/html`, with no login.
+  - `ThreadsReader` takes the post the address names and what its author added in the same thread,
+    in order, from the data in the page; replies, and the author's answers to them, are left out.
+    A share address works, by the address it redirects to. A thread is incomplete when the page
+    doesn't hold its end, or when the address names a post from its middle: what is above it is
+    left out.
+  - `KeptContent.fitted()` is the limits, for every source: 100 posts and 100,000 characters, over
+    them cut and incomplete. The text is only text: markup in it stays as it was written.
+  - **The queue**, `PendingKeptPages` (`pending_kept_page`): a row written with the new Link of a
+    known source, whatever way it came. `KeptPageReading` reads one page at a time on its own
+    thread, after the commit and with no transaction or lock open, and again after a restart. Not
+    now, or refused, is tried again after a minute and an hour, then `FAILED`.
+  - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
+    deleted meanwhile keeps nothing. No `LinkAdded`, no last used Folder. It also deletes the Kept
+    page with its Link or Folder, and writes it again when the Link moves or its Folder's
+    Visibility changes, as sync does for other rows.
+  - `POST /api/links/kept-pages` `{linkId}` (204) reads the page again: `KeptPages.ask` queues it
+    with all its tries. It changes nothing while one is being read or kept.
+  - `links.previews.enabled: false` reads none of these either; the Links stay `SAVING`.
+  - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`)
+    and `links.PreviewsSurviveRestartTest`; the ways in by `ShortcutSaveTest` and
+    `McpLinksToolsTest`.
 - **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
   `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
   - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
@@ -1672,6 +1705,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
 | 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
 | 404    | `link.not_found`                                  | `POST /api/links/videos` onto a Link the Member doesn't see, or that is gone by the end of the upload (`params.linkId`); `folder.not_found` for a new one's Folder |
+| 409    | `link.source_unknown`                             | `POST /api/links/kept-pages` for a Link whose site no reader knows (`params.linkId`); a Link the Member doesn't see is `link.not_found` |
 | 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
 | 409    | `link.video_exists`                               | `POST /api/links/videos`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
@@ -1956,6 +1990,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V59__video_download_try_again.sql` | `video_download.tries_again_at`: the site wasn't reached, the job waits until then (#235) |
 | `V60__link_description.sql`     | `link.page_description` (the server's) and `link.description` (the Members' own), both optional (#281) |
 | `V61__redo_link_previews.sql`   | `pending_link_preview.redo`; a row for every Link there with an address, whose texts are to be made anew, once (#283) |
+| `V62__kept_page.sql`            | `kept_page` (syncable; → `link`, unique; `author`, `parts`); `pending_kept_page` (→ `link` cascading; `attempts`, `due_at`): the pages still to be kept; `link.page_state`, `kept_posts`, `kept_pictures`, `kept_incomplete` (#308) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1977,9 +2012,9 @@ Migrations are in `backend/src/main/resources/db/migration`:
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
   `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
   `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
-  `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`, `unused_video`,
-  `video_download`) have no sync columns and may be hard-deleted. `token_hash` and `key_hash`
-  columns are `BYTEA` with a 32-byte check.
+  `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`, `pending_kept_page`,
+  `unused_video`, `video_download`) have no sync columns and may be hard-deleted. `token_hash` and
+  `key_hash` columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
 
@@ -2076,6 +2111,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |
+  | `links.ThreadsPage` | a test that needs a Threads page: made-up posts in the shape of a real one |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
 

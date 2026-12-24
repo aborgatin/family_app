@@ -152,7 +152,7 @@ describe('the service worker imports only shared (M3)', () => {
   });
 });
 
-describe('n1: "author" is the Ideas’ own term (GLOSSARY "Idea", N1’s exception)', () => {
+describe('n1: "author" is the Ideas’ and a Kept page’s term (GLOSSARY "Idea", "Kept page", N1’s exception)', () => {
   const RULE = 'no-restricted-syntax';
   const named = `export const authorId = 'x';\n`;
 
@@ -162,7 +162,8 @@ describe('n1: "author" is the Ideas’ own term (GLOSSARY "Idea", N1’s excepti
     expect(found[0]).toContain('Creator');
   });
 
-  it('allows it in the Ideas, code and tests', async () => {
+  it('allows it in the Ideas and in the Links, code and tests', async () => {
+    expect(await messages(named, 'src/features/links/useKeptPage.ts', RULE)).toEqual([]);
     expect(await messages(named, 'src/features/ideas/useIdeas.ts', RULE)).toEqual([]);
     expect(await messages(named, 'src/features/ideas/ideas.test.tsx', RULE)).toEqual([]);
   });
@@ -199,8 +200,8 @@ describe('n1: "note" is a Link’s and a Recipe’s own term (GLOSSARY "Link", "
     const code = `src/features/${folder}/${hook}.ts`;
     expect(await messages(named, code, RULE)).toEqual([]);
     expect(await messages(named, `src/features/${folder}/${folder}.test.tsx`, RULE)).toEqual([]);
-    // An Idea's term and the screen rules still are findings there.
-    expect(await messages(`export const authorId = 'x';\n`, code, RULE)).toHaveLength(1);
+    // Another avoid-word and the screen rules still are findings there.
+    expect(await messages(`export const userId = 'x';\n`, code, RULE)).toHaveLength(1);
     expect(
       await messages(
         `export const X = () => <button />;\n`,

@@ -689,6 +689,30 @@ const playAndSeek = async (page) => {
     throw new Error(`the video wasn't read by ranges: ${parts}`);
   }
 };
+const posts = (...texts) => texts.map((text) => ({ kind: "POST", text }));
+const HIKE = posts(
+  "Собрались в поход с ночёвкой, а рюкзак уже весит как шкаф?\n\nСобрала список, по которому хожу "
+    + "пятый год: что беру всегда, что только в холод, а что каждый раз лежит на дне и ни разу не "
+    + "пригодилось. Дальше по порядку, от палатки до ложки. Сохраните, чтобы не искать перед выездом, "
+    + "и вычеркните то, что вам не нужно: у каждого свой темп и своя спина.",
+  ...["Палатка: проверьте дуги дома", "Спальник по нижней температуре", "Коврик, он важнее спальника",
+    "Фонарь на лоб и запасные батарейки", "Дождевик, даже если обещали солнце", "Две пары носков",
+    "Аптечка: пластыри, бинт, от аллергии", "Вода: два литра на человека", "Горелка и один баллон",
+    "Котелок с крышкой", "Ложка, она одна", "Крупа, расфасованная по порциям",
+    "Орехи и сухофрукты в карман", "Соль в маленькой коробочке", "Спички в двух местах", "Карта на бумаге",
+    "Заряженный телефон в режиме полёта", "Пакеты для мусора", "Верёвка, пять метров",
+    "Тёплая кофта на вечер", "Шапка, летом тоже", "Мыло и полотенце", "Свисток каждому ребёнку",
+    "И скажите дома, куда идёте\nhttps://hike.example.com/list"].map((text, i) => `${i + 1}/ ${text}`),
+);
+const TULIPS = posts(
+  "Луковицы сажаю, когда ночью стабильно меньше десяти градусов.\nГлубина: три высоты луковицы.",
+);
+const BREAD = posts(
+  "Закваска за пять дней: мука, вода и терпение.",
+  "День первый: поровну цельной муки и тёплой воды, накрыть и забыть до завтра.",
+  "День второй: половину убрать, добавить свежей муки и воды.",
+  "День третий: пахнет странно, так и надо.",
+);
 /**
  * As if a downloader ran (#268): the Links of «Кино» in each state of a video it gets, newest first
  * downloading, failed, too large and longer than ten minutes.
@@ -727,6 +751,56 @@ const linkDownload = (name, row, shown, ...before) => ({
     { click: `role=link[name=${row}]` },
     { waitFor: `role=main >> text=${shown}` },
     { waitFor: "text=/^Добавил/" },
+  ],
+});
+/**
+ * Adds Links of made-up Threads posts to «Кино», as the server keeps their pages (#308), by SQL: a
+ * thread of 25, a short post, one kept in part, one being kept and one failed.
+ */
+const keptPages = async (page, { sql }) => {
+  await sql(`
+    INSERT INTO link (id, folder_id, creator_id, address, page_title, created_at)
+    SELECT l.id::uuid, 'f01de000-0000-4000-8000-000000000001', m.id,
+      'https://www.threads.com/@' || l.author || '/post/' || l.n, l.title, now() - l.n * interval '1 minute'
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000011', 1, 'olga.hike', 'Что взять в поход с ночёвкой'),
+      ('11c00000-0000-4000-8000-000000000012', 2, 'dom.i.sad', 'Когда сажать тюльпаны'),
+      ('11c00000-0000-4000-8000-000000000013', 3, 'hleb.doma', 'Закваска за пять дней'),
+      ('11c00000-0000-4000-8000-000000000014', 4, 'gorod.peshkom', 'Маршрут на выходные'),
+      ('11c00000-0000-4000-8000-000000000015', 5, 'zimnie.ptitsy', 'Чем кормить синиц')
+    ) AS l (id, n, author, title)
+    JOIN member m ON m.email = 'anna@example.com';
+    INSERT INTO kept_page (id, link_id, author, parts)
+    SELECT gen_random_uuid(), k.link::uuid, k.author, k.parts::jsonb
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000011', 'olga.hike', $json$${JSON.stringify(HIKE)}$json$),
+      ('11c00000-0000-4000-8000-000000000012', 'dom.i.sad', $json$${JSON.stringify(TULIPS)}$json$),
+      ('11c00000-0000-4000-8000-000000000013', 'hleb.doma', $json$${JSON.stringify(BREAD)}$json$)
+    ) AS k (link, author, parts);
+    UPDATE link SET kept_posts = 25, kept_pictures = 0, kept_incomplete = false
+      WHERE id = '11c00000-0000-4000-8000-000000000011';
+    UPDATE link SET kept_posts = 1, kept_pictures = 0, kept_incomplete = false
+      WHERE id = '11c00000-0000-4000-8000-000000000012';
+    UPDATE link SET kept_posts = 4, kept_pictures = 0, kept_incomplete = true
+      WHERE id = '11c00000-0000-4000-8000-000000000013';
+    UPDATE link SET page_state = 'SAVING' WHERE id = '11c00000-0000-4000-8000-000000000014';
+    UPDATE link SET page_state = 'FAILED' WHERE id = '11c00000-0000-4000-8000-000000000015';`);
+  await page.reload();
+  await page.waitForSelector("role=link[name=/^Что взять/]");
+};
+/** The screen of one Link of `keptPages`, by its row's name; `then`: more steps on it. */
+const keptPageLink = (name, row, shown, ...then) => ({
+  name,
+  group: "Links",
+  path: "/links",
+  isolate: true,
+  steps: [
+    ...cinemaFolder,
+    keptPages,
+    { click: `role=link[name=${row}]` },
+    { waitFor: `role=main >> text=${shown}` },
+    { waitFor: "text=/^Добавил/" },
+    ...then,
   ],
 });
 /** The «+» of «Ссылки» and of a Folder. */
@@ -5409,6 +5483,26 @@ export default {
     linkDownload("link-download-failed", "/^Как снимали/", "Не получилось скачать"),
     linkDownload("link-download-too-large", "/^Афиша/", "Видео слишком большое"),
     linkDownload("link-download-long", "/zelyonaya/", "Скачать"),
+    // What the server keeps of a Link's page (#308): in a Folder's rows, on the Link's screen, to read.
+    {
+      name: "folder-kept-pages",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, keptPages],
+    },
+    keptPageLink("link-kept-post", "/^Когда сажать/", "dom.i.sad"),
+    keptPageLink("link-kept-thread", "/^Что взять/", "Читать полностью"),
+    keptPageLink("link-kept-saving", "/^Маршрут/", "Сохраняем пост…"),
+    keptPageLink("link-kept-failed", "/^Чем кормить/", "Не получилось скачать"),
+    keptPageLink("link-kept-incomplete", "/^Закваска/", "Сохранено не полностью"),
+    keptPageLink(
+      "link-reading",
+      "/^Что взять/",
+      "Читать полностью",
+      { click: 'role=link[name="Читать полностью"]' },
+      { waitFor: 'role=heading[level=1][name="olga.hike · 25 постов"]' },
+    ),
     // «⋯» of a Link the downloader never tried.
     {
       name: "link-download-menu",

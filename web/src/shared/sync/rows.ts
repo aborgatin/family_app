@@ -39,6 +39,28 @@ export function useRows(table: SyncedTable): Row[] | undefined {
 }
 
 /**
+ * `useRows`, only those whose `key`, an index of the table, is `value`: for rows too large to read
+ * them all for one (a Link's Kept page).
+ */
+export function useRowsWith(table: SyncedTable, key: string, value: string): Row[] | undefined {
+  const [read, setRead] = useState<{ value: string; rows: Row[] }>();
+  useEffect(() => {
+    const subscription = liveQuery(() =>
+      localStore.rows(table).where(key).equals(value).toArray(),
+    ).subscribe({
+      next: (rows) => {
+        setRead({ value, rows });
+      },
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [table, key, value]);
+  // Another one's rows aren't this one's, until its own are read.
+  return read?.value === value ? read.rows : undefined;
+}
+
+/**
  * Whether the store has had a pull (its stored Version is above 0), kept up to date; `undefined`
  * until the first read. Before it, a row missing from the store may just not have arrived yet (a
  * screen opened by its address on a device that hasn't synced).

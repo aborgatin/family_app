@@ -42,6 +42,7 @@
     "linkPictureNotFound": "Картинка недоступна",
     "folderNotFound": "Такой папки нет: возможно, её удалили",
     "linkNotFound": "Такой ссылки нет: возможно, её удалили",
+    "linkSourceUnknown": "С этого сайта приложение не умеет сохранять посты",
     "linkVideoNotFound": "Видео недоступно",
     "linkVideoTooLarge": "Видео слишком большое: можно до {{size}}",
     "linkVideoUnsupported": "Подойдёт только видео MP4 или MOV, как снимает iPhone (H.264 или HEVC)",
