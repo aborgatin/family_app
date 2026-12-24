@@ -155,7 +155,6 @@ export function NewListSheet({
       }}
       title={t(givenKind === undefined ? 'lists.newTitle' : KIND_TEXTS[givenKind].newTitle)}
       onDone={() => void done()}
-      focusFirstField={false}
     >
       <GroupedSection messages={lines.form({ fields: FIELDS, fieldErrors })}>
         <InputRow
