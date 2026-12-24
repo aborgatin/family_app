@@ -51,7 +51,7 @@ const ACTION_ADDED = {
 const childCard = (name) =>
   `role=region[name="Дети"] >> role=link[name=/${name}/]`;
 const ITEM = 'role=textbox[name="Товар «Молоко 3,2%»"]';
-/** Steps from the List screen to its «⋯» menu: «Закрепить на главной» … «Настройки» (#214). */
+/** Opens the nav bar's «⋯»: on the List screen the List menu, «Настройки» … «Удалить» (#286). */
 const LIST_MENU = { click: 'role=banner >> role=button[name="Ещё"]' };
 /** Steps from Home (or «Списки») to the «Настройки списка» screen of the List with this name. */
 const listSettings = (name) => [
@@ -59,6 +59,13 @@ const listSettings = (name) => [
   LIST_MENU,
   { click: 'role=menuitem[name="Настройки"]' },
   { waitFor: 'role=textbox[name="Название"]' },
+];
+/** Steps from Home (or «Списки») to the question of «Удалить» in the «⋯» of the List `name`. */
+const listDeleteQuestion = (name) => [
+  { click: `role=link[name=/${name}/]` },
+  LIST_MENU,
+  { click: 'role=menuitem[name="Удалить"]' },
+  { waitFor: "role=dialog" },
 ];
 /** Steps from Home that turn «Переносить купленное вниз» off on «Гипермаркет» and go back to it. */
 const keepBoughtInPlaceOn = [
@@ -1209,7 +1216,8 @@ export default {
         { waitFor: "role=alert >> text=Поездки появятся скоро" },
       ],
     },
-    // A List's «⋯» (#214): «Открепить от главной» on a pinned one, then «Настройки».
+    // The List menu (#286), the Owner's: «Настройки», «Открепить от главной» on a pinned List, and
+    // «Удалить» in red.
     {
       name: "list-menu",
       path: "/",
@@ -1230,6 +1238,18 @@ export default {
       steps: [
         { click: "role=link[name=/Ремонт/]" },
         { waitFor: "text=Задач пока нет" },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
+      ],
+    },
+    // Борис's List: no «Удалить» for Анна.
+    {
+      name: "list-menu-not-owner",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      fullPage: false,
+      steps: [
+        { click: "role=link[name=/Гараж/]" },
         LIST_MENU,
         { waitFor: 'role=menuitem[name="Закрепить на главной"]' },
       ],
@@ -2766,7 +2786,7 @@ export default {
 
     // «Настройки списка», opened from «Настройки» in the List screen's «⋯»
     { name: "list-settings", path: "/", steps: listSettings("Супермаркет") },
-    // Борис's Shared List: Анна may rename it, but sees no Visibility and no «Удалить список».
+    // Борис's Shared List: Анна may rename it, but sees no Visibility.
     {
       name: "list-settings-not-owner",
       path: "/lists",
@@ -2844,24 +2864,26 @@ export default {
       localStorage: { "family-app.lists-kind": "TODO" },
       steps: listSettings("Ремонт"),
     },
+    // «Удалить» in the List menu (#286): a Shared List's question says it goes for both Members.
     {
       name: "list-delete-confirm",
       path: "/",
       fullPage: false,
-      steps: [
-        ...listSettings("Аптека"),
-        { click: 'role=button[name="Удалить список"]' },
-        { waitFor: "role=dialog" },
-        { wait: 400 },
-      ],
+      steps: [...listDeleteQuestion("Аптека"), { wait: 400 }],
+    },
+    {
+      name: "list-delete-confirm-private",
+      path: "/lists",
+      localStorage: { "family-app.lists-kind": "TODO" },
+      fullPage: false,
+      steps: [...listDeleteQuestion("Ремонт"), { wait: 400 }],
     },
     {
       name: "list-deleted",
       path: "/",
       isolate: true,
       steps: [
-        ...listSettings("Аптека"),
-        { click: 'role=button[name="Удалить список"]' },
+        ...listDeleteQuestion("Аптека"),
         { click: 'role=dialog >> role=button[name="Удалить"]' },
         { waitFor: 'role=heading[name="Семья"]' },
         { wait: 400 },
@@ -2876,12 +2898,13 @@ export default {
         ...listSettings("Аптека"),
         async (page) => {
           const other = await page.context().newPage();
-          await other.goto(page.url());
-          await other.locator('role=button[name="Удалить список"]').click();
+          await other.goto(page.url().replace(/\/settings$/, ""));
+          await other.locator(LIST_MENU.click).click();
+          await other.locator('role=menuitem[name="Удалить"]').click();
           await other
             .locator('role=dialog >> role=button[name="Удалить"]')
             .click();
-          await other.locator('role=heading[name="Семья"]').waitFor();
+          await other.locator('role=heading[name="Списки"]').waitFor();
           await other.close();
         },
         { waitFor: "role=alert" },

@@ -11,6 +11,7 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { listIconOf } from '@/test/listIcon';
+import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -214,14 +215,13 @@ describe('A Child list', () => {
     expect(app.location()).toBe(`/children/${masha.id}`);
   });
 
-  it('has no Visibility in its settings, and either Member renames it', async () => {
+  it('has no Visibility in its settings, and either Member renames it but only the Owner deletes it', async () => {
     syncServer.seed('list', [{ ...school, ownerId: boris.id }]);
     const user = userEvent.setup();
 
     renderApp(`/lists/${school.id}/settings`);
     const name = await screen.findByRole('textbox', { name: 'Название' });
     expect(screen.queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Удалить список' })).not.toBeInTheDocument();
     await user.clear(name);
     await user.type(name, 'Уроки{Enter}');
 
@@ -230,6 +230,10 @@ describe('A Child list', () => {
         { table: 'list', id: school.id, op: 'upsert', fields: { name: 'Уроки' } },
       ]);
     });
+    await user.click(await screen.findByRole('link', { name: 'Уроки' }));
+    await openMoreMenu(user);
+    expect(await screen.findByRole('menuitem', { name: 'Настройки' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Удалить' })).not.toBeInTheDocument();
   });
 
   it('shows its Owner no Visibility either, and goes to the Child page once deleted', async () => {
@@ -237,11 +241,13 @@ describe('A Child list', () => {
     const user = userEvent.setup();
 
     const app = renderApp(`/lists/${school.id}/settings`);
-    const remove = await screen.findByRole('button', { name: 'Удалить список' });
-    // Asked before the sheet opens: an open sheet hides the screen behind it from queries.
+    await screen.findByRole('textbox', { name: 'Название' });
     expect(screen.queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
-    await user.click(remove);
-    const sheet = screen.getByRole('dialog', { name: 'Удалить „Школа“ со всем содержимым?' });
+    await user.click(screen.getByRole('link', { name: 'Школа' }));
+    await pickFromMoreMenu(user, 'Удалить');
+    const sheet = await screen.findByRole('dialog', {
+      name: 'Удалить „Школа“ со всем содержимым? Список пропадёт у вас обоих.',
+    });
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
 
     await waitFor(() => {

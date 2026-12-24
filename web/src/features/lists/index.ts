@@ -2,7 +2,7 @@ export { ListsSection } from './ListsSection';
 export { DueItemRow } from './DueItemRow';
 export { useDueItems } from './useDueItems';
 export { PinnedSection } from './PinnedSection';
-export { useGoalPinMenuItem } from './usePins';
+export { useGoalListMenuItems } from './useListMenu';
 export { useOpenedFromHomeBack } from './useListBack';
 export { ListPage } from './ListPage';
 export { ListScreens } from './ListScreens';

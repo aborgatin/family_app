@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setMarked, upsertRow, useRows } from '@/shared/sync';
 import type { NavMenuItem } from '@/shared/ui';
-import { useGoalLists } from './useGoalLists';
 
 /** A Pin row on the local store: the pull brings only the Member's own. */
 interface Pin {
@@ -59,7 +58,7 @@ export function usePin(
 }
 
 /**
- * The «⋯» entry pinning the List to Home, «Закрепить на главной», or on a pinned List «Открепить
+ * The List menu's entry (`useListMenu`) pinning the List to Home, «Закрепить на главной», or on a pinned List «Открепить
  * от главной»; applied at once. `undefined` until the Pins are read, or without a List.
  */
 export function usePinMenuItem(listId: string | undefined): NavMenuItem | undefined {
@@ -72,13 +71,4 @@ export function usePinMenuItem(listId: string | undefined): NavMenuItem | undefi
       void pin.setPinned(!pin.pinned);
     },
   };
-}
-
-/**
- * `usePinMenuItem` for a Goal's Goal list, on its Goal page (which stands for the List screen);
- * `undefined` for a Goal without one.
- */
-export function useGoalPinMenuItem(goalId: string | undefined): NavMenuItem | undefined {
-  const list = useGoalLists()?.get(goalId ?? '');
-  return usePinMenuItem(list?.id);
 }

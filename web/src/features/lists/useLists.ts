@@ -1,4 +1,4 @@
-import { useSyncedRows, type LocalLoad } from '@/shared/sync';
+import { deleteRow, useSyncedRows, type LocalLoad } from '@/shared/sync';
 import type { List } from './listTypes';
 
 export type ListsLoad = LocalLoad<List>;
@@ -13,6 +13,14 @@ export type ListsLoad = LocalLoad<List>;
  */
 export function useLists() {
   return useSyncedRows<List>('list', inOrder);
+}
+
+/**
+ * Deletes the List, through the Outbox, for whoever only deletes it (the List menu, once per row)
+ * and needs no copy of every List to do it.
+ */
+export async function deleteList(id: string): Promise<void> {
+  await deleteRow('list', id);
 }
 
 /** Lists are created with an id the client generates (S3). */

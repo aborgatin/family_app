@@ -194,11 +194,11 @@ plus spacing `n`).
   event's sheet, which edits the event with the same rows it was logged with, and the password
   screen («Готово» in the nav bar).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
-  whether it starts from a swipe, edit mode ⊖, right-click or a «Удалить …» row. A full swipe only
-  reveals «Удалить». Two exceptions: the × on a suggestion (`SuggestionRows`) removes the name
-  from the Item history at once, since the name comes back as soon as it is used again (#78); and
-  the × of a `RemovableChips` chip, which takes Items off a List at once and offers «Отменить»
-  (#256).
+  whether it starts from a swipe, edit mode ⊖, right-click, «Удалить» in a menu or a «Удалить …»
+  row. A full swipe only reveals «Удалить». Two exceptions: the × on a suggestion (`SuggestionRows`)
+  removes the name from the Item history at once, since the name comes back as soon as it is used
+  again (#78); and the × of a `RemovableChips` chip, which takes Items off a List at once and offers
+  «Отменить» (#256).
 
 ## Components
 
@@ -839,18 +839,19 @@ pointer: compact rows. Built on Radix DropdownMenu (non-modal, a radio group).
 «Добавить ребёнка» and «Пригласить взрослого» on Settings «Взрослые и дети», #226) that looks like
 an icon `Button` and opens a menu of the screen's less used places, each `{label, to}` (with the
 `LinkStateScope`'s history state), opening that screen, or its actions, each `{label, onSelect}` (a
-copy says it worked in a section footer, `useCopy()`). The menu opens under the button, aligned to
+copy says it worked in a section footer, `useCopy()`), in red with `destructive` («Удалить» on the
+List screen, #286), which asks with an `ActionSheet`. The menu opens under the button, aligned to
 its right edge, in `cell` with a hairline border, rows in `body`, the highlighted one `accent` with
 white text. With no entries the button is there but disabled. The Goals hub has «Сферы», «Все итоги»
 and the action «Выключить цели» (#224); an Idea has «Скопировать ссылку» (#193); the List screen has
-«Закрепить на главной» (or «Открепить от главной») and «Настройки», a Folder its Pin, «Без
-уведомлений» (or «Включить уведомления», on a Shared one) and «Настройки» (#262, #264), and a Goal
-page with a Goal list the first of them (#214). Tap, click, Enter or Space opens it; arrows move,
-Enter opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine
-pointer: compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries
-leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry
-that may be missing goes in as `...(item === undefined ? [] : [item])` (the List screen's pin
-entry).
+the List menu: «Настройки», «Закрепить на главной» (or «Открепить от главной») and, for the Owner,
+«Удалить» (#286); a Folder its Pin, «Без уведомлений» (or «Включить уведомления», on a Shared one)
+and «Настройки» (#262, #264), and a Goal page with a Goal list its Pin entry (#214). Tap, click,
+Enter or Space opens it; arrows move, Enter opens, Esc closes and the focus goes back to the button.
+Touch: 44px button and rows; fine pointer: compact. Built on Radix DropdownMenu (non-modal). A
+screen whose «⋯» may have no entries leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the
+Goals hub, a Goal page); an entry that may be missing goes in as `...(item === undefined ? [] :
+[item])` (the List menu's pin entry).
 
 ### RowContextMenu
 
@@ -977,8 +978,9 @@ Asks before something that can't be undone, or that hides a whole part of the ap
 `actions` (usually one `destructive`; a milder way out may follow it, as «Остановить» when
 deleting an active Habit, #161), and «Отменить» added last. Narrow windows (< 640px): an
 iOS action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a centred
-dialog, «Отменить» its last line. Built on Radix Dialog: focus moves in and back to the trigger,
-Esc or a tap outside cancels.
+dialog, «Отменить» its last line. Built on Radix Dialog: focus moves in and, once it closes, back
+to what had it before (the row; «⋯» when an entry of a `NavMenu` opened it), Esc or a tap outside
+cancels.
 
 ### CardGrid and Card
 

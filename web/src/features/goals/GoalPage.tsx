@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { GoalListSection, useGoalPinMenuItem, useOpenedFromHomeBack } from '@/features/lists';
+import { GoalListSection, useGoalListMenuItems, useOpenedFromHomeBack } from '@/features/lists';
 import { formatNumber } from '@/shared/numbers';
 import {
   autoSaveMessages,
@@ -61,7 +61,7 @@ export function GoalPage({ homePath }: GoalPageProps) {
   const { enabled } = useGoalsSwitch();
   const { goalId } = useParams();
   const goals = useGoals();
-  const pinItem = useGoalPinMenuItem(goalId);
+  const menuItems = useGoalListMenuItems(goalId);
   const areas = useLifeAreas().load;
   const countsOf = useGoalCounts();
   const carryOver = useCarryOver();
@@ -93,7 +93,7 @@ export function GoalPage({ homePath }: GoalPageProps) {
       title={goal.name}
       back={back}
       actions={
-        pinItem === undefined ? undefined : <NavMenu label={t('ui.more')} items={[pinItem]} />
+        menuItems.length === 0 ? undefined : <NavMenu label={t('ui.more')} items={menuItems} />
       }
     >
       <Sections>
