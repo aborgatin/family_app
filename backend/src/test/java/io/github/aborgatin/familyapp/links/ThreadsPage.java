@@ -1,0 +1,155 @@
+package io.github.aborgatin.familyapp.links;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.lang.Nullable;
+
+/**
+ * A made-up page of a Threads post (spec #305), of the shape the real ones have as far as the app
+ * reads them: the post in one block of JSON, what belongs to it in others, each deep in nodes
+ * without a meaning. Ids and codes are made of the posts' numbers.
+ */
+final class ThreadsPage {
+
+  static final String SITE = "https://www.threads.com";
+
+  private final String account;
+  private final int first;
+  private final List<String> thread;
+  private final List<String> blocks = new ArrayList<>();
+  private boolean more;
+  private boolean continued = true;
+  @Nullable private String above;
+
+  private ThreadsPage(String account, int first, List<String> thread) {
+    this.account = account;
+    this.first = first;
+    this.thread = thread;
+  }
+
+  /** The page of the account's post 1, with these texts: the post's, then its continuations'. */
+  static ThreadsPage of(String account, String... thread) {
+    return new ThreadsPage(account, 1, List.of(thread));
+  }
+
+  /** The page of the account's post of this number, the first of its thread. */
+  static ThreadsPage at(String account, int number, String text) {
+    return new ThreadsPage(account, number, List.of(text));
+  }
+
+  /** The page of a later post of a thread: {@code above}, whose post it follows at once. */
+  static ThreadsPage after(String above, String account, int number, String... thread) {
+    ThreadsPage page = new ThreadsPage(account, number, List.of(thread));
+    page.above = above;
+    return page;
+  }
+
+  /** Somebody's reply to the post, and the author's answer to it. */
+  ThreadsPage reply(String account, String text, String answer) {
+    blocks.add(
+        media(
+            "\"direct_replies\":{\"edges\":[{\"node\":{\"posts\":"
+                + posts(
+                    List.of(post(account, 801, text, true), post(this.account, 802, answer, true)),
+                    false)
+                + "}}]}"));
+    return this;
+  }
+
+  /** The thread goes on, says the page, beyond what it gives. */
+  ThreadsPage more() {
+    more = true;
+    return this;
+  }
+
+  /** The page says nothing of continuations. */
+  ThreadsPage withoutContinuations() {
+    continued = false;
+    return this;
+  }
+
+  /** Another post, which Threads suggests. */
+  ThreadsPage suggests(String account, String text) {
+    blocks.add(block("\"relatedPosts\":[{\"media\":" + post(account, 901, text, false) + "}]"));
+    return this;
+  }
+
+  static String address(String account, int number) {
+    return SITE + "/@" + account + "/post/" + code(number);
+  }
+
+  String html() {
+    List<String> all = new ArrayList<>(blocks);
+    all.add(block("\"media\":" + post(account, first, thread.get(0), above != null)));
+    List<String> rest = new ArrayList<>();
+    for (int i = 1; i < thread.size(); i++) {
+      rest.add(post(account, first + i, thread.get(i), true));
+    }
+    if (continued) {
+      all.add(media("\"self_thread\":{\"posts\":" + posts(rest, more) + "}"));
+    }
+    all.add(
+        media(
+            "\"containing_thread\":{\"posts\":"
+                + posts(
+                    above == null
+                        ? List.of()
+                        : List.of(post(above, first - 1, "Пост выше", first > 2)),
+                    false)
+                + "}"));
+    return "<html><head><title>Threads</title></head><body>"
+        + "<script type=\"application/json\" data-sjs>{\"require\":[[\"nothing\",null]]}</script>"
+        + all.stream()
+            .map(json -> "<script type=\"application/json\" data-sjs>" + json + "</script>")
+            .collect(Collectors.joining("\n"))
+        + "</body></html>";
+  }
+
+  /** What another block says of the page's own post: only its id and this. */
+  private String media(String info) {
+    return block("\"media\":{\"id\":\"" + id(first) + "\",\"text_post_app_info\":{" + info + "}}");
+  }
+
+  private static String block(String data) {
+    return "{\"require\":[[\"s\",\"h\",null,[{\"__bbox\":{\"require\":[[\"r\",\"n\",[],[\"k\","
+        + "{\"__bbox\":{\"result\":{\"data\":{"
+        + data
+        + "}}}}]]]}}]]]}";
+  }
+
+  private static String posts(List<String> posts, boolean more) {
+    return "{\"edges\":["
+        + posts.stream().map(post -> "{\"node\":" + post + "}").collect(Collectors.joining(","))
+        + "],\"page_info\":{\"end_cursor\":null,\"has_next_page\":"
+        + more
+        + "}}";
+  }
+
+  private static String post(String account, int number, String text, boolean reply) {
+    return "{\"id\":\"%s\",\"code\":\"%s\",\"user\":{\"username\":\"%s\"},\"caption\":%s,\"text_post_app_info\":{\"is_reply\":%s}}"
+        .formatted(
+            id(number),
+            code(number),
+            account,
+            text.isEmpty() ? "null" : "{\"text\":\"" + escaped(text) + "\"}",
+            reply);
+  }
+
+  private static String id(int number) {
+    return number + "_7";
+  }
+
+  static String code(int number) {
+    return "Dpost" + number + "-_";
+  }
+
+  /** As a site writes it into a page: a tag in it can't end the script. */
+  private static String escaped(String text) {
+    return text.replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\u0000", "\\u0000")
+        .replace("<", "\\u003C");
+  }
+}

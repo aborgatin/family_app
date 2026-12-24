@@ -284,7 +284,10 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return printable(FieldErrors.start(pageTitle, MAX_READ));
   }
 
-  private static String printable(String text) {
+  /**
+   * The text without what one can't have: control characters, and those that turn its direction.
+   */
+  public static String printable(String text) {
     return UNPRINTABLE.matcher(text).replaceAll("");
   }
 

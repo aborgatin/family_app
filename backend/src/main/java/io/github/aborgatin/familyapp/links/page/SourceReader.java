@@ -1,0 +1,23 @@
+package io.github.aborgatin.familyapp.links.page;
+
+import io.github.aborgatin.familyapp.links.preview.PageFetch;
+import io.github.aborgatin.familyapp.links.preview.PageFetch.NotReadException;
+import java.net.URI;
+import java.util.Optional;
+
+/**
+ * Reads the pages of one source, the only place that knows how they are made (spec #305): a bean,
+ * which {@link Sources} finds. A site that changed is repaired in its reader alone.
+ */
+interface SourceReader {
+
+  /** Whether the address is one of the source's that may be a post's. Asks nobody. */
+  boolean knows(URI address);
+
+  /**
+   * What the page at the address, one it {@link #knows}, says; empty when there is nothing to keep
+   * there. {@link NotReadException} from the fetch goes through, and is thrown for a page that
+   * answers but doesn't give the post ({@code refused}). It needn't keep to the limits.
+   */
+  Optional<KeptContent> read(URI address, PageFetch pages) throws NotReadException;
+}

@@ -27,7 +27,8 @@ import org.springframework.context.annotation.Primary;
 
 /**
  * Which pages are still to be read is in the database (ticket #263), so a Link saved just before
- * the app stops gets its preview once it runs again. The database outlives the runs of the app.
+ * the app stops gets its preview once it runs again, and its Kept page (spec #305). The database
+ * outlives the runs of the app.
  */
 class PreviewsSurviveRestartTest {
 
@@ -36,7 +37,11 @@ class PreviewsSurviveRestartTest {
   static final String WAITING = "http://site.example/waiting";
   static final String BEING_READ = "http://site.example/being-read";
 
+  static final String THREAD_WAITING = ThreadsPage.address("olga.hike", 1);
+  static final String THREAD_BEING_READ = ThreadsPage.address("olga.hike", 5);
+
   static final CountDownLatch beingRead = new CountDownLatch(1);
+  static final CountDownLatch threadBeingRead = new CountDownLatch(1);
 
   /** The sites, there before the app starts to read them; at first one never answers. */
   @TestConfiguration(proxyBeanMethods = false)
@@ -47,22 +52,29 @@ class PreviewsSurviveRestartTest {
     FakeInternet sites() throws IOException {
       FakeInternet internet = new FakeInternet();
       internet.page(WAITING, "<title>Ждала</title>");
+      internet.page(THREAD_WAITING, ThreadsPage.of("olga.hike", "Ждал").html());
       if (beingRead.getCount() > 0) {
-        internet.handles(
-            BEING_READ,
-            exchange -> {
-              beingRead.countDown();
-              try {
-                Thread.sleep(TimeUnit.MINUTES.toMillis(1));
-              } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-              }
-            });
+        neverAnswers(internet, BEING_READ, beingRead);
+        neverAnswers(internet, THREAD_BEING_READ, threadBeingRead);
       } else {
+        internet.page(THREAD_BEING_READ, ThreadsPage.at("olga.hike", 5, "Читался").html());
         internet.page(BEING_READ, "<title>Читалась</title>");
       }
       return internet;
     }
+  }
+
+  private static void neverAnswers(FakeInternet internet, String address, CountDownLatch asked) {
+    internet.handles(
+        address,
+        exchange -> {
+          asked.countDown();
+          try {
+            Thread.sleep(TimeUnit.MINUTES.toMillis(1));
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+        });
   }
 
   /** The app was stopped for some minutes. */
@@ -77,7 +89,8 @@ class PreviewsSurviveRestartTest {
   }
 
   @Test
-  void linksStillWaitingWhenTheAppStopsGetTheirPreviewAfterItStartsAgain() throws Exception {
+  void linksStillWaitingWhenTheAppStopsGetTheirPreviewAndKeptPageAfterItStartsAgain()
+      throws Exception {
     HttpDevice anna = new HttpDevice();
     UUID folder = UUID.randomUUID();
     UUID read = UUID.randomUUID();
@@ -96,19 +109,31 @@ class PreviewsSurviveRestartTest {
       push(anna, LinkOperations.link(read, folder, BEING_READ));
       assertThat(beingRead.await(10, TimeUnit.SECONDS)).isTrue();
       push(anna, LinkOperations.link(waiting, folder, WAITING));
+      push(anna, LinkOperations.link(UUID.randomUUID(), folder, THREAD_BEING_READ));
+      assertThat(threadBeingRead.await(10, TimeUnit.SECONDS)).isTrue();
+      push(anna, LinkOperations.link(UUID.randomUUID(), folder, THREAD_WAITING));
     }
 
     try (ConfigurableApplicationContext app = startApp(Later.class)) {
       anna.at(app);
-      LockWaits.waitUntil(() -> pageTitles(anna).equals(List.of("Ждала", "Читалась")));
+      LockWaits.waitUntil(() -> pageTitles(anna).containsAll(List.of("Ждала", "Читалась")));
+      LockWaits.waitUntil(() -> keptTexts(anna).equals(List.of("Ждал", "Читался")));
     }
   }
 
   private static List<String> pageTitles(HttpDevice device) {
+    return pulled(device, "$.changes[?(@.table=='link')].fields.pageTitle");
+  }
+
+  private static List<String> keptTexts(HttpDevice device) {
+    return pulled(device, "$.changes[?(@.table=='kept_page')].fields.parts[0].text");
+  }
+
+  private static List<String> pulled(HttpDevice device, String path) {
     try {
       String body = device.send("GET", "/api/sync/pull?since=0", null).body();
-      List<String> titles = JsonPath.read(body, "$.changes[?(@.table=='link')].fields.pageTitle");
-      return titles.stream().map(String::valueOf).sorted().toList();
+      List<String> texts = JsonPath.read(body, path);
+      return texts.stream().map(String::valueOf).sorted().toList();
     } catch (IOException | InterruptedException e) {
       throw new IllegalStateException(e);
     }

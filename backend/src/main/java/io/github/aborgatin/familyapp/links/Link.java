@@ -57,6 +57,14 @@ class Link implements SyncedRecord {
   @Enumerated(EnumType.STRING)
   private VideoState videoState;
 
+  /** How getting the Kept page goes, or how it ended without one ({@link KeptPages}). */
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  private PageState pageState;
+
+  /** Of the Kept page the Link has, if any. */
+  @Nullable private KeptSummary kept;
+
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -103,6 +111,16 @@ class Link implements SyncedRecord {
 
   void changeVideoState(@Nullable VideoState videoState) {
     this.videoState = videoState;
+  }
+
+  void changePageState(@Nullable PageState pageState) {
+    this.pageState = pageState;
+  }
+
+  /** The Link has the Kept page of this summary, or {@code null}: none. Nothing is under way. */
+  void changeKept(@Nullable KeptSummary kept) {
+    this.kept = kept;
+    this.pageState = null;
   }
 
   void moveTo(UUID folderId) {
@@ -170,6 +188,16 @@ class Link implements SyncedRecord {
   @Nullable
   VideoState videoState() {
     return videoState;
+  }
+
+  @Nullable
+  PageState pageState() {
+    return pageState;
+  }
+
+  @Nullable
+  KeptSummary kept() {
+    return kept;
   }
 
   Instant createdAt() {

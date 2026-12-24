@@ -72,8 +72,8 @@ const GLOSSARY_AVOID = [
   { word: 'completed', use: 'Done' },
   // `termIn`: the features (their folder, and the backend's module of that name) whose own glossary
   // term the word is, so names there may say it (CODING_STANDARDS N1's exceptions): an Idea's
-  // author, a Link's and a Recipe's note.
-  { word: 'author', use: 'Creator (or Owner)', termIn: ['ideas'] },
+  // and a Kept page's author, a Link's and a Recipe's note.
+  { word: 'author', use: 'Creator (or Owner)', termIn: ['ideas', 'links'] },
   // «Note event» (an Illness event, GLOSSARY) is a term of its own.
   { word: 'note', use: 'Description', unlessBefore: 'Event', termIn: ['links', 'recipes'] },
 ];

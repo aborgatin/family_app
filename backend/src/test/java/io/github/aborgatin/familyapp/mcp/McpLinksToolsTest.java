@@ -355,6 +355,18 @@ class McpLinksToolsTest {
   }
 
   @Test
+  void aPostOfAKnownSourceAnAssistantAddsIsToBeKept() throws Exception {
+    String added =
+        call(
+            clients.assistantOf(anna),
+            "add_links",
+            links(cinema, "https://www.threads.com/@olga.hike/post/abc"));
+
+    UUID post = UUID.fromString(JsonPath.read(added, "$.added[0].id"));
+    assertThat(SyncRequests.fields(boris, "link", post)).containsEntry("pageState", "SAVING");
+  }
+
+  @Test
   void addLinksNamesABadAddressAndWritesNothing() throws Exception {
     McpSyncClient annas = clients.assistantOf(anna);
 

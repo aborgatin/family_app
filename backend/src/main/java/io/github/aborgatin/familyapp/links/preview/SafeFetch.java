@@ -216,11 +216,17 @@ class SafeFetch {
    * it might (no answer in time, a server's failure).
    */
   Fetched get(URI address, String accept, int maxBytes) throws IOException {
+    return get(address, accept, maxBytes, AGENT);
+  }
+
+  /** {@link #get(URI, String, int)}, the app naming itself {@code agent}. */
+  Fetched get(URI address, String accept, int maxBytes, String agent) throws IOException {
     try (Attempt attempt = new Attempt();
         CloseableHttpClient client = client(attempt)) {
       URI next = address;
       for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
         HttpGet request = new HttpGet(next);
+        request.setHeader("User-Agent", agent);
         request.setHeader("Accept", accept);
         request.setHeader("Accept-Language", "ru,en;q=0.7");
         ClassicHttpResponse response = null;
@@ -296,7 +302,6 @@ class SafeFetch {
         .setConnectionManager(connections)
         .setDefaultRequestConfig(RequestConfig.custom().setResponseTimeout(limit).build())
         .setConnectionReuseStrategy((request, response, context) -> false)
-        .setUserAgent(AGENT)
         .disableRedirectHandling()
         .disableAutomaticRetries()
         .disableContentCompression()

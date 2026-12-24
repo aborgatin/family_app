@@ -31,6 +31,7 @@ class LinkService implements SyncableTable {
   private final LinkPictures pictures;
   private final UnusedVideos unusedVideos;
   private final VideoDownloads downloads;
+  private final KeptPages keptPages;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -43,6 +44,7 @@ class LinkService implements SyncableTable {
       LinkPictures pictures,
       UnusedVideos unusedVideos,
       VideoDownloads downloads,
+      KeptPages keptPages,
       ApplicationEventPublisher events,
       Clock clock) {
     this.links = links;
@@ -53,6 +55,7 @@ class LinkService implements SyncableTable {
     this.pictures = pictures;
     this.unusedVideos = unusedVideos;
     this.downloads = downloads;
+    this.keptPages = keptPages;
     this.events = events;
     this.clock = clock;
   }
@@ -68,9 +71,10 @@ class LinkService implements SyncableTable {
    * link.address_immutable}); {@code folderId} moves it. A delete soft-deletes. {@code videoId:
    * null} removes the Kept video, not from a Link without an address, which would have nothing left
    * ({@code link.video_only}); a video comes only by its upload ({@link KeptVideos}). A new Link
-   * has its page read later ({@link LinkPreviews}) and is a job for the downloader ({@link
-   * VideoDownloads}). Delete wins, also over saving into a deleted Folder. A Link in another
-   * Member's Private Folder, and such a Folder, are {@code folder.not_found} (A1).
+   * has its page read later, for its preview ({@link LinkPreviews}) and, of a known source, to be
+   * kept ({@link KeptPageReading}), and is a job for the downloader ({@link VideoDownloads}).
+   * Delete wins, also over saving into a deleted Folder. A Link in another Member's Private Folder,
+   * and such a Folder, are {@code folder.not_found} (A1).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -95,8 +99,10 @@ class LinkService implements SyncableTable {
     LinkDetails details = LinkDetails.after(operation, null);
     Link link =
         new Link(operation.id(), folder.id(), operation.memberId(), clock.instant(), details);
+    keptPages.expect(link);
     save(link, operation.via());
     downloads.add(link);
+    keptPages.queue(link);
     previews.add(operation.id(), Objects.requireNonNull(details.address()));
     if (!operation.quiet()) {
       added(folder.id(), operation.id(), operation.memberId(), operation.via());
@@ -193,6 +199,11 @@ class LinkService implements SyncableTable {
     downloads.ask(withoutVideo(linkId, memberId));
   }
 
+  /** The Member asks for the Link's page to be kept ({@link KeptPages#ask}). */
+  void askForPage(UUID linkId, UUID memberId) {
+    keptPages.ask(visible(linkId, memberId));
+  }
+
   private Link visible(UUID linkId, UUID memberId) {
     return links
         .findById(linkId)
@@ -214,6 +225,9 @@ class LinkService implements SyncableTable {
       removeVideo(operation, link);
     }
     links.saveAndFlush(link);
+    if (from.isPrivate() != to.isPrivate()) {
+      keptPages.moved(link.id());
+    }
     if (from.isPrivate() && !to.id().equals(from.id()) && !operation.quiet()) {
       added(to.id(), link.id(), operation.memberId(), operation.via());
     }
@@ -270,6 +284,7 @@ class LinkService implements SyncableTable {
       unusedVideos.add(link.video().id());
     }
     downloads.forget(link.id());
+    keptPages.deleteOf(link);
     link.markDeleted();
     links.saveAndFlush(link);
     return Outcome.APPLIED;
@@ -306,6 +321,12 @@ class LinkService implements SyncableTable {
           fields.put("videoSize", video == null ? null : video.size());
           VideoState state = link.videoState();
           fields.put("videoState", state == null ? null : state.name());
+          PageState pageState = link.pageState();
+          fields.put("pageState", pageState == null ? null : pageState.name());
+          KeptSummary kept = link.kept();
+          fields.put("keptPosts", kept == null ? null : kept.posts());
+          fields.put("keptPictures", kept == null ? null : kept.pictures());
+          fields.put("keptIncomplete", kept == null ? null : kept.incomplete());
           fields.put("creatorId", link.creatorId().toString());
           fields.put("createdAt", link.createdAt().toString());
         });

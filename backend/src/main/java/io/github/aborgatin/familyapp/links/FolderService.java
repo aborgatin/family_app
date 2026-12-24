@@ -28,6 +28,7 @@ class FolderService implements SyncableTable {
   private final LinkPictures pictures;
   private final UnusedVideos unusedVideos;
   private final VideoDownloads downloads;
+  private final KeptPages keptPages;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -38,6 +39,7 @@ class FolderService implements SyncableTable {
       LinkPictures pictures,
       UnusedVideos unusedVideos,
       VideoDownloads downloads,
+      KeptPages keptPages,
       ApplicationEventPublisher events,
       Clock clock) {
     this.folders = folders;
@@ -46,6 +48,7 @@ class FolderService implements SyncableTable {
     this.pictures = pictures;
     this.unusedVideos = unusedVideos;
     this.downloads = downloads;
+    this.keptPages = keptPages;
     this.events = events;
     this.clock = clock;
   }
@@ -60,8 +63,8 @@ class FolderService implements SyncableTable {
    * becomes the Owner) or changes the fields it carries: also {@code icon} and {@code iconColor},
    * codes of {@link IconSet} or {@code null} for the default. Any Member who sees the Folder may
    * rename it and change its icon; only the Owner changes the Visibility or deletes it ({@code
-   * folder.owner_only}). A delete takes its Links and Pins with it. Delete wins; another Member's
-   * Private Folder is {@code folder.not_found} (A1).
+   * folder.owner_only}). A delete takes its Links, their Kept pages and its Pins with it. Delete
+   * wins; another Member's Private Folder is {@code folder.not_found} (A1).
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -113,6 +116,7 @@ class FolderService implements SyncableTable {
         events.publishEvent(new FolderUnshared(folder.id()));
       }
       links.bumpVersionsInFolder(folder.id());
+      keptPages.visibilityChanged(folder.id());
     }
     return Outcome.APPLIED;
   }
@@ -124,6 +128,7 @@ class FolderService implements SyncableTable {
     links.pictureIdsInFolder(folder.id()).forEach(pictures::deleteOnceUnused);
     links.videoIdsInFolder(folder.id()).forEach(unusedVideos::add);
     downloads.forgetFolder(folder.id());
+    keptPages.deleteInFolder(folder.id());
     links.markDeletedInFolder(folder.id());
     pins.markDeletedOfFolder(folder.id());
     if (!folder.isPrivate()) {
