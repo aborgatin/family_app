@@ -5,7 +5,7 @@ import { anna, sessionHandler } from '@/test/fixtures';
 import { folderRow, linkRow, linkRows } from '@/test/links';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { announceChanges, syncServer } from '@/test/syncServer';
+import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 // A Link's description (spec #279, ticket #281): what its page or post says beyond its title, or
 // what a Member wrote instead, on its row, its screen and in the search. The posts are made up.
@@ -46,32 +46,34 @@ describe('A Link’s description', () => {
     });
   });
 
-  it('is whole on the Link’s screen, between «Название» and «Заметка», only to read', async () => {
+  it('is whole on the Link’s screen, between «Название» and «Заметка», each named on screen', async () => {
     syncServer.seed('link', [post]);
     renderApp(`/links/${post.id}`);
 
     const description = await screen.findByRole('textbox', { name: 'Описание' });
 
     expect(description).toHaveValue(TEXT);
-    expect(description).toHaveAttribute('readonly');
     expect(screen.getAllByRole('textbox').map((field) => field.getAttribute('name'))).toEqual([
       'title',
       'description',
       'note',
     ]);
     expect(screen.getByRole('textbox', { name: 'Заметка' })).toHaveValue('На завтрак');
+    expect(screen.getByText('Описание')).toBeVisible();
+    expect(screen.getByText('Заметка')).toBeVisible();
   });
 
-  it('is not on the screen of a Link without one, nor of a video from a phone', async () => {
+  it('is on the screen of a Link without one, empty; not of a video from a phone', async () => {
     const video = { ...linkRow(3, cinema.id, ''), address: null, videoId: 'b1', videoSize: 9 };
     syncServer.seed('link', [bare, video]);
     const { unmount } = renderApp(`/links/${bare.id}`);
-    await screen.findByRole('textbox', { name: 'Заметка' });
-    expect(screen.queryByRole('textbox', { name: 'Описание' })).toBeNull();
+    expect(await screen.findByRole('textbox', { name: 'Описание' })).toHaveValue('');
     unmount();
 
     renderApp(`/links/${video.id}`);
-    await screen.findByRole('textbox', { name: 'Заметка' });
+    const title = await screen.findByRole('textbox', { name: 'Название' });
+    expect(title).toHaveValue('');
+    expect(title).toHaveAttribute('placeholder', 'Видео');
     expect(screen.queryByRole('textbox', { name: 'Описание' })).toBeNull();
   });
 
@@ -98,6 +100,182 @@ describe('A Link’s description', () => {
     await user.type(search, 'к чаю');
     await waitFor(() => {
       expect(linkRows('Найдено')).toEqual(['web · Пирог | К чаю | Кухня · example.com']);
+    });
+  });
+});
+
+describe('Editing the title and description', () => {
+  const field = (name: string) => screen.findByRole('textbox', { name });
+  const title = () => field('Название');
+  const description = () => field('Описание');
+  /** What the pushes changed, in order. */
+  const pushed = () => syncServer.operations('link').map(({ fields }) => fields);
+
+  it('starts from the source’s text, and what a Member makes of it is their own', async () => {
+    syncServer.seed('link', [post]);
+    const user = userEvent.setup();
+    renderApp(`/links/${post.id}`);
+    expect(await title()).toHaveValue('Сырники за 15 минут…');
+
+    await user.type(await title(), '!{Enter}');
+    await user.type(await description(), '\nС вареньем');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(syncServer.row('link', post.id)).toMatchObject({
+        title: 'Сырники за 15 минут…!',
+        description: `${TEXT}\nС вареньем`,
+        pageTitle: 'Сырники за 15 минут…',
+        pageDescription: TEXT,
+      });
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Сырники за 15 минут…!' }),
+    ).toBeInTheDocument();
+  });
+
+  it('cleared, shows the source’s text again; without one it stays empty', async () => {
+    const own = { title: 'Завтрак', description: 'Наше' };
+    syncServer.seed('link', [
+      { ...post, ...own },
+      { ...bare, ...own },
+    ]);
+    const user = userEvent.setup();
+    const { unmount } = renderApp(`/links/${post.id}`);
+
+    await user.clear(await title());
+    await user.clear(await description());
+    await user.tab();
+
+    await waitFor(() => {
+      expect(pushed()).toEqual([{ title: null }, { description: null }]);
+    });
+    await waitFor(async () => {
+      expect(await title()).toHaveValue('Сырники за 15 минут…');
+      expect(await description()).toHaveValue(TEXT);
+    });
+    unmount();
+
+    renderApp(`/links/${bare.id}`);
+    await user.clear(await title());
+    await user.clear(await description());
+    await user.tab();
+    await waitFor(() => {
+      expect(pushed().slice(2)).toEqual([{ title: null }, { description: null }]);
+    });
+    await waitFor(async () => {
+      expect(await title()).toHaveValue('');
+      expect(await description()).toHaveValue('');
+    });
+  });
+
+  it('works offline: a cleared text gives way to the source’s, a written one is sent later', async () => {
+    syncServer.seed('link', [{ ...post, title: 'Завтрак' }]);
+    const user = userEvent.setup();
+    renderApp(`/links/${post.id}`);
+    await title();
+    syncServer.goOffline();
+
+    await user.clear(await title());
+    await user.clear(await description());
+    await user.type(await description(), 'Наше');
+    await user.tab();
+
+    await waitFor(async () => {
+      expect(await title()).toHaveValue('Сырники за 15 минут…');
+    });
+    expect(await description()).toHaveValue('Наше');
+    // Meanwhile the server reads the page again.
+    syncServer.change('link', post.id, { pageDescription: 'Другое' });
+    reconnect();
+
+    await waitFor(() => {
+      expect(syncServer.row('link', post.id)).toMatchObject({
+        title: null,
+        description: 'Наше',
+        pageDescription: 'Другое',
+      });
+    });
+    expect(await description()).toHaveValue('Наше');
+  });
+
+  it('left unchanged sends nothing; written back as the source has it, it is nobody’s own', async () => {
+    syncServer.seed('link', [{ ...post, title: 'Завтрак' }]);
+    const user = userEvent.setup();
+    renderApp(`/links/${post.id}`);
+
+    await user.click(await title());
+    await user.click(await description());
+    await user.type(await description(), '  ');
+    await user.clear(await title());
+    await user.type(await title(), ' Сырники за 15 минут… {Enter}');
+
+    await waitFor(() => {
+      expect(pushed()).toEqual([{ title: null }]);
+    });
+    await waitFor(async () => {
+      expect(await title()).toHaveValue('Сырники за 15 минут…');
+      expect(await description()).toHaveValue(TEXT);
+    });
+  });
+
+  it('shows the source’s text once it arrives, but not in place of what is being typed', async () => {
+    syncServer.seed('link', [{ ...post, pageTitle: null, pageDescription: null }]);
+    const user = userEvent.setup();
+    renderApp(`/links/${post.id}`);
+    // In the field, nothing typed yet.
+    await user.click(await title());
+
+    syncServer.change('link', post.id, {
+      pageTitle: 'Сырники за 15 минут…',
+      pageDescription: TEXT,
+    });
+    await announceChanges();
+
+    await waitFor(async () => {
+      expect(await description()).toHaveValue(TEXT);
+    });
+    expect(await title()).toHaveValue('Сырники за 15 минут…');
+
+    // Left as it is, nothing is the Member's own.
+    await user.tab();
+
+    await user.type(await description(), '!');
+    syncServer.change('link', post.id, { pageTitle: 'Сырники', pageDescription: 'Другое' });
+    await announceChanges();
+    await waitFor(async () => {
+      expect(await title()).toHaveValue('Сырники');
+    });
+    expect(await description()).toHaveValue(`${TEXT}!`);
+    expect(pushed()).toEqual([]);
+
+    await user.tab();
+    await waitFor(() => {
+      expect(pushed()).toEqual([{ description: `${TEXT}!` }]);
+    });
+  });
+
+  it('takes 300 characters of title and 4000 of description, and says so under the fields', async () => {
+    syncServer.seed('link', [bare]);
+    const user = userEvent.setup();
+    renderApp(`/links/${bare.id}`);
+
+    await user.clear(await title());
+    await user.click(await title());
+    await user.paste('я'.repeat(301));
+    await user.click(await description());
+    await user.paste('я'.repeat(4001));
+    await user.tab();
+
+    expect(await screen.findByText('Слишком длинно')).toBeInTheDocument();
+    expect(await title()).toBeInvalid();
+    expect(await description()).toBeInvalid();
+    expect(pushed()).toEqual([]);
+
+    await user.type(await description(), '{Backspace}');
+    await user.tab();
+    await waitFor(() => {
+      expect(pushed()).toEqual([{ description: 'я'.repeat(4000) }]);
     });
   });
 });

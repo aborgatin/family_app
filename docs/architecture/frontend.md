@@ -1874,7 +1874,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's never
   from a Shared Folder into a Private one), `findLinks` (the title and description shown, note,
   address, ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео»
-  without an address), `shownDescription` (the Members', else the page's, #281),
+  without an address), `shownDescription` (the Members', else the page's, #281), `change` (a title
+  or description equal to the page's, or empty, is saved as `null`, none of the Members' own, #282),
   `shownName` (the title shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
@@ -1884,18 +1885,22 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Без уведомлений» (its Mute; «Включить уведомления» once Muted, #264), and «Настройки папки»
   (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
   Owner; the question counts the Links that go with it).
-- **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title and note each
-  auto-saved; the address is fixed, so it has no field (#280); «Папка» moves it, and back then leads
-  to the new Folder; who added it (`memberByline`). One that is gone, or moved out of sight, says so
-  (`LinksMissing`).
+- **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title, description and note
+  each auto-saved; the address is fixed, so it has no field (#280); «Папка» moves it, and back then
+  leads to the new Folder; who added it (`memberByline`). One that is gone, or moved out of sight,
+  says so (`LinksMissing`).
 - **Descriptions** (#281): a `LinkRow` shows one line of `shownDescription` (`ListRow`'s `excerpt`)
-  between the name and the source; a Link's screen all of it, «Описание», a `readOnly` `TextAreaRow`
-  between «Название» and «Заметка». Without one neither shows anything, so never on a video from a
-  phone. Tested by `linkDescriptions.test.tsx`.
+  between the name and the source, nothing without one. A Link's screen has all of it, «Описание»,
+  between «Название» and «Заметка», also empty, but never on a video from a phone.
+- **Editing the title and description** (#282): both fields hold the text shown, not a placeholder.
+  Clearing one shows the page's again (`useLinks().change` resolves with the text then shown), also
+  offline. The page's text arriving meanwhile shows in a field with nothing typed
+  (`useAutoSaveText`). Only a phone's video has a placeholder in «Название», «Видео». Tested by
+  `linkDescriptions.test.tsx`, the hook by `shared/ui/autoSave.test.tsx`.
 - **Previews** (#263): `pageTitle`, `pageDescription` and `pictureId` come with the pull some time
   after the Link is saved. `LinkPicture` is the picture of a row and of
   «Открыть»: `GET /api/links/pictures/<id>` as a plain lazy image over the source's icon, never kept
-  on the device, so offline the icon shows. The page's title is the placeholder of «Название».
+  on the device, so offline the icon shows.
 - **Kept videos** (#267): a Link with `videoId` plays it at the top of its screen (`VideoSection`,
   the kit's `VideoPlayer`): a plain `<video>` on `/api/links/videos/<id>`, which asks for byte
   ranges itself; the service worker answers nothing under `/api`, and nothing is kept on the device.

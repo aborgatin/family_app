@@ -20,6 +20,7 @@ import { requestDownload, uploadVideo } from './videosApi';
 
 const MAX_TITLE = 300;
 const MAX_NOTE = 4000;
+const MAX_DESCRIPTION = 4000;
 
 /** A Link as the local store keeps it (the fields the sync pull sends). */
 interface LinkRow {
@@ -58,6 +59,12 @@ export interface LinkTexts {
   note: string;
 }
 
+/** What a Member may change on a Link's screen, as typed. */
+export interface EditedTexts extends LinkTexts {
+  /** The server fills it in for a new Link. */
+  description: string;
+}
+
 /** What a Member writes to save a Link, as typed; its address never changes afterwards. */
 export interface LinkDetails extends LinkTexts {
   address: string;
@@ -67,14 +74,15 @@ type DetailCode = 'required' | 'address.invalid' | 'too_long';
 
 /** What is wrong with the details as typed: field → error code; empty when they can be saved. */
 export function detailProblems(
-  details: Partial<LinkDetails>,
-): Partial<Record<keyof LinkDetails, DetailCode>> {
-  const { address, title = '', note = '' } = details;
+  details: Partial<LinkDetails & EditedTexts>,
+): Partial<Record<keyof LinkDetails | keyof EditedTexts, DetailCode>> {
+  const { address, title = '', note = '', description = '' } = details;
   const problem = address === undefined ? undefined : addressProblem(address);
   return {
     ...(problem !== undefined && { address: problem }),
     ...(isTooLong(title.trim(), MAX_TITLE) && { title: 'too_long' }),
     ...(isTooLong(note.trim(), MAX_NOTE) && { note: 'too_long' }),
+    ...(isTooLong(description.trim(), MAX_DESCRIPTION) && { description: 'too_long' }),
   };
 }
 
@@ -95,10 +103,22 @@ export function shownTitle(
 }
 
 /** The description shown: the Members' own, without one the page's (the server's `SavedLink`). */
-export function shownDescription(
-  link: Pick<LinkRow, 'description' | 'pageDescription'>,
+export function shownDescription(link: LinkRow): string | null {
+  return shownText(link, 'description');
+}
+
+/** The text a field of the Link's screen holds: the Members' own, without one the page's. */
+export function shownText(link: LinkRow, field: keyof EditedTexts): string | null {
+  return link[field] ?? pageText(link, field);
+}
+
+/** What the page says where a Member may write their own text; `null` for nothing, or a note. */
+function pageText(
+  link: Pick<LinkRow, 'pageTitle' | 'pageDescription'>,
+  field: keyof EditedTexts,
 ): string | null {
-  return link.description ?? link.pageDescription ?? null;
+  if (field === 'note') return null;
+  return (field === 'title' ? link.pageTitle : link.pageDescription) ?? null;
 }
 
 /** What a Link's row is called: the title shown, else its note, else its address. */
@@ -221,18 +241,21 @@ export function useLinks() {
   );
 
   /**
-   * Saves one text as typed and resolves with it as saved; one with a problem is rejected as its
-   * field error, unsaved.
+   * Saves one text as typed and resolves with the one then shown. A title or description left
+   * empty, or equal to the page's, is none of the Members' own, so the page's shows (as the
+   * server's `SavedLink.ownText`). A text with a problem is rejected as its field error, unsaved.
    */
   const change = useCallback(
-    async (id: string, field: keyof LinkTexts, typed: string): Promise<string> => {
+    async (link: Link, field: keyof EditedTexts, typed: string): Promise<string> => {
       const code = detailProblems({ [field]: typed })[field];
       if (code !== undefined) {
         throw new ApiError(400, 'validation.failed', { errors: [{ field, code }] });
       }
+      const page = pageText(link, field);
       const value = trimmedOrNone(typed);
-      await upsertRow('link', id, { [field]: value });
-      return value ?? '';
+      const own = value === page ? null : value;
+      await upsertRow('link', link.id, { [field]: own });
+      return own ?? page ?? '';
     },
     [],
   );

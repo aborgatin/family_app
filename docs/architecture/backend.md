@@ -1245,6 +1245,7 @@ is the one type it takes from there.
     does.
   - `SavedLink`: `title` and `description` are what a Member wrote, `pageTitle` and
     `pageDescription` the page's; `shownDescription()` is `description`, else `pageDescription`;
+    `ownText(text, pageText)` is what a write keeps as the Members' own, none when equal (#282);
     `shownTitle()` is `title`, else `pageTitle`, else «Видео» for a Link without an address;
     `shownName()` what a Link is called in a list or a push: the title shown, else its note, else
     its address. **`address` is `null`** for a video saved from a phone (#267).

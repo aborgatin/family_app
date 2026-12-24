@@ -1338,8 +1338,11 @@ class Tools {
                 Effect.WRITE,
                 "update_link",
                 "Update link",
-                "Changes a link: only the fields given change, and null clears the title or the"
-                    + " note. Another folderId moves it to that folder; a link another Member"
+                "Changes a link: only the fields given change, and null clears a text. The"
+                    + " title and description come from the page until someone writes their own;"
+                    + " cleared, they show the page's again. description is what the page or post"
+                    + " says, note is why the family saved it: keep them apart. A video saved"
+                    + " from a phone has no description. Another folderId moves it to that folder; a link another Member"
                     + " saved can't move from a shared folder into a private one"
                     + " (link.creator_only_to_private). Nothing can be deleted.",
                 schema(
@@ -1347,6 +1350,8 @@ class Tools {
                         "linkId",
                         UUID_TEXT,
                         "title",
+                        NULLABLE_TEXT,
+                        "description",
                         NULLABLE_TEXT,
                         "note",
                         NULLABLE_TEXT,

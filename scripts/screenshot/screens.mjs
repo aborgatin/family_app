@@ -5051,7 +5051,7 @@ export default {
         { waitFor: "text=/^Добавила Анна/" },
       ],
     },
-    // A Link without a title of its own: its page's, in grey in «Название», and its picture (#263).
+    // A Link without a title of its own: its page's in «Название», to edit (#282), and its picture (#263).
     {
       name: "link-picture",
       group: "Links",
@@ -5078,7 +5078,21 @@ export default {
         { waitFor: "text=/^Добавил Борис/" },
       ],
     },
-    // A Link of only an address, a long one.
+    // A title over its limit isn't saved, and says so under the fields (#282).
+    {
+      name: "link-title-too-long",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        { fill: 'role=textbox[name="Название"]', value: "Дюна ".repeat(61) },
+        { click: 'role=textbox[name="Описание"]' },
+        { waitFor: "text=Слишком длинно" },
+      ],
+    },
+    // A Link of only an address, a long one; its «Описание» is empty.
     {
       name: "link-address-only",
       group: "Links",
