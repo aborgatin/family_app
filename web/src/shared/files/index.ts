@@ -1,5 +1,22 @@
-// Files kept on this device: the Documents a Member has opened, and every Recipe's cover.
-export { clearKeptFiles, openedDocuments, recipeCovers } from './keptFiles';
+// Files kept on this device: the Documents a Member has opened, every Recipe's cover, and the videos
+// a Member saved here.
+export {
+  clearKeptFiles,
+  deviceVideos,
+  onKeptFilesCleared,
+  openedDocuments,
+  recipeCovers,
+} from './keptFiles';
+export {
+  completeVideos,
+  DEVICE_VIDEOS,
+  deviceVideoUrl,
+  missingPieces,
+  pieceAt,
+  pieceUrl,
+  readRange,
+  videoAtPath,
+} from './videoPieces';
 
 /** The largest file the server takes (a Document, a photo for a cover): 20 MB, checked here first. */
 export const UPLOAD_MAX_SIZE = 20 * 1024 * 1024;

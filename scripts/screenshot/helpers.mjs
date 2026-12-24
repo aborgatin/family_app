@@ -260,6 +260,21 @@ export const updateInstalling = `
   } });
 `;
 
+/**
+ * Init script: the page is under a service worker, so videos can be saved on the device (service
+ * workers are blocked in these runs; `playsFromDevice` in screens.mjs answers in its place).
+ */
+export const underWorker = `
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {
+    ready: new Promise(() => {}),
+    register: () => new Promise(() => {}),
+    getRegistration: () => Promise.resolve(undefined),
+    controller: {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  } });
+`;
+
 /** Init script: a timer of `ms` ends after a second (a state that comes only after a long wait);
  * `ms` is the app's own constant, so a route that uses it follows a change there. */
 export const shortenTimer = (ms) =>

@@ -43,4 +43,13 @@ describe('Files kept on the device', () => {
 
     expect(fits).toBe(false);
   });
+
+  it('tells a file that can’t be kept for another reason from one with no room', async () => {
+    const cache = await fakeCaches.open(COVER_CACHE);
+    vi.spyOn(cache, 'put').mockRejectedValue(new DOMException('', 'UnknownError'));
+
+    await expect(
+      recipeCovers.fetch(URL_OF_COVER, () => Promise.resolve(new Response('борщ'))),
+    ).rejects.toThrow();
+  });
 });
