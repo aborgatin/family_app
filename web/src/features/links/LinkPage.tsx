@@ -135,9 +135,9 @@ function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
         {...title.input}
       />
       {!fromPhone && (
-        <TextAreaRow label={t('links.description')} labelShown fromOneLine {...description.input} />
+        <TextAreaRow label={t('links.description')} labelShown {...description.input} />
       )}
-      <TextAreaRow label={t('links.note')} labelShown fromOneLine {...note.input} />
+      <TextAreaRow label={t('links.note')} labelShown {...note.input} />
     </GroupedSection>
   );
 }

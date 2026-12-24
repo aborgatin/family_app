@@ -2,9 +2,14 @@ package io.github.aborgatin.familyapp.links.preview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import io.github.aborgatin.familyapp.RuleCases;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -13,6 +18,17 @@ import org.junit.jupiter.params.provider.ValueSource;
  * tables {@code ⏎} is a line break; every post and author is made up.
  */
 class PageTextsTest {
+
+  static Stream<Arguments> theTextsARowOnTheWebReliesOn() {
+    return RuleCases.of("shared/cases/pageTexts.json", "cases");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource
+  void theTextsARowOnTheWebReliesOn(String name, JsonNode c) {
+    assertThat(PageTexts.of(c.path("address").asText(), c.path("pageTitle").asText()))
+        .isEqualTo(new PageTexts(c.path("title").asText(), c.path("description").asText()));
+  }
 
   private static final String PAGE = "https://example.com/page";
   private static final String PHOTO = "https://www.instagram.com/p/abc/";

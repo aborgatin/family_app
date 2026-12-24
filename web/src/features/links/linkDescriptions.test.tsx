@@ -52,17 +52,12 @@ describe('A Link’s description', () => {
   it('is shown from its start on a row when a Member wrote it or the title; none when the title says it all', async () => {
     const own = 'Сырники за 15 минут, наши';
     syncServer.seed('link', [
-      {
-        ...linkRow(1, cinema.id, 'https://example.com/a'),
-        ...texts,
-        title: 'Сырники за 15 минут…',
-      },
-      { ...linkRow(2, cinema.id, 'https://example.com/b'), ...texts, description: own },
-      {
-        ...linkRow(3, cinema.id, 'https://example.com/c'),
+      linkRow(1, cinema.id, 'https://example.com/a', { ...texts, title: 'Сырники за 15 минут…' }),
+      linkRow(2, cinema.id, 'https://example.com/b', { ...texts, description: own }),
+      linkRow(3, cinema.id, 'https://example.com/c', {
         pageTitle: 'Сырники',
         pageDescription: 'Кухня Пример: ✨\nСырники',
-      },
+      }),
     ]);
     renderApp(`/links/folders/${cinema.id}`);
     await screen.findAllByRole('link', { name: /^Сырники/ });

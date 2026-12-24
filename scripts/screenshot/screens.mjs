@@ -564,7 +564,7 @@ const linkDescriptions = async (page, { sql }) => {
  * Checks in a real browser, which lays text out, that an empty «Описание» and «Заметка» are one line
  * high (on touch a whole 44px target) and grow with what is typed; Esc puts the saved text back.
  */
-const emptyTextsAreOneLine = async (page) => {
+const textsGrowFromOneLine = async (page) => {
   for (const name of ["Описание", "Заметка"]) {
     const field = page.getByRole("textbox", { name });
     const measure = () =>
@@ -5129,7 +5129,7 @@ export default {
         ...cinemaFolder,
         { click: "role=link[name=/zelyonaya/]" },
         { waitFor: 'role=combobox[name="Папка"]' },
-        emptyTextsAreOneLine,
+        textsGrowFromOneLine,
       ],
     },
     // Анна's Link moved into «Моё», where its back goes now.
