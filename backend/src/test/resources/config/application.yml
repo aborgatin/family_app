@@ -13,6 +13,12 @@ DOCUMENTS_S3_ENDPOINT: http://127.0.0.1:9
 DOCUMENTS_S3_BUCKET: tests-documents
 DOCUMENTS_S3_ACCESS_KEY_ID: tests-only
 DOCUMENTS_S3_SECRET_ACCESS_KEY: tests-only
+# The same for the Links' videos: a test that stores one imports InMemoryLargeFileStore.
+VIDEOS_ENCRYPTION_KEY: dGVzdHMtb25seS12aWRlb3Mta2V5LS0tLTMyLWJ5dGU=
+VIDEOS_S3_ENDPOINT: http://127.0.0.1:9
+VIDEOS_S3_BUCKET: tests-videos
+VIDEOS_S3_ACCESS_KEY_ID: tests-only
+VIDEOS_S3_SECRET_ACCESS_KEY: tests-only
 
 # Every cached test context has its own pool on the run's one PostgreSQL (PostgresTestcontainer):
 # open connections as a test needs them, up to the usual 10, not 10 per context from the start.
@@ -32,6 +38,12 @@ mcp:
   actions:
     prune:
       enabled: false
+
+# Saving a Link reads its page (LinkPreviews): off, so that no test calls a real site. The tests of
+# previews turn it on, with made-up sites (FakeInternet).
+links:
+  previews:
+    enabled: false
 
 # A test's real server listens on loopback only, so no other process can take its port: on macOS a
 # later bind of 127.0.0.1 to a port Tomcat holds on the wildcard address succeeds and gets every

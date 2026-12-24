@@ -1,5 +1,6 @@
 // Every screen and state of the web app, as shot for review (README.md has the format). When a
 // change adds or alters a screen, add or update its route here, so the next change shoots it too.
+import fs from "node:fs";
 import {
   announcementsArrived,
   answerFetch,
@@ -109,8 +110,8 @@ const doneEarlier = [
   { click: 'role=link[name="Выполненные ранее"]' },
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
-/** The Modules on the screen «Главный экран» that are on until a Member hides them (#234). */
-const MODULES = ["Списки", "Медкарта", "Цели", "Идеи", "Ссылки", "Поездки"];
+/** The Modules on the screen «Главный экран» that are on until a Member hides them (#234): no trial one. */
+const MODULES = ["Списки", "Медкарта", "Цели", "Идеи", "Поездки"];
 /** The Home blocks on the screen «Главный экран» (#237) that can be hidden together: the third stays. */
 const BLOCKS = ["Разделы", "Сегодня"];
 /** A step on the screen «Главный экран» that flips this switch of its list «Блоки» or «Разделы». */
@@ -119,7 +120,7 @@ const switchIn = (list, checked) => (name) => async (page) => {
   await page.getByRole("switch", { name, checked }).waitFor();
 };
 const hideModule = switchIn("Разделы", false);
-/** «Рецепты», a trial Module, is off until this (#252). */
+/** «Ссылки» (#262) and «Рецепты» (#252), trial Modules, are off until this. */
 const showModule = switchIn("Разделы", true);
 const hideBlock = switchIn("Блоки", false);
 /** A step on the screen «Главный экран» that moves this row of a list, at `index` from 0, to its top with the keyboard. */
@@ -441,6 +442,220 @@ const STARTER_AREAS = [
   "Отдых и хобби",
   "Дом",
 ];
+/**
+ * Fills «Ссылки» (#262) by SQL, quicker than by hand and with Links of Борис's: Анна's «Моё» with
+ * one Link, her Shared «Кино» and «Рецепты» (empty), Борис's Shared «Поездки», «Кино» pinned; then
+ * opens «Ссылки».
+ */
+const fillLinks = async (page, { sql }) => {
+  await sql(`
+    INSERT INTO folder (id, name, visibility, owner_id, icon, icon_color, created_at)
+    SELECT f.id::uuid, f.name, 'SHARED', m.id, f.icon, f.color, now()
+    FROM (VALUES
+      ('f01de000-0000-4000-8000-000000000001', 'Кино', 'anna', 'star', 'red'),
+      ('f01de000-0000-4000-8000-000000000002', 'Рецепты', 'anna', NULL, NULL),
+      ('f01de000-0000-4000-8000-000000000003', 'Поездки', 'boris', 'plane', 'teal')
+    ) AS f (id, name, owner, icon, color)
+    JOIN member m ON m.email = f.owner || '@example.com';
+    INSERT INTO link (id, folder_id, creator_id, address, title, note, created_at)
+    SELECT l.id::uuid, coalesce(l.folder::uuid,
+        (SELECT id FROM folder WHERE starting AND owner_id = (SELECT id FROM member WHERE email = 'anna@example.com'))),
+      m.id, l.address, l.title, l.note, now() - l.days * interval '1 day'
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000001', 'f01de000-0000-4000-8000-000000000001', 'anna',
+        'https://www.youtube.com/watch?v=dune', 'Дюна: часть третья, трейлер', 'Посмотреть вместе на выходных', 1),
+      ('11c00000-0000-4000-8000-000000000002', 'f01de000-0000-4000-8000-000000000001', 'boris',
+        'https://www.instagram.com/reel/C1a2b3', NULL, 'Как снимали сцену в пустыне', 2),
+      ('11c00000-0000-4000-8000-000000000003', 'f01de000-0000-4000-8000-000000000001', 'boris',
+        'https://t.me/kino/1204', 'Афиша на январь', NULL, 3),
+      ('11c00000-0000-4000-8000-000000000004', 'f01de000-0000-4000-8000-000000000001', 'anna',
+        'https://kino.example.com/films/2026/zelyonaya-milya?from=share&utm_source=app', NULL, NULL, 4),
+      ('11c00000-0000-4000-8000-000000000005', 'f01de000-0000-4000-8000-000000000003', 'boris',
+        'https://trains.example.com/nice', 'Поезд в Ниццу', NULL, 5),
+      ('11c00000-0000-4000-8000-000000000006', NULL, 'anna',
+        'https://shop.example.com/scarf', 'Зелёный шарф', NULL, 6)
+    ) AS l (id, folder, creator, address, title, note, days)
+    JOIN member m ON m.email = l.creator || '@example.com';
+    INSERT INTO folder_pin (id, folder_id, member_id)
+    SELECT gen_random_uuid(), 'f01de000-0000-4000-8000-000000000001', id
+    FROM member WHERE email = 'anna@example.com';`);
+  await page.reload();
+  await page.waitForSelector("role=link[name=/^Поездки/]");
+};
+/**
+ * Gives Анна two Shortcut keys (#266), one used yesterday and one never: only the hash of a key is
+ * stored, so any 32 bytes do.
+ */
+const shortcutKeys = async (page, { sql }) => {
+  await sql(`
+    INSERT INTO shortcut_key (id, member_id, name, key_hash, created_at, last_used_at)
+    SELECT gen_random_uuid(), m.id, k.name, sha256(k.name::bytea), now() - k.days * interval '1 day',
+      now() - k.used * interval '1 day'
+    FROM (VALUES ('iPhone Ани', 20, 1), ('Старый iPhone', 40, NULL::int)) AS k (name, days, used)
+    JOIN member m ON m.email = 'anna@example.com';`);
+  await page.reload();
+};
+/** The Member's Shortcut keys on /settings/shortcut. */
+const SHORTCUT_KEYS = section("Ключи");
+/**
+ * Gives Links of `fillLinks` what the server reads of their pages (#263), by SQL, their pictures drawn
+ * here: the YouTube one keeps its own title, the Telegram one has no picture and the Instagram one
+ * nothing; one picture can't be loaded.
+ */
+const linkPreviews = async (page, { sql }) => {
+  const picture = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 180;
+    const g = canvas.getContext("2d");
+    const sky = g.createLinearGradient(0, 0, 0, 180);
+    sky.addColorStop(0, "#f2b36b");
+    sky.addColorStop(1, "#c4632d");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 320, 180);
+    g.fillStyle = "#fbe6b8";
+    g.beginPath();
+    g.arc(175, 70, 26, 0, 2 * Math.PI);
+    g.fill();
+    g.fillStyle = "#5b2a18";
+    g.beginPath();
+    g.moveTo(0, 150);
+    g.quadraticCurveTo(130, 70, 320, 160);
+    g.lineTo(320, 180);
+    g.lineTo(0, 180);
+    g.fill();
+    return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  await page.route("**/api/links/pictures/*", (route) =>
+    route.request().url().endsWith("4")
+      ? route.fulfill({ status: 404 })
+      : route.fulfill({ contentType: "image/jpeg", body: Buffer.from(picture, "base64") }),
+  );
+  await sql(`
+    UPDATE link SET page_title = p.title, picture_id = p.picture::uuid
+    FROM (VALUES
+      ('11c00000-0000-4000-8000-000000000001', 'Dune: Part Three | Official Trailer', '91c00000-0000-4000-8000-000000000001'),
+      ('11c00000-0000-4000-8000-000000000003', 'Кино на вечер', NULL),
+      ('11c00000-0000-4000-8000-000000000004', 'Зелёная миля (1999): о фильме, актёры, отзывы зрителей', '91c00000-0000-4000-8000-000000000002')
+    ) AS p (id, title, picture)
+    WHERE link.id = p.id::uuid;
+    UPDATE link SET page_title = 'Поезд', picture_id = '91c00000-0000-4000-8000-000000000004'
+    WHERE id = '11c00000-0000-4000-8000-000000000005';`);
+  await page.reload();
+};
+/** Steps on /links that fill it, with previews, and open the Folder «Кино» with its pictures drawn. */
+const cinemaPictures = [
+  fillLinks,
+  linkPreviews,
+  { click: "role=link[name=/^Кино/]" },
+  { waitFor: 'role=link[name=/^Дюна/] >> img[style*="visible"]' },
+];
+/** Steps on /links that fill it and open the Folder «Кино». */
+const cinemaFolder = [
+  fillLinks,
+  { click: "role=link[name=/^Кино/]" },
+  { waitFor: "role=link[name=/^Дюна/]" },
+];
+/** Two tiny real videos (#267): H.264 in MP4, ten seconds, and the same said to be of another codec. */
+const VIDEO = fs.readFileSync(
+  new URL("../../backend/src/test/resources/videos/h264.mp4", import.meta.url),
+);
+const video = (buffer = VIDEO) => ({ name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer });
+/** Steps on a Link's screen that upload a video onto it, for real, through the app. */
+const addVideo = [
+  (page) => page.getByLabel("Добавить видео").setInputFiles(video()),
+  { waitFor: "role=button[name=\"Удалить видео\"]" },
+];
+/** Steps on a Folder's screen that save a video there as a Link without an address. */
+const videoFromPhone = [
+  { click: 'role=banner >> role=button[name="Новая ссылка"]' },
+  (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+  { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Утренник, 20 декабря" },
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: "role=link[name=/С телефона/]" },
+];
+/**
+ * Plays the video on show and jumps to its ninth second, checking that a real browser does both, and
+ * read it by byte ranges: the one test of playback that isn't faked (#267).
+ */
+const playAndSeek = async (page) => {
+  const parts = [];
+  page.on("response", (response) => {
+    if (/\/api\/links\/videos\/./.test(response.url())) parts.push(response.status());
+  });
+  await page.reload();
+  const player = page.locator("video");
+  await player.waitFor();
+  const played = await player.evaluate(async (v) => {
+    const event = (name) => new Promise((resolve) => v.addEventListener(name, resolve, { once: true }));
+    v.muted = true;
+    await v.play();
+    await event("timeupdate");
+    v.pause();
+    const seeked = event("seeked");
+    v.currentTime = 9;
+    await seeked;
+    return { duration: v.duration, at: v.currentTime, width: v.videoWidth };
+  });
+  if (Math.round(played.duration) !== 10 || played.at !== 9 || played.width !== 320) {
+    throw new Error(`the video doesn't play and seek: ${JSON.stringify(played)}`);
+  }
+  if (parts.length === 0 || parts.some((status) => status !== 206)) {
+    throw new Error(`the video wasn't read by ranges: ${parts}`);
+  }
+};
+/**
+ * As if a downloader ran (#268): the Links of «Кино» in each state of a video it gets, newest first
+ * downloading, failed, too large and longer than ten minutes.
+ */
+const downloads = async (page, { sql }) => {
+  await page.route("**/api/links/videos", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { maxBytes: 500 * 1024 * 1024, downloads: true } })
+      : route.continue(),
+  );
+  await sql(`
+    UPDATE link SET video_state = s.state
+    FROM (VALUES (1, 'DOWNLOADING'), (2, 'FAILED'), (3, 'TOO_LARGE'), (4, 'LONG')) AS s (n, state)
+    WHERE link.id = ('11c00000-0000-4000-8000-00000000000' || s.n)::uuid;`);
+  await page.reload();
+  await page.waitForSelector("text=/скачиваем видео/");
+};
+/** After `downloads`: «Дюна» was refused to the server, and waits for the computer at home (#269). */
+const waitingForHome = async (page, { sql }) => {
+  await sql(
+    "UPDATE link SET video_state = 'WAITING_FOR_HOME' WHERE id = '11c00000-0000-4000-8000-000000000001';",
+  );
+  await page.reload();
+  await page.waitForSelector("text=/видео позже/");
+};
+/** The screen of one Link of «Кино», by its row's name, in its state. */
+const linkDownload = (name, row, shown, ...before) => ({
+  name,
+  group: "Links",
+  path: "/links",
+  isolate: true,
+  steps: [
+    ...cinemaFolder,
+    downloads,
+    ...before,
+    { click: `role=link[name=${row}]` },
+    { waitFor: `role=main >> text=${shown}` },
+    { waitFor: "text=/^Добавил/" },
+  ],
+});
+/** The «+» of «Ссылки» and of a Folder. */
+const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
+/** Steps on /links, as seeded, that delete Анна's only Folder, «Моё». */
+const noFolder = [
+  { click: "role=link[name=/^Моё/]" },
+  LIST_MENU,
+  { click: 'role=menuitem[name="Настройки"]' },
+  { click: 'role=button[name="Удалить папку"]' },
+  { click: 'role=dialog >> role=button[name="Удалить"]' },
+  { waitFor: "text=Папок пока нет" },
+];
+
 /** Scrolls to the end of «Взрослые»: its Invites, «Новая ссылка» and the footer. */
 const showInvites = toSection("Взрослые", 200);
 
@@ -834,7 +1049,7 @@ export default {
 
     // Home
     // «Дети» with the seed's three Children (the odd last tile at the left), «Разделы» with the
-    // Goals switch off (#215: «Цели» shown all the same; «Ссылки», «Поездки» greyed), then
+    // Goals switch off (#215: «Цели» shown all the same; «Поездки» greyed), then
     // «Закреплённые»: Анна's pinned Lists by kind, then name, Маша's «Школа» among them (#214).
     {
       name: "home",
@@ -914,7 +1129,7 @@ export default {
       path: "/settings/modules",
       isolate: true,
       steps: [
-        ...["Ссылки", "Поездки"].map(hideModule),
+        ...["Медкарта", "Поездки"].map(hideModule),
         moveIdeasFirst,
         ...backToHome,
         { waitFor: 'role=region[name="Разделы"] >> role=link[name="Идеи"]' },
@@ -949,6 +1164,25 @@ export default {
         ...backToHome,
         { waitFor: 'role=region[name="Разделы"] >> role=link[name="Рецепты"]' },
       ],
+    },
+    // Both trial Modules turned on, side by side; the same on «Главный экран».
+    {
+      name: "home-trial-modules",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [
+        showModule("Ссылки"),
+        showModule("Рецепты"),
+        ...backToHome,
+        { waitFor: 'role=region[name="Разделы"] >> role=link[name="Ссылки"]' },
+        { waitFor: 'role=region[name="Разделы"] >> role=link[name="Рецепты"]' },
+      ],
+    },
+    {
+      name: "settings-modules-trial",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [showModule("Ссылки"), showModule("Рецепты")],
     },
     // «Идеи» counts Анна's Ideas awaiting her answer: two of Борис's questions (#215).
     {
@@ -2739,20 +2973,24 @@ export default {
       path: "/settings",
       steps: [{ waitFor: 'role=link[name=/^Уведомления/]' }, { waitFor: 'role=combobox[name="Тема"]' }],
     },
-    // «Главный экран» (#234, #237): a switch and a drag handle per Home block and per Module, «Рецепты»
-    // «Пробуем» and off (#252); then two Modules off and «Идеи» first; then «Закреплённые» first and
+    // «Главный экран» (#234, #237): a switch and a drag handle per Home block and per Module, «Ссылки»
+    // (#262) and «Рецепты» (#252) «Пробуем» and off; then two Modules off and «Идеи» first; then «Закреплённые» first and
     // «Разделы» off, its footer saying so; then every Module off, said under «Блоки»; then
     // «Закреплённые» off, which locks «Списки» and «Разделы» on.
     {
       name: "settings-modules",
       path: "/settings/modules",
-      steps: [{ waitFor: 'role=switch[name="Поездки"]' }],
+      steps: [
+        { waitFor: 'role=switch[name="Поездки"]' },
+        { waitFor: 'role=switch[name="Ссылки"][checked=false]' },
+        { waitFor: 'role=switch[name="Рецепты"][checked=false]' },
+      ],
     },
     {
       name: "settings-modules-chosen",
       path: "/settings/modules",
       isolate: true,
-      steps: [...["Ссылки", "Поездки"].map(hideModule), moveIdeasFirst],
+      steps: [...["Медкарта", "Поездки"].map(hideModule), moveIdeasFirst],
     },
     {
       name: "settings-blocks-chosen",
@@ -2958,6 +3196,48 @@ export default {
         { waitFor: "text=Отмена импорта: удалено 45, оставлено 2" },
       ],
     },
+    // Links (#265): several added, one by its address alone, one moved, a Folder created; a row
+    // opens the Folder.
+    {
+      name: "assistant-actions-links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        logAssistantActions(
+          {
+            assistant: "CLAUDE",
+            ago: 3,
+            summary: "Добавил 12 ссылок в «Кино», 2 пропустил",
+            path: "/links/folders/f01de000-0000-4000-8000-000000000001",
+          },
+          {
+            assistant: "CLAUDE",
+            ago: 8,
+            summary:
+              "Добавил ссылку «https://kino.example.com/films/2026/zelyonaya-milya?from=share&utm_source=app» в «Кино»",
+            path: "/links/folders/f01de000-0000-4000-8000-000000000001",
+          },
+          {
+            assistant: "CHATGPT",
+            ago: 60,
+            summary: "Перенёс ссылку «Афиша на январь» в «Кино»",
+            path: "/links/11c00000-0000-4000-8000-000000000003",
+          },
+          {
+            assistant: "CLAUDE",
+            ago: 26 * 60,
+            summary: "Создал папку «Рецепты»",
+            path: "/links/folders/f01de000-0000-4000-8000-000000000002",
+          },
+        ),
+        (page) => page.goto(new URL("/settings/assistants/actions", page.url()).href),
+        { click: "role=link[name=/12 ссылок/]" },
+        { waitFor: 'role=heading[level=1][name="Кино"]' },
+        (page) => page.goBack(),
+        { waitFor: "role=link[name=/12 ссылок/]" },
+      ],
+    },
     // Recipes (#254): one added, one changed, a cover; then an import of them, and its undo.
     {
       name: "assistant-actions-recipe",
@@ -3059,6 +3339,71 @@ export default {
       name: "settings-assistants-offline",
       path: "/settings/assistants",
       initScript: failFetch("/api/assistants"),
+      steps: [{ waitFor: "text=Повторить" }],
+    },
+    // «Команда «В Семью»» (#266): its row in «Настройки» while «Ссылки» is on; the screen with no
+    // key and with two, naming a new one, the new key shown once, the revoke question, and the
+    // screen without the server.
+    {
+      name: "settings-shortcut-row",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [
+        { click: `role=list[name="Разделы"] >> text="Ссылки"` },
+        { waitFor: 'role=switch[name="Ссылки"][checked=true]' },
+        { click: 'role=banner >> role=link[name="Настройки"]' },
+        { waitFor: 'role=link[name="Команда «В Семью»"]' },
+      ],
+    },
+    {
+      name: "settings-shortcut-none",
+      path: "/settings/shortcut",
+      steps: [{ waitFor: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` }],
+    },
+    {
+      name: "settings-shortcut",
+      path: "/settings/shortcut",
+      isolate: true,
+      steps: [shortcutKeys, { waitFor: `${SHORTCUT_KEYS} >> role=button[name=/^Старый iPhone/]` }],
+    },
+    {
+      name: "settings-shortcut-naming",
+      path: "/settings/shortcut",
+      fullPage: false,
+      steps: [
+        { click: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` },
+        { fill: 'role=dialog >> role=textbox[name="Устройство"]', value: "iPhone Ани" },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "settings-shortcut-created",
+      path: "/settings/shortcut",
+      isolate: true,
+      steps: [
+        shortcutKeys,
+        { click: `${SHORTCUT_KEYS} >> role=button[name="Новый ключ"]` },
+        { fill: 'role=dialog >> role=textbox[name="Устройство"]', value: "Новый iPhone" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: 'role=button[name="Скопировать"]' },
+      ],
+    },
+    {
+      name: "settings-shortcut-revoke",
+      path: "/settings/shortcut",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        shortcutKeys,
+        { click: `${SHORTCUT_KEYS} >> role=button[name=/^Старый iPhone/]` },
+        { waitFor: "role=dialog[name=/Отозвать ключ/]" },
+        { wait: 400 },
+      ],
+    },
+    {
+      name: "settings-shortcut-offline",
+      path: "/settings/shortcut",
+      initScript: failFetch("/api/shortcut-keys"),
       steps: [{ waitFor: "text=Повторить" }],
     },
     // «Уведомления» (#222): the Notifications switch and this device, then «Новые идеи» (#225),
@@ -4396,6 +4741,479 @@ export default {
         borisIdea,
         { click: 'role=link[name=/^Тёмная тема/]' },
         { waitFor: 'role=heading[level=1][name="Тёмная тема по расписанию"]' },
+      ],
+    },
+    // «Ссылки» (#262), a trial Module: its tile on Home once «Главный экран» turns it on.
+    {
+      name: "home-links",
+      group: "Links",
+      path: "/settings/modules",
+      isolate: true,
+      steps: [
+        showModule("Ссылки"),
+        ...backToHome,
+        { waitFor: 'role=region[name="Разделы"] >> role=link[name="Ссылки"]' },
+      ],
+    },
+    // Folders pinned and not, one of Борис's among them.
+    {
+      name: "links",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+      ],
+    },
+    // Only «Моё», which every Member starts with.
+    {
+      name: "links-starting",
+      group: "Links",
+      path: "/links",
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+      ],
+    },
+    // No Folder at all: the offer to make one.
+    {
+      name: "links-none",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...noFolder,
+      ],
+    },
+    // The search: each Link found names its Folder.
+    {
+      name: "links-search",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        { fill: 'role=searchbox[name="Поиск"]', value: "example" },
+        { waitFor: "role=link[name=/Зелёный шарф/]" },
+      ],
+    },
+    // The search with nothing found.
+    {
+      name: "links-search-nothing",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        { fill: 'role=searchbox[name="Поиск"]', value: "самокат" },
+        { waitFor: "text=Ничего не нашлось" },
+      ],
+    },
+    // A Folder: a Link of each source; a title, a note or the address as its name.
+    {
+      name: "folder",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+      ],
+    },
+    // The same with previews (#263): two pictures, a page's title for a Link without its own, and
+    // the Instagram Link, whose page gives nothing.
+    {
+      name: "folder-pictures",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaPictures,
+        { waitFor: 'role=link[name=/^Зелёная миля/] >> img[style*="visible"]' },
+      ],
+    },
+    // A Link found whose picture can't be loaded shows its source's icon.
+    {
+      name: "links-search-picture-missing",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkPreviews,
+        { fill: 'role=searchbox[name="Поиск"]', value: "поезд" },
+        { waitFor: section("Найдено") },
+      ],
+    },
+    // A Folder without Links.
+    {
+      name: "folder-empty",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        { click: "role=link[name=/^Рецепты/]" },
+        { waitFor: "text=В этой папке пока нет ссылок" },
+      ],
+    },
+    // A Shared Folder's «⋯»: unpinning, «Без уведомлений» and «Настройки».
+    {
+      name: "folder-menu",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Без уведомлений"]' },
+      ],
+    },
+    // The same Folder Muted (#264): its «⋯» offers «Включить уведомления».
+    {
+      name: "folder-muted",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { click: 'role=menuitem[name="Без уведомлений"]' },
+        LIST_MENU,
+        { waitFor: 'role=menuitem[name="Включить уведомления"]' },
+      ],
+    },
+    // «Настройки папки» for its Owner.
+    {
+      name: "folder-settings",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { click: 'role=menuitem[name="Настройки"]' },
+        { waitFor: 'role=button[name="Удалить папку"]' },
+      ],
+    },
+    // Deleting a Folder names how many Links go with it.
+    {
+      name: "folder-delete-confirm",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        LIST_MENU,
+        { click: 'role=menuitem[name="Настройки"]' },
+        { click: 'role=button[name="Удалить папку"]' },
+        { waitFor: "text=Удалить папку „Кино“ и 4 ссылки в ней?" },
+        { wait: 400 },
+      ],
+    },
+    // «Новая папка» with a name, a picked picture and «Личная».
+    {
+      name: "folder-new",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { click: 'role=button[name="Новая папка"]' },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Подарки" },
+        { click: 'role=dialog >> role=button[name="Иконка"]' },
+        { click: 'role=radio[name="Подарок"]' },
+        { click: 'role=dialog[name="Иконка"] >> role=button[name="Готово"]' },
+        { click: 'role=dialog >> text="Личная"' },
+        { wait: 400 },
+      ],
+    },
+    // «Новая ссылка» filled in, «Моё» offered.
+    {
+      name: "link-new",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        NEW_LINK,
+        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "https://youtu.be/dune" },
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "Дюна, трейлер" },
+        { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Посмотреть вместе" },
+        { wait: 400 },
+      ],
+    },
+    // Not a web address: refused under the fields.
+    {
+      name: "link-new-refused",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        NEW_LINK,
+        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "дюна трейлер" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "text=Нужен адрес сайта" },
+        { wait: 400 },
+      ],
+    },
+    // With no Folder the sheet offers to make one.
+    {
+      name: "link-new-no-folder",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...noFolder,
+        NEW_LINK,
+        { waitFor: 'role=dialog >> role=button[name="Новая папка"]' },
+        { wait: 400 },
+      ],
+    },
+    // The Folder offered goes while the sheet is open: another one has to be chosen.
+    {
+      name: "link-new-folder-gone",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        fillLinks,
+        NEW_LINK,
+        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "https://youtu.be/dune" },
+        async (page, { sql }) => {
+          await sql("UPDATE folder SET deleted = true WHERE starting;");
+          // The connection back, the app pulls.
+          await page.context().setOffline(true);
+          await page.context().setOffline(false);
+          await page.locator("option", { hasText: "Выберите папку" }).waitFor({ state: "attached" });
+        },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> role=alert" },
+        { wait: 400 },
+      ],
+    },
+    // A Link with everything.
+    {
+      name: "link",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        { waitFor: 'role=combobox[name="Папка"]' },
+        { waitFor: "text=/^Добавила Анна/" },
+      ],
+    },
+    // A Link without a title of its own: its page's, in grey in «Название», and its picture (#263).
+    {
+      name: "link-picture",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaPictures,
+        { click: "role=link[name=/^Зелёная миля/]" },
+        { waitFor: 'role=main >> img[style*="visible"]' },
+      ],
+    },
+    // A Link of only an address, a long one.
+    {
+      name: "link-address-only",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/zelyonaya/]" },
+        { waitFor: 'role=combobox[name="Папка"]' },
+      ],
+    },
+    // Анна's Link moved into «Моё», where its back goes now.
+    {
+      name: "link-moved",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        { select: 'role=combobox[name="Папка"]', value: "Моё" },
+        { waitFor: 'role=banner >> role=link[name="Моё"]' },
+      ],
+    },
+    // Kept videos (#267): two rows of a Folder that say so, one from the phone.
+    {
+      name: "folder-videos",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        ...videoFromPhone,
+        { click: "role=link[name=/^Дюна/]" },
+        ...addVideo,
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        { waitFor: "text=youtube.com · видео" },
+      ],
+    },
+    // A Link with a video, played and at its ninth second.
+    {
+      name: "link-video",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        ...addVideo,
+        playAndSeek,
+        { waitFor: "text=/^Добавила Анна/" },
+      ],
+    },
+    // A video from the phone: no address.
+    {
+      name: "link-video-phone",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        ...videoFromPhone,
+        { click: "role=link[name=/С телефона/]" },
+        { waitFor: 'role=heading[name="Видео"]' },
+        { waitFor: "text=/^Добавила Анна/" },
+      ],
+    },
+    // Uploading: the server's answer is held back.
+    {
+      name: "link-video-uploading",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        async (page) => {
+          await page.route("**/api/links/videos", (route) =>
+            route.request().method() === "POST" ? undefined : route.continue(),
+          );
+          await page.getByLabel("Добавить видео").setInputFiles(video());
+          await page.getByRole("button", { name: "Отменить загрузку" }).scrollIntoViewIfNeeded();
+        },
+      ],
+    },
+    // A file of another codec, refused by the server.
+    {
+      name: "link-video-refused",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        async (page) => {
+          const other = Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1");
+          await page.getByLabel("Добавить видео").setInputFiles(video(other));
+        },
+        { waitFor: "role=alert" },
+      ],
+    },
+    // What a downloader does with the videos of a Folder's Links (#268), in its rows…
+    {
+      name: "folder-downloads",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, downloads],
+    },
+    {
+      name: "folder-download-waiting",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, downloads, waitingForHome],
+    },
+    // …and on the screen of each.
+    linkDownload("link-downloading", "/^Дюна/", "Скачиваем видео…"),
+    linkDownload("link-download-waiting", "/^Дюна/", "Видео скачается позже", waitingForHome),
+    linkDownload("link-download-failed", "/^Как снимали/", "Не получилось скачать"),
+    linkDownload("link-download-too-large", "/^Афиша/", "Видео слишком большое"),
+    linkDownload("link-download-long", "/zelyonaya/", "Скачать"),
+    // «⋯» of a Link the downloader never tried.
+    {
+      name: "link-download-menu",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        downloads,
+        async (page, { sql }) => {
+          await sql("UPDATE link SET video_state = NULL;");
+          await page.reload();
+        },
+        { click: "role=link[name=/^Дюна/]" },
+        { click: 'role=banner >> role=button[name="Ещё"]' },
+        { waitFor: 'role=menuitem[name="Скачать"]' },
+        { wait: 400 },
+      ],
+    },
+    // The bucket has lost the video.
+    {
+      name: "link-video-unavailable",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        ...addVideo,
+        async (page, { sql }) => {
+          await sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;");
+          await page.reload();
+        },
+        { waitFor: "text=Видео недоступно" },
+      ],
+    },
+    // Offline: the rest of the Link is there.
+    {
+      name: "link-video-offline",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        { click: "role=link[name=/^Дюна/]" },
+        ...addVideo,
+        { click: 'role=banner >> role=link[name="Кино"]' },
+        { waitFor: "text=youtube.com · видео" },
+        async (page) => {
+          // Chrome still has what it showed of the video in the page's memory.
+          await page.reload();
+          await page.getByRole("link", { name: /^Дюна/ }).waitFor();
+          await page.context().setOffline(true);
+          await page.getByRole("link", { name: /^Дюна/ }).click();
+        },
+        { waitFor: "text=Чтобы посмотреть видео, нужен интернет" },
+      ],
+    },
+    // «Новая ссылка» with a video instead of an address.
+    {
+      name: "link-new-video",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        NEW_LINK,
+        (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+        { waitFor: 'role=dialog >> role=button[name="Без видео"]' },
+        { wait: 400 },
       ],
     },
     // Recipes «Рецепты» (#252): both tabs, empty, filled, nothing found and filtered.

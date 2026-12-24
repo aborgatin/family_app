@@ -9,7 +9,6 @@ import java.util.function.BooleanSupplier;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -18,10 +17,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * Files kept encrypted in the {@link FileStore}, each an object under a key its module chooses,
- * with a prefix of the module's own ({@code documents/}, {@code recipe-covers/}; ADR-0010,
- * ADR-0016): AES-256-GCM with {@code DOCUMENTS_ENCRYPTION_KEY}, a random 12-byte nonce for each
- * file, stored in front of the ciphertext in the same object. The object key is the GCM associated
- * data, so an object copied under another key does not decrypt.
+ * with a prefix of the module's own ({@code documents/}, {@code recipe-covers/}, {@code
+ * link-pictures/}; ADR-0010, ADR-0016): AES-256-GCM with {@code DOCUMENTS_ENCRYPTION_KEY}, a random
+ * 12-byte nonce for each file, stored in front of the ciphertext in the same object. The object key
+ * is the GCM associated data, so an object copied under another key does not decrypt.
  */
 @Component
 public class EncryptedFiles {
@@ -37,7 +36,7 @@ public class EncryptedFiles {
 
   EncryptedFiles(FileStore store, FilesProperties properties) {
     this.store = store;
-    this.key = new SecretKeySpec(properties.encryptionKeyBytes(), "AES");
+    this.key = properties.settings().encryptionKey();
   }
 
   /** Encrypts the file and stores it under the object key, replacing any already there. */

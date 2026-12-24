@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deleteRow, upsertRow, useRows } from '@/shared/sync';
+import { setMarked, upsertRow, useRows } from '@/shared/sync';
 import type { NavMenuItem } from '@/shared/ui';
 import { useGoalLists } from './useGoalLists';
 
@@ -49,11 +49,7 @@ export function usePin(
   const setPinned = useCallback(
     async (value: boolean) => {
       if (pins === undefined || listId === undefined) return;
-      if (value) {
-        if (pins.length === 0) await upsertRow('pin', newPinId(), { listId });
-        return;
-      }
-      for (const pin of pins) await deleteRow('pin', pin.id);
+      await setMarked('pin', pins, { listId }, value);
     },
     [listId, pins],
   );

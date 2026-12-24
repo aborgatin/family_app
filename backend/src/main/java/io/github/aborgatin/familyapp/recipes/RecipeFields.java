@@ -98,11 +98,7 @@ public final class RecipeFields {
   /** Trimmed; blank is none. */
   @Nullable
   private String text(String field, int max) {
-    String text = operation.trimmedText(field);
-    if (text != null && !FieldErrors.fits(text, max)) {
-      errors.add(field, FieldErrors.TOO_LONG);
-    }
-    return text;
+    return errors.optionalText(field, operation.text(field), max);
   }
 
   private boolean flag(String field) {

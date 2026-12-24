@@ -181,29 +181,30 @@ describe('n1: "author" is the Ideas’ own term (GLOSSARY "Idea", N1’s excepti
   });
 });
 
-describe('n1: "note" is a Recipe’s own term (GLOSSARY "Recipe", N1’s exception)', () => {
+describe('n1: "note" is a Link’s and a Recipe’s own term (GLOSSARY "Link", "Recipe", N1’s exception)', () => {
   const RULE = 'no-restricted-syntax';
   const named = `export const note = 'x';\n`;
 
-  it('rejects it elsewhere, naming Description', async () => {
+  it('rejects it elsewhere, the Ideas too, naming Description', async () => {
     const found = await messages(named, FEATURE_FILE, RULE);
     expect(found).toHaveLength(1);
     expect(found[0]).toContain('Description');
+    expect(await messages(named, 'src/features/ideas/useIdeas.ts', RULE)).toHaveLength(1);
   });
 
-  it('allows it in Recipes, code and tests', async () => {
-    expect(await messages(named, 'src/features/recipes/useRecipes.ts', RULE)).toEqual([]);
-    expect(await messages(named, 'src/features/recipes/recipes.test.tsx', RULE)).toEqual([]);
-  });
-
-  it('still rejects an Idea’s term and the screen rules there', async () => {
-    expect(
-      await messages(`export const author = 'x';\n`, 'src/features/recipes/useRecipes.ts', RULE),
-    ).toHaveLength(1);
+  it.each([
+    ['links', 'useLinks', 'LinksPage'],
+    ['recipes', 'useRecipes', 'RecipesPage'],
+  ])('allows it in %s, code and tests, and nothing else', async (folder, hook, page) => {
+    const code = `src/features/${folder}/${hook}.ts`;
+    expect(await messages(named, code, RULE)).toEqual([]);
+    expect(await messages(named, `src/features/${folder}/${folder}.test.tsx`, RULE)).toEqual([]);
+    // An Idea's term and the screen rules still are findings there.
+    expect(await messages(`export const authorId = 'x';\n`, code, RULE)).toHaveLength(1);
     expect(
       await messages(
         `export const X = () => <button />;\n`,
-        'src/features/recipes/RecipesPage.tsx',
+        `src/features/${folder}/${page}.tsx`,
         RULE,
       ),
     ).toHaveLength(1);

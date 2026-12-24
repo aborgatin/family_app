@@ -21,7 +21,7 @@ export function linkParts(text: string): { text: string; link: boolean }[] {
  * it keeps punctuation at its end: the whole text is the address.
  */
 export function isLink(text: string): boolean {
-  return /^https?:\/\/[^\s/]+\S*$/i.test(text);
+  return /^https?:\/\/[^\s/?#]+\S*$/i.test(text);
 }
 
 /** A link as it reads: the site and the page, «example.com/borsch». */

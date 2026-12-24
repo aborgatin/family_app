@@ -20,6 +20,11 @@ repositories { mavenCentral() }
 // Spring Boot 3.5 manages a Flyway that predates PostgreSQL 18 support; production runs 18.
 extra["flyway.version"] = "11.20.3"
 
+// Spring Boot 3.5 manages an HttpClient whose core reads headers without a limit (CVE-2026-54399).
+extra["httpclient5.version"] = "5.6.6"
+
+extra["httpcore5.version"] = "5.4.4"
+
 dependencyManagement {
   imports {
     mavenBom("org.springframework.modulith:spring-modulith-bom:1.4.14")
@@ -75,6 +80,11 @@ dependencies {
   // How the camera was held (EXIF orientation), which ImageIO doesn't read: a Recipe's cover is
   // stored the right way up (ticket #253).
   implementation("com.drewnoakes:metadata-extractor:2.19.0")
+  // Reading the page of a saved Link (ticket #263): an HTTP client that connects to the very
+  // address it was given (its DnsResolver), which the JDK's can't, and a parser of whatever HTML
+  // there is.
+  implementation("org.apache.httpcomponents.client5:httpclient5")
+  implementation("org.jsoup:jsoup:1.24.1")
 
   errorprone("com.google.errorprone:error_prone_core:2.52.0")
 
@@ -171,6 +181,9 @@ tasks.withType<Test>().configureEach {
     .files("../web/eslint.config.js")
     .withPropertyName("glossaryAvoidWords")
     .withPathSensitivity(PathSensitivity.NONE)
+  // Without it a test that draws or reads a picture without Spring, which sets it, puts Java into
+  // the Mac's Dock and takes the focus.
+  systemProperty("java.awt.headless", "true")
   // Without it the JVM warns that class sharing is off once Mockito's agent attaches.
   jvmArgs("-Xshare:off")
   // A failing test prints its name, assertion and stack trace here, so nobody has to read
@@ -183,6 +196,9 @@ tasks.withType<Test>().configureEach {
     showStackTraces = true
   }
 }
+
+// Boot sets it too, but only once the app starts.
+tasks.bootRun { systemProperty("java.awt.headless", "true") }
 
 // The Child color palette and the Avatar set are defined once, in the web app's shared folder (spec
 // #5: "shared by API validation and the web picker"; ticket #124); the backend reads the same files

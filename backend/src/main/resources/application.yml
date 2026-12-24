@@ -52,6 +52,27 @@ documents:
     access-key-id: ${DOCUMENTS_S3_ACCESS_KEY_ID:}
     secret-access-key: ${DOCUMENTS_S3_SECRET_ACCESS_KEY:}
 
+# The Links' Kept videos (ADR-0015): a bucket, an API token and an encryption key of their own, by
+# the same rules as the Documents'. VIDEOS_FOLDER is for local runs.
+videos:
+  encryption-key: ${VIDEOS_ENCRYPTION_KEY:}
+  folder: ${VIDEOS_FOLDER:}
+  s3:
+    endpoint: ${VIDEOS_S3_ENDPOINT:}
+    name: ${VIDEOS_S3_BUCKET:}
+    access-key-id: ${VIDEOS_S3_ACCESS_KEY_ID:}
+    secret-access-key: ${VIDEOS_S3_SECRET_ACCESS_KEY:}
+
+# The largest video a Member can upload, or the app keep.
+links:
+  videos:
+    max-size: ${VIDEOS_MAX_SIZE:1GB}
+  # The downloader on the server (downloader/ at the repo root) sends this key; blank: it is off.
+  downloader:
+    server-key: ${DOWNLOADER_SERVER_KEY:}
+    # The one at home, for what the server's can't get; blank: there is none.
+    home-key: ${DOWNLOADER_HOME_KEY:}
+
 # Assistants (spec #167, ADR-0012): the OAuth issuer Assistants see, https://<DOMAIN>; the MCP
 # resource is <issuer>/mcp. ASSISTANTS_ISSUER replaces it where the app isn't reached over https at
 # DOMAIN (scripts/dev.sh). Client registrations are limited per IP like failed logins.
@@ -69,7 +90,8 @@ spring.ai.mcp.server:
     resource: false
     prompt: false
     completion: false
-  # Sent at initialize (spec #167 "UI and Copy", server instructions; Recipes: #254).
+  # Sent at initialize (spec #167 "UI and Copy", server instructions; Recipes: #254; Links: #265).
+  # Claude Code cuts them at 2 KB: McpServerTest measures them.
   instructions: >-
     Family app «Семья». You act as the signed-in Member and see what they see. There is no
     delete, except undo_import within 7 days of an Assistant import. Dates and times are as
@@ -83,14 +105,16 @@ spring.ai.mcp.server:
     use their ids from get_goals_overview. Rate months, set Goal values and log medical records
     only with values the Member said. Before writing more than a few medical records, run with
     dryRun, show the Member the whole plan and write only after they confirm; give records of one
-    task one importId. «Рецепты» (Recipes) are the Family's; a new one always lands in
-    «Сохранённые». Before writing more than a few Recipes, run create_recipe with dryRun for each,
-    show the Member the plan as a table and write only after they confirm, all with one importId.
-    To put a Recipe's ingredients on a shopping List use add_recipe_to_shopping, not add_items.
-    Documents and Recipes' covers upload in two steps, start_upload or start_cover_upload and then
-    an HTTP PUT of the file, so they need a shell with network access to this app's domain: use
-    Claude Code or Codex CLI on the computer with the files; cloud sandboxes may be blocked; in a
-    plain chat, documents and covers cannot be uploaded. Give the url of what you created.
+    task one importId. «Рецепты» (Recipes) are the Family's; a new one lands in «Сохранённые».
+    Before writing more than a few Recipes, run create_recipe with dryRun for each, show the plan as
+    a table and write once they confirm, all with one importId. For a Recipe's ingredients use
+    add_recipe_to_shopping, not add_items. «Ссылки» keeps web links in folders: call list_folders,
+    then add_links. To move links out of a todo list, show the Member the plan first, then
+    add_links, and mark the items done only if the Member asks. Documents and Recipes' covers upload
+    in two steps, start_upload or start_cover_upload and then an HTTP PUT, so they need a shell with
+    network access to this app's domain: use Claude Code or Codex CLI on the computer with the
+    files; cloud sandboxes may be blocked; a plain chat can't upload. Give the url of what you
+    created.
 
 server:
   # Sessions live in PostgreSQL (Spring Session JDBC), so they survive redeploys. The lifetime

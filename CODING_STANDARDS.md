@@ -60,8 +60,8 @@ diff disables, weakens or bypasses one of them (config change, suppression comme
 
 ## Modules and boundaries
 
-**M1 — One backend module per feature.** Each feature (`family`, `lists`, `notifications`, later
-`links`, `recipes`, `trips`) is a top-level package under the application package, which Spring
+**M1 — One backend module per feature.** Each feature (`family`, `lists`, `notifications`,
+`links`, later `recipes`, `trips`) is a top-level package under the application package, which Spring
 Modulith treats as a module. The module's root package holds its public API (services, events, DTOs
 other modules may use); everything else lives in sub-packages and is internal. New code goes into
 the module that owns the concept, not into a shared `util`/`common` dumping ground.
@@ -98,7 +98,9 @@ log stores the Russian sentence each write tool makes («Добавил 12 то�
 Illness an Assistant's dose or Temperature starts («Болезнь 19 декабря 2026», as the web app names
 it; `Summaries.newIllnessName`), the name «Задачи» of the Goal list `create_goal` creates (as the
 web's `goalListWrite` names it; `GoalWrites.GOAL_LIST_NAME`), and its tool descriptions and
-`instructions` are English prose for the model (`backend-mcp.md`).
+`instructions` are English prose for the model (`backend-mcp.md`). The iOS Shortcut can't map codes
+either: every answer under `/api/shortcut/` adds a short Russian `message` it shows as it is (spec
+#235, `links.shortcut.ShortcutMessages`).
 
 **I2 — Every UI string comes from the i18n files.** All user-visible text in `/web` (labels,
 placeholders, `aria-label`, `title`, toasts, empty states) goes through the i18n function with a key
@@ -148,9 +150,9 @@ an outbox operation; it never calls a mutating REST endpoint directly. Reads ren
 store, refreshed by the sync pull (triggered by SSE).
 _Exception_: auth, Invites, Member account changes and push subscriptions (bootstrap, login, logout,
 creating/revoking/accepting an Invite, display name, password, the Notifications switch, the Goals switch, the New Ideas switch, this
-device's push subscription, disconnecting an Assistant in Settings «Ассистенты») call their REST endpoints directly and are online-only by design,
+device's push subscription, disconnecting an Assistant in Settings «Ассистенты», creating and revoking a Shortcut key) call their REST endpoints directly and are online-only by design,
 because they need the server's answer immediately. So does a Document upload (`POST
-/api/documents`) and a Recipe's cover (`POST /api/recipes/{id}/cover`): the file never goes through sync, and the row arrives with the next pull. Logout alone also works offline: the device logs
+/api/documents`) and a Recipe's cover (`POST /api/recipes/{id}/cover`) and a Link's video (`POST /api/links/videos`): the file never goes through sync, and the row arrives with the next pull. So does asking the server to get a Link's video from its source (`POST /api/links/videos/downloads`). Logout alone also works offline: the device logs
 out at once and tells the server when it can (pending logout, `frontend.md`).
 
 **S5 — Migrations are append-only.** A change to a Flyway migration file already merged to `main` is a
@@ -221,4 +223,6 @@ or a comment's author, an Idea's details), not avoid-words: in the `ideas` modul
 folder only (`termIn` in `GLOSSARY_AVOID`, tested in `web/src/test/lintRules.test.ts`). Anywhere
 else they still are findings. Likewise `note` for a Recipe (GLOSSARY "Recipe": its note
 «Заметка»), in the `recipes` module, the Recipes tools in `mcp.server` (`RecipeReads`,
-`RecipeWrites`, their `Tools` definitions) and `web/src/features/recipes` only.
+`RecipeWrites`, their `Tools` definitions) and `web/src/features/recipes`, and for a Link
+(GLOSSARY "Link"), in the `links` module, the Links tools in `mcp.server` (`LinkReads`,
+`LinkWrites`, their `Tools` definitions) and `web/src/features/links`, only.

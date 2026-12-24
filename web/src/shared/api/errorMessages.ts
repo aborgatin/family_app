@@ -1,4 +1,5 @@
 import type { ParseKeys } from 'i18next';
+import { formatFileSize } from '@/shared/numbers';
 import type { ApiError } from './apiClient';
 
 type MessageKey = ParseKeys;
@@ -30,6 +31,15 @@ const ERROR_KEYS: Readonly<Record<string, MessageKey>> = {
   'document.file_missing': 'errors.documentFileMissing',
   'document.event_has_document': 'errors.documentEventHasDocument',
   'recipe.not_found': 'errors.recipeNotFound',
+  'link.picture_not_found': 'errors.linkPictureNotFound',
+  'folder.not_found': 'errors.folderNotFound',
+  'link.not_found': 'errors.linkNotFound',
+  'link.video_not_found': 'errors.linkVideoNotFound',
+  'link.video_too_large': 'errors.linkVideoTooLarge',
+  'link.video_unsupported': 'errors.linkVideoUnsupported',
+  'link.video_exists': 'errors.linkVideoExists',
+  'link.downloads_off': 'errors.linkDownloadsOff',
+  'link.video_busy': 'errors.linkVideoBusy',
   'recipe.cover_not_found': 'errors.recipeCoverNotFound',
   'recipe.cover_too_large': 'errors.recipeCoverTooLarge',
   'recipe.cover_unsupported_type': 'errors.recipeCoverUnsupportedType',
@@ -45,6 +55,7 @@ const FIELD_ERROR_KEYS: Readonly<Record<string, MessageKey>> = {
   'value.invalid': 'errors.field.valueInvalid',
   'color.invalid': 'errors.field.colorInvalid',
   'avatar.invalid': 'errors.field.avatarInvalid',
+  'address.invalid': 'errors.field.addressInvalid',
 };
 
 export function errorMessageKey(code: string): MessageKey {
@@ -58,7 +69,7 @@ export function fieldErrorMessageKey(code: string): MessageKey {
 /** An i18n key plus the values it interpolates; show it with `t(message.key, message.values)`. */
 export interface ErrorMessage {
   key: MessageKey;
-  values: { count?: number };
+  values: { count?: number; size?: string };
 }
 
 /**
@@ -73,6 +84,10 @@ export function errorMessage(error: ApiError): ErrorMessage {
       return { key, values: { count: Math.ceil(seconds / 60) } };
     }
     return { key: 'errors.authTooManyAttemptsNoWait', values: {} };
+  }
+  if (error.code === 'link.video_too_large') {
+    const { maxBytes } = error.params;
+    return { key, values: { size: typeof maxBytes === 'number' ? formatFileSize(maxBytes) : '' } };
   }
   return { key, values: {} };
 }

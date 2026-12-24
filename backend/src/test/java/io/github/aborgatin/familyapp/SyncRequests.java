@@ -81,17 +81,17 @@ public final class SyncRequests {
     return JsonPath.read(body, "$.changes[?(@.table=='" + table + "')]");
   }
 
-  /** The fields a pulled change carries. */
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
-  public static Map<String, Object> fieldsOf(Map<String, Object> change) {
-    return (Map<String, Object>) change.get("fields");
-  }
-
   /** The fields of the row as a first pull (since 0) returns them; {@code null} when absent. */
   @Nullable
   public static Map<String, Object> fields(Browser device, String table, UUID id) throws Exception {
     Map<String, Object> change = change(device, 0, table, id);
     return change == null ? null : fieldsOf(change);
+  }
+
+  /** The fields of a pulled change; none for a tombstone. */
+  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
+  public static Map<String, Object> fieldsOf(Map<String, Object> change) {
+    return (Map<String, Object>) change.getOrDefault("fields", Map.of());
   }
 
   /** The id of the Member logged in on the device. */
@@ -132,6 +132,29 @@ public final class SyncRequests {
         .postJson(
             "/api/auth/login", "{\"email\":\"boris@example.com\",\"password\":\"boris-pass\"}")
         .andExpect(status().isOk());
+    return boris;
+  }
+
+  /** Boris accepts an Invite from {@code inviter} on a new device and is logged in there. */
+  public static Browser joinByInvite(MockMvc mvc, Browser inviter) throws Exception {
+    String created =
+        inviter
+            .post("/api/invites")
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String url = JsonPath.read(created, "$.url");
+    Browser boris = new Browser(mvc);
+    boris.openApp();
+    boris
+        .postJson(
+            "/api/invites/by-token/" + url.substring(url.lastIndexOf('/') + 1) + "/accept",
+            """
+            {"email":"boris@example.com","password":"boris-pass","displayName":"Борис",
+             "grammaticalGender":"MASCULINE"}
+            """)
+        .andExpect(status().isCreated());
     return boris;
   }
 }

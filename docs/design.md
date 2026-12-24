@@ -27,8 +27,8 @@ step with the headings).
   RowContextMenu, Initials, Badge, StatusSteps, CommentRow, Composer, IconSquare, IconChoice,
   ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
-  FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, CoverPicture, CoverHeader,
-  DefaultCover, StepperRow, TextRow, Toast, Spinner
+  FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
+  CoverHeader, DefaultCover, StepperRow, TextRow, ProgressRow, VideoPlayer, Toast, Spinner
 
 ## Tokens
 
@@ -296,9 +296,9 @@ link leaving them (back to Home) takes nothing along.
 `offline` (crossed globe), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
 drag handle), `settings`, `spinner`, and on Settings' `IconSquare`s (#223) `bell` («Уведомления»),
 `sparkles` («Ассистенты»), `sunMoon` («Тема»), `shared` («Взрослые и дети»), `pill` («Лекарства»),
-`gift` («Что нового»); a new icon is added to the map in `Icon.tsx`. Decorative
-(`aria-hidden`) unless given a `label`. Takes the current text colour, or `secondary-label` with
-`secondary`; default size 22px.
+`gift` («Что нового»), `video` (a camera: a Link's video from the phone, #267); a new icon is added
+to the map in `Icon.tsx`. Decorative (`aria-hidden`) unless given a `label`. Takes the current text
+colour, or `secondary-label` with `secondary`; default size 22px.
 
 ### EmptyState
 
@@ -498,13 +498,14 @@ fine pointer.
 ### InputRow
 
 A text field as a row of a `GroupedSection`: `label` inline at the left (wrapping when it would take
-more than half the row), the field filling the rest (`type` text, email or password;
+more than half the row), the field filling the rest (`type` text, email, password or url;
 `autoComplete`). Its `name` links it to footer messages. Touch: 44px row, the caret is the only
 focus sign, as on iOS. Fine pointer: 36px row, and the focused field gets the accent outline. Enter
 submits the surrounding `Form`, unless the row auto-saves: with `onCommit` (from
 `useAutoSaveText()`), leaving the field or Enter saves, Esc (`onRevert`) puts the saved value back,
 and `busy` shows the `Spinner` at the right of the row. `placeholder` shows an example of what to
-type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/мл», «например, 5 мл»); the
+type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/мл», «например, 5 мл»), or
+what holds until something is typed (a Link's title from its page); the
 label stays the field's name. `inputMode` `decimal` asks touch keyboards for digits and a decimal
 separator (a Goal's numbers); the text stays as typed, a decimal comma included. `labelHidden`:
 under a group header that already names the field («Коротко» on «Новая идея»), the label names it
@@ -842,12 +843,14 @@ copy says it worked in a section footer, `useCopy()`). The menu opens under the 
 its right edge, in `cell` with a hairline border, rows in `body`, the highlighted one `accent` with
 white text. With no entries the button is there but disabled. The Goals hub has «Сферы», «Все итоги»
 and the action «Выключить цели» (#224); an Idea has «Скопировать ссылку» (#193); the List screen has
-«Закрепить на главной» (or «Открепить от главной») and «Настройки», and a Goal page with a Goal list
-the first of them (#214). Tap, click, Enter or Space opens it; arrows move, Enter opens, Esc closes
-and the focus goes back to the button. Touch: 44px button and rows; fine pointer: compact. Built on
-Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries leaves it out, `actions={has
-? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry that may be missing goes in as
-`...(item === undefined ? [] : [item])` (the List screen's pin entry).
+«Закрепить на главной» (or «Открепить от главной») and «Настройки», a Folder its Pin, «Без
+уведомлений» (or «Включить уведомления», on a Shared one) and «Настройки» (#262, #264), and a Goal
+page with a Goal list the first of them (#214). Tap, click, Enter or Space opens it; arrows move,
+Enter opens, Esc closes and the focus goes back to the button. Touch: 44px button and rows; fine
+pointer: compact. Built on Radix DropdownMenu (non-modal). A screen whose «⋯» may have no entries
+leaves it out, `actions={has ? <NavMenu …/> : undefined}` (the Goals hub, a Goal page); an entry
+that may be missing goes in as `...(item === undefined ? [] : [item])` (the List screen's pin
+entry).
 
 ### RowContextMenu
 
@@ -933,10 +936,10 @@ right of «Название» in «Новый список»; a 44px target on t
 The sheet «Иконка» that picks an icon square's picture and colour (a List icon, ticket #212): a
 `Sheet` titled «Иконка», one `GroupedSection` with the `ColorChoice` «Цвет» of the nine icon colours
 (named «Красный» … «Серый», drawn in their `icon-*` token), then the «Значок» `PictureChoice`
-(`shape="square"`): the `pictures` (`{value, label}`, an `Icon` name each) as `IconSquare`s in the
-chosen colour, six to a row, the current one ringed in `accent` (offset 2px). Picking saves at once
-(auto-save; `onChange` gets only what was picked, `{icon}` or `{color}`, so a List saves only
-that field and the other can stay its kind's), so «Готово»,
+(`shape="square"`): the fixed pictures (`iconSet.ts`, the same for Lists and Folders) as
+`IconSquare`s in the chosen colour, six to a row, the current one ringed in `accent` (offset 2px).
+Picking saves at once (auto-save; `onChange` gets only what was picked, `{icon}` or `{color}`, so a
+List saves only that field and the other can stay its kind's), so «Готово»,
 «Отмена» and Esc only close it. Both are radios in a `radiogroup` named by its label: Tab reaches
 it, the arrows move the focus, Space, Enter or a click picks. Touch: 44px targets; fine pointer:
 36px. Opened from «Настройки списка» («Иконка», each pick a List upsert) and from «Новый список»
@@ -1013,7 +1016,7 @@ line, cut with an ellipsis), centred in its column:
   given only above 0; the link is then named «Идеи, ждут вашего ответа: 2» (the label, a comma, the
   badge's `label`).
 - **Upcoming** (`soon`, the already translated toast text): a button at 45% opacity, nothing
-  under the label, but named «Ссылки, скоро» so a screen reader says it. A tap shows
+  under the label, but named «Поездки, скоро» so a screen reader says it. A tap shows
   `soon` in the grid's own `Toast` (`info`), one at a time, the latest tap's; ⓧ closes it, and it
   goes with the screen.
 - Keyboard: Tab reaches each tile in order (accent outline, offset 2px), Enter opens or shows it.
@@ -1084,10 +1087,11 @@ first group; the groups spaced as `Sections` spaces them. A region named by the 
 
 ### SearchField
 
-An iOS search field above the list it narrows as the Member types (`label`, `value`, `onChange`):
-rounded, on `fill`, a magnifier at the left and, while there is text, a ⊗ («Очистить «Поиск»») that
-empties it, as Esc does. Enter only puts the touch keyboard away. `filters` takes a `FilterChips`,
-12px under it; together they are a `search` landmark. Not shown over a list with nothing in it.
+An iOS search field above the list or groups it narrows as the Member types (`label`, `value`,
+`onChange`): rounded, on `fill`, a magnifier at the left and, while there is text, a ⊗ («Очистить
+«Поиск»») that empties it and keeps the focus, as Esc does. Enter only puts the touch keyboard away.
+`filters` takes a `FilterChips`, 12px under it; together they are a `search` landmark. Not shown
+over a list with nothing in it.
 
 ### FilterChips
 
@@ -1117,8 +1121,16 @@ reaches it, with the accent outline.
 ### RowPicture
 
 The small `picture` of a `ListRow` (`leading`), for a dense list of things that have one (the
-Recipes in «Сохранённые»): a 40px square with 8px corners and a `PictureCard`'s hairline; the lines
-between the rows start at the text.
+Recipes in «Сохранённые», Links): a 40px square with 8px corners and a `PictureCard`'s hairline; the
+lines between the rows start at the text.
+
+### SourcePicture
+
+What fills a Link's `RowPicture`: its source's icon, white on `instagram` pink, `youtube` red,
+`telegram` blue (our own simple drawings, as lucide has no brand icons), or `web`, a globe on grey,
+for any other site; `phone`, a camera on indigo, for a video saved without an address (#267). With
+`picture`, the page's own covers the icon once it is loaded, cut to the square, without moving the
+text; until then, and when it can't be, the icon shows. Decorative: the row names the source.
 
 ### CoverPicture
 
@@ -1152,6 +1164,21 @@ the buttons, and the new number is read out.
 Text to read as a row of a `GroupedSection`: whole, selectable, with its line breaks, its http(s)
 addresses links as in `TextAreaRow` (a Recipe's «Заметка»). `number` puts its place in the list
 before it, semibold in `secondary-label` (a Recipe's steps).
+
+### ProgressRow
+
+How far something the Member waits for is, as a row of a `GroupedSection` («Загружаем видео»,
+#267): the `label`, the per cent in `secondary-label` at the right, and under them a 6px track in
+`fill`, filled in `accent`. A `progressbar` named by the label. Its way out («Отменить загрузку») is
+a `destructive` `ListRow` under it.
+
+### VideoPlayer
+
+A video a screen is about, first in its `Sections` (a Link's kept video, #267): a `<video>` with the
+browser's own controls (play, seek, sound, full screen, on a phone inside the page until then),
+across the column with 16px corners on `fill`, in its own shape and no taller than 70% of the
+window. Only its beginning is read before it is played. `onError` leaves saying why to the screen,
+which shows a `GroupedSection` instead: a message and «Попробовать ещё раз».
 
 ### Toast
 

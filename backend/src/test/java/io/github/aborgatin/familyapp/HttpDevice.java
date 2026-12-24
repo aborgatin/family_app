@@ -9,6 +9,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -33,6 +34,12 @@ public final class HttpDevice {
    */
   public static ConfigurableApplicationContext startApp(
       JdbcConnectionDetails postgres, Class<?>... testConfigurations) {
+    return startApp(postgres, List.of(), testConfigurations);
+  }
+
+  /** The same with command-line {@code arguments}, which win over the tests' settings. */
+  public static ConfigurableApplicationContext startApp(
+      JdbcConnectionDetails postgres, List<String> arguments, Class<?>... testConfigurations) {
     return new SpringApplicationBuilder(FamilyAppApplication.class)
         .sources(testConfigurations)
         .properties(
@@ -40,7 +47,7 @@ public final class HttpDevice {
             "DATASOURCE_URL=" + postgres.getJdbcUrl(),
             "DATASOURCE_USERNAME=" + postgres.getUsername(),
             "DATASOURCE_PASSWORD=" + postgres.getPassword())
-        .run();
+        .run(arguments.toArray(String[]::new));
   }
 
   public HttpDevice at(ConfigurableApplicationContext app) {
@@ -89,6 +96,26 @@ public final class HttpDevice {
             BodyPublishers.ofString(before),
             BodyPublishers.ofByteArray(file),
             BodyPublishers.ofString("\r\n--" + boundary + "--\r\n")));
+  }
+
+  /** A {@code GET} of a file, or of the {@code range} of it ({@code null}: all of it). */
+  public HttpResponse<byte[]> getBytes(String path, String range)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(
+            request("GET", path, "application/json", BodyPublishers.noBody()), (n, v) -> true);
+    if (range != null) {
+      request.header("Range", range);
+    }
+    return http.send(request.build(), BodyHandlers.ofByteArray());
+  }
+
+  /** The headers this device sends with a write, for a test that writes to the socket itself. */
+  public Map<String, String> writeHeaders() {
+    HttpRequest request = request("POST", "/", "text/plain", BodyPublishers.noBody());
+    return Map.of(
+        "Cookie", request.headers().firstValue("Cookie").orElse(""),
+        "X-XSRF-TOKEN", request.headers().firstValue("X-XSRF-TOKEN").orElse(""));
   }
 
   /**

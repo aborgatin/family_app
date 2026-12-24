@@ -29,6 +29,12 @@ class RussianCopyTest {
       Map.of(
           "java/io/github/aborgatin/familyapp/goals/LifeAreaService.java",
           "seed data: the default Life areas a Member starts with",
+          "java/io/github/aborgatin/familyapp/links/StartingFolders.java",
+          "seed data: the name of the Folder a Member starts with",
+          "java/io/github/aborgatin/familyapp/links/SavedLink.java",
+          "the name of a video without a title, where a push or an Assistant names the Link (I1)",
+          "java/io/github/aborgatin/familyapp/links/shortcut/ShortcutMessages.java",
+          "the iOS Shortcut shows the server's texts as they are (I1)",
           "java/io/github/aborgatin/familyapp/lists/list/ShoppingListDefaults.java",
           "seed data: the Default Shopping lists and their Categories",
           "java/io/github/aborgatin/familyapp/mcp/server/",

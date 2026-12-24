@@ -1,0 +1,121 @@
+package io.github.aborgatin.familyapp.links;
+
+import static io.github.aborgatin.familyapp.LinkOperations.folder;
+import static io.github.aborgatin.familyapp.LinkOperations.link;
+import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
+
+import io.github.aborgatin.familyapp.Browser;
+import io.github.aborgatin.familyapp.FreshInstallation;
+import io.github.aborgatin.familyapp.LockWaits;
+import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.SyncRequests;
+import io.github.aborgatin.familyapp.TestClock;
+import io.github.aborgatin.familyapp.files.InMemoryFileStore;
+import io.github.aborgatin.familyapp.links.preview.FakeInternet;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.lang.Nullable;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * What the tests of a Link's preview share (spec #235, ticket #263): the app reading made-up sites
+ * ({@link FakeInternet}), Anna and Boris with the Shared Folder «Кино», Anna's Private one, and
+ * Links saved and looked at through the sync.
+ */
+@SpringBootTest(properties = {"links.previews.enabled=true", "links.previews.time-limit=3s"})
+@AutoConfigureMockMvc
+@Import({
+  PostgresTestcontainer.class,
+  InMemoryFileStore.Config.class,
+  FakeInternet.Config.class,
+  TestClock.Config.class,
+  PreviewTest.AddedLinks.class
+})
+abstract class PreviewTest {
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired InMemoryFileStore files;
+  @Autowired FakeInternet internet;
+  @Autowired TestClock clock;
+  @Autowired AddedLinks added;
+
+  Browser anna;
+  Browser boris;
+  final UUID cinema = UUID.randomUUID();
+  final UUID annasOwn = UUID.randomUUID();
+  final UUID film = UUID.randomUUID();
+
+  /** Every {@link LinkAdded} of the app, whichever thread published it. */
+  @TestConfiguration(proxyBeanMethods = false)
+  static class AddedLinks {
+
+    final List<LinkAdded> events = new CopyOnWriteArrayList<>();
+
+    @EventListener
+    void on(LinkAdded event) {
+      events.add(event);
+    }
+  }
+
+  @BeforeEach
+  void foldersAndSites() throws Exception {
+    FreshInstallation.reset(jdbc);
+    files.reset();
+    internet.reset();
+    clock.set(Instant.parse("2026-12-22T10:00:00Z"));
+    anna = SyncRequests.bootstrapAnna(mvc);
+    boris = SyncRequests.loginBoris(mvc, jdbc);
+    pushApplied(anna, folder(cinema, "Кино", "SHARED"), folder(annasOwn, "Анино", "PRIVATE"));
+    added.events.clear();
+  }
+
+  /** Saves the Link «film» of Anna's with this address into «Кино». */
+  void save(String address) throws Exception {
+    pushApplied(anna, link(film, cinema, address));
+  }
+
+  /** The field of the Link as a device pulls it. */
+  @Nullable
+  Object field(UUID link, String name) {
+    try {
+      return SyncRequests.fields(boris, "link", link).get(name);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Waits until the devices get this title of the page of «film». */
+  void awaitTitle(String title) throws Exception {
+    LockWaits.waitUntil(() -> title.equals(field(film, "pageTitle")));
+  }
+
+  /**
+   * Waits until every Link saved before now was tried: they are read one at a time, in the order
+   * they were saved, so one saved a moment later is read last.
+   */
+  void previewsRead() throws Exception {
+    clock.later(Duration.ofSeconds(1));
+    UUID marker = UUID.randomUUID();
+    String address = "http://marker.example/" + marker;
+    internet.page(address, "<title>Read last</title>");
+    pushApplied(anna, link(marker, cinema, address));
+    LockWaits.waitUntil(() -> "Read last".equals(field(marker, "pageTitle")));
+  }
+
+  /** The status a Member's device gets for the picture. */
+  int statusOf(Browser device, Object pictureId) throws Exception {
+    return device.get("/api/links/pictures/" + pictureId).andReturn().getResponse().getStatus();
+  }
+}

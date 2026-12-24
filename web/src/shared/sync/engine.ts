@@ -2,8 +2,10 @@ import { api, asApiError, subscribeServerReachable } from '@/shared/api';
 import { backoff } from '@/shared/retry';
 import {
   applyLocally,
+  applyRecords,
   isSyncedTable,
   localStore,
+  ONE_ROW_TABLES,
   removeLocally,
   storedVersion,
   storedVersionCoversEveryTable,
@@ -213,6 +215,8 @@ async function pushOutbox(current: () => boolean) {
             // Delete wins: the record is deleted on the server, so it goes here too (a pull may not
             // send its tombstone again, e.g. after a full pull re-applied a change to it).
             await removeLocally(operation.table, [operation.id]);
+            // The server recorded nothing with it either: its own copy comes back.
+            if (operation.records !== undefined) fullPullNeeded = true;
           } else if (result.status === 'rejected') {
             fullPullNeeded = true;
             saveRejected(result.code ?? 'unknown');
@@ -258,6 +262,7 @@ async function pull(current: () => boolean) {
           // A tombstoned List (deleted, or made Private by its Owner) takes its Items with it.
           await removeLocally(change.table, [change.id]);
         } else {
+          if (ONE_ROW_TABLES.includes(change.table)) await localStore.rows(change.table).clear();
           await localStore.rows(change.table).put({
             ...change.fields,
             id: change.id,
@@ -272,6 +277,7 @@ async function pull(current: () => boolean) {
         pending.filter((operation) => operation.creates).map((op) => rowKey(op.table, op.id)),
       );
       for (const operation of pending) {
+        if (operation.records !== undefined) await applyRecords(operation.id, operation.records);
         const key = rowKey(operation.table, operation.id);
         if (deleted.has(key)) continue;
         if (touched.has(key) || (full && unsentCreates.has(key))) {

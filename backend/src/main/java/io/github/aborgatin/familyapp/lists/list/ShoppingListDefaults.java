@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.lists.list;
 
 import io.github.aborgatin.familyapp.family.FirstMemberRegistered;
+import io.github.aborgatin.familyapp.icon.IconSet;
 import io.github.aborgatin.familyapp.lists.ListKind;
 import io.github.aborgatin.familyapp.lists.Visibility;
 import java.time.Clock;
@@ -52,7 +53,7 @@ class ShoppingListDefaults {
 
   /**
    * A Default list; with no {@code icon} and {@code iconColor} it shows its kind's icon. Codes
-   * outside {@link ListIcons} fail the bootstrap rather than reach the clients.
+   * outside {@link IconSet} fail the bootstrap rather than reach the clients.
    */
   private UUID create(
       UUID ownerId,
@@ -68,12 +69,8 @@ class ShoppingListDefaults {
             null,
             clock.instant(),
             new ListDetails(name, ListKind.SHOPPING, Visibility.SHARED, unnamedCategoryPosition));
-    if ((icon != null && !ListIcons.isPicture(icon))
-        || (iconColor != null && !ListIcons.isColor(iconColor))) {
-      throw new IllegalArgumentException("Not a List icon: " + icon + " / " + iconColor);
-    }
-    list.icon(icon);
-    list.iconColor(iconColor);
+    list.icon(IconSet.picture("icon", icon, ListService.ICON_INVALID));
+    list.iconColor(IconSet.color("iconColor", iconColor, ListService.ICON_COLOR_INVALID));
     return lists.saveAndFlush(list).id();
   }
 

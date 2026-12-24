@@ -1,0 +1,4 @@
+# The yt-dlp of the image: raise the version and its hash together (`pip hash`, or PyPI's page).
+# On a running installation `update` gets a newer one without a new image (deployment.md "The
+# downloader"). Without its optional extras: they would add ways to pass as a browser.
+yt-dlp==2026.12.12 --hash=sha256:76b13e5485f34841bf10807be1103bb9d8e0551c0aef9aedbfd0e8eb69d9d974

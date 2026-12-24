@@ -177,6 +177,19 @@ class McpRecipeCoverUploadTest {
   }
 
   @Test
+  void aSmallFileThatWouldTakeTheServersMemoryOrTimeIsRefusedAsInTheApp() throws Exception {
+    for (byte[] trap :
+        List.of(Photos.plainPng(1_000_000, 60), Photos.jpegOfScans(2000, 2000, 2000))) {
+      HttpResponse<String> refused = put(uploadUrl(trap.length), trap);
+
+      assertThat(refused.statusCode()).isEqualTo(413);
+      assertThat(JsonPath.<String>read(refused.body(), "$.code"))
+          .isEqualTo("recipe.cover_too_large");
+    }
+    assertThat(files.keys()).isEmpty();
+  }
+
+  @Test
   void aRecipeDeletedMeanwhileOrUnknownTakesNoCover() throws Exception {
     byte[] photo = Photos.jpeg(60, 40);
     String url = uploadUrl(photo.length);

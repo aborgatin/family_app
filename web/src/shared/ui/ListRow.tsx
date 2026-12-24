@@ -158,7 +158,8 @@ export function ListRow({
     />
   );
 
-  const ROW = `${ROW_FRAME} ${ROW_LAYOUT} ${leading === undefined ? '' : LEADING_INSET}`;
+  const inset = leading === undefined ? '' : LEADING_INSET;
+  const ROW = `${ROW_FRAME} ${ROW_LAYOUT} ${inset}`;
 
   if (action.to !== undefined && toggle !== undefined) {
     // Two controls side by side in one cell: the toggle, then the row's link.
@@ -202,9 +203,7 @@ export function ListRow({
     // Two controls side by side in one cell: the row's button, then the accessory's link, if any.
     // The button stays the same element when the link comes or goes.
     return (
-      <div
-        className={`${ROW_FRAME} flex items-stretch ${leading === undefined ? '' : LEADING_INSET}`}
-      >
+      <div className={`${ROW_FRAME} flex items-stretch ${inset}`}>
         <button
           type="button"
           disabled={disabled}

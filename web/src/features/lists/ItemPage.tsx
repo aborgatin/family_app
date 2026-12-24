@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { useFamilyMembers, type FamilyMember } from '@/features/members';
-import { dayText, shortDay } from '@/shared/dates';
+import { memberByline, useFamilyMembers, type FamilyMember } from '@/features/members';
+import { dayText } from '@/shared/dates';
 import {
   autoSaveMessages,
   ConfirmRow,
@@ -340,8 +340,8 @@ function DoneSection({ list, item, setDone }: DoneSectionProps) {
   const { t } = useTranslation();
   const members = useFamilyMembers();
   const texts = KIND_TEXTS[list.kind];
-  const creator = by(members, item.creatorId, item.createdAt);
-  const doneBy = item.done ? by(members, item.doneById, item.doneAt) : undefined;
+  const creator = memberByline(members, item.creatorId, item.createdAt);
+  const doneBy = item.done ? memberByline(members, item.doneById, item.doneAt) : undefined;
 
   return (
     <GroupedSection
@@ -364,24 +364,4 @@ function DoneSection({ list, item, setDone }: DoneSectionProps) {
       />
     </GroupedSection>
   );
-}
-
-/**
- * What a «Добавила Даша, 12 нояб.» line needs: the Member's name, the day, and their Grammatical
- * gender as the i18n `context` (none: the neutral wording). `undefined` while who or when isn't
- * known on this device.
- */
-function by(
-  members: ReadonlyMap<string, FamilyMember> | undefined,
-  memberId: string | null | undefined,
-  at: string | null | undefined,
-): { name: string; day: string; context?: 'masculine' | 'feminine' } | undefined {
-  const member = memberId == null ? undefined : members?.get(memberId);
-  if (member === undefined || at == null) return undefined;
-  const context = member.grammaticalGender?.toLowerCase() as 'masculine' | 'feminine' | undefined;
-  return {
-    name: member.displayName,
-    day: shortDay(new Date(at), new Date()),
-    ...(context !== undefined && { context }),
-  };
 }

@@ -1,0 +1,5 @@
+**
+!requirements.txt
+!family_downloader/**
+!tests/**
+**/__pycache__

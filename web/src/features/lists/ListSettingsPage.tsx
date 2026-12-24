@@ -18,7 +18,6 @@ import {
   useAutoSaveText,
 } from '@/shared/ui';
 import { listIcon } from './listIcon';
-import { useListIconPictures } from './listIconSets';
 import { ListMissing, useRouteList } from './ListMissing';
 import { listCategoriesPath, listPath } from './listPaths';
 import {
@@ -145,7 +144,6 @@ function ListDetailsSection({ list, owned, save }: ListDetailsSectionProps) {
  */
 function IconRow({ list, save }: Pick<ListDetailsSectionProps, 'list' | 'save'>) {
   const { t } = useTranslation();
-  const pictures = useListIconPictures();
   const [choosing, setChoosing] = useState(false);
   const icon = listIcon(list);
   return (
@@ -160,7 +158,6 @@ function IconRow({ list, save }: Pick<ListDetailsSectionProps, 'list' | 'save'>)
       <IconChoice
         open={choosing}
         onOpenChange={setChoosing}
-        pictures={pictures}
         value={icon}
         onChange={(pick) => {
           void save(

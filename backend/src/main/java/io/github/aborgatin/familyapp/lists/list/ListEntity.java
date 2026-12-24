@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.lists.list;
 
 import io.github.aborgatin.familyapp.error.ApiException;
+import io.github.aborgatin.familyapp.icon.IconSet;
 import io.github.aborgatin.familyapp.lists.ListKind;
 import io.github.aborgatin.familyapp.lists.Visibility;
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
@@ -86,12 +87,12 @@ class ListEntity implements SyncedRecord {
   private boolean keepBoughtInPlace;
 
   /**
-   * The List icon's picture (ticket #212), a code from {@link ListIcons#PICTURES}; none means the
-   * List kind's picture.
+   * The List icon's picture (ticket #212), a code from the {@link IconSet}; none means the List
+   * kind's picture.
    */
   @Nullable private String icon;
 
-  /** The List icon's colour, a code from {@link ListIcons#COLORS}; none means the kind's colour. */
+  /** The List icon's colour, a code from the {@link IconSet}; none means the kind's colour. */
   @Nullable private String iconColor;
 
   @Generated(event = {EventType.INSERT, EventType.UPDATE})

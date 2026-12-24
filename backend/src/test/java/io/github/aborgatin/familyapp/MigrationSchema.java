@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp;
 
+import java.util.UUID;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,7 +16,7 @@ public record MigrationSchema(String name, DataSource dataSource, JdbcTemplate j
     jdbc.execute("DROP SCHEMA IF EXISTS " + name + " CASCADE");
   }
 
-  /** Runs the app's migrations up to this version. */
+  /** Runs the app's migrations up to this version, it included. */
   public void migrateTo(String version) {
     Flyway.configure()
         .dataSource(dataSource)
@@ -24,5 +25,20 @@ public record MigrationSchema(String name, DataSource dataSource, JdbcTemplate j
         .target(version)
         .load()
         .migrate();
+  }
+
+  /** Adds a Member to the schema's Family and returns their id. */
+  public UUID member(String email) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO "
+            + name
+            + ".member (id, family_id, email, password_hash, display_name, grammatical_gender)"
+            + " VALUES (?, (SELECT id FROM "
+            + name
+            + ".family), ?, 'x', 'Имя', 'FEMININE')",
+        id,
+        email);
+    return id;
   }
 }

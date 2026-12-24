@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { deleteRow, upsertRow, upsertRows, useRows, type SyncedTable } from '@/shared/sync';
-import { positionAfterMove, risingPositions } from '@/shared/ui';
 import { trimmedOrNone } from '@/shared/text';
+import { positionAfterMove, risingPositions } from '@/shared/ui';
 import { conditionsInOrder, illnessesInOrder, lastAmount } from './illnessRules';
 import { isOn, type Illness, type IllnessEvent, type Person } from './medicalTypes';
 

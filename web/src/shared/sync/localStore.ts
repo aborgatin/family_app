@@ -41,6 +41,11 @@ export const SYNCED_TABLES = [
   'recipe',
   'usually_at_home',
   'item_recipe',
+  'folder',
+  'link',
+  'folder_pin',
+  'last_folder',
+  'folder_mute',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -72,6 +77,12 @@ export interface Operation {
    */
   local?: Record<string, unknown>;
   /**
+   * What the server will record by itself with this operation, in the Member's one row of `table`
+   * (`ONE_ROW_TABLES`): written to that local row with the operation, never sent, and again after
+   * a pull while the operation is pending. It outlives the operation's own row.
+   */
+  records?: { table: SyncedTable; fields: Record<string, unknown> };
+  /**
    * Set on an upsert written when the device had no row with this id: it creates the row. A full
    * pull, which leaves deleted rows out, re-applies pending upserts of a row it didn't send only
    * when one of them creates it (an unsent new row), never onto a row the server deleted or hid.
@@ -102,6 +113,8 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'goal', table: 'list', key: 'goalId' },
     { parent: 'habit', table: 'check_in', key: 'habitId' },
     { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
+    { parent: 'folder', table: 'link', key: 'folderId' },
+    { parent: 'folder', table: 'folder_mute', key: 'folderId' },
   ];
 
 /**
@@ -111,6 +124,12 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
  * the local row the same way until the pull brings the server's copy.
  */
 const KEPT_WHEN_DELETED: readonly SyncedTable[] = ['medicine'];
+
+/**
+ * Tables with one row per Member, its id the server's: a row this device made up before the first
+ * one arrived gives way to it.
+ */
+export const ONE_ROW_TABLES: readonly SyncedTable[] = ['last_folder'];
 
 /**
  * The store's schema, one entry per Dexie version (the first is version 1), each with the tables
@@ -176,6 +195,16 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { usually_at_home: 'id' },
   // Which Recipes a Shopping list's Items were added for (#256), a dependent table of the Item.
   { item_recipe: 'id, itemId' },
+  // «Ссылки» (spec #235, #262): Folders; the Links in them, a dependent table; the Member's own
+  // Pins of Folders, not dependent, as Lists' Pins; the Folder the Member used last, one row.
+  {
+    folder: 'id',
+    link: 'id, folderId',
+    folder_pin: 'id, folderId',
+    last_folder: 'id',
+  },
+  // The Member's own Mutes of Folders (#264), dependent on their Folder, as Lists' Mutes.
+  { folder_mute: 'id, folderId' },
 ];
 
 interface Meta {
@@ -332,4 +361,18 @@ export async function applyLocally(operation: Operation): Promise<void> {
   }
   const existing = await rows.get(operation.id);
   await rows.put({ ...existing, ...operation.fields, ...operation.local, id: operation.id });
+}
+
+/**
+ * Writes what the server will record with the operation (`Operation.records`); `id` is the row's
+ * until the server's arrives. Call it only with something to write: awaiting nothing ends a Dexie
+ * transaction.
+ */
+export async function applyRecords(
+  id: string,
+  records: NonNullable<Operation['records']>,
+): Promise<void> {
+  const rows = localStore.rows(records.table);
+  const existing = await rows.toCollection().first();
+  await rows.put({ id, ...existing, ...records.fields });
 }

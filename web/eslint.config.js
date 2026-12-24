@@ -70,12 +70,12 @@ const GLOSSARY_AVOID = [
   { word: 'wishlist', use: 'WishList' },
   { word: 'recurrence', use: 'Repeat' },
   { word: 'completed', use: 'Done' },
-  // An Idea's author is the glossary's own term (GLOSSARY "Idea", CODING_STANDARDS N1's
-  // exception), so the Ideas' folder may say it (`termIn`); everywhere else it is a Creator.
-  { word: 'author', use: 'Creator (or Owner)', termIn: 'ideas' },
-  // «Note event» (an Illness event, GLOSSARY) is a term of its own, and a Recipe's note is the
-  // Recipes' (GLOSSARY "Recipe").
-  { word: 'note', use: 'Description', unlessBefore: 'Event', termIn: 'recipes' },
+  // `termIn`: the features (their folder, and the backend's module of that name) whose own glossary
+  // term the word is, so names there may say it (CODING_STANDARDS N1's exceptions): an Idea's
+  // author, a Link's and a Recipe's note.
+  { word: 'author', use: 'Creator (or Owner)', termIn: ['ideas'] },
+  // «Note event» (an Illness event, GLOSSARY) is a term of its own.
+  { word: 'note', use: 'Description', unlessBefore: 'Event', termIn: ['links', 'recipes'] },
 ];
 
 /** A regex matching `word` as one word of an identifier: camelCase, PascalCase or SNAKE_CASE. */
@@ -103,7 +103,8 @@ const GLOSSARY_NAMES_IN_TESTS = glossaryNames(GLOSSARY_AVOID.filter((e) => e.inT
 /** The feature folders with an avoid-word for a term of their own (`termIn`). */
 const FOLDERS_WITH_TERMS = [...new Set(GLOSSARY_AVOID.flatMap((e) => e.termIn ?? []))];
 
-// U1's selectors (the block 'u1/features-only-shared-ui' below), repeated by the Ideas' block.
+// U1's selectors (the block 'u1/features-only-shared-ui' below), repeated by the blocks of
+// `FOLDERS_WITH_TERMS`.
 const U1_SELECTORS = [
   {
     selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea|form|a)$/]',
@@ -321,7 +322,7 @@ export default defineConfig([
 
   // The same rules in a folder with a term of its own, without that word (GLOSSARY_AVOID `termIn`).
   ...FOLDERS_WITH_TERMS.flatMap((folder) => {
-    const glossary = GLOSSARY_AVOID.filter((e) => e.termIn !== folder);
+    const glossary = GLOSSARY_AVOID.filter((e) => !e.termIn?.includes(folder));
     return [
       {
         name: `n1/own-term-in-${folder}`,

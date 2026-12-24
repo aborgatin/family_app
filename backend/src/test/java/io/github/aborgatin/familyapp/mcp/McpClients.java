@@ -200,6 +200,11 @@ final class McpClients implements AutoCloseable {
 
   /** The Member's Assistant actions log, newest first: each row's summary. */
   static List<String> summaries(Browser member) throws Exception {
+    return actions(member, "summary");
+  }
+
+  /** {@link #summaries}, but another field of each row, such as {@code url}. */
+  static List<String> actions(Browser member, String field) throws Exception {
     String page =
         member
             .get("/api/assistants/actions")
@@ -207,7 +212,7 @@ final class McpClients implements AutoCloseable {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    return JsonPath.read(page, "$.actions[*].summary");
+    return JsonPath.read(page, "$.actions[*]." + field);
   }
 
   static String text(McpSchema.CallToolResult result) {

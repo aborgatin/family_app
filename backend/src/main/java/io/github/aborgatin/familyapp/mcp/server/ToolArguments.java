@@ -87,6 +87,15 @@ final class ToolArguments {
     return FieldErrors.trimmed(text(name));
   }
 
+  /** {@link #optionalText(String)}, {@code too_long} over {@code max} code points. */
+  @Nullable
+  String optionalText(String name, int max) {
+    FieldErrors errors = new FieldErrors();
+    String value = errors.optionalText(field(name), text(name), max);
+    errors.throwIfAny();
+    return value;
+  }
+
   /** The enum constant by its name, case ignored; {@code required} when left out. */
   <E extends Enum<E>> E requiredChoice(String name, E[] values) {
     return choice(name, values).orElseThrow(() -> failed(field(name), FieldErrors.REQUIRED));
@@ -184,6 +193,14 @@ final class ToolArguments {
     if (value == null) {
       throw failed(field(name), FieldErrors.REQUIRED);
     }
+    return value;
+  }
+
+  /** {@link #requiredText(String)}, {@code too_long} over {@code max} code points. */
+  String requiredText(String name, int max) {
+    FieldErrors errors = new FieldErrors();
+    String value = errors.requiredText(field(name), text(name), max);
+    errors.throwIfAny();
     return value;
   }
 

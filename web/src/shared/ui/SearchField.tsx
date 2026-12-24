@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CONTROL_FOCUS, FIELD_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
@@ -14,11 +14,12 @@ interface SearchFieldProps {
 
 /**
  * An iOS search field over the list it narrows as the Member types: a magnifier, the text, and a ⊗
- * that empties it while there is some (Esc does too). Goes above the list, on the page background,
- * with its `filters` in a row under it.
+ * that empties it while there is some and keeps the focus (Esc empties it too). Goes above the
+ * list, on the page background, with its `filters` in a row under it.
  */
 export function SearchField({ label, value, onChange, filters }: SearchFieldProps) {
   const { t } = useTranslation();
+  const field = useRef<HTMLInputElement>(null);
   return (
     <search className="flex flex-col gap-3">
       <span className="relative flex items-center">
@@ -26,6 +27,7 @@ export function SearchField({ label, value, onChange, filters }: SearchFieldProp
           <Icon name="search" size={18} secondary />
         </span>
         <input
+          ref={field}
           type="search"
           aria-label={label}
           placeholder={label}
@@ -56,6 +58,7 @@ export function SearchField({ label, value, onChange, filters }: SearchFieldProp
             aria-label={t('ui.clearRow', { label })}
             onClick={() => {
               onChange('');
+              field.current?.focus();
             }}
             className={
               'absolute right-0 flex h-full w-11 cursor-pointer items-center justify-center ' +

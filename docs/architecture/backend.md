@@ -16,8 +16,8 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 - [Configuration](#configuration): the environment variables `application.yml` reads and their
   defaults, the screenshot clock
 - [Modules](#modules): the Modulith modules (`family`, `sync`, `lists`, `notifications`, `medical`,
-  `goals`, `ideas`, `recipes`, `files`, `home`, `mcp`, `command`, `webapp`), where their public API
-  is listed, their internals
+  `goals`, `ideas`, `links`, `recipes`, `picture`, `files`, `home`, `mcp`, `command`, `webapp`),
+  where their public API is listed, their internals
 - [API conventions](#api-conventions): JSON shape, timestamps and dates, which resources are REST
   and which go through sync
 - [Errors](#errors): `ApiException`, `FieldErrors`, the error-code catalogue (I1, I3)
@@ -53,6 +53,10 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
   Kotlin's standard library for the same three calls.
 - metadata-extractor (#253), only to read which way up a photo is (EXIF) before it becomes a
   Recipe's cover; the JDK's `ImageIO` does the rest.
+- Apache HttpClient 5 (#263; newer than Spring Boot 3.5's, whose core reads headers without a
+  limit, CVE-2026-54399), only for reading the page of a saved Link:
+  it connects to the very addresses its `DnsResolver` answers, so what was checked is what is
+  connected to; the JDK's client looks the name up itself. jsoup, only to parse that page.
 - Apache PDFBox 3 (#178), for an Assistant reading a PDF Document (`get_document`): a page's text
   layer as text, a scan's page rendered as an image. Its `commons-logging` jar is excluded (Spring's
   `spring-jcl` provides that API); `jbig2-imageio` decodes JBIG2 scans. JPEG 2000's decoder
@@ -77,10 +81,14 @@ its own file, [`backend-mcp.md`](backend-mcp.md), with its own index.
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                             | none (required)   | Web Push key pair, P-256 in base64url (`WebPushGateway`)  |
 | `VAPID_SUBJECT`                                                     | none (required)   | `mailto:` contact sent to the push services               |
 | `REMINDER_MORNING_TIME`                                             | `09:00`           | when a Due date without a time is due, in `TZ`            |
-| `DOCUMENTS_ENCRYPTION_KEY`                                          | none (required)   | AES-256 key of stored files (Documents, Recipes' covers), 32 bytes in base64 (`EncryptedFiles`) |
+| `DOCUMENTS_ENCRYPTION_KEY`                                          | none (required)   | AES-256 key of stored files (Documents, Recipes' covers, Links' pictures), 32 bytes in base64 (`EncryptedFiles`) |
 | `DOCUMENTS_FOLDER`                                                  | empty             | keeps the stored files in this folder (`FolderFileStore`; `scripts/dev.sh`) |
 | `DOCUMENTS_S3_ENDPOINT`, `DOCUMENTS_S3_BUCKET`                      | none (required without `DOCUMENTS_FOLDER`) | the S3-compatible bucket of stored files: R2's `https://<account id>.r2.cloudflarestorage.com` and the bucket's name (`S3FileStore`) |
 | `DOCUMENTS_S3_ACCESS_KEY_ID`, `DOCUMENTS_S3_SECRET_ACCESS_KEY`      | none (required without `DOCUMENTS_FOLDER`) | the bucket's API token (`S3FileStore`) |
+| `VIDEOS_ENCRYPTION_KEY`, `VIDEOS_FOLDER`, `VIDEOS_S3_ENDPOINT`, `VIDEOS_S3_BUCKET`, `VIDEOS_S3_ACCESS_KEY_ID`, `VIDEOS_S3_SECRET_ACCESS_KEY` | as `DOCUMENTS_*` | the kept videos of Links: a key and a bucket (or folder) of their own, with the same rules (`VideosProperties`, `LargeEncryptedFiles`) |
+| `VIDEOS_MAX_SIZE` (`links.videos.max-size`)                         | `1GB`             | the largest video taken (`KeptVideos`). The multipart limit of 20 MB stays for every other upload |
+| `DOWNLOADER_SERVER_KEY` (`links.downloader.server-key`)             | none: no downloads | the key of the downloader on the server (`DownloaderKeys`), at least 32 characters, or the app doesn't start |
+| `DOWNLOADER_HOME_KEY` (`links.downloader.home-key`)                 | none: the server's refusal is final | the key of the home downloader (#269), as long, and another one than the server's; alone it turns nothing on |
 | `SCREENSHOT_CLOCK_START` (`screenshot.clock-start`), with the profile `screenshot` | unset | `scripts/screenshot.sh --date` only: the local date-time the `Clock` reads at startup (`TimeConfig`) |
 
 The `notifications.*` keys bind to `notifications.push.NotificationsProperties`. A missing or
@@ -127,7 +135,7 @@ Each top-level sub-package is a Spring Modulith module; its root package is its 
 sub-packages are internal (M1). `ModularityTest` runs `ApplicationModules.verify()`. A module's
 public API is listed in its `package-info.java`: the Javadoc names every public top-level type of
 the root package, as `{@link X}` or `{@code X}`, or `ModulePublicApiTest` (ArchUnit) fails with the
-module and the type. `home`, `mcp` and `webapp` have none. The table lists what is internal.
+module and the type. `mcp` and `webapp` have none. The table lists what is internal.
 
 | Module          | Internal |
 | --------------- | -------- |
@@ -138,42 +146,53 @@ module and the type. `home`, `mcp` and `webapp` have none. The table lists what 
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the photo made small), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
-| `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`; public: `EncryptedFiles` |
-| `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `VideoCleaner`, `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
+| `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
+| `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
+| `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
+| `home`          | `ModuleChoice`, `ModuleChoiceRepository`, `ModuleChoiceService` (`module_choice`), `ModuleChoiceQueries` (`ModuleChoices`) |
 | `mcp`           | `mcp.oauth` (the OAuth server for Assistants, client registration, the `/mcp` chain), `mcp.server` (the MCP tools and the scoped transport) |
 | `error`         | `error.internal.ApiExceptionHandler` |
 | `command`       | `PasswordResetCommand` (package-private) |
 | `webapp`        | `WebBundleConfig` |
+| `icon`          | none |
 | `time`          | none |
 
-Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → family`,
-`sync → error`, `command → family`, `notifications → family`, `notifications → lists`,
-`notifications → sync` (the `mute` table), `notifications → medical` (`MedicineDoseLogged`),
-`notifications → ideas` (its three events), `notifications → error`, `medical → sync`,
-`medical → family` (`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`,
-`medical → files`, `ideas
-→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes → lists`
-(`ItemNames`), `home → sync`, `home → error`, `goals → sync`, `goals → family` (`Members`,
-`FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and publishes
-`GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements `UnratedMonths`,
-owned by `notifications`, for the month Reminder, #163), never `lists → goals` or `notifications →
-goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`, `Children`,
-`PasswordResetCompleted`), `mcp → lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals`
-(`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → recipes`
-(`Recipes`, `RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp`
-(`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and `family` for the
+Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → icon`,
+`icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications → family`,
+`notifications → lists`, `notifications → sync` (the `mute` and `folder_mute` tables),
+`notifications → links` (`LinkAdded`, `FolderUnshared`, `Links`), `notifications → home`
+(`ModuleChoices`), `notifications → medical` (`MedicineDoseLogged`), `notifications → ideas` (its
+three events), `notifications → error`, `medical → sync`, `medical → family`
+(`Children`, `ChildDeleted`, `Members`, `FamilyLock`), `medical → error`, `medical → files`, `ideas
+→ sync`, `ideas → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes →
+picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`), `links → sync`, `links → error`, `links
+→ icon`, `links → files`, `links → picture`, `links → lists` (`Visibility`, `ItemNames`), `links →
+family` (`Members`, `FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home →
+sync`, `home → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`,
+`goals → lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by
+`lists`, #158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`,
+for the month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest`
+checks both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp →
+lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp
+→ ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
+`RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
+(`lists` reaches Members through `Operation.memberId()`, and `family` for the
 `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
 and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
 when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
 only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
-Spec #5 asks for one module, `family`. `error`, `command`, `webapp` and `time` go beyond that scope
-on purpose, because none of them belongs to the Family domain and each is shared or stands apart:
+Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
+that scope on purpose, because none of them belongs to the Family domain and each is shared or
+stands apart:
 
 - `error`: the `{code, params}` error shape (I1) and its single MVC mapping. Every module throws
   `ApiException` and `FieldErrors`; keeping them in `family` would make each later module depend on
   `family` just to report an error.
+- `icon`: `IconSet`, the pictures and colours the icon of a List or a Folder is chosen from
+  (`picture` / `color` check a pushed code and throw the caller's error code). Neither feature owns
+  it (#262).
 - `command`: operator commands start the application without a web server and call other modules
   through their public API only, as an outside caller would. A separate module lets Modulith check
   that it never reaches into `family`'s internals.
@@ -258,12 +277,14 @@ Shared patterns inside `family`:
   first Member, inside the bootstrap transaction (which holds `FamilyLock`); Invite acceptance
   never does. Listeners are plain synchronous `@EventListener`s, so what they write commits or
   rolls back with the Member: `lists.list.ShoppingListDefaults` creates the Default Shopping lists
-  and pins them for the Member (see `lists` below and "Defaults" under Flyway).
+  and pins them for the Member (see `lists` below and "Defaults" under Flyway), and
+  `links.StartingFolders` their Folder «Моё» (#262).
 - **`MemberJoined(memberId)`** (public, #214): `InviteService.accept` publishes it after saving the
   Member and using up the Invite, inside the registration transaction (which holds `FamilyLock`);
   bootstrap never does. Listeners are plain synchronous `@EventListener`s, so what they write
   commits or rolls back with the Member: `lists.list.PinService` pins the Shared shopping lists with
-  no Child for the new Member (their starting Pins).
+  no Child for the new Member (their starting Pins), and `links.StartingFolders` creates their
+  Folder «Моё» (#262).
 - **`Children`** (public): `known(id)` (a Child with this id was ever created, deleted or not) and
   `present(id)` (created and not deleted), for another module's rows that are about a Child, and
   `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with
@@ -429,9 +450,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
   (409 `list.keep_bought_not_shopping`, `params.listId`, the pattern of
   `category.list_not_shopping`). Any Member who sees the List may change it; no event is published.
 - List icon (#212; `list.icon` and `list.icon_color`, nullable, `V42`): an upsert may carry `icon`
-  and `iconColor`, each a code from `ListIcons` (the pictures and the nine icon colours, the same
-  codes as the web app's `listIconSets.ts`) or `null` (back to the List kind's icon); each is kept
-  as it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
+  and `iconColor`, each a code from `icon.IconSet` (the pictures and the nine icon colours, the same
+  codes as the web app's `shared/ui/iconSet.ts`) or `null` (back to the List kind's icon); each is
+  kept as it is when absent, so an older client never wipes a chosen icon. An unknown code is 400
   `list.icon_invalid` / `list.icon_color_invalid` with `params.field` (`icon` / `iconColor`); a
   value that is not text is `validation.failed`. Any Member who sees the List may change it, as its
   name. `ShoppingListDefaults` gives Аптека `pill` / `pink`.
@@ -482,8 +503,9 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
 - `RecipesOfItems.deleted(recipeId)`: the interface `lists` owns and `recipes` implements: a link to
   a deleted Recipe holds no Item (sync.md "Items' links to Recipes").
 - `ItemNames.key(name)`: the rule for comparing names in the Item history and Ingredients' (#255:
-  case, ё/е and spaces around ignored), the web's `ingredientKey`. Adding by hand (the web's
-  `normalizedName`) and `mcp`'s `add_items` keep their own, which ignore case and spaces only.
+  case, ё/е and spaces around ignored), the web's `ingredientKey`. The search of Links compares by
+  it too. Adding by hand (the web's `normalizedName`) and `mcp`'s `add_items` keep their own, which
+  ignore case and spaces only.
 - Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
   (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
   `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
@@ -630,7 +652,7 @@ the `item_history` `SyncableTable`:
 Push messages (spec #104). Ticket #107 built the module's base: the Notifications switch's effect,
 push subscriptions and the push gateway. #109 added Batches and the scheduler step, #110 Reminders,
 #111 Mute, #121 Announcements (spec #120), #136 the dose Notification (spec #128), #196 Idea
-Notifications (spec #189).
+Notifications (spec #189), #264 Notifications about Links and Mutes of Folders (spec #235).
 
 - **`Pushes.sendTo(memberId, payload, ttl, urgency)`** (public) is the one way out: if the
   Member's Notifications switch is on (`family.Members.notificationsEnabled`), it sends the payload
@@ -726,6 +748,25 @@ Notifications (spec #189).
   by its own Member). It listens for `lists.ListUnshared` and soft-deletes the List's Mutes in
   that push operation. `Mutes` (a bean) answers `Batches`. Tested by `notifications.MuteSyncTest`
   and `BatchesTest`.
+- **Notifications about Links** (`notifications.batch.LinkBatches`, V46, ticket #264): a Batch per
+  (actor, Folder), kept like a List's in tables of its own (`PendingLinkBatches`:
+  `pending_link_batch`, `pending_link_batch_link`), with the same pauses (`PendingBatches.QUIET`,
+  `LONGEST`) and `via`, taken by the same scheduler step after the Lists' Batches. It listens for
+  `links.LinkAdded`, which already says what counts as added, and records a Private Folder's Links
+  too: everything else is decided at send time through `links.Links`. Nothing goes out when the
+  Folder is gone or Private; Links deleted or moved out by then are left out, and so are the
+  recipient's own (another Member may move one in). A Member gets nothing when they Muted the Folder
+  (`Mutes.folderMutedBy`) or have «Ссылки» off. **«Ссылки» is a Trial Module, so only a stored
+  choice of "shown" counts as on** (`home.ModuleChoices.turnedOn`): making it live in the web app
+  must also change this rule here, as a live Module is on for a Member who never chose. The payload
+  is a `links`: `linkNames` the first three (`Batches.NAMED_ITEMS`) as their rows are called
+  (`SavedLink.shownName`), each on one line and cut at 120 characters (`PushPayloads.cut`), and
+  `addedCount`. Nothing is sent for an edit, a preview or a video. Tested by
+  `notifications.LinkNotificationsTest` and, end to end, an Assistant's `add_links` over `/mcp`, by
+  `mcp.McpNotificationsTest`.
+- **Mute of a Folder** (`folder_mute`, V46, ticket #264): `FolderMute`, `FolderMuteRepository` and
+  `FolderMuteService` in `notifications.mute`, as a List's Mute, with `links.FolderUnshared` for
+  `ListUnshared`. Tested by `notifications.FolderMuteSyncTest`.
 - **Announcements** («Что нового», spec #120, ticket #121; `notifications.announcement`): the
   catalog is `AnnouncementCatalog` (public, the test seam): the entries `{id, title, body, url?}`
   in sending order. The real bean, `ResourceAnnouncementCatalog`, reads
@@ -829,7 +870,7 @@ Notifications (spec #189).
   `decline` for a declining comment (one push, the reason as its text) instead of `comment`; a
   status change, the author. One `PushMessage.notification` (`NORMAL`, 24 h) per recipient and
   event. The payload is an `idea`: its `text`, the comment, is cut at 120 code points with «…»
-  (`IdeaNotifications.cut`, measured by `FieldErrors.fits`), since a 4000-character comment
+  (`PushPayloads.cut`, measured by `FieldErrors.fits`), since a 4000-character comment
   would not fit a push's 4 KB. Tested by `notifications.IdeaNotificationsTest` (three Members, who
   gets each push and who does not).
 
@@ -1159,6 +1200,214 @@ read only by the pull, no REST endpoints.
   (`IdeaCommentService`, a new comment, with the Discussion's participants), published inside the
   push operation after the write; `notifications.idea` sends the pushes (see `notifications`).
 
+### `links`
+
+Links «Ссылки» (spec #235, #262): Folders, the Links in them, each Member's Pins of Folders and the
+Folder each used last. Written only by the push and read only by the pull (rules: sync.md "Folders",
+"Links", "Folder Pins"); its only REST endpoints are the iOS Shortcut's and its keys', and the
+Links' pictures and videos (below). It copies the patterns of `lists`, not its tables; `Visibility`
+is the one type it takes from there.
+
+- `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title and
+  note), `FolderPinService` (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written
+  by `LinkService` with the Link). `VisibleFolders.find` is the one place of "unknown, or another
+  Member's Private one: `folder.not_found`".
+- `StartingFolders`: the Private Folder «Моё» (`starting: true`) for a new Member, on
+  `family.FirstMemberRegistered` and `family.MemberJoined`; the Members already there got theirs
+  from `V52`. Deleted, it is never made again.
+- **Events** (public), published inside the push operation after the write, so a listener is a plain
+  synchronous `@EventListener` that runs in its transaction and rolls back with it; one that needs
+  the network must do that part after the commit:
+  - `LinkAdded(folderId, linkId, byMemberId, via)`: a Link became newly seen in a Folder, by a
+    create or a move out of a Private Folder. `byMemberId` is who did it (for a move, not always the
+    Creator), `via` the Assistant they did it through, or `null`. **Published for a Private Folder
+    too**, as `lists.ItemAdded` is: a listener that tells other Members checks
+    `Links.folder(folderId)` (`isPrivate()`, `seenBy()`). Never for an edit, a move out of a Shared
+    Folder, an operation pushed again, one refused or ignored, or a quiet write
+    (`Operation.quiet()`).
+  - `FolderUnshared(folderId)`: a Shared Folder was made Private or deleted (as
+    `lists.ListUnshared`). Never for a Private Folder.
+- **`Links`** (public), the read for other modules, as of the caller's transaction. Deleted Folders
+  and Links are left out everywhere.
+  - Without a Member, for a sender that decides itself who may know: `folder(id)` → `FolderSummary`
+    (name, Visibility, Owner, `seenBy`), `folderDeleted(id)`, `links(ids)` → `SavedLink`s by id,
+    wherever they are now, each with `seenBy`.
+  - For a Member (A1: another Member's Private Folder and its Links are unknown):
+    `foldersSeenBy(memberId)` → `SeenFolder`s (pinned, Link count) in the order of «Ссылки»;
+    `folderToOfferFirst(memberId)`, the Folder they last saved a Link into themselves, else their
+    starting one, else the first they see; `contents(folderId, memberId)`, the Folder with its Links
+    newest first, or `folder.not_found`; `link(linkId, memberId)`; `search(memberId, text)` over
+    the title shown, note and address, ignoring case and ё/е, as the web's search does.
+  - `SavedLink`: `title` is the one a Member wrote, `pageTitle` the page's; `shownTitle()` is the
+    first of them there is, «Видео» for a Link without an address; `shownName()` what a Link is
+    called in a list or a push: the title shown, else its note, else its address. **`address` is
+    `null`** for a video saved from a phone (#267).
+- Another module writes a Link through `sync.Writes`, as an Assistant's tools do (#265), so that
+  every rule and event above holds. A write with a `via` leaves the Member's last used Folder alone.
+- **Previews** (#263): the title and a small picture of a Link's page, `link.page_title` and
+  `link.picture_id`, set only by the server, whatever way the Link came.
+  - `PendingPreviews` (`pending_link_preview`): written with the Link, or with its new address,
+    which also clears the old preview. `LinkPreviews` reads one page at a time on its own thread,
+    after the commit and with no transaction or lock open, and again after a restart. A page that
+    can't be read now (no answer, 5xx, 429) is tried again after a minute and an hour, then never;
+    one refused or giving nothing never is. A failure shows nowhere.
+  - The result is written under the `SyncLock` on the Link read again: not when it was deleted or
+    has another address by then. It touches only the two columns: no `LinkAdded`, no last used
+    Folder, never the Member's `title`.
+  - `links.preview.PagePreviews`: YouTube through its public oEmbed; any other page by
+    `og:title` / `twitter:title` / `<title>` and `og:image` / `twitter:image`, from its first
+    1 MB. A page that only names its site, or a redirect to a login page (Instagram), gives nothing.
+  - `links.preview.SafeFetch` is the only way out, for the page, oEmbed and the picture alike: http
+    and https on their own ports; every address the name resolves to must be public
+    (`PublicAddresses`, IPv4 and IPv6), and the connection goes to those very addresses; at most 5
+    redirects, each checked anew; 10 s in all, the name lookups included, and a limit on the bytes
+    and on the headers, whatever the site does (`links.previews.time-limit`, not an operator's
+    setting). No proxy setting applies. `RealInternet` is the JDK's part of it, which
+    `RealConnectionTest` runs against a server of its own, allowed by a constructor only tests call.
+    What the server's own network has at a public address isn't told apart from the internet.
+  - `LinkPictures`: at most 5 MB, 12.5 megapixels, 20,000 pixels a side and 200 scans (a JPEG can
+    be drawn over and over for minutes), checked before decoding, made a JPEG of at
+    most 320 pixels and 40 KB (`picture.SmallPictures`, its own, so it never holds up a cover),
+    stored encrypted under `link-pictures/<id>`. `GET /api/links/pictures/{id}` serves it to a
+    Member who sees the Link. A new address, deleting the Link or its Folder delete the object soon
+    after the commit, on a thread of its own. An app stopped just then leaves the object behind.
+  - `links.previews.enabled: false` reads nothing: tests (`FakeInternet` stands in for the sites in
+    those of previews) and screenshots.
+  - Tested by `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest`,
+    `links.PreviewsSurviveRestartTest`, `links.PreviewsAndCoversTest` (a slow picture doesn't hold
+    up a cover) and `links.preview.RealConnectionTest`.
+- **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
+  `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
+  - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
+    checks the file as it passes (`links.video.CheckedVideo`), encrypts it chunk by chunk into the
+    store (`files.LargeEncryptedFiles`, `links/<video id>`), then has `use` put it on a Link in a
+    transaction under the `SyncLock`. No transaction or lock is open while the file arrives, so what
+    it is for is checked before and again after: a Link or Folder deleted, moved or made Private
+    meanwhile counts as it is then, and of two uploads onto one Link the first to finish stays. At
+    most 3 at once (each holds some 20 MB), 2 of one Member's, so a slow or stuck phone never keeps
+    out the others; 3 hours each. A download goes through the same checks by `storeDownload`, with
+    one place of its own, so it never takes a Member's.
+  - `CheckedVideo`: MP4 or MOV (`ftyp`) with a video track in `avc1` (H.264) or `hvc1` (HEVC as
+    Apple writes it; an iPhone doesn't play `hev1`), kept as it is. `VideoTracks` reads the boxes
+    from the stream, wherever `moov` is.
+  - `VideoForm` reads `multipart/form-data` as it arrives, with Tomcat's streaming reader, not
+    Spring's: nothing of the file is on the disk or whole in memory. **A handler that uses it must
+    not ask the request for parameters or parts.** After a refusal it reads the rest of the body, so
+    a client still sending gets the answer.
+  - `GET /api/links/videos` → `{maxBytes, downloads}` (whether there is a downloader). `POST
+    /api/links/videos` (`linkId`, `folderId?`, `title?`, `note?`, then `file`) → `201`: with a
+    `folderId` a new Link without an address, the Member's own (`LinkAdded` with no `via`, its
+    Folder the last used; the same `linkId` again changes nothing), without one onto a Link without
+    a video (no event).
+  - `GET|HEAD /api/links/videos/{videoId}` to a Member who sees the Link: whole, or one byte range
+    (`206`, `416`), reading only the chunks it touches; `Cache-Control: no-store`. A piece that
+    can't be read after the answer has begun closes the connection: the handler lets its own
+    exception out of the servlet (`BrokenVideo`), as returning early would leave the player waiting.
+  - Deleting the video (a push of `videoId: null`), the Link or its Folder writes the id to
+    `unused_video` in the same transaction; `VideoCleaner` deletes the objects after the commit, and
+    every half hour those the store refused, and uploads the app was stopped in.
+  - Tested by `links.LinkVideosTest`, `links.LinkVideosOverHttpTest` (a real connection: over 20 MB,
+    a client that breaks off, a video that breaks while it plays) and `links.ShortcutVideoTest`;
+    `links.VideoFiles` has two tiny real ones.
+- **Downloads** (#268): the program in `downloader/` (below) gets the videos of Links from their
+  sources; the app only keeps the queue, and never calls it. Off without `DOWNLOADER_SERVER_KEY`.
+  - `VideoDownloads` is the queue, `video_download`, one job a Link. A Link saved with an address,
+    or given another one while it has no video, is a job (`newAddress`, in the push itself, so quiet
+    writes count too); so is one a Member asks for (`ask`). Nothing here publishes `LinkAdded`,
+    changes the last-used Folder or sends a push.
+  - **Two downloaders** (#269, `Downloader`), told apart by their keys: the server's always tries
+    first. With `DOWNLOADER_HOME_KEY` set, a job it ends as `FAILED` or loses for good goes on to
+    the home one (`for_home`), and the Link says `WAITING_FOR_HOME` until that one knows of a
+    video; the other results are final. Neither gets, nor can speak for, the other's jobs. At home a
+    lost job waits again (up to 20 times, as laptops are closed); one nobody took there for seven
+    days is `FAILED`, whether or not the Mac was ever on. Asking again after that
+    starts from the server; asking while it waits changes nothing. Each has an upload place of its
+    own (`KeptVideos.storeDownload`), as a home line can take hours.
+  - **No connection to the site** (`NO_CONNECTION`) is no refusal: the job goes back (`unreached`)
+    and the same downloader gets it again after 10 minutes times its takings so far
+    (`tries_again_at`), within the same numbers of takings (3 on the server, 20 at home); after the
+    last it is as `FAILED`.
+  - `link.video_state` (`VideoState`, synced as `videoState`) says how far it is: `CHECKING`,
+    `DOWNLOADING`, `WAITING_FOR_HOME`, `LONG`, `TOO_LARGE`, `FAILED`, `NOT_VIDEO`; none while never
+    tried, or with a video. A client shows nothing for one it doesn't know, so more can come.
+  - Each **taking** of a job has an id of its own, for ten minutes, longer with every
+    `going`, three hours in all. One that runs out is given out again, three times at most, then it
+    is `FAILED`; so is one a Member asked for after a day. A late or second result finds no job and
+    changes nothing. A Link or Folder deleted, or a video put there by a Member, ends the job
+    (`forget`), and a file that arrives then is deleted again.
+  - `ask` lifts the ten minutes (`MAX_LENGTH`), never `VIDEOS_MAX_SIZE`; trying a failed one again
+    keeps the limit it had.
+  - A downloader's side, with its key only (Security, below): `POST /api/downloader/jobs` → `200
+    {id, address, maxSeconds, maxBytes}` (`maxSeconds: null` for any length) or `204`; `POST
+    …/{id}/going` `{video}`: still at it, and whether it is a video by now; `POST …/{id}/result`
+    `{result}`: `NOT_VIDEO`, `LONG`, `TOO_LARGE`, `FAILED` or `NO_CONNECTION`; `POST …/{id}/video`,
+    the file as the body. `410 downloader_job.gone` when the job is no longer its. A job tells the
+    address and nothing of the Member, Folder, title or note.
+  - Tested by `links.VideoDownloadsTest`, `links.HomeDownloaderTest`, `links.DownloaderAccessTest`
+    (its key opens nothing else, no other login opens its endpoints) and `links.DownloaderOffTest`;
+    `links.TestDownloader` plays the program.
+- **The program** (`downloader/`, Python with yt-dlp and ffmpeg, an image of its own; running it:
+  [`deployment.md`](deployment.md#the-downloader)): `jobs.py` takes one job after another, asks
+  yt-dlp what the address is, picks formats (`formats.py`: H.264 with AAC up to 720p, joined, never
+  transcoded, the best that fits), downloads, checks the file with ffprobe and uploads it.
+  - **Limits it must keep**: no logins, cookies or proxies, nothing that gets around a site's
+    refusal; a refused video stays a Link. Only sites yt-dlp knows by name (`--ies
+    default,-generic`). The address goes after `--`, never through a shell.
+  - **At home there is no container** (#269), so the program itself keeps what one would, in both
+    places. `guarded.py` runs yt-dlp under an audit hook: every connection goes to a public IP,
+    whatever a name or a redirect says; no program but ffmpeg starts, and it is given no address.
+    That process ends itself over 600 MB. ffmpeg reads single files only (`READABLE`, added there
+    to every start of it), never a list, which could name the computer's own videos. Neither
+    yt-dlp's configuration, plugins and cookies on that computer nor its proxy settings are used,
+    and the key isn't in the environment of what is started. What is left: yt-dlp runs with the
+    rights of its user.
+  - **Why there is no video** is only in what yt-dlp writes (`_without_video`): with
+    `--ignore-no-formats-error` a post without one is a warning and an answer without formats, or
+    `null` (Telegram). A refusal goes before "no video", that before "no connection"; the rest is
+    `FAILED`. So is a video with a length but no formats, and an answer of X without a post, of
+    both of which yt-dlp says "no video". One video among pictures (Instagram) is the post's video;
+    several are none.
+  - What a site says reaches neither the app nor the log, which gives the reason in words of its
+    own (`processes.reason`).
+  - The key is `DOWNLOADER_KEY`, or in the file `DOWNLOADER_KEY_FILE`, refused when others can read
+    it. Working files are in `/data/work`, emptied after every job and at start.
+  - Tested by `scripts/downloader-test.sh` in the image itself without a network: the real yt-dlp
+    and ffmpeg on a made-up site and app (`tests/fakes.py`). `tests/test_sites.py` runs yt-dlp's own
+    extractors of X, Telegram, Instagram and YouTube against answers cut down to what they read:
+    when a newer yt-dlp breaks them, write the answers anew. No test calls a real site.
+- **The iOS Shortcut «В Семью»** (`links.shortcut`, #266; building it:
+  [`shortcut.md`](../shortcut.md)):
+  - `ShortcutKeys`: a key per phone, 32 random bytes in base64url, answered once by `POST
+    /api/shortcut-keys`; `shortcut_key` keeps its SHA-256. Settings lists and revokes only the
+    signed-in Member's own (another's id does nothing, as an unknown one). Revoking deletes the
+    row, and every call looks the key up, so it stops at once; a Password reset deletes all the
+    Member's.
+  - `ShortcutSecurityConfig`: the chain of `/api/shortcut/**` (Security, below). **What a key can do
+    is what is under that path**; another use is a handler there, with its own texts in
+    `ShortcutMessages`.
+  - `GET /api/shortcut/folders`: `{folders, message}`, a label for each Folder the Member sees,
+    `Links.folderToOfferFirst` first. `FolderLabels`: the name; for Folders of one name «Кино ·
+    личная» / «Кино · общая», then the start of the id. `409 shortcut.no_folders` with none.
+  - `POST /api/shortcut/links` `{shared, folder, note?}` → `201 {message}`. `SharedAddress` finds
+    the address in what the share sheet gave; `folder` is a label, matched against the labels as
+    they are now, so one that no longer names a Folder is `404 shortcut.folder_gone`, never another
+    Folder. Written through `sync.Writes` with no `via`: the Member's own Link, its Folder the last
+    used, `LinkAdded` as for the app's.
+  - `POST /api/shortcut/videos`, a form with `folder`, `note?` and `file` → `201 {message}`: the
+    video as a Link without an address (#267, Kept videos above). The fields may come in any order;
+    an unknown `folder` sent before the file is refused before it is stored.
+  - Every answer has a Russian `message` (`ShortcutMessages`; CODING_STANDARDS I1): `ShortcutErrors`
+    adds it to each error body under the path, whichever handler failed.
+  - Limits, in memory (`CallLimit`): 30 calls a minute per key, 20 wrong keys a minute per client
+    IP (over it, `429` before the key is looked up), with `Retry-After`.
+  - Tests: `links.ShortcutKeysTest`, `links.ShortcutFoldersTest`, `links.ShortcutSaveTest`,
+    `links.ShortcutAccessTest` (every other endpoint of the app answers a key as it does nobody),
+    `mcp.AssistantTokenOnShortcutTest`; their phone is `links.ShortcutPhone`. That a key opens
+    nothing else is one check for both keys, `links.KeyedCalls`.
+- Tested by `links.FoldersSyncTest`, `links.LinksSyncTest`, `links.FolderPinsSyncTest`,
+  `links.StartingFolderMigrationTest` (V52 on a database with Members), `links.LinkEventsTest` and
+  `links.LinksQueryTest`.
+
 ### `recipes`
 
 Recipes «Рецепты» (spec #218), the Family's: every Member pulls, changes and deletes all of them.
@@ -1179,12 +1428,15 @@ Written only by the push and read only by the pull, but for the pictures of cove
   `{coverId}`) and `GET /api/recipes/covers/{coverId}` (the JPEG; needs a session), both over
   `RecipeCovers`, so an Assistant's upload (#254) calls its `set(recipeId, file, alongside)`;
   `alongside` runs in the transaction that gives the Recipe its cover.
-  - `CoverImage` makes the photo small: JPEG or PNG by its content
-    (`recipe.cover_unsupported_type`), at most 20 MB and 60 megapixels (`recipe.cover_too_large`),
-    turned the right way up by its EXIF, at most 1280 pixels long and 400 KB, a JPEG with no
-    metadata. Only that is stored. One photo is decoded at a time, since a large one takes 50 to
-    450 MB of memory (`CoverImage`). Of the file's metadata only the EXIF is read: a PNG's
-    compressed texts could unpack to gigabytes.
+  - `CoverImage` makes the photo small (`picture.SmallPictures`): JPEG or PNG by its content
+    (`recipe.cover_unsupported_type`), at most 20 MB, 60 megapixels, 65,535
+    pixels a side (a JPEG has no more, so any panorama fits; a wider PNG could take over 1 GB) and
+    30 scans of a progressive JPEG (a photo has about ten; thousands would take minutes), else
+    `recipe.cover_too_large`; turned the right way up by its EXIF, at most 1280 pixels long and 400
+    KB, a JPEG with no metadata. Only that is stored. One photo is decoded at a time, since a large
+    one takes 50 to 450 MB of memory (`CoverImage`; ~600 MB for a progressive JPEG of four
+    channels). Of the file's metadata only the EXIF is read: a PNG's compressed texts could unpack
+    to gigabytes.
   - An object never changes: it is stored under `recipe-covers/<new id>` (`files`), then the row's
     `coverId` names it, as a new Version for every device. The server makes the id, so a push may
     only clear `coverId` (or repeat the current one).
@@ -1202,10 +1454,22 @@ Written only by the push and read only by the pull, but for the pictures of cove
   (pictures made by `Photos`) and `recipes.RecipeCoverUploadOverHttpTest` (on a real port: the
   multipart limit).
 
+### `picture`
+
+`SmallPictures` makes the small JPEG that is stored out of a file anybody could have sent (#253,
+#263): JPEG or PNG by its content, its `Limits` checked before decoding, the right way up, no
+metadata. Each maker has its own limits and reads one picture at a time, so Links' pictures never
+wait for a Recipe's cover, nor the other way round. A stranger's picture takes at most ~75 MB
+meanwhile, on top of a cover's (`CoverImage`). `UnusablePictureException` says why there is
+none; the caller's error codes are its own. A JPEG's scans are counted as production's reader
+meets them (the libjpeg inside Temurin's JRE), which is more lenient than the one of Homebrew's JDK:
+try a change to the count on the image's JRE too.
+
 ### `files`
 
 Files too big for the database, encrypted (spec #128 "File store port", ADR-0010): Documents
-(`medical`) and covers (`recipes`). A module keeps its own prefix of keys.
+(`medical`), covers (`recipes`) and Links' pictures (`links`). A module keeps its own prefix of
+keys. Links' videos are stored apart (`LargeEncryptedFiles`).
 
 - `EncryptedFiles`, all other modules see: `put(key, bytes)`, `get(key)` (empty when missing),
   `delete(key)`, which logs a failure and never throws, and `deleteAfterCommit(key, unused)`, which
@@ -1217,6 +1481,15 @@ Files too big for the database, encrypted (spec #128 "File store port", ADR-0010
   tests' `InMemoryFileStore`, and `S3FileStore` (production, #135: Cloudflare R2 through the S3 API,
   path-style addressing, region `auto`; a missing object is empty, any other failure throws).
   `FilesConfig` selects the folder when `DOCUMENTS_FOLDER` is set, otherwise the bucket.
+- `LargeEncryptedFiles` (#267, ADR-0015), for files too large to hold in memory: `put(key, stream)`
+  → `Stored(size, chunkSize)`, which the module keeps in its row; `open(key, stored, from, length)`,
+  a stream that fetches and decrypts only the chunks of that range, as it is read; `delete(key)`,
+  which throws, so the caller can try again. 1 MiB chunks, each AES-256-GCM with
+  `VIDEOS_ENCRYPTION_KEY`, its nonce in front, the key, its number and whether it is the last as
+  associated data. Below it `LargeFileStore`: `S3LargeFileStore` (multipart uploads, ranged reads, a
+  bucket of its own), `FolderLargeFileStore` and the tests' `InMemoryLargeFileStore`. A broken
+  upload is aborted and leaves no object. Tested by `files.LargeEncryptedFilesTest` (a file larger
+  than the memory) and `files.S3LargeFileStoreTest`.
 - Tested by `files.FilesConfigurationTest` (the key, the folder store, the required
   `DOCUMENTS_S3_*` values, the bucket store end to end against MinIO) and `files.S3FileStoreTest`
   (put, get, delete, a missing key, a failing store, against MinIO).
@@ -1228,9 +1501,13 @@ Module, `shown` and `position`, each `null` until the Member sets it (rules: syn
 choices"). A choice about a Home block (#237) is a row here too, its `module` the block's code
 (`block:today`). The Modules themselves, whether one is upcoming, trial or live, and the blocks are
 the web app's (`features/home/modules.ts`, `homeBlocks.ts`), so the server stores any code and
-gives `null` no meaning. Nothing else reads a choice: hiding a Module or a block changes no
-Notification, Reminder or link. No Assistant tool
-reads or writes them. Tested by `home.ModuleChoicesSyncTest`.
+gives `null` no meaning. Hiding a Module or a block changes no Notification, Reminder or link, with
+one exception: a Trial Module sends none to a Member who hasn't turned it on. **`ModuleChoices`**
+(public, #264) answers that: `turnedOn(memberId, module)` is true only for a stored `shown` of true.
+The server doesn't know which Modules are trials, so the caller must; a live Module's sender must
+not ask it. No Assistant tool
+reads or writes them. Tested by `home.ModuleChoicesSyncTest` and, for
+`ModuleChoices`, `notifications.LinkNotificationsTest`.
 
 ### `mcp`
 
@@ -1303,7 +1580,12 @@ there):
 | `GET /api/documents/{id}/file`                                 | the decrypted file with its stored `Content-Type`, `Content-Disposition: attachment` (the title and extension), `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
 | `POST /api/recipes/{id}/cover`                                 | multipart: `file` (≤ 20 MB and 60 megapixels; JPEG or PNG by content) → `201 {coverId}`; the Recipe naming it comes through the pull |
 | `GET /api/recipes/covers/{coverId}`                            | the cover, `image/jpeg`, `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
+| `GET /api/links/pictures/{pictureId}`                          | the small picture of a Link's page, `image/jpeg`, for a Member who sees the Link; headers as a cover's |
 | `PUT /api/goals/switch`                                        | `{enabled}` → `{enabled}`: the Member's Goals switch, idempotent; the `goals_profile` row comes through the pull |
+| `GET/POST /api/shortcut-keys`, `DELETE /api/shortcut-keys/{id}` | the Member's Shortcut keys `[{id, name, createdAt, lastUsedAt}]`, newest first / create from `{name}` (`201`, the only answer with `key`) / revoke (`204`, idempotent) |
+| `GET /api/shortcut/folders`, `POST /api/shortcut/links` (a Shortcut key, no session) | the iOS Shortcut's (`links` above) |
+| `GET /api/links/videos`, `POST /api/links/videos/downloads`    | `{maxBytes, downloads}` / `{linkId}` → `204`: the server gets the Link's video from its source (#268) |
+| `POST /api/downloader/jobs…` (the downloader's key, no session) | the downloader's (`links` above) |
 | `GET /api/sync/events`                                         | SSE: `changed` `{version}` on connect and after each syncable commit; heartbeats   |
 | `GET /api/password-resets/by-token/{token}` (public)           | `{expiresAt}` or the reset's state error                                           |
 | `POST /api/password-resets/by-token/{token}/complete` (public) | `200 Member`; ends all the Member's sessions (same transaction), then logs in      |
@@ -1356,7 +1638,16 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 409    | `document.event_has_document`                     | an upload to an Illness event that already carries a Document other than the one it `replaces` (`params.illnessEventId`) |
 | 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
 | 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
-| 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB or 60 megapixels                                   |
+| 404    | `link.not_found`                                  | `POST /api/links/videos` onto a Link the Member doesn't see, or that is gone by the end of the upload (`params.linkId`); `folder.not_found` for a new one's Folder |
+| 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
+| 409    | `link.video_exists`                               | `POST /api/links/videos`: the Link has a video already |
+| 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
+| 409    | `link.downloads_off`                              | `POST /api/links/videos/downloads` without a downloader (#268) |
+| 413    | `link.video_too_large`                            | the video is over `VIDEOS_MAX_SIZE` (`params.maxBytes`) |
+| 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |
+| 503    | `link.video_busy`                                 | three videos are being uploaded already, or two of this Member's |
+| 404    | `link.picture_not_found`                          | `GET /api/links/pictures/{id}`: no Link the Member sees has it, or its object is gone (`params.pictureId`) |
+| 413    | `recipe.cover_too_large`                          | a cover's photo over 20 MB, 60 megapixels, 65,535 pixels a side or 30 scans   |
 | 415    | `recipe.cover_unsupported_type`                   | a cover's photo that is not a readable JPEG or PNG by its content             |
 | 413    | `document.too_large`                              | a Document's file over 20 MB                                                  |
 | 415    | `document.unsupported_type`                       | a Document's file that is not a PDF, JPEG, PNG or HEIC/HEIF by its content    |
@@ -1387,27 +1678,34 @@ names no field), `item.due_time_without_due_date` (a time of day without a Due d
 `params.listId`: a Repeat on an Item of a Goal list, #158), and for Mutes `mute.private_list`
 (`params.listId`: Muting a Private list) and `mute.not_found` (`params.muteId`: another Member's
 Mute), for Pins `pin.not_found` (404, `params.pinId`: another Member's Pin, #214), for Module
-choices `module_choice.not_found` (404, `params.moduleChoiceId`: another Member's, #234), and for
-Medical cards `medical.not_found` (404, `params.illnessId` or `params.illnessEventId`: a row on
-another Member's card, or an Illness that never existed; `params.medicineId`: a dose of a Medicine
-that never existed; `params.documentId`: another Member's Document, or an upsert of a Document no
-upload created), `medicine.duplicate` (409: a Medicine renamed to a name the list already has,
-ignoring case) and `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added
-to, or moved into, a Condition), and for «Цели и сферы» `goals.not_found` (404,
-`params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`, `params.goalId`,
-`params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another Member's),
-`area_rating.value_out_of_range` (400: not a whole number from 1 to 10),
-`area_rating.month_out_of_range` (400: a rating of a month other than the current or the previous
-one, ±1 day, in the installation's time zone; Monthly reviews use the same code for their month, as
-named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's target equal to its start),
-`goal.year_out_of_range` (400: a new or moved Goal for a year other than this, or next from 1
-November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with another
-`progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a deleted
-one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone) being
-`value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period other
-than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of a day
-after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author` (403:
-an Idea created for another Member, or changed or deleted by someone other than its author),
+choices `module_choice.not_found` (404, `params.moduleChoiceId`: another Member's, #234), for Links
+(#262) `folder.not_found` (404, `params.folderId`: an unknown Folder, another Member's Private one,
+or a deleted one a Link is moved to), `folder.owner_only` (403: Visibility and deleting),
+`folder.icon_invalid` and `folder.icon_color_invalid` (`params.field`), `folder_pin.not_found` (404,
+`params.folderPinId`: another Member's), `folder_mute.private_folder` (400, `params.folderId`:
+Muting a Private Folder), `folder_mute.not_found` (404, `params.folderMuteId`: another Member's),
+`link.creator_only_to_private` (403, `params.linkId`, `params.folderId`: another Member's Link moved
+from a Shared Folder into a Private one) and `link.address_invalid` (400, `params.address` when
+there is one: not an http or https address), and for Medical cards `medical.not_found` (404,
+`params.illnessId` or `params.illnessEventId`: a row on another Member's card, or an Illness that
+never existed; `params.medicineId`: a dose of a Medicine that never existed; `params.documentId`:
+another Member's Document, or an upsert of a Document no upload created), `medicine.duplicate` (409:
+a Medicine renamed to a name the list already has, ignoring case) and
+`illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a
+Condition), and for «Цели и сферы» `goals.not_found` (404, `params.goalsProfileId`,
+`params.lifeAreaId`, `params.areaRatingId`, `params.goalId`, `params.habitId`, `params.checkInId` or
+`params.monthlyReviewId`: a row of another Member's), `area_rating.value_out_of_range` (400: not a
+whole number from 1 to 10), `area_rating.month_out_of_range` (400: a rating of a month other than
+the current or the previous one, ±1 day, in the installation's time zone; Monthly reviews use the
+same code for their month, as named by the spec), `goal.target_equals_start` (400: a NUMBER Goal's
+target equal to its start), `goal.year_out_of_range` (400: a new or moved Goal for a year other than
+this, or next from 1 November, ±1 day) `goal.progress_kind_immutable` (400: a known Goal pushed with
+another `progressKind`), `goal.habit_required` (400: a FROM_HABIT Goal without a Habit, or with a
+deleted one), a Goal's `achievedOn` after tomorrow (today ±1 day in the installation's time zone)
+being `value.invalid` in `validation.failed`, `habit.target_out_of_range` (400: times per period
+other than 1 a day, 1–7 a week or 1–28 a month) and `check_in.day_out_of_range` (400: a Check-in of
+a day after tomorrow, today ±1 day in the installation's time zone), and for Ideas `idea.not_author`
+(403: an Idea created for another Member, or changed or deleted by someone other than its author),
 `idea.not_new` (409: an Idea created in another status, or changed or deleted once it is no longer
 `new`), `idea.title_blank` (400), `idea.too_long` (400: a title over 120 or details over 4000
 characters) and `idea.decline_needs_reason` (400: `declined` pushed as a status, #194). An operation
@@ -1434,30 +1732,54 @@ set code or `null`; `birthday`
 
 MCP tool errors (`mcp.server.ToolErrors`, spec #167 "Tools") carry the same `{code, params}` and a
 Russian `message`, as a tool result, not an HTTP status: the app's codes above pass through
-unchanged, and seven are the MCP server's own, listed as `SERVER_ONLY` in
+unchanged, and these are the MCP server's own, listed as `SERVER_ONLY` in
 `scripts/check-error-codes.sh`: `medical.scope_required` (`params.scope`: `medical` or
 `medical_write`), `mcp.rate_limited`, `item.not_found`
-(`params.itemId`: `update_item` of an Item that is not there, #174), `document.unreadable`
-(`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken or locked with a
-password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`, every Medicine of
-the Family's list: `log_dose` naming none of them, or several, #179), `assistant_import.not_found`
-(404, `params.importId`: `undo_import` of an import the Member doesn't have through this
-Assistant, #254) and `assistant_import.expired` (409, `params.importId`: `undo_import` of an import
-whose records are all older than 7 days,
+(`params.itemId`: `update_item` of an Item that is not there, #174), `link.not_found`
+(`params.linkId`: a Link that is not there, or that the Member doesn't see, #265),
+`document.unreadable` (`params.documentId`: `get_document` of a PDF that PDFBox can't open, broken
+or locked with a password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`,
+every Medicine of the Family's list: `log_dose` naming none of them, or several, #179),
+`assistant_import.not_found` (404, `params.importId`: `undo_import` of an import the Member doesn't
+have through this Assistant, #254) and `assistant_import.expired` (409, `params.importId`:
+`undo_import` of an import whose records are all older than 7 days,
 #180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
 (#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
+
+The iOS Shortcut's codes (`links.shortcut.ShortcutMessages`, #266) carry a Russian `message` too and
+are `SERVER_ONLY`: `shortcut_key.invalid` (401: no key, a wrong or a revoked one),
+`shortcut.rate_limited` (429), `shortcut.no_folders` (409), `shortcut.folder_gone` (404) and
+`shortcut.several_addresses` (400).
+
+The downloader's codes (#268) are `SERVER_ONLY` too: `downloader_key.invalid` (401) and
+`downloader_job.gone` (410).
 
 A new code the user may see needs an entry in the web's `ERROR_KEYS` (see
 [`frontend.md`](frontend.md#api-client-and-errors)); unmapped codes show the generic message.
 
 ## Security, sessions, CSRF
 
-Four chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
-(`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`) and
-the API chain. None of them sends `Strict-Transport-Security`: Caddy sets it (deployment.md,
-Caddy), and Spring's own, added to any request that arrives as HTTPS through the proxy, made it
-twice (#182). A new chain turns it off too (`StrictTransportSecurityTest`). The OAuth server's and
-`/mcp`'s chains: [`backend-mcp.md`](backend-mcp.md#security-chains).
+Six chains, in order: `webapp`'s (the bundle, `HIGHEST_PRECEDENCE`), the OAuth server's
+(`mcp.oauth.AuthorizationServerConfig`, `+1`), `/mcp`'s (`mcp.oauth.McpSecurityConfig`, `+2`), the
+iOS Shortcut's (`links.shortcut.ShortcutSecurityConfig`, `+3`), the downloader's
+(`links.downloader.DownloaderSecurityConfig`, `+4`; both built by `links.access.BearerChain`) and
+the API chain. None of them sends
+`Strict-Transport-Security`: Caddy sets it (deployment.md, Caddy), and Spring's own, added to any
+request that arrives as HTTPS through the proxy, made it twice (#182). A new chain turns it off too
+(`StrictTransportSecurityTest`). The OAuth server's and `/mcp`'s chains:
+[`backend-mcp.md`](backend-mcp.md#security-chains).
+
+The iOS Shortcut's chain (#266) matches `/api/shortcut/**` (not `/api/shortcut-keys`, which is the
+API chain's) and takes only a Shortcut key, `Authorization: Bearer <key>` (`ShortcutKeyFilter`):
+stateless, so a session is nobody there, and without CSRF, as no cookie counts. An Assistant's token
+is a wrong key. The principal is named by the Member id, as a session's. Without a valid key: `401
+shortcut_key.invalid` with `WWW-Authenticate: Bearer`. No other chain reads a Shortcut key, so
+everywhere else, `/mcp` included, its holder is not logged in. The key is never logged.
+
+The downloaders' chain (#268) matches `/api/downloader/**` and is built the same way: only the
+operator's two keys (`DOWNLOADER_SERVER_KEY`, `DOWNLOADER_HOME_KEY`, compared by hash in constant
+time; the principal is the `Downloader`), else `401
+downloader_key.invalid`; without a key set, nobody gets in. It is no Member, and nobody elsewhere.
 
 `family.auth.SecurityConfig` holds the API chain (no matcher, no `@Order`, so it runs last):
 
@@ -1493,11 +1815,12 @@ twice (#182). A new chain turns it off too (`StrictTransportSecurityTest`). The 
   that as `principal_name`, so `FindByIndexNameSessionRepository.findByPrincipalName(memberId)`
   finds all of a Member's sessions. `PasswordResetCompletion` sets the new password, uses up the
   link and deletes them all in one transaction, publishing `family.PasswordResetCompleted` in it
-  (the `mcp` module revokes the Member's Assistant connections there), so a failure changes nothing;
-  then `PasswordResetController` logs in on the current device. For that, Spring Session's JDBC
-  writes join a surrounding transaction (`SessionTransactionConfig` defines
-  `springSessionTransactionOperations` with `PROPAGATION_REQUIRED`; Spring Session's default is
-  `REQUIRES_NEW`). Writes made outside a transaction, as in the session filter, still get their own.
+  (the `mcp` module revokes the Member's Assistant connections there, `links` their Shortcut keys),
+  so a failure changes nothing; then `PasswordResetController` logs in on the current device. For
+  that, Spring Session's JDBC writes join a surrounding transaction (`SessionTransactionConfig`
+  defines `springSessionTransactionOperations` with `PROPAGATION_REQUIRED`; Spring Session's default
+  is `REQUIRES_NEW`). Writes made outside a transaction, as in the session filter, still get their
+  own.
 - Logout invalidates this device's session only. Changing the password in Settings leaves sessions
   alone.
 
@@ -1587,6 +1910,14 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V49__assistant_cover_upload.sql` | `assistant_upload.recipe_id` (nullable), `file_name` nullable: an upload URL for a Recipe's cover (#254) |
 | `V50__item_recipe.sql`          | `item_recipe` (syncable; → `item`, → `list`, `recipe_id` with no foreign key; unique on (`item_id`, `recipe_id`)): which Recipes an Item was added for; `item.typed` and `item.taken_back` (#256) |
 | `V51__imported_recipe_names.sql` | `assistant_import_record.created_name`, `created_source` (a Recipe's, else `NULL`): what an import created a Recipe as, so running it again finds one renamed or deleted since; those imported before get what they have then (#218) |
+| `V52__links.sql`                | `folder` (syncable; Owner → `member`; icon codes nullable, checked in Java), `link` (syncable; → `folder`, Creator → `member`; indexed by Folder), `folder_pin` (syncable; → `folder`, Member → `member`; indexed by Folder), `last_folder` (syncable, pull-only; one row per Member); the starting Folder «Моё» of every Member there (#262) |
+| `V53__link_notifications.sql`   | `pending_link_batch` (key actor → `member`, Folder → `folder`; first and last change, `via`), `pending_link_batch_link` (→ `pending_link_batch` cascading, → `link`; `position` for the order), `folder_mute` (syncable; → `folder`, Member → `member`; indexed by Folder) (#264) |
+| `V54__shortcut_key.sql`         | `shortcut_key` (Member → `member` cascading; `name`, `key_hash` unique, `created_at`, `last_used_at`): Shortcut keys (#266) |
+| `V55__link_preview.sql`         | `link.page_title`, `link.picture_id` (unique; both optional): what the server read of the Link's page; `pending_link_preview` (→ `link` cascading; `address`, `attempts`, `due_at`): the pages still to be read (#263) |
+| `V56__link_video.sql`           | `link.video_id` (unique), `video_size`, `video_chunk_size`, `video_type`; `link.address` optional; `unused_video`: objects still to be deleted (#267) |
+| `V57__video_download.sql`       | `link.video_state` (none with a video); `video_download` (→ `link` cascading; the address, whose taking it is and until when): the downloader's jobs (#268) |
+| `V58__home_downloader.sql`      | `video_download.for_home`: the server's downloader failed, the job is for the one at home (#269) |
+| `V59__video_download_try_again.sql` | `video_download.tries_again_at`: the site wasn't reached, the job waits until then (#235) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -1600,14 +1931,17 @@ Migrations are in `backend/src/main/resources/db/migration`:
   Member's registration (`family.FirstMemberRegistered` → `lists.list.ShoppingListDefaults`), not
   a migration, which is just as once-only; installations from before them get no backfill. The
   starting Pins (#214) of the Members already there come from `V43`, which creates `pin`; a later
-  Member's from registration (`MemberJoined`, `FirstMemberRegistered`). Russian
+  Member's from registration (`MemberJoined`, `FirstMemberRegistered`); the starting Folders (#262)
+  likewise, from `V45`. Russian
   strings are allowed there (I1, "seed data"). Default rows get Versions from the trigger like any
   write.
 - Hibernate only validates the schema (`ddl-auto: validate`); the schema comes from Flyway alone.
 - Server-only tables (`family`, `password_reset`, `invite`, Spring Session, `push_subscription`,
-  `pending_batch`, `pending_batch_item`, `scheduler_step`, `announcement_sent`, the `oauth2_*`
-  tables, `assistant_client`, `assistant_call`, `assistant_action`) have no sync columns
-  and may be hard-deleted. `token_hash` columns are `BYTEA` with a 32-byte check.
+  `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
+  `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
+  `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`, `unused_video`,
+  `video_download`) have no sync columns and may be hard-deleted. `token_hash` and `key_hash`
+  columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
 
@@ -1677,6 +2011,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `@Import({PostgresTestcontainer.class, TestClock.Config.class})`, `@Autowired TestClock clock`,
   then `clock.setToday(LocalDate.of(…))` (noon of that day in the JVM's zone, far from midnight)
   or `clock.set(instant)`; see `lists.ItemRepeatCopySyncTest`.
+- **No Dock icon**: Gradle's `Test` tasks and `bootRun` set `java.awt.headless=true`, since a test
+  that reads pictures without Spring would otherwise put Java into the Mac's Dock and take the
+  focus.
 - **HTTP seam (T1)**: `@SpringBootTest @AutoConfigureMockMvc @Import(PostgresTestcontainer.class)`.
   `PostgresTestcontainer` provides PostgreSQL 18 through `@ServiceConnection`; Spring reuses one
   container per test context. Flyway runs as in production. Assertions go through HTTP only; JDBC is
@@ -1690,14 +2027,17 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `FreshInstallation` | `@BeforeEach` of a test that needs an empty Family, or adds Members by JDBC |
   | `SyncRequests` | any sync test: push/pull operations, read a pulled change, the two usual devices |
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
+  | `LinkOperations` | a test that pushes Folders, Links or Folder Pins (`links`, and the modules that read it) |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
   | `RecipeOperations` | a test that pushes a Recipe or what is usually at home |
   | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
+  | `MigrationSchema` | a migration that fills rows: run it in a schema of its own, on rows written before it |
   | `LockWaits` | proving a request waits on the Family lock |
   | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
+  | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
@@ -1718,10 +2058,12 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     scheduler step's last run time back to `NULL`, as on a new database).
   - `SyncRequests`: `upsert(table, id, fieldsJson)`, `delete(table, id)`, `push(device, ops…)`,
     `pull(device, since)`, `change(device, since, table, id)` (the pulled change or `null`),
-    `fields(device, table, id)` (as a first pull returns them), `changes(device, table)` (every
-    change of the table in a first pull), `version(result)`,
+    `fields(device, table, id)` (as a first pull returns them), `fieldsOf(change)`, `changes(device,
+    table)` (every change of the table in a first pull), `version(result)`,
     `memberId(device)` (the logged-in Member's id), and the two devices most sync tests start
-    from: `bootstrapAnna(mvc)`, `loginBoris(mvc, jdbc)`.
+    from: `bootstrapAnna(mvc)`, `loginBoris(mvc, jdbc)` (Boris added by JDBC, so without what
+    registration gives a Member); `joinByInvite(mvc, inviter)`, a Member who registered by an
+    Invite.
   - `FakePushGateway`: `@Import(FakePushGateway.Config.class)` puts it in place of the real
     gateway (`@Primary`). `pushes()` (subscription, payload, TTL, urgency), `endpoints()`,
     `answer(endpoint, GONE | FAILED)`, `reset()` (call it in `@BeforeEach`: the context is shared);
@@ -1740,6 +2082,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `add(id, listId, text)` (an open Item), `done(id, done)`,
     `mute(id, listId)` (a Mute of the List, used by the `notifications` tests), `pin(id, listId)` (a
     Pin of the List, #214).
+  - `LinkOperations`: the same for `links`: `folder(id, name, visibility)`, `folderVisibility(id,
+    visibility)`, `link(id, folderId, address)`, `move(id, folderId)`, `folderPin(id, folderId)`,
+    `folderMute(id, folderId)`, `linksShown(shown)` (the Member turns «Ссылки» on or off).
   - `files.InMemoryFileStore` (package `files`, as `FileStore` is package-private):
     `@Import(InMemoryFileStore.Config.class)` puts it in place of the configured store
     (`@Primary`); `keys()`, `object(key)`, `lose(key)`, `failDeletes()`,

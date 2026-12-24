@@ -300,7 +300,7 @@ _Avoid_: Meal prep, freezer, batch cooking (a Batch is a Notification's)
 ## Links
 
 **Link** — «Ссылка»:
-A web address a Member saved in a Folder, with a title and an optional **note** («Заметка») on why; the Member who saved it is its Creator. It has no "read" state. For Links, note is the term, not an Item's Description.
+A web address a Member saved in a Folder, with a title (its page's, until a Member writes one) and an optional **note** («Заметка») on why; the Member who saved it is its Creator. A video saved from a phone is a Link without an address: its source reads «С телефона», and without a title it is called «Видео». It has no "read" state. For Links, note is the term, not an Item's Description.
 _Avoid_: Bookmark, URL, post, Issue link (an Idea's), Invite
 
 **Folder** — «Папка»:
@@ -308,11 +308,19 @@ A named collection of Links, never of Items. As a List does, it has an Owner, a 
 _Avoid_: List, collection, category, album, tag
 
 **Kept video** — —:
-The file of a Link's video held by the app itself, downloaded from the source or uploaded from a phone, so it plays without the source's app. It stays until a Member deletes it («Удалить видео») or its Link; a Link whose video couldn't be got is still a Link.
+The file of a Link's video held by the app itself, downloaded from the source or uploaded from a phone, so it plays without the source's app. It stays until a Member deletes it («Удалить видео») or its Link (of a Link without an address, only the Link can be deleted); a Link whose video couldn't be got is still a Link.
 _Avoid_: Archive, download, media, cached video, Document
 
+**Downloader** — —:
+The program that gets a Link's Kept video from its source, one after another and without a login; the one on the server tries first, up to ten minutes of video unless a Member asks («Скачать»). When the page has no video, the Link says nothing of it; a video refused by the source says «Не получилось скачать». Without a connection to the source it tries again later.
+_Avoid_: Bot, scraper, crawler, worker, yt-dlp
+
+**Home downloader** — —:
+The same Downloader on a computer at home, for what a source refuses to the server; optional. Until that computer is awake and takes the video, for up to seven days, the Link says «Видео скачается позже».
+_Avoid_: Local downloader, laptop, proxy, second downloader
+
 **Shortcut key** — —:
-The key with which the iOS Shortcut «В Семью» on one device saves Links as its Member. It can only name that Member's Folders, add a Link and upload a video; the Member creates and revokes it in Settings.
+The key with which the iOS Shortcut «В Семью» on one device saves Links as its Member. It can only name that Member's Folders, add a Link and upload a video; the Member creates and revokes it in Settings, and a Password reset ends them all.
 _Avoid_: Token, API key, password, Assistant connection
 
 ## Assistants
@@ -362,7 +370,7 @@ _Avoid_: Developer switch, developer role, admin, maintainer
 ## Home
 
 **Module** — «Раздел» (Home's tiles: «Разделы»):
-A part of the app with its own screens, reached from a tile on Home: Lists, Medical cards, Goals and Ideas today, Recipes as a Trial Module; Links and trips shown greyed (named «скоро» for screen readers) until they ship. A Module is upcoming, a Trial Module or live. Each Member picks the tiles on their own Home by their Module choices.
+A part of the app with its own screens, reached from a tile on Home: Lists, Medical cards, Goals and Ideas today, Links and Recipes as Trial Modules; trips shown greyed (named «скоро» for screen readers) until they ship. A Module is upcoming, a Trial Module or live. Each Member picks the tiles on their own Home by their Module choices.
 _Avoid_: Feature, section (in code), app
 
 **Trial Module** — «Пробуем»:
@@ -378,7 +386,7 @@ A Member's own choice about one Home block: whether their Home shows it, and its
 _Avoid_: Layout, home configuration
 
 **Module choice** — «Разделы» (on the screen «Главный экран»):
-A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. The Lists' tile and the Home block «Закреплённые» can't both be hidden: one stays as the way to every List and to a new one. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay. Only the Member's own app changes it, never an Assistant.
+A Member's own choice about one Module on their Home: whether it shows, and its place among the others, each stored only once the Member sets it. The Lists' tile and the Home block «Закреплённые» can't both be hidden: one stays as the way to every List and to a new one. Hiding a Module takes only its tile away: its data, links, Notifications and Reminders stay, except that a Trial Module sends no Notifications to a Member who hasn't turned it on. Only the Member's own app changes it, never an Assistant.
 _Avoid_: Module setting, layout, home configuration
 
 **Today** — «Сегодня»:
@@ -402,7 +410,7 @@ What the server sends to a Member's device through Web Push: a Notification, a R
 _Avoid_: Alert, notification (for the transport)
 
 **Notification** — «Уведомление»:
-A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back; or an Idea event, sent at once: a new Idea to each Member with the New Ideas switch on, a comment to everyone taking part in its Discussion, a Question to the author, a decline (with its reason, instead of a status push) and a change of Idea status to its author. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
+A push message telling a Member about another Member's change: to a Shared list (Items added to it, or a todo item assigned to them) or a Shared Folder (Links added to it, only while the Member has the Trial Module «Ссылки» on), always sent as a Batch; or a Medicine dose logged on a Child's Medical card, sent at once, one per dose, naming no medicine, unless the dose is part of an Assistant import or dated more than a day back; or an Idea event, sent at once: a new Idea to each Member with the New Ideas switch on, a comment to everyone taking part in its Discussion, a Question to the author, a decline (with its reason, instead of a status push) and a change of Idea status to its author. A change an Assistant made says so («Саша через Claude добавил…»). Never sent for one's own changes.
 _Avoid_: Alert, push, message, reminder
 
 **Reminder** — «Напоминание»:
@@ -422,11 +430,11 @@ The screen, reached from Settings, showing every Announcement the installation h
 _Avoid_: Changelog, release notes, news feed, history
 
 **Batch** — —:
-Several changes by one Member to one List combined into a single Notification ("Даша добавила 7 товаров в Супермаркет"), sent once that Member has paused; Items no longer there by then are left out.
+Several changes by one Member to one List or one Folder combined into a single Notification ("Даша добавила 7 товаров в Супермаркет", «Даша добавила 3 ссылки в «Кино»»), sent once that Member has paused; Items and Links no longer there by then are left out.
 _Avoid_: Digest, summary, bundle
 
 **Mute** — «Без уведомлений»:
-A Member's choice to get no Notifications about Items added to one List; Reminders and Items assigned to them still arrive.
+A Member's choice to get no Notifications about Items added to one Shared list, or Links added to one Shared Folder; Reminders and Items assigned to them still arrive. It goes when the List or Folder is deleted or made Private.
 _Avoid_: Unsubscribe, silence, snooze
 
 **Notifications switch** — «Уведомления»:

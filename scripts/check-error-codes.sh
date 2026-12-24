@@ -45,11 +45,19 @@ idea.not_found       an MCP tool result for an Assistant (an Idea that is not th
 assistant_import.not_found  an MCP tool result for an Assistant (undo_import of an import that is not theirs; mcp.server.ToolErrors)
 assistant_import.expired  an MCP tool result for an Assistant (undo_import after 7 days; mcp.server.ToolErrors)
 assistant_upload.gone  the 410 of an Assistant's used or expired upload URL (curl -T), never an answer the web app gets
+shortcut_key.invalid        an answer to the iOS Shortcut only, with its text (links.shortcut.ShortcutMessages)
+shortcut.rate_limited       an answer to the iOS Shortcut only (ShortcutMessages)
+shortcut.no_folders         an answer to the iOS Shortcut only (ShortcutMessages)
+shortcut.folder_gone        an answer to the iOS Shortcut only (ShortcutMessages)
+shortcut.several_addresses  an answer to the iOS Shortcut only (ShortcutMessages)
+downloader_key.invalid      an answer to the downloader only, the program in downloader/ (links.downloader)
+downloader_job.gone         an answer to the downloader only: the job is no longer its (links.DownloaderController)
 "
 
 # Codes only the client produces (no server literal). Same format.
 CLIENT_ONLY="
 network.unavailable  the client's own code for a request that never reached the server
+address.invalid      a Link's address refused in its field before it is saved (features/links/linkAddress.ts); the server's is link.address_invalid
 "
 
 # Dotted literals in the mcp module outside ToolErrors.java that are not error codes. The client-message
@@ -75,7 +83,7 @@ dotted_literals() {
     s/\@(?:ConditionalOnProperty|ConfigurationProperties)\s*\((?:[^()"]|"[^"]*")*\)//g;
     my $errors = join "|", "FieldErrors", "new\\s+FieldErrors\\s*\\(\\s*\\)",
       /\bFieldErrors\s+(\w+)\s*[=;,)]/g;
-    my $call = qr/\s*\.\s*(?:add|has|of|choice|uuid|date|parsed|required[A-Z]\w*)\s*\(/;
+    my $call = qr/\s*\.\s*(?:add|has|of|choice|uuid|date|parsed|required[A-Z]\w*|optionalText)\s*\(/;
     1 while s/(\b(?:$errors)(?:$call[^()]*\))*$call\s*)"[^".]*\.[^"]*"/$1""/g;
     print "$ARGV\t$1\n" while /"([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)"/g' {} + |
     grep -vE '\.(html|js|css|json|sql|txt|png|jpg|svg|ico)$' || true

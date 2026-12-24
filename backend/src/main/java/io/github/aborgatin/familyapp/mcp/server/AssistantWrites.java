@@ -29,9 +29,9 @@ class AssistantWrites {
   /**
    * What a log row points at: {@code list:<id>}, {@code item:<id>}, {@code child:<id>}, {@code
    * goal:<id>}, {@code habit:<id>}, {@code month:<YYYY-MM>}, {@code illness:<id>}, {@code
-   * illness_event:<id>}, {@code document:<id>}, {@code idea:<id>}, {@code recipe:<id>}, {@code
-   * import_undo:<importId>}; an Assistant import's row is {@code import:<importId>} ({@link
-   * #logImport}).
+   * illness_event:<id>}, {@code document:<id>}, {@code idea:<id>}, {@code folder:<id>}, {@code
+   * link:<id>}, {@code recipe:<id>}, {@code import_undo:<importId>}; an Assistant import's row is
+   * {@code import:<importId>} ({@link #logImport}).
    */
   record Target(String kind, String id) {
 
@@ -77,6 +77,16 @@ class AssistantWrites {
     /** An Idea: added, commented on, its status or issue link set (#197). */
     static Target idea(UUID id) {
       return new Target("idea", id.toString());
+    }
+
+    /** A Folder: created, or Links added to it (#265). */
+    static Target folder(UUID id) {
+      return new Target("folder", id.toString());
+    }
+
+    /** A Link: changed or moved (#265). */
+    static Target link(UUID id) {
+      return new Target("link", id.toString());
     }
 
     /** A Recipe: created, changed, its cover uploaded (#254). */

@@ -55,7 +55,7 @@ final class FolderFileStore implements FileStore {
   }
 
   /** The file of the object: inside the folder, whatever the key says. */
-  private Path pathOf(String key) {
+  Path pathOf(String key) {
     Path path = folder.resolve(key).normalize();
     if (!path.startsWith(folder) || path.equals(folder)) {
       throw new IllegalArgumentException("Not an object key: " + key);

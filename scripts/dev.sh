@@ -60,6 +60,7 @@ backend_port=8080
 web_port=5173
 logs="${XDG_CACHE_HOME:-$HOME/.cache}/family-app/dev-logs"
 documents="${XDG_CACHE_HOME:-$HOME/.cache}/family-app/dev-documents"
+videos="${XDG_CACHE_HOME:-$HOME/.cache}/family-app/dev-videos"
 if $throwaway; then
   project="family-app-throwaway-$$"
   compose+=(-p "$project")
@@ -117,7 +118,7 @@ stop() {
   wait 2>/dev/null || true
   if $throwaway; then
     "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
-    rm -rf "$documents"
+    rm -rf "$documents" "$videos"
     echo "dev.sh: stopped the backend and Vite, removed the throwaway database $project"
   elif ((${#pids[@]})); then
     echo "dev.sh: stopped the backend and Vite (the dev database keeps running)"
@@ -128,6 +129,7 @@ trap 'exit 130' INT TERM
 
 if $throwaway; then
   documents="$(mktemp -d)"
+  videos="$(mktemp -d)"
   echo "dev.sh: starting a throwaway database (Compose project $project)"
 else
   echo "dev.sh: starting the dev database (port $db_port)"
@@ -186,11 +188,12 @@ set +a
 # Secure ones, and login fails with «Сессия устарела».
 # Assistants (spec #167): the profile `dev` lets MCP Inspector register, and the OAuth issuer is
 # Vite's address, which proxies /oauth2, /.well-known and /mcp to the backend.
-# Document files go to a folder next to the dev database's backups, shared by every checkout as
-# the dev database is (production stores them in R2); a throwaway run's go to its temp folder.
+# Document files and Links' videos go to folders next to the dev database's backups, shared by every
+# checkout as the dev database is (production stores them in R2); a throwaway run's go to temp folders.
 (cd "$root/backend" &&
   DATASOURCE_URL="jdbc:postgresql://localhost:$db_port/family" \
     DATASOURCE_USERNAME=family DATASOURCE_PASSWORD=family DOCUMENTS_FOLDER="$documents" \
+    VIDEOS_FOLDER="$videos" \
     COOKIES_SECURE=false SPRING_PROFILES_ACTIVE=dev ASSISTANTS_ISSUER="http://localhost:$web_port" \
     SERVER_PORT="$backend_port" \
     exec ./gradlew bootRun --console=plain) >"$backend_log" 2>&1 &

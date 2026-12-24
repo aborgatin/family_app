@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.mcp;
 
 import static io.github.aborgatin.familyapp.ListOperations.add;
 import static io.github.aborgatin.familyapp.ListOperations.list;
+import static io.github.aborgatin.familyapp.SyncRequests.fieldsOf;
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
 import static io.github.aborgatin.familyapp.mcp.McpClients.error;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -405,11 +406,6 @@ class McpWriteToolsTest {
     assertThat(clients.assistantOf(anna).listTools().tools())
         .extracting(tool -> tool.name())
         .noneMatch(name -> name.contains("delete") || name.contains("remove"));
-  }
-
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON object as a Map.
-  private static Map<String, Object> fieldsOf(Map<String, Object> change) {
-    return (Map<String, Object>) change.get("fields");
   }
 
   private static String category(UUID id, UUID listId, String name, double position) {

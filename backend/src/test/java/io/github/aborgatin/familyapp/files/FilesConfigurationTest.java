@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.aborgatin.familyapp.FamilyAppApplication;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -66,6 +69,59 @@ class FilesConfigurationTest {
       assertThatThrownBy(() -> start("--" + variable + "= ").close())
           .as(variable)
           .satisfies(e -> assertThat(messages(e)).contains(variable + " is required"));
+    }
+  }
+
+  /** The videos' settings follow the same rules (ADR-0015), and neither stands in for the other. */
+  @Test
+  void theVideosHaveAKeyAndABucketOfTheirOwn() {
+    assertThatThrownBy(() -> start("--VIDEOS_ENCRYPTION_KEY=").close())
+        .satisfies(e -> assertThat(messages(e)).contains("VIDEOS_ENCRYPTION_KEY is required."));
+    assertThatThrownBy(() -> start("--VIDEOS_ENCRYPTION_KEY=c2hvcnQ=").close())
+        .satisfies(
+            e ->
+                assertThat(messages(e))
+                    .contains("VIDEOS_ENCRYPTION_KEY must be 32 bytes in base64."));
+    for (String variable :
+        new String[] {
+          "VIDEOS_S3_ENDPOINT",
+          "VIDEOS_S3_BUCKET",
+          "VIDEOS_S3_ACCESS_KEY_ID",
+          "VIDEOS_S3_SECRET_ACCESS_KEY"
+        }) {
+      assertThatThrownBy(() -> start("--" + variable + "= ").close())
+          .as(variable)
+          .satisfies(e -> assertThat(messages(e)).contains(variable + " is required"));
+    }
+  }
+
+  @Test
+  void aFolderKeepsTheVideosEncrypted(@TempDir Path folder) throws Exception {
+    byte[] start = "ftypmp42 Утренник".getBytes(StandardCharsets.UTF_8);
+    byte[] file = Arrays.copyOf(start, LargeEncryptedFiles.CHUNK_BYTES + 10);
+    file[file.length - 1] = 7;
+    try (ConfigurableApplicationContext app =
+        start("--VIDEOS_FOLDER=" + folder, "--VIDEOS_S3_ENDPOINT=")) {
+      LargeEncryptedFiles files = app.getBean(LargeEncryptedFiles.class);
+
+      LargeEncryptedFiles.Stored stored = files.put("links/a", new ByteArrayInputStream(file));
+
+      try (InputStream read = files.open("links/a", stored, 0, file.length).orElseThrow()) {
+        assertThat(read.readAllBytes()).isEqualTo(file);
+      }
+      try (InputStream end = files.open("links/a", stored, file.length - 3, 3).orElseThrow()) {
+        assertThat(end.readAllBytes()).isEqualTo(new byte[] {0, 0, 7});
+      }
+      try (Stream<Path> kept = Files.walk(folder)) {
+        assertThat(kept.filter(Files::isRegularFile).toList())
+            .singleElement()
+            .satisfies(
+                path ->
+                    assertThat(new String(Files.readAllBytes(path), StandardCharsets.ISO_8859_1))
+                        .doesNotContain("ftyp"));
+      }
+      files.delete("links/a");
+      assertThat(files.open("links/a", stored, 0, 1)).isEmpty();
     }
   }
 

@@ -12,7 +12,6 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import { kindIcon, type ListIcon } from './listIcon';
-import { useListIconPictures } from './listIconSets';
 import {
   CHILD_LIST_KINDS,
   hasVisibility,
@@ -108,7 +107,6 @@ export function NewListSheet({
   /** The Pin's id, one per sheet, so a second «Готово» makes no second Pin. */
   const [pinId] = useState(newPinId);
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<Field>>({});
-  const pictures = useListIconPictures();
   /** The picture and colour the Member picked, each `undefined` until picked. */
   const [picked, setPicked] = useState<Partial<ListIcon>>({});
   const [choosingIcon, setChoosingIcon] = useState(false);
@@ -200,7 +198,6 @@ export function NewListSheet({
       <IconChoice
         open={choosingIcon}
         onOpenChange={setChoosingIcon}
-        pictures={pictures}
         value={icon}
         onChange={(pick) => {
           setPicked((before) => ({ ...before, ...pick }));

@@ -7,6 +7,7 @@ import {
   type FieldMessages,
 } from '@/shared/api';
 import { dayOf, localDay, longDay, timeOf } from '@/shared/dates';
+import { trimmedOrNone } from '@/shared/text';
 import {
   ActionSheet,
   ConfirmRow,
@@ -20,9 +21,8 @@ import {
   TextAreaRow,
   useFooterLines,
 } from '@/shared/ui';
-import { trimmedOrNone } from '@/shared/text';
 import { illnessToJoin, takesEvent } from './illnessRules';
-import { type Illness, type IllnessEvent } from './medicalTypes';
+import type { Illness, IllnessEvent } from './medicalTypes';
 import {
   DOCUMENT_TYPES,
   documentFileError,

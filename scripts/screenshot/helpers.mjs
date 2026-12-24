@@ -68,8 +68,8 @@ export const connectAssistants =
  * writes one), then reloading. `actions` are `{assistant, ago, summary}` (the Assistant's code,
  * minutes before the run's now, the sentence) and what the row opens, one of: `list`, the seed's List
  * by name; `child`, the seed's Child by name, whose Medical card it is (an Assistant import, #179);
- * `path`, the app's path (`/recipes`, an import of Recipes, or a Recipe's own, #254). For an
- * `isolate` route.
+ * `path`, the app's path (`/recipes`, an import of Recipes, or a Recipe's own, #254; a Folder's or a
+ * Link's, #265). For an `isolate` route.
  */
 export const logAssistantActions =
   (...actions) =>

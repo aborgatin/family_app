@@ -4,6 +4,7 @@
 # and checks it over real HTTPS, then restarts it with `down && up` and checks data survived.
 # Caddy is published on free host ports on 127.0.0.1 (a compose override for this test only), not
 # on 80/443 as in production: a CI runner, or a local web server, may already hold those (#153).
+# The optional downloader runs too, its image built here under the same tag.
 # Used by the CI "image" job; runs locally too:
 #
 #   docker build -t ghcr.io/aborgatin/family_app:local . && scripts/deploy-stack-test.sh local
@@ -20,6 +21,8 @@ base=""
 http_base=""
 https_port=""
 
+downloader_key="stack-test-downloader-key-$RANDOM$RANDOM$RANDOM$RANDOM"
+
 cat >"$work/.env" <<EOF
 DOMAIN=localhost
 ACME_EMAIL=ops@example.com
@@ -33,8 +36,17 @@ LOGIN_LIMIT_PER_IP=3
 LOGIN_LIMIT_PER_EMAIL=100
 # No other sites: the real ones would ask Let's Encrypt for their certificates.
 SITES_DIR=$work/sites
+DOWNLOADER_SERVER_KEY=$downloader_key
 EOF
-mkdir -p "$work/sites"
+mkdir -p "$work/sites" "$work/ca"
+# In a container `localhost` is the container itself, so the downloader reaches the app by another
+# name, as it reaches it by DOMAIN in production.
+cat >"$work/sites/downloader.caddy" <<'EOF'
+family.test {
+	tls internal
+	reverse_proxy app:8080
+}
+EOF
 cat "$(dirname "$0")/lib/dev-secrets.env" >>"$work/.env"
 
 # Replaces Caddy's production ports with free ones Docker picks. HTTP/3 (443/udp) is not tested.
@@ -44,7 +56,17 @@ services:
     ports: !override
       - "127.0.0.1::80"
       - "127.0.0.1::443"
+    networks:
+      public:
+        aliases: [family.test]
+  downloader:
+    environment:
+      DOWNLOADER_APP_URL: https://family.test
+      SSL_CERT_FILE: /ca/root.crt
+    volumes:
+      - ${STACK_TEST_CA}:/ca:ro
 EOF
+export STACK_TEST_CA="$work/ca"
 
 compose() {
   docker compose --project-name "$project" --project-directory "$deploy_dir" \
@@ -52,7 +74,7 @@ compose() {
 }
 
 cleanup() {
-  compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+  compose --profile downloader down --volumes --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -238,7 +260,65 @@ check_documents_in_the_bucket() {
   logs="$(compose logs --no-color app)"
   grep -q 'Files are stored in the bucket' <<<"$logs" ||
     fail "the app does not store Document files in the bucket"
-  echo "ok   Document files go to the bucket"
+  grep -q 'Videos are stored in the bucket dev-videos' <<<"$logs" ||
+    fail "the app does not store Links' videos in their own bucket"
+  echo "ok   Document files and videos go to their buckets"
+}
+
+# The downloader (#268), started on the running stack as an operator does: with its key it gets a job
+# through Caddy and ends it; it reaches neither the database nor the app but by the public address.
+# The job's address is of no site yt-dlp knows, so nothing outside is called.
+check_downloader() {
+  local link state status host
+  [ -z "$(compose ps -q downloader)" ] || fail "the downloader runs without its profile"
+  compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$work/ca/root.crt" >/dev/null 2>&1 ||
+    fail "could not copy the certificate of Caddy's local CA"
+  chmod -R a+rX "$work"
+  link="0b5e55ed-0000-4000-8000-000000000001"
+  psql_value "
+    INSERT INTO link (id, folder_id, creator_id, address, created_at, video_state)
+    SELECT '$link', f.id, f.owner_id, 'https://family.test/no-video', now(), 'CHECKING'
+    FROM folder f LIMIT 1;
+    INSERT INTO video_download (link_id, address, any_length, wanted_at)
+    VALUES ('$link', 'https://family.test/no-video', false, now());" >/dev/null ||
+    fail "could not write a job for the downloader"
+  compose --profile downloader up -d --no-recreate downloader >/dev/null 2>&1 ||
+    fail "the downloader did not start"
+  state=""
+  for _ in $(seq 1 30); do
+    state="$(psql_value "SELECT video_state FROM link WHERE id = '$link'")"
+    [ "$state" = NOT_VIDEO ] && break
+    sleep 2
+  done
+  [ "$state" = NOT_VIDEO ] || fail "the downloader did not end its job (state: ${state:-none})"
+  echo "ok   the downloader takes a job over HTTPS and ends it"
+
+  for host in postgres:5432 app:8080 "$(container_ip postgres):5432" "$(container_ip app):8080"; do
+    if compose exec -T downloader python -c '
+import socket, sys
+host, port = sys.argv[1].rsplit(":", 1)
+socket.create_connection((host, int(port)), 3)' "$host" >/dev/null 2>&1; then
+      fail "the downloader reaches $host"
+    fi
+  done
+  compose exec -T downloader python -c '
+import socket
+socket.create_connection(("family.test", 443), 3)' || fail "the downloader does not reach Caddy"
+  echo "ok   the downloader reaches neither the database nor the app, only Caddy"
+
+  status="$(curl -ksS -o /dev/null -w '%{http_code}' -X POST "$base/api/downloader/jobs" \
+    -H "Authorization: Bearer wrong-$downloader_key")"
+  [ "$status" = 401 ] || fail "a wrong downloader key answered $status, expected 401"
+  if compose --profile downloader logs --no-color | grep -c -e "$downloader_key" -e no-video >"$work/said"; then
+    fail "the downloader's key or a job's address is in the logs"
+  fi
+  compose --profile downloader rm -sf downloader >/dev/null 2>&1 || fail "the downloader did not stop"
+  echo "ok   the downloader's key and addresses are in no log"
+}
+
+container_ip() {
+  docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$(compose ps -q "$1")" |
+    awk '{ print $1 }'
 }
 
 # An Assistant's upload URL (#180) holds its secret in the path: neither Caddy nor the app may log
@@ -269,6 +349,9 @@ check_upload_path_not_logged() {
 . "$(dirname "$0")/lib/stack-subnet.sh"
 stack_subnet_free "$deploy_dir" || { echo "FAIL: the stack's subnet is taken" >&2; exit 1; }
 
+docker build --quiet -t "ghcr.io/aborgatin/family_app-downloader:$tag" "$deploy_dir/../downloader" >/dev/null ||
+  { echo "FAIL: the downloader's image did not build" >&2; exit 1; }
+
 echo "starting stack ($project, image tag $tag)"
 start_stack
 check_https_health
@@ -279,6 +362,7 @@ check_only_caddy_publishes_ports
 check_login_limits_see_the_client_ip
 check_password_reset_command
 check_documents_in_the_bucket
+check_downloader
 
 psql_value "CREATE TABLE stack_test_marker (note text); INSERT INTO stack_test_marker VALUES ('kept');" >/dev/null ||
   fail "could not write a marker row"

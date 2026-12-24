@@ -1,6 +1,7 @@
 import type { ParseKeys } from 'i18next';
 import { GOALS_PATH } from '@/features/goals';
 import { IDEAS_PATH } from '@/features/ideas';
+import { LINKS_PATH } from '@/features/links';
 import { LISTS_PATH } from '@/features/lists';
 import { MY_CARD_PATH } from '@/features/medical';
 import { RECIPES_PATH } from '@/features/recipes';
@@ -33,7 +34,7 @@ export type Module = {
     }
 );
 
-/** The Modules in the app's own order: the live ones, then those to come and being tried out. */
+/** The Modules in the app's own order: the live ones, those being tried out, then those to come. */
 const CATALOG = [
   {
     id: 'lists',
@@ -72,8 +73,8 @@ const CATALOG = [
     label: 'home.modules.links',
     icon: 'link',
     color: 'indigo',
-    state: 'upcoming',
-    soon: 'home.soon.links',
+    state: 'trial',
+    path: LINKS_PATH,
   },
   {
     id: 'recipes',

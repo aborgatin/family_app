@@ -1,9 +1,8 @@
-import type { IconValue } from '@/shared/ui';
-import { listIconColor, listIconPicture, type ListIconPicture } from './listIconSets';
+import { iconColor, iconPicture, type IconPicture, type IconValue } from '@/shared/ui';
 import type { List, ListKind } from './listTypes';
 
 /** A List icon: a white picture on a coloured square (`IconSquare`). */
-export type ListIcon = IconValue<ListIconPicture>;
+export type ListIcon = IconValue<IconPicture>;
 
 /** Each List kind's icon, which a List shows until one is chosen for it. */
 const KIND_ICONS: Record<ListKind, ListIcon> = {
@@ -27,7 +26,7 @@ export function kindIcon(kind: ListKind | undefined): ListIcon {
 export function listIcon(list: Pick<List, 'kind' | 'icon' | 'iconColor'>): ListIcon {
   const kind = KIND_ICONS[list.kind];
   return {
-    icon: listIconPicture(list.icon) ?? kind.icon,
-    color: listIconColor(list.iconColor) ?? kind.color,
+    icon: iconPicture(list.icon) ?? kind.icon,
+    color: iconColor(list.iconColor) ?? kind.color,
   };
 }

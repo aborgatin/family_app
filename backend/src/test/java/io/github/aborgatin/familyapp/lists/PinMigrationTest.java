@@ -31,17 +31,24 @@ class PinMigrationTest {
   @Autowired DataSource dataSource;
   @Autowired JdbcTemplate jdbc;
 
+  MigrationSchema schema;
+
   @BeforeEach
+  void freshSchema() {
+    schema = new MigrationSchema(SCHEMA, dataSource, jdbc);
+    schema.drop();
+  }
+
   @AfterEach
   void dropSchema() {
-    schema().drop();
+    schema.drop();
   }
 
   @Test
   void everyMemberStartsWithEverySharedShoppingListWithNoChildPinned() {
-    migrateTo("42");
-    UUID anna = member("anna@example.com");
-    UUID boris = member("boris@example.com");
+    schema.migrateTo("42");
+    UUID anna = schema.member("anna@example.com");
+    UUID boris = schema.member("boris@example.com");
     UUID masha = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO "
@@ -58,7 +65,7 @@ class PinMigrationTest {
     list("Подарки", "WISH", "SHARED", anna, null, false);
     list("Школа", "SHOPPING", "SHARED", anna, masha, false);
 
-    migrateTo("43");
+    schema.migrateTo("43");
 
     assertThat(jdbc.queryForList("SELECT member_id, list_id, deleted FROM " + SCHEMA + ".pin"))
         .extracting(
@@ -68,28 +75,6 @@ class PinMigrationTest {
             tuple(anna, pharmacy, false),
             tuple(boris, supermarket, false),
             tuple(boris, pharmacy, false));
-  }
-
-  private void migrateTo(String version) {
-    schema().migrateTo(version);
-  }
-
-  private MigrationSchema schema() {
-    return new MigrationSchema(SCHEMA, dataSource, jdbc);
-  }
-
-  private UUID member(String email) {
-    UUID id = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO "
-            + SCHEMA
-            + ".member (id, family_id, email, password_hash, display_name, grammatical_gender)"
-            + " VALUES (?, (SELECT id FROM "
-            + SCHEMA
-            + ".family), ?, 'x', 'Имя', 'FEMININE')",
-        id,
-        email);
-    return id;
   }
 
   private UUID list(

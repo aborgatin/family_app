@@ -43,6 +43,17 @@ services:
       DOCUMENTS_S3_BUCKET: ${DOCUMENTS_S3_BUCKET:?set DOCUMENTS_S3_BUCKET in .env}
       DOCUMENTS_S3_ACCESS_KEY_ID: ${DOCUMENTS_S3_ACCESS_KEY_ID:?set DOCUMENTS_S3_ACCESS_KEY_ID in .env}
       DOCUMENTS_S3_SECRET_ACCESS_KEY: ${DOCUMENTS_S3_SECRET_ACCESS_KEY:?set DOCUMENTS_S3_SECRET_ACCESS_KEY in .env}
+      # The videos kept for Links (ADR-0015): their own bucket, token and encryption key; not backed
+      # up. As above, never add VIDEOS_FOLDER here (deployment.md "Videos of Links").
+      VIDEOS_ENCRYPTION_KEY: ${VIDEOS_ENCRYPTION_KEY:?set VIDEOS_ENCRYPTION_KEY in .env}
+      VIDEOS_S3_ENDPOINT: ${VIDEOS_S3_ENDPOINT:?set VIDEOS_S3_ENDPOINT in .env}
+      VIDEOS_S3_BUCKET: ${VIDEOS_S3_BUCKET:?set VIDEOS_S3_BUCKET in .env}
+      VIDEOS_S3_ACCESS_KEY_ID: ${VIDEOS_S3_ACCESS_KEY_ID:?set VIDEOS_S3_ACCESS_KEY_ID in .env}
+      VIDEOS_S3_SECRET_ACCESS_KEY: ${VIDEOS_S3_SECRET_ACCESS_KEY:?set VIDEOS_S3_SECRET_ACCESS_KEY in .env}
+      VIDEOS_MAX_SIZE: ${VIDEOS_MAX_SIZE:-1GB}
+      # The optional downloader's key; blank: the app has no downloads (deployment.md "The downloader").
+      DOWNLOADER_SERVER_KEY: ${DOWNLOADER_SERVER_KEY:-}
+      DOWNLOADER_HOME_KEY: ${DOWNLOADER_HOME_KEY:-}
       TZ: ${TZ:-Europe/Berlin}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/actuator/health"]
@@ -100,14 +111,49 @@ services:
       internal:
         # Must match TRUSTED_PROXIES on the app.
         ipv4_address: 172.28.14.10
+      public:
+        # The downloader finds the app's public address here, without a way round the internet.
+        aliases:
+          - ${DOMAIN}
+
+  # Optional: gets the videos of saved Links with yt-dlp (deployment.md "The downloader"). Started
+  # only with COMPOSE_PROFILES=downloader in `.env`. It handles strangers' pages and files, so it
+  # shares no network with the app or the database, has no rights and keeps nothing but its volume;
+  # its limits leave the server to the app.
+  downloader:
+    image: ghcr.io/aborgatin/family_app-downloader:${APP_IMAGE_TAG}
+    profiles: [downloader]
+    restart: unless-stopped
+    init: true
+    environment:
+      DOWNLOADER_APP_URL: https://${DOMAIN}
+      DOWNLOADER_KEY: ${DOWNLOADER_SERVER_KEY:-}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      # The files of the job at hand, and a newer yt-dlp than the image's.
+      - downloader-data:/data
+    networks:
+      public:
+    mem_limit: 768m
+    cpus: 1
+    cpu_shares: 256
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 networks:
   internal:
     ipam:
       config:
         - subnet: 172.28.14.0/24
+  # Caddy and the downloader. Its name sorts after `internal`, so that one stays Caddy's way out.
+  public:
 
 volumes:
   postgres-data:
+  downloader-data:
   caddy-data:
   caddy-config:

@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp.mcp;
 
+import static io.github.aborgatin.familyapp.LinkOperations.folder;
+import static io.github.aborgatin.familyapp.LinkOperations.linksShown;
 import static io.github.aborgatin.familyapp.ListOperations.list;
 import static io.github.aborgatin.familyapp.mcp.McpClients.call;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,9 +41,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Notifications through an Assistant (spec #167; ticket #175), end to end: Items an Assistant adds
- * over {@code /mcp} reach the other Member as a Notification that names the Assistant. The Batch
- * rules for {@code via} (mixed origins, two Assistants) are in {@code notifications.BatchesTest}.
+ * Notifications through an Assistant (spec #167; ticket #175), end to end: Items and Links (spec
+ * #235, ticket #264) an Assistant adds over {@code /mcp} reach the other Member as a Notification
+ * that names the Assistant. The Batch rules for {@code via} (mixed origins, two Assistants) are in
+ * {@code notifications.BatchesTest}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -106,6 +109,37 @@ class McpNotificationsTest {
     assertThat(gateway.endpoints()).containsExactly(ANNA_PHONE);
     assertThat(gateway.pushes().get(0).payloadJson().get("via").asText()).isEqualTo("Claude");
     assertThat(gateway.pushes().get(0).payloadJson().get("addedCount").asInt()).isEqualTo(2);
+  }
+
+  @Test
+  void linksAnAssistantAddsAreOneNotificationThroughIt() throws Exception {
+    UUID cinema = UUID.randomUUID();
+    SyncRequests.pushApplied(anna, linksShown(true), folder(cinema, "Кино", "SHARED"));
+    step.run(); // nothing is pending yet
+    claude = clients.assistantOf(boris);
+
+    call(
+        claude,
+        "add_links",
+        Map.of(
+            "folderId",
+            cinema.toString(),
+            "links",
+            List.of(
+                Map.of("address", "https://example.com/dune", "title", "Дюна"),
+                Map.of("address", "https://example.com/desert", "note", "Про пустыню"))));
+    clock.set(clock.instant().plus(Duration.ofMinutes(2)));
+    step.run();
+
+    assertThat(gateway.endpoints()).containsExactly(ANNA_PHONE);
+    assertThat(gateway.pushes().get(0).payloadJson())
+        .isEqualTo(
+            FakePushGateway.json(
+                """
+                {"type":"links","actorName":"Борис","actorGrammaticalGender":"MASCULINE",\
+                "folderName":"Кино","linkNames":["Дюна","Про пустыню"],"addedCount":2,\
+                "via":"Claude","url":"/links/folders/%s"}"""
+                    .formatted(cinema)));
   }
 
   @Test

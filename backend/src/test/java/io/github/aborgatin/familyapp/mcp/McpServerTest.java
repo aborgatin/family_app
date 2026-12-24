@@ -19,6 +19,7 @@ import io.github.aborgatin.familyapp.mcp.Assistants.Attempt;
 import io.github.aborgatin.familyapp.mcp.Assistants.Tokens;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -116,10 +117,16 @@ class McpServerTest {
             "Create Goals and Habits only when the Member asked for them; Life areas can't be"
                 + " created or changed here, use their ids from get_goals_overview.")
         .contains(
+            "To move links out of a todo list, show the Member the plan first, then add_links, and"
+                + " mark the items done only if the Member asks.")
+        .contains(
             "Before writing more than a few Recipes, run create_recipe with dryRun",
             "Documents and Recipes' covers upload in two steps",
             "so they need a shell with network access to this app's domain")
         .endsWith("Give the url of what you created.");
+    assertThat(initialized.instructions().getBytes(StandardCharsets.UTF_8))
+        .as("Claude Code cuts server instructions at 2 KB")
+        .hasSizeLessThanOrEqualTo(2048);
   }
 
   @Test
@@ -154,6 +161,12 @@ class McpServerTest {
             "add_idea",
             "comment_idea",
             "set_idea_status",
+            "list_folders",
+            "get_folder",
+            "search_links",
+            "create_folder",
+            "add_links",
+            "update_link",
             "list_recipes",
             "get_recipe",
             "create_recipe",

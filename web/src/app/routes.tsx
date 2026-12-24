@@ -18,8 +18,26 @@ import {
 } from '@/features/auth';
 import { CHILD_FIELDS_SETTINGS_PATH, ChildFieldsPage } from '@/features/child-fields';
 import { CHILD_PATH, CHILD_SETTINGS_PATH, ChildPage, ChildSettingsPage } from '@/features/children';
-import { HOME_PATH, HomePage, HOME_CHOICES_PATH, HomeChoicesPage } from '@/features/home';
+import {
+  HOME_PATH,
+  HomePage,
+  HOME_CHOICES_PATH,
+  HomeChoicesPage,
+  useModuleOn,
+} from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
+import {
+  FOLDER_PATH,
+  FOLDER_SETTINGS_PATH,
+  FolderPage,
+  FolderSettingsPage,
+  LINK_PATH,
+  LinkPage,
+  LINKS_PATH,
+  LinksPage,
+  SHORTCUT_SETTINGS_PATH,
+  ShortcutKeysPage,
+} from '@/features/links';
 import {
   CategoriesPage,
   DoneEarlierPage,
@@ -146,6 +164,10 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
+          { path: LINKS_PATH, element: <LinksPage homePath={HOME_PATH} /> },
+          { path: FOLDER_PATH, element: <FolderPage /> },
+          { path: FOLDER_SETTINGS_PATH, element: <FolderSettingsPage /> },
+          { path: LINK_PATH, element: <LinkPage /> },
           { path: RECIPES_PATH, element: <RecipesPage homePath={HOME_PATH} /> },
           { path: RECIPE_PATH, element: <RecipePage /> },
           { path: RECIPE_EDIT_PATH, element: <RecipeEditPage /> },
@@ -186,7 +208,13 @@ export const routes: RouteObject[] = [
           { path: INVITE_PATH, element: <InvitePage /> },
           {
             path: SETTINGS_PATH,
-            element: <SettingsPage homePath={HOME_PATH} homeChoicesPath={HOME_CHOICES_PATH} />,
+            element: (
+              <SettingsPage
+                homePath={HOME_PATH}
+                homeChoicesPath={HOME_CHOICES_PATH}
+                useModuleOn={useModuleOn}
+              />
+            ),
           },
           { path: HOME_CHOICES_PATH, element: <HomeChoicesPage /> },
           { path: SETTINGS_PROFILE_PATH, element: <ProfilePage /> },
@@ -195,6 +223,10 @@ export const routes: RouteObject[] = [
           {
             path: ASSISTANTS_SETTINGS_PATH,
             element: <AssistantsPage settingsPath={SETTINGS_PATH} />,
+          },
+          {
+            path: SHORTCUT_SETTINGS_PATH,
+            element: <ShortcutKeysPage settingsPath={SETTINGS_PATH} />,
           },
           { path: ACTIONS_PATH, element: <AssistantActionsPage /> },
           { path: SETTINGS_FAMILY_PATH, element: <FamilyPage /> },

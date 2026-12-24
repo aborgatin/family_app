@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -119,6 +120,17 @@ public final class Browser {
           }
         });
     return write(request);
+  }
+
+  /** A {@code POST} of a body as its bytes, such as a form the app reads as it arrives. */
+  public ResultActions postBytes(String path, String contentType, byte[] body) throws Exception {
+    return write(MockMvcRequestBuilders.post(path).contentType(contentType).content(body));
+  }
+
+  /** A request without a body, with this header. */
+  public ResultActions send(HttpMethod method, String path, String header, String value)
+      throws Exception {
+    return perform(MockMvcRequestBuilders.request(method, path).header(header, value));
   }
 
   private ResultActions write(MockHttpServletRequestBuilder request) throws Exception {

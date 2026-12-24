@@ -18,3 +18,21 @@ const NUMBER = new Intl.NumberFormat('ru', { maximumFractionDigits: 3 });
 export function formatNumber(value: number): string {
   return NUMBER.format(value);
 }
+
+const UNITS = ['megabyte', 'gigabyte'] as const;
+
+/** How large a large file is, a video: «2,4 МБ», «48 МБ», «1 ГБ»; at least «0,1 МБ». */
+export function formatFileSize(bytes: number): string {
+  let size = Math.max(0.1, bytes / 1024 ** 2);
+  let unit = 0;
+  // Rounded first, so what would read «1 024 МБ» is «1 ГБ».
+  while (unit < UNITS.length - 1 && Math.round(size) >= 1024) {
+    size /= 1024;
+    unit += 1;
+  }
+  return new Intl.NumberFormat('ru', {
+    style: 'unit',
+    unit: UNITS[unit],
+    maximumFractionDigits: size < 10 ? 1 : 0,
+  }).format(size);
+}

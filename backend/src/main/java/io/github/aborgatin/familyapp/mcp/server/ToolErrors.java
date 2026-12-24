@@ -84,6 +84,15 @@ public final class ToolErrors {
   /** {@code comment_idea} asking the author on the Member's own Idea: the app's own code. */
   static final String IDEA_QUESTION_FROM_AUTHOR = "idea.question_from_author";
 
+  /** A Folder that is not there, or that the Member doesn't see: the app's own code. */
+  static final String FOLDER_NOT_FOUND = "folder.not_found";
+
+  /** A Link that is not there, or in a Folder the Member doesn't see (ticket #265). */
+  static final String LINK_NOT_FOUND = "link.not_found";
+
+  /** An address that is not http or https ({@code params.address}): the app's own code. */
+  static final String LINK_ADDRESS_INVALID = "link.address_invalid";
+
   /** A Recipe that is not there, or deleted (ticket #254): the app's own code. */
   static final String RECIPE_NOT_FOUND = "recipe.not_found";
 
@@ -142,6 +151,16 @@ public final class ToolErrors {
                   + " с прогрессом «Число»."),
           Map.entry(
               IDEA_NOT_FOUND, "Такой идеи нет: возможно, её удалили. Возьмите id из list_ideas."),
+          Map.entry(
+              FOLDER_NOT_FOUND,
+              "Такой папки нет или она вам не видна. Возьмите id из list_folders."),
+          Map.entry(
+              LINK_NOT_FOUND,
+              "Такой ссылки нет или она вам не видна. Найдите её через search_links."),
+          Map.entry(
+              LINK_ADDRESS_INVALID,
+              "Адрес из params.address не подходит: нужен адрес сайта, который начинается с"
+                  + " http:// или https://. Ничего не сохранено."),
           Map.entry(
               RECIPE_NOT_FOUND,
               "Такого рецепта нет: возможно, его удалили. Возьмите id из list_recipes."),

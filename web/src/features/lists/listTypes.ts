@@ -53,7 +53,7 @@ export interface List {
    */
   keepBoughtInPlace?: boolean;
   /**
-   * The List icon's picture (ticket #212), a code of `LIST_ICON_PICTURES`; none (`null`, or absent
+   * The List icon's picture (ticket #212), a code of `ICON_PICTURES`; none (`null`, or absent
    * on a row pulled before it existed) shows the List kind's picture.
    */
   icon?: string | null;

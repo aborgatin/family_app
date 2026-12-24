@@ -24,6 +24,8 @@ const ILLNESS =
   '/children/33333333-3333-4333-8333-333333333333/medical/illnesses/44444444-4444-4444-8444-444444444444';
 const IDEA = '/ideas/55555555-5555-4555-8555-555555555555';
 
+const FOLDER = '/links/folders/66666666-6666-4666-8666-666666666666';
+
 const SHOWN: Record<string, PushMessage> = {
   notificationOneItem: { title: 'Продукты', body: 'Борис добавил «Молоко»', url: LIST },
   notificationThreeItems: {
@@ -87,6 +89,17 @@ const SHOWN: Record<string, PushMessage> = {
     title: 'Борис через Claude перевёл идею в «В работе»',
     body: 'Подарки',
     url: IDEA,
+  },
+  linksOne: { title: 'Борис добавил ссылку в «Кино»', body: 'Дюна', url: FOLDER },
+  linksMoreThanNames: {
+    title: 'Борис добавил 5 ссылок в «Кино»',
+    body: 'Дюна, Посмотреть вместе, https://example.com/film…',
+    url: FOLDER,
+  },
+  linksThroughAssistant: {
+    title: 'Борис через Claude добавил 2 ссылки в «Кино»',
+    body: 'Дюна, Пустыня',
+    url: FOLDER,
   },
 };
 
