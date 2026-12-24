@@ -25,8 +25,8 @@ interface ActionSheetProps {
 /**
  * Asks before something that can't be undone (deleting, logging out). Narrow windows: an iOS
  * action sheet sliding up from the bottom, «Отменить» in its own block. Wide windows: a centred
- * dialog. Focus moves into it and back to what had it before (the row, or «⋯» for an
- * entry of its menu); Esc or a tap outside cancels.
+ * dialog. Focus moves into it and back to what had it before (the row, or «⋯» for an entry of its
+ * menu), nowhere if that is gone; Esc or a tap outside cancels.
  */
 export function ActionSheet({ open, onOpenChange, title, message, actions }: ActionSheetProps) {
   const { t } = useTranslation();

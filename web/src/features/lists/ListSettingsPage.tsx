@@ -44,9 +44,10 @@ interface ListSettingsPageProps {
  * Visibility («Личный» / «Общий») only for the Owner and never for a Wish list or a Child list
  * (the server enforces all three), «Без уведомлений» on a Shared list (Child lists included; Mute,
  * the Member's own, through `useMute`) and a Shopping list's «Категории» with «Переносить
- * купленное вниз» (Keep bought in place). Deleting is in the List menu (`useListMenu`). A List that disappears while open says so. A Goal list has no settings
- * (always Private, deleted with its Goal; the server refuses a Visibility change), so the screen,
- * reachable only by its address, goes to its Goal page. Data only through `useLists()`.
+ * купленное вниз» (Keep bought in place). Deleting is in the List menu (`useListMenu`). A List that
+ * disappears while open says so. A Goal list has no settings (always Private, deleted with its
+ * Goal; the server refuses a Visibility change), so the screen, reachable only by its address, goes
+ * to its Goal page. Data only through `useLists()`.
  */
 export function ListSettingsPage({ homePath, useGoalHome }: ListSettingsPageProps) {
   const { t } = useTranslation();

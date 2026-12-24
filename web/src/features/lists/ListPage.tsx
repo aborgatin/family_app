@@ -24,7 +24,8 @@ interface ListPageProps {
  * opened from, Home or «Списки» («Списки» when opened directly), a Child list's to the Child page
  * (`useListBack`), and there too once the List is deleted, replacing the history entry. A List
  * that disappears while open says so. A Goal list has no List screen: its Goal page shows its
- * Items, so the screen goes there (where an Item's screen goes back to as well). Data only through `useLists()`.
+ * Items, so the screen goes there (where an Item's screen goes back to as well). Data only through
+ * `useLists()`.
  */
 export function ListPage({ homePath, useGoalHome, aboveShoppingList: Above }: ListPageProps) {
   const { t } = useTranslation();

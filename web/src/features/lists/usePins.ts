@@ -58,8 +58,9 @@ export function usePin(
 }
 
 /**
- * The List menu's entry (`useListMenu`) pinning the List to Home, «Закрепить на главной», or on a pinned List «Открепить
- * от главной»; applied at once. `undefined` until the Pins are read, or without a List.
+ * The List menu's entry (`useListMenu`) pinning the List to Home, «Закрепить на главной», or on a
+ * pinned List «Открепить от главной»; applied at once. `undefined` until the Pins are read, or
+ * without a List.
  */
 export function usePinMenuItem(listId: string | undefined): NavMenuItem | undefined {
   const { t } = useTranslation();
