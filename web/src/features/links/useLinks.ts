@@ -103,14 +103,17 @@ export function shownTitle(
 }
 
 /** The description shown: the Members' own, without one the page's (the server's `SavedLink`). */
-export function shownDescription(
-  link: Pick<LinkRow, 'description' | 'pageDescription'>,
-): string | null {
-  return link.description ?? link.pageDescription ?? null;
+export function shownDescription(link: LinkRow): string | null {
+  return shownText(link, 'description');
 }
 
-/** What the source says where a Member may write their own text; `null` for nothing, or a note. */
-export function sourceText(
+/** The text a field of the Link's screen holds: the Members' own, without one the page's. */
+export function shownText(link: LinkRow, field: keyof EditedTexts): string | null {
+  return link[field] ?? pageText(link, field);
+}
+
+/** What the page says where a Member may write their own text; `null` for nothing, or a note. */
+function pageText(
   link: Pick<LinkRow, 'pageTitle' | 'pageDescription'>,
   field: keyof EditedTexts,
 ): string | null {
@@ -239,7 +242,7 @@ export function useLinks() {
 
   /**
    * Saves one text as typed and resolves with the one then shown. A title or description left
-   * empty, or equal to the source's, is none of the Members' own, so the source's shows (as the
+   * empty, or equal to the page's, is none of the Members' own, so the page's shows (as the
    * server's `SavedLink.ownText`). A text with a problem is rejected as its field error, unsaved.
    */
   const change = useCallback(
@@ -248,11 +251,11 @@ export function useLinks() {
       if (code !== undefined) {
         throw new ApiError(400, 'validation.failed', { errors: [{ field, code }] });
       }
-      const source = sourceText(link, field);
+      const page = pageText(link, field);
       const value = trimmedOrNone(typed);
-      const own = value === source ? null : value;
+      const own = value === page ? null : value;
       await upsertRow('link', link.id, { [field]: own });
-      return own ?? source ?? '';
+      return own ?? page ?? '';
     },
     [],
   );

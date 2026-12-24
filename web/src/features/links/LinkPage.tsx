@@ -27,8 +27,8 @@ import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
 import {
   foldersFor,
+  shownText,
   shownTitle,
-  sourceText,
   useLinks,
   type EditedTexts,
   type Link,
@@ -145,7 +145,7 @@ function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
 function useDetail(link: Link, field: keyof EditedTexts, change: Links['change']) {
   return useAutoSaveText({
     name: field,
-    saved: link[field] ?? sourceText(link, field) ?? '',
+    saved: shownText(link, field) ?? '',
     save: useCallback((value: string) => change(link, field, value), [link, field, change]),
   });
 }

@@ -168,10 +168,10 @@ plus spacing `n`).
 
 - **Auto-save** for editing what exists: text saves on blur or Enter, a choice saves on tap. Esc
   puts the saved value back. When the saved value changes from elsewhere (a pull, or the server's
-  copy after a rejected change), a row the Member isn't editing shows it; a text field they are in,
-even with nothing typed yet, shows it once they leave, and left as it was it saves nothing. A
-spinner appears at the
-  right of the row only after ~400 ms. No success toast or checkmark.
+  copy after a rejected change), a row the Member isn't editing shows it, also a text field they are
+  in with nothing typed yet; what they typed stays. Typed back to what it was, a field saves nothing
+  and shows the new value. A spinner appears at the right of the row only after ~400 ms. No success
+  toast or checkmark.
 - **On failure** the typed value stays; a red message goes in the group footer under the row («Не
   удалось сохранить. Проверьте соединение.») with «Повторить». A change the server rejected later,
   after the sync push, is not a footer line: the screen may be gone by then, so a `Toast` says «Не

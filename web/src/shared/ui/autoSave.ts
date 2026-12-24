@@ -124,9 +124,11 @@ interface AutoSaveTextOptions extends AutoSaveOptions<string> {
 
 /**
  * A text value that saves itself: spread `input` onto an `InputRow`. Esc puts the saved value
- * back; after a failure the typed text stays and `failure` offers «Повторить». A `saved` value that
- * changes while the Member is in the field waits until they leave it; left as they found it, the
- * field saves nothing and shows the new one.
+ * back; after a failure the typed text stays and `failure` offers «Повторить». While nothing is typed
+ * the field shows a `saved` value that changes, also with the focus in it, so that typing never
+ * starts from a text older than the other Member's. A `saved` value that changes after typing began
+ * doesn't replace what is typed; typed back to what it started from, the field saves nothing and
+ * shows the new one.
  */
 export function useAutoSaveText({ name, saved, save, required = false }: AutoSaveTextOptions) {
   const { t } = useTranslation();
@@ -135,7 +137,6 @@ export function useAutoSaveText({ name, saved, save, required = false }: AutoSav
   const savedRef = useRef(saved);
   /** The saved text the Member's typing starts from: a draft equal to it is untouched. */
   const startRef = useRef(saved);
-  const inField = useRef(false);
   const sending = useRef<string>(undefined);
   const { busy, failure, fail, clear, run } = useSaving(name);
 
@@ -152,27 +153,18 @@ export function useAutoSaveText({ name, saved, save, required = false }: AutoSav
 
   useEffect(() => {
     savedRef.current = saved;
-    // Untouched since the last save, and nobody is in the field: follow the saved value.
-    if (
-      draftRef.current === startRef.current &&
-      !inField.current &&
-      sending.current === undefined
-    ) {
-      follow();
-    }
+    if (sending.current !== undefined) return;
+    // Untouched since the last save, or typed the same: follow the saved value.
+    if (draftRef.current === startRef.current || draftRef.current === saved) follow();
   }, [saved, follow]);
 
-  const enter = useCallback(() => {
-    inField.current = true;
-  }, []);
-
   const commit = useCallback(() => {
-    inField.current = false;
     const value = draftRef.current;
     if (value === sending.current) return;
+    // While another text is being saved, going back to the one before it is a change to save too.
     if (
-      value === savedRef.current ||
-      (value === startRef.current && sending.current === undefined)
+      sending.current === undefined &&
+      (value === savedRef.current || value === startRef.current)
     ) {
       follow();
       clear();
@@ -208,15 +200,7 @@ export function useAutoSaveText({ name, saved, save, required = false }: AutoSav
     failure,
     busy,
     /** Spread onto an `InputRow`. */
-    input: {
-      name,
-      value: draft,
-      onChange: setDraft,
-      onEnter: enter,
-      onCommit: commit,
-      onRevert: revert,
-      busy,
-    },
+    input: { name, value: draft, onChange: setDraft, onCommit: commit, onRevert: revert, busy },
   };
 }
 

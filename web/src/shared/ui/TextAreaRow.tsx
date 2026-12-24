@@ -16,8 +16,6 @@ interface TextAreaRowProps {
   name: string;
   value: string;
   onChange: (value: string) => void;
-  /** Auto-save: called when the field takes the focus, which its saved value then waits out. */
-  onEnter?: () => void;
   /** Auto-save (`useAutoSaveText()`): called when the field is left. */
   onCommit?: () => void;
   /** Esc: put the saved value back. */
@@ -42,7 +40,6 @@ export function TextAreaRow({
   name,
   value,
   onChange,
-  onEnter,
   onCommit,
   onRevert,
   busy = false,
@@ -96,7 +93,6 @@ export function TextAreaRow({
         }}
         onFocus={() => {
           setEditing(true);
-          onEnter?.();
         }}
         onBlur={() => {
           setEditing(false);

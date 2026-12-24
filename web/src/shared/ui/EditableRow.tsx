@@ -109,8 +109,6 @@ export interface RowInputProps {
   name: string;
   value: string;
   onChange: (value: string) => void;
-  /** Auto-save: called when the field takes the focus, which its saved value then waits out. */
-  onEnter?: () => void;
   /** Called on blur and on Enter. */
   onCommit: () => void;
   /** Esc: put the saved value back. */
@@ -128,8 +126,6 @@ export interface RowSecondaryProps {
   name: string;
   value: string;
   onChange: (value: string) => void;
-  /** Auto-save: called when the field takes the focus, which its saved value then waits out. */
-  onEnter?: () => void;
   /** Called on blur. */
   onCommit: () => void;
   /** Esc: put the saved value back. */
@@ -377,7 +373,6 @@ function RowInput({
   name,
   value,
   onChange,
-  onEnter,
   onCommit,
   onRevert,
   muted = false,
@@ -404,7 +399,6 @@ function RowInput({
       onChange={(event) => {
         onChange(event.target.value);
       }}
-      onFocus={onEnter}
       onBlur={onCommit}
       onKeyDown={onKeyDown}
       aria-invalid={invalid}
@@ -425,7 +419,6 @@ function SecondaryInput({
   name,
   value,
   onChange,
-  onEnter,
   onCommit,
   onRevert,
   takeFocus,
@@ -463,7 +456,6 @@ function SecondaryInput({
       onChange={(event) => {
         onChange(event.target.value);
       }}
-      onFocus={onEnter}
       onBlur={onCommit}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {

@@ -14,8 +14,6 @@ interface DateRowProps {
   /** `YYYY-MM-DD` (a `time`: `HH:MM`), or `''` for none. */
   value: string;
   onChange: (value: string) => void;
-  /** Auto-save: called when the field takes the focus, which its saved value then waits out. */
-  onEnter?: () => void;
   /**
    * Auto-save (`useAutoSaveText()`): called on blur, on Enter, and right after clearing. Without
    * it, Enter submits a surrounding form.
@@ -40,7 +38,6 @@ export function DateRow({
   type = 'date',
   value,
   onChange,
-  onEnter,
   onCommit,
   onRevert,
   busy = false,
@@ -79,7 +76,6 @@ export function DateRow({
           onChange={(event) => {
             onChange(event.target.value);
           }}
-          onFocus={onEnter}
           onBlur={onCommit}
           onKeyDown={onKeyDown}
           aria-invalid={invalid}

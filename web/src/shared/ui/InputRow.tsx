@@ -15,8 +15,6 @@ interface InputRowProps {
   name: string;
   value: string;
   onChange: (value: string) => void;
-  /** Auto-save: called when the field takes the focus, which its saved value then waits out. */
-  onEnter?: () => void;
   /**
    * Auto-save (`useAutoSaveText()`): called on blur and on Enter, which then no longer submits a
    * surrounding form.
@@ -49,7 +47,6 @@ export function InputRow({
   name,
   value,
   onChange,
-  onEnter,
   onCommit,
   onRevert,
   busy = false,
@@ -84,7 +81,6 @@ export function InputRow({
       onChange={(event) => {
         onChange(event.target.value);
       }}
-      onFocus={onEnter}
       onBlur={onCommit}
       onKeyDown={onKeyDown}
       aria-invalid={invalid}

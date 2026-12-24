@@ -150,8 +150,10 @@ describe('Editing the title and description', () => {
     await waitFor(() => {
       expect(pushed()).toEqual([{ title: null }, { description: null }]);
     });
-    expect(await title()).toHaveValue('Сырники за 15 минут…');
-    expect(await description()).toHaveValue(TEXT);
+    await waitFor(async () => {
+      expect(await title()).toHaveValue('Сырники за 15 минут…');
+      expect(await description()).toHaveValue(TEXT);
+    });
     unmount();
 
     renderApp(`/links/${bare.id}`);
@@ -161,8 +163,10 @@ describe('Editing the title and description', () => {
     await waitFor(() => {
       expect(pushed().slice(2)).toEqual([{ title: null }, { description: null }]);
     });
-    expect(await title()).toHaveValue('');
-    expect(await description()).toHaveValue('');
+    await waitFor(async () => {
+      expect(await title()).toHaveValue('');
+      expect(await description()).toHaveValue('');
+    });
   });
 
   it('works offline: a cleared text gives way to the source’s, a written one is sent later', async () => {
@@ -209,11 +213,13 @@ describe('Editing the title and description', () => {
     await waitFor(() => {
       expect(pushed()).toEqual([{ title: null }]);
     });
-    expect(await title()).toHaveValue('Сырники за 15 минут…');
-    expect(await description()).toHaveValue(TEXT);
+    await waitFor(async () => {
+      expect(await title()).toHaveValue('Сырники за 15 минут…');
+      expect(await description()).toHaveValue(TEXT);
+    });
   });
 
-  it('shows the source’s text once it arrives, but not in a field being edited', async () => {
+  it('shows the source’s text once it arrives, but not in place of what is being typed', async () => {
     syncServer.seed('link', [{ ...post, pageTitle: null, pageDescription: null }]);
     const user = userEvent.setup();
     renderApp(`/links/${post.id}`);
@@ -229,11 +235,10 @@ describe('Editing the title and description', () => {
     await waitFor(async () => {
       expect(await description()).toHaveValue(TEXT);
     });
-    expect(await title()).toHaveValue('');
-
-    // Left as it was, it shows the source's text too, and nothing is the Member's own.
-    await user.tab();
     expect(await title()).toHaveValue('Сырники за 15 минут…');
+
+    // Left as it is, nothing is the Member's own.
+    await user.tab();
 
     await user.type(await description(), '!');
     syncServer.change('link', post.id, { pageTitle: 'Сырники', pageDescription: 'Другое' });

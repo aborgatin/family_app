@@ -160,8 +160,7 @@ class McpLinksToolsTest {
 
   @Test
   void aLinkWithoutATitleHasItsPages() throws Exception {
-    // As the server writes what it read of the page (links.LinkPreviewsTest).
-    jdbc.update("UPDATE link SET page_title = 'Шарф на зиму' WHERE id = ?", gift);
+    pageSays(gift, "Шарф на зиму", null);
     McpSyncClient annas = clients.assistantOf(anna);
 
     String found = call(annas, "search_links", Map.of("text", "зиму"));
@@ -169,17 +168,14 @@ class McpLinksToolsTest {
 
     String own = call(annas, "update_link", Map.of("linkId", gift.toString(), "title", "Бабушке"));
     assertThat(JsonPath.<String>read(own, "$.link.title")).isEqualTo("Бабушке");
-    Map<String, Object> cleared = new HashMap<>();
-    cleared.put("linkId", gift.toString());
-    cleared.put("title", null);
+    Map<String, Object> cleared = withText(gift, "title", null);
     assertThat(JsonPath.<String>read(call(annas, "update_link", cleared), "$.link.title"))
         .isEqualTo("Шарф на зиму");
   }
 
   @Test
   void theDescriptionIsApartFromTheNoteWhereverALinkIsGiven() throws Exception {
-    // As the server writes what it read of the page (links.LinkPreviewsTest).
-    jdbc.update("UPDATE link SET page_description = 'О пустыне' WHERE id = ?", film);
+    pageSays(film, null, "О пустыне");
     McpSyncClient annas = clients.assistantOf(anna);
 
     String folder = call(annas, "get_folder", Map.of("folderId", cinema.toString()));
@@ -483,8 +479,7 @@ class McpLinksToolsTest {
 
   @Test
   void updateLinkSetsAndClearsTheDescription() throws Exception {
-    // As the server writes what it read of the page (links.LinkPreviewsTest).
-    jdbc.update("UPDATE link SET page_description = 'О пустыне' WHERE id = ?", film);
+    pageSays(film, null, "О пустыне");
     McpSyncClient annas = clients.assistantOf(anna);
 
     String set = call(annas, "update_link", described("Первая серия\n\nПро червей"));
@@ -505,10 +500,7 @@ class McpLinksToolsTest {
 
   @Test
   void updateLinkWithTheTextsThatAreThereWritesAndLogsNothing() throws Exception {
-    // As the server writes what it read of the page (links.LinkPreviewsTest).
-    jdbc.update(
-        "UPDATE link SET page_title = 'Шарф на зиму', page_description = 'Из шерсти' WHERE id = ?",
-        gift);
+    pageSays(gift, "Шарф на зиму", "Из шерсти");
     pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"Первая серия\"}"));
     McpSyncClient annas = clients.assistantOf(anna);
     long before = SyncRequests.version(SyncRequests.pull(anna, 0));
@@ -538,10 +530,24 @@ class McpLinksToolsTest {
 
   /** {@code update_link} of the film with this description, {@code null} to clear it. */
   private Map<String, Object> described(String description) {
+    return withText(film, "description", description);
+  }
+
+  /** {@code update_link} of one text, {@code null} to clear it. */
+  private static Map<String, Object> withText(UUID link, String field, String text) {
     Map<String, Object> update = new HashMap<>();
-    update.put("linkId", film.toString());
-    update.put("description", description);
+    update.put("linkId", link.toString());
+    update.put(field, text);
     return update;
+  }
+
+  /** What the server read of the Link's page, as it writes it (links.LinkPreviewsTest). */
+  private void pageSays(UUID link, String title, String description) {
+    jdbc.update(
+        "UPDATE link SET page_title = ?, page_description = ? WHERE id = ?",
+        title,
+        description,
+        link);
   }
 
   @Test

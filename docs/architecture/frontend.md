@@ -1894,9 +1894,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   between «Название» and «Заметка», also empty, but never on a video from a phone.
 - **Editing the title and description** (#282): both fields hold the text shown, not a placeholder.
   Clearing one shows the page's again (`useLinks().change` resolves with the text then shown), also
-  offline. The page's text arriving meanwhile shows in a field nobody is in (`useAutoSaveText`).
-  Only a phone's video has a placeholder in «Название», «Видео». Tested by
-  `linkDescriptions.test.tsx`.
+  offline. The page's text arriving meanwhile shows in a field with nothing typed
+  (`useAutoSaveText`). Only a phone's video has a placeholder in «Название», «Видео». Tested by
+  `linkDescriptions.test.tsx`, the hook by `shared/ui/autoSave.test.tsx`.
 - **Previews** (#263): `pageTitle`, `pageDescription` and `pictureId` come with the pull some time
   after the Link is saved. `LinkPicture` is the picture of a row and of
   «Открыть»: `GET /api/links/pictures/<id>` as a plain lazy image over the source's icon, never kept
