@@ -1,4 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { useRef } from 'react';
 import { controlClasses } from './controlStyles';
 import { Icon } from './Icon';
 import { useScopedNavigate } from './linkState';
@@ -16,6 +17,8 @@ export type NavMenuItem =
       label: string;
       /** What picking it does («Скопировать ссылку»). */
       onSelect: () => void;
+      /** Red: it deletes something («Удалить»). */
+      destructive?: boolean;
     };
 
 interface NavMenuProps {
@@ -36,9 +39,11 @@ interface NavMenuProps {
  */
 export function NavMenu({ label, icon = 'more', items }: NavMenuProps) {
   const navigate = useScopedNavigate();
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
+        ref={trigger}
         aria-label={label}
         disabled={items.length === 0}
         className={controlClasses('plain')}
@@ -56,12 +61,19 @@ export function NavMenu({ label, icon = 'more', items }: NavMenuProps) {
               key={item.label}
               onSelect={() => {
                 if ('to' in item) void navigate(item.to);
-                else item.onSelect();
+                else {
+                  // Before the menu goes: a sheet the action opens gives the focus back to «⋯».
+                  trigger.current?.focus();
+                  item.onSelect();
+                }
               }}
               className={
-                'flex cursor-pointer items-center rounded-md px-3 py-1.5 text-label outline-none ' +
+                'flex cursor-pointer items-center rounded-md px-3 py-1.5 outline-none ' +
                 'select-none pointer-coarse:min-h-11 data-highlighted:bg-accent ' +
-                'data-highlighted:text-on-accent'
+                'data-highlighted:text-on-accent ' +
+                ('destructive' in item && item.destructive === true
+                  ? 'text-destructive'
+                  : 'text-label')
               }
             >
               {item.label}

@@ -517,41 +517,47 @@ The synced hooks:
   when «Новый список» opens. Used by `ListsSection` (the Child page), `PinnedSection` (Home),
   `ListsPage`, `ListPage` and `ListSettingsPage`. The List screen (`ListPage`, `/lists/:id`) has the
   List's name as its title and only the Items (`ItemsSection`, below); its nav bar has a «⋯»
-  `NavMenu` («Ещё», #214) with «Закрепить на главной», or on a pinned List «Открепить от главной»
-  (`usePinMenuItem(listId)`, applied at once, offline too), then «Настройки», which opens
-  `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the List's origin goes along,
-  `ListScreens`), a `Page` «Настройки списка» back to the List (the back button shows its
-  name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's
-  `IconSquare` as its value, opening `IconChoice`; each pick is
-  `save(id, {icon})` or `save(id, {iconColor})` at once, only the field picked, so the other stays
-  `null` (the kind's) if it was, offline too, by either Member) and Visibility «Личный» /
-  «Общий» only when the Member is the Owner, or `ownerId` is still unset, and never for a Wish list:
-  `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared
-  with «Новый список»), then on a Shared list (Child lists included; none on a Private one)
-  `MuteSection` (#111): a `GroupedSection` with the `SwitchRow` «Без уведомлений» and the footer «Не
-  присылать уведомления о новых товарах / задачах / желаниях в этом списке. Напоминания и
-  назначенные вам задачи придут.» (the noun by kind, `KIND_TEXTS[kind].muteAbout`). It reads and
-  writes through `useMute(listId)` (`useRows('mute')`, `upsertRow` / `deleteRow`), so it switches at
-  once, offline too: on creates a Mute (`listId`, a new `crypto.randomUUID()`), off deletes every
-  Mute of the List (two devices Muting offline make two). The pull brings only the Member's own
-  Mutes. Then on a Shopping list `CategoriesSection`: a `GroupedSection` with a «Категории» row and
-  under it the `SwitchRow` «Переносить купленное вниз» (#147), the negation of the List's
-  `keepBoughtInPlace` (on when it is `false` or absent), auto-saved with `useAutoSaveChoice()`
-  through `useLists().save(id, {keepBoughtInPlace})`, so a flip is one List upsert, offline too; the
-  footer reads «Выключите, чтобы купленное оставалось в своей категории — например, в списке
-  подарков.» Todo and Wish lists have neither. The «Категории» row opens `CategoriesPage`
-  (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page` «Категории» back to the
-  settings, one `GroupedSection` with `edit` whose `SortableList` has the Categories and the Unnamed
-  category («Без категории», `muted`, no `confirm`: it can only be moved) in `categoryOrder()`, each
-  Category renamed in place (auto-saved, «Категория „…“») and deleted after «Удалить „…“?» with «N
-  товар останется / товара останутся / товаров останутся в списке без категории» (open and Done
-  Items; no message when empty), and an `AddRow` «Новая категория» that adds at the end. Any Member
-  who sees the List may do it all, offline too. Then, again only for the Owner (or while `ownerId`
-  is unset), «Удалить список» in its own `GroupedSection` (`DeleteListSection`, a `ConfirmRow`,
-  «Удалить „{{name}}“ со всем содержимым?», then back to Home). A List that is unknown, or
-  disappears while either screen is open (deleted, or made Private by its Owner: the pull's
-  tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with the back link to
-  Home (`ListMissing`). **List icons** (#211): `listIcon(list)` (`lists/listIcon.ts`) gives the
+  `NavMenu` («Ещё», #214) with the **List menu** (#286), whose entries, order and rules come from
+  one place, `useListMenu(list, leave?)` → `{items, question}`: «Настройки», the Pin entry
+  «Закрепить на главной» / «Открепить от главной» (`usePinMenuItem(listId)`, applied at once,
+  offline too; left out until the Pins are read) and, only for the Owner (`useOwnsList(list)`: also
+  while `ownerId` is still unset), «Удалить» in red. A Goal list gets only the Pin entry (the server
+  would let the Owner delete it without its Goal); its Goal page takes it as
+  `useGoalListMenuItems(goalId)`. «Удалить» opens `question`, an `ActionSheet` the screen places
+  beside its menu: «Удалить „{{name}}“ со всем содержимым?», for a Shared List with «Список пропадёт
+  у вас обоих.» after it; then `leave()` runs and the List is deleted (`deleteList(id)`), offline
+  too. The List screen's `leave` goes where its back goes (`useListBack`), replacing the history
+  entry. «Настройки» opens `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the
+  List's origin goes along, `ListScreens`), a `Page` «Настройки списка» back to the List (the back
+  button shows its name): a `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212:
+  the List's `IconSquare` as its value, opening `IconChoice`; each pick is `save(id, {icon})` or
+  `save(id, {iconColor})` at once, only the field picked, so the other stays `null` (the kind's) if
+  it was, offline too, by either Member) and Visibility «Личный» / «Общий» only for the Owner
+  (`useOwnsList`), and never for a Wish list: `hasVisibility(kind)`; the segments are
+  `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared with «Новый список»), then on a
+  Shared list (Child lists included; none on a Private one) `MuteSection` (#111): a `GroupedSection`
+  with the `SwitchRow` «Без уведомлений» and the footer «Не присылать уведомления о новых товарах /
+  задачах / желаниях в этом списке. Напоминания и назначенные вам задачи придут.» (the noun by kind,
+  `KIND_TEXTS[kind].muteAbout`). It reads and writes through `useMute(listId)` (`useRows('mute')`,
+  `upsertRow` / `deleteRow`), so it switches at once, offline too: on creates a Mute (`listId`, a
+  new `crypto.randomUUID()`), off deletes every Mute of the List (two devices Muting offline make
+  two). The pull brings only the Member's own Mutes. Then on a Shopping list `CategoriesSection`: a
+  `GroupedSection` with a «Категории» row and under it the `SwitchRow` «Переносить купленное вниз»
+  (#147), the negation of the List's `keepBoughtInPlace` (on when it is `false` or absent),
+  auto-saved with `useAutoSaveChoice()` through `useLists().save(id, {keepBoughtInPlace})`, so a
+  flip is one List upsert, offline too; the footer reads «Выключите, чтобы купленное оставалось в
+  своей категории — например, в списке подарков.» Todo and Wish lists have neither. The «Категории»
+  row opens `CategoriesPage` (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page`
+  «Категории» back to the settings, one `GroupedSection` with `edit` whose `SortableList` has the
+  Categories and the Unnamed category («Без категории», `muted`, no `confirm`: it can only be moved)
+  in `categoryOrder()`, each Category renamed in place (auto-saved, «Категория „…“») and deleted
+  after «Удалить „…“?» with «N товар останется / товара останутся / товаров останутся в списке без
+  категории» (open and Done Items; no message when empty), and an `AddRow` «Новая категория» that
+  adds at the end. Any Member who sees the List may do it all, offline too. The settings have no way
+  to delete the List: that is in the List menu. A List that is unknown, or disappears while either
+  screen is open (deleted, or made Private by its Owner: the pull's tombstone removes it), shows
+  «Такого списка нет: возможно, его удалили.» with the back link to Home (`ListMissing`). **List
+  icons** (#211): `listIcon(list)` (`lists/listIcon.ts`) gives the
   picture and colour a List row shows: the List's own `icon` and `iconColor` (#212), each its List
   kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO `listChecks` on `blue`, Желания `gift`
   on `pink`; grey `listChecks` with no kind yet) while it is `null`, absent, or a code this build
@@ -581,29 +587,29 @@ The synced hooks:
   (`Navigate replace`). `ListPage`, `ItemPage` and `DoneEarlierPage` take `useGoalHome` from the app
   (`goals.useGoalHome`: the Goal page, titled with the Goal's name; lists never imports goals), the
   back link of a Goal list's screens. `useListBack(list, homePath)` is the List screen's back link,
-  and where the settings go after «Удалить список»: «Семья» for a List opened from Home, a Child
-  list included; otherwise the Child page, titled with the Child's name (`useChild(id)` and
-  `childPath` from `features/children`), for a Child list, and «Списки» for any other (see Routing).
-  The settings' own back link stays the List. Settings show no Visibility for a Child list (always
-  Shared; the server enforces it). A missing List still goes back to Home (the row that knew its
-  Child is gone).
+  and where the List screen goes after «Удалить» in the List menu: «Семья» for a List opened from
+  Home, a Child list included; otherwise the Child page, titled with the Child's name
+  (`useChild(id)` and `childPath` from `features/children`), for a Child list, and «Списки» for any
+  other (see Routing). The settings' own back link stays the List. Settings show no Visibility for a
+  Child list (always Shared; the server enforces it). A missing List still goes back to Home (the
+  row that knew its Child is gone).
 - Pins (`usePins.ts`, spec #13, #214): `usePinnedListIds()` → the ids of the Lists the Member pinned
   (`useRows('pin')`; the pull brings only the Member's own), `undefined` until read;
   `usePin(listId)` → `{pinned, setPinned}`: on creates a Pin (`listId`, a new
   `crypto.randomUUID()`), off deletes every Pin of the List (two devices pinning offline make two),
-  through the Outbox, so it works offline; `usePinMenuItem(listId)` is the «⋯» entry «Закрепить на
-  главной» / «Открепить от главной» of the List screen, and `useGoalPinMenuItem(goalId)` the same
-  for a Goal's Goal list, in the Goal page's «⋯» (which stands for the List screen; there is no
-  «Настройки», a Goal list has none). **Home «Закреплённые»** (`PinnedSection`, given the Goals
-  switch and `useGoalHome` by `HomePage`): the pinned Lists the device has, ordered by kind in
-  `LIST_KINDS` order, then by name (`useLists()`'s order), each a `ListLinkRow` (List icon with its
-  Visibility badge, `showVisibility`; name; count of open Items) carrying `OPENED_FROM_HOME`; a
-  Goal list's row is named after its Goal and opens its Goal page, and is left out while the Goals
-  switch is off; a Pin of a List the device doesn't have (made Private by the other Member) is left
-  out, and shows again when the List comes back. With none, the hint «Закрепите список через «⋯»,
-  чтобы он был здесь» under the header. The header's icons (`controls`) are «Новый список», the
-  sheet with «Закрепить на главной» on, and «Все списки». Every List of a kind is on «Списки»
-  (`ListsPage`); Home has no «Добавить …» rows.
+  through the Outbox, so it works offline; `usePinMenuItem(listId)` is the List menu's entry
+  «Закрепить на главной» / «Открепить от главной» (`useListMenu`, above), the only one of a Goal's
+  Goal list, in the Goal page's «⋯» (`useGoalListMenuItems(goalId)`; the page stands for the List
+  screen). **Home «Закреплённые»** (`PinnedSection`, given the Goals switch and `useGoalHome` by
+  `HomePage`): the pinned Lists the device has, ordered by kind in `LIST_KINDS` order, then by name
+  (`useLists()`'s order), each a `ListLinkRow` (List icon with its Visibility badge,
+  `showVisibility`; name; count of open Items) carrying `OPENED_FROM_HOME`; a Goal list's row is
+  named after its Goal and opens its Goal page, and is left out while the Goals switch is off; a Pin
+  of a List the device doesn't have (made Private by the other Member) is left out, and shows again
+  when the List comes back. With none, the hint «Закрепите список через «⋯», чтобы он был здесь»
+  under the header. The header's icons (`controls`) are «Новый список», the sheet with «Закрепить на
+  главной» on, and «Все списки». Every List of a kind is on «Списки» (`ListsPage`); Home has no
+  «Добавить …» rows.
 - `useCategories(list)` → `{categories, add(id, name), rename(category, name), move(category |
   undefined, to), remove(category)}` (#70, #72): the List's Categories on the local store, by
   position, ties by id, `undefined` until the first read. `add` puts the new one one past the
@@ -1626,7 +1632,7 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Goal page** `GoalPage` (`/goals/:goalId`, `GOAL_PATH`, `goalPath(id)`, back «Цели и сферы», or
   «Семья» when opened from a pinned Goal list in «Закреплённые» (`useOpenedFromHomeBack`, #208);
   to Home while the switch is off): titled with the name; while the Goal has a Goal list, a «⋯» in
-  the nav bar with «Закрепить на главной» / «Открепить от главной» (`useGoalPinMenuItem`, #214);
+  the nav bar with «Закрепить на главной» / «Открепить от главной» (`useGoalListMenuItems`, #214);
   «Название», «Зачем», «Сфера» and «Статус» («В работе» / «На паузе» / «Достигнута» / «Отменена»),
   each auto-saved; «Прогресс»: for a Number «34 из 80 км» with its percentage, the bar, «Текущее
   значение» (auto-saved, decimal comma; not a number is refused in the footer) and, at 100 % or more

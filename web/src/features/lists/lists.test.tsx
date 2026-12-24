@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import ru from '@/shared/i18n/locales/ru.json';
 import { UUID_V4, anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
-import { navBarButton, pickFromMoreMenu } from '@/test/navBar';
+import { navBarButton, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { pinnedRows, pinnedSection } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -12,8 +12,8 @@ import { reconnect, syncServer } from '@/test/syncServer';
 
 // Lists live in the local store and reach the server through the Outbox (spec #3, tickets #55, #56):
 // «Списки» lists them by kind, «Новый …» creates one (offline too), a List opens its own screen, and
-// its «Настройки списка» screen (#63), opened from its «⋯» (#214), renames it, changes its
-// Visibility and deletes it (both Owner only, #64).
+// its «Настройки списка» screen (#63), opened from its «⋯» (#214), renames it and changes its
+// Visibility (Owner only, #64). Deleting it is in «⋯» itself (#286, listMenu.test.tsx).
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
@@ -34,15 +34,16 @@ async function openSettingsFromMenu(user: UserEvent) {
   await pickFromMoreMenu(user, 'Настройки');
 }
 
-/** Opens «Супермаркет» from «Закреплённые» on Home, then its «Настройки списка». */
-async function openSettingsFromHome(user: UserEvent) {
+/** Opens «Супермаркет» from «Закреплённые» on Home, then the question of «Удалить» in its «⋯». */
+async function askToDeleteFromHome(user: UserEvent) {
   await user.click(
     await within(await pinnedSection()).findByRole('link', {
       name: /Супермаркет/,
     }),
   );
   await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
-  await openSettingsFromMenu(user);
+  await pickFromMoreMenu(user, 'Удалить');
+  return screen.findByRole('dialog');
 }
 
 /** Chooses the kind on «Списки» and opens its «Новый …» sheet from the nav bar's «+». */
@@ -294,7 +295,6 @@ describe('The «Настройки списка» screen', () => {
     expect(await screen.findByText('Товаров пока нет')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Настройки списка' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Название' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Удалить список' })).not.toBeInTheDocument();
 
     await openSettingsFromMenu(user);
 
@@ -360,16 +360,13 @@ describe('The «Настройки списка» screen', () => {
     expect(screen.queryByRole('radio', { name: 'Личный' })).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['shows', 'the Owner', groceries.ownerId, true],
-    ['hides', 'another Member', boris.id, false],
-  ])('%s «Удалить список» for %s', async (_, __, ownerId, shown) => {
-    syncServer.seed('list', [{ ...groceries, ownerId }]);
+  it('has no way to delete the List, even for its Owner: that is in the List menu', async () => {
+    syncServer.seed('list', [groceries]);
 
     renderApp(settingsPath);
 
     expect(await screen.findByRole('textbox', { name: 'Название' })).toHaveValue('Супермаркет');
-    expect(screen.queryByRole('button', { name: 'Удалить список' }) !== null).toBe(shown);
+    expect(screen.queryByRole('button', { name: /Удалить/ })).not.toBeInTheDocument();
   });
 
   it('counts a List created here as the Member’s own before the pull brings its Owner', async () => {
@@ -387,10 +384,11 @@ describe('The «Настройки списка» screen', () => {
     });
     await user.click(await within(screen.getByRole('main')).findByRole('link', { name: /Ремонт/ }));
     await screen.findByRole('heading', { level: 1, name: 'Ремонт' });
-    await openSettingsFromMenu(user);
+    await openMoreMenu(user);
+    expect(await screen.findByRole('menuitem', { name: 'Удалить' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Настройки' }));
 
-    expect(await screen.findByRole('button', { name: 'Удалить список' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Видимость' })).toBeInTheDocument();
+    expect(await screen.findByRole('radiogroup', { name: 'Видимость' })).toBeInTheDocument();
   });
 
   it('says only the Owner may do it when the server rejects deleting the List', async () => {
@@ -400,9 +398,8 @@ describe('The «Настройки списка» screen', () => {
     const user = userEvent.setup();
 
     renderApp('/');
-    await openSettingsFromHome(user);
-    await user.click(await screen.findByRole('button', { name: 'Удалить список' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+    const sheet = await askToDeleteFromHome(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
 
     expect(
       await screen.findByText('Не удалось сохранить: это может сделать только владелец списка'),
@@ -419,11 +416,7 @@ describe('The «Настройки списка» screen', () => {
     const user = userEvent.setup();
 
     const app = renderApp('/');
-    await openSettingsFromHome(user);
-    await user.click(await screen.findByRole('button', { name: 'Удалить список' }));
-    const sheet = screen.getByRole('dialog', {
-      name: 'Удалить „Супермаркет“ со всем содержимым?',
-    });
+    const sheet = await askToDeleteFromHome(user);
     expect(syncServer.operations('list')).toEqual([]);
     await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
 
@@ -498,7 +491,7 @@ describe('The «Настройки списка» screen', () => {
         'Такого списка нет: возможно, его удалили.',
       );
       expect(screen.queryByRole('textbox', { name: field })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Удалить список' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('link', { name: 'Семья' }));
       expect(app.location()).toBe('/');
     },
