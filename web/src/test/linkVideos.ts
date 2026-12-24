@@ -22,8 +22,8 @@ interface Upload {
   fields: Record<string, string>;
   /** Tells the app how much has gone out, 0 to 1. */
   progress: (part: number) => void;
-  /** The server took it: the video is on its Link, or a new Link, for the next pull. */
-  finish: (videoId?: string) => void;
+  /** The server took it: the video is a new Link, for the next pull. */
+  finish: () => void;
   refuse: (status: number, code: string, params?: Record<string, unknown>) => void;
   /** The connection breaks. */
   lose: () => void;
@@ -78,8 +78,8 @@ export function videosServer({ maxBytes = 1024 * MEGABYTE } = {}) {
         fields,
         aborted: false,
         progress: (part) => this.upload.onprogress?.({ loaded: part * 100, total: 100 }),
-        finish: (videoId = 'video-1') => {
-          take(fields, videoId);
+        finish: () => {
+          take(fields);
           answer(201, '');
         },
         refuse: (status, code, params = {}) => {
@@ -146,20 +146,15 @@ export function downloaderServer({ on = true } = {}) {
   return { asked, titles };
 }
 
-function take(fields: Record<string, string>, videoId: string) {
-  const { linkId = '', folderId } = fields;
-  const video = { videoId, videoSize: 48 * MEGABYTE };
-  if (folderId === undefined) {
-    syncServer.change('link', linkId, video);
-    return;
-  }
+function take({ linkId = '', folderId = '', ...fields }: Record<string, string>) {
   // Its title and note as sent, `null` for one that wasn't.
   const text = Object.fromEntries(['title', 'note'].map((name) => [name, fields[name] ?? null]));
   const row = linkRow(20, folderId, '', {
     id: linkId,
     address: null,
     ...text,
-    ...video,
+    videoId: 'video-1',
+    videoSize: 48 * MEGABYTE,
   });
   syncServer.seed('link', [row]);
 }

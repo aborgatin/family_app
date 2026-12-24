@@ -615,20 +615,56 @@ const cinemaFolder = [
   { click: "role=link[name=/^Кино/]" },
   { waitFor: "role=link[name=/^Дюна/]" },
 ];
-/** Two tiny real videos (#267): H.264 in MP4, ten seconds, and the same said to be of another codec. */
+/** A tiny real video (#267): H.264 in MP4, ten seconds. */
 const VIDEO = fs.readFileSync(
   new URL("../../backend/src/test/resources/videos/h264.mp4", import.meta.url),
 );
-const video = (buffer = VIDEO) => ({ name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer });
-/** Steps on a Link's screen that upload a video onto it, for real, through the app. */
+const VIDEO_FILE = { name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer: VIDEO };
+/**
+ * Steps on the screen of «Дюна» that give it a video, as a downloader would: a real one, uploaded as
+ * a Link of its own and then moved here in the database, as no downloader runs.
+ */
 const addVideo = [
-  (page) => page.getByLabel("Добавить видео").setInputFiles(video()),
+  async (page, { sql }) => {
+    const uploaded = "11c00000-0000-4000-8000-0000000000ff";
+    const cookies = await page.context().cookies();
+    const xsrf = cookies.find(({ name }) => name === "XSRF-TOKEN")?.value ?? "";
+    const answer = await page.request.post(new URL("/api/links/videos", page.url()).href, {
+      headers: { "X-XSRF-TOKEN": decodeURIComponent(xsrf) },
+      multipart: {
+        linkId: uploaded,
+        folderId: "f01de000-0000-4000-8000-000000000001",
+        file: VIDEO_FILE,
+      },
+    });
+    if (!answer.ok()) throw new Error(`the video wasn't taken: ${answer.status()}`);
+    await sql(`
+      BEGIN;
+      CREATE TEMP TABLE kept AS
+        SELECT video_id, video_size, video_chunk_size, video_type FROM link WHERE id = '${uploaded}';
+      UPDATE link SET deleted = TRUE, address = 'https://example.com/', video_id = NULL,
+        video_size = NULL, video_chunk_size = NULL, video_type = NULL
+      WHERE id = '${uploaded}';
+      UPDATE link SET video_id = kept.video_id, video_size = kept.video_size,
+        video_chunk_size = kept.video_chunk_size, video_type = kept.video_type
+      FROM kept WHERE id = '11c00000-0000-4000-8000-000000000001';
+      COMMIT;`);
+    await page.reload();
+  },
   { waitFor: "role=button[name=\"Удалить видео\"]" },
+];
+/** The «+» of «Ссылки» and of a Folder. */
+const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
+/** Steps that choose this file in «Новая ссылка» and send it. */
+const sendVideo = (file) => [
+  NEW_LINK,
+  (page) => page.getByLabel("Видео с телефона").setInputFiles(file),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
 ];
 /** Steps on a Folder's screen that save a video there as a Link without an address. */
 const videoFromPhone = [
-  { click: 'role=banner >> role=button[name="Новая ссылка"]' },
-  (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+  NEW_LINK,
+  (page) => page.getByLabel("Видео с телефона").setInputFiles(VIDEO_FILE),
   { fill: 'role=dialog >> role=textbox[name="Заметка"]', value: "Утренник, 20 декабря" },
   { click: 'role=dialog >> role=button[name="Готово"]' },
   { waitFor: "role=link[name=/С телефона/]" },
@@ -5428,40 +5464,6 @@ export default {
         { waitFor: "text=/^Добавила Анна/" },
       ],
     },
-    // Uploading: the server's answer is held back.
-    {
-      name: "link-video-uploading",
-      group: "Links",
-      path: "/links",
-      isolate: true,
-      steps: [
-        ...cinemaFolder,
-        { click: "role=link[name=/^Дюна/]" },
-        async (page) => {
-          await page.route("**/api/links/videos", (route) =>
-            route.request().method() === "POST" ? undefined : route.continue(),
-          );
-          await page.getByLabel("Добавить видео").setInputFiles(video());
-          await page.getByRole("button", { name: "Отменить загрузку" }).scrollIntoViewIfNeeded();
-        },
-      ],
-    },
-    // A file of another codec, refused by the server.
-    {
-      name: "link-video-refused",
-      group: "Links",
-      path: "/links",
-      isolate: true,
-      steps: [
-        ...cinemaFolder,
-        { click: "role=link[name=/^Дюна/]" },
-        async (page) => {
-          const other = Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1");
-          await page.getByLabel("Добавить видео").setInputFiles(video(other));
-        },
-        { waitFor: "role=alert" },
-      ],
-    },
     // What a downloader does with the videos of a Folder's Links (#268), in its rows…
     {
       name: "folder-downloads",
@@ -5753,9 +5755,40 @@ export default {
       steps: [
         { waitFor: "role=link[name=/^Моё/]" },
         NEW_LINK,
-        (page) => page.getByLabel("Видео с телефона").setInputFiles(video()),
+        (page) => page.getByLabel("Видео с телефона").setInputFiles(VIDEO_FILE),
         { waitFor: 'role=dialog >> role=button[name="Без видео"]' },
         { wait: 400 },
+      ],
+    },
+    // …uploading, with the server's answer held back…
+    {
+      name: "link-new-video-uploading",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        (page) =>
+          page.route("**/api/links/videos", (route) =>
+            route.request().method() === "POST" ? undefined : route.continue(),
+          ),
+        ...sendVideo(VIDEO_FILE),
+        { waitFor: 'role=progressbar[name="Загружаем видео"]' },
+      ],
+    },
+    // …and one of another codec, refused by the server.
+    {
+      name: "link-new-video-refused",
+      group: "Links",
+      path: "/links",
+      fullPage: false,
+      steps: [
+        { waitFor: "role=link[name=/^Моё/]" },
+        ...sendVideo({
+          ...VIDEO_FILE,
+          buffer: Buffer.from(VIDEO.toString("latin1").replace("avc1", "mp4v"), "latin1"),
+        }),
+        { waitFor: "text=/^Подойдёт только видео/" },
       ],
     },
     // Recipes «Рецепты» (#252): both tabs, empty, filled, nothing found and filtered.

@@ -10,19 +10,11 @@ import {
 } from '@/shared/api';
 import { deviceVideoUrl } from '@/shared/files';
 import { formatFileSize } from '@/shared/numbers';
-import {
-  ConfirmRow,
-  FileRow,
-  GroupedSection,
-  ListRow,
-  ProgressRow,
-  VideoPlayer,
-} from '@/shared/ui';
+import { ConfirmRow, GroupedSection, ListRow, VideoPlayer } from '@/shared/ui';
 import { DeviceVideoRows, useDeviceVideoMessages } from './DeviceVideoRows';
 import { removeFromDevice, useCanKeepVideos, useDeviceVideos } from './deviceVideos';
 import { shownName, type Link, type Links } from './useLinks';
-import { useVideoUpload } from './useVideoUpload';
-import { checkVideo, VIDEO_TYPES, videoUrl } from './videosApi';
+import { checkVideo, videoUrl } from './videosApi';
 
 const OFFLINE: ErrorMessage = { key: 'links.video.playNeedsInternet', values: {} };
 
@@ -125,69 +117,35 @@ function ServerPlayer({ link, videoId }: { link: Link; videoId: string }) {
 }
 
 /**
- * «Видео» among the Link's details: «Добавить видео» uploads the chosen file at once, with its
- * progress and «Отменить загрузку»; a Link with one shows its size, what this device has of it
- * (`DeviceVideoRows`) and «Удалить видео», which asks. A Link without an address is nothing without its video: only the Link itself is deleted.
+ * «Видео» among the details of a Link with one: its size, what this device has of it
+ * (`DeviceVideoRows`) and «Удалить видео», which asks. A Link without an address is nothing without
+ * its video: only the Link itself is deleted. Nothing on a Link without a video.
  */
 export function VideoFields({ link, links }: { link: Link; links: Links }) {
   const { t } = useTranslation();
-  const { part, failure, run, cancel } = useVideoUpload();
   const deviceMessages = useDeviceVideoMessages(link.videoId ?? undefined);
-  if (typeof link.videoId === 'string') {
-    return (
-      <GroupedSection messages={deviceMessages}>
-        <ListRow title={t('links.video.label')} value={formatFileSize(link.videoSize ?? 0)} />
-        {typeof link.videoSize === 'number' && (
-          <DeviceVideoRows videoId={link.videoId} size={link.videoSize} />
-        )}
-        {link.address !== null && (
-          <ConfirmRow
-            title={t('links.video.delete')}
-            confirm={{
-              title: t('links.video.confirmDelete'),
-              message: t(
-                link.folder.visibility === 'SHARED'
-                  ? 'links.video.confirmDeleteShared'
-                  : 'links.video.confirmDeletePrivate',
-              ),
-              action: t('ui.delete'),
-            }}
-            onConfirm={() => void links.removeVideo(link.id)}
-          />
-        )}
-      </GroupedSection>
-    );
-  }
-  if (part !== undefined) {
-    return (
-      <GroupedSection messages={[{ text: t('links.video.stay') }]}>
-        <ProgressRow label={t('links.video.uploading')} part={part} />
-        <ListRow destructive title={t('links.video.cancel')} onClick={cancel} />
-      </GroupedSection>
-    );
-  }
+  if (typeof link.videoId !== 'string') return null;
   return (
-    <GroupedSection
-      messages={[
-        failure !== undefined && {
-          row: 'video',
-          text: t(failure.key, failure.values),
-          tone: 'error',
-          announce: true,
-        },
-      ]}
-    >
-      <FileRow
-        label={t('links.video.add')}
-        name="video"
-        accept={VIDEO_TYPES}
-        value={t('links.video.choose')}
-        atOnce
-        onChange={(file) => {
-          if (file === undefined) return;
-          void run((options) => links.addVideo(link.id, file, options));
-        }}
-      />
+    <GroupedSection messages={deviceMessages}>
+      <ListRow title={t('links.video.label')} value={formatFileSize(link.videoSize ?? 0)} />
+      {typeof link.videoSize === 'number' && (
+        <DeviceVideoRows videoId={link.videoId} size={link.videoSize} />
+      )}
+      {link.address !== null && (
+        <ConfirmRow
+          title={t('links.video.delete')}
+          confirm={{
+            title: t('links.video.confirmDelete'),
+            message: t(
+              link.folder.visibility === 'SHARED'
+                ? 'links.video.confirmDeleteShared'
+                : 'links.video.confirmDeletePrivate',
+            ),
+            action: t('ui.delete'),
+          }}
+          onConfirm={() => void links.removeVideo(link.id)}
+        />
+      )}
     </GroupedSection>
   );
 }

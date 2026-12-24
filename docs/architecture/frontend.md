@@ -1893,15 +1893,15 @@ the cards the Member may see (their own and the Children's); the client still fi
 «Ссылки» (spec #235, ticket #262), `features/links`; a Trial Module on Home
 ([Trial Modules](#home-дети-and-the-child-page)).
 
-- **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove, addVideo,
-  addWithVideo, askForVideo, askForPage, downloads, removeVideo}` on the local store and the Outbox,
-  offline too (but the uploads, `askForVideo` and `askForPage`); `folders` is `useFolders()` →
-  `{load, create, change, remove, setPinned, setMuted}`, each Folder with `pinned` and `muted` (the
-  Member's own `folder_pin` and `folder_mute` rows). `load` stays `loading` until a pull has brought
-  the Folders (`useTablePulled`), so a device just updated doesn't say there are none. Folders come
-  pinned first, then by name; Links newest first, each with its `folder`; one whose Folder isn't
-  here is left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy
-  replaces them; until then (a row without a `version`) the Link is above the others.
+- **Data**: `useLinks()` → `{load, folders, offered, add, change, move, remove,
+  addWithVideo, askForVideo, askForPage, downloads, removeVideo}` on the local store and the Outbox, offline too
+  (but `addWithVideo`, `askForVideo` and `askForPage`); `folders` is `useFolders()` → `{load, create, change,
+  remove, setPinned, setMuted}`, each Folder with `pinned` and `muted` (the Member's own
+  `folder_pin` and `folder_mute` rows). `load` stays `loading` until a pull has brought the Folders
+  (`useTablePulled`), so a device just updated doesn't say there are none. Folders come pinned
+  first, then by name; Links newest first, each with its `folder`; one whose Folder isn't here is
+  left out. `add` keeps `creatorId` and `createdAt` as local fields until the server's copy replaces
+  them; until then (a row without a `version`) the Link is above the others.
 - **The Folder offered** for a new Link (`offered`): the one last saved into, `last_folder`; if it
   is gone, the Member's starting Folder, else the first shown; `null` without any, `undefined` until
   read. `add` writes the local `last_folder` row itself (`upsertRow`'s `records`), so it holds
@@ -1951,14 +1951,14 @@ the cards the Member may see (their own and the Children's); the client still fi
   When the player fails, `api.checkFile` asks for one byte to tell «нужен интернет» (the player is
   back with the connection) from «Видео недоступно» and from a video this browser can't show (HEVC
   outside Apple's). A row says «· видео».
-  - Uploading (`videosApi.uploadVideo`, `useVideoUpload`): online only, by `api.upload`, the one
-    `XMLHttpRequest` here, as `fetch` doesn't tell how much has gone out. The size and the first
-    bytes are checked before sending. The Outbox goes first (`flushOutbox`), the Link comes with the
-    next pull. «Отменить загрузку», leaving the screen and closing the sheet stop it.
-  - `VideoFields`: «Добавить видео» on a Link without one; with one its size and «Удалить видео», a
-    push of `videoId: null`. A Link without an address (`address: null`, a video from the phone) has
-    «Источник: С телефона» instead of «Открыть», is called «Видео» without a title, and
-    only the Link itself is deleted.
+  - Uploading, only as a new Link (`videosApi.uploadVideo`, `useVideoUpload`): online only, by
+    `api.upload`, the one `XMLHttpRequest` here, as `fetch` doesn't tell how much has gone out. The
+    size and the first bytes are checked before sending. The Outbox goes first (`flushOutbox`), the
+    Link comes with the next pull. Closing the sheet stops it.
+  - `VideoFields`, only on a Link with a video: its size and «Удалить видео», a push of `videoId:
+    null`. A Link without an address (`address: null`, a video from the phone) has «Источник: С
+    телефона» instead of «Открыть», is called «Видео» without a title, and only the Link itself is
+    deleted.
   - Tested by `linkVideos.test.tsx` (`@/test/linkVideos` fakes the upload); playing and seeking for
     real, in Chrome by the screenshot `link-video` (`playAndSeek` in `screens.mjs` fails when either
     doesn't work).

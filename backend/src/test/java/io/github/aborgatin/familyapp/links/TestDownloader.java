@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp.links;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import java.util.Map;
@@ -79,6 +81,11 @@ record TestDownloader(MockMvc mvc, String key, String ip) {
         MockMvcRequestBuilders.post(JOBS + "/" + jobId + "/video")
             .contentType("video/mp4")
             .content(file));
+  }
+
+  /** Takes the next job, which there must be, and brings its video, which the app keeps. */
+  void bringNext(byte[] file) throws Exception {
+    upload(takeId(), file).andExpect(status().isNoContent());
   }
 
   ResultActions send(MockHttpServletRequestBuilder request) throws Exception {

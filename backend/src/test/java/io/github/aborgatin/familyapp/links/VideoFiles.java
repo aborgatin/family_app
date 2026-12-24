@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.UUID;
 
 /**
  * Tiny real videos, written by a Mac's own encoder ({@code src/test/resources/videos}), and the
@@ -47,6 +48,11 @@ public final class VideoFiles {
   /** The body of an upload: the text fields, then the {@code file}; {@link #FORM} is its type. */
   public static byte[] form(Map<String, String> fields, byte[] file) {
     return joined(fields(fields), filePart(file), end());
+  }
+
+  /** The fields every upload has: the Link it makes and its Folder. */
+  static Map<String, String> newLink(UUID linkId, UUID folderId) {
+    return Map.of("linkId", linkId.toString(), "folderId", folderId.toString());
   }
 
   static byte[] fields(Map<String, String> fields) {

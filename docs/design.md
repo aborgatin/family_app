@@ -1219,8 +1219,8 @@ is measured, again when its width changes.
 
 How far something the Member waits for is, as a row of a `GroupedSection` («Загружаем видео»,
 #267): the `label`, the per cent in `secondary-label` at the right, and under them a 6px track in
-`fill`, filled in `accent`. A `progressbar` named by the label. Its way out («Отменить загрузку») is
-a `destructive` `ListRow` under it.
+`fill`, filled in `accent`. A `progressbar` named by the label. Its way out («Отменить» while a
+video is saved on the device) is a `destructive` `ListRow` under it.
 
 ### VideoPlayer
 

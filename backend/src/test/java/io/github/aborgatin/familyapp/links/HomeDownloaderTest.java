@@ -183,7 +183,7 @@ class HomeDownloaderTest {
     assertThat(home.take()).isNull();
     clock.later(Duration.ofSeconds(1));
     assertThat(server.take()).isNull();
-    home.upload(home.takeId(), VideoFiles.H264).andExpect(status().isNoContent());
+    home.bringNext(VideoFiles.H264);
     assertThat(fields().get("videoId")).isNotNull();
   }
 
@@ -247,7 +247,7 @@ class HomeDownloaderTest {
     }
     assertThat(server.take()).isNull();
 
-    home.upload(home.takeId(), VideoFiles.H264).andExpect(status().isNoContent());
+    home.bringNext(VideoFiles.H264);
     assertThat(fields().get("videoId")).isNotNull();
   }
 

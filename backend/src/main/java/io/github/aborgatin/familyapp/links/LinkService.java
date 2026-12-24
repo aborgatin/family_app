@@ -70,7 +70,7 @@ class LinkService implements SyncableTable {
    * becomes the Creator) or changes the fields it carries, never the address ({@code
    * link.address_immutable}); {@code folderId} moves it. A delete soft-deletes. {@code videoId:
    * null} removes the Kept video, not from a Link without an address, which would have nothing left
-   * ({@code link.video_only}); a video comes only by its upload ({@link KeptVideos}). A new Link
+   * ({@code link.video_only}); a video comes only through {@link KeptVideos}. A new Link
    * has its page read later, for its preview ({@link LinkPreviews}) and, of a known source, to be
    * kept ({@link KeptPageReading}), and is a job for the downloader ({@link VideoDownloads}).
    * Delete wins, also over saving into a deleted Folder. A Link in another Member's Private Folder,
@@ -174,29 +174,17 @@ class LinkService implements SyncableTable {
   }
 
   /**
-   * The Link, for a video to be put on: {@code link.not_found} when it is gone, or its Folder is
-   * another Member's Private one by now, {@code link.video_exists} when it has a video.
+   * The Member asks for the Link's video to be got from its source: {@code link.not_found} when the
+   * Link is gone, or its Folder is another Member's Private one, {@code link.video_exists} when it
+   * has a video.
    */
-  Link withoutVideo(UUID linkId, UUID memberId) {
+  void askForVideo(UUID linkId, UUID memberId) {
     Link link = visible(linkId, memberId);
     if (link.video() != null) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.video_exists", Map.of("linkId", linkId.toString()));
     }
-    return link;
-  }
-
-  /** Puts the uploaded video on the Link ({@link #withoutVideo}); an edit, so no event. */
-  void addVideo(UUID linkId, UUID memberId, KeptVideo video) {
-    Link link = withoutVideo(linkId, memberId);
-    link.changeVideo(video);
-    links.saveAndFlush(link);
-    downloads.forget(linkId);
-  }
-
-  /** The Member asks for the Link's video ({@link #withoutVideo}) to be got from its source. */
-  void askForVideo(UUID linkId, UUID memberId) {
-    downloads.ask(withoutVideo(linkId, memberId));
+    downloads.ask(link);
   }
 
   /** The Member asks for the Link's page to be kept ({@link KeptPages#ask}). */

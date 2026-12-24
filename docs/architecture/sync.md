@@ -431,8 +431,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   page's again; one equal to the page's is saved as `null`, on the device as on the server (#282). A
   Link without an address has no description (`validation.failed`,
   `value.invalid`). `videoId` and `videoSize` (bytes) say that the Link has a video
-  (#267); the file never syncs. Only an upload (`POST /api/links/videos`) or a download sets them,
-  an upload also as a new Link **without an address** (`address: null`); a push may only clear
+  (#267); the file never syncs. Only an upload (`POST /api/links/videos`), as a new Link **without
+  an address** (`address: null`), or a download sets them; a push may only clear
   `videoId`, which deletes the video, but not on a Link without an address (`link.video_only`). A
   push still can't create a Link without an address (`link.address_invalid`) nor give such a Link
   one (`link.address_immutable`).

@@ -10,8 +10,8 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
 
-// Kept videos of Links (spec #235, ticket #267): uploading one onto a Link or as a new Link,
-// playing it on the Link's screen, deleting it. Playing for real: the screenshot `link-video`.
+// Kept videos of Links (spec #235, ticket #267): uploading one as a new Link, playing it on
+// the Link's screen, deleting it. Playing for real: the screenshot `link-video`.
 
 const cinema = folderRow(1, 'Кино');
 const film = linkRow(1, cinema.id, 'https://youtu.be/film', { title: 'Дюна' });
@@ -29,11 +29,6 @@ afterEach(() => {
 });
 
 const player = () => screen.findByLabelText('Дюна', { selector: 'video' });
-const addVideo = () => screen.findByLabelText('Добавить видео');
-
-async function chooseVideo(user: UserEvent, file = videoFile()) {
-  await user.upload(await addVideo(), file);
-}
 
 /** The one upload that has begun. */
 async function begun(videos: ReturnType<typeof videosServer>, number = 1) {
@@ -45,100 +40,13 @@ async function begun(videos: ReturnType<typeof videosServer>, number = 1) {
   return upload;
 }
 
-describe('A video put on a Link', () => {
-  it('uploads as it is chosen, showing how far it is, and then plays there', async () => {
-    const videos = videosServer();
-    syncServer.seed('link', [film]);
-    const user = userEvent.setup();
-    renderApp(`/links/${film.id}`);
-
-    await chooseVideo(user);
-    const upload = await begun(videos);
-    expect(upload.fields).toEqual({ linkId: film.id, file: 'IMG_0001.MOV' });
-    upload.progress(0.42);
-    const bar = await screen.findByRole('progressbar', { name: 'Загружаем видео' });
-    await waitFor(() => {
-      expect(bar).toHaveAttribute('aria-valuenow', '42');
-    });
-    upload.finish('v1');
-
-    expect(await player()).toHaveAttribute('src', '/api/links/videos/v1');
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Добавить видео')).not.toBeInTheDocument();
-    expect(screen.getByText('48 МБ')).toBeInTheDocument();
-    // The rest of the Link is as it was.
-    expect(screen.getByRole('link', { name: /^Открыть/ })).toHaveAttribute('href', film.address);
-  });
-
-  it('can be cancelled halfway, and stops when the screen is left', async () => {
-    const videos = videosServer();
-    syncServer.seed('link', [film]);
-    const user = userEvent.setup();
-    const app = renderApp(`/links/${film.id}`);
-    await chooseVideo(user);
-    const first = await begun(videos);
-
-    await user.click(await screen.findByRole('button', { name: 'Отменить загрузку' }));
-
-    await addVideo();
-    expect(first.aborted).toBe(true);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-    await chooseVideo(user);
-    const second = await begun(videos, 2);
-    await app.router.navigate('/links');
-    await screen.findByRole('heading', { level: 1, name: 'Ссылки' });
-    expect(second.aborted).toBe(true);
-  });
-
-  it('says why it was refused, by the app before sending or by the server', async () => {
-    const videos = videosServer({ maxBytes: 20 });
-    syncServer.seed('link', [film]);
-    const user = userEvent.setup();
-    renderApp(`/links/${film.id}`);
-
-    await chooseVideo(user);
-    const upload = await begun(videos);
-    upload.refuse(415, 'link.video_unsupported');
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Подойдёт только видео MP4 или MOV, как снимает iPhone (H.264 или HEVC)',
-    );
-
-    await chooseVideo(user, new File(['x'.repeat(21)], 'a.mp4', { type: 'video/mp4' }));
-    expect(await screen.findByText('Видео слишком большое: можно до 0,1 МБ')).toBeInTheDocument();
-    await chooseVideo(user, new File(['RIFF1234AVI '], 'a.mp4', { type: 'video/mp4' }));
-    expect(await screen.findByText(/Подойдёт только видео/)).toBeInTheDocument();
-    expect(videos.uploads).toHaveLength(1);
-  });
-
-  it('needs a connection, also halfway', async () => {
-    const videos = videosServer();
-    syncServer.seed('link', [film]);
-    const user = userEvent.setup();
-    renderApp(`/links/${film.id}`);
-    await chooseVideo(user);
-    (await begun(videos)).lose();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Чтобы загрузить видео, нужен интернет',
-    );
-
-    syncServer.goOffline();
-    await chooseVideo(user);
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Чтобы загрузить видео, нужен интернет',
-    );
-    expect(videos.uploads).toHaveLength(1);
-  });
-});
-
 describe('A video saved as a new Link', () => {
   /** «Новая ссылка» with a video chosen. */
-  async function openWithVideo(user: UserEvent) {
+  async function openWithVideo(user: UserEvent, file = videoFile()) {
     await screen.findByText('В этой папке пока нет ссылок');
     await user.click(navBarButton('Новая ссылка'));
     const sheet = await screen.findByRole('dialog', { name: 'Новая ссылка' });
-    await user.upload(within(sheet).getByLabelText('Видео с телефона'), videoFile());
+    await user.upload(within(sheet).getByLabelText('Видео с телефона'), file);
     return sheet;
   }
 
@@ -158,7 +66,11 @@ describe('A video saved as a new Link', () => {
       title: 'Утренник',
       file: 'IMG_0001.MOV',
     });
-    expect(await within(sheet).findByRole('progressbar')).toBeInTheDocument();
+    upload.progress(0.42);
+    const bar = await within(sheet).findByRole('progressbar', { name: 'Загружаем видео' });
+    await waitFor(() => {
+      expect(bar).toHaveAttribute('aria-valuenow', '42');
+    });
     expect(within(sheet).getByRole('button', { name: 'Готово' })).toBeDisabled();
     upload.finish();
 
@@ -188,6 +100,50 @@ describe('A video saved as a new Link', () => {
     });
   });
 
+  it.each([
+    ['is too large', 'x'.repeat(21), 'Видео слишком большое: можно до 0,1 МБ'],
+    [
+      'is no video',
+      'RIFF1234AVI ',
+      'Подойдёт только видео MP4 или MOV, как снимает iPhone (H.264 или HEVC)',
+    ],
+  ])('is refused before it is sent when it %s', async (_, content, message) => {
+    const videos = videosServer({ maxBytes: 20 });
+    const user = userEvent.setup();
+    renderApp(`/links/folders/${cinema.id}`);
+    const sheet = await openWithVideo(user, new File([content], 'a.mp4', { type: 'video/mp4' }));
+
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    expect(await within(sheet).findByText(message)).toBeInTheDocument();
+    expect(videos.uploads).toEqual([]);
+  });
+
+  it('needs a connection, also halfway', async () => {
+    const videos = videosServer();
+    const user = userEvent.setup();
+    renderApp(`/links/folders/${cinema.id}`);
+    const sheet = await openWithVideo(user);
+    const done = within(sheet).getByRole('button', { name: 'Готово' });
+    await user.click(done);
+    (await begun(videos)).lose();
+    const message = 'Чтобы загрузить видео, нужен интернет';
+    expect(await within(sheet).findByText(message)).toBeInTheDocument();
+
+    // Another try, whose message is its own: the first one's goes as it begins.
+    await user.click(done);
+    const second = await begun(videos, 2);
+    expect(within(sheet).queryByText(message)).not.toBeInTheDocument();
+    second.lose();
+    expect(await within(sheet).findByText(message)).toBeInTheDocument();
+
+    syncServer.goOffline();
+    await user.click(done);
+
+    expect(await within(sheet).findByText(message)).toBeInTheDocument();
+    expect(videos.uploads).toHaveLength(2);
+  });
+
   it('is not saved when the sheet is closed halfway', async () => {
     const videos = videosServer();
     const user = userEvent.setup();
@@ -205,7 +161,27 @@ describe('A video saved as a new Link', () => {
   });
 });
 
+describe('A Link without a video', () => {
+  it('offers to add none by hand', async () => {
+    syncServer.seed('link', [film]);
+    renderApp(`/links/${film.id}`);
+
+    expect(await screen.findByRole('button', { name: 'Удалить ссылку' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/видео/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/видео/i)).not.toBeInTheDocument();
+  });
+});
+
 describe('A Link with a video', () => {
+  it('plays it on its screen, which says its size', async () => {
+    syncServer.seed('link', [kept]);
+    renderApp(`/links/${film.id}`);
+
+    expect(await player()).toHaveAttribute('src', '/api/links/videos/v1');
+    expect(screen.getByText('48 МБ')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Открыть/ })).toHaveAttribute('href', film.address);
+  });
+
   it('says so on its row and is found by its name «Видео»', async () => {
     syncServer.seed('link', [kept, party]);
     const user = userEvent.setup();
@@ -280,7 +256,10 @@ describe('A Link with a video', () => {
     expect(syncServer.operations('link')).toEqual([]);
     await user.click(within(question).getByRole('button', { name: 'Удалить' }));
 
-    expect(await addVideo()).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Удалить видео' })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByLabelText('Дюна', { selector: 'video' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Дюна' })).toBeInTheDocument();
     await waitFor(() => {
       expect(syncServer.operations('link')).toMatchObject([
