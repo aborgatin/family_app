@@ -13,6 +13,7 @@ import {
   type LocalLoad,
 } from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
+import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
 import { useHasDownloader } from './useDownloads';
@@ -105,6 +106,16 @@ export function shownTitle(
 /** The description shown: the Members' own, without one the page's (the server's `SavedLink`). */
 export function shownDescription(link: LinkRow): string | null {
   return shownText(link, 'description');
+}
+
+/**
+ * What a row shows of the description: how it goes on after the title while both are the page's,
+ * since the page's description repeats its title; one with a Member's own text from its start.
+ */
+export function rowDescription(link: LinkRow): string | null {
+  const shown = shownDescription(link);
+  const fromPage = link.title === null && (link.description ?? null) === null;
+  return shown !== null && fromPage ? descriptionLine(link.pageTitle ?? null, shown) : shown;
 }
 
 /** The text a field of the Link's screen holds: the Members' own, without one the page's. */

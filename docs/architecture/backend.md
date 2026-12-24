@@ -1303,11 +1303,12 @@ is the one type it takes from there.
     after the commit, on a thread of its own. An app stopped just then leaves the object behind.
   - `links.previews.enabled: false` reads nothing: tests (`FakeInternet` stands in for the sites in
     those of previews) and screenshots.
-  - Tested by `links.preview.PageTextsTest` (the rules), `links.LinkPreviewsTest`,
-    `links.LinkPreviewSafetyTest`,
-    `links.PreviewsSurviveRestartTest`, `links.SavedLinksRedoneTest` (the app of today started on a
-    database of `V59`, `links.InstallationBeforeShortTitles`), `links.PreviewsAndCoversTest` (a slow
-    picture doesn't hold up a cover) and `links.preview.RealConnectionTest`.
+  - Tested by `links.preview.PageTextsTest` (the rules, also on the web's
+    `shared/cases/pageTexts.json`: a row's `descriptionLine.ts` relies on these shapes),
+    `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest`, `links.PreviewsSurviveRestartTest`,
+    `links.SavedLinksRedoneTest` (the app of today started on a database of `V59`,
+    `links.InstallationBeforeShortTitles`), `links.PreviewsAndCoversTest` (a slow picture doesn't
+    hold up a cover) and `links.preview.RealConnectionTest`.
 - **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
   `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
   - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
@@ -2142,10 +2143,11 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   (T1)**: no HTTP answer can tell a request blocked on the Family lock from a slow one, so the
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
 - **Shared rule cases** (`RuleCases`; `lists.ItemNamesTest` runs the web's
-  `shared/cases/ingredientNames.json`, #255; `goals.GoalRuleCasesTest`, #176): the Java ports of the
-  Goals rules (`Progress`, `YearMarker`, `Streak`, `GoalRowIds`) are called directly on the web's
-  case files, not through HTTP, because the cases are the contract both sides keep (spec #167 "Java
-  ports"); what an Assistant reads of them is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
+  `shared/cases/ingredientNames.json`, #255; `links.preview.PageTextsTest`, `pageTexts.json`, #279;
+  `goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules (`Progress`, `YearMarker`,
+  `Streak`, `GoalRowIds`) are called directly on the web's case files, not through HTTP, because the
+  cases are the contract both sides keep (spec #167 "Java ports"); what an Assistant reads of them
+  is tested through `/mcp` (`mcp.McpGoalsToolsTest`).
 - **Restart tests**: `HttpDevice` (real port, cookies survive restarts) with
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);

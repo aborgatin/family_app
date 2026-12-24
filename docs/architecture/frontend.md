@@ -1889,9 +1889,14 @@ the cards the Member may see (their own and the Children's); the client still fi
   each auto-saved; the address is fixed, so it has no field (#280); «Папка» moves it, and back then
   leads to the new Folder; who added it (`memberByline`). One that is gone, or moved out of sight,
   says so (`LinksMissing`).
-- **Descriptions** (#281): a `LinkRow` shows one line of `shownDescription` (`ListRow`'s `excerpt`)
-  between the name and the source, nothing without one. A Link's screen has all of it, «Описание»,
-  between «Название» and «Заметка», also empty, but never on a video from a phone.
+- **Descriptions** (#281): a `LinkRow` shows one line of `rowDescription` (`ListRow`'s `excerpt`)
+  between the name and the source, nothing without one. While title and description are both the
+  page's, that is how the text goes on after the title (`descriptionLine.ts`, which knows the shapes
+  the server's `PageTexts` makes; both run `shared/cases/pageTexts.json`), and nothing when the
+  title says it all; with a Member's own title or description, and for «Автор: …», the description
+  from its start. A Link's screen has all of it, «Описание», between «Название» and «Заметка», also
+  empty, but never on a video from a phone; it and «Заметка» are one line high until filled
+  (`TextAreaRow`'s `labelShown`, measured in Chrome by the screenshot `link-address-only`).
 - **Editing the title and description** (#282): both fields hold the text shown, not a placeholder.
   Clearing one shows the page's again (`useLinks().change` resolves with the text then shown), also
   offline. The page's text arriving meanwhile shows in a field with nothing typed
@@ -1937,7 +1942,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
   Link goes into it.
 - Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
-  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx` and `links/linkAddress.test.ts`.
+  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkAddress.test.ts` and
+  `links/descriptionLine.test.ts`.
 
 ## Recipes
 

@@ -12,11 +12,14 @@ import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 const cinema = folderRow(1, 'Кухня');
 const TEXT = 'Кухня Пример: Сырники за 15 минут\nТворог, яйцо, мука\n\nЖарить на среднем огне';
+/** What a row shows of it, under the page's title. */
+const AFTER_TITLE = 'Творог, яйцо, мука\n\nЖарить на среднем огне';
 const post = linkRow(2, cinema.id, 'https://www.instagram.com/p/abc/', {
   pageTitle: 'Сырники за 15 минут…',
   pageDescription: TEXT,
   note: 'На завтрак',
 });
+const texts = { pageTitle: post.pageTitle, pageDescription: TEXT };
 const bare = linkRow(1, cinema.id, 'https://example.com/a', { title: 'Чай' });
 
 beforeEach(() => {
@@ -40,10 +43,30 @@ describe('A Link’s description', () => {
 
     await waitFor(() => {
       expect(linkRows('Ссылки')).toEqual([
-        `instagram · Сырники за 15 минут… | ${TEXT} | instagram.com`,
+        `instagram · Сырники за 15 минут… | ${AFTER_TITLE} | instagram.com`,
         'web · Чай | example.com',
       ]);
     });
+  });
+
+  it('is shown from its start on a row when a Member wrote it or the title; none when the title says it all', async () => {
+    const own = 'Сырники за 15 минут, наши';
+    syncServer.seed('link', [
+      linkRow(1, cinema.id, 'https://example.com/a', { ...texts, title: 'Сырники за 15 минут…' }),
+      linkRow(2, cinema.id, 'https://example.com/b', { ...texts, description: own }),
+      linkRow(3, cinema.id, 'https://example.com/c', {
+        pageTitle: 'Сырники',
+        pageDescription: 'Кухня Пример: ✨\nСырники',
+      }),
+    ]);
+    renderApp(`/links/folders/${cinema.id}`);
+    await screen.findAllByRole('link', { name: /^Сырники/ });
+
+    expect(linkRows('Ссылки')).toEqual([
+      'web · Сырники | example.com',
+      `web · Сырники за 15 минут… | ${own} | example.com`,
+      `web · Сырники за 15 минут… | ${TEXT} | example.com`,
+    ]);
   });
 
   it('is whole on the Link’s screen, between «Название» and «Заметка», each named on screen', async () => {
@@ -92,7 +115,7 @@ describe('A Link’s description', () => {
     await user.type(search, 'жарить');
     await waitFor(() => {
       expect(linkRows('Найдено')).toEqual([
-        `instagram · Сырники за 15 минут… | ${TEXT} | Кухня · instagram.com`,
+        `instagram · Сырники за 15 минут… | ${AFTER_TITLE} | Кухня · instagram.com`,
       ]);
     });
 

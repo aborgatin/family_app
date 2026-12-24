@@ -560,6 +560,33 @@ const linkDescriptions = async (page, { sql }) => {
     WHERE id = '11c00000-0000-4000-8000-000000000004';`);
   await page.reload();
 };
+/**
+ * Checks in a real browser, which lays text out, that an empty «Описание» and «Заметка» are one line
+ * high (on touch a whole 44px target) and grow with what is typed; Esc puts the saved text back.
+ */
+const textsGrowFromOneLine = async (page) => {
+  for (const name of ["Описание", "Заметка"]) {
+    const field = page.getByRole("textbox", { name });
+    const measure = () =>
+      field.evaluate((element) => ({
+        height: element.getBoundingClientRect().height,
+        line: parseFloat(getComputedStyle(element).lineHeight),
+        touch: matchMedia("(pointer: coarse)").matches,
+      }));
+    const empty = await measure();
+    const wanted = empty.touch ? 44 : empty.line;
+    if (Math.abs(empty.height - wanted) > 1) {
+      throw new Error(`empty «${name}» isn't one line high: ${JSON.stringify(empty)}`);
+    }
+    await field.fill("Раз\nДва\nТри\nЧетыре");
+    const filled = await measure();
+    if (filled.height < 4 * filled.line) {
+      throw new Error(`«${name}» doesn't grow with its text: ${JSON.stringify(filled)}`);
+    }
+    await field.press("Escape");
+    await field.blur();
+  }
+};
 /** Steps on /links that fill it, with previews, and open the Folder «Кино» with its pictures drawn. */
 const cinemaPictures = [
   fillLinks,
@@ -4847,7 +4874,7 @@ export default {
         { waitFor: 'role=link[name=/^Зелёная миля/] >> img[style*="visible"]' },
       ],
     },
-    // Descriptions (#281): one line of a post's and of a long page title's; two Links without.
+    // Descriptions (#281): one line of a post and of a long page title, after the title; two Links without.
     {
       name: "folder-descriptions",
       group: "Links",
@@ -5092,7 +5119,7 @@ export default {
         { waitFor: "text=Слишком длинно" },
       ],
     },
-    // A Link of only an address, a long one; its «Описание» is empty.
+    // A Link of only an address, a long one; its empty «Описание» and «Заметка» are one line high.
     {
       name: "link-address-only",
       group: "Links",
@@ -5102,6 +5129,7 @@ export default {
         ...cinemaFolder,
         { click: "role=link[name=/zelyonaya/]" },
         { waitFor: 'role=combobox[name="Папка"]' },
+        textsGrowFromOneLine,
       ],
     },
     // Анна's Link moved into «Моё», where its back goes now.

@@ -13,7 +13,9 @@ import org.springframework.lang.Nullable;
 /**
  * The title and the description a Link takes from its page's title (spec #279 "Title, from any
  * page" and "Instagram"): a short title, and beside it the whole text when the title doesn't hold
- * it. Each is {@code null} when there is none.
+ * it. Each is {@code null} when there is none. A Link's row on the web finds the title in the
+ * description again ({@code descriptionLine.ts}), so both keep to {@code
+ * web/src/shared/cases/pageTexts.json}.
  */
 public record PageTexts(@Nullable String title, @Nullable String description) {
 
