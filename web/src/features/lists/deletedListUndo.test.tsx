@@ -401,7 +401,9 @@ describe('A new version of the app, while a List’s delete can be undone', () =
     syncServer.goOffline();
 
     returnAfter(away);
-    act(() => vi.advanceTimersByTime(left));
+    act(() => {
+      vi.advanceTimersByTime(left);
+    });
     expect(screen.queryByText(GROCERIES_DELETED)).not.toBeInTheDocument();
     // It is being written.
     expect(update.reload).not.toHaveBeenCalled();
