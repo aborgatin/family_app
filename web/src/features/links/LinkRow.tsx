@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { ListRow } from '@/shared/ui';
+import { Icon, ListRow } from '@/shared/ui';
+import { useDeviceVideos } from './deviceVideos';
 import { linkSource } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { linkPath } from './linksPaths';
@@ -18,10 +19,12 @@ interface LinkRowProps {
  * A row opening a Link's screen: its page's small picture or its source's icon, its name
  * (`shownName`), one line of how its description goes on after that (`rowDescription`) and its
  * source, and in short what there is to say of its video: kept, or how far the server is with
- * getting it.
+ * getting it. A mark at the right says that the video is on this device (#296).
  */
 export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
   const { t } = useTranslation();
+  const { copies } = useDeviceVideos();
+  const onDevice = typeof link.videoId === 'string' && copies?.has(link.videoId) === true;
   const name = linkSource(link.address).name ?? t('links.fromPhone');
   const kept = typeof link.videoId === 'string' ? 'links.video.kept' : undefined;
   const video = downloadState(link)?.row ?? kept;
@@ -34,6 +37,10 @@ export function LinkRow({ link, showFolder = false, state }: LinkRowProps) {
       title={shownName(link, t)}
       excerpt={rowDescription(link) ?? undefined}
       subtitle={showFolder ? `${link.folder.name} · ${source}` : source}
+      {...(onDevice && {
+        value: <Icon name="onDevice" size={20} />,
+        spokenText: t('links.video.device.onRow'),
+      })}
     />
   );
 }

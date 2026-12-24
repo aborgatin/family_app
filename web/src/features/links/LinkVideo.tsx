@@ -39,8 +39,8 @@ export function VideoSection({ link, videoId }: { link: Link; videoId: string })
 
 /**
  * Plays the Device copy as long as it is there and works; one that doesn't is dropped, and the
- * server's takes its place. From the server, without a connection the screen says playing needs one,
- * and the player is back with the connection. A video the server can't give, or this browser can't
+ * server's takes its place. From the server, without a connection the screen says playing needs one
+ * (or a Device copy), and the player is back with the connection. A video the server can't give, or this browser can't
  * show, says so too; the rest of the Link stays.
  */
 function Player({ link, videoId, onDevice }: { link: Link; videoId: string; onDevice: boolean }) {
@@ -64,6 +64,7 @@ function Player({ link, videoId, onDevice }: { link: Link; videoId: string; onDe
 function ServerPlayer({ link, videoId }: { link: Link; videoId: string }) {
   const { t } = useTranslation();
   const reachable = useServerReachable();
+  const canKeep = useCanKeepVideos();
   // Only what stops the player: one that plays on from what it has read isn't taken away.
   const [stopped, setStopped] = useState<ErrorMessage | undefined>(reachable ? undefined : OFFLINE);
 
@@ -97,7 +98,17 @@ function ServerPlayer({ link, videoId }: { link: Link; videoId: string }) {
     );
   }
   return (
-    <GroupedSection messages={[{ text: t(stopped.key, stopped.values), announce: true }]}>
+    <GroupedSection
+      messages={[
+        {
+          text:
+            stopped === OFFLINE && canKeep
+              ? t('links.video.playNeedsInternetOrSaving')
+              : t(stopped.key, stopped.values),
+          announce: true,
+        },
+      ]}
+    >
       <ListRow
         accent
         title={t('links.video.retry')}
@@ -132,7 +143,11 @@ export function VideoFields({ link, links }: { link: Link; links: Links }) {
             title={t('links.video.delete')}
             confirm={{
               title: t('links.video.confirmDelete'),
-              message: t('links.video.confirmDeleteMessage'),
+              message: t(
+                link.folder.visibility === 'SHARED'
+                  ? 'links.video.confirmDeleteShared'
+                  : 'links.video.confirmDeletePrivate',
+              ),
               action: t('ui.delete'),
             }}
             onConfirm={() => void links.removeVideo(link.id)}

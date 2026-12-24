@@ -1,9 +1,12 @@
 export { DeviceVideoKeeper } from './DeviceVideoKeeper';
+export { useDeviceVideosSize } from './deviceVideos';
+export { DeviceVideosPage } from './DeviceVideosPage';
 export { FolderPage } from './FolderPage';
 export { FolderSettingsPage } from './FolderSettingsPage';
 export { LinkPage } from './LinkPage';
 export { LinksPage } from './LinksPage';
 export {
+  DEVICE_VIDEOS_PATH,
   FOLDER_PATH,
   FOLDER_SETTINGS_PATH,
   LINK_PATH,

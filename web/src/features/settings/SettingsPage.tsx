@@ -1,9 +1,15 @@
 import { useTranslation } from 'react-i18next';
 import { ASSISTANTS_SETTINGS_PATH, useConnectedAssistantNames } from '@/features/assistants';
 import { useSession } from '@/features/auth';
-import { SHORTCUT_SETTINGS_PATH, useHasShortcutKey } from '@/features/links';
+import {
+  DEVICE_VIDEOS_PATH,
+  SHORTCUT_SETTINGS_PATH,
+  useDeviceVideosSize,
+  useHasShortcutKey,
+} from '@/features/links';
 import { MEDICINES_SETTINGS_PATH } from '@/features/medical';
 import { AnnouncementListSection } from '@/features/notifications';
+import { formatFileSize } from '@/shared/numbers';
 import { GroupedSection, IconSquare, Initials, ListRow, Page, Sections } from '@/shared/ui';
 import { NewYearRow } from './NewYearRow';
 import {
@@ -32,6 +38,7 @@ interface SettingsPageProps {
  */
 export function SettingsPage({ homePath, homeChoicesPath, useModuleOn }: SettingsPageProps) {
   const { t } = useTranslation();
+  const videosSize = useDeviceVideosSize();
   const member = useSession().session.member;
   const assistants = useConnectedAssistantNames();
   const linksOn = useModuleOn('links') === true;
@@ -80,6 +87,14 @@ export function SettingsPage({ homePath, homeChoicesPath, useModuleOn }: Setting
           />
           <ThemeRow />
           <NewYearRow />
+          {videosSize > 0 && (
+            <ListRow
+              leading={<IconSquare icon="video" color="indigo" />}
+              title={t('links.video.device.title')}
+              value={formatFileSize(videosSize)}
+              to={DEVICE_VIDEOS_PATH}
+            />
+          )}
         </GroupedSection>
         <GroupedSection header={t('settings.shared')}>
           <ListRow

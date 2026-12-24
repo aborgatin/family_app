@@ -149,6 +149,19 @@ export async function removeFromDevice(videoId: string) {
   run?.();
 }
 
+/** Takes every complete copy off this device; what is still to be saved goes on. */
+export async function removeAllFromDevice() {
+  const copies = state.copies ?? new Map<string, number>();
+  await forgetPiecesExcept((videoId) => !copies.has(videoId));
+  await readCopies();
+}
+
+/** The size of all the copies on this device together, in bytes; 0 without any. */
+export function useDeviceVideosSize(): number {
+  const { copies } = useDeviceVideos();
+  return [...(copies?.values() ?? [])].reduce((sum, size) => sum + size, 0);
+}
+
 /** Keeps on this device, and in the queue, only these videos: the others are gone for the Member. */
 export async function keepOnly(videoIds: ReadonlySet<string>) {
   if (state.queue.some(({ videoId }) => !videoIds.has(videoId))) {
