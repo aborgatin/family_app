@@ -6,6 +6,7 @@
 set -euo pipefail
 
 lib="$(cd "$(dirname "$0")" && pwd)/lib/check-queue.sh"
+source "${lib%/*}/within.sh"
 tmp="$(mktemp -d)"
 holders=()
 cleanup() {
@@ -20,15 +21,6 @@ ok() { echo "ok   $1"; }
 fail() {
   echo "FAIL $1"
   failures=$((failures + 1))
-}
-# within <seconds> <command...>: whether the command succeeds in that time.
-within() {
-  local end=$((SECONDS + $1))
-  shift
-  until "$@" 2>/dev/null; do
-    ((SECONDS < end)) || return 1
-    sleep 0.1
-  done
 }
 
 # A stand-in for check.sh: takes a turn, says so in <name>.in, keeps it until <name>.go exists.

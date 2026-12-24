@@ -13,8 +13,8 @@
 #      check-error-codes.sh (I3, the mcp registry), check-ci-filters.sh (files a job reads from the
 #      other folder), check-shell.sh (pipes under pipefail),
 #      check-doc-index.sh (doc indexes), check-doc-width.sh (100-column docs), check-screens.sh (real
-#      clicks), and the self-tests of screenshot.sh, dev.sh, check-queue.sh, merge-gate.sh,
-#      changed-parts.sh, the time limit, with-toolchain.sh, lib-source.sh and the agent hooks
+#      clicks), and the self-tests of screenshot.sh, dev.sh, check-queue.sh, worktree-lock.sh,
+#      merge-gate.sh, changed-parts.sh, the time limit, with-toolchain.sh, lib-source.sh and the agent hooks
 #      (.claude/hooks/no-pattern-kill.sh, behind-main.sh);
 #   2. web `npm ci` (only when node_modules is missing or stale), the repeat-test.sh self-test,
 #      `format:check`, `lint`, `typecheck`;
@@ -228,6 +228,7 @@ step "screenshot guard (real clicks)" "" guard_screens
 step "screenshot script self-test (dates, gallery, layout)" "" "$root/scripts/screenshot-test.sh"
 step "dev.sh new-migration gate self-test" "" self_test scripts/dev-test.sh
 step "check queue self-test" "" self_test scripts/check-queue-test.sh
+step "worktree lock self-test" "" self_test scripts/worktree-lock-test.sh
 step "merge gate self-test" "" self_test scripts/merge-gate-test.sh
 step "changed parts self-test" "" self_test scripts/changed-parts-test.sh
 step "time limit self-test" "" self_test scripts/with-time-limit-test.sh

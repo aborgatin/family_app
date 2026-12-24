@@ -9,10 +9,11 @@
 #   1. fetches, and merges the integration branch's tip into HEAD;
 #   2. scripts/check-migrations.sh against that tip (check.sh compares only with main);
 #   3. scripts/check.sh --changed, under this turn;
-#   4. pushes the commit it checked to the integration branch, without force.
+#   4. pushes the commit it checked to the integration branch, without force. Leave the worktree as it
+#      is until then: a change made during the check stops it.
 #
-# Exit 0: merged and pushed. Otherwise nothing was pushed, the last line says why, and the turn is
-# free again:
+# Exit 0: merged and pushed. Exit 1: nothing was pushed, the last line says why, and the turn is free
+# again (stopped by a signal, it may have pushed already: look at the branch on origin):
 #   - a conflict: the merge is undone; merge origin/<integration branch> by hand, commit, run again;
 #   - a red check: the merge commit stays; fix the cause, commit, run again;
 #   - a refused push: something pushed outside the gate; run again.
@@ -49,7 +50,8 @@ trap 'exit 130' INT TERM
 # The lock before the turn, the order check.sh takes them in: the other way round, this and a
 # check.sh in the same worktree would wait for each other.
 enter_worktree_lock "$root" scripts/merge-gate.sh
-enter_check_queue "$root"
+# Always the first turn, however many checks may run together: two gates never do.
+CHECK_MAX_RUNS=1 enter_check_queue "$root"
 require_clean # the wait may have been long
 
 echo "=== merge origin/$branch"
@@ -67,6 +69,10 @@ echo "=== migrations against origin/$branch"
 scripts/check-migrations.sh "origin/$branch" ||
   die "check-migrations.sh failed against origin/$branch; nothing pushed."
 scripts/check.sh --changed || die "check.sh --changed failed; nothing pushed."
+
+# check.sh read the files as they were while it ran, for minutes.
+[[ "$(git rev-parse HEAD)" == "$checked" && -z "$(git status --porcelain)" ]] ||
+  die "the worktree changed during the check, so it says nothing of $checked; commit what is meant and run again. Nothing pushed."
 
 echo "=== push to $branch"
 git push origin "$checked:refs/heads/$branch" ||

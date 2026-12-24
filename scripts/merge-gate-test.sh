@@ -7,6 +7,7 @@
 set -euo pipefail
 
 scripts="$(cd "$(dirname "$0")" && pwd)"
+source "$scripts/lib/within.sh"
 tmp="$(mktemp -d)"
 holder=""
 cleanup() {
@@ -34,14 +35,6 @@ expect() {
     sed 's/^/     | /' "$dir/out"
     failures=$((failures + 1))
   fi
-}
-within() { # within <seconds> <command...>: whether the command succeeds in that time
-  local end=$((SECONDS + $1))
-  shift
-  until "$@" 2>/dev/null; do
-    ((SECONDS < end)) || return 1
-    sleep 0.1
-  done
 }
 
 # commit <repo> <file> <text>
@@ -202,6 +195,59 @@ expect "a refused push fails" failed
 expect "it says so" says "push.*refused"
 expect "the other merge stays: no force" tip_is "$(cat "$dir/late")"
 expect "the turn is free after a refused push" turn_free
+
+# What was checked must be what is pushed, though the check runs for minutes.
+new_case edited
+before="$(tip)"
+echo 'echo fix >"$CASE_DIR/work/work.txt"' >"$dir/during-check"
+gate ab-integration
+expect "an edit made during the check fails" failed
+expect "it says so" says "changed during the check"
+expect "nothing is pushed after an edit" tip_is "$before"
+
+new_case committed
+echo 'cd "$CASE_DIR/work" && git commit -q --allow-empty -m fix' >"$dir/during-check"
+gate ab-integration
+expect "a commit made during the check fails" failed
+expect "it says so" says "changed during the check"
+
+new_case edited-while-waiting
+hold_turn
+gate ab-integration &
+gate_run=$!
+within 10 says "waiting for its turn"
+echo draft >"$dir/work/draft.txt"
+touch "$dir/go"
+wait "$gate_run" "$holder"
+holder=""
+expect "an edit made while it waited is refused" says "uncommitted"
+expect "before any check" not_checked
+
+# CHECK_MAX_RUNS=2 lets two checks run together, never two gates.
+new_case two-gates
+export CHECK_MAX_RUNS=2
+git clone -q "$dir/work" "$dir/work2"
+git -C "$dir/work2" remote set-url origin "$dir/origin.git"
+commit "$dir/work2" work2.txt second
+echo 'until [[ -e "$CASE_DIR/go" ]]; do sleep 0.1; done' >"$dir/during-check"
+"$dir/work/scripts/merge-gate.sh" ab-integration >"$dir/first" 2>&1 &
+first=$!
+within 10 test -e "$dir/checked"
+"$dir/work2/scripts/merge-gate.sh" ab-integration >"$dir/out" 2>&1 &
+second=$!
+expect "a second gate waits for the first" within 5 says "waiting for its turn"
+touch "$dir/go"
+wait "$first" "$second" || true
+expect "and both merges land" on_tip work2.txt
+export CHECK_MAX_RUNS=1
+
+new_case unrelated
+git -C "$dir/other" checkout -q --orphan ab-unrelated
+git -C "$dir/other" commit -qm unrelated
+git -C "$dir/other" push -q origin ab-unrelated
+gate ab-unrelated
+expect "a merge git can't start fails" failed
+expect "it says so" says "could not merge"
 
 new_case refusals
 before="$(tip main)"

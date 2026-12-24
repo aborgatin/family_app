@@ -3,7 +3,8 @@
 # it (the lock in backend/build.gradle.kts). A lock whose process is gone is taken over.
 #
 # The holder's own children run under its lock: FAMILY_APP_CHECK_TOKEN carries its token, for
-# check.sh's `gradlew test` and for merge-gate.sh's check.sh.
+# check.sh's `gradlew test` and for merge-gate.sh's check.sh. Self-test:
+# scripts/worktree-lock-test.sh
 
 worktree_lock="" # the lock this process holds
 worktree_lock_token=""

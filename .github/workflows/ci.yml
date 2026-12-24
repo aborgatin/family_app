@@ -155,6 +155,8 @@ jobs:
         run: scripts/dev-test.sh
       - name: Check queue self-test
         run: scripts/check-queue-test.sh
+      - name: Worktree lock self-test
+        run: scripts/worktree-lock-test.sh
       - name: Merge gate self-test
         run: scripts/merge-gate-test.sh
       - name: check.sh --changed reads the path filters above (self-test)
