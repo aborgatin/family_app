@@ -109,7 +109,9 @@ merge untested.
   to GHCR with `GITHUB_TOKEN` (`packages: write`) and pushes one multi-platform image (linux/amd64
   and linux/arm64) under both tags; `docker compose pull` picks the server's platform. Only the
   runtime stage is built for arm64 here, under QEMU (see [Image](#image)). Then the downloader's
-  image as `ghcr.io/aborgatin/family_app-downloader`, under the same tags.
+  image as `ghcr.io/aborgatin/family_app-downloader`, under the same tags. Its layers are cached,
+  since installing ffmpeg under QEMU takes some five minutes; the first release of a week installs
+  it anew, with Debian's security updates (`FFMPEG_AS_OF`).
 
 Locally, `scripts/check.sh` runs the guards, the cheap web checks (format, lint, typecheck), the
 backend build, the web tests and build, the update-flow test and the downloader's tests in one

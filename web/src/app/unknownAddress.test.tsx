@@ -94,7 +94,9 @@ describe('an unknown address', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     app = updatingApp({ check: 'hangs' });
     renderApp(UNKNOWN);
-    await screen.findByText('Обновляем приложение…');
+    await waitFor(() => {
+      expect(app?.update).toHaveBeenCalled();
+    });
 
     app.newWorkerTakesOver();
     expect(app.reload).toHaveBeenCalledTimes(1);
@@ -186,7 +188,10 @@ describe('an unknown address', () => {
   it('looks for an update at another unknown address, right after the reload at this one', async () => {
     app = updatingApp({ check: 'newVersion' });
     const old = renderApp(UNKNOWN);
-    await screen.findByText('Обновляем приложение…');
+    // Its text comes a moment before it watches for the new version.
+    await waitFor(() => {
+      expect(app?.update).toHaveBeenCalled();
+    });
     app.newWorkerTakesOver();
     old.unmount();
     app.stop();
