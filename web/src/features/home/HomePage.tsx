@@ -6,27 +6,27 @@ import { useAwaitingIdeasCount } from '@/features/ideas';
 import { PinnedSection } from '@/features/lists';
 import { SETTINGS_PATH, useNewYearMode } from '@/features/settings';
 import { Link, NewYear, openedFrom, Page, Sections, Tile, TileGrid } from '@/shared/ui';
-import { useHomeBlocks, type HomeBlockId } from './homeBlocks';
+import type { HomeBlockId } from './homeBlocks';
 import { HOME_PATH, HOME_CHOICES_PATH } from './homePaths';
 import type { ModuleId } from './modules';
 import { TodaySection } from './TodaySection';
-import { useModules } from './useModules';
+import { useHomeLayout } from './useHomeLayout';
 
 /**
  * Home («Семья»): the Children as cards, always on top, then the Home blocks this Member shows, in
- * their order (`useHomeBlocks`): «Разделы» (a tile per Module this Member shows), «Сегодня»
+ * their order (`useHomeLayout`): «Разделы» (a tile per Module this Member shows), «Сегодня»
  * (`TodaySection`) and «Закреплённые», the Lists this Member pinned. Settings (and logging out)
- * behind the gear; the app's `tabBar` at the bottom.
+ * behind the gear.
  * While «Новогодний режим» is on (by itself around New Year, `useNewYearMode`) it is dressed for it
  * (`NewYear`), with the days left, then the greeting, under the title.
  */
-export function HomePage({ tabBar }: { tabBar: ReactNode }) {
+export function HomePage() {
   const { t } = useTranslation();
   const { enabled } = useGoalsSwitch();
-  const { items: blocks } = useHomeBlocks();
+  const { blocks, modules } = useHomeLayout();
   const newYear = useNewYearMode();
   const contents: Record<HomeBlockId, ReactNode> = {
-    modules: <ModuleTiles />,
+    modules: <ModuleTiles modules={modules.items} />,
     today: <TodaySection />,
     pinned: <PinnedSection goalsEnabled={enabled} useGoalHome={useGoalHome} />,
   };
@@ -39,13 +39,12 @@ export function HomePage({ tabBar }: { tabBar: ReactNode }) {
             ? t('home.newYear.greeting')
             : t('home.newYear.daysLeft', { count: newYear.daysLeft }),
       })}
-      tabBar={tabBar}
       actions={<Link to={SETTINGS_PATH} icon="settings" label={t('settings.title')} />}
     >
       <NewYear on={newYear.on}>
         <Sections>
           <ChildrenCards />
-          {blocks
+          {blocks.items
             ?.filter((block) => block.shown)
             .map(({ id }) => (
               <Fragment key={id}>{contents[id]}</Fragment>
@@ -62,9 +61,12 @@ export function HomePage({ tabBar }: { tabBar: ReactNode }) {
  * at all, the header included, while every Module is hidden (Settings is the way back), and until
  * the first local read. A device no pull has reached yet shows the defaults.
  */
-function ModuleTiles() {
+function ModuleTiles({
+  modules,
+}: {
+  modules: ReturnType<typeof useHomeLayout>['modules']['items'];
+}) {
   const { t } = useTranslation();
-  const { items: modules } = useModules();
   const awaiting = useAwaitingIdeasCount();
   /** The count on a module's tile, by its id. */
   const badges: Partial<Record<ModuleId, { count: number; label: string }>> = {

@@ -132,6 +132,43 @@ describe('The «Новый …» sheet', () => {
     expect(syncServer.pushes[0]?.csrf).toBe('token-from-server');
   });
 
+  it('opens without focus in «Название», so a phone’s keyboard stays closed', async () => {
+    const user = userEvent.setup();
+
+    renderApp('/lists');
+    const sheet = await openSheet(user);
+
+    expect(sheet).toHaveFocus();
+    expect(within(sheet).getByRole('textbox', { name: 'Название' })).not.toHaveFocus();
+  });
+
+  it('pins the new List to Home with «Закрепить на главной», sending the List first', async () => {
+    const user = userEvent.setup();
+
+    const app = renderApp('/lists');
+    const sheet = await openSheet(user);
+    const pin = within(sheet).getByRole('switch', { name: 'Закрепить на главной' });
+    expect(pin).not.toBeChecked();
+    await user.type(within(sheet).getByRole('textbox', { name: 'Название' }), 'Аптека');
+    await user.click(pin);
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.operations('pin')).toHaveLength(1);
+    });
+    const [list] = syncServer.operations('list');
+    const [created] = syncServer.operations('pin');
+    expect(created).toMatchObject({ op: 'upsert', fields: { listId: list?.id } });
+    expect(syncServer.pushes.flatMap((push) => push.operations.map(({ table }) => table))).toEqual([
+      'list',
+      'pin',
+    ]);
+    await app.router.navigate('/');
+    await waitFor(async () => {
+      expect(await pinnedRows()).toEqual(['cart/green+shared · Аптека, Общий0']);
+    });
+  });
+
   it('creates a List offline at once, and sends it under the same id when the server is back', async () => {
     const user = userEvent.setup();
 

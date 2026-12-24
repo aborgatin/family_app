@@ -31,6 +31,8 @@ export interface Choosable {
 export type Chosen<T> = T & {
   /** Whether Home shows it: the Member's choice, else its default. */
   shown: boolean;
+  /** It can't be switched off now (`useHomeLayout`). */
+  locked?: boolean;
   position: number | undefined;
 };
 

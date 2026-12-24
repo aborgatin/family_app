@@ -115,7 +115,7 @@ describe('Opening the app with no connection', () => {
 
     expect(await within(await listsSection()).findByText('Супермаркет')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: OFFLINE })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Главная' }));
+    await user.click(screen.getByRole('link', { name: 'Семья' }));
     await user.click(await screen.findByRole('link', { name: 'Настройки' }));
     await user.click(await screen.findByRole('link', { name: /^Взрослые и дети/ }));
     const children = await childrenSection();

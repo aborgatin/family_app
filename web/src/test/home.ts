@@ -20,15 +20,22 @@ export function pinnedSection(): Promise<HTMLElement> {
   return screen.findByRole('region', { name: 'Закреплённые' });
 }
 
+/** The rows of Home «Закреплённые»: its links but «Все списки» in the header. */
+export async function pinnedLinks(): Promise<HTMLElement[]> {
+  return within(await pinnedSection())
+    .queryAllByRole('link')
+    .filter((link) => link.getAttribute('aria-label') !== 'Все списки');
+}
+
 /**
  * Each row of Home «Закреплённые», top to bottom, as «icon+badge · text»: the List icon's picture
  * and colour (`listIconOf`), its Visibility badge (`visibilityBadgeOf`), then the text: the name,
  * the Visibility VoiceOver reads («, Общий») and the count of open Items.
  */
 export async function pinnedRows(): Promise<string[]> {
-  return within(await pinnedSection())
-    .queryAllByRole('link')
-    .map((row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`);
+  return (await pinnedLinks()).map(
+    (row) => `${listIconOf(row)}+${visibilityBadgeOf(row)} · ${row.textContent}`,
+  );
 }
 
 /** The tiles' labels in Home «Разделы», in order, once it shows. */
@@ -85,11 +92,11 @@ export async function tickToday(user: UserEvent, text: string): Promise<void> {
   await user.click(await screen.findByRole('checkbox', { name: `Выполнено «${text}»` }));
 }
 
-/** Leaves Home for «Списки» and comes back, each with a tap on its tab. */
+/** Leaves Home for «Списки» and comes back: a tap on its tile, then on the back button. */
 export async function leaveHomeAndReturn(user: UserEvent): Promise<void> {
-  await user.click(screen.getByRole('link', { name: 'Списки' }));
+  await user.click(await moduleTile('Списки'));
   await screen.findByRole('heading', { level: 1, name: 'Списки' });
-  await user.click(screen.getByRole('link', { name: 'Главная' }));
+  await user.click(screen.getByRole('link', { name: 'Семья' }));
 }
 
 /** Expects no «Сегодня» once the first pull has come: the List `pinned` shows in «Закреплённые». */

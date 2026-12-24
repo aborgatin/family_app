@@ -1,9 +1,7 @@
-import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
 import { CONTROL_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
-import { TabBarShown } from './TabBar';
 
 interface ToastProps {
   /** Already translated message; nothing is shown while it is `undefined`. */
@@ -20,19 +18,13 @@ interface ToastProps {
  * A short message about something that happened away from the screen, floating above the bottom
  * of the window, in the 640px column, until closed: «Не удалось сохранить» after the server
  * rejected a change, or, `info`, what a button just did («Отменить» as its `action`). Announced as
- * an `alert`. On the tab screens it floats above the `TabBar`. design.md "Toast" lists its uses.
+ * an `alert`. design.md "Toast" lists its uses.
  */
 export function Toast({ message, onClose, action, tone = 'error' }: ToastProps) {
   const { t } = useTranslation();
-  const aboveTabBar = useContext(TabBarShown);
   if (message === undefined) return null;
   return (
-    <div
-      className={
-        'pointer-events-none fixed inset-x-0 bottom-0 z-20 px-safe-4 ' +
-        (aboveTabBar ? 'pb-tab-bar-5' : 'pb-safe-4')
-      }
-    >
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-safe-4 pb-safe-4">
       <div
         role="alert"
         className={

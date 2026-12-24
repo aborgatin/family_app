@@ -17,18 +17,15 @@ interface PageProps {
   back?: PageBack;
   /** The nav bar's trailing slot: one or two icon `Button`s / `Link`s. */
   actions?: ReactNode;
-  /** A `TabBar` at the bottom: only on the tab screens (Home and «Списки»). */
-  tabBar?: ReactNode;
   children: ReactNode;
 }
 
 /**
  * One screen: the large-title nav bar, then the content, both in a column centred at most 640px
  * wide. The large title scrolls away with the content; once it has gone under the bar, a small
- * centred title fades into the sticky translucent bar, as on iOS. With `tabBar`, the content
- * leaves room under it for the bar.
+ * centred title fades into the sticky translucent bar, as on iOS.
  */
-export function Page({ title, subtitle, back, actions, tabBar, children }: PageProps) {
+export function Page({ title, subtitle, back, actions, children }: PageProps) {
   const largeTitle = useRef<HTMLHeadingElement>(null);
   const bar = useRef<HTMLElement>(null);
   const { underBar, titleGone } = useScrolledUnder(largeTitle, bar);
@@ -66,9 +63,7 @@ export function Page({ title, subtitle, back, actions, tabBar, children }: PageP
           </div>
         </div>
       </header>
-      <main
-        className={`mx-auto max-w-160 px-safe-4 ${tabBar === undefined ? 'pb-safe-8' : 'pb-tab-bar-12'}`}
-      >
+      <main className="mx-auto max-w-160 px-safe-4 pb-safe-8">
         <h1 ref={largeTitle} className="pt-1 pb-2 text-large-title font-bold">
           {title}
         </h1>
@@ -77,7 +72,6 @@ export function Page({ title, subtitle, back, actions, tabBar, children }: PageP
         )}
         {children}
       </main>
-      {tabBar}
     </>
   );
 }
