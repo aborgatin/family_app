@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.notifications.announcement;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.notifications.Announcement;
 import java.util.HashSet;
 import java.util.List;
@@ -38,7 +39,7 @@ class AnnouncementCatalogFileTest {
   @Test
   void titlesAreNonBlankAndWithinTheLimit() {
     assertThat(entries)
-        .filteredOn(a -> !fits(a.title(), MAX_TITLE))
+        .filteredOn(a -> !isTextWithin(a.title(), MAX_TITLE))
         .extracting(Announcement::id)
         .as("ids whose title is blank or longer than %d characters", MAX_TITLE)
         .isEmpty();
@@ -47,7 +48,7 @@ class AnnouncementCatalogFileTest {
   @Test
   void bodiesAreNonBlankAndWithinTheLimit() {
     assertThat(entries)
-        .filteredOn(a -> !fits(a.body(), MAX_BODY))
+        .filteredOn(a -> !isTextWithin(a.body(), MAX_BODY))
         .extracting(Announcement::id)
         .as("ids whose body is blank or longer than %d characters", MAX_BODY)
         .isEmpty();
@@ -70,11 +71,8 @@ class AnnouncementCatalogFileTest {
         && !url.startsWith("/api?");
   }
 
-  /**
-   * Non-blank and at most {@code max} characters as a person counts them: code points, so an emoji
-   * is one, not two.
-   */
-  private static boolean fits(String text, int max) {
-    return text != null && !text.isBlank() && text.codePointCount(0, text.length()) <= max;
+  /** Non-blank and at most {@code max} characters long. */
+  private static boolean isTextWithin(String text, int max) {
+    return text != null && !text.isBlank() && FieldErrors.fits(text, max);
   }
 }

@@ -130,12 +130,19 @@ public final class FieldErrors {
     return text == null || text.isBlank() ? null : text.strip();
   }
 
-  /**
-   * Whether {@code text} is at most {@code max} characters as the Member sees them: code points, so
-   * an emoji is one.
-   */
+  /** How many characters {@code text} has as limits count them: code points, so «🎬» is one. */
+  public static int length(String text) {
+    return text.codePointCount(0, text.length());
+  }
+
+  /** Whether {@code text} is at most {@code max} characters long ({@link #length}). */
   public static boolean fits(String text, int max) {
-    return text.codePointCount(0, text.length()) <= max;
+    return length(text) <= max;
+  }
+
+  /** The first {@code max} characters of {@code text} ({@link #length}), all of it if it fits. */
+  public static String start(String text, int max) {
+    return fits(text, max) ? text : text.substring(0, text.offsetByCodePoints(0, max));
   }
 
   /** Whether a JSON number has no fraction (1.0 is whole, 1.5 is not). */

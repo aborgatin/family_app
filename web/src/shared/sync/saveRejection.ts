@@ -115,6 +115,8 @@ const REJECTION_KEYS = {
   // meanwhile.
   'link.address_invalid': 'sync.rejected.linkAddressInvalid',
   'link.creator_only_to_private': 'sync.rejected.linkCreatorOnlyToPrivate',
+  // The Link's screen has no address to edit: from an older app, also one that was offline (#280).
+  'link.address_immutable': 'sync.rejected.linkAddressImmutable',
   // «Удалить видео» isn't offered on a Link without an address: from an older app or another client.
   'link.video_only': 'sync.rejected.linkVideoOnly',
   // Another Member's Pin: the pull never brings one, so the app never sends it.

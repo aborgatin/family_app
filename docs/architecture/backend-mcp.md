@@ -362,26 +362,31 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
   - The Links tools (#265, spec #235; `LinkReads` on `links.Links`, `LinkWrites`), `family` scope,
     so on every connection, also while the Member has «Ссылки» off (that hides only its tile).
     A Folder answers `{id, name, visibility, pinned, links, url}` (`links`: how many), a Link
-    `{id, title, note, address, creator {id, name}, added {date, time}, url}` without the keys of
-    `title`, `note` and `address` it doesn't have (a video saved from a phone has no address, #267);
-    `title` is the title shown, the page's (#263) without one of the Member's. URLs:
-    `/links/folders/<id>`, `/links/<id>`. A Folder the Member doesn't see is `folder.not_found`, a
-    Link `link.not_found` (404, `params.linkId`); both messages are in `ToolErrors`.
+    `{id, title, description, note, address, creator {id, name}, added {date, time}, url}` without
+    the keys of `title`, `description`, `note` and `address` it doesn't have (a video saved from a
+    phone has no address, #267); `title` and `description` (#281) are those shown, the page's (#263)
+    without one of the Member's. URLs: `/links/folders/<id>`, `/links/<id>`. A Folder the Member
+    doesn't see is `folder.not_found`, a Link `link.not_found` (404, `params.linkId`); both messages
+    are in `ToolErrors`.
     - `list_folders()`: `folders` in the order of «Ссылки». `get_folder(folderId)`: `folder` and
-      all its `links`, newest first. `search_links(text, limit?=30)`: `links` by title, note and
-      address, newest first, each with `folder {id, name}`.
+      all its `links`, newest first. `search_links(text, limit?=30)`: `links` by title,
+      description, note and address, newest first, each with `folder {id, name}`.
     - `create_folder(name, visibility?=private)`: a Folder the Member sees with that name
       (`Names.same`), whatever its Visibility, answers `existing: true` and nothing is written.
-    - `add_links(folderId, links[1–50])`, each `{address, title?, note?}`: an address already in
-      the Folder, or twice in the call, is skipped, compared trimmed but with its letter case.
-      Answers `folder`, `added` and `skipped`, both `[{id, address, url}]` (a skipped one with the
-      id of the Link that is there). A bad address is the table's `link.address_invalid` with
-      `params.address`, a missing one or a text over its limit `validation.failed` on
-      `links[2].address`; nothing is written then. The Member's last used Folder stays as it is.
-    - `update_link(linkId, title?, note?, address?, folderId?)`: only the fields carried, `null`
-      clears `title` and `note`, another `folderId` moves it by the table's rules
-      (`link.creator_only_to_private`). What the Link already has is left out of the write, so a
-      call that changes nothing writes and logs nothing. Answers `link` with its `folder`.
+    - `add_links(folderId, links[1–50])`, each `{address, title?, note?}` (the description comes
+      from the page): an address already in the Folder, or twice in the call, is skipped, compared
+      trimmed but with its letter case. Answers `folder`, `added` and `skipped`, both `[{id,
+      address, url}]` (a skipped one with the id of the Link that is there). A bad address is the
+      table's `link.address_invalid` with `params.address`, a missing one or a text over its limit
+      `validation.failed` on `links[2].address`; nothing is written then. The Member's last used
+      Folder stays as it is.
+    - `update_link(linkId, title?, description?, note?, folderId?)`: only the fields carried, `null`
+      clears a text (the page's title or description then shows again, #282), another `folderId`
+      moves it by the table's rules (`link.creator_only_to_private`). The address is fixed (#280):
+      not offered, and another one from an Assistant that still sends it is the table's
+      `link.address_immutable`. What the Link already shows, its page's title and description
+      included, is left out of the write, so a call that changes nothing writes and logs nothing.
+      Answers `link` with its `folder`.
     - Log targets `folder:<id>` (`create_folder`, `add_links`) and `link:<id>`; the summaries
       «Создал папку «Кино»», «Добавил 12 ссылок в «Кино», 2 пропустил», «Добавил ссылку «Дюна» в
       «Кино»», «Изменил ссылку «Дюна»», «Перенёс ссылку «Дюна» в «Кино»», «Изменил ссылку «Дюна» и

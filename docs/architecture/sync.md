@@ -61,7 +61,7 @@ table adds it here.
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `folder`      | `V52__links.sql`                | client (`newFolderId()`); a Member's starting Folder «Моё» by the server: the migration, bootstrap and Invite acceptance (#262) | #235  |
-| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle` and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269) | #235  |
+| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql`, `V60__link_description.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle`, `pageDescription` (#281) and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269) | #235  |
 | `folder_pin`  | `V52__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
@@ -414,20 +414,27 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `starting` (the «Моё» the server made, whatever it is called now), which no push sets.
 - **Links** (`link`, ticket #262; owned by `links`): an upsert of an unknown id carries `folderId`
   and `address` (http or https, else `link.address_invalid`; trimmed, at most 4000),
-  and may carry `title` (at most 300) and `note` (at most 4000), blank for none; the pushing Member
-  becomes the Creator (`creatorId`), `createdAt` is the server's clock. Any Member who sees the
-  Folder edits, moves and deletes its Links. Saving into a deleted Folder is `ignored`. A new
-  `folderId` **moves** the Link: to a Folder the Member doesn't see, or a deleted one, it is
+  and may carry `title` (at most 300), `description` (#281) and `note` (at most 4000 each), blank
+  for none; the pushing Member
+  becomes the Creator (`creatorId`), `createdAt` is the server's clock. The `address` **never
+  changes** (#280): a push may only repeat it, another one or `null` is `link.address_immutable`
+  (`params.linkId`), and none of that operation is saved; the device's later ones are. Any Member
+  who sees the Folder edits, moves and deletes its Links. Saving into a deleted Folder is `ignored`.
+  A new `folderId` **moves** the Link: to a Folder the Member doesn't see, or a deleted one, it is
   `folder.not_found` (never `ignored`, which would make the device drop a Link that is alive);
   another Member's Link from a Shared Folder into a Private one is `link.creator_only_to_private`,
   as its Creator would lose it. A Link in a Folder the Member doesn't see is `folder.not_found` and
-  pulled as a tombstone. The pull also sends `pageTitle` and `pictureId` (#263), which the server
-  sets some time after a Link is saved or its `address` changed, and clears with a changed address;
-  a push of either is left out. `videoId` and `videoSize` (bytes) say that the Link has a video
+  pulled as a tombstone. The pull also sends `pageTitle`, `pageDescription` (#281)
+  and `pictureId` (#263), which the server sets some time after a Link is saved; a push of any of
+  them is left out. A Member's `title` and `description` win over the page's, and `null` shows the
+  page's again; one equal to the page's is saved as `null`, on the device as on the server (#282). A
+  Link without an address has no description (`validation.failed`,
+  `value.invalid`). `videoId` and `videoSize` (bytes) say that the Link has a video
   (#267); the file never syncs. Only an upload (`POST /api/links/videos`) or a download sets them,
   an upload also as a new Link **without an address** (`address: null`); a push may only clear
   `videoId`, which deletes the video, but not on a Link without an address (`link.video_only`). A
-  push still can't create a Link without an address or clear one (`link.address_invalid`).
+  push still can't create a Link without an address (`link.address_invalid`) nor give such a Link
+  one (`link.address_immutable`).
   `videoState` (#268) is how far the server is with getting the video, `null` when it never tried or
   has it; a push of it is left out.
 - **Folder Pins** (`folder_pin`, ticket #262; owned by `links`): as Pins of Lists (above), with
@@ -677,13 +684,13 @@ auth.required` without one) tells open apps when to pull:
   `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
   `illness.condition_takes_notes_only`, `folder.not_found`, `folder.owner_only`,
   `folder.icon_invalid`, `folder.icon_color_invalid`, `link.address_invalid`,
-  `link.creator_only_to_private`, `link.video_only`, `folder_mute.private_folder`; anything else
-  plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
-  `item.category_not_found`, `mute.not_found`, `pin.not_found`, `folder_pin.not_found`,
-  `folder_mute.not_found` and `module_choice.not_found`, which the app never sends), until closed or
-  the Member's next change; and the next pull is a full one (`since=0`, replacing every local row
-  and re-applying the Outbox as above), which restores the server's copy even of a row the pull
-  since N would not send again.
+  `link.address_immutable`, `link.creator_only_to_private`, `link.video_only`,
+  `folder_mute.private_folder`; anything else plain, including `child.not_found`,
+  `child_field.not_found`, `category.list_not_shopping`, `item.category_not_found`,
+  `mute.not_found`, `pin.not_found`, `folder_pin.not_found`, `folder_mute.not_found` and
+  `module_choice.not_found`, which the app never sends), until closed or the Member's next change;
+  and the next pull is a full one (`since=0`, replacing every local row and re-applying the Outbox
+  as above), which restores the server's copy even of a row the pull since N would not send again.
 - **Owner and logout**: the store records the Member whose data it holds. At login (and at start
   with a session) `AuthGuard` claims it for the Member before the engine starts: kept when it is
   theirs or nobody's, wiped first when it is another Member's, so their Outbox is never sent under

@@ -264,15 +264,14 @@ class ListService implements SyncableTable {
       String field,
       Function<ListEntity, UUID> stored,
       String immutableCode) {
-    UUID carried = operation.uuid(field);
     if (existing.isEmpty()) {
-      return carried;
+      return operation.uuid(field);
     }
-    UUID current = stored.apply(existing.get());
-    if (operation.has(field) && !Objects.equals(carried, current)) {
-      throw new ApiException(HttpStatus.CONFLICT, immutableCode);
-    }
-    return current;
+    return operation.fixed(
+        field,
+        operation::uuid,
+        stored.apply(existing.get()),
+        () -> new ApiException(HttpStatus.CONFLICT, immutableCode));
   }
 
   /**

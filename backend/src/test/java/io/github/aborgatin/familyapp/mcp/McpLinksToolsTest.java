@@ -160,8 +160,7 @@ class McpLinksToolsTest {
 
   @Test
   void aLinkWithoutATitleHasItsPages() throws Exception {
-    // As the server writes what it read of the page (links.LinkPreviewsTest).
-    jdbc.update("UPDATE link SET page_title = 'Шарф на зиму' WHERE id = ?", gift);
+    pageSays(gift, "Шарф на зиму", null);
     McpSyncClient annas = clients.assistantOf(anna);
 
     String found = call(annas, "search_links", Map.of("text", "зиму"));
@@ -169,11 +168,28 @@ class McpLinksToolsTest {
 
     String own = call(annas, "update_link", Map.of("linkId", gift.toString(), "title", "Бабушке"));
     assertThat(JsonPath.<String>read(own, "$.link.title")).isEqualTo("Бабушке");
-    Map<String, Object> cleared = new HashMap<>();
-    cleared.put("linkId", gift.toString());
-    cleared.put("title", null);
+    Map<String, Object> cleared = withText(gift, "title", null);
     assertThat(JsonPath.<String>read(call(annas, "update_link", cleared), "$.link.title"))
         .isEqualTo("Шарф на зиму");
+  }
+
+  @Test
+  void theDescriptionIsApartFromTheNoteWhereverALinkIsGiven() throws Exception {
+    pageSays(film, null, "О пустыне");
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    String folder = call(annas, "get_folder", Map.of("folderId", cinema.toString()));
+    String search = call(annas, "search_links", Map.of("text", "пустыне"));
+    String updated = call(annas, "update_link", Map.of("linkId", film.toString(), "note", "Да"));
+
+    assertThat(JsonPath.<Map<String, Object>>read(folder, "$.links[0]"))
+        .containsEntry("description", "О пустыне")
+        .containsEntry("note", "На выходные");
+    assertThat(JsonPath.<List<String>>read(search, "$.links[*].description"))
+        .containsExactly("О пустыне");
+    assertThat(JsonPath.<Map<String, Object>>read(updated, "$.link"))
+        .containsEntry("description", "О пустыне")
+        .containsEntry("note", "Да");
   }
 
   /** A video saved from a phone (#267). */
@@ -448,18 +464,177 @@ class McpLinksToolsTest {
             port,
             McpClients.claudeTokenOf(mvc, anna),
             "update_link",
-            "{\"linkId\":\"%s\",\"note\":null,\"address\":\"https://example.com/2\"}"
-                .formatted(film));
+            "{\"linkId\":\"%s\",\"note\":null}".formatted(film));
 
     assertThat(JsonPath.<Map<String, Object>>read(cleared, "$.link"))
         .doesNotContainKey("note")
-        .containsEntry("address", "https://example.com/2");
+        .containsEntry("address", "https://example.com/film");
     assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("note", null);
     // The log names the Link as it was called when the Assistant changed it.
     assertThat(summaries(anna))
         .containsExactlyInAnyOrder("Изменил ссылку «Дюна 2»", "Изменил ссылку «Дюна»");
     assertThat(actions(anna, "url"))
         .containsExactly(APP + "/links/" + film, APP + "/links/" + film);
+  }
+
+  @Test
+  void updateLinkSetsAndClearsTheDescription() throws Exception {
+    pageSays(film, null, "О пустыне");
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    String set = call(annas, "update_link", described("Первая серия\n\nПро червей"));
+
+    assertThat(JsonPath.<Map<String, Object>>read(set, "$.link"))
+        .containsEntry("description", "Первая серия\n\nПро червей")
+        .containsEntry("title", "Дюна")
+        .containsEntry("note", "На выходные");
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("description", "Первая серия\n\nПро червей");
+
+    String cleared = call(annas, "update_link", described(null));
+
+    assertThat(JsonPath.<String>read(cleared, "$.link.description")).isEqualTo("О пустыне");
+    assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("description", null);
+    assertThat(summaries(anna)).containsExactly("Изменил ссылку «Дюна»", "Изменил ссылку «Дюна»");
+  }
+
+  @Test
+  void updateLinkWithTheTextsThatAreThereWritesAndLogsNothing() throws Exception {
+    pageSays(gift, "Шарф на зиму", "Из шерсти");
+    pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"Первая серия\"}"));
+    McpSyncClient annas = clients.assistantOf(anna);
+    long before = SyncRequests.version(SyncRequests.pull(anna, 0));
+
+    call(annas, "update_link", described(" Первая серия "));
+    String shown =
+        call(
+            annas,
+            "update_link",
+            Map.of("linkId", gift.toString(), "title", "Шарф на зиму", "description", "Из шерсти"));
+
+    assertThat(JsonPath.<Map<String, Object>>read(shown, "$.link"))
+        .containsEntry("title", "Шарф на зиму")
+        .containsEntry("description", "Из шерсти");
+    assertThat(SyncRequests.version(SyncRequests.pull(anna, 0))).isEqualTo(before);
+    assertThat(summaries(anna)).isEmpty();
+  }
+
+  /** The Member wrote them first; the page then gave the very same. */
+  @Test
+  void updateLinkWithTheMembersOwnTextsThatThePageGivesTooWritesAndLogsNothing() throws Exception {
+    pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"Первая серия\"}"));
+    pageSays(film, "Дюна", "Первая серия");
+    McpSyncClient annas = clients.assistantOf(anna);
+    long before = SyncRequests.version(SyncRequests.pull(anna, 0));
+
+    call(annas, "update_link", withText(film, "title", "Дюна"));
+    call(annas, "update_link", described("Первая серия"));
+    String cleared = call(annas, "update_link", described(null));
+
+    assertThat(JsonPath.<Map<String, Object>>read(cleared, "$.link"))
+        .containsEntry("title", "Дюна")
+        .containsEntry("description", "Первая серия");
+    assertThat(SyncRequests.version(SyncRequests.pull(anna, 0))).isEqualTo(before);
+    assertThat(summaries(anna)).isEmpty();
+  }
+
+  @Test
+  void updateLinkJudgesEachTextByItselfWhenSeveralFieldsAreSent() throws Exception {
+    pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"Первая серия\"}"));
+    pageSays(film, "Дюна", "О пустыне");
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    // The title is the page's and their own already; the description only the page's.
+    call(
+        annas,
+        "update_link",
+        Map.of(
+            "linkId",
+            film.toString(),
+            "title",
+            "Дюна",
+            "description",
+            "О пустыне",
+            "note",
+            "В субботу"));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", "Дюна")
+        .containsEntry("description", null)
+        .containsEntry("note", "В субботу");
+    assertThat(summaries(anna)).containsExactly("Изменил ссылку «Дюна»");
+  }
+
+  @Test
+  void updateLinkRefusesATooLongDescription() throws Exception {
+    String refused = error(clients.assistantOf(anna), "update_link", described("я".repeat(4001)));
+
+    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("validation.failed");
+    assertThat(JsonPath.<List<Map<String, Object>>>read(refused, "$.params.errors"))
+        .containsExactly(Map.of("field", "description", "code", "too_long"));
+  }
+
+  /** {@code update_link} of the film with this description, {@code null} to clear it. */
+  private Map<String, Object> described(String description) {
+    return withText(film, "description", description);
+  }
+
+  /** {@code update_link} of one text, {@code null} to clear it. */
+  private static Map<String, Object> withText(UUID link, String field, String text) {
+    Map<String, Object> update = new HashMap<>();
+    update.put("linkId", link.toString());
+    update.put(field, text);
+    return update;
+  }
+
+  /** What the server read of the Link's page, as it writes it (links.LinkPreviewsTest). */
+  private void pageSays(UUID link, String title, String description) {
+    jdbc.update(
+        "UPDATE link SET page_title = ?, page_description = ? WHERE id = ?",
+        title,
+        description,
+        link);
+  }
+
+  @Test
+  void addLinksTakesNoDescription() throws Exception {
+    assertThat(clients.assistantOf(anna).listTools().tools())
+        .filteredOn(tool -> tool.name().equals("add_links"))
+        .singleElement()
+        .satisfies(
+            tool ->
+                assertThat(
+                        JsonPath.<Map<String, Object>>read(
+                            tool.inputSchema().properties(), "$.links.items.properties"))
+                    .containsOnlyKeys("address", "title", "note"));
+  }
+
+  @Test
+  void updateLinkOffersNoAddressAndAnotherOneIsRefused() throws Exception {
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    assertThat(annas.listTools().tools())
+        .filteredOn(tool -> tool.name().equals("update_link"))
+        .singleElement()
+        .satisfies(
+            tool -> {
+              assertThat(tool.inputSchema().properties())
+                  .containsOnlyKeys("linkId", "title", "description", "note", "folderId");
+              assertThat(tool.description()).doesNotContain("address");
+            });
+    // An Assistant that read the tools before the address was fixed.
+    String refused =
+        error(
+            annas,
+            "update_link",
+            Map.of("linkId", film.toString(), "title", "Х", "address", "https://example.com/2"));
+
+    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("link.address_immutable");
+    assertThat(JsonPath.<String>read(refused, "$.message")).contains("адрес");
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", "Дюна")
+        .containsEntry("address", "https://example.com/film");
+    assertThat(summaries(anna)).isEmpty();
   }
 
   @Test

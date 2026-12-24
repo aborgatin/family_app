@@ -168,8 +168,10 @@ plus spacing `n`).
 
 - **Auto-save** for editing what exists: text saves on blur or Enter, a choice saves on tap. Esc
   puts the saved value back. When the saved value changes from elsewhere (a pull, or the server's
-  copy after a rejected change), a row the Member isn't editing shows it. A spinner appears at the
-  right of the row only after ~400 ms. No success toast or checkmark.
+  copy after a rejected change), a row the Member isn't editing shows it, also a text field they are
+  in with nothing typed yet; what they typed stays. Typed back to what it was, a field saves nothing
+  and shows the new value. A spinner appears at the right of the row only after ~400 ms. No success
+  toast or checkmark.
 - **On failure** the typed value stays; a red message goes in the group footer under the row («Не
   удалось сохранить. Проверьте соединение.») with «Повторить». A change the server rejected later,
   after the sync push, is not a footer line: the screen may be gone by then, so a `Toast` says «Не
@@ -507,7 +509,7 @@ submits the surrounding `Form`, unless the row auto-saves: with `onCommit` (from
 `useAutoSaveText()`), leaving the field or Enter saves, Esc (`onRevert`) puts the saved value back,
 and `busy` shows the `Spinner` at the right of the row. `placeholder` shows an example of what to
 type in `tertiary-label` while the field is empty («Ибупрофен 20 мг/мл», «например, 5 мл»), or
-what holds until something is typed (a Link's title from its page); the
+what holds until something is typed («Видео», a phone's video without a title); the
 label stays the field's name. `inputMode` `decimal` asks touch keyboards for digits and a decimal
 separator (a Goal's numbers); the text stays as typed, a decimal comma included. `labelHidden`:
 under a group header that already names the field («Коротко» on «Новая идея»), the label names it
@@ -520,17 +522,22 @@ A large multi-line text field as a row of a `GroupedSection` (ticket #83): an It
 on the Item screen, under the «Название» `InputRow`. Plain text, as many paragraphs as needed:
 the row is at least five lines of `body` tall and grows with its text, never scrolling inside.
 `label` is its accessible name and, in `secondary-label`, what the empty field shows; there is no
-inline label. While the field isn't being edited its text shows with its line breaks and its
-http(s) addresses as links in `accent`, underlined, that open in a new tab (`LinkedText`, also
-used by `EditableRow`'s secondary line; punctuation after an address isn't part of it); a tap
-beside them starts editing the whole text with the caret at its end, and the links come back
-when the field is left. Auto-saved like an `InputRow` (spread `input` of `useAutoSaveText()`):
-leaving the field saves, Esc puts the saved text back, Enter starts a new line; `busy` shows the
-`Spinner` at the top right, and its `name` links it to the footer messages. Keyboard: Tab goes
-through the links, then into the field, which then shows for editing. Touch: the caret is the
-focus sign; fine pointer: the accent outline around the field. Same on narrow and wide windows.
-`readOnly` (a past month's Monthly review answers, #162): the text can be read, selected and its
-links followed, not changed; an empty one shows no placeholder (the review leaves empty ones out).
+inline label. `labelShown` (a Link's «Описание» and «Заметка», #282): the label stays above the
+text, `footnote` in `secondary-label` (`destructive` when the text is refused), and the empty field
+shows nothing else; for texts under each other, which couldn't be told apart once filled. Such a
+field is one line high while empty or short (#279), not five, and grows the same way; on touch the
+field reaches down to the row's edge, at least 44px tall. While the field isn't being edited its
+text shows with its line breaks and its http(s) addresses as links in `accent`, underlined, that
+open in a new tab (`LinkedText`, also used by `EditableRow`'s secondary line; punctuation after an
+address isn't part of it); a tap beside them starts editing the whole text with the caret at its
+end, and the links come back when the field is left. Auto-saved like an `InputRow` (spread `input`
+of `useAutoSaveText()`): leaving the field saves, Esc puts the saved text back, Enter starts a new
+line; `busy` shows the `Spinner` at the top right, and its `name` links it to the footer messages.
+Keyboard: Tab goes through the links, then into the field, which then shows for editing. Touch: the
+caret is the focus sign; fine pointer: the accent outline around the field. Same on narrow and wide
+windows. `readOnly` (a past month's Monthly review answers, #162): the text can be read, selected
+and its links followed, not changed; an empty one shows no placeholder (the review leaves empty ones
+out).
 
 ### SegmentedControl
 
@@ -602,6 +609,8 @@ area's Anchor), and a `hint`, short `subhead` text in `secondary-label` right be
 ### ListRow
 
 A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (second, smaller line),
+`excerpt` (one line of a longer text between the two, as small and grey, cut with «…»: a Link's
+description),
 `leading` (an `Initials`, a `ChildAvatar`, an `IconSquare`, a colour dot; centred in an
 `Initials`-wide slot, and the hairline above the row then starts at the text, as on iOS), `value`
 (right-aligned, secondary colour), `busy` (spinner). What it does decides what it is:

@@ -38,10 +38,7 @@ public class PushPayloads {
    * there are more: a push's payload has a size limit, and a lock screen shows a few lines anyway.
    */
   public static String cut(String text) {
-    if (FieldErrors.fits(text, TEXT_MAX)) {
-      return text;
-    }
-    return text.substring(0, text.offsetByCodePoints(0, TEXT_MAX)) + "…";
+    return FieldErrors.fits(text, TEXT_MAX) ? text : FieldErrors.start(text, TEXT_MAX) + "…";
   }
 
   /** The List's screen: {@code /lists/:id}. */

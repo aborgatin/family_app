@@ -89,8 +89,14 @@ abstract class PreviewTest {
   /** The field of the Link as a device pulls it. */
   @Nullable
   Object field(UUID link, String name) {
+    return field(boris, link, name);
+  }
+
+  /** The field of the Link as this device pulls it. */
+  @Nullable
+  static Object field(Browser device, UUID link, String name) {
     try {
-      return SyncRequests.fields(boris, "link", link).get(name);
+      return SyncRequests.fields(device, "link", link).get(name);
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
@@ -107,11 +113,16 @@ abstract class PreviewTest {
    */
   void previewsRead() throws Exception {
     clock.later(Duration.ofSeconds(1));
+    markerRead(anna, internet, cinema);
+  }
+
+  /** Saves one more Link into the Folder and waits until its page is read. */
+  static void markerRead(Browser device, FakeInternet internet, UUID folder) throws Exception {
     UUID marker = UUID.randomUUID();
     String address = "http://marker.example/" + marker;
     internet.page(address, "<title>Read last</title>");
-    pushApplied(anna, link(marker, cinema, address));
-    LockWaits.waitUntil(() -> "Read last".equals(field(marker, "pageTitle")));
+    pushApplied(device, link(marker, folder, address));
+    LockWaits.waitUntil(() -> "Read last".equals(field(device, marker, "pageTitle")));
   }
 
   /** The status a Member's device gets for the picture. */

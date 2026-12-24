@@ -948,6 +948,7 @@
     "address": "Адрес",
     "addressExample": "https://",
     "name": "Название",
+    "description": "Описание",
     "note": "Заметка",
     "optional": "Название и заметка — по желанию.",
     "open": "Открыть",

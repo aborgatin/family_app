@@ -1904,8 +1904,10 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`; `fullAddress`, on the web only,
   adds the «https://» left out of «youtu.be/dune» before saving; `linkSource`: Instagram, YouTube,
   Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's never
-  from a Shared Folder into a Private one), `findLinks` (the title shown, note, address, ignoring
-  case and ё/е), `shownTitle` (the Members', else the page's, else «Видео» without an address),
+  from a Shared Folder into a Private one), `findLinks` (the title and description shown, note,
+  address, ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео»
+  without an address), `shownDescription` (the Members', else the page's, #281), `change` (a title
+  or description equal to the page's, or empty, is saved as `null`, none of the Members' own, #282),
   `shownName` (the title shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
@@ -1915,13 +1917,27 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Без уведомлений» (its Mute; «Включить уведомления» once Muted, #264), and «Настройки папки»
   (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
   Owner; the question counts the Links that go with it).
-- **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title, note and address each
-  auto-saved; «Папка» moves it, and back then leads to the new Folder; who added it
-  (`memberByline`). One that is gone, or moved out of sight, says so (`LinksMissing`).
-- **Previews** (#263): `pageTitle` and `pictureId` come with the pull some time after the Link is
-  saved; a changed address drops both here at once. `LinkPicture` is the picture of a row and of
+- **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title, description and note
+  each auto-saved; the address is fixed, so it has no field (#280); «Папка» moves it, and back then
+  leads to the new Folder; who added it (`memberByline`). One that is gone, or moved out of sight,
+  says so (`LinksMissing`).
+- **Descriptions** (#281): a `LinkRow` shows one line of `rowDescription` (`ListRow`'s `excerpt`)
+  between the name and the source, nothing without one. While title and description are both the
+  page's, that is how the text goes on after the title (`descriptionLine.ts`, which knows the shapes
+  the server's `PageTexts` makes; both run `shared/cases/pageTexts.json`), and nothing when the
+  title says it all; with a Member's own title or description, and for «Автор: …», the description
+  from its start. A Link's screen has all of it, «Описание», between «Название» and «Заметка», also
+  empty, but never on a video from a phone; it and «Заметка» are one line high until filled
+  (`TextAreaRow`'s `labelShown`, measured in Chrome by the screenshot `link-address-only`).
+- **Editing the title and description** (#282): both fields hold the text shown, not a placeholder.
+  Clearing one shows the page's again (`useLinks().change` resolves with the text then shown), also
+  offline. The page's text arriving meanwhile shows in a field with nothing typed
+  (`useAutoSaveText`). Only a phone's video has a placeholder in «Название», «Видео». Tested by
+  `linkDescriptions.test.tsx`, the hook by `shared/ui/autoSave.test.tsx`.
+- **Previews** (#263): `pageTitle`, `pageDescription` and `pictureId` come with the pull some time
+  after the Link is saved. `LinkPicture` is the picture of a row and of
   «Открыть»: `GET /api/links/pictures/<id>` as a plain lazy image over the source's icon, never kept
-  on the device, so offline the icon shows. The page's title is the placeholder of «Название».
+  on the device, so offline the icon shows.
 - **Kept videos** (#267): a Link with `videoId` plays it at the top of its screen (`VideoSection`,
   the kit's `VideoPlayer`): a plain `<video>` on `/api/links/videos/<id>`, which asks for byte
   ranges itself; the service worker answers nothing under `/api`, and nothing is kept on the device.
@@ -1934,7 +1950,7 @@ the cards the Member may see (their own and the Children's); the client still fi
     next pull. «Отменить загрузку», leaving the screen and closing the sheet stop it.
   - `VideoFields`: «Добавить видео» on a Link without one; with one its size and «Удалить видео», a
     push of `videoId: null`. A Link without an address (`address: null`, a video from the phone) has
-    «Источник: С телефона» instead of «Открыть» and «Адрес», is called «Видео» without a title, and
+    «Источник: С телефона» instead of «Открыть», is called «Видео» without a title, and
     only the Link itself is deleted.
   - Tested by `linkVideos.test.tsx` (`@/test/linkVideos` fakes the upload); playing and seeking for
     real, in Chrome by the screenshot `link-video` (`playAndSeek` in `screens.mjs` fails when either
@@ -1958,7 +1974,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
   Link goes into it.
 - Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
-  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx` and `links/linkAddress.test.ts`.
+  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkAddress.test.ts` and
+  `links/descriptionLine.test.ts`.
 
 ## Recipes
 
@@ -2199,7 +2216,7 @@ helper a second test file needs moves here.
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
-| `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| second line» |
+| `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |

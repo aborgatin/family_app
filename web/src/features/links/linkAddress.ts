@@ -30,6 +30,7 @@ export function addressProblem(
 /** The sites with an icon of their own, by the end of their host. */
 const SITES: readonly { host: string; kind: LinkSourceKind }[] = [
   { host: 'instagram.com', kind: 'instagram' },
+  { host: 'instagr.am', kind: 'instagram' },
   { host: 'youtube.com', kind: 'youtube' },
   { host: 'youtu.be', kind: 'youtube' },
   { host: 't.me', kind: 'telegram' },
