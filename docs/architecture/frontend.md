@@ -420,10 +420,11 @@ code that touches IndexedDB or the sync API:
   clock: on return to the foreground it is checked again, since a phone stops timers in the
   background. `useDeferredDelete()` is the one waiting; `useDeferredDeleteIds()` the ids a table's
   data hook leaves out: the waiting one, and one just deleted until the next pull, so no screen
-  shows its old copy for a moment (after a rejection that pull brings the row back). Deleting
-  dismisses «Не удалось сохранить» like any change; finishing it later doesn't (`deleteRow`'s
-  `madeEarlier`), and writes nothing when the row has gone meanwhile (deleted on another device or
-  in another tab).
+  shows its old copy for a moment (after a rejection that pull brings the row back). An update's own
+  reload waits until the delete is undone, forgotten or in the Outbox (`holdUpdate`, [PWA](#pwa)).
+  Deleting dismisses «Не удалось сохранить» like any change; finishing it later doesn't
+  (`deleteRow`'s `madeEarlier`), and writes nothing when the row has gone meanwhile (deleted on
+  another device or in another tab).
 - `rows.ts`, what features use:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
@@ -551,37 +552,37 @@ The synced hooks:
   seconds (`useDeletedList()`; #287). Every List's row (`ListLinkRow`: «Списки», «Закреплённые», the
   Child page) has the same menu (`useListMenu(list)` without `leave`: the Member stays on the
   screen), opened by a long press, a right-click or the keyboard (`ListRow`'s `menu`, design.md;
-  #288); «Настройки» from «Закреплённые» takes `OPENED_FROM_HOME` along. «Настройки» opens `ListSettingsPage` (`/lists/:id/settings`,
-  `listSettingsPath(id)`; the List's origin goes along, `ListScreens`), a `Page` «Настройки списка»
-  back to the List (the back button shows its name): a `GroupedSection` with the auto-saved
-  «Название», the row «Иконка» (#212: the List's `IconSquare` as its value, opening `IconChoice`;
-  each pick is `save(id, {icon})` or `save(id, {iconColor})` at once, only the field picked, so the
-  other stays `null` (the kind's) if it was, offline too, by either Member) and Visibility «Личный»
-  / «Общий» only for the Owner (`useOwnsList`), and never for a Wish list: `hasVisibility(kind)`;
-  the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts` and shared with «Новый список»),
-  then on a Shared list (Child lists included; none on a Private one) `MuteSection` (#111): a
-  `GroupedSection` with the `SwitchRow` «Без уведомлений» and the footer «Не присылать уведомления о
-  новых товарах / задачах / желаниях в этом списке. Напоминания и назначенные вам задачи придут.»
-  (the noun by kind, `KIND_TEXTS[kind].muteAbout`). It reads and writes through `useMute(listId)`
-  (`useRows('mute')`, `upsertRow` / `deleteRow`), so it switches at once, offline too: on creates a
-  Mute (`listId`, a new `crypto.randomUUID()`), off deletes every Mute of the List (two devices
-  Muting offline make two). The pull brings only the Member's own Mutes. Then on a Shopping list
-  `CategoriesSection`: a `GroupedSection` with a «Категории» row and under it the `SwitchRow`
-  «Переносить купленное вниз» (#147), the negation of the List's `keepBoughtInPlace` (on when it is
-  `false` or absent), auto-saved with `useAutoSaveChoice()` through `useLists().save(id,
-  {keepBoughtInPlace})`, so a flip is one List upsert, offline too; the footer reads «Выключите,
-  чтобы купленное оставалось в своей категории — например, в списке подарков.» Todo and Wish lists
-  have neither. The «Категории» row opens `CategoriesPage` (`/lists/:id/categories`,
-  `listCategoriesPath(id)`, #72): a `Page` «Категории» back to the settings, one `GroupedSection`
-  with `edit` whose `SortableList` has the Categories and the Unnamed category («Без категории»,
-  `muted`, no `confirm`: it can only be moved) in `categoryOrder()`, each Category renamed in place
-  (auto-saved, «Категория „…“») and deleted after «Удалить „…“?» with «N товар останется / товара
-  останутся / товаров останутся в списке без категории» (open and Done Items; no message when
-  empty), and an `AddRow` «Новая категория» that adds at the end. Any Member who sees the List may
-  do it all, offline too. The settings have no way to delete the List: that is in the List menu. A
-  List that is unknown, or disappears while either screen is open (deleted, or made Private by its
-  Owner: the pull's tombstone removes it), shows «Такого списка нет: возможно, его удалили.» with
-  the back link to Home (`ListMissing`). **List icons** (#211): `listIcon(list)`
+  #288); «Настройки» from «Закреплённые» takes `OPENED_FROM_HOME` along. «Настройки» opens
+  `ListSettingsPage` (`/lists/:id/settings`, `listSettingsPath(id)`; the List's origin goes along,
+  `ListScreens`), a `Page` «Настройки списка» back to the List (the back button shows its name): a
+  `GroupedSection` with the auto-saved «Название», the row «Иконка» (#212: the List's `IconSquare`
+  as its value, opening `IconChoice`; each pick is `save(id, {icon})` or `save(id, {iconColor})` at
+  once, only the field picked, so the other stays `null` (the kind's) if it was, offline too, by
+  either Member) and Visibility «Личный» / «Общий» only for the Owner (`useOwnsList`), and never for
+  a Wish list: `hasVisibility(kind)`; the segments are `VISIBILITY_CHOICES`, both in `listTypes.ts`
+  and shared with «Новый список»), then on a Shared list (Child lists included; none on a Private
+  one) `MuteSection` (#111): a `GroupedSection` with the `SwitchRow` «Без уведомлений» and the
+  footer «Не присылать уведомления о новых товарах / задачах / желаниях в этом списке. Напоминания и
+  назначенные вам задачи придут.» (the noun by kind, `KIND_TEXTS[kind].muteAbout`). It reads and
+  writes through `useMute(listId)` (`useRows('mute')`, `upsertRow` / `deleteRow`), so it switches at
+  once, offline too: on creates a Mute (`listId`, a new `crypto.randomUUID()`), off deletes every
+  Mute of the List (two devices Muting offline make two). The pull brings only the Member's own
+  Mutes. Then on a Shopping list `CategoriesSection`: a `GroupedSection` with a «Категории» row and
+  under it the `SwitchRow` «Переносить купленное вниз» (#147), the negation of the List's
+  `keepBoughtInPlace` (on when it is `false` or absent), auto-saved with `useAutoSaveChoice()`
+  through `useLists().save(id, {keepBoughtInPlace})`, so a flip is one List upsert, offline too; the
+  footer reads «Выключите, чтобы купленное оставалось в своей категории — например, в списке
+  подарков.» Todo and Wish lists have neither. The «Категории» row opens `CategoriesPage`
+  (`/lists/:id/categories`, `listCategoriesPath(id)`, #72): a `Page` «Категории» back to the
+  settings, one `GroupedSection` with `edit` whose `SortableList` has the Categories and the Unnamed
+  category («Без категории», `muted`, no `confirm`: it can only be moved) in `categoryOrder()`, each
+  Category renamed in place (auto-saved, «Категория „…“») and deleted after «Удалить „…“?» with «N
+  товар останется / товара останутся / товаров останутся в списке без категории» (open and Done
+  Items; no message when empty), and an `AddRow` «Новая категория» that adds at the end. Any Member
+  who sees the List may do it all, offline too. The settings have no way to delete the List: that is
+  in the List menu. A List that is unknown, or disappears while either screen is open (deleted, or
+  made Private by its Owner: the pull's tombstone removes it), shows «Такого списка нет: возможно,
+  его удалили.» with the back link to Home (`ListMissing`). **List icons** (#211): `listIcon(list)`
   (`lists/listIcon.ts`) gives the picture and colour a List row shows: the List's own `icon` and
   `iconColor` (#212), each its List kind's (`kindIcon(kind)`: Покупки `cart` on `green`, TODO
   `listChecks` on `blue`, Желания `gift` on `pink`; grey `listChecks` with no kind yet) while it is
@@ -1759,13 +1760,14 @@ the cards the Member may see (their own and the Children's); the client still fi
   carry-over, the Habit delete ActionSheet, the Goal turned into a Number one; #161),
   `features/goals/monthlyReview.test.tsx` (the answers, «Слишком длинно», read-only months, «Как
   прошёл месяц», the archive, the store upgrade from version 15;
-  #162), `features/goals/reviewSummary.test.ts` and `features/goals/goalsRows.test.ts`; `@/test/goals` has `goalsProfileRow(enabled,
-  areasSeeded?)`, `lifeAreaRow(n, name, more?)`, `areaRatingRow(area, month, value)` (its id the
-  UUID v5 the app gives it), `goalRow(n, name, year, more?)`, `numberGoalRow(n, name, year, numbers,
-  more?)`, `goalListRow(n, goal)`, `habitGoalRow(n, name, year, habit, target, more?)`, `habitRow(n,
-  name, more?)`, `checkInRow(habit, day)` (its id the UUID v5 the app gives it),
-  `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app gives it), `STARTER_AREAS` and
-  `goalsSwitchServer()` (which seeds the starter set the first time on).
+  #162), `features/goals/reviewSummary.test.ts` and `features/goals/goalsRows.test.ts`;
+  `@/test/goals` has `goalsProfileRow(enabled, areasSeeded?)`, `lifeAreaRow(n, name, more?)`,
+  `areaRatingRow(area, month, value)` (its id the UUID v5 the app gives it), `goalRow(n, name, year,
+  more?)`, `numberGoalRow(n, name, year, numbers, more?)`, `goalListRow(n, goal)`, `habitGoalRow(n,
+  name, year, habit, target, more?)`, `habitRow(n, name, more?)`, `checkInRow(habit, day)` (its id
+  the UUID v5 the app gives it), `monthlyReviewRow(month, answers?)` (its id the UUID v5 the app
+  gives it), `STARTER_AREAS` and `goalsSwitchServer()` (which seeds the starter set the first time
+  on).
 
 ## Ideas
 
@@ -2135,18 +2137,21 @@ a Vite native-config-loader warning).
   worker takes control of a page that already had one, the page reloads once, at once if it came
   back (or loaded) less than 10 s ago and nothing was touched or typed since, else at the next
   return to the foreground. It never reloads under the Member's hands; offline changes are safe
-  anyway in the Outbox. **At an unknown address** (#232) there is nothing to lose, so
-  `takeUpdate(address, onNoUpdate)` doesn't wait for that moment: it checks for an update at once
-  and reloads whenever the new worker takes over while the screen is open, or right away when one
-  took over earlier: its reload is still pending, or it took over while the page was loading,
-  before anything listened (`isOutdated`: the worker's `index.html` names another script). It
-  reports `none` (no new version, no service worker, offline) or `late` (15 s, `UPDATE_WAIT_MS`,
-  the check included). Before reloading, unless for a pending reload, it
-  keeps the address in `sessionStorage` (`family-app.reloaded-at`); the page that loads there with
-  the address still unknown says `none` without another check, so it can't reload in a loop.
+  anyway in the Outbox. What isn't there yet (a List's delete that can still be undone) holds the
+  reload: `holdUpdate()` returns the function that releases it, and until then no update reloads the
+  page, not at an unknown address either. Released, it reloads at once if it may by these rules,
+  else at the next return. The Member's own reload isn't held. **At an unknown address** (#232)
+  there is nothing to lose, so `takeUpdate(address, onNoUpdate)` doesn't wait for that moment: it
+  checks for an update at once and reloads whenever the new worker takes over while the screen is
+  open, or right away when one took over earlier: its reload is still pending, or it took over while
+  the page was loading, before anything listened (`isOutdated`: the worker's `index.html` names
+  another script). It reports `none` (no new version, no service worker, offline) or `late` (15 s,
+  `UPDATE_WAIT_MS`, the check included). Before reloading, unless for a pending reload, it keeps the
+  address in `sessionStorage` (`family-app.reloaded-at`); the page that loads there with the address
+  still unknown says `none` without another check, so it can't reload in a loop.
   `scripts/update-flow-test.sh` checks this in a real browser ([Testing](#testing)).
-  `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`,
-  `index.html` and the manifest with `no-cache` and `/assets/**` as immutable.
+  `cleanupOutdatedCaches` removes old precaches. The backend serves `sw.js`, `index.html` and the
+  manifest with `no-cache` and `/assets/**` as immutable.
 - Installability was checked with headless Chrome (`Page.getInstallabilityErrors`); Lighthouse no
   longer has a PWA audit.
 
@@ -2188,6 +2193,9 @@ helper a second test file needs moves here.
 | `layOutRows()`, `moveRow(user, name, keys)` (`@/test/sortable`) | a layout for jsdom, every list a column of 44px rows, so the keyboard moves rows of a `SortableList`; moving one with the keyboard |
 | `moduleTiles()`, `moduleLabels()`, `moduleTile(name)`, `pinnedSection()`, `pinnedRows()`, `askToDeleteFromHome(user, name)` (`@/test/home`) | Home: the tiles of «Разделы» in order, or their labels, or one live tile's link by name; «Закреплённые»; each of its rows as «icon+badge · text»; a List opened from there and «Удалить» picked in its «⋯», up to the question |
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
+| `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout`: `userEvent.setup()` that moves it on, and `ms` of it passing |
+| `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
+| `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question it asks |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
@@ -2252,7 +2260,8 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   `calls` counts requests). Every test that renders `/settings/family` must also mock `/api/members`
   and `/api/invites`; `/api/assistants` is answered for every test (no connections).
 - `lists/deletedListUndo.test.tsx`: «Отменить» after deleting a List, with `setTimeout` and `Date`
-  faked. Other tests that delete a List press the message's ⓧ («Закрыть») to send it at once.
+  faked, and an update of the app waiting for it (`updatingApp`). Other tests that delete a List
+  press the message's ⓧ («Закрыть») to send it at once.
 - Lists, Items, Categories and Item history tests (`lists/lists.test.tsx`, `lists/items.test.tsx`,
   `lists/categories.test.tsx`, `lists/categoriesScreen.test.tsx`, `lists/itemHistory.test.tsx`,
   `lists/reAdding.test.tsx`, `lists/doneEarlier.test.tsx`, `lists/itemScreen.test.tsx`: the Item

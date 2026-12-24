@@ -4,7 +4,8 @@
  * checks for a new `sw.js` on its own. So: each time the app comes back to the foreground, ask the
  * service worker to check for an update; when a new worker takes control of this page, reload it
  * once, at a moment the Member can't be in the middle of something. A screen with nothing to lose
- * doesn't wait for that moment (`takeUpdate`, #232).
+ * doesn't wait for that moment (`takeUpdate`, #232); neither reloads while something would be lost
+ * (`holdUpdate`, #285).
  */
 
 import { reloadPage } from '@/shared/browser';
@@ -65,6 +66,25 @@ export function takeUpdate(address: string, onNoUpdate: (outcome: NoUpdate) => v
   return () => {};
 }
 
+/** The `holdUpdate`s not released yet. */
+const holds = new Set<symbol>();
+/** Tells the running `startAppUpdates` that a hold is gone. */
+let onReleased: (() => void) | undefined;
+
+/**
+ * Keeps an update from reloading the page until the returned function is called: a reload now would
+ * lose something the Member did that isn't in the local store yet (a delete that can still be
+ * undone). The reload then comes at the next moment it may. The Member's own reload isn't held.
+ */
+export function holdUpdate(): () => void {
+  const hold = Symbol('update hold');
+  holds.add(hold);
+  return () => {
+    holds.delete(hold);
+    onReleased?.();
+  };
+}
+
 function browserEnvironment(): AppUpdateEnvironment {
   return {
     document,
@@ -87,7 +107,8 @@ async function isOutdated(): Promise<boolean> {
  * Starts watching for a new version; returns the function that stops. When a new worker takes
  * control, the page reloads at once if it came back to the foreground less than
  * `RELOAD_WINDOW_MS` ago (or just loaded) and nothing has been touched or typed since; otherwise
- * it reloads the next time it comes back to the foreground. A worker taking control of a page
+ * it reloads the next time it comes back to the foreground. While a `holdUpdate` lasts it doesn't
+ * reload; at its end it does if it still may, else on the next return. A worker taking control of a page
  * that had none (the first install) is not a new version.
  */
 export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()): () => void {
@@ -99,14 +120,27 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
   let touched = false;
   let reloadPending = false;
   let reloaded = false;
-  /** The address of the open screen that called `takeUpdate`: it may reload at any moment. */
-  let takingUpdateAt: string | undefined;
+  /**
+   * While a screen that called `takeUpdate` is open: it may reload at any moment. `keep` is the
+   * address its reload keeps in `reloadedAt`, if any.
+   */
+  let takingUpdate: { keep: string | undefined } | undefined;
 
   const reload = () => {
     if (reloaded) return;
+    if (holds.size > 0) {
+      reloadPending = true;
+      return;
+    }
     reloaded = true;
-    if (takingUpdateAt !== undefined) reloadedAt.write(takingUpdateAt);
+    if (takingUpdate?.keep !== undefined) reloadedAt.write(takingUpdate.keep);
     env.reload();
+  };
+
+  const mayReloadNow = () => {
+    const justReturned =
+      visibleSince !== undefined && env.now() - visibleSince <= RELOAD_WINDOW_MS && !touched;
+    return justReturned || takingUpdate !== undefined;
   };
 
   const checkForUpdate = () => {
@@ -123,13 +157,10 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
       visibleSince = undefined;
       return;
     }
-    if (reloadPending) {
-      reload();
-      return;
-    }
     visibleSince = env.now();
     touched = false;
-    checkForUpdate();
+    if (reloadPending) reload();
+    else checkForUpdate();
   };
 
   const onInput = () => {
@@ -141,10 +172,12 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
       hadController = true;
       return;
     }
-    const justReturned =
-      visibleSince !== undefined && env.now() - visibleSince <= RELOAD_WINDOW_MS && !touched;
-    if (justReturned || takingUpdateAt !== undefined) reload();
+    if (mayReloadNow()) reload();
     else reloadPending = true;
+  };
+
+  const release = () => {
+    if (reloadPending && mayReloadNow()) reload();
   };
 
   /**
@@ -164,15 +197,15 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
   };
 
   const take: typeof takeUpdate = (address, onNoUpdate) => {
-    if (reloadPending) {
-      // Not kept in `reloadedAt`: this version hasn't been checked for a newer one yet.
-      reload();
-      return () => {};
-    }
-    takingUpdateAt = address;
+    // For a pending reload it isn't kept: this version hasn't been checked for a newer one yet.
+    takingUpdate = { keep: reloadPending ? undefined : address };
     const close = () => {
-      takingUpdateAt = undefined;
+      takingUpdate = undefined;
     };
+    if (reloadPending) {
+      reload();
+      return close;
+    }
     if (reloadedAt.read() === address) {
       reloadedAt.write(null);
       onNoUpdate('none');
@@ -200,6 +233,7 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
     };
   };
   running = take;
+  onReleased = release;
 
   doc.addEventListener('visibilitychange', onVisibilityChange);
   for (const type of INPUT_EVENTS) doc.addEventListener(type, onInput, { capture: true });
@@ -207,6 +241,7 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
 
   return () => {
     if (running === take) running = undefined;
+    if (onReleased === release) onReleased = undefined;
     doc.removeEventListener('visibilitychange', onVisibilityChange);
     for (const type of INPUT_EVENTS) doc.removeEventListener(type, onInput, { capture: true });
     serviceWorker.removeEventListener('controllerchange', onControllerChange);

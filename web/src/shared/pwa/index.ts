@@ -1,4 +1,5 @@
 export {
+  holdUpdate,
   startAppUpdates,
   takeUpdate,
   type AppUpdateEnvironment,

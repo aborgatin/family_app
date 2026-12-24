@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { holdUpdate } from '@/shared/pwa';
 import { onPulled } from './engine';
 import type { SyncedTable } from './localStore';
 import { deleteRow } from './rows';
@@ -8,7 +9,8 @@ import { dismissSaveRejection } from './saveRejection';
  * A delete the Member can undo for 7 seconds (spec #285): the server's delete is final, so until
  * then nothing is written, not even locally; the row is only left out by whoever reads it
  * (`useDeferredDeleteIds`). One at a time, app-wide and in memory: it outlives the screen it was
- * made on, and closing the app or logging out drops it, so the row stays.
+ * made on, and closing the app or logging out drops it, so the row stays. An update's own reload
+ * waits for it (`holdUpdate`).
  */
 
 /** How long a deferred delete can be undone. */
@@ -34,6 +36,9 @@ let state = NOTHING;
 /** When the waiting delete can no longer be undone (ms, the device's clock). */
 let until = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
+const nothingHeld = () => {};
+/** Lets an update of the app reload the page again: a reload would drop the waiting delete. */
+let releaseUpdate = nothingHeld;
 const listeners = new Set<() => void>();
 
 function set(next: State) {
@@ -49,6 +54,7 @@ export function deferDelete(row: DeferredDelete): void {
   // The Member is making the next change now, not when the time is up.
   dismissSaveRejection();
   until = Date.now() + UNDO_MS;
+  releaseUpdate = holdUpdate();
   document.addEventListener('visibilitychange', onVisibilityChange);
   finishWhenDue();
   set({ waiting: row, hiddenIds: new Set([...state.hiddenIds, row.id]) });
@@ -60,6 +66,7 @@ export function undoDelete(): void {
   if (waiting === undefined) return;
   stopWaiting();
   set({ waiting: undefined, hiddenIds: without(waiting.id) });
+  releaseUpdate();
 }
 
 /** Deletes the waiting row now, through the Outbox: the time is up, or the Member won't undo it. */
@@ -68,17 +75,25 @@ export function finishDelete(): void {
   if (waiting === undefined) return;
   stopWaiting();
   set({ ...state, waiting: undefined });
-  void deleteAndUnhide(waiting);
+  // Held until the delete is written, whatever is dropped meanwhile.
+  const written = releaseUpdate;
+  releaseUpdate = nothingHeld;
+  void deleteAndUnhide(waiting, written);
 }
 
 /** Forgets the waiting delete, so the row stays (the app closes, the Member logs out). */
 export function dropDeferredDelete(): void {
   stopWaiting();
   set(NOTHING);
+  releaseUpdate();
 }
 
-async function deleteAndUnhide({ table, id }: DeferredDelete) {
-  await deleteRow(table, id, { madeEarlier: true });
+async function deleteAndUnhide({ table, id }: DeferredDelete, written: () => void) {
+  try {
+    await deleteRow(table, id, { madeEarlier: true });
+  } finally {
+    written();
+  }
   // Screens hear of the local delete a moment later, so the row stays hidden until the next pull.
   // After a rejection that pull is the one that brings the row back.
   const stop = onPulled(() => {

@@ -6,19 +6,39 @@ import type { NavMenuItem } from './NavMenu';
 import { RowContextMenu } from './RowContextMenu';
 import { Spinner } from './Spinner';
 
+/** What a row that opens a screen (`to`) may have besides: one of the two, or neither. */
+type LinkExtra =
+  | {
+      /**
+       * Instead of `leading`: a control of its own at the left end of the row, outside the row's
+       * link (a todo item's `DoneToggle`: it ticks, a tap on the rest opens the Item screen).
+       */
+      toggle?: ReactNode;
+      menu?: never;
+    }
+  | {
+      /**
+       * A menu of what can be done with what the row opens (a List's «Настройки», «Закрепить на
+       * главной», «Удалить»), next to the row: `RowContextMenu` with a long press. Its `to` entries
+       * get the row's `state`. The row keeps the pressed grey while it is open. Empty: none.
+       */
+      menu?: readonly NavMenuItem[];
+      toggle?: never;
+    };
+
 type RowAction =
   /**
    * Opens another screen: the row gets a chevron. `state` goes into the history entry it opens
    * (where the screen was opened from).
    */
-  | {
+  | (LinkExtra & {
       to: string;
       state?: unknown;
       href?: never;
       onClick?: never;
       destructive?: never;
       accent?: never;
-    }
+    })
   /** Opens a page outside the app in a new tab: an accent-coloured row (an Idea's issue link). */
   | {
       href: string;
@@ -27,6 +47,8 @@ type RowAction =
       onClick?: never;
       destructive?: never;
       accent?: never;
+      toggle?: never;
+      menu?: never;
     }
   /**
    * Does something; `destructive` makes it a red row (e.g. «Выйти», «Удалить …»), `accent` an
@@ -39,6 +61,8 @@ type RowAction =
       to?: never;
       state?: never;
       href?: never;
+      toggle?: never;
+      menu?: never;
     }
   /** Only shows something: not tappable. */
   | {
@@ -48,6 +72,8 @@ type RowAction =
       onClick?: never;
       destructive?: never;
       accent?: never;
+      toggle?: never;
+      menu?: never;
     };
 
 /** What a row shows, the same in a `ListRow` and an `EditableRow`. */
@@ -105,20 +131,8 @@ type ListRowProps = RowAction &
      * none now, but one may come while the row is on the screen, so a tap under way isn't lost.
      */
     accessory?: { to: string; label: string; icon: IconName; state?: unknown } | null;
-    /**
-     * With `to`, instead of `leading`: a control of its own at the left end of the row, outside the
-     * row's link (a todo item's `DoneToggle`: it ticks, a tap on the rest opens the Item screen).
-     */
-    toggle?: ReactNode;
     /** A small grey line under the title, as an `EditableRow`'s: its Due date, red once overdue. */
     caption?: readonly RowCaptionPart[];
-    /**
-     * With `to` and no `toggle`: a menu of what can be done with what the row opens (a List's
-     * «Настройки», «Закрепить на главной», «Удалить»), next to the row: `RowContextMenu` with a long
-     * press. Its `to` entries get the row's `state`. The row keeps the pressed grey while it is
-     * open. Empty: none.
-     */
-    menu?: readonly NavMenuItem[];
   };
 
 /**

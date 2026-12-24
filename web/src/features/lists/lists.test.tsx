@@ -5,7 +5,7 @@ import ru from '@/shared/i18n/locales/ru.json';
 import { UUID_V4, anna, boris, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { navBarButton, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
-import { askToDeleteFromHome, pinnedRows } from '@/test/home';
+import { pinnedRows } from '@/test/home';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -13,7 +13,7 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // Lists live in the local store and reach the server through the Outbox (spec #3, tickets #55, #56):
 // «Списки» lists them by kind, «Новый …» creates one (offline too), a List opens its own screen, and
 // its «Настройки списка» screen (#63), opened from its «⋯» (#214), renames it and changes its
-// Visibility (Owner only, #64). Deleting it is in «⋯» itself (#286, listMenu.test.tsx).
+// Visibility (Owner only, #64). Deleting it is in «⋯» itself (#286: listMenu.test.tsx, deletedListUndo.test.tsx).
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 
@@ -377,51 +377,6 @@ describe('The «Настройки списка» screen', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Настройки' }));
 
     expect(await screen.findByRole('radiogroup', { name: 'Видимость' })).toBeInTheDocument();
-  });
-
-  it('says only the Owner may do it when the server rejects deleting the List', async () => {
-    syncServer.seed('list', [groceries]);
-    syncServer.seed('pin', [pinRow(1, groceries.id)]);
-    syncServer.rejectWhen((op) => op.op === 'delete' && { code: 'list.owner_only' });
-    const user = userEvent.setup();
-
-    renderApp('/');
-    const sheet = await askToDeleteFromHome(user, 'Супермаркет');
-    await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
-    // Not waiting for the time to undo it (deletedListUndo.test.tsx).
-    await user.click(await screen.findByRole('button', { name: 'Закрыть' }));
-
-    expect(
-      await screen.findByText('Не удалось сохранить: это может сделать только владелец списка'),
-    ).toBeInTheDocument();
-    await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green+shared · Супермаркет, Общий0']);
-    });
-  });
-
-  it('deletes the List after the action sheet and goes back to Home, where it was opened', async () => {
-    const pharmacy = listRow(2, 'Аптека', 'SHOPPING');
-    syncServer.seed('list', [groceries, pharmacy]);
-    syncServer.seed('pin', [pinRow(1, groceries.id), pinRow(2, pharmacy.id)]);
-    const user = userEvent.setup();
-
-    const app = renderApp('/');
-    const sheet = await askToDeleteFromHome(user, 'Супермаркет');
-    expect(syncServer.operations('list')).toEqual([]);
-    await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
-
-    await waitFor(() => {
-      expect(app.location()).toBe('/');
-    });
-    await waitFor(async () => {
-      expect(await pinnedRows()).toEqual(['cart/green+shared · Аптека, Общий0']);
-    });
-    await user.click(await screen.findByRole('button', { name: 'Закрыть' }));
-    await waitFor(() => {
-      expect(syncServer.operations('list')).toEqual([
-        { table: 'list', id: groceries.id, op: 'delete' },
-      ]);
-    });
   });
 
   it('doesn’t bring back a List deleted on the server with a change made during a full pull', async () => {

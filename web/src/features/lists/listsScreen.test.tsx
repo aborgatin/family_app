@@ -13,6 +13,7 @@ import {
 import ru from '@/shared/i18n/locales/ru.json';
 import { goalListRow, goalRow } from '@/test/goals';
 import { moduleTile, pinnedSection } from '@/test/home';
+import { confirmDelete } from '@/test/listMenu';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { backLink, navBarButton, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
@@ -351,9 +352,7 @@ describe('Deleting a List', () => {
 
   async function deleteFromMenu(user: UserEvent) {
     await pickFromMoreMenu(user, 'Удалить');
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Удалить' }),
-    );
+    await confirmDelete(user);
   }
 
   it('goes to Home for a List opened from Home', async () => {

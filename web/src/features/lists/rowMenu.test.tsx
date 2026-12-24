@@ -1,5 +1,5 @@
 import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -11,7 +11,10 @@ import {
   pinRow,
   sessionHandler,
 } from '@/test/fixtures';
+import { fakeTimeUser, pass } from '@/test/fakeTime';
 import { goalListRow, goalRow, goalsProfileRow } from '@/test/goals';
+import { confirmDelete, listMenuEntries } from '@/test/listMenu';
+import { findMessage } from '@/test/messages';
 import { backLink } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -40,14 +43,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setUp() {
-  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-}
-
-function pass(ms: number) {
-  return act(() => vi.advanceTimersByTimeAsync(ms));
-}
-
 /** The row of the List `name`, also while its open menu hides the page from VoiceOver. */
 function findRow(name: string) {
   return screen.findByRole('link', { name: new RegExp(name), hidden: true });
@@ -69,12 +64,6 @@ async function hold(user: UserEvent, row: HTMLElement, ms: number) {
  */
 function lift(user: UserEvent) {
   return user.setup({ pointerEventsCheck: 0 }).pointer('[/TouchA]');
-}
-
-/** The open menu's entries, once the Pins are read (with the Pin entry). */
-async function entries() {
-  await screen.findByRole('menuitem', { name: /главной/ });
-  return screen.getAllByRole('menuitem').map((entry) => entry.textContent);
 }
 
 function pick(user: UserEvent, entry: string) {
@@ -109,22 +98,22 @@ describe('The menu of a List’s row', () => {
   ])('has the entries of «⋯», in %s', async (_, path, list, pinEntry) => {
     syncServer.seed('list', [list]);
     if (path === '/') syncServer.seed('pin', [pinRow(1, list.id)]);
-    const user = setUp();
+    const user = fakeTimeUser();
 
     renderApp(path);
     await rightClick(user, list.name);
 
-    expect(await entries()).toEqual(['Настройки', pinEntry, 'Удалить']);
+    expect(await listMenuEntries()).toEqual(['Настройки', pinEntry, 'Удалить']);
   });
 
   it('has no «Удалить» for a Member who is not the Owner', async () => {
     syncServer.seed('list', [garage]);
-    const user = setUp();
+    const user = fakeTimeUser();
 
     renderApp('/lists');
     await rightClick(user, 'Гараж');
 
-    expect(await entries()).toEqual(['Настройки', 'Закрепить на главной']);
+    expect(await listMenuEntries()).toEqual(['Настройки', 'Закрепить на главной']);
   });
 
   it('holds only «Открепить от главной» on a pinned Goal list', async () => {
@@ -134,12 +123,12 @@ describe('The menu of a List’s row', () => {
     syncServer.seed('goal', [marathon]);
     syncServer.seed('list', [steps]);
     syncServer.seed('pin', [pinRow(1, steps.id)]);
-    const user = setUp();
+    const user = fakeTimeUser();
 
     renderApp('/');
     await rightClick(user, 'Марафон');
 
-    expect(await entries()).toEqual(['Открепить от главной']);
+    expect(await listMenuEntries()).toEqual(['Открепить от главной']);
   });
 });
 
@@ -149,14 +138,14 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('opens the menu after half a second, marks the row, and lifting it opens nothing', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/lists');
     const row = await findRow('Продукты');
 
     await hold(user, row, 450);
     expectNoMenu();
     await pass(50);
-    expect(await entries()).toEqual(['Настройки', 'Закрепить на главной', 'Удалить']);
+    expect(await listMenuEntries()).toEqual(['Настройки', 'Закрепить на главной', 'Удалить']);
     expect(row).toHaveAttribute('data-state', 'open');
 
     await lift(user);
@@ -166,7 +155,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('is a tap when it is short: the List opens, with no menu', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/lists');
 
     await hold(user, await findRow('Продукты'), 300);
@@ -179,7 +168,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('opens no menu once the finger moves', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
 
@@ -192,7 +181,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('still opens it when the finger only trembles', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
 
@@ -204,7 +193,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('opens no menu once the browser starts to scroll', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
 
@@ -217,7 +206,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('keeps the browser’s own menu for a held link away', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
 
@@ -233,7 +222,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('takes a tap outside the menu to close it and nothing else', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/lists');
     const other = await findRow('Рынок');
     await hold(user, await findRow('Продукты'), 500);
@@ -254,7 +243,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('leaves the next tap on the row alone once the menu is closed', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/lists');
     const row = await findRow('Продукты');
     await hold(user, row, 500);
@@ -270,7 +259,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('keeps the menu open as the finger lifts, also after one dragged over the page before', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
     await hold(user, row, 500);
@@ -291,7 +280,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('opens no menu after the finger is up, also when the browser makes no tap of it', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
 
@@ -303,7 +292,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('opens no menu once a second finger is on the row', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
 
@@ -315,7 +304,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('opens one menu for two fingers on two rows', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
     const other = await findRow('Рынок');
@@ -331,7 +320,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('opens nothing for a row that goes away under the finger', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     await hold(user, await findRow('Продукты'), 300);
 
@@ -342,7 +331,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('gives the page back when the row goes away under its open menu', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/lists');
     await hold(user, await findRow('Продукты'), 500);
     await screen.findByRole('menu');
@@ -359,7 +348,7 @@ describe('Holding a finger on a List’s row', () => {
   });
 
   it('has the iOS link preview and dragging the link off, with the menu closed and open', async () => {
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
     // jsdom doesn't know the property, so it isn't in the `style` attribute.
@@ -380,7 +369,7 @@ describe('The menu of a List’s row from the keyboard', () => {
     ['Shift+F10', '{Shift>}{F10}{/Shift}'],
   ])('opens with %s, and Esc puts the focus back on the row', async (_, keys) => {
     syncServer.seed('list', [groceries]);
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/lists');
     const row = await findRow('Продукты');
     act(() => {
@@ -388,7 +377,7 @@ describe('The menu of a List’s row from the keyboard', () => {
     });
 
     await user.keyboard(keys);
-    expect(await entries()).toEqual(['Настройки', 'Закрепить на главной', 'Удалить']);
+    expect(await listMenuEntries()).toEqual(['Настройки', 'Закрепить на главной', 'Удалить']);
     await user.keyboard('{Escape}');
 
     await waitFor(expectNoMenu);
@@ -400,7 +389,7 @@ describe('The menu of a List’s row from the keyboard', () => {
 
   it('moves with the arrows and picks with Enter', async () => {
     syncServer.seed('list', [groceries]);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     const row = await findRow('Продукты');
     act(() => {
@@ -408,7 +397,7 @@ describe('The menu of a List’s row from the keyboard', () => {
     });
 
     await user.keyboard('{ContextMenu}');
-    await entries();
+    await listMenuEntries();
     await waitFor(() => {
       expect(screen.getByRole('menuitem', { name: 'Настройки' })).toHaveFocus();
     });
@@ -427,10 +416,10 @@ describe('The menu of a List’s row from the keyboard', () => {
 describe('What the menu of a List’s row does', () => {
   it('«Настройки» opens List settings, which go back to the List, and the List to «Списки»', async () => {
     syncServer.seed('list', [groceries]);
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/lists');
     await rightClick(user, 'Продукты');
-    await entries();
+    await listMenuEntries();
     await pick(user, 'Настройки');
 
     await screen.findByRole('heading', { level: 1, name: 'Настройки списка' });
@@ -443,10 +432,10 @@ describe('What the menu of a List’s row does', () => {
   it('«Настройки» from «Закреплённые» leaves the List going back to Home', async () => {
     syncServer.seed('list', [groceries]);
     syncServer.seed('pin', [pinRow(1, groceries.id)]);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/');
     await rightClick(user, 'Продукты');
-    await entries();
+    await listMenuEntries();
     await pick(user, 'Настройки');
 
     await screen.findByRole('heading', { level: 1, name: 'Настройки списка' });
@@ -457,11 +446,11 @@ describe('What the menu of a List’s row does', () => {
 
   it('pins and unpins at once, with no connection too', async () => {
     syncServer.seed('list', [groceries]);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     await findRow('Продукты');
     await rightClick(user, 'Продукты');
-    await entries();
+    await listMenuEntries();
     syncServer.goOffline();
     await pick(user, 'Закрепить на главной');
     await waitFor(expectNoMenu);
@@ -471,7 +460,7 @@ describe('What the menu of a List’s row does', () => {
     await pick(user, 'Открепить от главной');
     await waitFor(expectNoMenu);
     await rightClick(user, 'Продукты');
-    expect(await entries()).toContain('Закрепить на главной');
+    expect(await listMenuEntries()).toContain('Закрепить на главной');
     expect(syncServer.operations('pin')).toEqual([]);
     await pick(user, 'Закрепить на главной');
 
@@ -488,25 +477,23 @@ describe('What the menu of a List’s row does', () => {
   it('«Удалить» asks as «⋯» does, stays on the screen, and «Отменить» brings the row back', async () => {
     syncServer.seed('list', [groceries, market]);
     syncServer.seed('pin', [pinRow(1, groceries.id), pinRow(2, market.id)]);
-    const user = setUp();
+    const user = fakeTimeUser();
     const app = renderApp('/');
     await rightClick(user, 'Продукты');
-    await entries();
+    await listMenuEntries();
     await pick(user, 'Удалить');
 
-    const question = await screen.findByRole('dialog', {
+    await screen.findByRole('dialog', {
       name: 'Удалить „Продукты“ со всем содержимым? Список пропадёт у вас обоих.',
     });
-    await user.click(within(question).getByRole('button', { name: 'Удалить' }));
+    await confirmDelete(user);
 
-    const message = await screen.findByText('Список „Продукты“ удалён');
+    const message = await findMessage('Список „Продукты“ удалён');
     expect(app.location()).toBe('/');
     expect(screen.queryByRole('link', { name: /Продукты/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Рынок/ })).toBeInTheDocument();
 
-    const toast = message.closest<HTMLElement>('[role="alert"]');
-    if (toast === null) throw new Error('not in a message');
-    await user.click(within(toast).getByRole('button', { name: 'Отменить' }));
+    await user.click(within(message).getByRole('button', { name: 'Отменить' }));
     expect(await screen.findByRole('link', { name: /Продукты/ })).toBeInTheDocument();
     await pass(8_000);
     expect(syncServer.operations('list')).toEqual([]);
@@ -520,10 +507,10 @@ describe('What the menu of a List’s row does', () => {
     ['Esc', (user: UserEvent) => user.keyboard('{Escape}')],
   ])('puts the focus back on the row after %s in the question', async (_, cancel) => {
     syncServer.seed('list', [groceries]);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp('/lists');
     await rightClick(user, 'Продукты');
-    await entries();
+    await listMenuEntries();
     await pick(user, 'Удалить');
     await screen.findByRole('dialog');
     await cancel(user);
@@ -542,7 +529,7 @@ describe('A row that is swiped (a Category’s)', () => {
   it('does nothing on a long press, and a right-click still opens its menu', async () => {
     syncServer.seed('list', [groceries]);
     syncServer.seed('category', [categoryRow(1, groceries.id, 'Овощи', 1)]);
-    const user = setUp();
+    const user = fakeTimeUser();
     renderApp(`/lists/${groceries.id}/categories`);
     const field = await screen.findByRole('textbox', { name: /Овощи/ });
 
