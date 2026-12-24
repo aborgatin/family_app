@@ -8,22 +8,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Runs one task over and over on a thread of its own, which doesn't keep the app from ending. A run
- * that throws is logged, and the next comes all the same.
+ * Does one piece of work over and over on a thread of its own, which doesn't keep the app from
+ * ending. A run that throws is logged, and the next comes all the same.
  */
 final class BackgroundLoop {
 
   private static final Logger log = LoggerFactory.getLogger(BackgroundLoop.class);
 
   private final String name;
-  private final Runnable task;
+  private final Runnable work;
   private final ScheduledExecutorService thread;
   private volatile boolean stopped;
 
   /** {@code name}: the thread's, and the log's. */
-  BackgroundLoop(String name, Runnable task) {
+  BackgroundLoop(String name, Runnable work) {
     this.name = name;
-    this.task = task;
+    this.work = work;
     this.thread =
         Executors.newSingleThreadScheduledExecutor(
             runnable -> {
@@ -58,7 +58,7 @@ final class BackgroundLoop {
 
   private void run() {
     try {
-      task.run();
+      work.run();
     } catch (RuntimeException e) { // Thrown on, it would end the schedule.
       if (!stopped) {
         log.warn("The run of {} broke off", name, e);
