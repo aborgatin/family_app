@@ -4935,7 +4935,7 @@ export default {
       steps: [
         { waitFor: "role=link[name=/^Моё/]" },
         NEW_LINK,
-        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "youtu.be/dune" },
+        { fill: 'role=dialog >> role=textbox[name="Адрес"]', value: "дюна трейлер" },
         { click: 'role=dialog >> role=button[name="Готово"]' },
         { waitFor: "text=Нужен адрес сайта" },
         { wait: 400 },

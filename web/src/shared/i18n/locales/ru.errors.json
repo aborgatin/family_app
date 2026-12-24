@@ -30,7 +30,7 @@
       "valueInvalid": "Недопустимое значение",
       "colorInvalid": "Выберите цвет из списка",
       "avatarInvalid": "Выберите аватар из списка",
-      "addressInvalid": "Нужен адрес сайта, который начинается с http:// или https://",
+      "addressInvalid": "Нужен адрес сайта, например https://example.com",
       "invalid": "Проверьте это поле"
     },
     "medicineDuplicate": "Такое лекарство уже есть",

@@ -1862,11 +1862,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   read. `add` writes the local `last_folder` row itself (`upsertRow`'s `records`), so it holds
   offline and once that Link is deleted, as on the server. `links.Links.folderToOfferFirst` is the
   same rule on the server. A Folder's own «+» offers that Folder instead.
-- **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`, `linkSource`: Instagram,
-  YouTube, Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's
-  never from a Shared Folder into a Private one), `findLinks` (the title shown, note, address,
-  ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео» without an
-  address), `shownName` (the title shown, else note, else address).
+- **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`; `fullAddress`, on the web only,
+  adds the «https://» left out of «youtu.be/dune» before saving; `linkSource`: Instagram, YouTube,
+  Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's never
+  from a Shared Folder into a Private one), `findLinks` (the title shown, note, address, ignoring
+  case and ё/е), `shownTitle` (the Members', else the page's, else «Видео» without an address),
+  `shownName` (the title shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
   text is in the address (`?q=`), so back from a Link finds it again. With no Folder, an

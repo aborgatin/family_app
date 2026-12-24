@@ -13,7 +13,7 @@ import {
   type LocalLoad,
 } from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
-import { addressProblem } from './linkAddress';
+import { addressProblem, fullAddress } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
 import { useHasDownloader } from './useDownloads';
 import { requestDownload, uploadVideo } from './videosApi';
@@ -196,7 +196,7 @@ export function useLinks() {
         id,
         {
           folderId,
-          address: address.trim(),
+          address: fullAddress(address),
           title: trimmedOrNone(title),
           note: trimmedOrNone(note),
         },
@@ -216,7 +216,7 @@ export function useLinks() {
       if (code !== undefined) {
         throw new ApiError(400, 'validation.failed', { errors: [{ field, code }] });
       }
-      const value = field === 'address' ? typed.trim() : trimmedOrNone(typed);
+      const value = field === 'address' ? fullAddress(typed) : trimmedOrNone(typed);
       // These were the old address's: the server drops them too, and tries the new one.
       const local =
         field === 'address' ? { pageTitle: null, pictureId: null, videoState: null } : undefined;

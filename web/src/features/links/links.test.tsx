@@ -143,10 +143,24 @@ describe('«Новая ссылка»', () => {
     });
   });
 
+  it('adds the https:// left out', async () => {
+    syncServer.seed('folder', [annasFolder]);
+    const user = userEvent.setup();
+    renderApp('/links');
+
+    const sheet = await openSheet(user);
+    await user.type(within(sheet).getByRole('textbox', { name: 'Адрес' }), 'youtu.be/dune');
+    await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(syncServer.rows('link')).toMatchObject([{ address: 'https://youtu.be/dune' }]);
+    });
+  });
+
   it.each([
     ['', 'Заполните это поле'],
-    ['example.com', 'Нужен адрес сайта, который начинается с http:// или https://'],
-    ['ftp://example.com', 'Нужен адрес сайта, который начинается с http:// или https://'],
+    ['дюна', 'Нужен адрес сайта, например https://example.com'],
+    ['ftp://example.com', 'Нужен адрес сайта, например https://example.com'],
   ])('refuses the address «%s»', async (address, message) => {
     syncServer.seed('folder', [annasFolder]);
     const user = userEvent.setup();
@@ -507,6 +521,25 @@ describe('A Link’s screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ссылка' })).toBeInTheDocument();
   });
 
+  it('adds the https:// left out of a changed address, and shows it', async () => {
+    syncServer.seed('folder', [cinema]);
+    syncServer.seed('link', [film]);
+    const user = userEvent.setup();
+    renderApp(linkPath(film));
+
+    const address = await screen.findByRole('textbox', { name: 'Адрес' });
+    await user.clear(address);
+    await user.type(address, 'youtu.be/dune{Enter}');
+
+    await waitFor(() => {
+      expect(address).toHaveValue('https://youtu.be/dune');
+    });
+    expect(screen.getByRole('link', { name: /Открыть/ })).toHaveAttribute(
+      'href',
+      'https://youtu.be/dune',
+    );
+  });
+
   it('refuses an address that isn’t one, keeping what was typed', async () => {
     syncServer.seed('folder', [cinema]);
     syncServer.seed('link', [film]);
@@ -518,7 +551,7 @@ describe('A Link’s screen', () => {
     await user.type(address, 'dune{Enter}');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Нужен адрес сайта, который начинается с http:// или https://',
+      'Нужен адрес сайта, например https://example.com',
     );
     expect(address).toHaveValue('dune');
     expect(screen.getByRole('link', { name: /Открыть/ })).toHaveAttribute('href', film.address);

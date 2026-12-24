@@ -4,14 +4,23 @@ import type { LinkSourceKind } from '@/shared/ui';
 
 const MAX_ADDRESS = 4000;
 
+/** A site without its «https://», as people type it: «youtu.be/dune», «пример.рф:8080». */
+const BARE_SITE = /^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.\p{L}[\p{L}\p{N}-]+(:\d+)?([/?#]\S*)?$/u;
+
+/** The address as it is saved: without the space around it, with the «https://» left out. */
+export function fullAddress(typed: string): string {
+  const address = typed.trim();
+  return BARE_SITE.test(address) ? `https://${address}` : address;
+}
+
 /**
  * What is wrong with an address as typed, a field error code (`fieldMessageKey`), or `undefined`
- * for a web address, http or https. Space around it doesn't count.
+ * for one that can be saved as `fullAddress`.
  */
 export function addressProblem(
   typed: string,
 ): 'required' | 'address.invalid' | 'too_long' | undefined {
-  const address = typed.trim();
+  const address = fullAddress(typed);
   if (address === '') return 'required';
   // http(s), a host, no white space: as the server's `links.LinkDetails` checks it.
   if (!isLink(address)) return 'address.invalid';
