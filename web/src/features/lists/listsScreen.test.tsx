@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -13,6 +13,7 @@ import {
 import ru from '@/shared/i18n/locales/ru.json';
 import { goalListRow, goalRow } from '@/test/goals';
 import { moduleTile, pinnedSection } from '@/test/home';
+import { confirmDelete } from '@/test/listMenu';
 import { listIconOf, visibilityBadgeOf } from '@/test/listIcon';
 import { backLink, navBarButton, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
@@ -349,10 +350,9 @@ describe('Deleting a List', () => {
     syncServer.seed('pin', [pinRow(1, groceries.id)]);
   });
 
-  async function deleteFromSettings(user: UserEvent) {
-    await pickFromMoreMenu(user, 'Настройки');
-    await user.click(await screen.findByRole('button', { name: 'Удалить список' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+  async function deleteFromMenu(user: UserEvent) {
+    await pickFromMoreMenu(user, 'Удалить');
+    await confirmDelete(user);
   }
 
   it('goes to Home for a List opened from Home', async () => {
@@ -362,11 +362,14 @@ describe('Deleting a List', () => {
     await user.click(await within(pinned).findByRole('link', { name: /Супермаркет/ }));
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
-    await deleteFromSettings(user);
+    await deleteFromMenu(user);
 
     await waitFor(() => {
       expect(app.location()).toBe('/');
     });
+    // The List's history entry was replaced: the browser's back doesn't lead to its address.
+    await act(() => app.router.navigate(-1));
+    expect(app.location()).toBe('/');
   });
 
   it.each([
@@ -380,7 +383,7 @@ describe('Deleting a List', () => {
     }
     await screen.findByRole('heading', { level: 1, name: 'Супермаркет' });
 
-    await deleteFromSettings(user);
+    await deleteFromMenu(user);
 
     await waitFor(() => {
       expect(app.location()).toBe('/lists');

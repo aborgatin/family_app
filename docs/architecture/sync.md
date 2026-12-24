@@ -695,13 +695,13 @@ auth.required` without one) tells open apps when to pull:
   with a session) `AuthGuard` claims it for the Member before the engine starts: kept when it is
   theirs or nobody's, wiped first when it is another Member's, so their Outbox is never sent under
   this session. A `401` during sync therefore keeps unsent changes for the same Member, who is sent
-  to `/login`. An explicit logout always wipes: it pushes the Outbox first; when that can't be done
-  (the server can't be reached, or the push gets a `401` because the session has already ended)
-  the Member is warned that the unsent changes will be lost (confirm or cancel); after the
-  server's logout (a `401` there counts as logged out) every table of the store (rows, Outbox,
-  meta, so the owner and its copy too) is wiped, so the next person on the device sees none of the
-  Member's data and an offline start can't open as them. When the
-  logout can't reach the server either, the store is wiped at once and the device stays logged
+  to `/login`. An explicit logout always wipes: it drops a List delete that can still be undone
+  (#287), then pushes the Outbox; when that can't be done (the server can't be reached, or the push
+  gets a `401` because the session has already ended) the Member is warned that the unsent changes
+  will be lost (confirm or cancel); after the server's logout (a `401` there counts as logged out)
+  every table of the store (rows, Outbox, meta, so the owner and its copy too) is wiped, so the next
+  person on the device sees none of the Member's data and an offline start can't open as them. When
+  the logout can't reach the server either, the store is wiped at once and the device stays logged
   out (no sync) until the server is told or someone logs in (`frontend.md`, "Pending logout").
 - **Start with no connection**: the store also keeps a copy of its owner as the server last
   confirmed them. When the app opens and the session request can't reach the server, with no
@@ -716,12 +716,14 @@ auth.required` without one) tells open apps when to pull:
   never sent). Device and server order are never compared.
 - Children, Child fields, Lists and Items are on the store, and live updates (`changed` → pull) run.
   The List screen has its open Items (add, edit in place, delete; #57), Done and its Done group
-  (#58) and List settings (rename, Visibility, delete; #56); Home shows each List's open Items count
-  (#58). Categories are on the store, and a Shopping list shows its open Items by Category, with
-  «Новая категория» (#70); a Shopping list's «Категории» screen adds, renames, reorders and deletes
-  them (#72). Item history is on the store, and a Shopping list's add fields suggest names from it
-  (#74); the × on a suggestion removes the name, offline too (#78). Adding a name a Shopping list
-  already has never makes a duplicate: an open Item is highlighted (preferred to a Done one), else
-  the most recently created Done one is set open in that field's Category, offline too (#75). Child
-  lists are created on the Child page, offline too, and Home leaves them out (#90; store version 6
-  indexes `list` by `childId`).
+  (#58), List settings (rename, Visibility; #56) and deleting in the List menu (#286), whose
+  operation goes to the Outbox only once it can't be undone any more, 7 seconds later (#287;
+  `deferredDelete.ts` in frontend.md); Home shows each List's open Items count (#58). Categories are
+  on the store, and a Shopping list shows its open Items by Category, with «Новая категория» (#70);
+  a Shopping list's «Категории» screen adds, renames, reorders and deletes them (#72). Item history
+  is on the store, and a Shopping list's add fields suggest names from it (#74); the × on a
+  suggestion removes the name, offline too (#78). Adding a name a Shopping list already has never
+  makes a duplicate: an open Item is highlighted (preferred to a Done one), else the most recently
+  created Done one is set open in that field's Category, offline too (#75). Child lists are created
+  on the Child page, offline too, and Home leaves them out (#90; store version 6 indexes `list` by
+  `childId`).

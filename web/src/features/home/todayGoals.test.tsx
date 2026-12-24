@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, itemRow, listRow, pinRow, sessionHandler } from '@/test/fixtures';
+import { watchPage } from '@/test/dom';
 import { bringToForeground } from '@/test/foreground';
 import {
   areaRatingRow,
@@ -261,13 +262,12 @@ describe('Opening the app', () => {
     first.unmount();
 
     const seen = new Set<string>();
-    const observer = new MutationObserver(() => {
+    const stopWatching = watchPage(() => {
       if (todaySection() !== null) seen.add(todayRows().join('\n'));
     });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     renderApp('/');
     await expectToday(rows);
-    observer.disconnect();
+    stopWatching();
 
     expect([...seen]).toEqual([rows.join('\n')]);
   });

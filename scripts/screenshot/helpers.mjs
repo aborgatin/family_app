@@ -331,3 +331,28 @@ export const rowActions = (sectionName, rowText) => async (page, ctx) => {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(400);
 };
+
+/**
+ * Opens the menu of the List row (a link) named `name` as a person does. Touch: a finger held on it
+ * for longer than half a second through CDP (Playwright has no long press), then lifted. Mouse: a
+ * right-click.
+ */
+export const rowMenu = (name, scope = 'role=main') => async (page, ctx) => {
+  const row = page.locator(`${scope} >> role=link[name=/${name}/]`).first();
+  await row.waitFor();
+  await row.scrollIntoViewIfNeeded();
+  const box = await row.boundingBox();
+  const at = { x: Math.min(120, box.width / 2), y: box.height / 2 };
+  if (!ctx.hasTouch) {
+    await row.click({ button: 'right', position: at });
+  } else {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: box.x + at.x, y: box.y + at.y }],
+    });
+    await page.waitForTimeout(700);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await page.locator('role=menu').waitFor();
+};

@@ -43,6 +43,7 @@ import {
 } from '@/features/links';
 import {
   CategoriesPage,
+  DeletedListToast,
   DoneEarlierPage,
   ItemPage,
   LIST_CATEGORIES_PATH,
@@ -136,6 +137,7 @@ export const routes: RouteObject[] = [
         element: (
           <AuthGuard>
             <RecipeCovers />
+            <DeletedListToast />
             <DeviceVideoKeeper />
           </AuthGuard>
         ),

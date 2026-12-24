@@ -68,6 +68,7 @@ let fullPullNeeded = false;
 const retry = backoff(1000, 30_000);
 let unsubscribe: (() => void) | undefined;
 const sessionEndedListeners = new Set<() => void>();
+const pulledListeners = new Set<() => void>();
 
 /** Starts syncing for the logged-in Member; returns `stopSync`. Idempotent. */
 export function startSync(): () => void {
@@ -152,6 +153,14 @@ export function onSessionEnded(listener: () => void): () => void {
   sessionEndedListeners.add(listener);
   return () => {
     sessionEndedListeners.delete(listener);
+  };
+}
+
+/** Calls `listener` after each pull, once the local store has it; returns the unsubscribe. */
+export function onPulled(listener: () => void): () => void {
+  pulledListeners.add(listener);
+  return () => {
+    pulledListeners.delete(listener);
   };
 }
 
@@ -288,6 +297,9 @@ async function pull(current: () => boolean) {
     },
   );
   if (full) fullPullNeeded = false;
+  pulledListeners.forEach((listener) => {
+    listener();
+  });
 }
 
 function rowKey(table: string, id: string) {

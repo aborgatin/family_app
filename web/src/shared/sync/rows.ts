@@ -236,9 +236,23 @@ export async function writeRows(
   if (written) requestSync();
 }
 
-/** Deletes the row, locally and in the Outbox. */
-export async function deleteRow(table: SyncedTable, id: string): Promise<void> {
-  await write(table, id, () => ({ table, id, op: 'delete' }));
+/**
+ * Deletes the row, locally and in the Outbox. `madeEarlier`: the Member asked for it a while ago
+ * (`deferredDelete.ts`), so «Не удалось сохранить» about another change stays, and nothing is
+ * written for a row that has gone meanwhile (deleted on another device or in another tab).
+ */
+export async function deleteRow(
+  table: SyncedTable,
+  id: string,
+  { madeEarlier = false }: { madeEarlier?: boolean } = {},
+): Promise<void> {
+  await write(
+    table,
+    id,
+    (existing) => (madeEarlier && existing === undefined ? undefined : { table, id, op: 'delete' }),
+    table,
+    { madeEarlier },
+  );
 }
 
 /**
@@ -265,9 +279,10 @@ async function write(
   id: string,
   operationFor: (existing: Row | undefined) => Operation | undefined,
   recordsTable: SyncedTable = table,
+  { madeEarlier = false }: { madeEarlier?: boolean } = {},
 ) {
   // The Member is making the next change: «Не удалось сохранить» about an earlier one goes.
-  dismissSaveRejection();
+  if (!madeEarlier) dismissSaveRejection();
   const written = await localStore.transaction(
     'rw',
     [localStore.rows(table), localStore.rows(recordsTable), localStore.outbox],
