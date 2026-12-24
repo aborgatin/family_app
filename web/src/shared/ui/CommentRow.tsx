@@ -1,6 +1,7 @@
 import { Badge } from './Badge';
 import { ROW_FRAME } from './GroupedSection';
 import { Initials } from './Initials';
+import { LinkedText } from './LinkedText';
 
 interface CommentRowProps {
   /** The writer's name, for their initial; none while the writer isn't known on this device. */
@@ -9,7 +10,7 @@ interface CommentRowProps {
   meta: string;
   /** Already translated: an orange `Badge` after the meta line («Ждёт ответа»). */
   badge?: string;
-  /** As written, its line breaks kept. */
+  /** As written, its line breaks kept and its http(s) addresses links. */
   text: string;
   /** Tinted orange: something waiting on someone (a question awaiting an answer). */
   tinted?: boolean;
@@ -33,7 +34,9 @@ export function CommentRow({ name, meta, badge, text, tinted = false }: CommentR
           <span>{meta}</span>
           {badge !== undefined && <Badge tone="attention">{badge}</Badge>}
         </p>
-        <p className="text-body break-words whitespace-pre-wrap text-label">{text}</p>
+        <p className="text-body break-words whitespace-pre-wrap text-label">
+          <LinkedText text={text} />
+        </p>
       </div>
     </article>
   );

@@ -416,6 +416,20 @@ describe('An Idea', () => {
     ]);
   });
 
+  it('lets its author follow a link in the details while it is «Новая», not starting to edit', async () => {
+    const gifts = ideaRow('Подарки', { details: 'Как тут: https://example.com/plans' });
+    syncServer.seed('idea', [gifts]);
+    const user = userEvent.setup();
+    renderApp(`/ideas/${gifts.id}`);
+
+    const link = await screen.findByRole('link', { name: 'https://example.com/plans' });
+    expect(link).toHaveAttribute('target', '_blank');
+    await user.click(link);
+
+    expect(screen.getByRole('textbox', { name: 'Подробнее' })).not.toHaveFocus();
+    expect(link).toBeInTheDocument();
+  });
+
   it('lets its author delete it while it is «Новая», after asking', async () => {
     const gifts = ideaRow('Подарки');
     syncServer.seed('idea', [gifts]);

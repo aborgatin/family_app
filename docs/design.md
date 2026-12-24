@@ -937,8 +937,9 @@ One comment as a row of a `GroupedSection` (an Idea's Discussion, #192), an `art
 writer's `Initials` (`name`; the space kept empty while the writer isn't known), then a meta line
 in `subhead` `secondary-label` (`meta`, «Анна · сегодня 10:12», and an optional orange `Badge`,
 `badge`, «Ждёт ответа») and the `text` in `body` `label` under it, its line breaks kept, long words
-broken. `tinted`: the row on `attention-tint`, for a question awaiting an answer. The hairline
-starts at the text. Never tappable. Same on every device.
+broken, its http(s) addresses links that open in a new tab (`LinkedText`, as in `TextAreaRow`).
+`tinted`: the row on `attention-tint`, for a question awaiting an answer. The hairline starts at the
+text. The row itself is never tappable, only its links. Same on every device.
 
 ### Composer
 
