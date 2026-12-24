@@ -221,6 +221,21 @@ class LinksSyncTest {
   }
 
   @Test
+  void whoSeesTheLinkEditsItsTitleAndDescription() throws Exception {
+    UUID film = UUID.randomUUID();
+    pushApplied(anna, link(film, cinema, "https://example.com/film"));
+
+    pushApplied(
+        boris,
+        SyncRequests.upsert("link", film, "{\"title\":\"Дюна\",\"description\":\"О пустыне\"}"));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", "Дюна")
+        .containsEntry("description", "О пустыне")
+        .containsEntry("creatorId", SyncRequests.memberId(anna));
+  }
+
+  @Test
   void deleteWinsOverAChange() throws Exception {
     UUID film = UUID.randomUUID();
     pushApplied(anna, link(film, cinema, "https://example.com/film"));
@@ -248,6 +263,7 @@ class LinksSyncTest {
     SyncRequests.push(
             boris,
             SyncRequests.upsert("link", film, "{\"title\":\"Чужое\"}"),
+            SyncRequests.upsert("link", film, "{\"description\":\"Чужое\"}"),
             SyncRequests.delete("link", film),
             move(film, cinema),
             link(UUID.randomUUID(), annasOwn, "https://example.com/b"),
@@ -262,8 +278,11 @@ class LinksSyncTest {
                     "folder.not_found",
                     "folder.not_found",
                     "folder.not_found",
+                    "folder.not_found",
                     "folder.not_found")));
-    assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("title", null);
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", null)
+        .containsEntry("description", null);
   }
 
   @Test

@@ -403,6 +403,28 @@ class LinkPreviewsTest extends PreviewTest {
   }
 
   @Test
+  void aTextEqualToThePagesIsNotKeptAsTheMembersOwn() throws Exception {
+    postIsOnline();
+    save(REEL);
+    awaitTitle("Сырники за 15 минут…");
+    pushApplied(
+        boris,
+        SyncRequests.upsert("link", film, "{\"title\":\"Завтрак\",\"description\":\"Наше\"}"));
+
+    pushApplied(
+        boris,
+        SyncRequests.upsert("link", film, "{\"title\":\" Сырники за 15 минут… \"}"),
+        SyncRequests.upsert(
+            "link", film, "{\"description\":\"%s\"}".formatted(POST_TEXT.replace("\n", "\\n"))));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", null)
+        .containsEntry("description", null)
+        .containsEntry("pageTitle", "Сырники за 15 минут…")
+        .containsEntry("pageDescription", POST_TEXT);
+  }
+
+  @Test
   void textsWrittenWhileThePageWasReadStay() throws Exception {
     CountDownLatch reading = new CountDownLatch(1);
     CountDownLatch answer = new CountDownLatch(1);

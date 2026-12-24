@@ -74,9 +74,9 @@ describe('A Link’s preview', () => {
     fireEvent.load(image(open));
     expect(pagePictureIn(open)).toBe(PICTURE);
     const title = screen.getByRole('textbox', { name: 'Название' });
-    expect(title).toHaveValue('');
-    expect(title).toHaveAttribute('placeholder', 'Дюна — Кино');
+    expect(title).toHaveValue('Дюна — Кино');
 
+    await user.clear(title);
     await user.type(title, 'Песок{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'Песок' })).toBeInTheDocument();
 

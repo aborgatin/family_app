@@ -27,11 +27,11 @@ import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
 import {
   foldersFor,
-  shownDescription,
   shownTitle,
+  sourceText,
   useLinks,
+  type EditedTexts,
   type Link,
-  type LinkTexts,
   type Links,
 } from './useLinks';
 
@@ -39,8 +39,7 @@ import {
  * A Link's own screen (`/links/:linkId`), titled with its title or its page's, back to its Folder (to the search
  * when opened from there): its kept video, to play, or what the server says of getting it
  * (`VideoDownload`; «Скачать» in «⋯» while it never tried); «Открыть», which opens the source in a new tab,
- * naming it; «Название» and «Заметка», each saved on its own, and between them «Описание», when there
- * is one, to read; «Папка», which moves it; who
+ * naming it; «Название», «Описание» and «Заметка», each saved on its own; «Папка», which moves it; who
  * added it; «Добавить видео» or what is kept; «Удалить ссылку», after asking. A video from the phone
  * has no address: «Источник» says so instead of «Открыть». A Link that goes while open says so. Data
  * only through `useLinks()`.
@@ -117,45 +116,37 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
 }
 
 /**
- * «Название» and «Заметка», each saved on its own, and «Описание», only read; the address never
- * changes.
+ * «Название», «Описание» (not for a video from a phone) and «Заметка», each saved on its own. The
+ * first two hold the text shown: the Members' own, else the source's, which clearing brings back.
+ * The address never changes.
  */
 function LinkFields({ link, change }: { link: Link; change: Links['change'] }) {
   const { t } = useTranslation();
   const title = useDetail(link, 'title', change);
+  const description = useDetail(link, 'description', change);
   const note = useDetail(link, 'note', change);
-  const description = shownDescription(link);
+  const fromPhone = link.address === null;
   return (
-    <GroupedSection messages={autoSaveMessages([title.failure, note.failure])}>
+    <GroupedSection messages={autoSaveMessages([title.failure, description.failure, note.failure])}>
       <InputRow
         label={t('links.name')}
         autoComplete="off"
-        placeholder={link.pageTitle ?? (link.address === null ? t('links.video.label') : undefined)}
+        placeholder={fromPhone ? t('links.video.label') : undefined}
         {...title.input}
       />
-      {description !== null && (
-        <TextAreaRow
-          label={t('links.description')}
-          name="description"
-          value={description}
-          onChange={noChange}
-          readOnly
-        />
+      {!fromPhone && (
+        <TextAreaRow label={t('links.description')} labelShown {...description.input} />
       )}
-      <TextAreaRow label={t('links.note')} {...note.input} />
+      <TextAreaRow label={t('links.note')} labelShown {...note.input} />
     </GroupedSection>
   );
 }
 
-/** For a text that is only read. */
-const noChange = () => undefined;
-
-function useDetail(link: Link, field: keyof LinkTexts, change: Links['change']) {
-  const { id } = link;
+function useDetail(link: Link, field: keyof EditedTexts, change: Links['change']) {
   return useAutoSaveText({
     name: field,
-    saved: link[field] ?? '',
-    save: useCallback((value: string) => change(id, field, value), [id, field, change]),
+    saved: link[field] ?? sourceText(link, field) ?? '',
+    save: useCallback((value: string) => change(link, field, value), [link, field, change]),
   });
 }
 

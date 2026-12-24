@@ -124,13 +124,18 @@ interface AutoSaveTextOptions extends AutoSaveOptions<string> {
 
 /**
  * A text value that saves itself: spread `input` onto an `InputRow`. Esc puts the saved value
- * back; after a failure the typed text stays and `failure` offers «Повторить».
+ * back; after a failure the typed text stays and `failure` offers «Повторить». A `saved` value that
+ * changes while the Member is in the field waits until they leave it; left as they found it, the
+ * field saves nothing and shows the new one.
  */
 export function useAutoSaveText({ name, saved, save, required = false }: AutoSaveTextOptions) {
   const { t } = useTranslation();
   const [draft, setDraftState] = useState(saved);
   const draftRef = useRef(saved);
   const savedRef = useRef(saved);
+  /** The saved text the Member's typing starts from: a draft equal to it is untouched. */
+  const startRef = useRef(saved);
+  const inField = useRef(false);
   const sending = useRef<string>(undefined);
   const { busy, failure, fail, clear, run } = useSaving(name);
 
@@ -139,16 +144,37 @@ export function useAutoSaveText({ name, saved, save, required = false }: AutoSav
     setDraftState(value);
   }, []);
 
+  /** Shows the saved value, from which typing starts again. */
+  const follow = useCallback(() => {
+    startRef.current = savedRef.current;
+    setDraft(savedRef.current);
+  }, [setDraft]);
+
   useEffect(() => {
-    // Untouched since the last save: follow the saved value.
-    if (draftRef.current === savedRef.current && sending.current === undefined) setDraft(saved);
     savedRef.current = saved;
-  }, [saved, setDraft]);
+    // Untouched since the last save, and nobody is in the field: follow the saved value.
+    if (
+      draftRef.current === startRef.current &&
+      !inField.current &&
+      sending.current === undefined
+    ) {
+      follow();
+    }
+  }, [saved, follow]);
+
+  const enter = useCallback(() => {
+    inField.current = true;
+  }, []);
 
   const commit = useCallback(() => {
+    inField.current = false;
     const value = draftRef.current;
     if (value === sending.current) return;
-    if (value === savedRef.current) {
+    if (
+      value === savedRef.current ||
+      (value === startRef.current && sending.current === undefined)
+    ) {
+      follow();
       clear();
       return;
     }
@@ -167,21 +193,30 @@ export function useAutoSaveText({ name, saved, save, required = false }: AutoSav
       },
       saved: (result) => {
         savedRef.current = result;
-        if (draftRef.current === value) setDraft(result);
+        startRef.current = result;
+        if (draftRef.current === value) follow();
       },
     });
-  }, [clear, fail, required, run, save, setDraft, t]);
+  }, [clear, fail, follow, required, run, save, t]);
 
   const revert = useCallback(() => {
-    setDraft(savedRef.current);
+    follow();
     clear();
-  }, [clear, setDraft]);
+  }, [clear, follow]);
 
   return {
     failure,
     busy,
     /** Spread onto an `InputRow`. */
-    input: { name, value: draft, onChange: setDraft, onCommit: commit, onRevert: revert, busy },
+    input: {
+      name,
+      value: draft,
+      onChange: setDraft,
+      onEnter: enter,
+      onCommit: commit,
+      onRevert: revert,
+      busy,
+    },
   };
 }
 

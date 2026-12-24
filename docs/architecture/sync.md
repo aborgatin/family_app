@@ -427,7 +427,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   pulled as a tombstone. The pull also sends `pageTitle`, `pageDescription` (#281)
   and `pictureId` (#263), which the server sets some time after a Link is saved; a push of any of
   them is left out. A Member's `title` and `description` win over the page's, and `null` shows the
-  page's again. A Link without an address has no description (`validation.failed`,
+  page's again; one equal to the page's is saved as `null`, on the device as on the server (#282). A
+  Link without an address has no description (`validation.failed`,
   `value.invalid`). `videoId` and `videoSize` (bytes) say that the Link has a video
   (#267); the file never syncs. Only an upload (`POST /api/links/videos`) or a download sets them,
   an upload also as a new Link **without an address** (`address: null`); a push may only clear
