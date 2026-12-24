@@ -18,9 +18,10 @@ interface VideoDownloadProps {
 }
 
 /**
- * In the place of a Link's kept video while there is none: that the server downloads it, that it comes
- * later (once the computer at home is awake, #269), that it failed («Попробовать ещё раз»), is long («Скачать») or too large. Nothing when there is nothing to
- * say, as of a page that isn't a video.
+ * In the place of a Link's kept video while there is none: that the server downloads it, that it
+ * comes later (once the computer at home is awake, #269), that it failed («Попробовать ещё раз»), is
+ * long («Скачать») or too large. Nothing when there is nothing to say, as of a page that isn't a
+ * video.
  */
 export function VideoDownload({ link, asking }: VideoDownloadProps) {
   const { t } = useTranslation();

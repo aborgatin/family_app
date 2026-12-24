@@ -205,6 +205,39 @@ class JobsTest(unittest.TestCase):
                 self.assertEqual(["FAILED"], self.app.results)
         self.assertEqual([], inside.asked)
 
+    def test_a_manifest_that_names_private_addresses_or_files_leads_nowhere(self):
+        inside = Site()
+        self.addCleanup(inside.close)
+        own = f"file://{Media.folder()}/both.mp4"
+        told = {"vcodec": "avc1", "acodec": "aac", "ext": "mp4", "format_id": "1", "height": 180}
+        start, end = "#EXTM3U\n#EXT-X-TARGETDURATION:2\n", "#EXT-X-ENDLIST\n"
+        for bad in (inside.url + "/media/both.mp4", own):
+            piece = f"#EXTINF:2,\n{self.site.url}/media/both.mp4\n"
+            lists = {
+                "piece": f"{start}#EXTINF:2,\n{bad}\n{end}",
+                "key": f'{start}#EXT-X-KEY:METHOD=AES-128,URI="{bad}"\n{piece}{end}',
+                "drmkey": f'{start}#EXT-X-KEY:METHOD=SAMPLE-AES,URI="{bad}"\n{piece}{end}',
+                "map": f'{start}#EXT-X-MAP:URI="{bad}"\n{piece}{end}',
+            }
+            formats = {
+                name: told | {"protocol": "m3u8_native", "url": f"{self.site.url}/text/{name}"}
+                for name in lists
+            }
+            formats["dash"] = told | {
+                "protocol": "http_dash_segments",
+                "url": self.site.url + "/media/both.mp4",
+                "fragments": [{"url": bad}],
+            }
+            for name, chosen in formats.items():
+                with self.subTest(name, bad=bad):
+                    self.app.said.clear()
+                    self.app.kept = None
+                    self.site.pages[name] = {"text": lists.get(name, "")}
+                    self.run_job(self.site.video("film", chosen))
+                    self.assertEqual(["FAILED"], self.app.results, self.lines)
+                    self.assertIsNone(self.app.kept)
+        self.assertEqual([], inside.asked)
+
     def test_a_file_that_names_others_of_this_computer_brings_none_of_them(self):
         trap = {"vcodec": "avc1.4d401f", "width": 320, "height": 180}
         sound = self.site.split()[1]

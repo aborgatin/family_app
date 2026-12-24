@@ -1318,8 +1318,8 @@ is the one type it takes from there.
     first. With `DOWNLOADER_HOME_KEY` set, a job it ends as `FAILED` or loses for good goes on to
     the home one (`for_home`), and the Link says `WAITING_FOR_HOME` until that one knows of a
     video; the other results are final. Neither gets, nor can speak for, the other's jobs. At home a
-    lost job waits again (up to 20 times, as laptops are closed), and seven days after it began to
-    wait an unfinished one is `FAILED`, whether or not the Mac was ever on. Asking again after that
+    lost job waits again (up to 20 times, as laptops are closed); one nobody took there for seven
+    days is `FAILED`, whether or not the Mac was ever on. Asking again after that
     starts from the server; asking while it waits changes nothing. Each has an upload place of its
     own (`KeptVideos.storeDownload`), as a home line can take hours.
   - `link.video_state` (`VideoState`, synced as `videoState`) says how far it is: `CHECKING`,
@@ -1351,10 +1351,11 @@ is the one type it takes from there.
   - **At home there is no container** (#269), so the program itself keeps what one would, in both
     places. `guarded.py` runs yt-dlp under an audit hook: every connection goes to a public IP,
     whatever a name or a redirect says; no program but ffmpeg starts, and it is given no address.
-    That process ends itself over 600 MB. ffmpeg reads single files only (`READABLE`), never a
-    list, which could name the computer's own videos. Neither yt-dlp's configuration, plugins and
-    cookies on that computer nor its proxy settings are used, and the key isn't in the environment
-    of what is started. What is left: yt-dlp runs with the rights of its user.
+    That process ends itself over 600 MB. ffmpeg reads single files only (`READABLE`, added there
+    to every start of it), never a list, which could name the computer's own videos. Neither
+    yt-dlp's configuration, plugins and cookies on that computer nor its proxy settings are used,
+    and the key isn't in the environment of what is started. What is left: yt-dlp runs with the
+    rights of its user.
   - What a site says reaches neither the app nor the log, which gives the reason in words of its
     own (`processes.reason`).
   - The key is `DOWNLOADER_KEY`, or in the file `DOWNLOADER_KEY_FILE`, refused when others can read

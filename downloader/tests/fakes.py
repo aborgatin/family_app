@@ -46,6 +46,7 @@ class Media:
                 '<Period><AdaptationSet mimeType="video/mp4"><Representation id="1" bandwidth="1">'
                 f"<BaseURL>file://{folder}/both.mp4</BaseURL></Representation></AdaptationSet></Period></MPD>"
             )
+            (folder / "concat.mp4").write_text("ffconcat version 1.0\nfile both.mp4\n")
             cls._made = folder
         return cls._made
 
@@ -119,6 +120,8 @@ class Site(_Server):
             answer(request, 200 if page else 404, json.dumps(page).encode())
         elif kind == "to":  # A redirect, wherever the test says.
             answer(request, 302, Location=self.pages[name]["location"])
+        elif kind == "text":  # As a manifest the test wrote.
+            answer(request, 200, self.pages[name]["text"].encode())
         elif kind == "endless":  # Never says how much there is.
             request.send_response(200)
             request.send_header("Connection", "close")

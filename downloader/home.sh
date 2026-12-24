@@ -12,12 +12,18 @@
 # Needs Python 3.11 or newer and ffmpeg (`brew install python ffmpeg`); PYTHON names another Python.
 # All it has is in ~/Library/Application Support/<label> and ~/Library/LaunchAgents/<label>.plist,
 # and nothing of it needs an administrator. FAMILY_DOWNLOADER_LABEL is for trying it beside the real
-# one. Runs in the bash of macOS (3.2).
+# one; it begins with the real one's name, as uninstall removes the folder called so. Runs in the
+# bash of macOS (3.2).
 set -euo pipefail
 umask 077
 
-label="${FAMILY_DOWNLOADER_LABEL:-io.github.aborgatin.family-downloader}"
-[[ "$label" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || { echo "home: not a label: $label" >&2; exit 2; }
+name=io.github.aborgatin.family-downloader
+label="${FAMILY_DOWNLOADER_LABEL:-$name}"
+# Never another program's folder or launchd item.
+[[ "$label" == "$name" || "$label" =~ ^"$name"-[A-Za-z0-9.-]+$ ]] || {
+  echo "home: the label must be $name, or begin with $name-" >&2
+  exit 2
+}
 folder="$HOME/Library/Application Support/$label"
 plist="$HOME/Library/LaunchAgents/$label.plist"
 log="$folder/log"

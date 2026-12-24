@@ -585,9 +585,9 @@ refuses stays a Link**: YouTube refuses servers often, and nothing here gets aro
 
 Optional (#269), beside [the one on the server](#the-downloader), which must be on: the same program
 on a Mac at home, started at login. It gets the videos sites refuse the server, whenever the Mac is
-awake; until then the Link says «Видео скачается позже», for seven days at most. It asks the app for
-jobs, so nothing is opened on the Mac or the router. It never keeps the Mac awake, and has no window
-and no Dock icon.
+awake; until then the Link says «Видео скачается позже», until nobody has taken the job for seven
+days. It asks the app for jobs, so nothing is opened on the Mac or the router. It never keeps the
+Mac awake, and has no window and no Dock icon.
 
 **Set it up:**
 

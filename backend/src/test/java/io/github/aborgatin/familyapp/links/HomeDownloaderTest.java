@@ -221,6 +221,47 @@ class HomeDownloaderTest {
     assertThat(home.take()).isNull();
   }
 
+  /** Taken on the seventh day and lost: the seven days are those in which nobody takes it. */
+  @Test
+  void whatTheMacTookLateHasSevenDaysMore() throws Exception {
+    server.result(server.takeId(), "FAILED");
+    later(Duration.ofDays(6));
+    home.takeId();
+    later(Duration.ofDays(7).minusSeconds(1));
+    downloads.endLost();
+    assertThat(state()).isEqualTo(WAITING);
+    later(Duration.ofSeconds(1));
+    downloads.endLost();
+    assertThat(state()).isEqualTo("FAILED");
+  }
+
+  // What changes while it waits
+
+  @Test
+  void aLinkDeletedWhileItWaitsOrIsDownloadedAtHomeLeavesNothing() throws Exception {
+    server.result(server.takeId(), "FAILED");
+    String homes = home.takeId();
+    pushApplied(anna, SyncRequests.delete("link", film));
+
+    home.going(homes, true).andExpect(status().isGone());
+    home.upload(homes, VideoFiles.H264).andExpect(status().isGone());
+    assertThat(home.take()).isNull();
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM video_download", Integer.class)).isZero();
+  }
+
+  @Test
+  void anotherAddressWhileItWaitsStartsFromTheServer() throws Exception {
+    server.result(server.takeId(), "FAILED");
+    String homes = home.takeId();
+    pushApplied(anna, link(film, cinema, "https://vimeo.com/2"));
+
+    assertThat(state()).isNull();
+    home.upload(homes, VideoFiles.H264).andExpect(status().isGone());
+    home.result(homes, "FAILED");
+    assertThat(home.take()).isNull();
+    assertThat(server.take()).containsEntry("address", "https://vimeo.com/2");
+  }
+
   // Each with its own key
 
   @Test

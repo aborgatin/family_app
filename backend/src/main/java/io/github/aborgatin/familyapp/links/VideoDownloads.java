@@ -51,7 +51,10 @@ class VideoDownloads {
   /** At home a job is lost whenever the laptop is closed over it, so far more often. */
   private static final int MAX_TAKINGS_AT_HOME = 20;
 
-  /** How long a job waits to be finished at home, from when the server's downloader gave it up. */
+  /**
+   * How long a job waits for the home downloader, from when the server's gave it up or the home one
+   * last took it.
+   */
   private static final Duration WAIT_FOR_HOME = Duration.ofDays(7);
 
   /** How long after it was first taken, or asked for, a job nobody finished has failed. */
@@ -168,7 +171,8 @@ class VideoDownloads {
         .query(
             """
             UPDATE video_download SET take_id = gen_random_uuid(), taken_at = ?, lapses_at = ?,
-              takings = takings + 1, gives_up_at = coalesce(gives_up_at, ?)
+              takings = takings + 1,
+              gives_up_at = CASE WHEN for_home THEN ? ELSE coalesce(gives_up_at, ?) END
             WHERE link_id = (
               SELECT link_id FROM video_download
               WHERE NOT ended AND for_home = ? AND (take_id IS NULL OR lapses_at <= ?)
@@ -182,6 +186,7 @@ class VideoDownloads {
                     row.getBoolean("any_length")),
             Timestamp.from(now),
             Timestamp.from(now.plus(LEASE)),
+            Timestamp.from(now.plus(WAIT_FOR_HOME)),
             Timestamp.from(now.plus(GIVE_UP)),
             downloader == Downloader.HOME,
             Timestamp.from(now))
