@@ -373,17 +373,19 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       description, note and address, newest first, each with `folder {id, name}`.
     - `create_folder(name, visibility?=private)`: a Folder the Member sees with that name
       (`Names.same`), whatever its Visibility, answers `existing: true` and nothing is written.
-    - `add_links(folderId, links[1–50])`, each `{address, title?, note?}`: an address already in
-      the Folder, or twice in the call, is skipped, compared trimmed but with its letter case.
-      Answers `folder`, `added` and `skipped`, both `[{id, address, url}]` (a skipped one with the
-      id of the Link that is there). A bad address is the table's `link.address_invalid` with
-      `params.address`, a missing one or a text over its limit `validation.failed` on
-      `links[2].address`; nothing is written then. The Member's last used Folder stays as it is.
-    - `update_link(linkId, title?, note?, folderId?)`: only the fields carried, `null` clears
-      `title` and `note`, another `folderId` moves it by the table's rules
-      (`link.creator_only_to_private`). The address is fixed (#280): not offered, and another one
-      from an Assistant that still sends it is the table's `link.address_immutable`. What the Link
-      already has is left out of the write, so a call that changes nothing writes and logs nothing.
+    - `add_links(folderId, links[1–50])`, each `{address, title?, note?}` (the description comes
+      from the page): an address already in the Folder, or twice in the call, is skipped, compared
+      trimmed but with its letter case. Answers `folder`, `added` and `skipped`, both `[{id,
+      address, url}]` (a skipped one with the id of the Link that is there). A bad address is the
+      table's `link.address_invalid` with `params.address`, a missing one or a text over its limit
+      `validation.failed` on `links[2].address`; nothing is written then. The Member's last used
+      Folder stays as it is.
+    - `update_link(linkId, title?, description?, note?, folderId?)`: only the fields carried, `null`
+      clears a text (the page's title or description then shows again, #282), another `folderId`
+      moves it by the table's rules (`link.creator_only_to_private`). The address is fixed (#280):
+      not offered, and another one from an Assistant that still sends it is the table's
+      `link.address_immutable`. What the Link already has, its page's title and description
+      included, is left out of the write, so a call that changes nothing writes and logs nothing.
       Answers `link` with its `folder`.
     - Log targets `folder:<id>` (`create_folder`, `add_links`) and `link:<id>`; the summaries
       «Создал папку «Кино»», «Добавил 12 ссылок в «Кино», 2 пропустил», «Добавил ссылку «Дюна» в

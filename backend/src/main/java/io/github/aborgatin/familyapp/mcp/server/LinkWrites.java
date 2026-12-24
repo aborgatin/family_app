@@ -138,17 +138,18 @@ class LinkWrites {
   }
 
   /**
-   * {@code update_link(linkId, title?, note?, folderId?)}: only the fields the call carries change,
-   * {@code null} clears the title or the note, another {@code folderId} moves the Link. What the
-   * Link already has writes and logs nothing, so a retry is safe. An address isn't offered: one
-   * from an Assistant that read the tools when it was, is refused by the push unless the Link has
-   * it ({@code link.address_immutable}), as if left out it would seem saved.
+   * {@code update_link(linkId, title?, description?, note?, folderId?)}: only the fields the call
+   * carries change, {@code null} clears a text (the page's title or description then shows again),
+   * another {@code folderId} moves the Link. What the Link already has, its page's texts included,
+   * writes and logs nothing, so a retry is safe. An address isn't offered: one from an Assistant
+   * that read the tools when it was, is refused by the push unless the Link has it ({@code
+   * link.address_immutable}), as if left out it would seem saved.
    */
   @Transactional
   Map<String, Object> updateLink(ToolArguments arguments) {
     UUID linkId = arguments.requiredUuid("linkId");
     Map<String, Object> fields = new HashMap<>();
-    for (String field : List.of("title", "note")) {
+    for (String field : List.of("title", "description", "note")) {
       if (arguments.has(field)) {
         fields.put(field, arguments.optionalText(field));
       }
@@ -161,6 +162,13 @@ class LinkWrites {
     }
     UUID memberId = writes.lockedMember();
     SavedLink link = reads.visible(linkId, memberId);
+    fields.replaceAll(
+        (field, value) ->
+            switch (field) {
+              case "title" -> SavedLink.ownText((String) value, link.pageTitle());
+              case "description" -> SavedLink.ownText((String) value, link.pageDescription());
+              default -> value;
+            });
     fields
         .entrySet()
         .removeIf(field -> Objects.equals(field.getValue(), now(link, field.getKey())));
@@ -183,6 +191,7 @@ class LinkWrites {
   private static String now(SavedLink link, String field) {
     return switch (field) {
       case "title" -> link.title();
+      case "description" -> link.description();
       case "note" -> link.note();
       case "address" -> link.address();
       case "folderId" -> link.folderId().toString();

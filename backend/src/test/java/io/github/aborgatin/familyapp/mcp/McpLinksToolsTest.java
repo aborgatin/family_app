@@ -482,6 +482,82 @@ class McpLinksToolsTest {
   }
 
   @Test
+  void updateLinkSetsAndClearsTheDescription() throws Exception {
+    // As the server writes what it read of the page (links.LinkPreviewsTest).
+    jdbc.update("UPDATE link SET page_description = 'О пустыне' WHERE id = ?", film);
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    String set = call(annas, "update_link", described("Первая серия\n\nПро червей"));
+
+    assertThat(JsonPath.<Map<String, Object>>read(set, "$.link"))
+        .containsEntry("description", "Первая серия\n\nПро червей")
+        .containsEntry("title", "Дюна")
+        .containsEntry("note", "На выходные");
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("description", "Первая серия\n\nПро червей");
+
+    String cleared = call(annas, "update_link", described(null));
+
+    assertThat(JsonPath.<String>read(cleared, "$.link.description")).isEqualTo("О пустыне");
+    assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("description", null);
+    assertThat(summaries(anna)).containsExactly("Изменил ссылку «Дюна»", "Изменил ссылку «Дюна»");
+  }
+
+  @Test
+  void updateLinkWithTheTextsThatAreThereWritesAndLogsNothing() throws Exception {
+    // As the server writes what it read of the page (links.LinkPreviewsTest).
+    jdbc.update(
+        "UPDATE link SET page_title = 'Шарф на зиму', page_description = 'Из шерсти' WHERE id = ?",
+        gift);
+    pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"Первая серия\"}"));
+    McpSyncClient annas = clients.assistantOf(anna);
+    long before = SyncRequests.version(SyncRequests.pull(anna, 0));
+
+    call(annas, "update_link", described(" Первая серия "));
+    String shown =
+        call(
+            annas,
+            "update_link",
+            Map.of("linkId", gift.toString(), "title", "Шарф на зиму", "description", "Из шерсти"));
+
+    assertThat(JsonPath.<Map<String, Object>>read(shown, "$.link"))
+        .containsEntry("title", "Шарф на зиму")
+        .containsEntry("description", "Из шерсти");
+    assertThat(SyncRequests.version(SyncRequests.pull(anna, 0))).isEqualTo(before);
+    assertThat(summaries(anna)).isEmpty();
+  }
+
+  @Test
+  void updateLinkRefusesATooLongDescription() throws Exception {
+    String refused = error(clients.assistantOf(anna), "update_link", described("я".repeat(4001)));
+
+    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("validation.failed");
+    assertThat(JsonPath.<List<Map<String, Object>>>read(refused, "$.params.errors"))
+        .containsExactly(Map.of("field", "description", "code", "too_long"));
+  }
+
+  /** {@code update_link} of the film with this description, {@code null} to clear it. */
+  private Map<String, Object> described(String description) {
+    Map<String, Object> update = new HashMap<>();
+    update.put("linkId", film.toString());
+    update.put("description", description);
+    return update;
+  }
+
+  @Test
+  void addLinksTakesNoDescription() throws Exception {
+    assertThat(clients.assistantOf(anna).listTools().tools())
+        .filteredOn(tool -> tool.name().equals("add_links"))
+        .singleElement()
+        .satisfies(
+            tool ->
+                assertThat(
+                        JsonPath.<Map<String, Object>>read(
+                            tool.inputSchema().properties(), "$.links.items.properties"))
+                    .containsOnlyKeys("address", "title", "note"));
+  }
+
+  @Test
   void updateLinkOffersNoAddressAndAnotherOneIsRefused() throws Exception {
     McpSyncClient annas = clients.assistantOf(anna);
 
@@ -491,7 +567,7 @@ class McpLinksToolsTest {
         .satisfies(
             tool -> {
               assertThat(tool.inputSchema().properties())
-                  .containsOnlyKeys("linkId", "title", "note", "folderId");
+                  .containsOnlyKeys("linkId", "title", "description", "note", "folderId");
               assertThat(tool.description()).doesNotContain("address");
             });
     // An Assistant that read the tools before the address was fixed.

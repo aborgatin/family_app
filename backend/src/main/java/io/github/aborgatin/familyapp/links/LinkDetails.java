@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp.links;
 
+import static io.github.aborgatin.familyapp.links.SavedLink.ownText;
+
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
@@ -27,8 +29,9 @@ record LinkDetails(
   /**
    * The fields {@code operation} leaves on {@code link} ({@code null}: a new Link, whose address is
    * required). Anything but a web address is {@code link.address_invalid} (naming it), a text over
-   * its limit {@code validation.failed}, as is a description of a video from a phone. The address
-   * never changes, nor does a Link without one get it: a push may only repeat it ({@code
+   * its limit {@code validation.failed}, as is a description of a video from a phone. A title or
+   * description equal to the page's is none of the Members' own ({@link SavedLink#ownText}). The
+   * address never changes, nor does a Link without one get it: a push may only repeat it ({@code
    * link.address_immutable}).
    */
   static LinkDetails after(Operation operation, @Nullable Link link) {
@@ -37,12 +40,16 @@ record LinkDetails(
     errors.optionalText("address", address, SavedLink.MAX_ADDRESS);
     String title =
         link == null || operation.has("title")
-            ? errors.optionalText("title", operation.text("title"), SavedLink.MAX_TITLE)
+            ? ownText(
+                errors.optionalText("title", operation.text("title"), SavedLink.MAX_TITLE),
+                link == null ? null : link.pageTitle())
             : link.title();
     String description =
         link == null || operation.has("description")
-            ? errors.optionalText(
-                "description", operation.text("description"), SavedLink.MAX_DESCRIPTION)
+            ? ownText(
+                errors.optionalText(
+                    "description", operation.text("description"), SavedLink.MAX_DESCRIPTION),
+                link == null ? null : link.pageDescription())
             : link.description();
     if (address == null && description != null) {
       errors.add("description", FieldErrors.VALUE_INVALID);

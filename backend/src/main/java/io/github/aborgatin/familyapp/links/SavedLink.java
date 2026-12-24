@@ -53,6 +53,15 @@ public record SavedLink(
     return description != null ? description : pageDescription;
   }
 
+  /**
+   * What to keep as the Members' own title or description when they write {@code text}: {@code
+   * null}, none, when it is what the page says anyway, so that the page's goes on showing.
+   */
+  @Nullable
+  public static String ownText(@Nullable String text, @Nullable String pageText) {
+    return Objects.equals(text, pageText) ? null : text;
+  }
+
   /** What the Link's row is called: the title shown, else its note, else its address. */
   public String shownName() {
     String shownTitle = shownTitle();

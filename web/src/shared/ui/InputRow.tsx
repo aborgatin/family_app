@@ -15,6 +15,8 @@ interface InputRowProps {
   name: string;
   value: string;
   onChange: (value: string) => void;
+  /** Auto-save: called when the field takes the focus, which its saved value then waits out. */
+  onEnter?: () => void;
   /**
    * Auto-save (`useAutoSaveText()`): called on blur and on Enter, which then no longer submits a
    * surrounding form.
@@ -28,7 +30,7 @@ interface InputRowProps {
   autoComplete?: string;
   /**
    * Shown while the field is empty: an example of what to type, already translated, or what holds
-   * without anything typed (a Link's title from its page).
+   * without anything typed («Видео», a phone's video without a title).
    */
   placeholder?: string;
   /** `decimal`: a number, maybe with a decimal comma; touch keyboards show digits and a comma. */
@@ -47,6 +49,7 @@ export function InputRow({
   name,
   value,
   onChange,
+  onEnter,
   onCommit,
   onRevert,
   busy = false,
@@ -81,6 +84,7 @@ export function InputRow({
       onChange={(event) => {
         onChange(event.target.value);
       }}
+      onFocus={onEnter}
       onBlur={onCommit}
       onKeyDown={onKeyDown}
       aria-invalid={invalid}
