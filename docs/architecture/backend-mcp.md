@@ -384,7 +384,7 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       clears a text (the page's title or description then shows again, #282), another `folderId`
       moves it by the table's rules (`link.creator_only_to_private`). The address is fixed (#280):
       not offered, and another one from an Assistant that still sends it is the table's
-      `link.address_immutable`. What the Link already has, its page's title and description
+      `link.address_immutable`. What the Link already shows, its page's title and description
       included, is left out of the write, so a call that changes nothing writes and logs nothing.
       Answers `link` with its `folder`.
     - Log targets `folder:<id>` (`create_folder`, `add_links`) and `link:<id>`; the summaries

@@ -62,7 +62,7 @@ public record RegistrationRequest(
     String rawPassword = password == null ? "" : password;
     if (rawPassword.isEmpty()) {
       errors.add(field, FieldErrors.REQUIRED);
-    } else if (rawPassword.codePointCount(0, rawPassword.length()) < MIN_PASSWORD_LENGTH) {
+    } else if (FieldErrors.length(rawPassword) < MIN_PASSWORD_LENGTH) {
       errors.add(field, FieldErrors.PASSWORD_TOO_SHORT);
     } else if (rawPassword.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
       errors.add(field, FieldErrors.TOO_LONG);

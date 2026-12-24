@@ -60,6 +60,7 @@ describe('A Link’s address', () => {
 describe('A Link’s source', () => {
   it.each([
     ['https://www.instagram.com/reel/abc', 'instagram', 'instagram.com'],
+    ['https://instagr.am/p/abc', 'instagram', 'instagr.am'],
     ['https://youtu.be/abc', 'youtube', 'youtu.be'],
     ['https://m.youtube.com/watch?v=abc', 'youtube', 'm.youtube.com'],
     ['https://t.me/channel/1', 'telegram', 't.me'],

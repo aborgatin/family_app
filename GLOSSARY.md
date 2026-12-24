@@ -311,6 +311,10 @@ _Avoid_: List, collection, category, album, tag
 The file of a Link's video held by the app itself, downloaded from the source or uploaded from a phone, so it plays without the source's app. It stays until a Member deletes it («Удалить видео») or its Link (of a Link without an address, only the Link can be deleted); a Link whose video couldn't be got is still a Link.
 _Avoid_: Archive, download, media, cached video, Document
 
+**Device copy** — «На этом устройстве»:
+A copy of a Kept video that a Member saved on one device («Сохранить на устройство»), so it plays there without a connection. It belongs to that device alone: no other device and no other Member sees it, and removing it leaves the Kept video. It goes with its Kept video, when its Link is no longer visible to the Member, and on logout; the device itself may also drop it when short of space.
+_Avoid_: Download, offline video, cached video, saved video
+
 **Downloader** — —:
 The program that gets a Link's Kept video from its source, one after another and without a login; the one on the server tries first, up to ten minutes of video unless a Member asks («Скачать»). When the page has no video, the Link says nothing of it; a video refused by the source says «Не получилось скачать». Without a connection to the source it tries again later.
 _Avoid_: Bot, scraper, crawler, worker, yt-dlp

@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.links.preview;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.aborgatin.familyapp.links.preview.PageTexts.ReadTitle;
 import io.github.aborgatin.familyapp.picture.SmallPictures;
 import io.github.aborgatin.familyapp.picture.UnusablePictureException;
 import java.io.ByteArrayInputStream;
@@ -31,9 +32,9 @@ public class PagePreviews {
 
   /** What was found; neither, from a page that gives nothing. The picture is a JPEG. */
   @SuppressWarnings("ArrayRecordComponent") // Handed over once, never compared.
-  public record PagePreview(PageTexts texts, @Nullable byte[] picture) {
+  public record PagePreview(ReadTitle title, @Nullable byte[] picture) {
 
-    static final PagePreview NOTHING = new PagePreview(PageTexts.NOTHING, null);
+    public static final PagePreview NOTHING = new PagePreview(ReadTitle.NOTHING, null);
   }
 
   /** The page couldn't be read now, and may be later. */
@@ -93,7 +94,7 @@ public class PagePreviews {
       URI uri = page.get();
       Found found = YOUTUBE_HOST.matcher(uri.getHost()).matches() ? oembed(uri) : metadata(uri);
       return new PagePreview(
-          PageTexts.of(address, found.title()), found.picture().map(this::picture).orElse(null));
+          PageTexts.read(address, found.title()), found.picture().map(this::picture).orElse(null));
     } catch (SafeFetch.RefusedException e) {
       return PagePreview.NOTHING;
     } catch (IOException e) {

@@ -19,6 +19,26 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
 
   public static final PageTexts NOTHING = new PageTexts(null, null);
 
+  /**
+   * The texts made of a page's title; {@code post}: it names a post of Instagram's, {@code
+   * postWithText}: with words of it. Without them it may be no post at all: «Войдите в Instagram»
+   * reads like one of «Войдите».
+   */
+  public record ReadTitle(PageTexts texts, boolean post, boolean postWithText) {
+
+    public static final ReadTitle NOTHING = new ReadTitle(PageTexts.NOTHING, false, false);
+
+    /**
+     * Whether this is a post that would be lost if {@code other}, a login page's say, replaced it.
+     */
+    public boolean isPostLostTo(ReadTitle other) {
+      return post
+          && other.texts.title() != null
+          && !other.postWithText
+          && !other.texts.equals(texts);
+    }
+  }
+
   /** The longest title taken from a page, «…» included; a Member's own may be longer. */
   private static final int MAX_TITLE = 60;
 
@@ -105,20 +125,21 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
    * breaks, or as it was stored, on one line and maybe cut. The same texts always give the same.
    */
   public static PageTexts of(String address, @Nullable String pageTitle) {
+    return read(address, pageTitle).texts();
+  }
+
+  /** As {@link #of}, with what the redo of a saved Link has to know of the title. */
+  public static ReadTitle read(String address, @Nullable String pageTitle) {
     if (pageTitle == null) {
-      return NOTHING;
+      return ReadTitle.NOTHING;
     }
-    String read = printable(truncated(pageTitle));
-    Optional<URI> instagram = instagram(address);
-    Matcher post = POST.matcher(read);
-    if (instagram.isPresent() && post.matches()) {
-      String account = oneLine(post.group("account"));
-      String quoted = post.group("quoted");
-      if (quoted != null || !account.contains(PROFILE_DOT)) {
-        return ofPost(instagram.get(), account, quoted);
-      }
-    }
-    String whole = oneLine(read);
+    return post(address, pageTitle)
+        .map(post -> new ReadTitle(ofPost(post), true, !post.worded().isEmpty()))
+        .orElseGet(() -> new ReadTitle(ofAnyPage(pageTitle), false, false));
+  }
+
+  private static PageTexts ofAnyPage(String pageTitle) {
+    String whole = oneLine(readable(pageTitle));
     if (whole.isEmpty()) {
       return NOTHING;
     }
@@ -135,11 +156,40 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return WebAddress.of(address).filter(uri -> INSTAGRAM.matcher(uri.getHost()).matches());
   }
 
-  private static PageTexts ofPost(URI address, String account, @Nullable String quoted) {
-    List<String> lines = quoted == null ? List.of() : linesWithoutHashtags(quoted);
-    List<String> worded = lines.stream().filter(line -> !isBlank(line)).toList();
+  /** What a post's page title says: whose it is, and its text's lines, without their hashtags. */
+  private record Post(URI address, String account, List<String> lines) {
+
+    /** The lines that aren't blank; none for a post without text or with only hashtags. */
+    List<String> worded() {
+      return lines.stream().filter(line -> !isBlank(line)).toList();
+    }
+  }
+
+  private static Optional<Post> post(String address, String pageTitle) {
+    Optional<URI> instagram = instagram(address);
+    if (instagram.isEmpty()) {
+      return Optional.empty();
+    }
+    Matcher post = POST.matcher(readable(pageTitle));
+    if (!post.matches()) {
+      return Optional.empty();
+    }
+    String account = oneLine(post.group("account"));
+    String quoted = post.group("quoted");
+    return quoted == null && account.contains(PROFILE_DOT)
+        ? Optional.empty()
+        : Optional.of(
+            new Post(
+                instagram.get(),
+                account,
+                quoted == null ? List.of() : linesWithoutHashtags(quoted)));
+  }
+
+  private static PageTexts ofPost(Post post) {
+    String account = post.account();
+    List<String> worded = post.worded();
     if (worded.isEmpty()) {
-      String kind = isVideo(address) ? "Видео от " : "Публикация от ";
+      String kind = isVideo(post.address()) ? "Видео от " : "Публикация от ";
       return new PageTexts(cut(kind + account, MAX_TITLE), null);
     }
     String name =
@@ -152,7 +202,7 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     String description =
         title.equals(name) && worded.size() == 1
             ? "Автор: " + account
-            : account + ": " + whole(lines);
+            : account + ": " + whole(post.lines());
     return new PageTexts(title, cut(description, SavedLink.MAX_DESCRIPTION));
   }
 
@@ -204,11 +254,11 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     int end = 0;
     int room = max - 1;
     Matcher character = CHARACTER.matcher(text);
-    while (character.find() && (room -= length(character.group())) >= 0) {
+    while (character.find() && (room -= FieldErrors.length(character.group())) >= 0) {
       end = character.end();
     }
     if (end == 0) {
-      end = text.offsetByCodePoints(0, max - 1);
+      end = FieldErrors.start(text, max - 1).length();
     }
     String start = text.substring(0, end);
     if (!WORD_END.matcher(text).region(end, text.length()).lookingAt()) {
@@ -227,14 +277,9 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
     return i;
   }
 
-  private static String truncated(String text) {
-    return FieldErrors.fits(text, MAX_READ)
-        ? text
-        : text.substring(0, text.offsetByCodePoints(0, MAX_READ));
-  }
-
-  private static int length(String text) {
-    return text.codePointCount(0, text.length());
+  /** As much of the page's title as is looked at, without what a text can't have. */
+  private static String readable(String pageTitle) {
+    return printable(FieldErrors.start(pageTitle, MAX_READ));
   }
 
   private static String printable(String text) {

@@ -1,11 +1,10 @@
 package io.github.aborgatin.familyapp.links;
 
-import static io.github.aborgatin.familyapp.links.SavedLink.ownText;
-
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.sync.Operation;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -30,8 +29,8 @@ record LinkDetails(
    * The fields {@code operation} leaves on {@code link} ({@code null}: a new Link, whose address is
    * required). Anything but a web address is {@code link.address_invalid} (naming it), a text over
    * its limit {@code validation.failed}, as is a description of a video from a phone. A title or
-   * description equal to the page's is none of the Members' own ({@link SavedLink#ownText}). The
-   * address never changes, nor does a Link without one get it: a push may only repeat it ({@code
+   * description equal to the page's is none of the Members' own ({@link #ownText}). The address
+   * never changes, nor does a Link without one get it: a push may only repeat it ({@code
    * link.address_immutable}).
    */
   static LinkDetails after(Operation operation, @Nullable Link link) {
@@ -60,6 +59,15 @@ record LinkDetails(
             : link.note();
     errors.throwIfAny();
     return new LinkDetails(address, title, description, note);
+  }
+
+  /**
+   * What to keep as the Members' own title or description when they write {@code text}: {@code
+   * null}, none, when it is what the page says anyway, so that the page's goes on showing.
+   */
+  @Nullable
+  private static String ownText(@Nullable String text, @Nullable String pageText) {
+    return Objects.equals(text, pageText) ? null : text;
   }
 
   private static String newAddress(Operation operation) {
