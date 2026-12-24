@@ -117,7 +117,7 @@ class LinkPreviewsTest extends PreviewTest {
 
   /** The page answers {@link #FILM_PAGE} once {@code answer} is counted down. */
   void slowly(String address, CountDownLatch reading, CountDownLatch answer) {
-    internet.pageOnce(answer, reading, address, FILM_PAGE);
+    internet.heldPage(address, FILM_PAGE, reading, answer);
   }
 
   @Test

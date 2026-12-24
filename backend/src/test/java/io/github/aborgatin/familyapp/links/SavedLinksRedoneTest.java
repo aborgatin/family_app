@@ -140,6 +140,41 @@ class SavedLinksRedoneTest {
   }
 
   @Test
+  void aStoredPostIsNotLostToAPageWithAnyOtherTitle() throws Exception {
+    String login =
+        "<title>Login • Instagram</title><meta property=\"og:image\" content=\"/logo.jpg\">";
+    UUID picture = installation.picture();
+    UUID walk = installation.link(WALK, WALK_STORED, picture);
+    UUID withoutPicture = installation.link(WALK + "?bare", WALK_STORED, null);
+    UUID noPostStored = installation.link(WALK + "?other", "Пример", null);
+    UUID last = last();
+
+    try (Running app =
+        installation.start(
+            Duration.ZERO,
+            internet -> {
+              for (String address : List.of(WALK, WALK + "?bare", WALK + "?other")) {
+                internet.page(address, login);
+              }
+              internet.answers(
+                  "http://www.instagram.com/logo.jpg", 200, "image/jpeg", Photos.jpeg(600, 600));
+            })) {
+      awaitRedone(app, last);
+
+      for (UUID link : List.of(walk, withoutPicture)) {
+        assertThat(app.field(link, "pageTitle")).isEqualTo(WALK_TITLE);
+        assertThat(app.field(link, "pageDescription")).isEqualTo(WALK_DESCRIPTION);
+      }
+      assertThat(app.field(walk, "pictureId")).isEqualTo(picture.toString());
+      assertThat(app.field(withoutPicture, "pictureId")).isNull();
+      assertThat(app.field(noPostStored, "pageTitle")).isEqualTo("Login • Instagram");
+      assertThat(installation.files.keys())
+          .containsExactlyInAnyOrder(
+              "link-pictures/" + picture, "link-pictures/" + app.field(noPostStored, "pictureId"));
+    }
+  }
+
+  @Test
   void otherLinksTakeTheirTextsFromTheStoredTitleWithoutReadingThePage() throws Exception {
     UUID picture = installation.picture();
     UUID article = installation.link(ARTICLE, ARTICLE_STORED, picture);
@@ -319,7 +354,7 @@ class SavedLinksRedoneTest {
             internet -> {
               internet.page(newOne, "<title>Новая</title>");
               internet.page(SOUP, SOUP_PAGE);
-              internet.pageOnce(answer, reading, WALK, "<title>Instagram</title>");
+              internet.heldPage(WALK, "<title>Instagram</title>", reading, answer);
             })) {
       assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
       pushApplied(app.anna(), link(UUID.randomUUID(), installation.cinema, newOne));

@@ -1245,7 +1245,6 @@ is the one type it takes from there.
     does.
   - `SavedLink`: `title` and `description` are what a Member wrote, `pageTitle` and
     `pageDescription` the page's; `shownDescription()` is `description`, else `pageDescription`;
-    `ownText(text, pageText)` is what a write keeps as the Members' own, none when equal (#282);
     `shownTitle()` is `title`, else `pageTitle`, else «Видео» for a Link without an address;
     `shownName()` what a Link is called in a list or a push: the title shown, else its note, else
     its address. **`address` is `null`** for a video saved from a phone (#267).
@@ -1265,11 +1264,13 @@ is the one type it takes from there.
   - **Links saved before short titles** (#283) are redone once. `V61` gives each one with an address
     a row with `redo`, due after every new Link's. `LinkPreviews` reads an Instagram page again,
     with the usual tries; when it gives no title, or an hour after the last try, the texts are made
-    of the stored `page_title`, as any other site's are at once, without its page. A picture stays
-    unless a new one is read. **The row goes in the transaction that writes the texts**, so a
-    restart neither forgets a Link nor makes texts of texts already made, which would lose the
-    description. A Link that fails every time is given up after six attempts and stays as it was. A
-    Link whose page was still unread at `V61` stays a new one, with all its tries.
+    of the stored `page_title`, as any other site's are at once, without its page. So are they when
+    the stored title is a post's and the page read has any other one, such as a login page's: its
+    picture isn't taken either. A picture stays unless a new one is read. **The row goes in the
+    transaction that writes the texts**, so a restart neither forgets a Link nor makes texts of
+    texts already made, which would lose the description. A Link that fails every time is given up
+    after six attempts and stays as it was. A Link whose page was still unread at `V61` stays a new
+    one, with all its tries.
   - `links.preview.PagePreviews`: YouTube through its public oEmbed; any other page by
     `og:title` / `twitter:title` / `<title>` and `og:image` / `twitter:image`, from its first
     1 MB. A page that only names its site, or a redirect to a login page (Instagram), gives nothing.
@@ -1278,13 +1279,13 @@ is the one type it takes from there.
     maybe cut.
     - Any page: a title of at most 60 characters, cut after a whole word with «…», never inside an
       emoji; the description is the whole title when it was cut, at most 4000 characters.
-    - An Instagram address whose title is `<author> в Instagram : "<text>"` («on Instagram», “ ” and
-      « » too): the title is the first line with a letter or digit (a line of emoji is passed over),
-      «…» also when more follows; the description is
-      `<author>: <text>` with its line breaks, or `Автор: <author>` when the title holds it all.
+    - An Instagram address whose title is `<account> в Instagram : "<text>"` («on Instagram», “ ”
+      and « » too): the title is the first line with a letter or digit (a line of emoji is passed
+      over), «…» also when more follows; the description is
+      `<account>: <text>` with its line breaks, or `Автор: <account>` when the title holds it all.
       Hashtags go whole on lines of their own (with the emoji and signs there) and at the end (with
-      emoji after them), elsewhere only the `#`. Without words it is «Видео от <author>» (`/reel/`,
-      `/tv/`) or «Публикация от <author>», no description.
+      emoji after them), elsewhere only the `#`. Without words it is «Видео от <account>» (`/reel/`,
+      `/tv/`) or «Публикация от <account>», no description.
   - `links.preview.SafeFetch` is the only way out, for the page, oEmbed and the picture alike: http
     and https on their own ports; every address the name resolves to must be public
     (`PublicAddresses`, IPv4 and IPv6), and the connection goes to those very addresses; at most 5

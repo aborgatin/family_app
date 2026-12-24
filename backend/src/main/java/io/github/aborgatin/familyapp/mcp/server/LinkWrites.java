@@ -140,10 +140,10 @@ class LinkWrites {
   /**
    * {@code update_link(linkId, title?, description?, note?, folderId?)}: only the fields the call
    * carries change, {@code null} clears a text (the page's title or description then shows again),
-   * another {@code folderId} moves the Link. What the Link already has, its page's texts included,
-   * writes and logs nothing, so a retry is safe. An address isn't offered: one from an Assistant
-   * that read the tools when it was, is refused by the push unless the Link has it ({@code
-   * link.address_immutable}), as if left out it would seem saved.
+   * another {@code folderId} moves the Link. What the Link already shows, its page's texts
+   * included, writes and logs nothing, so a retry is safe. An address isn't offered: one from an
+   * Assistant that read the tools when it was, is refused by the push unless the Link has it
+   * ({@code link.address_immutable}), as if left out it would seem saved.
    */
   @Transactional
   Map<String, Object> updateLink(ToolArguments arguments) {
@@ -162,16 +162,7 @@ class LinkWrites {
     }
     UUID memberId = writes.lockedMember();
     SavedLink link = reads.visible(linkId, memberId);
-    fields.replaceAll(
-        (field, value) ->
-            switch (field) {
-              case "title" -> SavedLink.ownText((String) value, link.pageTitle());
-              case "description" -> SavedLink.ownText((String) value, link.pageDescription());
-              default -> value;
-            });
-    fields
-        .entrySet()
-        .removeIf(field -> Objects.equals(field.getValue(), now(link, field.getKey())));
+    fields.entrySet().removeIf(field -> has(link, field.getKey(), field.getValue()));
     if (!fields.isEmpty()) {
       writes.push(memberId, List.of(Write.upsert("link", linkId, fields)));
       boolean moves = fields.containsKey("folderId");
@@ -186,17 +177,22 @@ class LinkWrites {
     return Map.of("link", reads.link(linkId, memberId));
   }
 
-  /** What the Link has now in this field of the {@code link} table. */
-  @Nullable
-  private static String now(SavedLink link, String field) {
+  /** Whether writing {@code value} to this field of the {@code link} table would change nothing. */
+  private static boolean has(SavedLink link, String field, @Nullable Object value) {
     return switch (field) {
-      case "title" -> link.title();
-      case "description" -> link.description();
-      case "note" -> link.note();
-      case "address" -> link.address();
-      case "folderId" -> link.folderId().toString();
+      case "title" -> showsTheSame(value, link.title(), link.pageTitle());
+      case "description" -> showsTheSame(value, link.description(), link.pageDescription());
+      case "note" -> Objects.equals(value, link.note());
+      case "address" -> Objects.equals(value, link.address());
+      case "folderId" -> value != null && value.equals(link.folderId().toString());
       default -> throw new IllegalArgumentException(field);
     };
+  }
+
+  /** Whether the Link shows the same with {@code value} as with its own text; none: its page's. */
+  private static boolean showsTheSame(
+      @Nullable Object value, @Nullable String own, @Nullable String pageText) {
+    return Objects.equals(value == null ? pageText : value, own == null ? pageText : own);
   }
 
   /** The name of the Folder the Link is in now. */

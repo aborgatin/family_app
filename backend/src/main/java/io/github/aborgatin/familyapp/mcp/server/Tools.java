@@ -1253,9 +1253,10 @@ class Tools {
                 "get_folder",
                 "Folder",
                 "One folder with all its links, newest first: id, title, description (what the page"
-                    + " or post says beyond its title), note (the family's own words), address, creator,"
-                    + " added (date and time) and url. What a link doesn't have is left out. A link"
-                    + " saved without a title has its page's, read some seconds later, with the description.",
+                    + " or post says beyond its title), note (the family's own words), address,"
+                    + " creator, added (date and time) and url. What a link doesn't have is left"
+                    + " out. A link saved without a title has its page's, read some seconds later,"
+                    + " with the description.",
                 schema(Map.of("folderId", UUID_TEXT), List.of("folderId"))),
             reads::getFolder),
         tool(
@@ -1264,9 +1265,9 @@ class Tools {
                 Effect.READ,
                 "search_links",
                 "Search links",
-                "Links whose title, description, note or address contains the text, ignoring case, across all"
-                    + " folders the Member sees, newest first, each as get_folder gives it and"
-                    + " with its folder.",
+                "Links whose title, description, note or address contains the text, ignoring case,"
+                    + " across all folders the Member sees, newest first, each as get_folder gives"
+                    + " it and with its folder.",
                 schema(
                     Map.of(
                         "text",
@@ -1342,9 +1343,9 @@ class Tools {
                     + " title and description come from the page until someone writes their own;"
                     + " cleared, they show the page's again. description is what the page or post"
                     + " says, note is why the family saved it: keep them apart. A video saved"
-                    + " from a phone has no description. Another folderId moves it to that folder; a link another Member"
-                    + " saved can't move from a shared folder into a private one"
-                    + " (link.creator_only_to_private). Nothing can be deleted.",
+                    + " from a phone has no description. Another folderId moves it to that folder;"
+                    + " a link another Member saved can't move from a shared folder into a private"
+                    + " one (link.creator_only_to_private). Nothing can be deleted.",
                 schema(
                     Map.of(
                         "linkId",

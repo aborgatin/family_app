@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * The rules that make a Link's title and description of its page's title (spec #279, ticket #281).
  * {@link PageTexts#of} is the seam: the preview and the redo of saved Links both call it. In the
- * tables {@code ⏎} is a line break; every post and author is made up.
+ * tables {@code ⏎} is a line break; every post and account is made up.
  */
 class PageTextsTest {
 
@@ -94,7 +94,7 @@ class PageTextsTest {
           ❤️ | ❤️ | Автор: Кухня Пример
           Сказала: в Instagram : "привет" | Сказала: в Instagram : "привет" | Автор: Кухня Пример
           """)
-  void aPostsTitleIsItsFirstLineAndTheDescriptionTheWholeTextWithItsAuthor(
+  void aPostsTitleIsItsFirstLineAndTheDescriptionTheWholeTextWithItsAccount(
       String text, String title, String description) {
     assertThat(post(text)).isEqualTo(new PageTexts(title, lines(description)));
   }
@@ -145,7 +145,7 @@ class PageTextsTest {
           HTTPS://M.Instagram.com/primer/reel/abc/ | Видео от Кухня Пример
           https://www.instagram.com/p/abc/?from=/reel/ | Публикация от Кухня Пример
           """)
-  void aPostWithoutWordsIsNamedAfterItsAuthor(String address, String title) {
+  void aPostWithoutWordsIsNamedAfterItsAccount(String address, String title) {
     for (String text : new String[] {": \"\"", ": \"#кофе #утро\"", " : \"#кофе\n.\n#утро\"", ""}) {
       assertThat(PageTexts.of(address, "Кухня Пример в Instagram" + text))
           .as(text)
@@ -167,7 +167,7 @@ class PageTextsTest {
   }
 
   @Test
-  void anAuthorsNameMayHaveADot() {
+  void anAccountsNameMayHaveADot() {
     assertThat(PageTexts.of(PHOTO, "Пример • Кухня в Instagram : \"Пирог\""))
         .isEqualTo(new PageTexts("Пирог", "Автор: Пример • Кухня"));
   }

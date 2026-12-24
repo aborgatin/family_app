@@ -519,6 +519,25 @@ class McpLinksToolsTest {
     assertThat(summaries(anna)).isEmpty();
   }
 
+  /** The Member wrote them first; the page then gave the very same. */
+  @Test
+  void updateLinkWithTheMembersOwnTextsThatThePageGivesTooWritesAndLogsNothing() throws Exception {
+    pushApplied(anna, SyncRequests.upsert("link", film, "{\"description\":\"Первая серия\"}"));
+    pageSays(film, "Дюна", "Первая серия");
+    McpSyncClient annas = clients.assistantOf(anna);
+    long before = SyncRequests.version(SyncRequests.pull(anna, 0));
+
+    call(annas, "update_link", withText(film, "title", "Дюна"));
+    call(annas, "update_link", described("Первая серия"));
+    String cleared = call(annas, "update_link", described(null));
+
+    assertThat(JsonPath.<Map<String, Object>>read(cleared, "$.link"))
+        .containsEntry("title", "Дюна")
+        .containsEntry("description", "Первая серия");
+    assertThat(SyncRequests.version(SyncRequests.pull(anna, 0))).isEqualTo(before);
+    assertThat(summaries(anna)).isEmpty();
+  }
+
   @Test
   void updateLinkRefusesATooLongDescription() throws Exception {
     String refused = error(clients.assistantOf(anna), "update_link", described("я".repeat(4001)));

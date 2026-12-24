@@ -119,7 +119,7 @@ public final class FakeInternet implements Internet, DisposableBean {
   }
 
   /** As {@link #page}, but counts {@code asked} down and answers once {@code answer} is. */
-  public void pageOnce(CountDownLatch answer, CountDownLatch asked, String address, String html) {
+  public void heldPage(String address, String html, CountDownLatch asked, CountDownLatch answer) {
     page(address, html);
     HttpHandler page = answers.get(address);
     handles(
