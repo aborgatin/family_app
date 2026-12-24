@@ -203,6 +203,8 @@ is its only trace. Every skill that writes there points here.
 ## Other skills
 
 - `/code-review`: standards + spec review of a branch or PR, by itself.
+- `diagnosing-bugs`: the loop for a hard bug or a slowdown: a command that goes red on it first,
+  then the cause, then the fix with its regression test.
 - `tdd`, `domain-modeling`, `grilling`, `codebase-design`, `writing-for-agents`: building blocks
   the steps above call; usable directly too.
 - Editing a skill: change it in `.claude/skills/` in a PR, following `writing-for-agents`.
