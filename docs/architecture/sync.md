@@ -61,7 +61,7 @@ table adds it here.
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `folder`      | `V52__links.sql`                | client (`newFolderId()`); a Member's starting Folder «Моё» by the server: the migration, bootstrap and Invite acceptance (#262) | #235  |
-| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle` and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269) | #235  |
+| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql`, `V60__link_description.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle`, `pageDescription` (#281) and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269) | #235  |
 | `folder_pin`  | `V52__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
@@ -414,7 +414,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `starting` (the «Моё» the server made, whatever it is called now), which no push sets.
 - **Links** (`link`, ticket #262; owned by `links`): an upsert of an unknown id carries `folderId`
   and `address` (http or https, else `link.address_invalid`; trimmed, at most 4000),
-  and may carry `title` (at most 300) and `note` (at most 4000), blank for none; the pushing Member
+  and may carry `title` (at most 300), `description` (#281) and `note` (at most 4000 each), blank
+  for none; the pushing Member
   becomes the Creator (`creatorId`), `createdAt` is the server's clock. The `address` **never
   changes** (#280): a push may only repeat it, another one or `null` is `link.address_immutable`
   (`params.linkId`), and none of that operation is saved; the device's later ones are. Any Member
@@ -423,9 +424,11 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `folder.not_found` (never `ignored`, which would make the device drop a Link that is alive);
   another Member's Link from a Shared Folder into a Private one is `link.creator_only_to_private`,
   as its Creator would lose it. A Link in a Folder the Member doesn't see is `folder.not_found` and
-  pulled as a tombstone. The pull also sends `pageTitle` and `pictureId` (#263), which the server
-  sets some time after a Link is saved;
-  a push of either is left out. `videoId` and `videoSize` (bytes) say that the Link has a video
+  pulled as a tombstone. The pull also sends `pageTitle`, `pageDescription` (#281)
+  and `pictureId` (#263), which the server sets some time after a Link is saved; a push of any of
+  them is left out. A Member's `title` and `description` win over the page's, and `null` shows the
+  page's again. A Link without an address has no description (`validation.failed`,
+  `value.invalid`). `videoId` and `videoSize` (bytes) say that the Link has a video
   (#267); the file never syncs. Only an upload (`POST /api/links/videos`) or a download sets them,
   an upload also as a new Link **without an address** (`address: null`); a push may only clear
   `videoId`, which deletes the video, but not on a Link without an address (`link.video_only`). A

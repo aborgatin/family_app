@@ -600,6 +600,8 @@ area's Anchor), and a `hint`, short `subhead` text in `secondary-label` right be
 ### ListRow
 
 A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (second, smaller line),
+`excerpt` (one line of a longer text between the two, as small and grey, cut with «…»: a Link's
+description),
 `leading` (an `Initials`, a `ChildAvatar`, an `IconSquare`, a colour dot; centred in an
 `Initials`-wide slot, and the hairline above the row then starts at the text, as on iOS), `value`
 (right-aligned, secondary colour), `busy` (spinner). What it does decides what it is:

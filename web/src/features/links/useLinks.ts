@@ -29,8 +29,11 @@ interface LinkRow {
   address: string | null;
   title: string | null;
   note: string | null;
-  /** The title and picture of the page, which the server reads later; none until then. */
+  /** The Members' own; none on a row pulled by an app from before it. */
+  description?: string | null;
+  /** The page's texts and picture, which the server reads later; none until then. */
   pageTitle?: string | null;
+  pageDescription?: string | null;
   pictureId?: string | null;
   /** The Link's kept video and its size in bytes: uploaded (`addVideo`), or got by the server. */
   videoId?: string | null;
@@ -91,6 +94,13 @@ export function shownTitle(
   return link.title ?? link.pageTitle ?? (link.address === null ? t('links.video.label') : null);
 }
 
+/** The description shown: the Members' own, without one the page's (the server's `SavedLink`). */
+export function shownDescription(
+  link: Pick<LinkRow, 'description' | 'pageDescription'>,
+): string | null {
+  return link.description ?? link.pageDescription ?? null;
+}
+
 /** What a Link's row is called: the title shown, else its note, else its address. */
 export function shownName(
   link: Pick<LinkRow, 'title' | 'pageTitle' | 'note' | 'address'>,
@@ -140,13 +150,13 @@ export function foldersFor(
 }
 
 /**
- * The Links whose title shown, note or address contains `text`, compared as names are (ignoring case
- * and ё/е), as the server's `LinkQueries.search` does.
+ * The Links whose title or description shown, note or address contains `text`, compared as names are
+ * (ignoring case and ё/е), as the server's `LinkQueries.search` does.
  */
 export function findLinks(links: readonly Link[], text: string, t: TFunction): Link[] {
   const wanted = ingredientKey(text);
   return links.filter((link) =>
-    [shownTitle(link, t), link.note, link.address].some(
+    [shownTitle(link, t), shownDescription(link), link.note, link.address].some(
       (field) => field !== null && ingredientKey(field).includes(wanted),
     ),
   );

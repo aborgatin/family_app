@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import io.github.aborgatin.familyapp.links.preview.PageTexts;
 import io.github.aborgatin.familyapp.sync.SyncedRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,10 +15,11 @@ import org.hibernate.generator.EventType;
 import org.springframework.lang.Nullable;
 
 /**
- * A Link (GLOSSARY): a web address in a Folder, with an optional title and note, or a video from a
- * phone, which has no address (ticket #267); a Link with an address may have a Kept video too.
- * Syncable (S1): the client generates the id (S3). The Creator and created at are set once, by the
- * server; the address never changes either; every other field may, the Folder included (moving).
+ * A Link (GLOSSARY): a web address in a Folder, with an optional title, description and note, or a
+ * video from a phone, which has no address (ticket #267); a Link with an address may have a Kept
+ * video too. Syncable (S1): the client generates the id (S3). The Creator and created at are set
+ * once, by the server; the address never changes either; every other field may, the Folder included
+ * (moving).
  */
 @Entity
 @Table(name = "link")
@@ -38,8 +40,13 @@ class Link implements SyncedRecord {
 
   @Nullable private String note;
 
-  /** What the server read of the page (ticket #263). */
+  /** The Members' own (ticket #281); never without an address. */
+  @Nullable private String description;
+
+  /** What the server read of the page (tickets #263, #281). */
   @Nullable private String pageTitle;
+
+  @Nullable private String pageDescription;
 
   @Nullable private UUID pictureId;
 
@@ -78,11 +85,13 @@ class Link implements SyncedRecord {
     this.address = details.address();
     this.title = details.title();
     this.note = details.note();
+    this.description = details.description();
   }
 
-  /** The page's title and picture, each {@code null} when the page gives none. */
-  void changePreview(@Nullable String pageTitle, @Nullable UUID pictureId) {
-    this.pageTitle = pageTitle;
+  /** The page's texts and picture, each {@code null} when the page gives none. */
+  void changePreview(PageTexts texts, @Nullable UUID pictureId) {
+    this.pageTitle = texts.title();
+    this.pageDescription = texts.description();
     this.pictureId = pictureId;
   }
 
@@ -136,6 +145,16 @@ class Link implements SyncedRecord {
   @Nullable
   String pageTitle() {
     return pageTitle;
+  }
+
+  @Nullable
+  String description() {
+    return description;
+  }
+
+  @Nullable
+  String pageDescription() {
+    return pageDescription;
   }
 
   @Nullable

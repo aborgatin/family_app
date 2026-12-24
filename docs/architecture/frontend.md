@@ -1872,8 +1872,9 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`; `fullAddress`, on the web only,
   adds the «https://» left out of «youtu.be/dune» before saving; `linkSource`: Instagram, YouTube,
   Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's never
-  from a Shared Folder into a Private one), `findLinks` (the title shown, note, address, ignoring
-  case and ё/е), `shownTitle` (the Members', else the page's, else «Видео» without an address),
+  from a Shared Folder into a Private one), `findLinks` (the title and description shown, note,
+  address, ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео»
+  without an address), `shownDescription` (the Members', else the page's, #281),
   `shownName` (the title shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
@@ -1887,8 +1888,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   auto-saved; the address is fixed, so it has no field (#280); «Папка» moves it, and back then leads
   to the new Folder; who added it (`memberByline`). One that is gone, or moved out of sight, says so
   (`LinksMissing`).
-- **Previews** (#263): `pageTitle` and `pictureId` come with the pull some time after the Link is
-  saved. `LinkPicture` is the picture of a row and of
+- **Descriptions** (#281): a `LinkRow` shows one line of `shownDescription` (`ListRow`'s `excerpt`)
+  between the name and the source; a Link's screen all of it, «Описание», a `readOnly` `TextAreaRow`
+  between «Название» and «Заметка». Without one neither shows anything, so never on a video from a
+  phone. Tested by `linkDescriptions.test.tsx`.
+- **Previews** (#263): `pageTitle`, `pageDescription` and `pictureId` come with the pull some time
+  after the Link is saved. `LinkPicture` is the picture of a row and of
   «Открыть»: `GET /api/links/pictures/<id>` as a plain lazy image over the source's icon, never kept
   on the device, so offline the icon shows. The page's title is the placeholder of «Название».
 - **Kept videos** (#267): a Link with `videoId` plays it at the top of its screen (`VideoSection`,

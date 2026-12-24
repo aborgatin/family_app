@@ -362,14 +362,15 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
   - The Links tools (#265, spec #235; `LinkReads` on `links.Links`, `LinkWrites`), `family` scope,
     so on every connection, also while the Member has «Ссылки» off (that hides only its tile).
     A Folder answers `{id, name, visibility, pinned, links, url}` (`links`: how many), a Link
-    `{id, title, note, address, creator {id, name}, added {date, time}, url}` without the keys of
-    `title`, `note` and `address` it doesn't have (a video saved from a phone has no address, #267);
-    `title` is the title shown, the page's (#263) without one of the Member's. URLs:
-    `/links/folders/<id>`, `/links/<id>`. A Folder the Member doesn't see is `folder.not_found`, a
-    Link `link.not_found` (404, `params.linkId`); both messages are in `ToolErrors`.
+    `{id, title, description, note, address, creator {id, name}, added {date, time}, url}` without
+    the keys of `title`, `description`, `note` and `address` it doesn't have (a video saved from a
+    phone has no address, #267); `title` and `description` (#281) are those shown, the page's (#263)
+    without one of the Member's. URLs: `/links/folders/<id>`, `/links/<id>`. A Folder the Member
+    doesn't see is `folder.not_found`, a Link `link.not_found` (404, `params.linkId`); both messages
+    are in `ToolErrors`.
     - `list_folders()`: `folders` in the order of «Ссылки». `get_folder(folderId)`: `folder` and
-      all its `links`, newest first. `search_links(text, limit?=30)`: `links` by title, note and
-      address, newest first, each with `folder {id, name}`.
+      all its `links`, newest first. `search_links(text, limit?=30)`: `links` by title,
+      description, note and address, newest first, each with `folder {id, name}`.
     - `create_folder(name, visibility?=private)`: a Folder the Member sees with that name
       (`Names.same`), whatever its Visibility, answers `existing: true` and nothing is written.
     - `add_links(folderId, links[1–50])`, each `{address, title?, note?}`: an address already in

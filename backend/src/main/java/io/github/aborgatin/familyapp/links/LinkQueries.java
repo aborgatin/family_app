@@ -141,12 +141,15 @@ class LinkQueries implements Links {
     List<UUID> seen = foldersOf(memberId).stream().map(Folder::id).toList();
     return newestFirst(
         links.findByFolderIdInAndDeletedFalse(seen).stream()
-            .filter(
-                link ->
-                    contains(saved(link, List.of()).shownTitle(), wanted)
-                        || contains(link.note(), wanted)
-                        || contains(link.address(), wanted))
+            .filter(link -> contains(saved(link, List.of()), wanted))
             .toList());
+  }
+
+  private static boolean contains(SavedLink link, String wanted) {
+    return contains(link.shownTitle(), wanted)
+        || contains(link.shownDescription(), wanted)
+        || contains(link.note(), wanted)
+        || contains(link.address(), wanted);
   }
 
   /** Compared as names are, ignoring case and ё/е, as on the device ({@code findLinks}). */
@@ -182,6 +185,8 @@ class LinkQueries implements Links {
         link.address(),
         link.title(),
         link.pageTitle(),
+        link.description(),
+        link.pageDescription(),
         link.note(),
         link.createdAt(),
         seenBy);

@@ -1211,10 +1211,10 @@ Folder each used last. Written only by the push and read only by the pull (rules
 Links' pictures and videos (below). It copies the patterns of `lists`, not its tables; `Visibility`
 is the one type it takes from there.
 
-- `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title and
-  note, and that a saved Link's address stays as it is, #280), `FolderPinService` (`folder_pin`),
-  `LastFolderService` (`last_folder`, pull-only: written by `LinkService` with the Link).
-  `VisibleFolders.find` is the one place of "unknown, or another Member's Private one:
+- `FolderService` (`folder`), `LinkService` (`link`; `LinkDetails` checks the address, title,
+  description and note, and that a saved Link's address stays as it is, #280), `FolderPinService`
+  (`folder_pin`), `LastFolderService` (`last_folder`, pull-only: written by `LinkService` with the
+  Link). `VisibleFolders.find` is the one place of "unknown, or another Member's Private one:
   `folder.not_found`".
 - `StartingFolders`: the Private Folder «Моё» (`starting: true`) for a new Member, on
   `family.FirstMemberRegistered` and `family.MemberJoined`; the Members already there got theirs
@@ -1241,26 +1241,39 @@ is the one type it takes from there.
     `folderToOfferFirst(memberId)`, the Folder they last saved a Link into themselves, else their
     starting one, else the first they see; `contents(folderId, memberId)`, the Folder with its Links
     newest first, or `folder.not_found`; `link(linkId, memberId)`; `search(memberId, text)` over
-    the title shown, note and address, ignoring case and ё/е, as the web's search does.
-  - `SavedLink`: `title` is the one a Member wrote, `pageTitle` the page's; `shownTitle()` is the
-    first of them there is, «Видео» for a Link without an address; `shownName()` what a Link is
-    called in a list or a push: the title shown, else its note, else its address. **`address` is
-    `null`** for a video saved from a phone (#267).
+    the title and description shown, note and address, ignoring case and ё/е, as the web's search
+    does.
+  - `SavedLink`: `title` and `description` are what a Member wrote, `pageTitle` and
+    `pageDescription` the page's; `shownDescription()` is the first of the two there is;
+    `shownTitle()` is the first of them there is, «Видео» for a Link without an address;
+    `shownName()` what a Link is called in a list or a push: the title shown, else its note, else
+    its address. **`address` is `null`** for a video saved from a phone (#267).
 - Another module writes a Link through `sync.Writes`, as an Assistant's tools do (#265), so that
   every rule and event above holds. A write with a `via` leaves the Member's last used Folder alone.
-- **Previews** (#263): the title and a small picture of a Link's page, `link.page_title` and
-  `link.picture_id`, set only by the server, whatever way the Link came.
+- **Previews** (#263, #281): the title, description and a small picture of a Link's page,
+  `link.page_title`, `link.page_description` and `link.picture_id`, set only by the server, whatever
+  way the Link came.
   - `PendingPreviews` (`pending_link_preview`): written with the new Link, once, as its address
     never changes. `LinkPreviews` reads one page at a time on its own thread,
     after the commit and with no transaction or lock open, and again after a restart. A page that
     can't be read now (no answer, 5xx, 429) is tried again after a minute and an hour, then never;
     one refused or giving nothing never is. A failure shows nowhere.
   - The result is written under the `SyncLock` on the Link read again: not when it was deleted by
-    then. It touches only the two columns: no `LinkAdded`, no last used
-    Folder, never the Member's `title`.
+    then. It touches only the three columns: no `LinkAdded`, no last used
+    Folder, never the Member's `title` or `description`.
   - `links.preview.PagePreviews`: YouTube through its public oEmbed; any other page by
     `og:title` / `twitter:title` / `<title>` and `og:image` / `twitter:image`, from its first
     1 MB. A page that only names its site, or a redirect to a login page (Instagram), gives nothing.
+  - `links.preview.PageTexts.of(address, pageTitle)` makes the title and description of the page's
+    title (spec #279): a pure function, for a title just read or one stored earlier, on one line and
+    maybe cut.
+    - Any page: a title of at most 60 characters, cut after a whole word with «…», never inside an
+      emoji; the description is the whole title when it was cut, at most 4000 characters.
+    - An Instagram address whose title is `<author> в Instagram : "<text>"` («on Instagram» too):
+      the title is the first line with words, «…» also when more follows; the description is
+      `<author>: <text>` with its line breaks, or `Автор: <author>` when the title holds it all.
+      Hashtags go whole on lines of their own and at the end, elsewhere only the `#`. Without words
+      it is «Видео от <author>» (`/reel/`, `/tv/`) or «Публикация от <author>», no description.
   - `links.preview.SafeFetch` is the only way out, for the page, oEmbed and the picture alike: http
     and https on their own ports; every address the name resolves to must be public
     (`PublicAddresses`, IPv4 and IPv6), and the connection goes to those very addresses; at most 5
@@ -1277,7 +1290,8 @@ is the one type it takes from there.
     after the commit, on a thread of its own. An app stopped just then leaves the object behind.
   - `links.previews.enabled: false` reads nothing: tests (`FakeInternet` stands in for the sites in
     those of previews) and screenshots.
-  - Tested by `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest`,
+  - Tested by `links.preview.PageTextsTest` (the rules), `links.LinkPreviewsTest`,
+    `links.LinkPreviewSafetyTest`,
     `links.PreviewsSurviveRestartTest`, `links.PreviewsAndCoversTest` (a slow picture doesn't hold
     up a cover) and `links.preview.RealConnectionTest`.
 - **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
@@ -1924,6 +1938,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V57__video_download.sql`       | `link.video_state` (none with a video); `video_download` (→ `link` cascading; the address, whose taking it is and until when): the downloader's jobs (#268) |
 | `V58__home_downloader.sql`      | `video_download.for_home`: the server's downloader failed, the job is for the one at home (#269) |
 | `V59__video_download_try_again.sql` | `video_download.tries_again_at`: the site wasn't reached, the job waits until then (#235) |
+| `V60__link_description.sql`     | `link.page_description` (the server's) and `link.description` (the Members' own), both optional (#281) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

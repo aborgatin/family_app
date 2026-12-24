@@ -26,28 +26,40 @@ class RussianCopyTest {
 
   /** A file, or a folder ending in {@code /}, under src/main, with why it may hold Russian. */
   private static final Map<String, String> ALLOWED =
-      Map.of(
-          "java/io/github/aborgatin/familyapp/goals/LifeAreaService.java",
-          "seed data: the default Life areas a Member starts with",
-          "java/io/github/aborgatin/familyapp/links/StartingFolders.java",
-          "seed data: the name of the Folder a Member starts with",
-          "java/io/github/aborgatin/familyapp/links/SavedLink.java",
-          "the name of a video without a title, where a push or an Assistant names the Link (I1)",
-          "java/io/github/aborgatin/familyapp/links/shortcut/ShortcutMessages.java",
-          "the iOS Shortcut shows the server's texts as they are (I1)",
-          "java/io/github/aborgatin/familyapp/lists/list/ShoppingListDefaults.java",
-          "seed data: the Default Shopping lists and their Categories",
-          "java/io/github/aborgatin/familyapp/mcp/server/",
-          "the MCP server speaks to an Assistant: tool error messages, summaries, the Unnamed"
-              + " category's name and tool descriptions naming the app's screens (I1)",
-          "resources/application.yml",
-          "the MCP server's instructions, naming the app's screens (I1)",
-          "resources/announcements.json",
-          "an Announcement's hand-written title and body, shown as written (I1)",
-          "java/io/github/aborgatin/familyapp/notifications/announcement/Announcements.java",
-          "the Update summary's title and body, sent like an Announcement's own text (I1)",
-          "resources/db/migration/",
-          "seed data and comments of append-only migrations (S5)");
+      Map.ofEntries(
+          Map.entry(
+              "java/io/github/aborgatin/familyapp/goals/LifeAreaService.java",
+              "seed data: the default Life areas a Member starts with"),
+          Map.entry(
+              "java/io/github/aborgatin/familyapp/links/StartingFolders.java",
+              "seed data: the name of the Folder a Member starts with"),
+          Map.entry(
+              "java/io/github/aborgatin/familyapp/links/preview/PageTexts.java",
+              "a post's title and description, stored like the page's own words (I1)"),
+          Map.entry(
+              "java/io/github/aborgatin/familyapp/links/SavedLink.java",
+              "the name of a video without a title, where a push or an Assistant names the Link (I1)"),
+          Map.entry(
+              "java/io/github/aborgatin/familyapp/links/shortcut/ShortcutMessages.java",
+              "the iOS Shortcut shows the server's texts as they are (I1)"),
+          Map.entry(
+              "java/io/github/aborgatin/familyapp/lists/list/ShoppingListDefaults.java",
+              "seed data: the Default Shopping lists and their Categories"),
+          Map.entry(
+              "java/io/github/aborgatin/familyapp/mcp/server/",
+              "the MCP server speaks to an Assistant: tool error messages, summaries, the Unnamed"
+                  + " category's name and tool descriptions naming the app's screens (I1)"),
+          Map.entry(
+              "resources/application.yml",
+              "the MCP server's instructions, naming the app's screens (I1)"),
+          Map.entry(
+              "resources/announcements.json",
+              "an Announcement's hand-written title and body, shown as written (I1)"),
+          Map.entry(
+              "java/io/github/aborgatin/familyapp/notifications/announcement/Announcements.java",
+              "the Update summary's title and body, sent like an Announcement's own text (I1)"),
+          Map.entry(
+              "resources/db/migration/", "seed data and comments of append-only migrations (S5)"));
 
   private static final Pattern CYRILLIC = Pattern.compile("\\p{IsCyrillic}");
 

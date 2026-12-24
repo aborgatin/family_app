@@ -543,6 +543,23 @@ const linkPreviews = async (page, { sql }) => {
     WHERE id = '11c00000-0000-4000-8000-000000000005';`);
   await page.reload();
 };
+/**
+ * Gives two Links of `fillLinks` the descriptions the server makes of their pages (#281), by SQL: the
+ * Instagram one a made-up post's text, long and with line breaks; the site's one its whole title.
+ */
+const linkDescriptions = async (page, { sql }) => {
+  await sql(`
+    UPDATE link SET page_title = 'Дюны на закате снимали четыре вечера подряд…',
+      page_description = 'Пример Кино: Дюны на закате снимали четыре вечера подряд.' || E'\\n\\n'
+        || 'Свет держится минут двадцать, поэтому каждый кадр сначала репетировали днём, а вечером снимали с первого раза.'
+        || E'\\n\\nЧто взяли с собой:\\n— три камеры и запасные батареи\\n— палатку от ветра\\n— много воды\\n\\n'
+        || 'Спасибо @primer за фотографии со съёмок. Следующая часть будет о звуке: как записать тишину в пустыне и не записать ветер.'
+    WHERE id = '11c00000-0000-4000-8000-000000000002';
+    UPDATE link SET page_title = 'Зелёная миля (1999): о фильме, актёры, отзывы зрителей и…',
+      page_description = 'Зелёная миля (1999): о фильме, актёры, отзывы зрителей и критиков, где посмотреть'
+    WHERE id = '11c00000-0000-4000-8000-000000000004';`);
+  await page.reload();
+};
 /** Steps on /links that fill it, with previews, and open the Folder «Кино» with its pictures drawn. */
 const cinemaPictures = [
   fillLinks,
@@ -4830,6 +4847,32 @@ export default {
         { waitFor: 'role=link[name=/^Зелёная миля/] >> img[style*="visible"]' },
       ],
     },
+    // Descriptions (#281): one line of a post's and of a long page title's; two Links without.
+    {
+      name: "folder-descriptions",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { click: "role=link[name=/^Кино/]" },
+        { waitFor: "role=link[name=/^Дюны на закате/]" },
+      ],
+    },
+    // A Link found by a word of its description only.
+    {
+      name: "links-search-description",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { fill: 'role=searchbox[name="Поиск"]', value: "палатку" },
+        { waitFor: "role=link[name=/^Дюны на закате/]" },
+      ],
+    },
     // A Link found whose picture can't be loaded shows its source's icon.
     {
       name: "links-search-picture-missing",
@@ -5018,6 +5061,21 @@ export default {
         ...cinemaPictures,
         { click: "role=link[name=/^Зелёная миля/]" },
         { waitFor: 'role=main >> img[style*="visible"]' },
+      ],
+    },
+    // A Link with a long description, whole (#281), between its title and its note.
+    {
+      name: "link-description",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        fillLinks,
+        linkDescriptions,
+        { click: "role=link[name=/^Кино/]" },
+        { click: "role=link[name=/^Дюны на закате/]" },
+        { waitFor: 'role=textbox[name="Описание"]' },
+        { waitFor: "text=/^Добавил Борис/" },
       ],
     },
     // A Link of only an address, a long one.

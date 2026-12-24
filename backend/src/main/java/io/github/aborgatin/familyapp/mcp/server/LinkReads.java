@@ -108,6 +108,7 @@ class LinkReads {
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("id", link.id().toString());
     answer.put("title", link.shownTitle());
+    answer.put("description", link.shownDescription());
     answer.put("note", link.note());
     answer.put("address", link.address());
     answer.values().removeIf(value -> value == null);
