@@ -548,7 +548,10 @@ The synced hooks:
   нет» on the way. `deleteList` is a `deferDelete` (`deferredDelete.ts`, above): the List and its
   Items are gone everywhere at once, its address says «Такого списка нет», and `DeletedListToast`,
   placed in `routes.tsx` beside every screen while a Member is logged in, offers «Отменить» for 7
-  seconds (`useDeletedList()`; #287). «Настройки» opens `ListSettingsPage` (`/lists/:id/settings`,
+  seconds (`useDeletedList()`; #287). Every List's row (`ListLinkRow`: «Списки», «Закреплённые», the
+  Child page) has the same menu (`useListMenu(list)` without `leave`: the Member stays on the
+  screen), opened by a long press, a right-click or the keyboard (`ListRow`'s `menu`, design.md;
+  #288); «Настройки» from «Закреплённые» takes `OPENED_FROM_HOME` along. «Настройки» opens `ListSettingsPage` (`/lists/:id/settings`,
   `listSettingsPath(id)`; the List's origin goes along, `ListScreens`), a `Page` «Настройки списка»
   back to the List (the back button shows its name): a `GroupedSection` with the auto-saved
   «Название», the row «Иконка» (#212: the List's `IconSquare` as its value, opening `IconChoice`;
@@ -2310,7 +2313,10 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   checked by its `data-highlighted` (`reAdding.test.tsx`), the tint by screenshots; an overdue
   Due date by its `data-tone="destructive"` (`dueDate.test.tsx`), the red by screenshots.
 - Right-click: `user.pointer({keys: '[MouseRight]', target})`, then the `menuitem`. jsdom has no
-  `matchMedia`, so `RowContextMenu` treats the pointer as fine there. Swipes can't be tested in
+  `matchMedia`, so `RowContextMenu` treats the pointer as fine there. A long press: `[TouchA>]` on
+  the row, 500 ms of fake time, `[/TouchA]` (`rowMenu.test.tsx`); what the browser makes of a held
+  finger (scrolling, its own menu, where the tap lands) needs a real one: `rowMenu` in the
+  screenshots' `helpers.mjs`, and an iPhone. Swipes can't be tested in
   jsdom (screenshots instead).
 
 ## Screenshots

@@ -2,6 +2,8 @@ import { Fragment, type ReactNode } from 'react';
 import { RouterLink } from './linkState';
 import { ROW_FRAME } from './GroupedSection';
 import { Icon, type IconName } from './Icon';
+import type { NavMenuItem } from './NavMenu';
+import { RowContextMenu } from './RowContextMenu';
 import { Spinner } from './Spinner';
 
 type RowAction =
@@ -110,6 +112,13 @@ type ListRowProps = RowAction &
     toggle?: ReactNode;
     /** A small grey line under the title, as an `EditableRow`'s: its Due date, red once overdue. */
     caption?: readonly RowCaptionPart[];
+    /**
+     * With `to` and no `toggle`: a menu of what can be done with what the row opens (a List's
+     * «Настройки», «Закрепить на главной», «Удалить»), next to the row: `RowContextMenu` with a long
+     * press. Its `to` entries get the row's `state`. The row keeps the pressed grey while it is
+     * open. Empty: none.
+     */
+    menu?: readonly NavMenuItem[];
   };
 
 /**
@@ -132,6 +141,7 @@ export function ListRow({
   accessory,
   toggle,
   caption = [],
+  menu,
   ...action
 }: ListRowProps) {
   const inside = (
@@ -181,10 +191,21 @@ export function ListRow({
     );
   }
   if (action.to !== undefined) {
-    return (
-      <RouterLink to={action.to} state={action.state} className={`${ROW} ${TAPPABLE}`}>
+    const link = (
+      <RouterLink
+        to={action.to}
+        state={action.state}
+        className={`${ROW} ${TAPPABLE} data-[state=open]:bg-cell-pressed`}
+      >
         {inside}
       </RouterLink>
+    );
+    return menu === undefined ? (
+      link
+    ) : (
+      <RowContextMenu items={menu} state={action.state} longPress>
+        {link}
+      </RowContextMenu>
     );
   }
   if (action.href !== undefined) {

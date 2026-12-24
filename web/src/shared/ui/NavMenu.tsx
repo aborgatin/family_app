@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { controlClasses } from './controlStyles';
 import { Icon } from './Icon';
 import { useScopedNavigate } from './linkState';
+import { MENU, menuItemClasses } from './menuStyles';
 
 /** One entry of a `NavMenu`: a screen it opens, or an action it runs. */
 export type NavMenuItem =
@@ -51,11 +52,7 @@ export function NavMenu({ label, icon = 'more', items }: NavMenuProps) {
         <Icon name={icon} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={4}
-          className="z-50 min-w-48 rounded-lg border border-separator bg-cell p-1 text-body shadow-xl"
-        >
+        <DropdownMenu.Content align="end" sideOffset={4} className={MENU}>
           {items.map((item) => (
             <DropdownMenu.Item
               key={item.label}
@@ -67,14 +64,7 @@ export function NavMenu({ label, icon = 'more', items }: NavMenuProps) {
                   item.onSelect();
                 }
               }}
-              className={
-                'flex cursor-pointer items-center rounded-md px-3 py-1.5 outline-none ' +
-                'select-none pointer-coarse:min-h-11 data-highlighted:bg-accent ' +
-                'data-highlighted:text-on-accent ' +
-                ('destructive' in item && item.destructive === true
-                  ? 'text-destructive'
-                  : 'text-label')
-              }
+              className={menuItemClasses(item)}
             >
               {item.label}
             </DropdownMenu.Item>
