@@ -522,18 +522,20 @@ the row is at least five lines of `body` tall and grows with its text, never scr
 `label` is its accessible name and, in `secondary-label`, what the empty field shows; there is no
 inline label. `labelShown` (a Link's «Описание» and «Заметка», #282): the label stays above the
 text, `footnote` in `secondary-label` (`destructive` when the text is refused), and the empty field
-shows nothing else; for texts under each other, which couldn't be told apart once filled. While the
-field isn't being edited its text shows with its line breaks and its
-http(s) addresses as links in `accent`, underlined, that open in a new tab (`LinkedText`, also
-used by `EditableRow`'s secondary line; punctuation after an address isn't part of it); a tap
-beside them starts editing the whole text with the caret at its end, and the links come back
-when the field is left. Auto-saved like an `InputRow` (spread `input` of `useAutoSaveText()`):
-leaving the field saves, Esc puts the saved text back, Enter starts a new line; `busy` shows the
-`Spinner` at the top right, and its `name` links it to the footer messages. Keyboard: Tab goes
-through the links, then into the field, which then shows for editing. Touch: the caret is the
-focus sign; fine pointer: the accent outline around the field. Same on narrow and wide windows.
-`readOnly` (a past month's Monthly review answers, #162): the text can be read, selected and its
-links followed, not changed; an empty one shows no placeholder (the review leaves empty ones out).
+shows nothing else; for texts under each other, which couldn't be told apart once filled.
+`fromOneLine` (the same two, #279): one line high while empty or short, not five, and growing the
+same way; on touch the field reaches down to the row's edge, at least 44px tall. While the field
+isn't being edited its text shows with its line breaks and its http(s) addresses as links in
+`accent`, underlined, that open in a new tab (`LinkedText`, also used by `EditableRow`'s secondary
+line; punctuation after an address isn't part of it); a tap beside them starts editing the whole
+text with the caret at its end, and the links come back when the field is left. Auto-saved like an
+`InputRow` (spread `input` of `useAutoSaveText()`): leaving the field saves, Esc puts the saved text
+back, Enter starts a new line; `busy` shows the `Spinner` at the top right, and its `name` links it
+to the footer messages. Keyboard: Tab goes through the links, then into the field, which then shows
+for editing. Touch: the caret is the focus sign; fine pointer: the accent outline around the field.
+Same on narrow and wide windows. `readOnly` (a past month's Monthly review answers, #162): the text
+can be read, selected and its links followed, not changed; an empty one shows no placeholder (the
+review leaves empty ones out).
 
 ### SegmentedControl
 
