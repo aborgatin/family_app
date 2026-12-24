@@ -122,11 +122,11 @@ export function videosServer({ maxBytes = 1024 * MEGABYTE } = {}) {
 
 /**
  * The app with a downloader set up (#268), `on: false` without its key: `asked` are the Links whose
- * video a Member asked for, each being looked for since, `addresses` what the server had them at.
+ * video a Member asked for, each being looked for since, `titles` what the server had them called.
  */
 export function downloaderServer({ on = true } = {}) {
   const asked: string[] = [];
-  const addresses: unknown[] = [];
+  const titles: unknown[] = [];
   server.use(
     http.get('/api/links/videos', () =>
       HttpResponse.json({ maxBytes: 500 * MEGABYTE, downloads: on }),
@@ -138,13 +138,13 @@ export function downloaderServer({ on = true } = {}) {
       const { linkId } = await request.json();
       const row = syncServer.row('link', linkId);
       asked.push(linkId);
-      addresses.push(row?.address);
+      titles.push(row?.title);
       const long = row?.videoState === 'LONG';
       syncServer.change('link', linkId, { videoState: long ? 'DOWNLOADING' : 'CHECKING' });
       return new HttpResponse(null, { status: 204 });
     }),
   );
-  return { asked, addresses };
+  return { asked, titles };
 }
 
 function take(fields: Record<string, string>, videoId: string) {

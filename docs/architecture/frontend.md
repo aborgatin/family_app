@@ -1883,11 +1883,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Без уведомлений» (its Mute; «Включить уведомления» once Muted, #264), and «Настройки папки»
   (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
   Owner; the question counts the Links that go with it).
-- **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title, note and address each
-  auto-saved; «Папка» moves it, and back then leads to the new Folder; who added it
-  (`memberByline`). One that is gone, or moved out of sight, says so (`LinksMissing`).
+- **A Link** (`LinkPage`): «Открыть» opens the source in a new tab; title and note each
+  auto-saved; the address is fixed, so it has no field (#280); «Папка» moves it, and back then leads
+  to the new Folder; who added it (`memberByline`). One that is gone, or moved out of sight, says so
+  (`LinksMissing`).
 - **Previews** (#263): `pageTitle` and `pictureId` come with the pull some time after the Link is
-  saved; a changed address drops both here at once. `LinkPicture` is the picture of a row and of
+  saved. `LinkPicture` is the picture of a row and of
   «Открыть»: `GET /api/links/pictures/<id>` as a plain lazy image over the source's icon, never kept
   on the device, so offline the icon shows. The page's title is the placeholder of «Название».
 - **Kept videos** (#267): a Link with `videoId` plays it at the top of its screen (`VideoSection`,
@@ -1902,7 +1903,7 @@ the cards the Member may see (their own and the Children's); the client still fi
     next pull. «Отменить загрузку», leaving the screen and closing the sheet stop it.
   - `VideoFields`: «Добавить видео» on a Link without one; with one its size and «Удалить видео», a
     push of `videoId: null`. A Link without an address (`address: null`, a video from the phone) has
-    «Источник: С телефона» instead of «Открыть» and «Адрес», is called «Видео» without a title, and
+    «Источник: С телефона» instead of «Открыть», is called «Видео» without a title, and
     only the Link itself is deleted.
   - Tested by `linkVideos.test.tsx` (`@/test/linkVideos` fakes the upload); playing and seeking for
     real, in Chrome by the screenshot `link-video` (`playAndSeek` in `screens.mjs` fails when either

@@ -448,18 +448,45 @@ class McpLinksToolsTest {
             port,
             McpClients.claudeTokenOf(mvc, anna),
             "update_link",
-            "{\"linkId\":\"%s\",\"note\":null,\"address\":\"https://example.com/2\"}"
-                .formatted(film));
+            "{\"linkId\":\"%s\",\"note\":null}".formatted(film));
 
     assertThat(JsonPath.<Map<String, Object>>read(cleared, "$.link"))
         .doesNotContainKey("note")
-        .containsEntry("address", "https://example.com/2");
+        .containsEntry("address", "https://example.com/film");
     assertThat(SyncRequests.fields(anna, "link", film)).containsEntry("note", null);
     // The log names the Link as it was called when the Assistant changed it.
     assertThat(summaries(anna))
         .containsExactlyInAnyOrder("Изменил ссылку «Дюна 2»", "Изменил ссылку «Дюна»");
     assertThat(actions(anna, "url"))
         .containsExactly(APP + "/links/" + film, APP + "/links/" + film);
+  }
+
+  @Test
+  void updateLinkOffersNoAddressAndAnotherOneIsRefused() throws Exception {
+    McpSyncClient annas = clients.assistantOf(anna);
+
+    assertThat(annas.listTools().tools())
+        .filteredOn(tool -> tool.name().equals("update_link"))
+        .singleElement()
+        .satisfies(
+            tool -> {
+              assertThat(tool.inputSchema().properties())
+                  .containsOnlyKeys("linkId", "title", "note", "folderId");
+              assertThat(tool.description()).doesNotContain("address");
+            });
+    // An Assistant that read the tools before the address was fixed.
+    String refused =
+        error(
+            annas,
+            "update_link",
+            Map.of("linkId", film.toString(), "title", "Х", "address", "https://example.com/2"));
+
+    assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("link.address_immutable");
+    assertThat(JsonPath.<String>read(refused, "$.message")).contains("адрес");
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("title", "Дюна")
+        .containsEntry("address", "https://example.com/film");
+    assertThat(summaries(anna)).isEmpty();
   }
 
   @Test

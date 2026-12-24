@@ -113,7 +113,6 @@ class LinksSyncTest {
     pushApplied(anna, link(film, cinema, "https://example.com"));
     SyncRequests.push(
             anna,
-            SyncRequests.upsert("link", film, "{\"address\":null}"),
             SyncRequests.upsert(
                 "link", UUID.randomUUID(), "{\"folderId\":\"%s\"}".formatted(cinema)),
             link(UUID.randomUUID(), cinema, "https://example.com/" + "a".repeat(4000)),
@@ -125,12 +124,74 @@ class LinksSyncTest {
                 "$.results[*].code",
                 contains(
                     "link.address_invalid",
-                    "link.address_invalid",
                     "validation.failed",
                     "validation.failed",
                     "validation.failed",
                     "validation.failed")))
-        .andExpect(jsonPath("$.results[5].params.errors[0].field").value("folderId"));
+        .andExpect(jsonPath("$.results[4].params.errors[0].field").value("folderId"));
+  }
+
+  @Test
+  void theAddressNeverChanges() throws Exception {
+    UUID film = UUID.randomUUID();
+    pushApplied(anna, link(film, cinema, "https://example.com/film"));
+
+    for (String other :
+        List.of("\"https://example.com/2\"", "\"example.com/film\"", "\" \"", "null")) {
+      SyncRequests.push(
+              boris,
+              SyncRequests.upsert(
+                  "link", film, "{\"address\":%s,\"title\":\"Дюна\"}".formatted(other)))
+          .andExpect(jsonPath("$.results[*].code", contains("link.address_immutable")))
+          .andExpect(jsonPath("$.results[0].params.linkId").value(film.toString()));
+    }
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("address", "https://example.com/film")
+        .containsEntry("title", null);
+  }
+
+  @Test
+  void theSameAddressIsAcceptedWithTheOtherFields() throws Exception {
+    UUID film = UUID.randomUUID();
+    pushApplied(anna, link(film, cinema, "https://example.com/film"));
+
+    pushApplied(
+        boris,
+        SyncRequests.upsert(
+            "link",
+            film,
+            """
+            {"address":" https://example.com/film ","title":"Дюна","note":"На выходные",
+             "folderId":"%s"}
+            """
+                .formatted(food)));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("address", "https://example.com/film")
+        .containsEntry("title", "Дюна")
+        .containsEntry("note", "На выходные")
+        .containsEntry("folderId", food.toString());
+  }
+
+  /** What an older version of the app kept offline: its later changes are saved all the same. */
+  @Test
+  void aRefusedAddressDoesNotHoldUpTheLaterChanges() throws Exception {
+    UUID film = UUID.randomUUID();
+    UUID later = UUID.randomUUID();
+    pushApplied(anna, link(film, cinema, "https://example.com/film"));
+
+    SyncRequests.push(
+            boris,
+            SyncRequests.upsert("link", film, "{\"address\":\"https://example.com/2\"}"),
+            SyncRequests.upsert("link", film, "{\"title\":\"Дюна\"}"),
+            link(later, cinema, "https://example.com/later"))
+        .andExpect(jsonPath("$.results[*].status", contains("rejected", "applied", "applied")));
+
+    assertThat(SyncRequests.fields(anna, "link", film))
+        .containsEntry("address", "https://example.com/film")
+        .containsEntry("title", "Дюна");
+    assertThat(SyncRequests.fields(anna, "link", later)).isNotNull();
   }
 
   @Test

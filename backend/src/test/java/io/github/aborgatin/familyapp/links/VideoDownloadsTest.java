@@ -4,6 +4,7 @@ import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -485,35 +486,21 @@ class VideoDownloadsTest {
   }
 
   @Test
-  void aChangedAddressIsTriedAnew() throws Exception {
-    String old = taken();
-    downloader.going(old, true);
+  void aPushOfTheAddressIsNoNewJob() throws Exception {
+    String id = taken();
+    downloader.going(id, true);
 
-    pushApplied(
-        boris, SyncRequests.upsert("link", film, "{\"address\":\"https://vimeo.com/other\"}"));
-
-    assertThat(state()).isNull();
-    downloader.result(old, "FAILED");
-    assertThat(state()).isNull();
-    Map<String, Object> job = downloader.take();
-    assertThat(job).containsEntry("address", "https://vimeo.com/other");
-    downloader.result((String) job.get("id"), "NOT_VIDEO");
-    // The same address again, or another field, is no change.
+    SyncRequests.push(
+            boris, SyncRequests.upsert("link", film, "{\"address\":\"https://vimeo.com/other\"}"))
+        .andExpect(jsonPath("$.results[*].code", contains("link.address_immutable")));
+    assertThat(state()).isEqualTo("DOWNLOADING");
+    downloader.result(id, "NOT_VIDEO");
     pushApplied(
         boris,
-        SyncRequests.upsert(
-            "link", film, "{\"address\":\"https://vimeo.com/other\",\"title\":\"А\"}"));
+        SyncRequests.upsert("link", film, "{\"address\":\"%s\",\"title\":\"А\"}".formatted(FILM)));
+
     assertThat(downloader.take()).isNull();
     assertThat(state()).isEqualTo("NOT_VIDEO");
-  }
-
-  @Test
-  void aChangedAddressOfALinkWithAVideoIsNoJob() throws Exception {
-    downloader.upload(taken(), VideoFiles.H264);
-
-    pushApplied(anna, SyncRequests.upsert("link", film, "{\"address\":\"https://vimeo.com/2\"}"));
-
-    assertThat(downloader.take()).isNull();
   }
 
   // Uploads

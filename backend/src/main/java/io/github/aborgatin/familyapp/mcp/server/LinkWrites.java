@@ -138,9 +138,11 @@ class LinkWrites {
   }
 
   /**
-   * {@code update_link(linkId, title?, note?, address?, folderId?)}: only the fields the call
-   * carries change, {@code null} clears the title or the note, another {@code folderId} moves the
-   * Link. What the Link already has writes and logs nothing, so a retry is safe.
+   * {@code update_link(linkId, title?, note?, folderId?)}: only the fields the call carries change,
+   * {@code null} clears the title or the note, another {@code folderId} moves the Link. What the
+   * Link already has writes and logs nothing, so a retry is safe. An address isn't offered: one
+   * from an Assistant that read the tools when it was, is refused by the push unless the Link has
+   * it ({@code link.address_immutable}), as if left out it would seem saved.
    */
   @Transactional
   Map<String, Object> updateLink(ToolArguments arguments) {

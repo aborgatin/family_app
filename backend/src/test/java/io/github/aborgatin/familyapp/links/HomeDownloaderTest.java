@@ -310,19 +310,6 @@ class HomeDownloaderTest {
     assertThat(jdbc.queryForObject("SELECT count(*) FROM video_download", Integer.class)).isZero();
   }
 
-  @Test
-  void anotherAddressWhileItWaitsStartsFromTheServer() throws Exception {
-    server.result(server.takeId(), "FAILED");
-    String homes = home.takeId();
-    pushApplied(anna, link(film, cinema, "https://vimeo.com/2"));
-
-    assertThat(state()).isNull();
-    home.upload(homes, VideoFiles.H264).andExpect(status().isGone());
-    home.result(homes, "FAILED");
-    assertThat(home.take()).isNull();
-    assertThat(server.take()).containsEntry("address", "https://vimeo.com/2");
-  }
-
   // Each with its own key
 
   @Test

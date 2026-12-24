@@ -27,7 +27,7 @@ class PendingPreviews {
   /** A Link's page is to be read, once the transaction that says so has committed. */
   record PreviewWanted() {}
 
-  /** A page to read now, for the Link as long as it has this address. */
+  /** The Link's page, to read now. */
   record Pending(UUID linkId, String address) {}
 
   private record DueRow(UUID linkId, String address, int attempts, boolean deleted) {}
@@ -42,14 +42,12 @@ class PendingPreviews {
     this.clock = clock;
   }
 
-  /** Has the page at the address read for the Link, in place of any other of its own. */
+  /** Has the new Link's page read. */
   @Transactional(propagation = Propagation.MANDATORY)
   void add(UUID linkId, String address) {
     jdbc.update(
         """
         INSERT INTO pending_link_preview (link_id, address, due_at) VALUES (?, ?, ?)
-        ON CONFLICT (link_id) DO UPDATE SET
-          address = EXCLUDED.address, attempts = 0, due_at = EXCLUDED.due_at
         """,
         linkId,
         address,
@@ -85,7 +83,7 @@ class PendingPreviews {
       }
       DueRow row = due.get(0);
       if (row.deleted() || row.attempts() >= MAX_ATTEMPTS) {
-        done(row.linkId(), row.address());
+        done(row.linkId());
         continue;
       }
       Duration pause = PAUSES.get(Math.min(row.attempts(), PAUSES.size() - 1));
@@ -97,10 +95,9 @@ class PendingPreviews {
     }
   }
 
-  /** Nothing more to read at the address for the Link; another address of its stays to be read. */
+  /** Nothing more to read for the Link. */
   @Transactional
-  void done(UUID linkId, String address) {
-    jdbc.update(
-        "DELETE FROM pending_link_preview WHERE link_id = ? AND address = ?", linkId, address);
+  void done(UUID linkId) {
+    jdbc.update("DELETE FROM pending_link_preview WHERE link_id = ?", linkId);
   }
 }
