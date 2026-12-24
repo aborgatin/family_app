@@ -187,7 +187,10 @@ describe('an unknown address', () => {
   it('looks for an update at another unknown address, right after the reload at this one', async () => {
     app = updatingApp({ check: 'newVersion' });
     const old = renderApp(UNKNOWN);
-    await screen.findByText('Обновляем приложение…');
+    // The text shows a moment before the screen asks for the update.
+    await waitFor(() => {
+      expect(app?.update).toHaveBeenCalled();
+    });
     app.newWorkerTakesOver();
     old.unmount();
     app.stop();

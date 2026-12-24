@@ -43,8 +43,8 @@ export type NoUpdate =
   /** The new version hasn't arrived in `UPDATE_WAIT_MS`. */
   | 'late';
 
-/** `takeUpdate` of the running `startAppUpdates`; undefined while none runs. */
-let running: typeof takeUpdate | undefined;
+/** The running `startAppUpdates`: its `takeUpdate`, and what it does when a hold is gone. */
+let running: { take: typeof takeUpdate; onReleased: () => void } | undefined;
 
 /**
  * The address `takeUpdate` last reloaded at, kept in the window's session storage, so the page
@@ -61,15 +61,13 @@ const reloadedAt = windowValue('family-app.reloaded-at');
  * second try: that is `'none'`. Returns the function to call when the screen closes.
  */
 export function takeUpdate(address: string, onNoUpdate: (outcome: NoUpdate) => void): () => void {
-  if (running) return running(address, onNoUpdate);
+  if (running) return running.take(address, onNoUpdate);
   onNoUpdate('none');
   return () => {};
 }
 
 /** The `holdUpdate`s not released yet. */
 const holds = new Set<symbol>();
-/** Tells the running `startAppUpdates` that a hold is gone. */
-let onReleased: (() => void) | undefined;
 
 /**
  * Keeps an update from reloading the page until the returned function is called: a reload now would
@@ -81,7 +79,7 @@ export function holdUpdate(): () => void {
   holds.add(hold);
   return () => {
     holds.delete(hold);
-    onReleased?.();
+    running?.onReleased();
   };
 }
 
@@ -108,8 +106,8 @@ async function isOutdated(): Promise<boolean> {
  * control, the page reloads at once if it came back to the foreground less than
  * `RELOAD_WINDOW_MS` ago (or just loaded) and nothing has been touched or typed since; otherwise
  * it reloads the next time it comes back to the foreground. While a `holdUpdate` lasts it doesn't
- * reload; at its end it does if it still may, else on the next return. A worker taking control of a page
- * that had none (the first install) is not a new version.
+ * reload; at its end it does if it still may, else on the next return. A worker taking control of a
+ * page that had none (the first install) is not a new version.
  */
 export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()): () => void {
   const { document: doc, serviceWorker } = env;
@@ -176,7 +174,7 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
     else reloadPending = true;
   };
 
-  const release = () => {
+  const onReleased = () => {
     if (reloadPending && mayReloadNow()) reload();
   };
 
@@ -232,16 +230,15 @@ export function startAppUpdates(env: AppUpdateEnvironment = browserEnvironment()
       close();
     };
   };
-  running = take;
-  onReleased = release;
+  const started = { take, onReleased };
+  running = started;
 
   doc.addEventListener('visibilitychange', onVisibilityChange);
   for (const type of INPUT_EVENTS) doc.addEventListener(type, onInput, { capture: true });
   serviceWorker.addEventListener('controllerchange', onControllerChange);
 
   return () => {
-    if (running === take) running = undefined;
-    if (onReleased === release) onReleased = undefined;
+    if (running === started) running = undefined;
     doc.removeEventListener('visibilitychange', onVisibilityChange);
     for (const type of INPUT_EVENTS) doc.removeEventListener(type, onInput, { capture: true });
     serviceWorker.removeEventListener('controllerchange', onControllerChange);

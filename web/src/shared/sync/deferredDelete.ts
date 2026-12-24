@@ -76,9 +76,9 @@ export function finishDelete(): void {
   stopWaiting();
   set({ ...state, waiting: undefined });
   // Held until the delete is written, whatever is dropped meanwhile.
-  const written = releaseUpdate;
+  const release = releaseUpdate;
   releaseUpdate = nothingHeld;
-  void deleteAndUnhide(waiting, written);
+  void deleteAndUnhide(waiting, release);
 }
 
 /** Forgets the waiting delete, so the row stays (the app closes, the Member logs out). */
@@ -88,17 +88,24 @@ export function dropDeferredDelete(): void {
   releaseUpdate();
 }
 
-async function deleteAndUnhide({ table, id }: DeferredDelete, written: () => void) {
+async function deleteAndUnhide({ table, id }: DeferredDelete, release: () => void) {
+  const unhide = () => {
+    set({ ...state, hiddenIds: without(id) });
+  };
   try {
     await deleteRow(table, id, { madeEarlier: true });
+  } catch {
+    // The store can't be written (the device is full): nothing was deleted, so the row is back.
+    unhide();
+    return;
   } finally {
-    written();
+    release();
   }
   // Screens hear of the local delete a moment later, so the row stays hidden until the next pull.
   // After a rejection that pull is the one that brings the row back.
   const stop = onPulled(() => {
     stop();
-    set({ ...state, hiddenIds: without(id) });
+    unhide();
   });
 }
 

@@ -11,6 +11,7 @@ import {
   sessionHandler,
 } from '@/test/fixtures';
 import { listIconOf } from '@/test/listIcon';
+import { confirmDelete } from '@/test/listMenu';
 import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -245,10 +246,10 @@ describe('A Child list', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Видимость' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Школа' }));
     await pickFromMoreMenu(user, 'Удалить');
-    const sheet = await screen.findByRole('dialog', {
+    await screen.findByRole('dialog', {
       name: 'Удалить „Школа“ со всем содержимым? Список пропадёт у вас обоих.',
     });
-    await user.click(within(sheet).getByRole('button', { name: 'Удалить' }));
+    await confirmDelete(user);
 
     await waitFor(() => {
       expect(app.location()).toBe(`/children/${masha.id}`);

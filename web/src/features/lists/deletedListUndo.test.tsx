@@ -49,6 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** Opens the List from Home and deletes it from its «⋯». */
@@ -59,6 +60,36 @@ async function deleteList(user: UserEvent, name: string) {
 
 async function press(user: UserEvent, message: string, button: string) {
   await user.click(within(await findMessage(message)).getByRole('button', { name: button }));
+}
+
+/** Logs out in the Member's profile; the server answers once `answered` is. */
+async function logOut(
+  user: UserEvent,
+  app: ReturnType<typeof renderApp>,
+  answered: Promise<void> = Promise.resolve(),
+) {
+  server.use(
+    membersHandler([anna]),
+    invitesHandler([]),
+    http.post('/api/auth/logout', async () => {
+      await answered;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  await act(() => app.router.navigate('/settings/profile'));
+  await user.click(await screen.findByRole('button', { name: 'Выйти' }));
+  await user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Выйти' }),
+  );
+}
+
+/** The server ends the session: the next sync hears of it. */
+function endSession() {
+  server.use(
+    http.get('/api/sync/pull', () =>
+      HttpResponse.json({ code: 'auth.required', params: {} }, { status: 401 }),
+    ),
+  );
 }
 
 function deletes() {
@@ -453,6 +484,80 @@ describe('A new version of the app, while a List’s delete can be undone', () =
     expect(screen.getByText(MARKET_DELETED)).toBeInTheDocument();
   });
 
+  it('comes on the next return after the Member logs out', async () => {
+    const user = fakeTimeUser();
+    const app = await deleteWithUpdateReady(user);
+
+    await logOut(user, app);
+    await screen.findByLabelText('Электронная почта');
+    expect(update.reload).not.toHaveBeenCalled();
+
+    returnAfter(1_000);
+    expect(update.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes when a return finds the session ended', async () => {
+    const user = fakeTimeUser();
+    await deleteWithUpdateReady(user);
+    endSession();
+
+    returnAfter(1_000);
+    expect(update.reload).not.toHaveBeenCalled();
+
+    await screen.findByLabelText('Электронная почта');
+    await waitFor(() => {
+      expect(update.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('comes after a return that finds the List deleted on another device', async () => {
+    const user = fakeTimeUser();
+    await deleteWithUpdateReady(user);
+    syncServer.change('list', groceries.id, 'deleted');
+
+    returnAfter(1_000);
+    await pass(6_000);
+
+    await waitFor(() => {
+      expect(update.reload).toHaveBeenCalledTimes(1);
+    });
+    expect(deletes()).toEqual([]);
+  });
+
+  it('waits for the delete being written also when the app’s screens close', async () => {
+    const user = fakeTimeUser();
+    const app = await deleteWithUpdateReady(user);
+
+    returnAfter(7_000);
+    app.unmount();
+    expect(update.reload).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      expect(update.reload).toHaveBeenCalledTimes(1);
+    });
+    renderApp('/');
+    await waitFor(() => {
+      expect(deletes()).toEqual([`delete ${groceries.id}`]);
+    });
+  });
+
+  it('comes when the delete can’t be written, and the List is back', async () => {
+    const user = fakeTimeUser();
+    await deleteWithUpdateReady(user);
+    // The Outbox can't take the operation.
+    vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementationOnce(() => {
+      throw new DOMException('No space left', 'QuotaExceededError');
+    });
+
+    returnAfter(7_000);
+
+    await waitFor(() => {
+      expect(update.reload).toHaveBeenCalledTimes(1);
+    });
+    expect(await screen.findByRole('link', { name: /Продукты/ })).toBeInTheDocument();
+    expect(deletes()).toEqual([]);
+  });
+
   it('waits at an address this version doesn’t know, and comes there once the delete is over', async () => {
     const user = fakeTimeUser();
     const app = await deleteWithUpdateReady(user);
@@ -465,7 +570,9 @@ describe('A new version of the app, while a List’s delete can be undone', () =
     await waitFor(() => {
       expect(update.reload).toHaveBeenCalledTimes(1);
     });
-    expect(deletes()).toEqual([`delete ${groceries.id}`]);
+    await waitFor(() => {
+      expect(deletes()).toEqual([`delete ${groceries.id}`]);
+    });
   });
 
   it('doesn’t come once the Member has left that address, until the next return', async () => {
@@ -510,24 +617,12 @@ describe('A List whose delete could still be undone is kept', () => {
     const answered = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    server.use(
-      membersHandler([anna]),
-      invitesHandler([]),
-      http.post('/api/auth/logout', async () => {
-        await answered;
-        return new HttpResponse(null, { status: 204 });
-      }),
-      http.post('/api/auth/login', () => HttpResponse.json(anna)),
-    );
+    server.use(http.post('/api/auth/login', () => HttpResponse.json(anna)));
     const user = fakeTimeUser();
     const app = renderApp('/');
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
-    await act(() => app.router.navigate('/settings/profile'));
-    await user.click(await screen.findByRole('button', { name: 'Выйти' }));
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Выйти' }),
-    );
+    await logOut(user, app, answered);
     // The time would be up before the server answers; a delete made then would go with this sync.
     await pass(8_000);
     const pulls = syncServer.pulls.length;
@@ -555,11 +650,7 @@ describe('A List whose delete could still be undone is kept', () => {
     await deleteList(user, 'Продукты');
     await findMessage(GROCERIES_DELETED);
 
-    server.use(
-      http.get('/api/sync/pull', () =>
-        HttpResponse.json({ code: 'auth.required', params: {} }, { status: 401 }),
-      ),
-    );
+    endSession();
     bringToForeground();
     await user.type(await screen.findByLabelText('Электронная почта'), anna.email);
     expect(screen.queryByText(GROCERIES_DELETED)).not.toBeInTheDocument();

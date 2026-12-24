@@ -3,9 +3,9 @@
 # Markdown and google-java-format the Java, so a diff of a doc shows the sentence that changed, not
 # a whole paragraph. Fails on a longer line, unless it can't be wrapped: a table row, a heading (`#`s
 # and a space; a line that starts with an issue number, `#12`, is prose), an HTML line, a link
-# reference, a line in a code fence, or one whose first space after its indent
-# comes after column 100 (a long URL). Files in ALLOWED below are skipped. Runs in CI (job
-# `migrations`) and in scripts/check.sh, from anywhere:
+# reference, a line in a code fence, or one whose first space after its indent comes after column 100
+# (a long URL). Files in ALLOWED below are skipped. Runs in CI (job `migrations`) and in
+# scripts/check.sh, from anywhere:
 #
 #   scripts/check-doc-width.sh            # every docs/**/*.md
 #   scripts/check-doc-width.sh <file>...  # just these files (the self-test uses this)
@@ -20,6 +20,10 @@ set -euo pipefail
 
 # Files not checked yet, as glob patterns from the repo root, each with the reason.
 ALLOWED=()
+
+# A line that can't be wrapped, for both Perl programs below: a table row, a heading, an HTML line,
+# a link reference.
+export UNWRAPPABLE='^\s*(\||#{1,6}(\s|$)|<|\[[^\]]+\]:)'
 
 fix=false
 if [[ "${1:-}" == --fix ]]; then
@@ -55,7 +59,7 @@ wrap() { # wrap <file>
     for (my $i = 0; $i < @lines; $i++) {
       my $line = $lines[$i];
       if ($line =~ /^\s*(```|~~~)/) { $fence = !$fence; next }
-      next if $fence || length($line) <= 100 || $line =~ /^\s*(\||#{1,6}(\s|$)|<|\[[^\]]+\]:)/;
+      next if $fence || length($line) <= 100 || $line =~ /$ENV{UNWRAPPABLE}/;
       my ($quote, $marker) = $line =~ /^((?:\s*>\s?)*\s*)((?:(?:[-*+]|\d+[.)])\s+)?)/;
       my $indent = $quote . " " x length $marker;
       my $break = 101;
@@ -92,7 +96,7 @@ for f in "${files[@]}"; do
     if (/^\s*(```|~~~)/) { $fence = !$fence; next }
     next if $fence;
     chomp;
-    next if length($_) <= 100 || /^\s*(\||#{1,6}(\s|$)|<|\[[^\]]+\]:)/;
+    next if length($_) <= 100 || /$ENV{UNWRAPPABLE}/;
     my ($prefix) = /^((?:\s*>\s?)*\s*(?:(?:[-*+]|\d+[.)])\s+)?)/;
     next if index(substr($_, length $prefix), " ") < 0
       || index(substr($_, length $prefix), " ") + length($prefix) >= 100;

@@ -13,7 +13,8 @@ import { reconnect, syncServer } from '@/test/syncServer';
 // Lists live in the local store and reach the server through the Outbox (spec #3, tickets #55, #56):
 // «Списки» lists them by kind, «Новый …» creates one (offline too), a List opens its own screen, and
 // its «Настройки списка» screen (#63), opened from its «⋯» (#214), renames it and changes its
-// Visibility (Owner only, #64). Deleting it is in «⋯» itself (#286: listMenu.test.tsx, deletedListUndo.test.tsx).
+// Visibility (Owner only, #64). Deleting it is in «⋯» itself (#286: listMenu.test.tsx,
+// deletedListUndo.test.tsx).
 
 const groceries = listRow(1, 'Супермаркет', 'SHOPPING');
 

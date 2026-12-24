@@ -420,11 +420,11 @@ code that touches IndexedDB or the sync API:
   clock: on return to the foreground it is checked again, since a phone stops timers in the
   background. `useDeferredDelete()` is the one waiting; `useDeferredDeleteIds()` the ids a table's
   data hook leaves out: the waiting one, and one just deleted until the next pull, so no screen
-  shows its old copy for a moment (after a rejection that pull brings the row back). An update's own
-  reload waits until the delete is undone, forgotten or in the Outbox (`holdUpdate`, [PWA](#pwa)).
-  Deleting dismisses «Не удалось сохранить» like any change; finishing it later doesn't
-  (`deleteRow`'s `madeEarlier`), and writes nothing when the row has gone meanwhile (deleted on
-  another device or in another tab).
+  shows its old copy for a moment (after a rejection that pull brings the row back; when the delete
+  can't be written on the device, the row is back at once). An update's own reload waits until the
+  delete is undone, forgotten or in the Outbox (`holdUpdate`, [PWA](#pwa)). Deleting dismisses «Не
+  удалось сохранить» like any change; finishing it later doesn't (`deleteRow`'s `madeEarlier`), and
+  writes nothing when the row has gone meanwhile (deleted on another device or in another tab).
 - `rows.ts`, what features use:
   - `usePulled()`: whether the store has had a pull (stored Version above 0), live, `undefined`
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
