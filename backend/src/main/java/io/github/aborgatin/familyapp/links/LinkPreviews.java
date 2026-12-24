@@ -6,6 +6,7 @@ import io.github.aborgatin.familyapp.links.preview.PagePreviews;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.NotNowException;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.PagePreview;
 import io.github.aborgatin.familyapp.links.preview.PageTexts;
+import io.github.aborgatin.familyapp.links.preview.PageTexts.ReadTitle;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.time.Duration;
 import java.util.Optional;
@@ -120,7 +121,7 @@ class LinkPreviews {
     if (loop.stopped()) {
       return;
     }
-    if (!page.redo() && preview.texts().title() == null && preview.picture() == null) {
+    if (!page.redo() && preview.title().texts().title() == null && preview.picture() == null) {
       pending.done(page.linkId());
       return;
     }
@@ -144,7 +145,7 @@ class LinkPreviews {
               if (page.redo()) {
                 redo(link, page.address(), preview, pictureId);
               } else {
-                change(link, preview.texts(), pictureId);
+                change(link, preview.title().texts(), pictureId);
               }
             });
     pending.done(page.linkId());
@@ -157,16 +158,12 @@ class LinkPreviews {
    * the description.
    */
   private void redo(Link link, String address, PagePreview read, @Nullable UUID pictureId) {
-    PageTexts stored = PageTexts.of(address, link.pageTitle());
-    boolean noTitle = read.texts().title() == null;
-    boolean losesPost =
-        !noTitle
-            && !read.postWithText()
-            && PageTexts.isPost(address, link.pageTitle())
-            && !read.texts().equals(stored);
+    ReadTitle stored = PageTexts.read(address, link.pageTitle());
+    boolean noTitle = read.title().texts().title() == null;
+    boolean losesPost = stored.isPostLostTo(read.title());
     change(
         link,
-        noTitle || losesPost ? stored : read.texts(),
+        (noTitle || losesPost ? stored : read.title()).texts(),
         pictureId == null || losesPost ? link.pictureId() : pictureId);
   }
 

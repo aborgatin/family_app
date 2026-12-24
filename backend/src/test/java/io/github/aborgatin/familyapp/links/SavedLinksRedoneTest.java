@@ -15,6 +15,8 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Links saved before short titles look like new ones after the update (spec #279 "Links already
@@ -44,6 +46,10 @@ class SavedLinksRedoneTest {
   static final String WALK_DESCRIPTION =
       "Пётр Примеров: Гуляли вокруг озера и нашли тропу, о которой никто не знал. "
           + "д".repeat(212);
+
+  /** A post without text. */
+  static final String WORDLESS_STORED = "Кухня Пример в Instagram";
+
   static final String ARTICLE = "http://news.example/article";
   static final String ARTICLE_STORED =
       "Как выбрать велосипед для ребёнка: размер колёс, вес рамы и тормоза — Пример";
@@ -69,6 +75,13 @@ class SavedLinksRedoneTest {
     }
   }
 
+  /** The page is {@code html} with a picture. */
+  static void pageWithPicture(FakeInternet internet, String address, String html) {
+    internet.page(address, html + "<meta property=\"og:image\" content=\"/picture.jpg\">");
+    internet.answers(
+        "http://www.instagram.com/picture.jpg", 200, "image/jpeg", Photos.jpeg(600, 600));
+  }
+
   @Test
   void aPostsPageIsReadAgainForItsTextsAndPicture() throws Exception {
     UUID oldPicture = installation.picture();
@@ -85,9 +98,7 @@ class SavedLinksRedoneTest {
         installation.start(
             Duration.ZERO,
             internet -> {
-              internet.page(SOUP, SOUP_PAGE + "<meta property=\"og:image\" content=\"/soup.jpg\">");
-              internet.answers(
-                  "http://www.instagram.com/soup.jpg", 200, "image/jpeg", Photos.jpeg(600, 600));
+              pageWithPicture(internet, SOUP, SOUP_PAGE);
               internet.page(SOUP + "?a", SOUP_PAGE);
               internet.page(SOUP + "?b", SOUP_PAGE);
               // Its picture is gone: nothing answers there.
@@ -139,25 +150,23 @@ class SavedLinksRedoneTest {
     }
   }
 
-  @Test
-  void aStoredPostIsNotLostToAPageWithAnyOtherTitle() throws Exception {
-    String login =
-        "<title>Login • Instagram</title><meta property=\"og:image\" content=\"/logo.jpg\">";
+  /** «Войдите в Instagram» reads like a post of «Войдите» that has no text. */
+  @ParameterizedTest
+  @ValueSource(strings = {"Login • Instagram", "Войдите в Instagram"})
+  void aStoredPostIsNotLostToAPageWithAnyOtherTitle(String login) throws Exception {
     UUID picture = installation.picture();
     UUID walk = installation.link(WALK, WALK_STORED, picture);
     UUID withoutPicture = installation.link(WALK + "?bare", WALK_STORED, null);
-    UUID noPostStored = installation.link(WALK + "?other", "Пример", null);
+    UUID wordless = installation.link(WALK + "?wordless", WORDLESS_STORED, null);
     UUID last = last();
 
     try (Running app =
         installation.start(
             Duration.ZERO,
             internet -> {
-              for (String address : List.of(WALK, WALK + "?bare", WALK + "?other")) {
-                internet.page(address, login);
+              for (String address : List.of(WALK, WALK + "?bare", WALK + "?wordless")) {
+                pageWithPicture(internet, address, "<title>" + login + "</title>");
               }
-              internet.answers(
-                  "http://www.instagram.com/logo.jpg", 200, "image/jpeg", Photos.jpeg(600, 600));
             })) {
       awaitRedone(app, last);
 
@@ -165,52 +174,38 @@ class SavedLinksRedoneTest {
         assertThat(app.field(link, "pageTitle")).isEqualTo(WALK_TITLE);
         assertThat(app.field(link, "pageDescription")).isEqualTo(WALK_DESCRIPTION);
       }
+      assertThat(app.field(wordless, "pageTitle")).isEqualTo("Видео от Кухня Пример");
       assertThat(app.field(walk, "pictureId")).isEqualTo(picture.toString());
       assertThat(app.field(withoutPicture, "pictureId")).isNull();
-      assertThat(app.field(noPostStored, "pageTitle")).isEqualTo("Login • Instagram");
-      assertThat(installation.files.keys())
-          .containsExactlyInAnyOrder(
-              "link-pictures/" + picture, "link-pictures/" + app.field(noPostStored, "pictureId"));
+      assertThat(app.field(wordless, "pictureId")).isNull();
+      assertThat(installation.files.keys()).containsExactly("link-pictures/" + picture);
     }
   }
 
-  /** «Войдите в Instagram» reads like a post of «Войдите» that has no text. */
   @Test
-  void aStoredPostIsNotLostToAPageThatReadsLikeAPostWithoutText() throws Exception {
-    String login =
-        "<title>Войдите в Instagram</title><meta property=\"og:image\" content=\"/logo.jpg\">";
-    String wordless = "Кухня Пример в Instagram";
-    UUID picture = installation.picture();
-    UUID walk = installation.link(WALK, WALK_STORED, picture);
+  void aPageWithoutAPostsTextIsTakenWhenNoPostIsLost() throws Exception {
+    UUID noPostPicture = installation.picture();
+    UUID noPost = installation.link(WALK, "Пример", noPostPicture);
     UUID wordlessPicture = installation.picture();
-    UUID wordlessStored = installation.link(WALK + "?wordless", wordless, wordlessPicture);
-    UUID stillWordless = installation.link(WALK + "?still", wordless, installation.picture());
+    UUID wordless = installation.link(WALK + "?wordless", WORDLESS_STORED, wordlessPicture);
     UUID last = last();
 
     try (Running app =
         installation.start(
             Duration.ZERO,
             internet -> {
-              internet.page(WALK, login);
-              internet.page(WALK + "?wordless", login);
-              internet.page(WALK + "?still", login.replace("Войдите", "Кухня Пример"));
-              internet.answers(
-                  "http://www.instagram.com/logo.jpg", 200, "image/jpeg", Photos.jpeg(600, 600));
+              pageWithPicture(internet, WALK, "<title>Login • Instagram</title>");
+              pageWithPicture(
+                  internet, WALK + "?wordless", "<title>" + WORDLESS_STORED + "</title>");
             })) {
       awaitRedone(app, last);
 
-      assertThat(app.field(walk, "pageTitle")).isEqualTo(WALK_TITLE);
-      assertThat(app.field(walk, "pageDescription")).isEqualTo(WALK_DESCRIPTION);
-      assertThat(app.field(walk, "pictureId")).isEqualTo(picture.toString());
-      assertThat(app.field(wordlessStored, "pageTitle")).isEqualTo("Видео от Кухня Пример");
-      assertThat(app.field(wordlessStored, "pictureId")).isEqualTo(wordlessPicture.toString());
-      assertThat(app.field(stillWordless, "pageTitle")).isEqualTo("Видео от Кухня Пример");
-      LockWaits.waitUntil(() -> installation.files.keys().size() == 3);
-      assertThat(installation.files.keys())
-          .containsExactlyInAnyOrder(
-              "link-pictures/" + picture,
-              "link-pictures/" + wordlessPicture,
-              "link-pictures/" + app.field(stillWordless, "pictureId"));
+      assertThat(app.field(noPost, "pageTitle")).isEqualTo("Login • Instagram");
+      assertThat(app.field(wordless, "pageTitle")).isEqualTo("Видео от Кухня Пример");
+      assertThat(app.field(noPost, "pictureId")).isNotNull().isNotEqualTo(noPostPicture.toString());
+      assertThat(app.field(wordless, "pictureId"))
+          .isNotNull()
+          .isNotEqualTo(wordlessPicture.toString());
     }
   }
 

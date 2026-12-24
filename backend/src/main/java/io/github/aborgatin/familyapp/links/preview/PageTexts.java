@@ -19,6 +19,26 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
 
   public static final PageTexts NOTHING = new PageTexts(null, null);
 
+  /**
+   * The texts made of a page's title; {@code post}: it names a post of Instagram's, {@code
+   * postWithText}: with words of it. Without them it may be no post at all: «Войдите в Instagram»
+   * reads like one of «Войдите».
+   */
+  public record ReadTitle(PageTexts texts, boolean post, boolean postWithText) {
+
+    public static final ReadTitle NOTHING = new ReadTitle(PageTexts.NOTHING, false, false);
+
+    /**
+     * Whether this is a post that would be lost if {@code other}, a login page's say, replaced it.
+     */
+    public boolean isPostLostTo(ReadTitle other) {
+      return post
+          && other.texts.title() != null
+          && !other.postWithText
+          && !other.texts.equals(texts);
+    }
+  }
+
   /** The longest title taken from a page, «…» included; a Member's own may be longer. */
   private static final int MAX_TITLE = 60;
 
@@ -105,33 +125,26 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
    * breaks, or as it was stored, on one line and maybe cut. The same texts always give the same.
    */
   public static PageTexts of(String address, @Nullable String pageTitle) {
+    return read(address, pageTitle).texts();
+  }
+
+  /** As {@link #of}, with what the redo of a saved Link has to know of the title. */
+  public static ReadTitle read(String address, @Nullable String pageTitle) {
     if (pageTitle == null) {
-      return NOTHING;
+      return ReadTitle.NOTHING;
     }
-    Optional<Post> post = post(address, pageTitle);
-    if (post.isPresent()) {
-      return ofPost(post.get());
-    }
+    return post(address, pageTitle)
+        .map(post -> new ReadTitle(ofPost(post), true, !post.worded().isEmpty()))
+        .orElseGet(() -> new ReadTitle(ofAnyPage(pageTitle), false, false));
+  }
+
+  private static PageTexts ofAnyPage(String pageTitle) {
     String whole = oneLine(readable(pageTitle));
     if (whole.isEmpty()) {
       return NOTHING;
     }
     String title = cut(whole, MAX_TITLE);
     return new PageTexts(title, title.equals(whole) ? null : cut(whole, SavedLink.MAX_DESCRIPTION));
-  }
-
-  /** Whether {@code pageTitle} is one that names a post of Instagram's, not any other page's. */
-  public static boolean isPost(String address, @Nullable String pageTitle) {
-    return pageTitle != null && post(address, pageTitle).isPresent();
-  }
-
-  /**
-   * Whether {@code pageTitle} names a post ({@link #isPost}) and has words of it. Without them it
-   * may be no post at all: «Войдите в Instagram» reads like one of «Войдите».
-   */
-  public static boolean isPostWithText(String address, @Nullable String pageTitle) {
-    return pageTitle != null
-        && post(address, pageTitle).filter(post -> !post.worded().isEmpty()).isPresent();
   }
 
   /** Whether the address is Instagram's, whose title is a post's whole text. */

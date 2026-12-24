@@ -41,16 +41,31 @@ public record SavedLink(
    */
   @Nullable
   public String shownTitle() {
-    if (title != null) {
-      return title;
-    }
-    return address == null ? VIDEO : pageTitle;
+    return shown(title, address == null ? VIDEO : pageTitle);
   }
 
   /** The description shown: the Members' own, without one the page's; {@code null} without any. */
   @Nullable
   public String shownDescription() {
-    return description != null ? description : pageDescription;
+    return shown(description, pageDescription);
+  }
+
+  /**
+   * Whether the title shown stays the same with {@code own} as the Members' own ({@code null}:
+   * none).
+   */
+  public boolean showsSameTitleWith(@Nullable String own) {
+    return Objects.equals(shown(own, pageTitle), shown(title, pageTitle));
+  }
+
+  /** As {@link #showsSameTitleWith}, for the description. */
+  public boolean showsSameDescriptionWith(@Nullable String own) {
+    return Objects.equals(shown(own, pageDescription), shown(description, pageDescription));
+  }
+
+  @Nullable
+  private static String shown(@Nullable String own, @Nullable String otherwise) {
+    return own != null ? own : otherwise;
   }
 
   /** What the Link's row is called: the title shown, else its note, else its address. */

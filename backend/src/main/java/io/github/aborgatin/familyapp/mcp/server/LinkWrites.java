@@ -162,7 +162,7 @@ class LinkWrites {
     }
     UUID memberId = writes.lockedMember();
     SavedLink link = reads.visible(linkId, memberId);
-    fields.entrySet().removeIf(field -> has(link, field.getKey(), field.getValue()));
+    fields.entrySet().removeIf(field -> changesNothing(link, field.getKey(), field.getValue()));
     if (!fields.isEmpty()) {
       writes.push(memberId, List.of(Write.upsert("link", linkId, fields)));
       boolean moves = fields.containsKey("folderId");
@@ -178,21 +178,15 @@ class LinkWrites {
   }
 
   /** Whether writing {@code value} to this field of the {@code link} table would change nothing. */
-  private static boolean has(SavedLink link, String field, @Nullable Object value) {
+  private static boolean changesNothing(SavedLink link, String field, @Nullable Object value) {
     return switch (field) {
-      case "title" -> showsTheSame(value, link.title(), link.pageTitle());
-      case "description" -> showsTheSame(value, link.description(), link.pageDescription());
+      case "title" -> link.showsSameTitleWith((String) value);
+      case "description" -> link.showsSameDescriptionWith((String) value);
       case "note" -> Objects.equals(value, link.note());
       case "address" -> Objects.equals(value, link.address());
       case "folderId" -> value != null && value.equals(link.folderId().toString());
       default -> throw new IllegalArgumentException(field);
     };
-  }
-
-  /** Whether the Link shows the same with {@code value} as with its own text; none: its page's. */
-  private static boolean showsTheSame(
-      @Nullable Object value, @Nullable String own, @Nullable String pageText) {
-    return Objects.equals(value == null ? pageText : value, own == null ? pageText : own);
   }
 
   /** The name of the Folder the Link is in now. */
