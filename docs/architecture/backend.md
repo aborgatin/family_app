@@ -2206,7 +2206,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `scripts/quick-check.sh --fix` formats, and without `--fix` runs the fast guards, the format
   checks, lint, typecheck and Error Prone in about 20 s. From the web steps on, one `check.sh` runs
   at a time on a computer: others wait their turn and say every minute which worktree they wait for
-  (`scripts/lib/check-queue.sh`; `CHECK_MAX_RUNS=2` lets two run).
+  (`scripts/lib/check-queue.sh`; `CHECK_MAX_RUNS=2` lets two run). `scripts/merge-gate.sh
+  <integration branch>` merges into that branch within one turn, so the branch doesn't move under a
+  merge being checked (its header).
 
 ## Local development
 

@@ -108,10 +108,10 @@ tasks.withType<JavaCompile>().configureEach {
 
 /**
  * One test run per worktree (#200): scripts/check.sh holds `.check.lock` at the repo root for its
- * whole run, and a `gradlew test` here takes it for the build. A second run fails at once, naming
- * the one running, instead of both writing build/ and sharing a database container. A test run that
- * check.sh started (FAMILY_APP_CHECK_TOKEN is its token) runs under check.sh's lock. A lock whose
- * process is gone is stale and taken over.
+ * whole run (scripts/merge-gate.sh for its own), and a `gradlew test` here takes it for the build.
+ * A second run fails at once, naming the one running, instead of both writing build/ and sharing a
+ * database container. A test run that check.sh started (FAMILY_APP_CHECK_TOKEN is the holder's
+ * token) runs under that lock. A lock whose process is gone is stale and taken over.
  */
 abstract class WorktreeLock : BuildService<WorktreeLock.Params>, AutoCloseable {
   interface Params : BuildServiceParameters {

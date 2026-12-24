@@ -6,6 +6,7 @@
 set -euo pipefail
 
 lib="$(cd "$(dirname "$0")" && pwd)/lib/check-queue.sh"
+source "${lib%/*}/within.sh"
 tmp="$(mktemp -d)"
 holders=()
 cleanup() {
@@ -20,15 +21,6 @@ ok() { echo "ok   $1"; }
 fail() {
   echo "FAIL $1"
   failures=$((failures + 1))
-}
-# within <seconds> <command...>: whether the command succeeds in that time.
-within() {
-  local end=$((SECONDS + $1))
-  shift
-  until "$@" 2>/dev/null; do
-    ((SECONDS < end)) || return 1
-    sleep 0.1
-  done
 }
 
 # A stand-in for check.sh: takes a turn, says so in <name>.in, keeps it until <name>.go exists.
@@ -81,6 +73,37 @@ start d "$tmp/q2"
 within 10 test -e "$tmp/d.in" && ok "a turn whose pid is now another program is taken over" ||
   fail "a turn whose pid is now another program is taken over"
 touch "$tmp/d.go"
+
+# scripts/merge-gate.sh holds the turn over the check.sh it starts.
+cat >"$tmp/merge-gate.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+source "$1"
+trap leave_check_queue EXIT
+enter_check_queue "/worktrees/gate"
+touch "$2/gate.in"
+bash "$2/check.sh" "$1" inner "$2"
+touch "$2/gate.inner-done"
+until [[ -e "$2/gate.go" ]]; do sleep 0.1; done
+SH
+touch "$tmp/inner.go"
+CHECK_QUEUE_DIR="$tmp/q4" bash "$tmp/merge-gate.sh" "$lib" "$tmp" >"$tmp/gate.out" 2>&1 &
+holders+=("$!")
+within 10 test -e "$tmp/gate.inner-done" && ok "a check doesn't wait for the turn its caller holds" ||
+  fail "a check doesn't wait for the turn its caller holds: $(cat "$tmp/gate.out")"
+start h "$tmp/q4"
+within 10 grep -q "Running: /worktrees/gate" "$tmp/h.out" && [[ ! -e "$tmp/h.in" ]] &&
+  ok "the caller still holds it afterwards" || fail "the caller still holds it afterwards: $(cat "$tmp/h.out")"
+touch "$tmp/gate.go" "$tmp/h.go"
+within 10 test -e "$tmp/h.in" && ok "and gives it back when it ends" || fail "and gives it back when it ends"
+
+# The caller's turn counts only while it is held: here it is long gone.
+start i "$tmp/q5"
+within 10 test -e "$tmp/i.in"
+FAMILY_APP_CHECK_TURN="1|/worktrees/gate|2026-01-01T00:00:00" start j "$tmp/q5"
+within 10 grep -q "waiting for its turn" "$tmp/j.out" && [[ ! -e "$tmp/j.in" ]] &&
+  ok "a turn the caller no longer holds lets nobody in" || fail "a turn the caller no longer holds lets nobody in"
+touch "$tmp/i.go" "$tmp/j.go"
 
 export CHECK_MAX_RUNS=2
 start e "$tmp/q3"

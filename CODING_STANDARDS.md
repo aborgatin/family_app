@@ -207,6 +207,12 @@ or a wait on the fake sync server, is an awaiting one (`findBy…`, or `waitFor`
 expectation). A synchronous `getBy…` assertion on a value the write or sync changes, right after
 awaiting the server, is a finding: it passes alone and fails under load (46f81fc, 2e005f1).
 
+**T4 — A shared piece's behaviour is tested on the piece itself.** A diff that changes what a shared
+hook, component or helper does has tests of that piece, not only of the screen that needed the
+change; without them it is a finding. The other screens that use it have no reason to be in the
+diff: a change to the auto-save hook made for one screen would have let one Member's text overwrite
+the other's, unseen, on every screen (#279).
+
 ## Naming
 
 **N1 — Use GLOSSARY.md terms.** Class, table, column, endpoint, variable, i18n key and test names use
