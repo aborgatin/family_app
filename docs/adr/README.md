@@ -21,3 +21,4 @@ instead of editing an accepted decision; mark the old one as superseded.
 | [0014](0014-document-files-mirrored-to-b2.md) | Document files mirrored nightly to B2; deletions kept 30 days | Accepted |
 | [0015](0015-videos-encrypted-in-chunks.md) | Kept videos encrypted in chunks, in a bucket of their own, not backed up | Accepted |
 | [0016](0016-recipe-covers-beside-documents.md) | Recipe covers in the Documents bucket, backed up with it, and kept on devices | Accepted |
+| [0017](0017-lessons-computed-from-the-schedule.md) | Lessons are computed from the schedule; only exceptions are stored | Accepted |

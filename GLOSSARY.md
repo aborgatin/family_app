@@ -209,6 +209,32 @@ _Avoid_: Custom record, comment, symptom
 A medicine in the Family's list, named with its strength as one line of text («Ибупрофен 20 мг/мл»). It holds no dosing data: the amount suggested for a person is the amount of their latest Medicine dose of it.
 _Avoid_: Drug, medication, preparation
 
+## Lessons
+
+**Course** — «Занятие» (plural «Занятия»):
+One subject one Child is taught, with its own weekly schedule (one or more weekdays, or none) and its own count of paid Lessons left. Two Children taught the same subject have two Courses. A Course can be finished and resumed, keeping its history.
+_Avoid_: Subject, class, activity, lesson (for the whole Course)
+
+**Lesson** — «Урок»:
+One meeting of a Course on one day, from its schedule or added by hand; it has no time of day. It uses up one paid Lesson once its day is over. A moved Lesson does so on its new day; a cancelled one doesn't, unless the Member who cancels it says it still counts.
+_Avoid_: Class, session, occurrence, «Занятие» (for one meeting)
+
+**Package** — «Обычно платим»:
+What the Family usually pays for in one Course: a number of Lessons and, optionally, a sum in euros or roubles. It only fills in the next Payment; changing it changes no earlier one.
+_Avoid_: Subscription, plan, tariff
+
+**Payment** — «Оплата»:
+A record that a number of Lessons of one Course was paid for on a day, with an optional sum kept in its own currency; it adds those Lessons to the paid ones left. It shows the Member who recorded it. When more Lessons were used than paid for, the Course is in **debt** «долг», counted in Lessons, never in money.
+_Avoid_: Transaction, invoice, top-up
+
+**Due a Payment** — «Пора платить»:
+Said of a Course on the day of a Lesson that is to be paid for: the first one not paid for or, if the Course is set so, the last paid one. Each later Lesson's day counts too, until a Payment is recorded. Between Lessons a Course doesn't become due, however few paid ones are left.
+_Avoid_: Low balance, expired, overdue (that is a Due date's)
+
+**Break** — «Перерыв»:
+Days, with or without a known end, when a Course has no Lessons from its schedule; the count of paid Lessons left stays as it is, and the Course sends no Reminder and is not in Today.
+_Avoid_: Pause, holiday, vacation
+
 ## Goals
 
 Everything in this section belongs to one Member and is seen only by that Member.
@@ -398,7 +424,7 @@ A Member's own choice about one Module on their Home: whether it shows, and its 
 _Avoid_: Module setting, layout, home configuration
 
 **Today** — «Сегодня»:
-What needs this Member's attention today, on Home: the open todo items due today or overdue that are assigned to them or to nobody, from every List they see (a Goal list's only while its Goal is active), and, while the Goals switch is on, the Habits not done yet, last month if it has no Area rating in the first week of a month, and the nearest step of an active Goal, even one not due yet. Each Member has their own.
+What needs this Member's attention today, on Home: the open todo items due today or overdue that are assigned to them or to nobody, from every List they see (a Goal list's only while its Goal is active), and, while the Goals switch is on, the Habits not done yet, last month if it has no Area rating in the first week of a month, and the nearest step of an active Goal, even one not due yet; and, for every Member, each Course due a Payment, from the morning of the Lesson's day until a Payment is recorded, though not during a Break or once the Course is finished. Each Member has their own.
 _Avoid_: Agenda, dashboard, inbox, upcoming
 
 ## Settings
@@ -422,7 +448,7 @@ A push message telling a Member about another Member's change: to a Shared list 
 _Avoid_: Alert, push, message, reminder
 
 **Reminder** — «Напоминание»:
-A push message telling a Member that a todo item's Due date has arrived: at its time, or in the morning of the day when it has none. It goes to the Assignee, or, without one, to everyone who sees the List (the Owner of a private list, both Members on a Shared one). One per Due date; an item Done before then gets none. An item in a Goal list gets one only while its Goal is active and the Goals switch is on; none missed meanwhile is sent later. Also the push on the morning of the 1st telling a Member with the Goals switch on that the month just ended has no Area rating yet («Пора оценить ноябрь»).
+A push message telling a Member that a todo item's Due date has arrived: at its time, or in the morning of the day when it has none. It goes to the Assignee, or, without one, to everyone who sees the List (the Owner of a private list, both Members on a Shared one). One per Due date; an item Done before then gets none. An item in a Goal list gets one only while its Goal is active and the Goals switch is on; none missed meanwhile is sent later. Also the push on the morning of the 1st telling a Member with the Goals switch on that the month just ended has no Area rating yet («Пора оценить ноябрь»), and the push to every Member on the morning of a Lesson's day when its Course is due a Payment.
 _Avoid_: Notification, alert, due notification
 
 **Announcement** — «Что нового»:
