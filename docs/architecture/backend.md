@@ -2522,7 +2522,14 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   ~270 MB and its 20 MB upload (copied several times on its way to the file store) ran out (#176);
   capped, ~220 MB. Reuse an existing test configuration where a test can; a test that sends a
   large body streams it (`BodyPublishers.concat`) rather than copying it.
-- **One PostgreSQL per test run**: `PostgresTestcontainer` starts one container and gives each test
+- **Up to three test JVMs at once** (`maxParallelForks` in `build.gradle.kts`: half the cores, two
+  in CI), each running whole test classes. Nothing outside a JVM is shared, so a test that needs a
+  fixed port or a file at a fixed path would meet itself: take a free port and a `@TempDir`.
+- **Password hashing is cheap in tests**: `PostgresTestcontainer` puts `QuickPasswords`, bcrypt at
+  its lowest cost, in place of production's encoder. Almost every test signs in two Members, and at
+  the full cost that was half the suite's time. `PasswordEncoderConfigTest` holds production to the
+  full cost.
+- **One PostgreSQL per test JVM**: `PostgresTestcontainer` starts one container and gives each test
   context a database of its own on it, so cached contexts never share rows. A test that starts the
   app itself (`HttpDevice.startApp`) takes an empty database from
   `PostgresTestcontainer.newDatabase()`, or its context's by injecting `JdbcConnectionDetails`.

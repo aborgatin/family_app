@@ -170,6 +170,9 @@ tasks.withType<Test>().configureEach {
   usesService(worktreeLock)
   doFirst { worktreeLock.get().acquire() }
   useJUnitPlatform()
+  // Test classes run in several JVMs at once, each with a PostgreSQL of its own: two on CI's four
+  // cores. More than three gain little and take a laptop's memory from the other worktrees.
+  maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
   // What a test reads from disk, not from the classpath: without this a change to it alone leaves
   // the tests up to date. ModulePublicApiTest reads the Javadoc of the package-info files,
   // GlossaryNamesTest the web's list of avoid-words.

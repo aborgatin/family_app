@@ -8,6 +8,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -24,6 +26,13 @@ public class PostgresTestcontainer {
   @Bean
   JdbcConnectionDetails database() {
     return newDatabase();
+  }
+
+  /** In place of production's encoder, whose cost {@link QuickPasswords} spares the tests. */
+  @Bean
+  @Primary
+  PasswordEncoder quickPasswords() {
+    return QuickPasswords.ENCODER;
   }
 
   /** A new, empty database on the run's server, for a test that starts the app itself. */

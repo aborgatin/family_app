@@ -3,7 +3,6 @@ package io.github.aborgatin.familyapp;
 import java.util.UUID;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 
 /**
  * Test fixture: puts the shared Testcontainers database back to a fresh installation (no Members,
@@ -87,7 +86,7 @@ public final class FreshInstallation {
         """,
         UUID.randomUUID(),
         email,
-        PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password),
+        QuickPasswords.ENCODER.encode(password),
         displayName,
         grammaticalGender);
   }

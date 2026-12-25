@@ -48,7 +48,7 @@
 # printed last, rather than rerunning it at once.
 #
 # Other worktrees' backend tests share this Docker: before the backend step check.sh warns when
-# CHECK_WARN_TEST_RUNS (default 2) or more other test runs have PostgreSQL containers up, as a
+# CHECK_WARN_TEST_JVMS (default 6, two runs of three) or more other test JVMs have a PostgreSQL up, as a
 # backend test may then fail from load, not from this tree. Rerun just the failed class
 # (`../scripts/with-toolchain.sh ./gradlew test --tests '*ThatTest'` from backend/) before
 # concluding anything.
@@ -205,14 +205,14 @@ guard_screens() { self_test scripts/check-screens-test.sh && "$root/scripts/chec
 web() { cd "$root/web" && "$@"; }
 backend() { cd "$root/backend" && "$@"; }
 
-# Other test runs with PostgreSQL containers on this Docker (by their Testcontainers session).
+# Other test JVMs, up to three a run, with PostgreSQL containers on this Docker (by their Testcontainers session).
 warn_busy_docker() {
   local runs
   runs="$(docker ps --filter label=org.testcontainers.sessionId \
     --format '{{.Image}}	{{.Label "org.testcontainers.sessionId"}}' |
     awk -F'\t' '$1 ~ /^postgres/ { print $2 }' | sort -u | awk 'END { print NR }')"
-  if ((runs >= ${CHECK_WARN_TEST_RUNS:-2})); then
-    echo "check.sh: warning: $runs other backend test runs have PostgreSQL containers up on this" \
+  if ((runs >= ${CHECK_WARN_TEST_JVMS:-6})); then
+    echo "check.sh: warning: $runs other backend test JVMs have PostgreSQL containers up on this" \
       "Docker; a backend test may fail from load, not from this tree. Rerun just a failed class" \
       "before concluding anything." >&2
   fi
