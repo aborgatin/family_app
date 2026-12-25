@@ -1324,9 +1324,14 @@ patterns of `lists`, not its tables; `Visibility` is the one type it takes from 
     `FamilyAppLinkPreview/1.0` asking for `text/html`, with no login.
   - `ThreadsReader` takes the post the address names and what its author added in the same thread,
     in order, from the data in the page; replies, and the author's answers to them, are left out.
-    A share address works, by the address it redirects to. A thread is incomplete when the page
-    doesn't hold its end, or when the address names a post from its middle: what is above it is
-    left out.
+    A share address works, by the address it redirects to. From a post in the
+    middle it goes up: a page has at most 15 posts above its own and doesn't say that there are
+    more, so the page of the earliest one is opened next, at most 7 times, until nothing of the
+    author's is above. That first post's page gives the thread. When it isn't got, or leaves the
+    saved post out, what the pages on the way had is kept, in order; it is incomplete unless the
+    first post (no reply, or right under somebody else's post) and the end were among it. A failure
+    on the way up isn't tried again. The Link's address stays as it was saved. An answer under
+    somebody else's post is kept with only its author's own continuations.
   - `KeptContent.fitted()` is the limits, for every source: 100 posts and 100,000 characters, over
     them cut and incomplete. The text is only text: markup in it stays as it was written.
   - **The queue**, `PendingKeptPages` (`pending_kept_page`): a row written with the new Link of a

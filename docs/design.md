@@ -1169,7 +1169,7 @@ lines between the rows start at the text.
 ### SourcePicture
 
 What fills a Link's `RowPicture`: its source's icon, white on `instagram` pink, `youtube` red,
-`telegram` blue (our own simple drawings, as lucide has no brand icons), or `web`, a globe on grey,
+`telegram` blue, `threads` purple (our own simple drawings, as lucide has no brand icons), or `web`, a globe on grey,
 for any other site; `phone`, a camera on indigo, for a video saved without an address (#267). With
 `picture`, the page's own covers the icon once it is loaded, cut to the square, without moving the
 text; until then, and when it can't be, the icon shows. Decorative: the row names the source.

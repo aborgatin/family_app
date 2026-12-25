@@ -324,16 +324,16 @@ describe('A Link’s row', () => {
 
     await waitFor(() => {
       expect(linkRows('Ссылки').map((row) => row.replace(/^.*№\d \| /, ''))).toEqual([
-        'threads.com · 25 постов',
-        'threads.com · 21 пост, видео',
-        'threads.com · 2 поста, скачиваем видео',
-        'threads.com',
-        'threads.com · видео',
-        'threads.com · 4 поста',
-        'threads.com · сохраняем пост',
-        'threads.com · пост не скачался',
-        'threads.com',
-        'threads.com',
+        'Threads · 25 постов',
+        'Threads · 21 пост, видео',
+        'Threads · 2 поста, скачиваем видео',
+        'Threads',
+        'Threads · видео',
+        'Threads · 4 поста',
+        'Threads · сохраняем пост',
+        'Threads · пост не скачался',
+        'Threads',
+        'Threads',
       ]);
     });
   });
@@ -343,7 +343,7 @@ describe('A Link’s row', () => {
     renderApp('/links?q=аптечка');
 
     await waitFor(() => {
-      expect(linkRows('Найдено')[0]).toMatch(/Полезное · threads\.com · 5 постов$/);
+      expect(linkRows('Найдено')[0]).toMatch(/Полезное · Threads · 5 постов$/);
     });
   });
 });
