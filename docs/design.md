@@ -197,7 +197,8 @@ plus spacing `n`).
   (a «Новый …» sheet with «Отмена» / «Готово», so a half-filled item is never saved), an Illness
   event's sheet and a Payment's, which edit it with the same rows it was recorded with, a Lesson's
   sheet (cancelled or moved with «Готово»), a Course's «Изменить» (saved with «Готово»: a schedule
-  change needs its day), and the password screen («Готово» in the nav bar).
+  change needs its day), a Course's «Перерыв» (its two days go together, #337), and the password
+  screen («Готово» in the nav bar).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
   whether it starts from a swipe, edit mode ⊖, right-click, «Удалить» in a menu or a «Удалить …»
   row. A full swipe only reveals «Удалить». A List's delete asks too, and also offers «Отменить» for
@@ -627,7 +628,8 @@ decides what it is:
   (a List row on Home says it was opened from Home, so the List goes back there), else the
   `LinkStateScope`'s (see Link); with `toggle`, only the part beside that control is the link;
 - `onClick`: a button row; with `destructive` red text («Выйти», «Удалить …»), with `accent`
-  accent text for a row that adds something («Добавить лекарство», «Добавить поле»);
+  accent text for a row that adds something («Добавить лекарство», «Добавить поле») or does
+  something that can be undone («Завершить занятие», «Возобновить занятие», #337);
 - `href`: opens a page outside the app in a new tab, accent text, no chevron (an Idea's «Issue
   #123»);
 - neither: shows something, not tappable (the «Взрослые» rows).

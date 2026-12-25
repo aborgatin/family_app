@@ -10,6 +10,7 @@ import {
   expectLeft,
   expectRows,
   HISTORY,
+  loadingUnder,
   NEXT,
   scheduleRow,
   seedCourse,
@@ -356,7 +357,7 @@ describe('«Завершённые»', () => {
     const course = seedFinished();
     const release = syncServer.holdPulls();
     renderApp('/lessons/finished');
-    expect(await screen.findByText('Загрузка…')).toBeInTheDocument();
+    await loadingUnder('Завершённые');
     release();
     await expectLinks(['Плаваниевт, пт5 уроков']);
 

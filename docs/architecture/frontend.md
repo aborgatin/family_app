@@ -204,6 +204,7 @@ frame around every screen.
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
 | `/lessons`               | `LessonsPage` «Занятия» | logged in |
+| `/lessons/finished`      | `FinishedCoursesPage` «Завершённые» | logged in |
 | `/lessons/:courseId`     | `CoursePage` (an unknown Course says «Такого занятия нет») | logged in |
 | `/links`                 | `LinksPage` «Ссылки» (`?q=`: the search) | logged in |
 | `/links/folders/:folderId` | `FolderPage` (an unknown Folder says so) | logged in |
@@ -382,14 +383,15 @@ code that touches IndexedDB or the sync API:
   `folderId`, a dependent table of its Folder, #264; version 26 adds `course`, indexed by `childId`,
   a dependent table of its Child, and `course_schedule`, indexed by `courseId`, one of its Course,
   #332; version 27 adds `course_payment`, indexed by `courseId`, one of its Course too, #334;
-  version 28 adds `lesson_change`, the same, #335). A row of `KEPT_WHEN_DELETED` (`medicine`) stays
-  when deleted, here or on the server, marked `deleted: true` (sync.md, Client). A row holds the
-  fields the pull sent and `version`, the Version it was pulled with (none on a row created here
-  until the pull brings it back). Also there: `outbox` (`++seq`) and `meta` (the stored Version, the
-  owner: the Member whose data it holds, and the owner copy the app starts from offline). Internal
-  to the folder, except `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` /
-  `ownerCopy()` (see "Offline cold start" above). `wipeLocalStore()` clears every table Dexie knows
-  (`localStore.tables`), so a table added later is wiped without changes there.
+  version 28 adds `lesson_change`, the same, #335; version 29 adds `course_break`, the same, #337).
+  A row of `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked
+  `deleted: true` (sync.md, Client). A row holds the fields the pull sent and `version`, the Version
+  it was pulled with (none on a row created here until the pull brings it back). Also there:
+  `outbox` (`++seq`) and `meta` (the stored Version, the owner: the Member whose data it holds, and
+  the owner copy the app starts from offline). Internal to the folder, except
+  `claimLocalStore(memberId)` (below) and `saveOwnerCopy(owner)` / `ownerCopy()` (see "Offline cold
+  start" above). `wipeLocalStore()` clears every table Dexie knows (`localStore.tables`), so a table
+  added later is wiped without changes there.
 - `nameBasedId.ts`: `nameBasedId(namespace, name)`, the UUID v5 of `name` in a namespace UUID
   (synchronous SHA-1, no Web Crypto), the id of a row that exists once per something on every
   device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
@@ -1900,22 +1902,26 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Lessons
 
-«Занятия» (spec #330, tickets #332, #333, #334, #335, #336 and #341, ADR-0017), `features/lessons`:
+«Занятия» (spec #330, tickets #332–#337 and #341, ADR-0017), `features/lessons`:
 
-- **Data**: `useCourses()` → `{load, create(id, course), save(id, changes), remove(id),
+- **Data**: `useCourses()` → `{load, finished, create(id, course), save(id, changes),
+  finish(course), resume(course), remove(id),
   recordPayment(id, courseId, details), correctPayment(id, details), deletePayment(id),
-  changeLesson(courseId, lesson, outcome), addLesson(id, courseId, day), deleteLesson(id)}`: `load`
-  has the Courses by person, the Children in Home's order, those without a Course left out, then the
-  Member's own (`child` `undefined`), in each by name, every Course with the `weekdays` in force
-  today and its `standing` today (`courseLessons`, below; `useNow`, so it moves on at
+  changeLesson(courseId, lesson, outcome), addLesson(id, courseId, day), deleteLesson(id),
+  saveBreak(id, courseId, days), deleteBreak(id)}`: `load`
+  has the current Courses by person, the Children in Home's order, those without a Course left out,
+  then the Member's own (`child` `undefined`), in each by name, every Course with the `weekdays` in
+  force today and its `standing` today (`courseLessons`, below; `useNow`, so it moves on at
   midnight) and its `payments`. It stays `loading` while there are none and no pull has brought
   them. `create` writes the Course from today and the first version of its schedule in one step
   (`upsertRows`). `newCourseId()` makes the id once when the sheet opens, `newPaymentId()` a
   Payment's. A Payment recorded here is the Member's own until the server says so (`local` fields).
   `save` writes the changed `details` and what becomes of the schedule versions (`scheduleChange`),
   in one step; every version written or deleted is sent with `changedOn`, the device's day (sync.md
-  "Courses"). `remove` deletes the Course; all that belongs to it goes on the server, then here with
-  the pull. `changeLesson` takes the
+  "Courses"). `finished` has the finished Courses
+  the same way, with the weekdays of their last day; they are never in `load`, so a screen that
+  shows current Courses needs no filter (#337). `remove` deletes the Course; all that belongs to it
+  goes on the server, then here with the pull. `changeLesson` takes the
   Lesson as `courseLessons` gave it and what the Member said of it: `held`, `moved` to a day or
   `cancelled`. A scheduled one that is held, or moved back to its own day, has its `lesson_change`
   deleted: only what differs from the schedule is stored.
@@ -1927,11 +1933,16 @@ the cards the Member may see (their own and the Children's); the client still fi
   are over, newest first. A `Lesson` with only its `day` goes as scheduled; the others have
   `movedFrom`, `addedId`, `cancelled` or `stillCounts`. Two may share a day, so what names a Lesson
   is `lessonKey`, never its day. A change is applied to its scheduled day, however often the Lesson
-  was moved, and ignored when the schedule has no Lesson there. `scheduleOn(versions, day)` is the
-  schedule version in force on a day, the latest that applies by then. Nothing of it is stored or
-  synced. Its example cases, `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`),
-  are for the server's copy of the rule too; a new kind of record or answer is a new optional field
-  there, as the file's `_about` says, and the older cases stay as they are.
+  was moved, and ignored when the schedule has no Lesson there, except one of a Lesson moved away
+  before that (#337): to a day before the schedule version, or the finishing, that took the
+  scheduled day away, or out of the Break the day is in; cancelled after such a move, it stays too.
+  A day of a Break has no Lesson from the schedule; an added Lesson, or one moved there from outside
+  the Break, counts. The walk over the days ends at a last version without weekdays or a Break
+  without an end. `scheduleOn(versions, day)` is the schedule version in force on a day, the latest
+  that applies by then. Nothing of it is stored or synced. Its example cases,
+  `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`), are for the server's copy of
+  the rule too; a new kind of record or answer is a new optional field there, as the file's `_about`
+  says, and the older cases stay as they are.
 - **Texts**: `courseRows.ts` has `scheduleText`, «пн, ср, пт» or «без расписания», and `courseIcon`,
   which falls back to the default icon (`study`, blue) for a code this build doesn't know;
   `lessonTexts.ts` has `countValue`, the value of a `ListRow` («6 уроков», «долг 1» in red),
@@ -1944,8 +1955,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   typed (`parseSum`, `sumText`).
 - **The list** `LessonsPage` (`/lessons`, back to «Семья»): a group per person, the Member's own
   under «Мои». A Course is a `CourseRow`: its icon, its name, cut on the second line, its weekdays
-  and `countValue`. «+» in the nav bar, and the button under the text while there is no Course, open
-  «Новое занятие».
+  and `countValue`; on a day of its Break «перерыв до 10 января» (`courseLine`) stands for the
+  weekdays. The last row is «Завершённые» with their number, when there are any. «+» in the nav bar,
+  and the button under the text while there is no Course, open «Новое занятие».
 - **The form** `CourseFields`, shared by «Новое занятие» and «Изменить»: name, icon, weekdays,
   Package, «Напоминать»; each sheet passes its own rows (`person`, `appliesFrom`, `alreadyPaid`).
   `courseInput.ts` holds its values as typed (`CourseInput`), their check (`inputErrors`) and what
@@ -1958,19 +1970,34 @@ the cards the Member may see (their own and the Children's); the client still fi
   routes pass it into `ChildPage` as `lessons`): that Child's Courses from the same `load`, as
   `CourseRow`s, then «Добавить занятие», the only row without Courses, which opens «Новое занятие»
   with the Child chosen. A Course opened here goes back to the Child page (`openedFrom`).
+- **Finishing and resuming** (`finishing.ts`, pure; #337): `finishing(course, today)` sets
+  `finishedDay`, writes a version without weekdays from the day after (`scheduleChange`), and
+  removes the versions and the changes to Lessons after today. A Lesson of a past day moved past
+  today becomes a cancelled one on its own day, or without its change it would count there.
+  `resuming(course, today)` clears `finishedDay`, sets `resumedDay`, writes the last weekdays from
+  today, and ends a Break today is in the day before (one that begins today goes).
+- **«Завершённые»** `FinishedCoursesPage` (`/lessons/finished`, back to «Занятия»): the finished
+  Courses by person (`CourseGroups`, as in the list), with their count or debt.
+- **«Перерыв»** `BreakSheet`, from its row on a Course: the first day, today at first, and the last
+  one, blank while not known; «Удалить перерыв» asks. The row and the sheet have the Break that
+  isn't over (`currentBreak`), never an ended one. `breakText` writes it: «нет», «2–10 января», «с 2
+  января».
 - **«Изменить»** `EditCourseSheet`, from the nav bar of a Course: only the fields changed there are
   saved, so the other Member's change made meanwhile to another stays. It shows the
   schedule's last version, one still to come with its day «Действует с». Weekdays other than those
   in force today show that day, today unless changed, up to a year ahead. `scheduleChange.ts` says
   what is written: the version from that day, none staying after it (a shown one still to come
   moves); the weekdays in force today chosen again only delete those still to come. A version that
-  already applied always stays. «Удалить занятие» asks, then goes where the back link does.
+  already applied always stays. A finished Course's form has no schedule. «Завершить занятие», or
+  «Возобновить занятие», does so at once, without the other changes made in the form. «Удалить
+  занятие» asks, then goes where the back link does.
 - **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия», or to the Child page it was
   opened from): the whole name, and under it whose it is and its weekdays; «Осталось уроков»; the
   primary «Отметить оплату»; `NextLessonsSection` «Ближайшие уроки», which ends with «Добавить
-  урок», its only row without Lessons; `HistorySection` «История», the
+  урок», its only row without Lessons; «Перерыв»; `HistorySection` «История», the
   last 10 entries and «Показать все», which opens the rest in place. An empty history is not on
-  the screen. The entries are `courseHistory(past, payments)` (`courseHistory.ts`), a union by
+  the screen. A finished Course says «завершено» after its weekdays and has neither «Добавить урок»
+  nor «Перерыв». The entries are `courseHistory(past, payments)` (`courseHistory.ts`), a union by
   `kind`, newest day first, a Lesson above a Payment on one day: a past Lesson with `pastValue`, a
   Payment with «+8», who recorded it and the sum, if any. A new kind of entry is a new member of the
   union and its row.
@@ -1983,10 +2010,11 @@ the cards the Member may see (their own and the Children's); the client still fi
   off at first. A Lesson cancelled on the day it was moved to stays there; «Перенести» with that day
   brings it back there, «Состоится» to its scheduled day. An added one also has «Удалить урок»,
   which asks. `AddLessonSheet` «Добавить урок» has the day only, today at first. Both take a day
-  from the Course's first to a year ahead (`isLessonDay`).
+  from the Course's first to a year ahead, of a finished Course to its last (`isLessonDay`).
 - Tested by `lessons/lessons.test.tsx`, `lessonsCount.test.tsx`, `payments.test.tsx`,
-  `courseEditing.test.tsx`, `lessonChanges.test.tsx` and `childCourses.test.tsx` (the Child page);
-  the rows to seed and the readers of a Course's screen come from `@/test/lessons`.
+  `courseEditing.test.tsx`, `lessonChanges.test.tsx`, `breaks.test.tsx`, `finishing.test.tsx` and
+  `childCourses.test.tsx` (the Child page); the rows to seed and the readers of a Course's screen
+  come from `@/test/lessons`.
 
 ## Links
 
@@ -2353,7 +2381,7 @@ helper a second test file needs moves here.
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
-| `courseRow(name, fields)`, `scheduleRow(courseId, weekdays, appliesFrom?)`, `paymentRow(courseId, lessons, paidDay, fields)`, `changeRow(courseId, scheduledDay, fields)`, `addedLessonRow(courseId, day, fields)` (`@/test/lessons`) | Courses, their schedule versions, Payments and changed Lessons to seed, as the pull sends them: Маша's, from 1 December 2026; Payments of Anna's without a sum |
+| `courseRow(name, fields)`, `scheduleRow(courseId, weekdays, appliesFrom?)`, `paymentRow(courseId, lessons, paidDay, fields)`, `changeRow(courseId, scheduledDay, fields)`, `addedLessonRow(courseId, day, fields)`, `breakRow(courseId, firstDay, lastDay?)` (`@/test/lessons`) | Courses, their schedule versions, Payments, changed Lessons and Breaks to seed, as the pull sends them: Маша's, from 1 December 2026; Payments of Anna's without a sum |
 | `setUpLessonsTests()`, `seedCourse(name, {weekdays, …fields})` (`@/test/lessons`) | a «Занятия» test file: before each test it is Friday 25 December 2026, Anna is logged in, with Boris, Петя and Маша; a Course on the server with its schedule from its first day |
 | `openNewCourse(user)`, `choosePerson(user, sheet, who)`, `leftRow()`, `expectLeft(count)`, `expectRows(header, rows)`, `NEXT`, `HISTORY` (`@/test/lessons`) | «Новое занятие» opened, and who is taught chosen in it; a Course's screen: the row «Осталось уроков», waiting for its count, waiting for exactly these rows of «Ближайшие уроки» or «История», each «title \| second line \| value» |
 | `sheetClosed()`, `press(user, sheet, name)` (`@/test/sheet`) | waiting until no sheet or question is open; pressing a button of the open one |

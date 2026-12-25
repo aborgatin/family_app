@@ -6,6 +6,7 @@ import { moduleLabels, moduleTile } from '@/test/home';
 import {
   choosePerson,
   courseRow,
+  loadingUnder,
   openNewCourse,
   scheduleRow,
   setUpLessonsTests,
@@ -44,15 +45,6 @@ async function expectCourses(expected: string[]) {
   await waitFor(() => {
     expect(shownCourses()).toEqual(expected);
   });
-}
-
-/** Waits until the screen with this title waits for the held pull (the app's own start is over). */
-async function loadingUnder(title: string) {
-  await screen.findByRole('heading', { level: 1, name: title });
-  await waitFor(() => {
-    expect(syncServer.pulls).toHaveLength(1);
-  });
-  expect(await screen.findByText('Загрузка…')).toBeInTheDocument();
 }
 
 const name = (sheet: CourseSheet) => sheet.getByRole('textbox', { name: 'Название' });

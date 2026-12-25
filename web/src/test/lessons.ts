@@ -163,6 +163,15 @@ export async function choosePerson(user: UserEvent, sheet: CourseSheet, who: str
   await user.selectOptions(person, await within(person).findByRole('option', { name: who }));
 }
 
+/** Waits until the screen with this title waits for the held pull (the app's own start is over). */
+export async function loadingUnder(title: string) {
+  await screen.findByRole('heading', { level: 1, name: title });
+  await waitFor(() => {
+    expect(syncServer.pulls).toHaveLength(1);
+  });
+  expect(await screen.findByText('Загрузка…')).toBeInTheDocument();
+}
+
 /** The row «Осталось уроков» of a Course's screen, with its value. */
 export async function leftRow(): Promise<HTMLElement> {
   const label = await screen.findByText('Осталось уроков');

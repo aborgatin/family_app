@@ -896,6 +896,29 @@ const dayFromToday = (days) => {
   return day.toLocaleDateString("sv-SE");
 };
 
+/** Steps on /lessons that open the Course `name`, then «Перерыв» (#337). */
+const openBreak = (name) => [
+  { click: `role=main >> role=link[name=/^${name}/]` },
+  { click: "role=button[name=/^Перерыв/]" },
+  { waitFor: 'role=dialog >> css=input[name="lastDay"]' },
+];
+/** Steps on /lessons that give the Course `name` a Break from `from` to `to`, and stay on it (#337). */
+const setBreak = (name, from, to) => [
+  ...openBreak(name),
+  { fill: 'role=dialog >> css=input[name="firstDay"]', value: from },
+  { fill: 'role=dialog >> css=input[name="lastDay"]', value: to },
+  saveSheet,
+];
+/** Steps on /lessons that finish the Course `name`, and stay on it (#337). */
+const finishCourse = (name) => [
+  { click: `role=main >> role=link[name=/^${name}/]` },
+  { click: 'role=banner >> role=button[name="Изменить"]' },
+  { click: 'role=dialog >> role=button[name="Завершить занятие"]' },
+  { waitFor: "text=завершено" },
+];
+/** A step on a Course's screen that goes back to the Courses (#337). */
+const backToCourses = { click: 'role=banner >> role=link[name="Занятия"]' };
+
 /** A Course with a name longer than two lines of a phone. */
 const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
 /** Steps on /lessons that add a Course, open its «Изменить» and add Thursday to its schedule (#336). */
@@ -5129,6 +5152,127 @@ export default {
         ...openNewPaidCourse("Плавание", ""),
         { click: 'role=button[name="Добавить урок"]' },
         { waitFor: 'role=dialog >> css=input[name="day"]' },
+        { wait: 300 },
+      ],
+    },
+    // Breaks and finished Courses (#337): the list with both, a Course in a Break, the sheet of a
+    // new Break, of the one there is and with what can't be saved; «Завершённые» with a long name
+    // and a debt, and without any; a finished Course and its form.
+    {
+      name: "lessons-list-break-finished",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...addCourse("Керамика", "Анна"),
+        ...addCourse("Шахматы", "Петя", "Суббота"),
+        ...finishCourse("Шахматы"),
+        backToCourses,
+        ...setBreak("Плавание", dayFromToday(0), dayFromToday(16)),
+        backToCourses,
+        { waitFor: "text=перерыв до" },
+      ],
+    },
+    {
+      name: "lessons-course-break",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...setBreak("Плавание", dayFromToday(10), dayFromToday(26)),
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-break-new",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...openBreak("Плавание"),
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-break-edit",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...setBreak("Плавание", dayFromToday(10), dayFromToday(26)),
+        { click: "role=button[name=/^Перерыв/]" },
+        { waitFor: 'role=dialog >> role=button[name="Удалить перерыв"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-break-errors",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...openBreak("Плавание"),
+        { fill: 'role=dialog >> css=input[name="lastDay"]', value: "2020-01-01" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Последний день — не раньше" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-finished",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        ...addCourse("Керамика", "Анна"),
+        startedWeeksAgo(LONG_COURSE, 2, 2),
+        ...finishCourse(LONG_COURSE),
+        backToCourses,
+        ...finishCourse("Керамика"),
+        backToCourses,
+        { click: "role=main >> role=link[name=/^Завершённые/]" },
+        { waitFor: "text=долг 4" },
+      ],
+    },
+    {
+      name: "lessons-finished-empty",
+      group: "Lessons",
+      path: "/lessons/finished",
+      isolate: true,
+      steps: [{ waitFor: "text=Завершённых занятий нет." }],
+    },
+    {
+      name: "lessons-course-finished",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        startedWeeksAgo("Плавание", 3, 8),
+        ...finishCourse("Плавание"),
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-edit-finished",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...finishCourse("Плавание"),
+        { click: 'role=banner >> role=button[name="Изменить"]' },
+        { waitFor: 'role=dialog >> role=button[name="Возобновить занятие"]' },
         { wait: 300 },
       ],
     },

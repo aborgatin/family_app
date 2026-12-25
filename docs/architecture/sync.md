@@ -70,6 +70,7 @@ table adds it here.
 | `course_schedule` | `V62__course.sql`           | client: UUID v5 of the day it applies from in the Course's id (`scheduleId`), so one version per Course and day on every device; seen and deleted with its Course (#332) | #330  |
 | `course_payment` | `V63__course_payment.sql`   | client (`newPaymentId()`), random, so Payments recorded on two devices are both kept; `recordedById` and `via` by the server; seen and deleted with its Course (#334) | #330  |
 | `lesson_change` | `V64__lesson_change.sql`     | client: UUID v5 of the scheduled day in the Course's id (`lessonChangeId`), so one change per scheduled Lesson on every device; random (`newLessonId()`) for an added Lesson; seen and deleted with its Course (#335) | #330  |
+| `course_break` | `V65__course_break.sql`      | client (`newBreakId()`), random; one that isn't over per Course; seen and deleted with its Course (#337) | #330  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -469,16 +470,19 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `validation.failed`. An unknown Child is `child.not_found`; with a deleted one the Course is
   `ignored` (stored as deleted, so its schedule is `ignored` too). An upsert of a known Course
   changes the fields it carries, never the person or `firstDay` (`value.invalid`). `finishedDay` is
-  pulled and not written yet. A `course_schedule` upsert carries `courseId`, `appliesFrom` (from the
-  Course's first day to a year ahead) and `weekdays` (ISO numbers, 1 is Monday, maybe none); its id
-  must be the name-based one; a known version changes only its `weekdays`, and a deleted one comes
-  back. No version may apply from a day before the change was made (`appliesFrom` `value.invalid`),
-  or past Lessons would change (#336): that day is `changedOn`, the device's, sent with every upsert
-  and not stored, so a change made offline is taken however late it arrives; without it, today with
-  a day's leeway. By the same day a delete takes only a version still to come (its delete carries
-  `changedOn` too); one that already applied is refused, and so is the Course's first one, whatever
-  day the device says. Deleting a Course, or its Child, deletes
-  its versions and Payments; anything for a deleted Course is `ignored`.
+  set while the Course is finished, `resumedDay` is the day it was last resumed on, kept from then
+  on (#337): each `null` or from the first day to today, with a day's leeway. The app writes with
+  them what finishing and resuming do to the other tables, in one batch: the server doesn't. A
+  `course_schedule` upsert carries `courseId`, `appliesFrom` (from the Course's first day to a year
+  ahead) and `weekdays` (ISO numbers, 1 is Monday, maybe none); its id must be the name-based one; a
+  known version changes only its `weekdays`, and a deleted one comes back. No version may apply from
+  a day before the change was made (`appliesFrom` `value.invalid`), or past Lessons would change
+  (#336): that day is `changedOn`, the device's, sent with every upsert and not stored, so a change
+  made offline is taken however late it arrives; without it, today with a day's leeway. By the same
+  day a delete takes only a version still to come (its delete carries `changedOn` too); one that
+  already applied is refused, and so is the Course's first one, whatever day the device says.
+  Deleting a Course, or its Child, deletes its versions and Payments; anything for a deleted Course
+  is `ignored`.
 - **Payments** (`course_payment`, ticket #334; owned by `lessons`): an upsert of an unknown id
   carries `courseId`, `lessons` (1–100) and `paidDay` (`YYYY-MM-DD`, from a year ago to today, with
   a day's leeway for another time zone); `sum` is optional (above 0, up to 1 000 000, two decimals)
@@ -500,7 +504,14 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `scheduledDay`. Past a limit is `validation.failed`. Deleting the change to a scheduled Lesson
   undoes it, and an upsert brings it back; an added Lesson is delete-wins. A change whose scheduled
   day has no Lesson (any more) is stored and pulled like any other: whoever computes the Lessons
-  ignores it.
+  decides whether it still counts (frontend.md "Lessons").
+- **Breaks** (`course_break`, ticket #337; owned by `lessons`): an upsert of an unknown id carries
+  `courseId` and `firstDay`; `lastDay` is `null` or absent while the end isn't known. An upsert of a
+  known one changes the fields it carries, never the Course. Both days are included, from the
+  Course's first day to a year ahead, with a day's leeway for another time zone, the last not before
+  the first (`validation.failed`). A Course has one Break that isn't over at a time: a second is
+  `course_break.exists`; one whose last day is today counts as over here, as it may be on a device a
+  day ahead. Ended ones stay. Delete wins.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`family.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
