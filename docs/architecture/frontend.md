@@ -2007,8 +2007,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   - «Описание» is hidden while there is a Kept page, unless a Member wrote their own or is writing
     it.
   - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
-  - Tested by `keptPages.test.tsx`, `postPictures.test.tsx` and `postVideo.test.tsx` (`keptPage`, `keptPicture` in
-    `@/test/links`, `layOutLines` in `@/test/textLines`, and `layOutStrips` in
+  - Tested by `keptPages.test.tsx`, `postPictures.test.tsx` and `postVideo.test.tsx` (`keptPage`,
+    `keptPicture` in `@/test/links`, `layOutLines` in `@/test/textLines`, and `layOutStrips` in
     `@/test/pictureStrip`, as jsdom has no layout), `shared/ui/CutText.test.tsx` and
     `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome by the screenshot
     `link-post-video-cover`.

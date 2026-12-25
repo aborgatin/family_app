@@ -54,7 +54,13 @@ function isGotByServer(address: string | null): boolean {
  * without an address has a video, as its only content.) One the server gets itself comes with the Kept
  * page, so while that is on its way, or failed and is offered again, this isn't.
  */
-export function canAskForVideo({ address, videoId, videoState, pageState, version }: Link): boolean {
+export function canAskForVideo({
+  address,
+  videoId,
+  videoState,
+  pageState,
+  version,
+}: Link): boolean {
   return (
     version !== undefined &&
     typeof videoId !== 'string' &&

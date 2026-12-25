@@ -2065,8 +2065,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
   `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
   `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
   `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`, `pending_kept_page`,
-  `unused_video`, `unused_post_picture`, `video_download`, `post_video`) have no sync columns and may be
-  hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a 32-byte check.
+  `unused_video`, `unused_post_picture`, `video_download`, `post_video`) have no sync columns and
+  may be hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
 

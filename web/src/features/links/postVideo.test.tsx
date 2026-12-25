@@ -141,10 +141,7 @@ describe('The screen of a Link', () => {
   });
 
   it('shows the pictures and further videos of its post', async () => {
-    seedKept(
-      [{ text: 'Начало', media: [keptPicture('p1'), linkVideo, otherVideo] }],
-      KEPT,
-    );
+    seedKept([{ text: 'Начало', media: [keptPicture('p1'), linkVideo, otherVideo] }], KEPT);
     renderApp(LINK);
 
     expect(await screen.findByRole('img', { name: 'Фото 1 из 2' })).toBeInTheDocument();
@@ -191,12 +188,15 @@ describe('Without a downloader', () => {
     });
   });
 
-  it.each(['SAVING', 'FAILED'])('offers none of its own while the page is %s', async (pageState) => {
-    syncServer.seed('link', [{ ...post, pageState }]);
-    serverAlone();
-    renderApp(LINK);
+  it.each(['SAVING', 'FAILED'])(
+    'offers none of its own while the page is %s',
+    async (pageState) => {
+      syncServer.seed('link', [{ ...post, pageState }]);
+      serverAlone();
+      renderApp(LINK);
 
-    await screen.findByRole('link', { name: /^Открыть/ });
-    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument();
-  });
+      await screen.findByRole('link', { name: /^Открыть/ });
+      expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument();
+    },
+  );
 });
