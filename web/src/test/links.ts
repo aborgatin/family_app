@@ -117,6 +117,25 @@ export function keptPage(
 }
 
 /**
+ * Seeds the Link with its Kept page (`keptPage`), `fields` more of the Link's row; answers the Kept
+ * page's row.
+ */
+export function seedKeptPage(
+  link: { id: string },
+  author: string,
+  posts: KeptPostSeed[],
+  {
+    incomplete = false,
+    fields = {},
+  }: { incomplete?: boolean; fields?: Record<string, unknown> } = {},
+) {
+  const { page, summary } = keptPage(link, author, posts, incomplete);
+  syncServer.seed('link', [{ ...link, ...summary, ...fields }]);
+  syncServer.seed('kept_page', [page]);
+  return page;
+}
+
+/**
  * The server takes what a Member asks it to get for a Link, at `path`: the Links asked for. Each
  * then changes by `change` of its row, for the next pull.
  */

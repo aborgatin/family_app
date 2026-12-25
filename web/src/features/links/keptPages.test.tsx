@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localStore } from '@/shared/sync/localStore';
 import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { asksForPages, folderRow, keptPage, linkRow, linkRows } from '@/test/links';
+import { asksForPages, folderRow, keptPage, seedKeptPage, linkRow, linkRows } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
 import { backLink } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
@@ -39,10 +39,7 @@ afterEach(() => {
 
 /** The Link has this Kept page: its first post, then its continuations. */
 function seedKept(texts: string[], { incomplete = false, link = {} } = {}) {
-  const { page, summary } = keptPage(post, 'olga.hike', texts, incomplete);
-  syncServer.seed('link', [{ ...post, ...summary, ...link }]);
-  syncServer.seed('kept_page', [page]);
-  return page;
+  return seedKeptPage(post, 'olga.hike', texts, { incomplete, fields: link });
 }
 
 const thread = (posts: number) =>

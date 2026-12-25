@@ -29,8 +29,7 @@ step with the headings).
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
   FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
   CoverHeader, DefaultCover, StepperRow, TextRow, CutText, ProgressRow, VideoPlayer, PictureStrip,
-  PictureViewer,
-  Toast, Spinner
+  PictureViewer, Toast, Spinner
 
 ## Tokens
 

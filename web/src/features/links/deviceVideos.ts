@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ApiError, asApiError, NETWORK_UNAVAILABLE, subscribeServerReachable } from '@/shared/api';
+import { ApiError, subscribeServerReachable } from '@/shared/api';
 import { deviceValue } from '@/shared/deviceStorage';
 import {
   completeVideos,
@@ -10,6 +10,7 @@ import {
   pieceUrl,
 } from '@/shared/files';
 import { backoff } from '@/shared/retry';
+import { waitsForConnection, wholeBody } from './connection';
 import { readVideo } from './videosApi';
 
 /*
@@ -191,9 +192,6 @@ export async function keepOnly(videoIds: ReadonlySet<string>) {
 
 type Outcome = 'saved' | 'stopped' | 'paused' | SaveFailure;
 
-/** Answers of a server that is being updated: it is back in a moment. */
-const COMING_BACK = [502, 503, 504];
-
 /** Fetches and keeps what is missing of the video, piece by piece; `onPiece` after each. */
 async function save(
   { videoId, size }: QueuedVideo,
@@ -214,7 +212,7 @@ async function save(
       const length = piece.end - piece.start + 1;
       const fits = await deviceVideos.fetch(pieceUrl(piece), async () => {
         const response = await readVideo(videoId, piece.start, piece.end, signal);
-        const bytes = await bytesOf(response);
+        const bytes = await wholeBody(() => response.arrayBuffer());
         if (signal.aborted) return undefined;
         if (bytes.byteLength !== length) throw new ApiError(0, 'unknown');
         return new Response(bytes, {
@@ -231,19 +229,8 @@ async function save(
     return 'saved';
   } catch (failure: unknown) {
     if (signal.aborted) return 'stopped';
-    const { code, status } = asApiError(failure);
     // Without a session, as without a connection, the others would fail too.
-    const wait = code === NETWORK_UNAVAILABLE || status === 401 || COMING_BACK.includes(status);
-    return wait ? 'paused' : 'failed';
-  }
-}
-
-/** The body can break off too, as when the phone goes to sleep. */
-async function bytesOf(response: Response): Promise<ArrayBuffer> {
-  try {
-    return await response.arrayBuffer();
-  } catch {
-    throw new ApiError(0, NETWORK_UNAVAILABLE);
+    return waitsForConnection(failure) ? 'paused' : 'failed';
   }
 }
 

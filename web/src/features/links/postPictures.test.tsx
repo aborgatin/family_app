@@ -4,7 +4,7 @@ import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
 import {
   folderRow,
-  keptPage,
+  seedKeptPage,
   keptPicture,
   linkRow,
   linkRows,
@@ -41,9 +41,7 @@ afterEach(() => {
 });
 
 function seedKept(posts: KeptPostSeed[], link: Record<string, unknown> = {}) {
-  const { page, summary } = keptPage(post, 'anna.kino', posts);
-  syncServer.seed('link', [{ ...post, ...summary, ...link }]);
-  syncServer.seed('kept_page', [page]);
+  seedKeptPage(post, 'anna.kino', posts, { fields: link });
 }
 const strips = () => screen.queryAllByRole('group', { name: 'Фотографии' });
 /** The strip at this place on the screen, from 0. */

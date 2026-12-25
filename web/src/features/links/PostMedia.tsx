@@ -11,7 +11,10 @@ import { useOpenPicture } from './useOpenPicture';
  */
 export function PostMedia({ link, post }: { link: Link; post: KeptPost | undefined }) {
   if (post === undefined || post.media.length === 0) return null;
-  return <Media link={link} media={post.media} />;
+  // Other pictures, as the page was got again, start anew: those before aren't kept any more, also
+  // one still on its way.
+  const pictures = post.media.map(({ pictureId }) => pictureId).join();
+  return <Media key={pictures} link={link} media={post.media} />;
 }
 
 function Media({ link, media }: { link: Link; media: readonly KeptMedia[] }) {

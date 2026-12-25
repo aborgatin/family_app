@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openedFrom } from '@/shared/ui';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, keptPage, keptPicture, linkRow, type KeptPostSeed } from '@/test/links';
+import { folderRow, seedKeptPage, keptPicture, linkRow, type KeptPostSeed } from '@/test/links';
 import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
 import { picturesIn, postPicturesServer } from '@/test/postPictures';
 import { renderApp } from '@/test/renderApp';
@@ -33,9 +33,7 @@ afterEach(() => {
 });
 
 function seedKept(...posts: KeptPostSeed[]) {
-  const { page, summary } = keptPage(post, 'anna.kino', posts);
-  syncServer.seed('link', [{ ...post, ...summary }]);
-  syncServer.seed('kept_page', [page]);
+  seedKeptPage(post, 'anna.kino', posts);
 }
 const picture = (name: string) => screen.findByRole('button', { name });
 const viewer = (name: string) => screen.findByRole('dialog', { name });

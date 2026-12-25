@@ -947,14 +947,13 @@ const swiper = async (page, element) => {
     await touch("touchEnd");
   };
 };
-const isTouch = (page) => page.evaluate(() => matchMedia("(pointer: coarse)").matches);
 /** On the carousel: a finger's swipe on a phone, the button and the keys with a mouse; back at 2. */
-const swipeStrip = async (page) => {
+const swipeStrip = async (page, { hasTouch }) => {
   const strip = page.getByRole("group", { name: "Фотографии" });
   const at = (place) => page.getByText(`${place}/16`, { exact: true }).waitFor();
   const height = (await strip.boundingBox()).height;
   await at(1);
-  if (await isTouch(page)) {
+  if (hasTouch) {
     const swipe = await swiper(page, strip);
     await swipe(-220);
     await at(2);
@@ -983,7 +982,7 @@ const swipeStrip = async (page) => {
  * (its video isn't among them), and on a phone zooms in, where a swipe moves only the picture; goes
  * back to find the Link's screen as it was, and opens it again, to stand at the second.
  */
-const viewPictures = async (page) => {
+const viewPictures = async (page, { hasTouch }) => {
   const viewer = page.getByRole("dialog");
   const at = (place) => viewer.getByText(`${place}/15`, { exact: true }).waitFor();
   const pages = viewer.getByRole("group", { name: "Фотографии" });
@@ -993,7 +992,7 @@ const viewPictures = async (page) => {
   await picture.click();
   await at(1);
   const scrolled = await page.evaluate(() => window.scrollY);
-  if (await isTouch(page)) {
+  if (hasTouch) {
     const swipe = await swiper(page, pages);
     await swipe(220);
     await at(1);

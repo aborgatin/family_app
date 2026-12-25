@@ -60,6 +60,31 @@ describe('PictureViewer', () => {
     expect(pages().scrollLeft).toBe(0);
   });
 
+  it('names what is about to be seen, from where it opens', () => {
+    const onNear = vi.fn<(place: number) => void>();
+    render(<PictureViewer items={pictures(6)} start={3} onNear={onNear} onClose={vi.fn()} />);
+    const near = () => [...new Set(onNear.mock.calls.flat())];
+    expect(near()).toEqual([2, 3, 4]);
+
+    act(() => {
+      scrollStrip(pages(), 4);
+    });
+
+    expect(near()).toEqual([2, 3, 4, 5]);
+  });
+
+  it('says why a picture isn’t there, in its place', () => {
+    render(
+      <PictureViewer
+        items={[...pictures(1), { src: null, message: 'Позже' }]}
+        start={1}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(within(viewer()).getByRole('group', { name: 'Фото 2 из 2' })).toHaveTextContent('Позже');
+  });
+
   it('is left by «Назад» and by Esc', async () => {
     const user = userEvent.setup();
     const { onClose, unmount } = open(2);

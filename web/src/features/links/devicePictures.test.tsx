@@ -5,13 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportServerReachable } from '@/shared/api/serverReachable';
 import { wipeLocalStore } from '@/shared/sync/localStore';
 import { anna, boris, sessionHandler } from '@/test/fixtures';
-import { folderRow, keptPage, keptPicture, linkRow } from '@/test/links';
+import { pass } from '@/test/fakeTime';
+import { folderRow, seedKeptPage, keptPicture, linkRow } from '@/test/links';
+import { confirmDelete } from '@/test/listMenu';
+import { pickFromMoreMenu } from '@/test/navBar';
 import { keepAway } from '@/test/nearWindow';
 import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
 import { keptPostPictures, picturesIn, postPicturesServer } from '@/test/postPictures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { reconnect, syncServer } from '@/test/syncServer';
+import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 import { layOutLines } from '@/test/textLines';
 
 // The pictures of Kept pages on this device (spec #305, ticket #311): kept once seen, shown without a
@@ -31,18 +34,16 @@ beforeEach(() => {
   layOutStrips();
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 /** The Link with a post of these pictures. */
 function seedPost(...pictureIds: string[]) {
-  const { page, summary } = keptPage(post, 'anna.kino', [
+  return seedKeptPage(post, 'anna.kino', [
     { text: 'Для всей семьи', media: pictureIds.map((id) => keptPicture(id)) },
   ]);
-  syncServer.seed('link', [{ ...post, ...summary }]);
-  syncServer.seed('kept_page', [page]);
-  return page;
 }
 const strip = () => screen.findByRole('group', { name: 'Фотографии' });
 /** Waits until exactly these pictures are on show in the strip. */
@@ -112,9 +113,12 @@ describe('A picture of a post', () => {
     await shown('p1');
   });
 
-  it('comes while the server is only being updated, or the session has ended', async () => {
+  it.each([
+    ['the server is only being updated', 502],
+    ['the session has ended', 401],
+  ])('still comes when %s', async (_, status) => {
     const pictures = postPicturesServer();
-    pictures.failWith(502);
+    pictures.failWith(status);
     seedPost('p1');
     renderApp(LINK);
     expect(await screen.findByText('Фото появится, когда будет интернет')).toBeInTheDocument();
@@ -127,6 +131,26 @@ describe('A picture of a post', () => {
     });
 
     await shown('p1');
+  });
+
+  it('is tried again with those beside it after 5 seconds, however many wait', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const pictures = postPicturesServer();
+    pictures.failWith(502);
+    seedPost('p1', 'p2', 'p3');
+    renderApp(LINK);
+    await screen.findAllByText('Фото появится, когда будет интернет');
+    act(() => {
+      scrollStrip(screen.getByRole('group', { name: 'Фотографии' }), 1);
+    });
+    await waitFor(() => {
+      expect(screen.getAllByText('Фото появится, когда будет интернет')).toHaveLength(3);
+    });
+    pictures.work();
+
+    await pass(5_000);
+
+    await shown('p1', 'p2', 'p3');
   });
 
   it('the server doesn’t have says so', async () => {
@@ -209,6 +233,59 @@ describe('The pictures kept on the device', () => {
     await waitFor(() => {
       expect(keptPostPictures()).toEqual(['p2']);
     });
+  });
+
+  it('go as the post is deleted here, and stay gone while that is unsent', async () => {
+    const pictures = postPicturesServer();
+    const page = seedPost('p1', 'p2');
+    const user = userEvent.setup();
+    renderApp(LINK);
+    await shown('p1', 'p2');
+    // A pull is on its way that has the page once more, from before it was deleted here.
+    const release = syncServer.holdPulls();
+    const pulls = syncServer.pulls.length;
+    syncServer.change('kept_page', page.id, { author: 'anna.kino.new' });
+    syncServer.change('link', post.id, { note: 'Для похода' });
+    await announceChanges();
+    await waitFor(() => {
+      expect(syncServer.pulls.length).toBeGreaterThan(pulls);
+    });
+    server.use(http.post('/api/sync/push', () => HttpResponse.error()));
+
+    await pickFromMoreMenu(user, 'Удалить сохранённое');
+    await confirmDelete(user);
+
+    await waitFor(() => {
+      expect(keptPostPictures()).toEqual([]);
+    });
+    release();
+    expect(await screen.findByDisplayValue('Для похода')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Фотографии' })).not.toBeInTheDocument();
+    expect(keptPostPictures()).toEqual([]);
+    expect(pictures.requests).toEqual(['p1', 'p2']);
+  });
+
+  it('are none of one that arrives when the post on show was got again without it', async () => {
+    const pictures = postPicturesServer();
+    const release = pictures.hold();
+    const page = seedPost('p1');
+    renderApp(LINK);
+    await waitFor(() => {
+      expect(pictures.requests).toEqual(['p1']);
+    });
+
+    syncServer.change('kept_page', page.id, {
+      parts: [{ kind: 'POST', text: 'Новый', media: [keptPicture('p5')] }],
+    });
+    reconnect();
+    await screen.findByText('Новый');
+    release();
+
+    await shown('p5');
+    await waitFor(() => {
+      expect(keptPostPictures()).toContain('p5');
+    });
+    expect(keptPostPictures()).toEqual(['p5']);
   });
 
   it('stay until a pull has said which Links there are', async () => {

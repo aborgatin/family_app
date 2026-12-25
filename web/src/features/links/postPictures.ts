@@ -1,18 +1,13 @@
 import { useEffect, useState } from 'react';
-import {
-  api,
-  ApiError,
-  asApiError,
-  NETWORK_UNAVAILABLE,
-  subscribeServerReachable,
-} from '@/shared/api';
+import { api, subscribeServerReachable } from '@/shared/api';
 import { postPictures } from '@/shared/files';
 import { backoff } from '@/shared/retry';
+import { waitsForConnection, wholeBody } from './connection';
 import { postPictureUrl } from './keptPagesApi';
 
 /*
  * The pictures of Kept pages on show (spec #305, ticket #311): each from this device once it was
- * seen here, else from the server, which it is then kept from. Never fetched ahead for later.
+ * seen here, else from the server, and then kept here. Never fetched ahead for later.
  */
 
 /**
@@ -21,28 +16,17 @@ import { postPictureUrl } from './keptPagesApi';
  */
 export type PostPicture = { src: string } | 'waiting' | 'gone';
 
-/** Answers of a server that is being updated: it is back in a moment. */
-const COMING_BACK = [502, 503, 504];
-
-/** Whether the picture may still come: no connection, no session, or the server is away. */
-function mayCome(failure: unknown): boolean {
-  const { code, status } = asApiError(failure);
-  return code === NETWORK_UNAVAILABLE || status === 401 || COMING_BACK.includes(status);
-}
-
 /** Forgets the pictures kept on this device but these. */
 export async function keepOnlyPictures(pictureIds: ReadonlySet<string>): Promise<void> {
-  const urls = new Set(
-    [...pictureIds].map((id) => new URL(postPictureUrl(id), window.location.origin).href),
-  );
+  const urls = new Set([...pictureIds].map(postPictureUrl));
   await postPictures.forgetExcept((url) => urls.has(url));
 }
 
 /**
  * The picture from this device, else from the server, and then kept here if it can be, while it is
- * `wanted`: it isn't when its screen, maybe with its Link, went before it arrived.
+ * `stillWanted`: it isn't when its screen, maybe with its Link, went before it arrived.
  */
-async function readPicture(pictureId: string, wanted: () => boolean): Promise<Blob> {
+async function readPicture(pictureId: string, stillWanted: () => boolean): Promise<Blob> {
   const url = postPictureUrl(pictureId);
   const kept = await postPictures.get(url);
   if (kept !== undefined) return kept.blob();
@@ -51,14 +35,11 @@ async function readPicture(pictureId: string, wanted: () => boolean): Promise<Bl
   await postPictures
     .fetch(url, async () => {
       const response = await downloading;
-      return wanted() ? response.clone() : undefined;
+      return stillWanted() ? response.clone() : undefined;
     })
     .catch(() => undefined);
   const response = await downloading;
-  // The connection can break off in the middle of it too.
-  return response.blob().catch(() => {
-    throw new ApiError(0, NETWORK_UNAVAILABLE);
-  });
+  return wholeBody(() => response.blob());
 }
 
 /**
@@ -70,6 +51,7 @@ function pictureReader() {
   const reading = new Set<string>();
   const pictures = new Map<string, PostPicture>();
   const retry = backoff(5000, 5 * 60_000);
+  let retryPlanned = false;
   let show: ((pictures: ReadonlyMap<string, PostPicture>) => void) | undefined;
 
   async function read(pictureId: string) {
@@ -81,7 +63,7 @@ function pictureReader() {
       const blob = await readPicture(pictureId, () => showing === show);
       picture = { src: URL.createObjectURL(blob) };
     } catch (failure: unknown) {
-      picture = mayCome(failure) ? 'waiting' : 'gone';
+      picture = waitsForConnection(failure) ? 'waiting' : 'gone';
     }
     if (showing !== show) {
       // Stopped meanwhile.
@@ -91,8 +73,18 @@ function pictureReader() {
     reading.delete(pictureId);
     pictures.set(pictureId, picture);
     showing(new Map(pictures));
-    if (picture === 'waiting') retry.failed(readWaiting);
+    if (picture === 'waiting') planRetry();
     else retry.worked();
+  }
+
+  /** One for all that wait: another that fails before it doesn't put it off. */
+  function planRetry() {
+    if (retryPlanned) return;
+    retryPlanned = true;
+    retry.failed(() => {
+      retryPlanned = false;
+      readWaiting();
+    });
   }
 
   function readWaiting() {
@@ -121,6 +113,7 @@ function pictureReader() {
         show = undefined;
         unsubscribe();
         retry.cancel();
+        retryPlanned = false;
         reading.clear();
         for (const picture of pictures.values()) {
           if (typeof picture === 'object') URL.revokeObjectURL(picture.src);

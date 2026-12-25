@@ -2019,6 +2019,7 @@ the cards the Member may see (their own and the Children's); the client still fi
     - Without a connection or a session, or while the server is being updated (502 to 504), one not
       here yet says «Фото появится, когда будет интернет». It is tried again when the server is
       reachable, and after 5 seconds doubling to 5 minutes. Any other failure: «Фото недоступно».
+      Which failures only wait is in `connection.ts`, for Device copies too.
     - `PostPictureKeeper`, mounted beside every screen in `app/routes.tsx`, drops those no Kept page
       of the Member names, from `usePulledRows('kept_page')`, so none before a pull has brought
       them. A Link takes its Kept page along, here too. All go on logout and as another Member logs
@@ -2315,6 +2316,7 @@ helper a second test file needs moves here.
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
 | `keptPage(link, author, posts, incomplete)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
+| `seedKeptPage(link, author, posts, {incomplete, fields})` (`@/test/links`) | the Link seeded with its Kept page, `fields` more of the Link's row; answers the Kept page's row |
 | `takesAsking(path, change)`, `asksForPages()` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull; the same for their pages, each `SAVING` since |
 | `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
 | `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |

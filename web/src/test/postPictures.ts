@@ -10,7 +10,7 @@ import { server } from './server';
  */
 
 /** The cache that keeps the pictures a Member has seen. */
-export const POST_PICTURE_CACHE = 'family-app-post-pictures';
+const POST_PICTURE_CACHE = 'family-app-post-pictures';
 
 const PATH = '/api/links/kept-pages/pictures/';
 

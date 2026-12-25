@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { asksForPages, folderRow, keptPage, linkRow, linkRows } from '@/test/links';
+import { asksForPages, folderRow, seedKeptPage, linkRow, linkRows } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
 import { confirmDelete } from '@/test/listMenu';
 import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
@@ -35,10 +35,7 @@ beforeEach(() => {
 
 /** The Link has a Kept page of these posts; `link`: more of its row. */
 function seedKept(texts: string[], link: Record<string, unknown> = {}) {
-  const { page, summary } = keptPage(post, 'olga.hike', texts);
-  syncServer.seed('link', [{ ...post, ...summary, ...link }]);
-  syncServer.seed('kept_page', [page]);
-  return page;
+  return seedKeptPage(post, 'olga.hike', texts, { fields: link });
 }
 
 const opened = () => screen.findByRole('heading', { level: 1, name: 'Аптечка в поход' });
