@@ -3385,6 +3385,7 @@ export default {
           { id: "ideas", daysAgo: 0 },
           { id: "home-tabs-list-icons", daysAgo: 0 },
           { id: "choose-modules", daysAgo: 0 },
+          { id: "lessons", daysAgo: 0 },
         ),
         { waitFor: 'role=link[name=/Медкарта/]' },
       ],

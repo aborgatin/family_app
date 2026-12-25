@@ -62,6 +62,16 @@ final class LessonsRule {
     return new LessonsRule(course, today).standing();
   }
 
+  /**
+   * Whether the Course has a Lesson on {@code day} by its schedule: from its first day to the last
+   * one of a finished Course, outside its Breaks. What a change makes of that Lesson doesn't
+   * matter.
+   */
+  static boolean hasScheduledLesson(CourseRecords course, LocalDate day) {
+    LessonsRule rule = new LessonsRule(course, day);
+    return !day.isBefore(course.firstDay()) && !rule.isAfterLast(day) && rule.hasLessonOn(day);
+  }
+
   private CourseStanding standing() {
     List<Lesson> lessons = lessons();
     List<Lesson> past =
@@ -107,7 +117,7 @@ final class LessonsRule {
     for (LocalDate day = course.firstDay();
         toCome < NEXT_LESSONS && !isAfterLast(day) && !isWithoutLessonsFrom(day);
         day = day.plusDays(1)) {
-      if (!isScheduled(day) || isInBreak(day) || changed.contains(day)) {
+      if (!hasLessonOn(day) || changed.contains(day)) {
         continue;
       }
       lessons.add(new Lesson(day, null, null, false, false));
@@ -124,6 +134,11 @@ final class LessonsRule {
     return version == null
         || (version.getValue().isEmpty() && version.getKey().equals(versions.lastKey()))
         || course.breaks().stream().anyMatch(days -> days.lastDay() == null && days.has(day));
+  }
+
+  /** Whether {@code day} is a weekday of the schedule outside the Breaks. */
+  private boolean hasLessonOn(LocalDate day) {
+    return isScheduled(day) && !isInBreak(day);
   }
 
   private boolean isScheduled(LocalDate day) {

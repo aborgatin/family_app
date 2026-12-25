@@ -181,13 +181,14 @@ publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications`
 `UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
 `notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
 `Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp →
-goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links`
-(`Links`, #265), `mcp → recipes` (`Recipes`, `RecipeCovers`, `RecipeFields`, #254), `mcp → error`,
-and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
-`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
-(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
-allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
-from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp →
+lessons` (`Courses`, #340), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
+`RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
+(`lists` reaches Members through `Operation.memberId()`, and `family` for the
+`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
+and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
+when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
+only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
 Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp`, `time` and `text` go
 beyond that scope on purpose, because none of them belongs to the Family domain and each is shared
@@ -1237,10 +1238,13 @@ by the push; read by the pull (rules: sync.md "Courses") and, computed, through 
 
 - `Courses` (public, #339): `seenBy(memberId)`, the Courses a Member sees (a Child's and their own,
   finished ones included) as they stand today, by name; `toPayOn(day)`, every Member's Courses due a
-  Payment with an uncancelled Lesson on that day, for the Reminder. Each is a `CourseOverview`: its
-  person, name, Package, finished day, Payments (newest first) and `CourseStanding`, that is the
-  count, whether it is due, the next and the past `Lesson`s. One query per table, then the rule in
-  memory. Tested by `CoursesTest`.
+  Payment with an uncancelled Lesson on that day, for the Reminder.
+  Each is a `CourseOverview`: its person, name, Package, first and finished day, Payments (newest
+  first) and `CourseStanding`, that is the count, whether it is due, the next and the past
+  `Lesson`s. One query per table, then the rule in memory. For the Assistants' writes (#340) it also
+  has the app's own day limits, `takesLessonOn` and `takesPaymentOn`, and `Courses` has
+  `hasScheduledLesson(courseId, day)`, for undoing a move. Tested by `CoursesTest`, the limits by
+  `mcp.McpLessonsToolsTest`.
 - `LessonsRule`: the server's copy of the web's counting rule and «Due a Payment»
   (`courseLessons.ts`, frontend.md "Lessons"), pure, given the day. `LessonsRuleCasesTest` runs
   every case of the web's `courseLessons.json`, so change the rule there first; a field of a Course
