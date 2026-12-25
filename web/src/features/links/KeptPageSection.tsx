@@ -47,20 +47,17 @@ export function KeptPageSection({
   link,
   page,
   asking,
-  articles,
 }: {
   link: Link;
   /** As `useKeptPage` gives it. */
   page: KeptPage | null | undefined;
   asking: AskingForPage;
-  /** Whether the server keeps articles (`useKeepsArticles`). */
-  articles: boolean;
 }) {
   const { t } = useTranslation();
   // The reading screen gives it back, so that this one still goes back to where it was opened from.
   const from: unknown = useLocation().state;
   if (page === undefined) return null;
-  if (page === null) return <Keeping link={link} asking={asking} articles={articles} />;
+  if (page === null) return <Keeping link={link} asking={asking} />;
 
   const heading = keptPageHeading(page, t);
   const [first] = page.posts;
@@ -91,17 +88,9 @@ export function KeptPageSection({
   );
 }
 
-function Keeping({
-  link,
-  asking,
-  articles,
-}: {
-  link: Link;
-  asking: AskingForPage;
-  articles: boolean;
-}) {
+function Keeping({ link, asking }: { link: Link; asking: AskingForPage }) {
   const { t } = useTranslation();
-  const { failure, ask, noArticle } = asking;
+  const { failure, ask, noArticle, articles } = asking;
   const state = keepingState(link);
   if (state === undefined && failure === undefined && !noArticle) return null;
 

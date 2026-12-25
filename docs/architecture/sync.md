@@ -439,10 +439,12 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `videoState` (#268) is how far the server is with getting the video, `null` when it never tried or
   has it; a push of it is left out.
   `pageState` and `keptPosts`, `keptPictures`, `keptIncomplete` (#308) are how far keeping the
-  Link's page is, or getting it again, and what its Kept page holds; `pageReadable` (#315) is
-  whether the server can read the address's page to keep it. A push of them is left out.
+  Link's page is, or getting it again, and what its Kept page holds (`keptPosts` is 0 of an
+  article, #319); `pageReadable` (#315) is whether the address is a post's the server can read,
+  never an article's. A push of them is left out.
 - **Kept pages** (`kept_page`, ticket #308; owned by `links`): `linkId`, `author` and `parts`, a
-  list in order of `{kind, text, media?}`; `media`, only of a part that shows something, is a list
+  list in order of `{kind, text, media?}` (`kind`: `POST`, or of an article `HEADING`, `PARAGRAPH`
+  and `PICTURE`, #319); `media`, only of a part that shows something, is a list
   in order of `{kind, pictureId, width, height, linkVideo?}` (#310; a `VIDEO` has its cover's, or
   `null`s; `linkVideo: true` is of the one whose file the Link's `videoId` is, if it has any, #314).
   The pictures themselves don't sync. A client leaves out a `kind` it doesn't know, of either. Only

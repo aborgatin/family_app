@@ -218,7 +218,7 @@ export function canAskForPage(link: Link): boolean {
 const storedArticles = deviceValue('family-app.link-articles');
 
 /** Whether the server has the trial of keeping articles on. */
-export function useKeepsArticles(): boolean {
+function useKeepsArticles(): boolean {
   return useServerOffer(storedArticles, keepsArticles);
 }
 
@@ -226,9 +226,9 @@ export function useKeepsArticles(): boolean {
  * Whether «⋯» offers to keep the article («Сохранить текст»): none is there or on its way, and the
  * trial is on. One that wasn't found or failed may be tried again.
  */
-export function canAskForArticle(link: Link, trial: boolean): boolean {
+export function canAskForArticle(link: Link, articles: boolean): boolean {
   return (
-    trial &&
+    articles &&
     link.address !== null &&
     link.version !== undefined &&
     isArticle(link) &&
@@ -238,8 +238,8 @@ export function canAskForArticle(link: Link, trial: boolean): boolean {
 }
 
 /** Whether the server takes asking again for what the Link has or failed to get. */
-export function canAskAgain(link: Link, trial: boolean): boolean {
-  return trial || !isArticle(link);
+export function canAskAgain(link: Link, articles: boolean): boolean {
+  return articles || !isArticle(link);
 }
 
 function isUnderWay({ pageState }: Link): boolean {
@@ -249,10 +249,11 @@ function isUnderWay({ pageState }: Link): boolean {
 /**
  * Asks for the Link's page to be kept, or got again; `failure` is why asking didn't work.
  * `noArticle`: the page the server read since this screen was opened has none, which the next visit
- * doesn't say again.
+ * doesn't say again. `articles`: whether the server takes asking for an article.
  */
 export function useAskForPage(link: Link, askForPage: Links['askForPage']) {
   const { id, version, pageState } = link;
+  const articles = useKeepsArticles();
   const [awaited, setAwaited] = useState(isUnderWay(link));
   if (!awaited && isUnderWay(link)) setAwaited(true);
   /** The Link as it was when asked last: its answer may be there with the very next pull. */
@@ -266,7 +267,8 @@ export function useAskForPage(link: Link, askForPage: Links['askForPage']) {
     isArticle(link) ? 'links.article.needsInternet' : 'links.page.needsInternet',
   );
   const answered = awaited || (askedAt !== undefined && askedAt !== version);
-  return { ...asking, noArticle: answered && pageState === 'NOTHING' && isArticle(link) };
+  const noArticle = answered && pageState === 'NOTHING' && isArticle(link);
+  return { ...asking, noArticle, articles };
 }
 
 export type AskingForPage = ReturnType<typeof useAskForPage>;

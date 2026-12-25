@@ -3,9 +3,9 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEGABYTE } from '@/test/deviceVideos';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, linkRow, linkRows } from '@/test/links';
+import { folderRow, keepsArticles, linkRow, linkRows } from '@/test/links';
 import { videoFile, videosServer } from '@/test/linkVideos';
-import { navBarButton } from '@/test/navBar';
+import { findNavBarButton, navBarButton } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -203,17 +203,17 @@ describe('A Link with a video', () => {
 
   it('says playing needs a connection while there is none, and plays once it is back', async () => {
     const videos = videosServer();
+    keepsArticles();
     syncServer.seed('link', [kept]);
     renderApp(`/links/${film.id}`);
-    await player();
+    const before = await player();
+    // What the screen asks when it opens is answered: a later answer would bring the player back.
+    await findNavBarButton('Ещё');
 
     syncServer.goOffline();
-    await waitFor(() => {
-      // An answer sent before that brings the player back, which then fails again.
-      const shown = screen.queryByLabelText('Дюна', { selector: 'video' });
-      if (shown) fireEvent.error(shown);
-      expect(screen.getByText('Чтобы посмотреть видео, нужен интернет')).toBeInTheDocument();
-    });
+    fireEvent.error(before);
+
+    expect(await screen.findByText('Чтобы посмотреть видео, нужен интернет')).toBeInTheDocument();
     expect(screen.queryByLabelText('Дюна', { selector: 'video' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Название' })).toHaveValue('Дюна');
     expect(videos.reads).toEqual([]);

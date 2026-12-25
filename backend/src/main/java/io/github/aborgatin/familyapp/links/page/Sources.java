@@ -58,7 +58,7 @@ public class Sources {
   }
 
   /** Whether the trial of keeping articles is on. */
-  public boolean keepArticles() {
+  public boolean keepsArticles() {
     return articles.on();
   }
 
@@ -94,16 +94,27 @@ public class Sources {
       return new Reading.Nothing();
     }
     Optional<SourceReader> reader = readerOf(page.get());
-    if (reader.isEmpty() && isAtSource(page.get())) {
+    if (reader.isPresent()) {
+      return read(() -> reader.get().read(page.get(), pages));
+    }
+    if (isAtSource(page.get())) {
       return new Reading.Nothing();
     }
-    if (reader.isEmpty() && !articles.on()) {
+    if (!articles.on()) {
       return new Reading.Refused(); // Asked for before the trial ended.
     }
+    return read(() -> articles.read(page.get(), pages));
+  }
+
+  /** A {@link SourceReader#read}, or the same of an article. */
+  @FunctionalInterface
+  private interface PageRead {
+    Optional<Reading.Found> read() throws NotReadException;
+  }
+
+  private static Reading read(PageRead page) {
     try {
-      return (reader.isPresent()
-              ? reader.get().read(page.get(), pages)
-              : articles.read(page.get(), pages))
+      return page.read()
           .<Reading>map(found -> new Reading.Found(found.content().fitted(), found.stopped()))
           .orElseGet(Reading.Nothing::new);
     } catch (NotReadException e) {

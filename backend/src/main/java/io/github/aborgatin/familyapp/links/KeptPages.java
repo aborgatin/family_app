@@ -202,7 +202,7 @@ class KeptPages implements SyncableTable {
 
   /** Whether the trial of keeping articles is on (ticket #319). */
   boolean keepsArticles() {
-    return sources.keepArticles();
+    return sources.keepsArticles();
   }
 
   /** Whether what the server is refused may still come: there is a home downloader. */

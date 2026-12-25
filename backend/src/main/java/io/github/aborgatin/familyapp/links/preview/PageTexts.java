@@ -293,7 +293,7 @@ public record PageTexts(@Nullable String title, @Nullable String description) {
 
   /** The text cleaned and on one line, whole; {@code null} when nothing of it is left. */
   @Nullable
-  static String line(@Nullable String text) {
+  public static String line(@Nullable String text) {
     String line = text == null ? "" : oneLine(printable(text));
     return line.isEmpty() ? null : line;
   }

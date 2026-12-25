@@ -34,6 +34,9 @@ class RussianCopyTest {
               "java/io/github/aborgatin/familyapp/links/StartingFolders.java",
               "seed data: the name of the Folder a Member starts with"),
           Map.entry(
+              "java/io/github/aborgatin/familyapp/links/page/ArticleText.java",
+              "words of other sites' pages that are no text of an article: only looked for (#319)"),
+          Map.entry(
               "java/io/github/aborgatin/familyapp/links/preview/PageTexts.java",
               "a post's title and description, stored like the page's own words (I1)"),
           Map.entry(

@@ -15,7 +15,7 @@ import {
   type ArticlePartSeed,
 } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
-import { confirmDelete } from '@/test/listMenu';
+import { confirmDelete, menuEntries } from '@/test/listMenu';
 import { backLink, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -33,6 +33,8 @@ const article = linkRow(1, cinema.id, 'https://velo.example/kak-vybrat', {
 });
 const FOLDER = `/links/folders/${cinema.id}`;
 const LINK = `/links/${article.id}`;
+/** Of another Link, on no known source. */
+const OTHER = `/links/${linkRow(2, cinema.id, '').id}`;
 const READING = `${LINK}/read`;
 const SAVE = 'Сохранить текст';
 const NOTHING = 'Не нашли здесь статью';
@@ -64,9 +66,8 @@ const more = () => screen.queryByRole('button', { name: 'Ещё' });
 
 async function entries(user: UserEvent) {
   await openMoreMenu(user);
-  return within(await screen.findByRole('menu'))
-    .getAllByRole('menuitem')
-    .map((entry) => entry.textContent);
+  await screen.findByRole('menu');
+  return menuEntries();
 }
 
 /** The server's answer to `asksForPages`, with the next pull. */
@@ -103,10 +104,11 @@ describe('«Сохранить текст» in «⋯»', () => {
     syncServer.seed('link', [article]);
     const user = userEvent.setup();
     renderApp(LINK);
-    await opened();
 
-    await waitFor(async () => {
-      expect(await entries(user)).toEqual(['Скачать', SAVE]);
+    await openMoreMenu(user);
+
+    await waitFor(() => {
+      expect(menuEntries()).toEqual(['Скачать', SAVE]);
     });
   });
 
@@ -126,7 +128,7 @@ describe('«Сохранить текст» in «⋯»', () => {
     keepsArticles();
     syncServer.seed('link', [{ ...article, address }, linkRow(2, cinema.id, 'https://a.example/')]);
     const user = userEvent.setup();
-    const app = renderApp(`/links/${linkRow(2, cinema.id, '').id}`);
+    const app = renderApp(OTHER);
     expect(await entries(user)).toEqual([SAVE]); // The trial is known to be on by now.
 
     await app.router.navigate(LINK);
@@ -137,8 +139,15 @@ describe('«Сохранить текст» in «⋯»', () => {
 
   it('is not there for a video from the phone', async () => {
     keepsArticles();
-    syncServer.seed('link', [{ ...article, address: null, videoId: 'v1', videoSize: 3e6 }]);
-    renderApp(LINK);
+    syncServer.seed('link', [
+      { ...article, address: null, videoId: 'v1', videoSize: 3e6 },
+      linkRow(2, cinema.id, 'https://a.example/'),
+    ]);
+    const user = userEvent.setup();
+    const app = renderApp(OTHER);
+    expect(await entries(user)).toEqual([SAVE]); // The trial is known to be on by now.
+
+    await app.router.navigate(LINK);
     await opened();
 
     expect(more()).not.toBeInTheDocument();
@@ -335,14 +344,15 @@ describe('A kept article', () => {
     });
   });
 
-  it('is got again and deleted while the trial is on', async () => {
+  it('is got again, or deleted, while the trial is on', async () => {
     keepsArticles();
     const asked = asksForPages();
     seedArticle();
     const user = userEvent.setup();
     renderApp(LINK);
-    await waitFor(async () => {
-      expect(await entries(user)).toEqual(['Скачать заново', 'Удалить сохранённое']);
+    await openMoreMenu(user);
+    await waitFor(() => {
+      expect(menuEntries()).toEqual(['Скачать заново', 'Удалить сохранённое']);
     });
 
     await user.click(screen.getByRole('menuitem', { name: 'Скачать заново' }));

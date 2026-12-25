@@ -2010,11 +2010,11 @@ the cards the Member may see (their own and the Children's); the client still fi
     `records`). Getting is online only (`useAskForPage`).
   - **An article** (#319, `isArticle`) is what a Link has or may have when its site is no source's
     (`isAtSource`); a kept one has no posts. «Сохранить текст» in «⋯» (`canAskForArticle`) is there
-    only while the server has the trial on: `useKeepsArticles`, from `GET /api/links/kept-pages`,
-    kept on the device for offline as `useHasDownloader` is (`useServerOffer`). Without it «Скачать
-    заново» and «Попробовать ещё раз» of an article aren't there either; reading, searching and
-    deleting stay. The states have words of their own («Сохраняем текст…»), and a row says «статья»,
-    never its pictures.
+    only while the server has the trial on: `articles` of `useAskForPage`, from `GET
+    /api/links/kept-pages`, kept on the device for offline as `useHasDownloader` is
+    (`useServerOffer`). Without it «Скачать заново» and «Попробовать ещё раз» of an article aren't
+    there either; reading, searching and deleting stay. The states have words of their own
+    («Сохраняем текст…»), and a row says «статья», never its pictures.
     - «Не нашли здесь статью» (`noArticle` of `useAskForPage`) shows only for an answer that came
       while the Link's screen was open, so it is gone with the next visit.
     - The Link's screen has the start of its text, without the title and pictures, and always
@@ -2339,6 +2339,7 @@ helper a second test file needs moves here.
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
 | `keptPage(link, author, posts)`, `seedKeptPage(link, author, posts, fields)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); both seeded, with more `fields` of the Link's row; a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
+| `keptArticle(link, author, parts)`, `keepsArticles(articles)` (`@/test/links`) | `keptPage` of an article, each part a `kind`, its text and maybe `media`; the server has the trial of articles on (off in every test without it) |
 | `takesAsking(path, change)`, `asksForPages()` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull; the same for their pages, each `SAVING` since |
 | `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
 | `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |

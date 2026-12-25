@@ -18,8 +18,6 @@ interface LinkMenuProps {
   page: KeptPage | null | undefined;
   askingForVideo: AskingForVideo;
   askingForPage: AskingForPage;
-  /** Whether the server keeps articles (`useKeepsArticles`). */
-  articles: boolean;
 }
 
 /**
@@ -29,14 +27,7 @@ interface LinkMenuProps {
  * without an entry. How asking goes stands where the video and the post do (`VideoDownload`,
  * `KeptPageSection`).
  */
-export function LinkMenu({
-  link,
-  links,
-  page,
-  askingForVideo,
-  askingForPage,
-  articles,
-}: LinkMenuProps) {
+export function LinkMenu({ link, links, page, askingForVideo, askingForPage }: LinkMenuProps) {
   const { t } = useTranslation();
   /** The Kept page the question is about: one that comes after it went isn't asked about. */
   const [deleting, setDeleting] = useState<string>();
@@ -53,10 +44,10 @@ export function LinkMenu({
 
   const items: NavMenuItem[] = [
     ...(video || post ? [{ label: t('links.download'), onSelect: () => void download() }] : []),
-    ...(canAskForArticle(link, articles)
+    ...(canAskForArticle(link, askingForPage.articles)
       ? [{ label: t('links.article.save'), onSelect: () => void askingForPage.ask() }]
       : []),
-    ...(kept !== undefined && canAskAgain(link, articles)
+    ...(kept !== undefined && canAskAgain(link, askingForPage.articles)
       ? [{ label: t('links.page.again'), onSelect: () => void askingForPage.ask() }]
       : []),
     ...(kept !== undefined

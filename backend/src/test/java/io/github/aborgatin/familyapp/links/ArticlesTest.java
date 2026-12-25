@@ -279,6 +279,14 @@ class ArticlesTest extends PreviewTest {
     assertThat(field(film, "keptIncomplete")).isEqualTo(true);
   }
 
+  /** The pages of all others wait meanwhile. */
+  @Test
+  void aListOfCountlessListsIsReadAsSoonAsAnyPage() throws Exception {
+    askFor(ArticlePage.with("<ul><li>Рама" + "<ul></ul>".repeat(300_000) + "</li></ul>"));
+
+    assertThat(keptParts()).isEqualTo(around("PARAGRAPH • Рама"));
+  }
+
   // Without an article
 
   @Test

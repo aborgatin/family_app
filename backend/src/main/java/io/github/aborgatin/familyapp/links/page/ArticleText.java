@@ -1,14 +1,15 @@
 package io.github.aborgatin.familyapp.links.page;
 
 import io.github.aborgatin.familyapp.links.preview.PageFetch.FetchedPage;
+import io.github.aborgatin.familyapp.links.preview.PageTexts;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -18,7 +19,6 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
-import org.springframework.lang.Nullable;
 
 /**
  * Finds the text of an article among all a page has, and cuts it into the parts of a Kept page. No
@@ -69,34 +69,11 @@ final class ArticleText {
 
   private static final Pattern EMOJI = Pattern.compile("(?i)(^|[\\s_-])(emoji|smiley?)([\\s_-]|$)");
 
-  private static final Pattern PICTURE_FILE =
-      Pattern.compile("(?i).*\\.(jpe?g|png|webp|gif|avif)([?#].*)?");
-
-  /** Drawn by code, or in the page itself: signs and places kept for a picture. */
-  private static final Pattern NO_PHOTO = Pattern.compile("(?i)data:.*|.*\\.svg([?#].*)?");
-
-  /** What the app can't store; asked for only when the page has nothing else. */
-  private static final Pattern NEW_FORMAT = Pattern.compile("(?i).*[./=](webp|avif)([?#&].*)?");
-
-  /** Where a page that gets its pictures late keeps their addresses. */
-  private static final List<String> SETS = List.of("srcset", "data-srcset", "data-lazy-srcset");
-
-  private static final List<String> SOURCES =
-      List.of("data-src", "data-original", "data-lazy-src", "src");
-
-  /** As wide as the app keeps pictures; the original may be too large to be got. */
-  private static final int WIDE_ENOUGH = 1600;
-
-  private static final int AN_ICON = 100;
-
-  /** An address may have commas of its own. */
-  private static final Pattern BETWEEN_CANDIDATES = Pattern.compile("(?<=\\s\\d{1,5}[wx]),|,\\s+");
-
-  /** In pixels, or so many times the usual. */
-  private static final Pattern WIDTH = Pattern.compile("\\d{1,5}(\\.\\d{1,5})?[wx]");
-
   private final FetchedPage page;
   private final List<PagePart> parts = new ArrayList<>();
+  private final ArticlePictures addresses;
+
+  /** Those kept so far: one written twice is kept once. */
   private final Set<URI> pictures = new HashSet<>();
 
   /** The paragraph being read, and how much of it is links. */
@@ -106,6 +83,7 @@ final class ArticleText {
 
   private ArticleText(FetchedPage page) {
     this.page = page;
+    this.addresses = new ArticlePictures(page);
   }
 
   /** The parts of the article on the page, its title first; it takes the page apart. */
@@ -359,18 +337,24 @@ final class ArticleText {
     int number = list.normalName().equals("ol") ? 1 : 0;
     for (Element entry : list.children()) {
       List<Element> inner =
-          entry.select("ul, ol").stream().filter(one -> !one.equals(entry)).toList();
+          entry.select("ul, ol").stream()
+              .filter(one -> !one.equals(entry) && isNextWithin(one, entry, list))
+              .toList();
       Element own = entry.clone();
       own.select("ul, ol").stream().filter(one -> !one.equals(own)).forEach(Node::remove);
       String said = line(own.text());
       if (!said.isEmpty()) {
         lines.add(indent + (number > 0 ? number++ + ". " : "• ") + said);
       }
-      inner.stream()
-          .filter(one -> one.parents().stream().noneMatch(inner::contains))
-          .forEach(one -> lines.addAll(entries(one, indent + "  ")));
+      inner.forEach(one -> lines.addAll(entries(one, indent + "  ")));
     }
     return lines;
+  }
+
+  /** Whether no other list is between; a page may write a list right in a list, as its entry. */
+  private static boolean isNextWithin(Element inner, Element entry, Element list) {
+    Element around = Objects.requireNonNull(inner.parent()).closest("ul, ol");
+    return list.equals(around) || entry.equals(around);
   }
 
   /** A line a row; one that only lays the page out is read as any other element. */
@@ -416,10 +400,8 @@ final class ArticleText {
       text.append(image.attr("alt"));
       return;
     }
-    if (isIcon(image) || leadsAway(image)) {
-      return;
-    }
-    address(image)
+    addresses
+        .address(image)
         .filter(pictures::add)
         .ifPresent(
             address -> {
@@ -428,70 +410,8 @@ final class ArticleText {
             });
   }
 
-  private static boolean isIcon(Element image) {
-    return List.of("width", "height").stream()
-        .map(image::attr)
-        .anyMatch(size -> size.matches("\\d{1,4}(px)?") && number(size) < AN_ICON);
-  }
-
-  /** Whether it is of another article, and leads there; not to its own larger copy. */
-  private boolean leadsAway(Element image) {
-    Element link = image.closest("a[href]");
-    if (link == null) {
-      return false;
-    }
-    String to = link.attr("href");
-    return !to.startsWith("#")
-        && !PICTURE_FILE.matcher(to).matches()
-        && page.address(to).filter(address -> !address.equals(page.address())).isPresent();
-  }
-
-  private Optional<URI> address(Element image) {
-    List<Element> written = new ArrayList<>();
-    written.add(image);
-    if (image.parent() != null && image.parent().normalName().equals("picture")) {
-      written.addAll(image.parent().select("source"));
-    }
-    List<String> all = new ArrayList<>();
-    for (Element one : written) {
-      SETS.stream().map(set -> widest(one.attr(set))).filter(a -> a != null).forEach(all::add);
-    }
-    SOURCES.stream().map(image::attr).filter(address -> !address.isBlank()).forEach(all::add);
-    all.removeIf(address -> NO_PHOTO.matcher(address).matches());
-    return all.stream()
-        .filter(address -> !NEW_FORMAT.matcher(address).matches())
-        .findFirst()
-        .or(() -> all.stream().findFirst())
-        .flatMap(page::address);
-  }
-
-  /** Of a {@code srcset}: the narrowest that is {@link #WIDE_ENOUGH}, else the widest. */
-  @Nullable
-  private static String widest(String set) {
-    String best = null;
-    double bestWidth = -1;
-    for (String candidate : BETWEEN_CANDIDATES.split(set.strip(), -1)) {
-      String[] written = candidate.strip().split("\\s+", 2);
-      double width =
-          written.length == 2 && WIDTH.matcher(written[1]).matches()
-              ? Double.parseDouble(written[1].substring(0, written[1].length() - 1))
-              : 1;
-      boolean better =
-          bestWidth < WIDE_ENOUGH ? width > bestWidth : width >= WIDE_ENOUGH && width < bestWidth;
-      if (better && !written[0].isEmpty()) {
-        best = written[0];
-        bestWidth = width;
-      }
-    }
-    return best;
-  }
-
-  private static int number(String size) {
-    return Integer.parseInt(size.toLowerCase(Locale.ROOT).replace("px", ""));
-  }
-
   private static String line(String text) {
-    return text.replaceAll("[\\s\\u00a0]+", " ").strip();
+    return Objects.requireNonNullElse(PageTexts.line(text), "");
   }
 
   /** The text as a browser shows it: the page's own breaks and spaces are none, `br`s are. */

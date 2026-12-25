@@ -1311,10 +1311,10 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `links.SavedLinksRedoneTest` (the app of today started on a database of `V59`,
     `links.EarlierInstallation`), `links.PreviewsAndCoversTest` (a slow picture doesn't
     hold up a cover) and `links.preview.RealConnectionTest`.
-- **Kept pages** (spec #305, #308): what the page of a Link says, held by the app, so far a Threads
-  post or thread, an Instagram post, or a post of a public Telegram channel. One a Link at most, in
-  one form for every source: the `author` and the `parts` in order (`links.page.KeptPart`: a `kind`,
-  `POST` so far, its text and its media), `kept_page.parts`.
+- **Kept pages** (spec #305, #308): what the page of a Link says, held by the app: a Threads
+  post or thread, an Instagram post, a post of a public Telegram channel, or an article (#319,
+  below). One a Link at most, in one form for every source: the `author` and the `parts` in order
+  (`links.page.KeptPart`: a `kind`, its text and its media), `kept_page.parts`.
   - **The Link's row carries the summary**, for lists: `link.page_state` (`PageState`: `SAVING`,
     `WAITING_FOR_HOME`, `FAILED`, `NOTHING` for a page read with nothing to keep; `null` when it was
     never tried or was deleted, while the post of a Link saved before is tried and after that failed
@@ -1323,9 +1323,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     without one).
   - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
     which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
-    (`knows`, `read`), a `@Component`; `ThreadsReader`, `InstagramReader` and `TelegramReader` so
-    far. It gets `links.preview.PageFetch`, the fetch all of them share: through `SafeFetch`, at
-    most 5 MB, as `FamilyAppLinkPreview/1.0` asking for `text/html`, with no login.
+    (`isAtSource`, `knows`, `read`), a `@Component`; `ThreadsReader`, `InstagramReader` and
+    `TelegramReader` so far. It gets `links.preview.PageFetch`, the fetch all of them share: through
+    `SafeFetch`, at most 5 MB, as `FamilyAppLinkPreview/1.0` asking for `text/html`, with no login.
   - `ThreadsReader` takes the post the address names and what its author added in the same thread,
     in order, from the data in the page; replies, and the author's answers to them, are left out.
     A share address works, by the address it redirects to. From a post in the middle it goes up: a
@@ -1387,7 +1387,7 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     complete, and its text may have changed. `page_state` is `null` from then on, and what is left
     of its tries goes as for any page read in part. When every try fails, or gives nothing that
     takes its place, the old one stays and the Link says `FAILED`. The pull's `pageReadable` tells
-    the client whether `Sources` knows the address, so it has no list of its own; it is worked out
+    the client whether `Sources` knows the address, so it needs no list for that; it is worked out
     for each pull, so a new `SourceReader` reaches Links pulled before only when they change or are
     pulled in full.
   - **Articles** (#319), a trial, off unless `links.articles.enabled`. A page of a site that is no
@@ -1404,10 +1404,13 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       `style` or an attribute hides, blocks whose class or id says ads, comments, «related»), then
       goes to the innermost element with nearly all of the sentences outside links, and cuts it into
       parts: `HEADING` (the title first), `PARAGRAPH` (a whole list or table is one, a line an entry
-      or a row) and `PICTURE` with its caption. A paragraph or a list of nearly only links is left
-      out, with the heading over it. What only a style sheet hides can't be told.
+      or a row) and `PICTURE` with its caption, its address chosen by `ArticlePictures`. A paragraph
+      or a list of nearly only links is left out, with the heading over it. What only a style sheet
+      hides can't be told.
     - A page that needs scripts to show its text has none here. A page of teasers, not an article,
       may be taken for one.
+    - The client offers it by a list of its own (`isAtSource` in `linkAddress.ts`), which counts
+      telegram.org as Telegram's too.
     - An article has no posts: `kept_posts` is 0, which is how a client tells it. The limit of 100
       posts doesn't count its parts.
     - Tested by `links.ArticlesTest` (pages by `links.ArticlePage`), `links.ArticlesOffTest` and
@@ -1832,6 +1835,7 @@ there):
 | `GET/POST /api/shortcut-keys`, `DELETE /api/shortcut-keys/{id}` | the Member's Shortcut keys `[{id, name, createdAt, lastUsedAt}]`, newest first / create from `{name}` (`201`, the only answer with `key`) / revoke (`204`, idempotent) |
 | `GET /api/shortcut/folders`, `POST /api/shortcut/links` (a Shortcut key, no session) | the iOS Shortcut's (`links` above) |
 | `GET /api/links/videos`, `POST /api/links/videos/downloads`    | `{maxBytes, downloads}` / `{linkId}` → `204`: the server gets the Link's video from its source (#268) |
+| `GET /api/links/kept-pages`, `POST /api/links/kept-pages`       | `{articles}` (the trial, #319) / `{linkId}` → `204`: the server gets the Link's page, or gets it again (#315) |
 | `POST /api/downloader/jobs…`, `POST /api/downloader/pages…` (a downloader's key, no session) | the downloaders' (`links` above) |
 | `GET /api/sync/events`                                         | SSE: `changed` `{version}` on connect and after each syncable commit; heartbeats   |
 | `GET /api/password-resets/by-token/{token}` (public)           | `{expiresAt}` or the reset's state error                                           |
@@ -1886,7 +1890,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 404    | `recipe.not_found`                                | uploading a cover for a Recipe that is not there or deleted (`params.recipeId`) |
 | 404    | `recipe.cover_not_found`                          | `GET /api/recipes/covers/{id}`: no such cover, or its object is gone (`params.coverId`) |
 | 404    | `link.not_found`                                  | `POST /api/links/videos` again for a Link deleted since, `POST /api/links/videos/downloads` for one the Member doesn't see (`params.linkId`); `folder.not_found` for an upload's Folder |
-| 409    | `link.source_unknown`                             | `POST /api/links/kept-pages` for a Link whose site no reader knows, while the trial of articles is off (`params.linkId`); a Link the Member doesn't see is `link.not_found` |
+| 409    | `link.source_unknown`                             | `POST /api/links/kept-pages` for a Link whose address no reader knows; with the trial of articles on, only one on a known source's site (`params.linkId`); a Link the Member doesn't see is `link.not_found` |
 | 404    | `link.video_not_found`                            | `GET /api/links/videos/{id}`: no Link the Member sees has it, or its object is gone or damaged (`params.videoId`) |
 | 409    | `link.video_exists`                               | `POST /api/links/videos/downloads`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
@@ -2302,6 +2306,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `links.ThreadsPage` | a test that needs a Threads page: made-up posts in the shape of a real one |
   | `links.InstagramPage` | a test that needs the embed page of an Instagram post: a made-up carousel, single picture or video |
   | `links.TelegramPage` | a test that needs the embed page of a Telegram post: made-up, in the shape of a real one |
+  | `links.ArticlePage` | a test that needs an article: a made-up page of any site, the text among what isn't it |
   | `links.TestDownloader` | a test that needs a downloader, the server's or the home one: takes jobs and reports them |
   | `links.HomeComputer` | a test of pages from the home downloader: what each address answers at home, and page jobs done to their end |
   | `links.KeptPageRows` | a test of what comes after a page was read: a Link's Kept page, written as the server stores it |
