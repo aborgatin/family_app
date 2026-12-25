@@ -416,15 +416,17 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     - `change_lesson(courseId, lessonId, action, day?, stillCounts?)`: `cancel` (on the day it is
       on; `stillCounts` only here), `move` to `day`, `restore` to its day in the schedule, not
       cancelled (an added one stays on its day, and so does one moved from a day that has no
-      Lesson any more, `Courses.hasScheduledLesson`: put back there it would be gone, #330). Such a
-      one moved again, to its own day or another, becomes an added one there with a new id: its
-      change is put back on the scheduled day, where the rule ignores it. Only a
+      Lesson any more, `CourseOverview.hasScheduledLesson`: put back there it would be gone, #330).
+      Such a one moved again stays a move where the rule counts it (`keepsMove`); on a day where the
+      rule would drop it, its own one too, it becomes an added one with a new id: its change is put
+      back on the scheduled day, where the rule ignores it. Only a
       Lesson of `nextLessons` or of the history, as in the app; else `lessons.lesson_not_found`.
       Restoring is no delete, unlike the app's (ADR-0012): an upsert of the scheduled day, which the
       rule reads as an ordinary Lesson. What the Lesson already is writes and logs nothing. Answers
       `course`.
     - `add_lesson(courseId, day)`: one added on that day already and not cancelled answers
-      `existing: true`. Answers `lesson`, `existing` and `course`.
+      `existing: true`. A finished Course is `lessons.course_finished` (409, `params.courseId`), as
+      the app has no «Добавить урок» there. Answers `lesson`, `existing` and `course`.
     - The push gives days a leeway for a device in another time zone; the tools have the app's own
       limits instead (`CourseOverview.takesLessonOn`, `takesPaymentOn`): a Payment's day up to
       today, a Lesson's up to a year ahead, or to a finished Course's last day.

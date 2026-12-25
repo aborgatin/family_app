@@ -34,4 +34,6 @@ Alternatives considered:
 - The count is right offline, and any correction, however late, changes it at once.
 - The rule exists twice: in the web app, and on the server for Reminders and Assistants. One set of
   example cases tests both. In different time zones the two can differ for a few hours.
+- Undoing a change through an Assistant leaves a stored row that equals the Lesson as scheduled, as
+  an Assistant never deletes (ADR-0012); the rule reads it as an ordinary Lesson.
 - A schedule version that has applied is never edited in place, or past Lessons would change.

@@ -108,6 +108,9 @@ public final class ToolErrors {
   /** {@code change_lesson} of a Lesson the Course doesn't have ({@code params.lessonId}). */
   static final String LESSON_NOT_FOUND = "lessons.lesson_not_found";
 
+  /** {@code add_lesson} to a finished Course ({@code params.courseId}). */
+  static final String COURSE_FINISHED = "lessons.course_finished";
+
   /** A used, expired or unknown upload URL ({@code 410}): the PUT's answer, not a tool's. */
   static final String UPLOAD_GONE = "assistant_upload.gone";
 
@@ -177,6 +180,10 @@ public final class ToolErrors {
               LESSON_NOT_FOUND,
               "Такого урока у занятия нет. Возьмите id урока из nextLessons или history в"
                   + " get_course: изменить можно ближайшие уроки и прошедшие."),
+          Map.entry(
+              COURSE_FINISHED,
+              "Занятие завершено: урок в него не добавить. Возобновить занятие можно в"
+                  + " приложении."),
           Map.entry(
               IDEA_QUESTION_FROM_AUTHOR,
               "Это ваша идея: вопрос к автору задать себе нельзя. Напишите обычный комментарий,"

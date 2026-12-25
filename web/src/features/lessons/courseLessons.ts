@@ -174,13 +174,21 @@ export function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** Whether the change is of a Lesson the Course has: an added one, or one `keepsMove` keeps. */
+function isKept(course: CourseRecords, { scheduledDay, day }: ChangeRecord): boolean {
+  return scheduledDay === null || keepsMove(course, scheduledDay, day);
+}
+
 /**
- * Whether the change is of a Lesson the Course has: an added one, or one the schedule has on its
- * scheduled day. A Lesson moved away before that day lost it stays: moved to a day before the
+ * Whether the Lesson of `scheduledDay` is one of the Course's when it is on `day`: the schedule has
+ * one on its scheduled day, or it was moved away before that day lost it: to a day before the
  * schedule version (or the finishing) that took the day away, or out of the Break the day is in.
  */
-function isKept(course: CourseRecords, { scheduledDay, day }: ChangeRecord): boolean {
-  if (scheduledDay === null) return true;
+export function keepsMove(
+  course: Pick<CourseRecords, 'firstDay' | 'schedules' | 'breaks'>,
+  scheduledDay: string,
+  day: string,
+): boolean {
   return (
     scheduledDay >= course.firstDay &&
     hadLesson(course.schedules, scheduledDay, day) &&

@@ -511,6 +511,40 @@ class McpLessonsToolsTest {
     assertThat(SyncRequests.version(SyncRequests.pull(boris, 0))).isEqualTo(version);
   }
 
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("aMovedLessonWhoseDayHasNoneAnyMoreIsPutBackWhereItWasMoved")
+  void aMovedLessonWhoseDayHasNoneAnyMoreMovedAgainToADayThatKeepsItIsStillThatLesson(
+      String name, Function<UUID, String> takesItsDayAway) throws Exception {
+    change("2027-01-08", Map.of("action", "move", "day", "2026-12-23"));
+    pushApplied(anna, takesItsDayAway.apply(swimming));
+
+    String moved = change("2027-01-08", Map.of("action", "move", "day", "2026-12-22"));
+
+    // The 4th, the 11th, the 18th and this one of the three paid for.
+    assertThat(JsonPath.<Integer>read(moved, "$.course.left")).isEqualTo(-1);
+    assertThat(JsonPath.<Map<String, Object>>read(getCourse(swimming), "$.history[0]"))
+        .containsEntry("id", lessonOf("2027-01-08"))
+        .containsEntry("day", "2026-12-22")
+        .containsEntry("movedFrom", "2027-01-08");
+    assertThat(SyncRequests.changes(boris, CHANGE)).hasSize(1);
+  }
+
+  @Test
+  void aLessonMovedAgainOutOfABreakIsOneLessonOnceTheBreakIsRemoved() throws Exception {
+    UUID holidays = UUID.randomUUID();
+    change("2026-12-25", Map.of("action", "move", "day", "2026-12-23"));
+    pushApplied(anna, courseBreak(holidays, swimming, "2026-12-24", "2026-12-26"));
+    change("2026-12-25", Map.of("action", "move", "day", "2026-12-22"));
+
+    pushApplied(anna, SyncRequests.delete("course_break", holidays));
+
+    String course = getCourse(swimming);
+    // The 4th, the 11th, the 18th and the 22nd of the three paid for; none on the 25th.
+    assertThat(JsonPath.<Integer>read(course, "$.course.left")).isEqualTo(-1);
+    assertThat(JsonPath.<List<String>>read(course, "$.course.nextLessons[*].day"))
+        .containsExactly("2027-01-01", "2027-01-08", "2027-01-15");
+  }
+
   @ParameterizedTest
   @CsvSource({"BREAK, 2027-01-08", "BREAK, 2027-01-07", "SCHEDULE, 2027-01-08"})
   void aMovedLessonWhoseDayHasNoneAnyMoreIsAnAddedOneOnceMovedAgain(String takenBy, String day)
@@ -638,11 +672,28 @@ class McpLessonsToolsTest {
     assertInvalid("add_lesson", with(course, Map.of("day", "2026-12-03")), "day");
     assertInvalid("add_lesson", with(course, Map.of("day", "2027-12-26")), "day");
 
-    // A finished Course has no Lesson after its last day, as in the app.
-    pushApplied(anna, SyncRequests.upsert("course", swimming, "{\"finishedDay\":\"2026-12-20\"}"));
-    assertInvalid("add_lesson", with(course, Map.of("day", "2026-12-21")), "day");
     assertThat(SyncRequests.changes(boris, CHANGE)).isEmpty();
-    add("2026-12-20");
+  }
+
+  @Test
+  void addLessonRefusesAFinishedCourse() throws Exception {
+    add("2026-12-19");
+    pushApplied(anna, SyncRequests.upsert("course", swimming, "{\"finishedDay\":\"2026-12-20\"}"));
+
+    for (String day : List.of("2026-12-19", "2026-12-20", "2026-12-21")) {
+      String refused =
+          error(claude, "add_lesson", Map.of("courseId", swimming.toString(), "day", day));
+
+      assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("lessons.course_finished");
+      assertThat(JsonPath.<Map<String, Object>>read(refused, "$.params"))
+          .isEqualTo(Map.of("courseId", swimming.toString()));
+      assertThat(JsonPath.<String>read(refused, "$.message"))
+          .isEqualTo(
+              "Занятие завершено: урок в него не добавить. Возобновить занятие можно в"
+                  + " приложении.");
+    }
+    assertThat(SyncRequests.changes(boris, CHANGE)).hasSize(1);
+    assertThat(summaries(anna)).hasSize(1);
   }
 
   private String getCourse(UUID id) {

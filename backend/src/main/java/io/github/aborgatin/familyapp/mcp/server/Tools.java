@@ -1399,7 +1399,8 @@ class Tools {
                 "Course",
                 "One course as list_courses gives it, with its history. nextLessons are the"
                     + " nearest three from today on, and every later one cancelled, moved or added;"
-                    + " none during a break without an end or without a schedule. A lesson has id"
+                    + " during a break without an end or without a schedule only those moved or"
+                    + " added. A lesson has id"
                     + " (for change_lesson), day, cancelled, stillCounts (cancelled, but a paid"
                     + " lesson is used up all the same), movedFrom (its day in the schedule) and"
                     + " added (outside the schedule). history has past lessons and payments, newest"
@@ -1472,8 +1473,9 @@ class Tools {
                     + " another day, and is no longer cancelled. restore: undoes a cancellation and"
                     + " a move, so it is on its day in the schedule again; an added lesson stays on"
                     + " its day, and so does a moved one whose day in the schedule has no lesson any"
-                    + " more (a break, a new schedule); such a one, moved again, becomes an"
-                    + " added lesson with a new id, otherwise the id stays the same. What the"
+                    + " more (a break, a new schedule); such a one, moved again to a"
+                    + " day of that break or schedule, becomes an added lesson with a new id;"
+                    + " otherwise the id stays the same. What the"
                     + " lesson already is writes nothing. An added lesson can be deleted only in the app: cancel it. For several"
                     + " weeks without lessons the app has a break «Перерыв». Answers the course.",
                 schema(
@@ -1506,7 +1508,8 @@ class Tools {
                 "add_lesson",
                 "Add lesson",
                 "Adds one lesson outside the course's schedule, past or to come; it uses up a paid"
-                    + " one. To put a lesson on another day, use change_lesson with move instead."
+                    + " one. Not to a finished course: it is resumed only in the app. To put a"
+                    + " lesson on another day, use change_lesson with move instead."
                     + " One already added on that day is returned with existing: true and nothing is"
                     + " written. Answers the lesson and the course.",
                 schema(

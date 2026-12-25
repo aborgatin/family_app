@@ -1242,9 +1242,9 @@ by the push; read by the pull (rules: sync.md "Courses") and, computed, through 
   Each is a `CourseOverview`: its person, name, Package, first and finished day, Payments (newest
   first) and `CourseStanding`, that is the count, whether it is due, the next and the past
   `Lesson`s. One query per table, then the rule in memory. For the Assistants' writes (#340) it also
-  has the app's own day limits, `takesLessonOn` and `takesPaymentOn`, and `Courses` has
-  `hasScheduledLesson(courseId, day)`, for undoing a move. Tested by `CoursesTest`, the limits by
-  `mcp.McpLessonsToolsTest`.
+  has the app's own day limits, `takesLessonOn` and `takesPaymentOn`, `hasScheduledLesson(day)`, for
+  undoing a move, and `keepsMove(scheduledDay, day)`, whether the rule counts a move. Tested by
+  `CoursesTest`, the limits by `mcp.McpLessonsToolsTest`.
 - `LessonsRule`: the server's copy of the web's counting rule and «Due a Payment»
   (`courseLessons.ts`, frontend.md "Lessons"), pure, given the day. `LessonsRuleCasesTest` runs
   every case of the web's `courseLessons.json`, so change the rule there first; a field of a Course

@@ -3,7 +3,6 @@ package io.github.aborgatin.familyapp.mcp.server;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.lessons.CourseOverview;
-import io.github.aborgatin.familyapp.lessons.Courses;
 import io.github.aborgatin.familyapp.lessons.Currency;
 import io.github.aborgatin.familyapp.lessons.Lesson;
 import io.github.aborgatin.familyapp.mcp.server.AssistantWrites.Target;
@@ -45,15 +44,12 @@ class LessonWrites {
 
   private final AssistantWrites writes;
   private final LessonReads reads;
-  private final Courses courses;
   private final AppUrls urls;
   private final Clock clock;
 
-  LessonWrites(
-      AssistantWrites writes, LessonReads reads, Courses courses, AppUrls urls, Clock clock) {
+  LessonWrites(AssistantWrites writes, LessonReads reads, AppUrls urls, Clock clock) {
     this.writes = writes;
     this.reads = reads;
-    this.courses = courses;
     this.urls = urls;
     this.clock = clock;
   }
@@ -130,10 +126,10 @@ class LessonWrites {
    * {@code restore} puts it back on its scheduled day (an added one stays on its own, and so does
    * one moved from a day that has no Lesson any more: a Break, a new schedule). Restoring is an
    * upsert that says what the schedule says, which the rule reads as no change: nothing is deleted
-   * through an Assistant (ADR-0012). A Lesson whose scheduled day has none any more, moved again,
-   * is put back there, where it is none, and added on {@code day}: the rule may count no move from
-   * such a day. It has a new id then, so a repeated call finds no Lesson and adds no second one.
-   * What the Lesson already is writes and logs nothing, so a retry is safe.
+   * through an Assistant (ADR-0012). A Lesson whose scheduled day has none any more, moved again to
+   * a day the rule would drop the move on, is put back there, where it is none, and added on {@code
+   * day}. It has a new id then, so a repeated call finds no Lesson and adds no second one. What the
+   * Lesson already is writes and logs nothing, so a retry is safe.
    */
   @Transactional
   Map<String, Object> changeLesson(ToolArguments arguments) {
@@ -152,8 +148,7 @@ class LessonWrites {
     CourseOverview course = reads.visible(courseId, memberId);
     Lesson lesson = lesson(course, lessonId);
     LocalDate scheduledDay = lesson.scheduledDay();
-    boolean hasOwnDay =
-        lesson.movedFrom() == null || courses.hasScheduledLesson(courseId, lesson.movedFrom());
+    boolean hasOwnDay = lesson.movedFrom() == null || course.hasScheduledLesson(lesson.movedFrom());
     LocalDate day =
         switch (action) {
           case CANCEL -> lesson.day();
@@ -170,7 +165,7 @@ class LessonWrites {
         && stillCounts == lesson.stillCounts()) {
       return Map.of("course", reads.course(course));
     }
-    boolean isAddedAnew = !hasOwnDay && !day.equals(lesson.day());
+    boolean isAddedAnew = scheduledDay != null && !course.keepsMove(scheduledDay, day);
     writes.push(
         memberId,
         isAddedAnew
@@ -209,7 +204,7 @@ class LessonWrites {
   /**
    * {@code add_lesson(courseId, day)}: one added on that day already, and not cancelled, is
    * returned with {@code existing: true} and nothing is written. The schedule's own Lesson of the
-   * day is another one.
+   * day is another one. A finished Course takes none, as the app has no «Добавить урок» there.
    */
   @Transactional
   Map<String, Object> addLesson(ToolArguments arguments) {
@@ -217,6 +212,10 @@ class LessonWrites {
     LocalDate day = arguments.requiredDate("day");
     UUID memberId = writes.lockedMember();
     CourseOverview course = reads.visible(courseId, memberId);
+    if (course.finishedDay() != null) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, ToolErrors.COURSE_FINISHED, Map.of("courseId", courseId.toString()));
+    }
     if (!course.takesLessonOn(day, InstallationTime.today(clock))) {
       throw invalid("day");
     }

@@ -35,6 +35,7 @@ import {
   hasScheduledLesson,
   isChanged,
   isDue,
+  keepsMove,
   scheduleOn,
   type CourseLessons,
   type Lesson,
@@ -82,7 +83,10 @@ export type LessonOutcome =
    * Lesson any more, on the day it is on; an added one on its own.
    */
   | { kind: 'held' }
-  /** To another day; from a day that has no Lesson any more it becomes an added one there. */
+  /**
+   * To another day. From a day that has no Lesson any more it becomes an added one there when the
+   * rule would drop the move (`keepsMove`).
+   */
   | { kind: 'moved'; day: string }
   /** It doesn't take place on the day it is on; `stillCounts`: it uses up a paid one all the same. */
   | { kind: 'cancelled'; stillCounts: boolean };
@@ -306,11 +310,12 @@ export function useCourses() {
     async (course: ShownCourse, lesson: Lesson, outcome: LessonOutcome) => {
       const scheduledDay = lesson.addedId === undefined ? (lesson.movedFrom ?? lesson.day) : null;
       const id = lesson.addedId ?? lessonChangeId(course.id, lesson.movedFrom ?? lesson.day);
-      // Without its change, a Lesson moved from a day that has none any more would be gone.
-      const hasOwnDay =
-        lesson.movedFrom === undefined || hasScheduledLesson(course, lesson.movedFrom);
-      if (!hasOwnDay && outcome.kind === 'moved' && outcome.day !== lesson.day) {
-        // The rule may count no move from such a day (`isKept`): it goes on as an added one.
+      if (
+        outcome.kind === 'moved' &&
+        scheduledDay !== null &&
+        !keepsMove(course, scheduledDay, outcome.day)
+      ) {
+        // The rule would drop the move, from a day that has no Lesson any more: it is added there.
         await writeRows([
           { table: 'lesson_change', id, delete: true },
           {
@@ -321,6 +326,9 @@ export function useCourses() {
         ]);
         return;
       }
+      // Without its change, a Lesson moved from a day that has none any more would be gone.
+      const hasOwnDay =
+        lesson.movedFrom === undefined || hasScheduledLesson(course, lesson.movedFrom);
       const asScheduled =
         (outcome.kind === 'held' && hasOwnDay) ||
         (outcome.kind === 'moved' && outcome.day === scheduledDay);

@@ -72,6 +72,14 @@ final class LessonsRule {
     return !day.isBefore(course.firstDay()) && !rule.isAfterLast(day) && rule.hasLessonOn(day);
   }
 
+  /**
+   * Whether the Lesson of {@code scheduledDay} is one of the Course's when it is on {@code day}:
+   * the schedule has one on its scheduled day, or it was moved away before that day lost it.
+   */
+  static boolean keepsMove(CourseRecords course, LocalDate scheduledDay, LocalDate day) {
+    return new LessonsRule(course, day).keepsMove(scheduledDay, day);
+  }
+
   private CourseStanding standing() {
     List<Lesson> lessons = lessons();
     List<Lesson> past =
@@ -167,17 +175,21 @@ final class LessonsRule {
   }
 
   /**
-   * Whether the change is of a Lesson the Course has: an added one, or one the schedule has on its
-   * scheduled day. A Lesson moved away before that day lost it stays: moved to a day before the
-   * schedule version (or the finishing) that took the day away, or out of the Break the day is in.
+   * Whether the change is of a Lesson the Course has: an added one, or one {@code keepsMove} keeps.
    */
   private boolean isKept(Change change) {
     LocalDate scheduledDay = change.scheduledDay();
-    return scheduledDay == null
-        || (!scheduledDay.isBefore(course.firstDay())
-            && hadLesson(scheduledDay, change.day())
-            && course.breaks().stream()
-                .noneMatch(days -> days.has(scheduledDay) && days.has(change.day())));
+    return scheduledDay == null || keepsMove(scheduledDay, change.day());
+  }
+
+  /**
+   * A Lesson moved away before its scheduled day lost it stays: moved to a day before the schedule
+   * version (or the finishing) that took the day away, or out of the Break the day is in.
+   */
+  private boolean keepsMove(LocalDate scheduledDay, LocalDate day) {
+    return !scheduledDay.isBefore(course.firstDay())
+        && hadLesson(scheduledDay, day)
+        && course.breaks().stream().noneMatch(days -> days.has(scheduledDay) && days.has(day));
   }
 
   /**
