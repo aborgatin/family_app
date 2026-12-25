@@ -4,7 +4,7 @@ import { useLocation } from 'react-router';
 import { CutText, GroupedSection, ListRow } from '@/shared/ui';
 import { linkReadingPath } from './linksPaths';
 import { useAsking } from './useAsking';
-import { keepingState, keptPageHeading, useKeptPage } from './useKeptPage';
+import { keepingState, keptPageHeading, keptPageMessages, useKeptPage } from './useKeptPage';
 import type { Link, Links } from './useLinks';
 
 /** A longer post, and any thread, is read whole on its own screen. */
@@ -32,10 +32,7 @@ export function KeptPageSection({
 
   const heading = keptPageHeading(page, t);
   return (
-    <GroupedSection
-      label={heading}
-      messages={[link.keptIncomplete === true && { text: t('links.page.incomplete') }]}
-    >
+    <GroupedSection label={heading} messages={keptPageMessages(link, t)}>
       <CutText
         heading={heading}
         text={page.posts[0]?.text ?? ''}

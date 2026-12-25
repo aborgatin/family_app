@@ -1315,8 +1315,8 @@ patterns of `lists`, not its tables; `Visibility` is the one type it takes from 
   order (`links.page.KeptPart`: a `kind`, `POST` so far, and its text), `kept_page.parts`.
   - **The Link's row carries the summary**, for lists: `link.page_state` (`PageState`: `SAVING`,
     `FAILED`, `NOTHING` for a page read with nothing to keep; `null` for an unknown source and once
-    there is a Kept page) and `KeptSummary` (`kept_posts`, `kept_pictures`, `kept_incomplete`,
-    `null` without one).
+    there is a Kept page, even in part) and `KeptSummary` (`kept_posts`, `kept_pictures`,
+    `kept_incomplete`, `null` without one).
   - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
     which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
     (`knows`, `read`), a `@Component`; `ThreadsReader` is the first. It gets
@@ -1329,15 +1329,23 @@ patterns of `lists`, not its tables; `Visibility` is the one type it takes from 
     earliest one is opened next, at most 7 times, until nothing of the author's is above. That first
     post's page gives the thread. When it isn't got, or leaves out the saved post or the end, what
     the pages on the way had is kept, in order; it is incomplete unless the first post (no reply, or
-    right under somebody else's post) and the end were among it. A failure on the way up isn't tried
-    again. The Link's address stays as it was saved. An answer under somebody else's post is kept
-    with only the author's own posts next to it.
+    right under somebody else's post) and the end were among it. A page above that isn't got
+    ends the way up there, and `Found.stopped` says why (`PageFetch.Reason`), when that left
+    something out. The Link's address stays as it was saved. An answer under somebody else's post is
+    kept with only the author's own posts next to it.
   - `KeptContent.fitted()` is the limits, for every source: 100 posts and 100,000 characters, over
     them cut and incomplete. The text is only text: markup in it stays as it was written.
   - **The queue**, `PendingKeptPages` (`pending_kept_page`): a row written with the new Link of a
     known source, whatever way it came. `KeptPageReading` reads one page at a time on its own
     thread, after the commit and with no transaction or lock open, and again after a restart. Not
     now, or refused, is tried again after a minute and an hour, then `FAILED`.
+  - **A page read in part** (`Found.mayGoOn()`: stopped by not now or a refusal) is kept at once,
+    and its job stays queued with the tries it has left; every end of the tries goes through
+    `KeptPageReading.failed`. Stopped by a 404 or 410, or by the bound on steps, it is all there is
+    and the job ends. What a later try finds takes the older one's place in the same row, when
+    `KeptSummary.improves`: a complete one always, an incomplete one only of an incomplete one with
+    fewer posts; else nothing is written. `page_state` stays `null` all along: a Link with a Kept
+    page is never `SAVING` or `FAILED`.
   - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
     deleted meanwhile keeps nothing. No `LinkAdded`, no last used Folder. It also deletes the Kept
     page with its Link or Folder, and writes it again when the Link moves between a Private and a

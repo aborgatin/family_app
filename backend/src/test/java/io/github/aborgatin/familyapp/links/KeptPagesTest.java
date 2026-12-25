@@ -454,6 +454,29 @@ class KeptPagesTest extends PreviewTest {
   }
 
   @Test
+  void whatWasFoundAndDeletedWhileItsRestIsReadDoesNotComeBack() throws Exception {
+    savedInPart(503);
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    internet.heldPage(
+        ThreadsPage.address("olga.hike", 22),
+        ThreadsPage.within("olga.hike", 22, numbered(25)).html(),
+        asked,
+        answer);
+    clock.later(Duration.ofMinutes(1));
+    // A new Link has the pages due read at once.
+    pushApplied(anna, link(UUID.randomUUID(), cinema, ThreadsPage.address("olga.hike", 1)));
+    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+
+    pushApplied(boris, SyncRequests.delete("kept_page", keptId()));
+    answer.countDown();
+    pagesRead();
+
+    assertThat(kept(boris)).isNull();
+    assertThat(field(film, "keptPosts")).isNull();
+  }
+
+  @Test
   void whatWasFoundAndDeletedDoesNotComeBack() throws Exception {
     savedInPart(503);
     hasThread(numbered(25));

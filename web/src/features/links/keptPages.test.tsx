@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localStore } from '@/shared/sync/localStore';
+import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, keptPage, linkRow, linkRows } from '@/test/links';
+import { folderRow, keptPage, linkRow, linkRows, takesAsking } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
 import { backLink } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
@@ -49,10 +49,6 @@ const thread = (posts: number) =>
   Array.from({ length: posts }, (_, i) => `${String(i + 1)}/ Совет`);
 const opened = () => screen.findByRole('heading', { level: 1, name: 'Аптечка в поход' });
 const readAll = () => screen.queryByRole('link', { name: 'Читать полностью' });
-/** `a` stands before `b` on the screen. */
-function expectBefore(a: Element, b: Element) {
-  expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-}
 
 describe('The screen of a Link with a Kept page', () => {
   it('shows a short post whole, above «Открыть», without the page’s description', async () => {
@@ -61,7 +57,7 @@ describe('The screen of a Link with a Kept page', () => {
 
     const section = await screen.findByRole('region', { name: 'olga.hike' });
     const text = within(section).getByText(/Пластыри берите\s+трёх размеров/);
-    expectBefore(text, screen.getByRole('link', { name: /^Открыть/ }));
+    expect(isAfter(screen.getByRole('link', { name: /^Открыть/ }), text)).toBe(true);
     expect(readAll()).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Описание' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Заметка' })).toBeInTheDocument();
@@ -71,10 +67,8 @@ describe('The screen of a Link with a Kept page', () => {
     seedKept(['Пластыри'], { link: { videoId: 'v1', videoSize: 3e6 } });
     renderApp(LINK);
 
-    expectBefore(
-      await screen.findByLabelText('Аптечка в поход', { selector: 'video' }),
-      await screen.findByText('Пластыри'),
-    );
+    const video = await screen.findByLabelText('Аптечка в поход', { selector: 'video' });
+    expect(isAfter(await screen.findByText('Пластыри'), video)).toBe(true);
   });
 
   it('shows the start of a long post, and leads to the whole', async () => {
@@ -214,18 +208,7 @@ describe('A Link whose page is being kept', () => {
 });
 
 /** The server takes the asking: the Links asked for, each being kept since. */
-function asksServer(): string[] {
-  const asked: string[] = [];
-  server.use(
-    http.post<never, { linkId: string }>('/api/links/kept-pages', async ({ request }) => {
-      const { linkId } = await request.json();
-      asked.push(linkId);
-      syncServer.change('link', linkId, { pageState: 'SAVING' });
-      return new HttpResponse(null, { status: 204 });
-    }),
-  );
-  return asked;
-}
+const asksServer = () => takesAsking('/api/links/kept-pages', () => ({ pageState: 'SAVING' }));
 
 describe('The reading screen', () => {
   it('shows the author, how many posts, and every one in order', async () => {
