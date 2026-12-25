@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { vi } from 'vitest';
-import { capturedBy, releaseCapture } from './pointerCapture';
+import { capturedBy, pointerIsDown, pointerIsGone } from './pointerCapture';
 
 /** A place on the screen, in px from its top left corner. */
 export type Point = readonly [x: number, y: number];
@@ -50,14 +50,14 @@ export function touch(
     },
     lift() {
       fireEvent.pointerUp(receiver(), event());
-      releaseCapture(pointerId);
+      pointerIsGone(pointerId);
     },
     cancel() {
       fireEvent.pointerCancel(receiver(), event());
-      releaseCapture(pointerId);
+      pointerIsGone(pointerId);
     },
   };
-  releaseCapture(pointerId);
+  pointerIsDown(pointerId);
   fireEvent.pointerDown(target, event());
   return finger;
 }
