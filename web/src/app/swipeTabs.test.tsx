@@ -10,6 +10,7 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { backIndicator, LEFT, swipe, touch, type Point } from '@/test/swipe';
 import { syncServer } from '@/test/syncServer';
+import { zoomPage } from '@/test/zoom';
 
 // Changing tabs with a swipe (spec #321, ticket #324): on «Списки», «Рецепты» and «Идеи» a swipe
 // moves one tab, and a swipe right on the first one goes back. Swiping back itself is in
@@ -356,6 +357,24 @@ describe('A swipe on «Идеи»', () => {
     swipe(title);
     await findTitle('Семья');
   });
+
+  it('goes back also when what is under the finger goes, as the first Ideas arrive', async () => {
+    syncServer.seed('idea', [ideaRow('Тёмная тема')]);
+    const release = syncServer.holdPulls();
+    renderApp('/ideas');
+    const empty = await screen.findByText(/^Идей пока нет/);
+
+    const finger = touch(empty, [100, 300]).move(150, 300).wait(1_000);
+    release();
+    await findTab(/^Новые/);
+    expect(empty).not.toBeInTheDocument();
+    finger.move(180, 300);
+    expect(backIndicator()).toBe('blue');
+    finger.lift();
+
+    expect(backIndicator()).toBe('none');
+    await findTitle('Семья');
+  });
 });
 
 describe('While the data loads', () => {
@@ -442,7 +461,7 @@ describe('Changing tabs is off', () => {
 
   it('while the page is zoomed in', async () => {
     const title = await openFavourites();
-    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1.5 }));
+    zoomPage(1.5);
 
     await expectOff(title);
   });

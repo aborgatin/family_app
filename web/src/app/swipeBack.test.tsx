@@ -10,8 +10,9 @@ import { backLink, findTitle, openMoreMenu, pickFromMoreMenu } from '@/test/navB
 import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { backIndicator, revealedDelete, swipe, touch, type Point } from '@/test/swipe';
+import { backIndicator, LEFT, revealedDelete, swipe, touch, type Point } from '@/test/swipe';
 import { reconnect, syncServer } from '@/test/syncServer';
+import { zoomPage } from '@/test/zoom';
 
 // Swiping back (spec #321, ticket #322): on a touch screen a swipe to the right anywhere does what
 // the screen's back button does. What the browser makes of a real finger (scrolling, zoom) is
@@ -134,7 +135,7 @@ describe('Which touches go back', () => {
     ['less than twice as far sideways as down', false, { by: [100, 51] }],
     ['twice as far sideways as up', true, { by: [100, -50] }],
     ['less than twice as far sideways as up', false, { by: [100, -51] }],
-    ['to the left', false, { by: [-150, 0] }],
+    ['to the left', false, LEFT],
   ])('a swipe %s: %s', async (_, goes, how) => {
     const { title, wentBack } = await openSettings();
 
@@ -206,8 +207,8 @@ describe('Which touches go back', () => {
     expect(backIndicator()).toBe('blue');
 
     await act(() => app.router.navigate('/'));
-    const home = await findTitle('Семья');
-    fireEvent.pointerMove(home, { pointerId: 2, pointerType: 'touch', clientX: 260, clientY: 300 });
+    await findTitle('Семья');
+    finger.move(260, 300);
 
     expect(backIndicator()).toBe('none');
     finger.lift();
@@ -370,7 +371,7 @@ describe('A row with «Удалить»', () => {
     ['beside the rows', () => findTitle('Продукты')],
   ])('while open is only closed by a swipe right %s; the next one goes back', async (_, start) => {
     const app = renderApp(LIST);
-    swipe(await findItem('Молоко'), { by: [-150, 0] });
+    swipe(await findItem('Молоко'), LEFT);
     expect(revealedDelete()).toBeInTheDocument();
     const target = await start();
 
@@ -420,7 +421,7 @@ describe('A row with «Удалить»', () => {
     const app = renderApp(path);
     const row = await screen.findByDisplayValue(name);
 
-    swipe(row, { by: [-150, 0] });
+    swipe(row, LEFT);
     expect(revealedDelete()).toBeInTheDocument();
     swipe(row);
     expect(revealedDelete()).not.toBeInTheDocument();
@@ -559,22 +560,16 @@ describe('Swiping back is off', () => {
   });
 
   it('while the page is zoomed in', async () => {
-    const viewport = Object.assign(new EventTarget(), { scale: 1.5 });
-    vi.stubGlobal('visualViewport', viewport);
+    const page = zoomPage(1);
     const app = renderApp(LIST);
     const name = await findTitle('Продукты');
 
-    act(() => {
-      viewport.dispatchEvent(new Event('resize'));
-    });
+    page.zoomTo(1.5);
     // theme.css gives sideways moves back to the browser meanwhile, to move the page.
     expect(document.documentElement).toHaveAttribute('data-zoomed-in');
     await expectOff(app, name);
 
-    viewport.scale = 1;
-    act(() => {
-      viewport.dispatchEvent(new Event('resize'));
-    });
+    page.zoomTo(1);
     expect(document.documentElement).not.toHaveAttribute('data-zoomed-in');
     swipe(name);
     await findTitle('Списки');
@@ -617,7 +612,7 @@ describe('Swiping back is off', () => {
     [
       'the page is zoomed in',
       () => {
-        vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1.5 }));
+        zoomPage(1.5);
         return title();
       },
     ],

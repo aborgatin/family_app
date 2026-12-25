@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeTime } from '@/test/fakeTime';
-import { revealedDelete, swipe, touch } from '@/test/swipe';
+import { LEFT, revealedDelete, swipe, touch } from '@/test/swipe';
 import { SwipeToDelete } from './SwipeToDelete';
 
 // The row alone. With swiping back on the app's screens: app/swipeBack.test.tsx.
@@ -39,7 +39,7 @@ describe('SwipeToDelete', () => {
 
   function renderOpen() {
     const { rerender } = render(row());
-    swipe(milk(), { by: [-150, 0] });
+    swipe(milk(), LEFT);
     expect(revealedDelete()).toBeInTheDocument();
     return rerender;
   }
@@ -94,6 +94,48 @@ describe('SwipeToDelete', () => {
 
     expect(revealedDelete()).not.toBeInTheDocument();
     expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => HTMLElement]>([
+    ['the row', milk],
+    ['«Удалить»', () => screen.getByRole('button', { name: 'Удалить' })],
+  ])('closes on a short quick flick right on %s, and deletes nothing', (_, start) => {
+    renderOpen();
+    const target = start();
+
+    swipe(target, { by: [42, 0], ms: 100 });
+    expect(revealedDelete()).not.toBeInTheDocument();
+    fireEvent.click(target);
+
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, (finger: ReturnType<typeof touch>) => void]>([
+    [
+      'goes as far slowly',
+      (finger) => {
+        finger.move(142, 300).wait(301).lift();
+      },
+    ],
+    [
+      'flicks and comes back',
+      (finger) => {
+        finger.move(180, 300).move(139, 300).lift();
+      },
+    ],
+    [
+      'flicks, but the browser takes the touch over',
+      (finger) => {
+        finger.move(142, 300).cancel();
+      },
+    ],
+  ])('stays open when a finger %s', (_, lead) => {
+    renderOpen();
+
+    lead(touch(milk(), [100, 300]));
+
+    expect(revealedDelete()).toBeInTheDocument();
   });
 
   it('takes a tap right after a swipe that closed it as the row’s', () => {
@@ -154,7 +196,7 @@ describe('SwipeToDelete', () => {
 
     rerender(row(true));
     expect(revealedDelete()).not.toBeInTheDocument();
-    swipe(milk(), { by: [-150, 0] });
+    swipe(milk(), LEFT);
 
     expect(revealedDelete()).not.toBeInTheDocument();
   });

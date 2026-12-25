@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { vi } from 'vitest';
+import { capturedBy, releaseCapture } from './pointerCapture';
 
 /** A place on the screen, in px from its top left corner. */
 export type Point = readonly [x: number, y: number];
@@ -14,17 +15,20 @@ interface FingerOptions {
 /**
  * A finger put on `target` at a point. Only what a browser sends for it: a real finger that moved
  * makes no click, so a test that wants one makes it. `cancel` is the browser taking the touch over
- * to scroll.
+ * to scroll. Its events go to `target`, also once that has left the page (a browser may do so), until
+ * an element captures the pointer.
  */
 export function touch(
   target: Element,
   [x, y]: Point,
   { pointerType = 'touch', second = false }: FingerOptions = {},
 ) {
+  const pointerId = second ? 3 : 2;
+  const receiver = () => capturedBy(pointerId) ?? target;
   let at = { clientX: x, clientY: y };
   const event = () => ({
     ...at,
-    pointerId: second ? 3 : 2,
+    pointerId,
     pointerType,
     isPrimary: !second,
     button: 0,
@@ -34,7 +38,7 @@ export function touch(
   const finger = {
     move(...[toX, toY]: Point) {
       at = { clientX: toX, clientY: toY };
-      fireEvent.pointerMove(target, event());
+      fireEvent.pointerMove(receiver(), event());
       return finger;
     },
     /** Lets `ms` of the fake time pass, and no more: nothing else runs meanwhile. */
@@ -45,12 +49,15 @@ export function touch(
       return finger;
     },
     lift() {
-      fireEvent.pointerUp(target, event());
+      fireEvent.pointerUp(receiver(), event());
+      releaseCapture(pointerId);
     },
     cancel() {
-      fireEvent.pointerCancel(target, event());
+      fireEvent.pointerCancel(receiver(), event());
+      releaseCapture(pointerId);
     },
   };
+  releaseCapture(pointerId);
   fireEvent.pointerDown(target, event());
   return finger;
 }

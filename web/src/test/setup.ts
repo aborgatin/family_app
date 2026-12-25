@@ -10,6 +10,7 @@ import { localStore } from '@/shared/sync/localStore';
 import { fakeCaches, installCacheStorage } from './cacheStorage';
 import { FakeEventSource } from './eventSource';
 import { installNetwork, network } from './network';
+import { installPointerCapture } from './pointerCapture';
 import { server } from './server';
 import { syncServer } from './syncServer';
 
@@ -27,8 +28,7 @@ beforeAll(() => {
 });
 // jsdom lays nothing out, so it has no scrolling and nothing resizes.
 Element.prototype.scrollIntoView = () => undefined;
-// Nor does it know pointer capture: a finger's events go to what the test fires them on.
-Element.prototype.setPointerCapture = () => undefined;
+installPointerCapture();
 globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}

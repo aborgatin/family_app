@@ -154,7 +154,8 @@ or update its route there, so the next change shoots it too. A route has:
   the screens must shoot on any day). `helpers.mjs` has `editIn(section)`,
   `toSection(section, by)`, `rowActions(section)` (swipe on touch, right-click on mouse),
   `rowMenu(name, scope?)` (a List row's menu: a held finger on touch, right-click on mouse),
-  `holdSwipeBack(selector, by)` (a finger swiping back and still down), `swipeBackTo(title,
+  `holdSwipeBack(selector, by, state)` (a finger swiping back and still down, the circle `ready` or
+  `waiting`), `swipeBackTo(title,
   selector)` (one lifted, which must open that screen; the back link on mouse),
   `swipeToTab(label, selector)` (one to the left, which must choose that tab; a click on mouse),
   `scrollWithFinger(selector)` (a finger that must scroll and not go back),

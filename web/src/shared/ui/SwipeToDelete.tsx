@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { hasSetOut } from './sidewaysSwipe';
+import { hasSetOut, isFarEnough, swipeFrom, swipeMoved, type SidewaysSwipe } from './sidewaysSwipe';
 import { OWN_LEFT_SWIPES, ROW_OPEN } from './swipeAreas';
 
 /** How far the row slides to reveal «Удалить» (px); a longer swipe stops there. */
@@ -22,6 +22,8 @@ interface Drag {
   from: number;
   /** It set out sideways, to where the row can move: from then on the row follows it. */
   taken: boolean;
+  /** The same finger as a swipe to the right, while it may be one: that closes an open row. */
+  right: SidewaysSwipe | undefined;
 }
 
 type SwipeToDeleteProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
@@ -87,6 +89,7 @@ export function SwipeToDelete({
       y: event.clientY,
       from: offset,
       taken: false,
+      right: swipeFrom(event.nativeEvent, false),
     };
     swipeStartedOn.current = null;
   }
@@ -94,6 +97,7 @@ export function SwipeToDelete({
   function move(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (current?.pointerId !== event.pointerId) return;
+    current.right &&= swipeMoved(current.right, event.nativeEvent);
     const dx = event.clientX - current.x;
     const dy = event.clientY - current.y;
     if (!current.taken) {
@@ -112,10 +116,18 @@ export function SwipeToDelete({
   }
 
   function up(event: PointerEvent<HTMLElement>) {
-    if (drag.current?.pointerId !== event.pointerId) return;
+    const right = drag.current?.right;
+    // A quick flick to the right closes the row however short of half way it ends.
+    if (settle(event) && right !== undefined && isFarEnough(right)) setOffset(0);
+  }
+
+  /** Ends the drag of this finger, if it has one: the row goes to where it is nearest. */
+  function settle(event: PointerEvent<HTMLElement>): boolean {
+    if (drag.current?.pointerId !== event.pointerId) return false;
     drag.current = null;
     setDragging(false);
     setOffset((now) => (now < -REVEAL / 2 ? -REVEAL : 0));
+    return true;
   }
 
   /** Whether this click is the end of the last swipe, not a tap; only the first one is. */
@@ -130,7 +142,7 @@ export function SwipeToDelete({
     onPointerDown: down,
     onPointerMove: move,
     onPointerUp: up,
-    onPointerCancel: up,
+    onPointerCancel: settle,
   };
 
   return (

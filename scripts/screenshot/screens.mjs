@@ -1415,7 +1415,7 @@ export default {
       fullPage: false,
       steps: [
         { waitFor: "text=Гипермаркет" },
-        holdSwipeBack("role=link[name=/Гипермаркет/]", 120),
+        holdSwipeBack("role=link[name=/Гипермаркет/]", 120, "ready"),
       ],
     },
     // «Желания», remembered on the device from the last visit.
@@ -2278,7 +2278,7 @@ export default {
         },
         { press: "Enter" },
         { waitFor: 'role=textbox[name=/Молоко безлактозное/]' },
-        holdSwipeBack("role=heading[level=1]", 60),
+        holdSwipeBack("role=heading[level=1]", 60, "waiting"),
       ],
     },
     {
@@ -2289,7 +2289,7 @@ export default {
       steps: [
         { click: "role=link[name=/Аптека/]" },
         { waitFor: "text=Товаров пока нет" },
-        holdSwipeBack("text=Товаров пока нет", 120),
+        holdSwipeBack("text=Товаров пока нет", 120, "ready"),
       ],
     },
     {
@@ -2302,7 +2302,7 @@ export default {
         { click: "role=link[name=/Супермаркет/]" },
         { waitFor: ITEM },
         closeRowWithFinger("Товары", ITEM),
-        holdSwipeBack(ITEM, 120),
+        holdSwipeBack(ITEM, 120, "ready"),
       ],
     },
     {
@@ -4272,7 +4272,7 @@ export default {
         { click: "role=link[name=/Заключение ЛОРа/]" },
         { waitFor: 'img[title="Заключение ЛОРа"]' },
         { wait: 400 },
-        holdSwipeBack('img[title="Заключение ЛОРа"]', 120),
+        holdSwipeBack('img[title="Заключение ЛОРа"]', 120, "ready"),
       ],
     },
     {

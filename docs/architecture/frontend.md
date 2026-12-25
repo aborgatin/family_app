@@ -2249,6 +2249,7 @@ helper a second test file needs moves here.
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
 | `fakeTime(now?)`, `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout` and `Date`, from `now`: `userEvent.setup()` that moves it on, and `ms` of it passing |
 | `swipe(target, { from, by, ms })`, `LEFT`, `touch(target, point, options)`, `backIndicator()`, `revealedDelete()` (`@/test/swipe`) | a finger on the screen, with a fake `setTimeout` and `Date`: a whole swipe right, or left with `LEFT`; one led step by step (`move`, `wait`, `lift`, `cancel`), or a second finger, a mouse or a pen; the circle of a swipe back, «none», «grey» or «blue»; «Удалить» of the row swiped open, or `null` |
+| `zoomPage(scale)` (`@/test/zoom`) | the page zoomed in with two fingers, `zoomTo(scale)` to change it; undone by `vi.unstubAllGlobals()` |
 | `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
 | `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question it asks |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
@@ -2373,7 +2374,8 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   `document.cookie = 'XSRF-TOKEN=…'` to check the CSRF header.
 - To test copying, stub `ClipboardItem` (`vi.stubGlobal`) and `navigator.clipboard` (`write`,
   `writeText`) after `userEvent.setup()`, which installs its own clipboard (`invites.test.tsx`).
-- jsdom lays nothing out: `test/setup.ts` stubs `scrollIntoView` and `setPointerCapture` (no-ops); a
+- jsdom lays nothing out: `test/setup.ts` stubs `scrollIntoView` (a no-op) and `setPointerCapture`
+  (`test/pointerCapture.ts`, which `touch` follows); a
   highlighted row is checked by its `data-highlighted` (`reAdding.test.tsx`), the tint by
   screenshots; an overdue Due date by its `data-tone="destructive"` (`dueDate.test.tsx`), the red by
   screenshots.

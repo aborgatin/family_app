@@ -14,6 +14,11 @@ import { isRowOpen, isZoomedIn, keepsLeftSwipe, keepsTouch, pageKeepsTouches } f
 /** The click a browser may make of a swipe comes within this time (ms) of lifting the finger. */
 const CLICK_MS = 500;
 
+interface Swipe extends SidewaysSwipe {
+  /** Whether it goes back, not to a tab: settled as it sets out, whatever changes later. */
+  goesBack?: boolean;
+}
+
 /**
  * Swiping back (`AppShell` has it once, for every screen): on a touch screen a swipe to the right
  * that starts anywhere presses the back button of the screen on show (`BackLink`). Meanwhile a circle
@@ -26,26 +31,23 @@ export function SwipeBack() {
   const [circle, setCircle] = useState<{ y: number; ready: boolean }>();
 
   useEffect(() => {
-    let swipe: SidewaysSwipe | undefined;
-    /** Whether the swipe goes back, not to a tab: settled as it sets out, whatever changes later. */
-    let goesBack: boolean | undefined;
+    let swipe: Swipe | undefined;
     let flickEnd: number | undefined;
     /** Until then a click is the end of a swipe, not a tap. */
     let clickIgnoredUntil = 0;
 
     /** Shows the swipe as it is now, and returns it unless it has ended. */
-    function follow(next: SidewaysSwipe | undefined): SidewaysSwipe | undefined {
+    function follow(next: Swipe | undefined): Swipe | undefined {
       // Also once it has begun: since then a long press may have opened a menu, or another screen,
       // one without a back button, may have opened.
       swipe = shownBackLink() === null || pageKeepsTouches() ? undefined : next;
       window.clearTimeout(flickEnd);
       if (swipe?.direction === undefined) {
-        goesBack = undefined;
         setCircle(undefined);
         return swipe;
       }
-      goesBack ??= swipe.direction === 'right' && tabBeside('left') === undefined;
-      setCircle(goesBack ? { y: swipe.y, ready: isFarEnough(swipe) } : undefined);
+      swipe.goesBack ??= swipe.direction === 'right' && tabBeside('left') === undefined;
+      setCircle(swipe.goesBack ? { y: swipe.y, ready: isFarEnough(swipe) } : undefined);
       // A finger that stays where it is stops being a flick too.
       const left = flickTimeLeft(swipe);
       if (left >= 0) {
@@ -66,7 +68,13 @@ export function SwipeBack() {
     }
 
     function move(event: PointerEvent) {
-      if (swipe?.pointerId === event.pointerId) follow(swipeMoved(swipe, event));
+      if (swipe?.pointerId !== event.pointerId) return;
+      const hadSetOut = swipe.direction !== undefined;
+      const now = follow(swipeMoved(swipe, event));
+      if (hadSetOut || now?.direction === undefined) return;
+      // What is under the finger may leave the page from now on (the first rows arrive), and a
+      // browser may then send the finger's events to nobody: the page itself gets them.
+      document.documentElement.setPointerCapture(event.pointerId);
     }
 
     function up(event: PointerEvent) {
@@ -75,7 +83,9 @@ export function SwipeBack() {
       if (last?.direction !== undefined) {
         if (isFarEnough(last)) {
           press(
-            goesBack ? shownBackLink() : tabBeside(last.direction === 'left' ? 'right' : 'left'),
+            last.goesBack
+              ? shownBackLink()
+              : tabBeside(last.direction === 'left' ? 'right' : 'left'),
           );
         }
         clickIgnoredUntil = Date.now() + CLICK_MS;

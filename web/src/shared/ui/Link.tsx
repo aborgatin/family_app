@@ -11,15 +11,25 @@ type LinkProps = ControlContent & {
   variant?: ControlVariant;
   /** `small`: footnote-sized, for a section footer. */
   size?: ControlSize;
+  /** Marks the back button of a nav bar: only `BackLink` sets it. */
+  'data-back-link'?: '';
 };
 
 /** Goes to another screen of the app. Use `Button` for anything that does something. */
-export function Link({ to, state, variant = 'plain', size = 'regular', ...content }: LinkProps) {
+export function Link({
+  to,
+  state,
+  variant = 'plain',
+  size = 'regular',
+  'data-back-link': backMark,
+  ...content
+}: LinkProps) {
   return (
     <RouterLink
       to={to}
       state={state}
       aria-label={content.label}
+      data-back-link={backMark}
       className={controlClasses(variant, size)}
     >
       <ControlInside {...content} />

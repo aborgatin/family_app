@@ -46,7 +46,7 @@ export function swipeFrom(event: PointerEvent, allowsLeft: boolean): SidewaysSwi
 }
 
 /** The swipe with its finger where it is now, or `undefined` once it set out another way. */
-export function swipeMoved(swipe: SidewaysSwipe, event: PointerEvent): SidewaysSwipe | undefined {
+export function swipeMoved<S extends SidewaysSwipe>(swipe: S, event: PointerEvent): S | undefined {
   const moved = { ...swipe, x: event.clientX, y: event.clientY };
   if (moved.direction !== undefined) return moved;
   if (!hasSetOut(moved.x - moved.startX, moved.y - moved.startY)) return moved;
@@ -56,8 +56,9 @@ export function swipeMoved(swipe: SidewaysSwipe, event: PointerEvent): SidewaysS
 }
 
 /**
- * Whether a finger that moved this far (px) has set out, and its direction is decided. A row with
- * «Удалить» asks too, so that it and `SwipeBack` never both take the same touch.
+ * Whether a finger that moved this far (px) has set out, and its direction is decided; until then it
+ * is still held in one place. A row with «Удалить» and a long press ask too, so that they and
+ * `SwipeBack` never both take the same touch.
  */
 export function hasSetOut(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= SWIPE.direction;

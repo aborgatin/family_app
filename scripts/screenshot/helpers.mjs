@@ -374,15 +374,15 @@ async function drag(page, { x, y }, [dx, dy]) {
 
 /**
  * A finger on `selector` swiping back by `by` px and still on the screen: the circle at the left
- * edge must be `accent` from 80px, else grey. Mouse: nothing, there is no such gesture.
+ * edge must be `wanted`, `ready` (`accent`: letting go goes back) or `waiting` (grey). Mouse: nothing,
+ * there is no such gesture.
  */
-export const holdSwipeBack = (selector, by) => async (page, ctx) => {
+export const holdSwipeBack = (selector, by, wanted) => async (page, ctx) => {
   if (!ctx.hasTouch) return;
   await drag(page, await startOn(page, selector), [by, 0]);
   // Longer than a quick flick, after which only the distance counts.
   await page.waitForTimeout(500);
   const state = await page.locator('[data-swipe-back]').getAttribute('data-swipe-back', { timeout: 2000 });
-  const wanted = by >= 80 ? 'ready' : 'waiting';
   if (state !== wanted) throw new Error(`swiped back by ${by}px: the circle is ${state}, not ${wanted}`);
 };
 
