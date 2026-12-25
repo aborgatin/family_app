@@ -1,15 +1,18 @@
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { capitalized } from '@/shared/text';
-import { EmptyState, Page } from '@/shared/ui';
+import { EmptyState, GroupedSection, ListRow, Page, Sections } from '@/shared/ui';
 import { scheduleText } from './courseRows';
+import { HistorySection } from './HistorySection';
 import { LESSONS_PATH } from './lessonsPaths';
+import { countNumber } from './lessonTexts';
+import { NextLessonsSection } from './NextLessonsSection';
 import { useCourses } from './useCourses';
 
 /**
  * A Course's screen (`/lessons/:courseId`), back to the Courses: its name as the large title, and
  * under it whose it is and its weekdays («Маша · пн, ср, пт»; for the Member's own the weekdays
- * alone, «Пн, ср»). An unknown Course, or one deleted while the screen is open, says so.
+ * alone, «Пн, ср»). Then how many paid Lessons are left, the next Lessons and the history. An unknown Course, or one deleted while the screen is open, says so.
  */
 export function CoursePage() {
   const { t } = useTranslation();
@@ -41,7 +44,13 @@ export function CoursePage() {
       }
       back={back}
     >
-      {null}
+      <Sections>
+        <GroupedSection>
+          <ListRow title={t('lessons.leftLabel')} {...countNumber(t, course.lessons.left)} />
+        </GroupedSection>
+        <NextLessonsSection lessons={course.lessons.next} />
+        <HistorySection lessons={course.lessons.past} />
+      </Sections>
     </Page>
   );
 }

@@ -1,16 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  EmptyState,
-  GroupedSection,
-  IconSquare,
-  ListRow,
-  Page,
-  Sections,
-} from '@/shared/ui';
-import { courseIcon, scheduleText } from './courseRows';
-import { coursePath } from './lessonsPaths';
+import { Button, EmptyState, GroupedSection, Page, Sections } from '@/shared/ui';
+import { CourseRow } from './CourseRow';
 import { NewCourseSheet } from './NewCourseSheet';
 import { newCourseId, useCourses } from './useCourses';
 
@@ -21,8 +12,7 @@ interface LessonsPageProps {
 
 /**
  * The Courses «Занятия» (`/lessons`), back to Home: a group per Child with Courses, in Home's
- * order, then «Мои»; in each the Courses by name, with their icon and weekdays, opening the
- * Course's screen. «+» in the nav bar opens «Новое занятие»; with no Course yet, so does the button
+ * order, then «Мои»; in each the Courses by name (`CourseRow`), opening the Course's screen. «+» in the nav bar opens «Новое занятие»; with no Course yet, so does the button
  * under what will be here.
  */
 export function LessonsPage({ homePath }: LessonsPageProps) {
@@ -57,14 +47,7 @@ export function LessonsPage({ homePath }: LessonsPageProps) {
           {load.value.map(({ child, courses }) => (
             <GroupedSection key={child?.id ?? 'mine'} header={child?.name ?? t('lessons.mine')}>
               {courses.map((course) => (
-                <ListRow
-                  key={course.id}
-                  title={course.name}
-                  wrapTitle="twoLines"
-                  subtitle={scheduleText(t, course.weekdays)}
-                  leading={<IconSquare {...courseIcon(course)} />}
-                  to={coursePath(course.id)}
-                />
+                <CourseRow key={course.id} course={course} />
               ))}
             </GroupedSection>
           ))}

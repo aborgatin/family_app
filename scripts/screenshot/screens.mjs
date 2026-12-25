@@ -836,6 +836,19 @@ const addCourse = (name, person, ...weekdays) => [
   { click: 'role=dialog >> role=button[name="Готово"]' },
   { waitFor: `role=main >> role=link[name=/^${name}/]` },
 ];
+/**
+ * A step that has the Course `name` start `weeks` weeks ago with `alreadyPaid` Lessons paid for, in
+ * the database, then reloads so the app pulls it: a new Course starts today, so no screen makes one
+ * with past Lessons (#333).
+ */
+const startedWeeksAgo = (name, weeks, alreadyPaid) => async (page, { sql }) => {
+  const course = `(SELECT id FROM course WHERE name = '${sqlEscaped(name)}' AND NOT deleted)`;
+  await sql(`
+    UPDATE course_schedule SET applies_from = applies_from - ${weeks * 7} WHERE course_id = ${course};
+    UPDATE course SET first_day = first_day - ${weeks * 7}, already_paid = ${alreadyPaid}
+    WHERE id = ${course};`);
+  await page.reload();
+};
 /** A Course with a name longer than two lines of a phone. */
 const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
 /** A Recipe with every field (#252). */
@@ -4679,7 +4692,8 @@ export default {
       path: "/lessons",
       steps: [{ waitFor: "text=Здесь будет видно, сколько оплаченных уроков осталось." }],
     },
-    // The Courses by person: Маша's (a long name cut on its second line), Петя's, then «Мои».
+    // The Courses by person: Маша's (a long name cut on its second line), Петя's, then «Мои»; with
+    // the paid Lessons left, a debt in red (#333).
     {
       name: "lessons-list",
       group: "Lessons",
@@ -4690,6 +4704,10 @@ export default {
         ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
         ...addCourse("Шахматы", "Петя", "Суббота"),
         ...addCourse("Керамика", "Анна"),
+        startedWeeksAgo("Плавание", 2, 3),
+        startedWeeksAgo(LONG_COURSE, 1, 24),
+        startedWeeksAgo("Шахматы", 3, 2),
+        { waitFor: "role=main >> text=долг 1" },
       ],
     },
     // «Новое занятие» as it opens, and filled in, a sum with its currency.
@@ -4731,7 +4749,8 @@ export default {
         { wait: 300 },
       ],
     },
-    // A Course's screen: a Child's with a long name, the Member's own, and one that isn't there.
+    // A Course's screen: a Child's with a long name and a long history, one in debt with its whole
+    // history open, the Member's own just created without a schedule, and one that isn't there.
     {
       name: "lessons-course",
       group: "Lessons",
@@ -4741,6 +4760,23 @@ export default {
         ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
         { click: `role=main >> role=link[name=/^${LONG_COURSE}/]` },
         { waitFor: "text=Маша · пн, ср, пт" },
+        startedWeeksAgo(LONG_COURSE, 5, 16),
+        { waitFor: 'role=button[name="Показать все"]' },
+      ],
+    },
+    {
+      name: "lessons-course-debt",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        { click: "role=main >> role=link[name=/^Плавание/]" },
+        startedWeeksAgo("Плавание", 12, 10),
+        { waitFor: "text=долг 2" },
+        { click: 'role=button[name="Показать все"]' },
+        { eval: "window.scrollTo(0, 0)" },
+        { wait: 300 },
       ],
     },
     {

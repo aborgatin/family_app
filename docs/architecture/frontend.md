@@ -42,7 +42,7 @@ step with the headings).
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
 - [Lessons](#lessons): «Занятия»: the Courses by person `/lessons`, the sheet «Новое занятие», a
-  Course's screen, the schedule in force on a day
+  Course's screen, the count of paid Lessons left
 - [Links](#links): «Ссылки»: Folders and Links data, the Folder offered first, the screens `/links`,
   a Folder, its settings and a Link, the sheet «Новая ссылка», the search
 - [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
@@ -101,7 +101,8 @@ web/src/
     medical/            Medical cards: Illnesses, Conditions, Medicines, Documents
     goals/              Goals, Habits, Life areas, Monthly reviews, the Goals switch
     ideas/              Ideas and their Discussion
-    lessons/            Lessons «Занятия»: the Courses, their schedules
+    lessons/            Lessons «Занятия»: the Courses, their schedules, the Lessons and
+                        their count
     links/              Links «Ссылки»: the Folders, the Links in them, the search
     recipes/            Recipes: the two tabs, a Recipe, its form, search and filters, covers
   shared/
@@ -122,7 +123,8 @@ web/src/
     palette/            Child color palette and Avatar set, read by the backend too
     text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
                         (`isTooLong`), a large first letter (`capitalized`)
-    dates/              days written YYYY-MM-DD: parsing, comparing, showing them
+    dates/              days written YYYY-MM-DD: parsing, comparing, counting from one (`addDays`),
+                        their weekday (`weekdayOf`), showing them
     numbers/            numbers with a decimal comma: parsing, showing them; sums of money
     retry/              trying again later, with backoff
     links/              http(s) links in what the Member typed
@@ -1896,26 +1898,41 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Lessons
 
-«Занятия» (spec #330, ticket #332, ADR-0017), `features/lessons`:
+«Занятия» (spec #330, tickets #332 and #333, ADR-0017), `features/lessons`:
 
 - **Data**: `useCourses()` → `{load, create(id, course)}`: `load` has the Courses by person, the
   Children in Home's order, those without a Course left out, then the Member's own (`child`
-  `undefined`), in each by name, every Course with the `weekdays` in force today. It stays `loading`
-  while there are none and no pull has brought them. `create` writes the Course from today and the
-  first version of its schedule in one step (`upsertRows`). `newCourseId()` makes the id once when
-  the sheet opens.
-- **The rules** (`courseRows.ts`): `scheduleOn(versions, day)` is the version in force on a day, the
-  latest that applies by then; `scheduleText` «пн, ср, пт» or «без расписания»; `courseIcon` falls
-  back to the default icon (`study`, blue) for a code this build doesn't know.
+  `undefined`), in each by name, every Course with the `weekdays` in force today and its
+  `lessons` as they stand today (`courseLessons`, below; `useNow`, so they move on at midnight). It
+  stays `loading` while there are none and no pull has brought them. `create` writes the Course from
+  today and the first version of its schedule in one step (`upsertRows`). `newCourseId()` makes the
+  id once when the sheet opens.
+- **The counting rule** (`courseLessons.ts`, pure: no React, store or clock; ADR-0017):
+  `courseLessons(records, today)` → `{left, next, past}`: `left` is already paid minus the Lessons
+  whose day is before `today`, from the Course's first day on, below zero a debt; `next` the nearest
+  three from today on; `past` those that are over, newest first. `scheduleOn(versions, day)` is the
+  schedule version in force on a day, the latest that applies by then. Nothing of it is stored or
+  synced. Its example cases, `lessons/cases/courseLessons.json` (run by `courseLessons.test.ts`),
+  are for the server's copy of the rule too; a new kind of record or answer is a new optional field
+  there, as the file's `_about` says, and the older cases stay as they are.
+- **Texts**: `courseRows.ts` has `scheduleText`, «пн, ср, пт» or «без расписания», and `courseIcon`,
+  which falls back to the default icon (`study`, blue) for a code this build doesn't know;
+  `lessonTexts.ts` has `countValue`, the value of a `ListRow` («6 уроков», «долг 1» in red),
+  `countNumber`, the same beside «Осталось уроков» («6»), and a Lesson's day, `nextLessonDay` («Пн,
+  28 декабря») and `pastLessonDay` (with the year when it isn't this one).
 - **The list** `LessonsPage` (`/lessons`, back to «Семья»): a group per person, the Member's own
-  under «Мои»; a name is cut on its second line. «+» in the nav bar, and the button under the text
+  under «Мои». A Course is a `CourseRow`: its icon, its name, cut on the second line, its weekdays
+  and `countValue`. «+» in the nav bar, and the button under the text
   while there is no Course, open «Новое занятие».
 - **«Новое занятие»** `NewCourseSheet`: the name and «Кто занимается» are required, said under the
   group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
   €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке».
 - **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия»): the whole name, and under it
-  whose it is and its weekdays.
-- Tested by `lessons/lessons.test.tsx`; the rows to seed come from `@/test/lessons`.
+  whose it is and its weekdays; «Осталось уроков»; `NextLessonsSection` «Ближайшие уроки»;
+  `HistorySection` «История», each past Lesson with «−1», the last 10 and «Показать все», which
+  opens the rest in place. A section without Lessons is not on the screen.
+- Tested by `lessons/lessons.test.tsx` and `lessons/lessonsCount.test.tsx`; the rows to seed come
+  from `@/test/lessons`.
 
 ## Links
 
