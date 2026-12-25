@@ -184,7 +184,7 @@ class KeptPages implements SyncableTable {
     }
     Link link = linkOf(linkId);
     KeptSummary summary = KeptSummary.of(draft);
-    if (!summary.replaces(link.kept(), isOnTheWay(link))) {
+    if (!summary.replaces(link.kept(), isAwaited(link))) {
       if (!mayGoOn) {
         endWithoutNew(link, PageState.FAILED);
       }
@@ -212,14 +212,14 @@ class KeptPages implements SyncableTable {
 
   /**
    * The Link's page, or the rest of it, waits for the home downloader from now on, unless nobody
-   * waits for it any more. The Link says so only when it said that its page is on the way: not of a
-   * rest, unless a Member asked for the page, nor when it was saved before Kept pages.
+   * waits for it any more. The Link says so only when a Member waits for the page: not of a rest,
+   * nor when it was saved before Kept pages.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   void waitForHome(UUID linkId) {
     if (pending.sendHome(linkId)) {
       Link link = linkOf(linkId);
-      if (isOnTheWay(link)) {
+      if (isAwaited(link)) {
         link.changePageState(PageState.WAITING_FOR_HOME);
         links.saveAndFlush(link);
       }
@@ -254,22 +254,21 @@ class KeptPages implements SyncableTable {
   }
 
   /**
-   * Whether the Link says that its page is still to come: that of a new Link, or one a Member asked
-   * for.
+   * Whether a Member waits for the Link's page, as they saved the Link just now or asked for it.
+   * Not for the rest of one kept in part, nor for that of a Link saved before Kept pages.
    */
-  private static boolean isOnTheWay(Link link) {
+  private static boolean isAwaited(Link link) {
     return link.pageState() == PageState.SAVING || link.pageState() == PageState.WAITING_FOR_HOME;
   }
 
   /**
    * A Link that has a Kept page keeps it, and says that getting it again failed, whatever the
-   * reason. A failure shows only when the Link said that its page is on the way: not of a rest that
-   * never came, nor of a Link saved before Kept pages.
+   * reason. A failure shows only when a Member waits for the page ({@link #isAwaited}).
    */
   private void endWithoutNew(Link link, PageState state) {
     if (link.kept() == null && state == PageState.NOTHING) {
       link.changePageState(PageState.NOTHING);
-    } else if (isOnTheWay(link)) {
+    } else if (isAwaited(link)) {
       link.changePageState(PageState.FAILED);
     } else {
       return;

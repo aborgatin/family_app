@@ -174,7 +174,9 @@ class PostsOfSavedLinksTest {
 
     try (Running app =
         installation.start(
-            Duration.ZERO, PostsOfSavedLinksTest::allPosts, "--links.articles.enabled=" + articles)) {
+            Duration.ZERO,
+            PostsOfSavedLinksTest::allPosts,
+            "--links.articles.enabled=" + articles)) {
       pagesRead(app);
 
       assertThat(PreviewTest.kept(app.anna(), thread)).isNotNull();
