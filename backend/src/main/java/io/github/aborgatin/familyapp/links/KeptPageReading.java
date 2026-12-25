@@ -102,7 +102,7 @@ class KeptPageReading {
   private void write(Pending page, Reading reading) {
     switch (reading) {
       case Reading.Found found -> keep(page, found);
-      case Reading.Nothing nothing -> locked(() -> pages.end(page.linkId(), PageState.NOTHING));
+      case Reading.Nothing nothing -> locked(() -> pages.endWithNothing(page.linkId()));
       case Reading.Refused refused -> endIfLast(page);
       case Reading.NotNow notNow -> endIfLast(page);
     }
@@ -139,7 +139,7 @@ class KeptPageReading {
   /** Another try comes by itself, unless this was the last. */
   private void endIfLast(Pending page) {
     if (page.last()) {
-      locked(() -> pages.end(page.linkId(), PageState.FAILED));
+      locked(() -> pages.endAfterLastTry(page.linkId()));
     }
   }
 

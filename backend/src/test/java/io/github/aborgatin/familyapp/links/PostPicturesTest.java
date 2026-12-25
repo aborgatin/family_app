@@ -420,6 +420,28 @@ class PostPicturesTest extends PreviewTest {
   }
 
   @Test
+  void aKeptPageInPartGotAgainIsReplacedUnlessTheNewOneHasFewerPictures() throws Exception {
+    saved(ThreadsPage.of("olga.hike", "Раз").shows(1, sized(300, 200), sized(200, 300)).more());
+    List<String> old = pictureIds();
+    internet.page(POST, ThreadsPage.of("olga.hike", "Раз").shows(1, sized(100, 100)).more().html());
+
+    askAgain();
+
+    assertThat(pictureIds()).isEqualTo(old);
+    assertThat(state()).isEqualTo("FAILED");
+    awaitStored(old);
+    internet.page(
+        POST,
+        ThreadsPage.of("olga.hike", "Раз").shows(1, sized(100, 100), sized(30, 20)).more().html());
+
+    askAgain();
+
+    assertThat(sizes()).containsExactly(List.of("PICTURE 100×100", "PICTURE 30×20"));
+    assertThat(state()).isNull();
+    awaitStored(pictureIds());
+  }
+
+  @Test
   void aKeptPageDeletedWhileItsPicturesAreGotAgainLeavesNone() throws Exception {
     saved(ThreadsPage.of("olga.hike", "Раз").shows(1, sized(300, 200)));
     UUID page = keptPageId(boris, film);

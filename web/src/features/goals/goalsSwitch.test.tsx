@@ -16,6 +16,7 @@ import { goalsProfileRow, goalsSwitchServer } from '@/test/goals';
 import { network } from '@/test/network';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { moduleTile } from '@/test/home';
+import { menuEntries } from '@/test/listMenu';
 import { findNavBarButton, openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -171,11 +172,7 @@ describe("Turning Goals off from the hub's «⋯» (spec #222, ticket #224)", ()
 
     await openMoreMenu(user);
 
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Сферы',
-      'Все итоги',
-      TURN_OFF,
-    ]);
+    expect(menuEntries()).toEqual(['Сферы', 'Все итоги', TURN_OFF]);
   });
 
   it('asks first, then turns Goals off and stays on the hub, which offers to turn them on', async () => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localStore } from '@/shared/sync/localStore';
 import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { asksForPages, folderRow, keptPage, seedKeptPage, linkRow, linkRows } from '@/test/links';
+import { asksForPages, folderRow, keptPage, linkRow, linkRows, seedKeptPage } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
 import { backLink } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
@@ -37,10 +37,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The Link has this Kept page: its first post, then its continuations. */
-function seedKept(texts: string[], fields: Record<string, unknown> = {}) {
-  return seedKeptPage(post, 'olga.hike', texts, fields);
-}
+const seedKept = (texts: string[], fields?: Record<string, unknown>) =>
+  seedKeptPage(post, 'olga.hike', texts, fields);
 
 const thread = (posts: number) =>
   Array.from({ length: posts }, (_, i) => `${String(i + 1)}/ Совет`);

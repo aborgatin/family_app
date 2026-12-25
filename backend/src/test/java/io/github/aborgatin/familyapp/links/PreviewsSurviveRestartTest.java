@@ -7,17 +7,13 @@ import io.github.aborgatin.familyapp.HttpDevice;
 import io.github.aborgatin.familyapp.LinkOperations;
 import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
-import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryFileStore;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
 import java.io.IOException;
-import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -33,7 +29,6 @@ import org.springframework.context.annotation.Primary;
 class PreviewsSurviveRestartTest {
 
   static final JdbcConnectionDetails postgres = PostgresTestcontainer.newDatabase();
-  static final Instant START = Instant.parse("2026-12-22T10:00:00Z");
   static final String WAITING = "http://site.example/waiting";
   static final String BEING_READ = "http://site.example/being-read";
 
@@ -64,17 +59,6 @@ class PreviewsSurviveRestartTest {
     }
   }
 
-  /** The app was stopped for some minutes. */
-  @TestConfiguration(proxyBeanMethods = false)
-  static class Later {
-
-    @Bean
-    Instant movedOn(TestClock clock) {
-      clock.set(START.plusSeconds(300));
-      return clock.instant();
-    }
-  }
-
   @Test
   void linksStillWaitingWhenTheAppStopsGetTheirPreviewAndKeptPageAfterItStartsAgain()
       throws Exception {
@@ -82,8 +66,8 @@ class PreviewsSurviveRestartTest {
     UUID folder = UUID.randomUUID();
     UUID read = UUID.randomUUID();
     UUID waiting = UUID.randomUUID();
-    try (ConfigurableApplicationContext app = startApp()) {
-      app.getBean(TestClock.class).set(START);
+    try (ConfigurableApplicationContext app =
+        RestartedApp.firstRun(postgres, Sites.class, InMemoryFileStore.Config.class)) {
       anna.at(app).bootstrapAnna();
       anna.pushApplied(LinkOperations.folder(folder, "Кино", "PRIVATE"));
       anna.pushApplied(LinkOperations.link(read, folder, BEING_READ));
@@ -94,7 +78,8 @@ class PreviewsSurviveRestartTest {
       anna.pushApplied(LinkOperations.link(UUID.randomUUID(), folder, THREAD_WAITING));
     }
 
-    try (ConfigurableApplicationContext app = startApp(Later.class)) {
+    try (ConfigurableApplicationContext app =
+        RestartedApp.runADayLater(postgres, Sites.class, InMemoryFileStore.Config.class)) {
       anna.at(app);
       LockWaits.waitUntil(() -> pageTitles(anna).containsAll(List.of("Ждала", "Читалась")));
       LockWaits.waitUntil(() -> keptTexts(anna).equals(List.of("Ждал", "Читался")));
@@ -117,14 +102,5 @@ class PreviewsSurviveRestartTest {
     } catch (IOException | InterruptedException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private static ConfigurableApplicationContext startApp(Class<?>... more) {
-    Class<?>[] all =
-        Stream.concat(
-                Stream.of(Sites.class, TestClock.Config.class, InMemoryFileStore.Config.class),
-                Arrays.stream(more))
-            .toArray(Class<?>[]::new);
-    return HttpDevice.startApp(postgres, List.of("--links.previews.enabled=true"), all);
   }
 }

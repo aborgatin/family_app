@@ -40,7 +40,7 @@ final class InstallationBeforeShortTitles {
   static final String DATABASE_VERSION = "59";
 
   /** When the app runs: later than every Link was saved. */
-  static final Instant START = Instant.parse("2026-12-22T10:00:00Z");
+  static final Instant START = RestartedApp.START;
 
   final JdbcTemplate jdbc;
   final InMemoryFileStore files = new InMemoryFileStore();

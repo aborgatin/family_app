@@ -40,9 +40,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function seedKept(posts: KeptPostSeed[], link: Record<string, unknown> = {}) {
-  seedKeptPage(post, 'olga.hike', posts, link);
-}
+const seedKept = (posts: KeptPostSeed[], fields?: Record<string, unknown>) =>
+  seedKeptPage(post, 'olga.hike', posts, fields);
 /** The video the Link has, or may have, by its cover; and another one. */
 const linkVideo = { ...keptPicture('cover', { kind: 'VIDEO' }), linkVideo: true };
 const otherVideo = keptPicture('other', { kind: 'VIDEO' });

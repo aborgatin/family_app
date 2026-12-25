@@ -118,18 +118,17 @@ class KeptPages implements SyncableTable {
   }
 
   /**
-   * A Member asks for the Link's page to be read, never tried, after its tries are over, or to have
-   * the Kept page there is got again, with all its tries. One kept in part, still to be read for
-   * its rest, has the next of those it has left now ({@link PendingKeptPages#add}); any other asked
-   * for already is left alone. {@code link.source_unknown} when the app can't read such an address.
+   * A Member asks for the Link's page to be read, never tried or after its tries are over, or to
+   * have the Kept page there is got again: now, with all its tries, also when the rest of one kept
+   * in part was still to be read. While it is {@code SAVING} already nothing changes. {@code
+   * link.source_unknown} when the app can't read such an address.
    */
   void ask(Link link) {
     if (!canRead(link)) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.source_unknown", Map.of("linkId", link.id().toString()));
     }
-    boolean inPart = link.kept() != null && link.kept().incomplete();
-    if (link.pageState() == PageState.SAVING && !inPart) {
+    if (link.pageState() == PageState.SAVING) {
       return;
     }
     link.changePageState(PageState.SAVING);
@@ -161,8 +160,8 @@ class KeptPages implements SyncableTable {
   }
 
   /**
-   * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Link has as
-   * much already ({@link KeptSummary#improves}): {@code false} then, the draft's pictures are
+   * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Kept page
+   * there is stays ({@link KeptSummary#replaces}): {@code false} then, the draft's pictures are
    * nobody's, and at most the Link says that getting it again failed. It takes the place of an
    * older one in the same row, whose pictures go. One of its videos is the Link's, and got next if
    * need be ({@link PostVideos#found}). {@code mayGoOn}: the page is still to be read again, for
@@ -175,7 +174,7 @@ class KeptPages implements SyncableTable {
     }
     Link link = linkOf(linkId);
     KeptSummary summary = KeptSummary.of(draft);
-    if (!summary.improves(link.kept())) {
+    if (!summary.replaces(link.kept(), link.pageState() == PageState.SAVING)) {
       if (!mayGoOn) {
         endWithoutNew(link, PageState.FAILED);
       }
@@ -191,13 +190,22 @@ class KeptPages implements SyncableTable {
     return true;
   }
 
+  /** The Link's page was read and has nothing to keep, unless nobody waits for it any more. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void endWithNothing(UUID linkId) {
+    if (pending.forget(linkId)) {
+      endWithoutNew(linkOf(linkId), PageState.NOTHING);
+    }
+  }
+
   /**
-   * Reading the Link's page is over without a new Kept page, unless nobody waits for one any more.
+   * The last try failed, unless nobody waits for the page any more, or a Member asked for it during
+   * that try: it has new ones then.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  void end(UUID linkId, PageState state) {
-    if (pending.forget(linkId)) {
-      endWithoutNew(linkOf(linkId), state);
+  void endAfterLastTry(UUID linkId) {
+    if (pending.forgetIfOver(linkId)) {
+      endWithoutNew(linkOf(linkId), PageState.FAILED);
     }
   }
 

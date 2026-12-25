@@ -421,6 +421,27 @@ class PostVideoTest extends PreviewTest {
     assertThat(internet.requests(FILE)).isEqualTo(1);
   }
 
+  /** The new Kept page, in part too, takes the place of the older one: a Member asked for it. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aPostInPartGotAgainGetsItsVideoNoSecondTime(boolean deleted) throws Exception {
+    String shown = videoAt(FILE, VideoFiles.H264);
+    save(ThreadsPage.of("olga.hike", "Аптечка").shows(1, shown).more());
+    String videoId = awaitVideo();
+    if (deleted) {
+      deleteVideo();
+    }
+    internet.page(POST, ThreadsPage.of("olga.hike", "Иначе").shows(1, shown).more().html());
+
+    ask(boris, film, 204);
+    othersTried();
+
+    assertThat(parts(kept(boris, film)).get(0)).containsEntry("text", "Иначе");
+    assertThat(places()).containsExactly("1/1");
+    assertThat(field(film, "videoId")).isEqualTo(deleted ? null : videoId);
+    assertThat(internet.requests(FILE)).isEqualTo(1);
+  }
+
   /**
    * The thread's start, with a video of its own, is read only the second time: the Link's video
    * stays the one it had, at its own post.

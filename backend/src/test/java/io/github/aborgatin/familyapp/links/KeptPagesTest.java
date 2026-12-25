@@ -334,10 +334,7 @@ class KeptPagesTest extends PreviewTest {
     long before = version(boris);
     reads.clear();
 
-    for (int i = 0; i < 4; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(4);
 
     // Two more tries, each of the page of post 22 and, when it answers, of the one above.
     assertThat(reads).hasSize(unread == 22 ? 2 : 4);
@@ -677,13 +674,10 @@ class KeptPagesTest extends PreviewTest {
     pagesRead();
     assertThat(reads).hasSize(1);
     assertThat(state()).isEqualTo("SAVING");
-    for (int i = 0; i < 3; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(3);
 
     assertThat(reads).hasSize(3);
-    assertStayed("Раз", "Два");
+    assertStayed(false, "Раз", "Два");
 
     answers(POST, 200, ThreadsPage.of("olga.hike", "Иначе").html());
     ask(boris, film, 204);
@@ -691,13 +685,39 @@ class KeptPagesTest extends PreviewTest {
     assertKept(false, "Иначе");
   }
 
-  /** The complete Kept page there was is as it was, and the Link says that getting it failed. */
-  private void assertStayed(String... texts) throws Exception {
+  /** The Kept page there was is as it was, and the Link says that getting it again failed. */
+  private void assertStayed(boolean incomplete, String... texts) throws Exception {
     assertThat(kept(boris)).containsEntry("parts", posts(texts));
     assertThat(SyncRequests.fields(boris, "link", film))
         .containsEntry("pageState", "FAILED")
         .containsEntry("keptPosts", texts.length)
-        .containsEntry("keptIncomplete", false);
+        .containsEntry("keptIncomplete", incomplete);
+  }
+
+  /** «film», whose thread goes on beyond what its page gives, was asked for again. */
+  void gotAgainInPart(String... texts) throws Exception {
+    answers(POST, 200, ThreadsPage.of("olga.hike", "Раз", "Два").more().html());
+    save(POST);
+    pagesRead();
+    assertKept(true, "Раз", "Два");
+    answers(POST, 200, ThreadsPage.of("olga.hike", texts).more().html());
+
+    ask(boris, film, 204);
+    pagesRead();
+  }
+
+  @Test
+  void anIncompleteOneAMemberAskedForReplacesAnIncompleteOneWithAsManyPosts() throws Exception {
+    gotAgainInPart("Раз", "Иначе");
+
+    assertKept(true, "Раз", "Иначе");
+  }
+
+  @Test
+  void anIncompleteOneWithFewerPostsReplacesNoneEvenWhenAMemberAsked() throws Exception {
+    gotAgainInPart("Иначе");
+
+    assertStayed(true, "Раз", "Два");
   }
 
   @Test
@@ -708,7 +728,7 @@ class KeptPagesTest extends PreviewTest {
     ask(boris, film, 204);
     pagesRead();
 
-    assertStayed("Раз", "Два");
+    assertStayed(false, "Раз", "Два");
   }
 
   /** Its rest may come on a later try, so the Link says that it failed only after the last. */
@@ -724,12 +744,9 @@ class KeptPagesTest extends PreviewTest {
     pagesRead();
     assertThat(state()).isEqualTo("SAVING");
     assertThat(kept(boris)).containsEntry("parts", posts(numbered(25)));
-    for (int i = 0; i < 2; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(2);
 
-    assertStayed(numbered(25));
+    assertStayed(false, numbered(25));
   }
 
   @Test
@@ -741,35 +758,66 @@ class KeptPagesTest extends PreviewTest {
     ask(boris, film, 204);
     pagesRead();
 
-    assertStayed("Раз", "Два");
+    assertStayed(false, "Раз", "Два");
   }
 
   @Test
-  void askingForOneKeptInPartHasItsNextTryNowAndAskingOnceMoreTheOneAfter() throws Exception {
-    savedInPart(503);
-
-    ask(boris, film, 204);
-    pagesRead();
-    assertThat(state()).isEqualTo("SAVING");
-    assertThat(field(film, "keptPosts")).isEqualTo(19);
-
-    hasThread(numbered(25));
-    ask(anna, film, 204);
-    pagesRead();
-    assertKept(false, numbered(25));
-  }
-
-  @Test
-  void askingForOneKeptInPartGivesItNoMoreTriesThanItHasLeft() throws Exception {
+  void askingForOneKeptInPartHasItReadNowWithAllItsTriesHoweverOften() throws Exception {
     savedInPart(503);
 
     for (int i = 0; i < 2; i++) {
       ask(boris, film, 204);
       pagesRead();
+      assertKept(true, numbered(7, 25));
     }
+    reads.clear();
+    pagesReadHourly(4);
 
-    assertThat(state()).isEqualTo("FAILED");
-    assertThat(field(film, "keptPosts")).isEqualTo(19);
+    // Two more tries, each of the page of post 22 and of the one above.
+    assertThat(reads).hasSize(4);
+    assertKept(true, numbered(7, 25));
+  }
+
+  @Test
+  void askingForOneKeptInPartOnceMoreBeforeItIsReadChangesNothing() throws Exception {
+    savedInPart(503);
+    answers(ThreadsPage.address("olga.hike", 22), 503, "");
+    reads.clear();
+
+    ask(boris, film, 204);
+    pagesRead();
+    ask(anna, film, 204);
+    pagesRead();
+    assertThat(reads).hasSize(1);
+    assertThat(state()).isEqualTo("SAVING");
+    pagesReadHourly(3);
+
+    assertThat(reads).hasSize(3);
+    assertStayed(true, numbered(7, 25));
+  }
+
+  /** The try under way is the last of those that come by themselves; the Member's are others. */
+  @Test
+  void askingForOneKeptInPartWhileItsLastTryFailsHasItReadAgain() throws Exception {
+    savedInPart(503);
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+    String address = ThreadsPage.address("olga.hike", 22);
+    answers(address, 503, "");
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    internet.held(address, asked, answer);
+    clock.later(Duration.ofHours(1));
+    // A new Link has the pages due read at once.
+    pushApplied(anna, link(UUID.randomUUID(), cinema, POST));
+    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+
+    ask(boris, film, 204);
+    hasThread(numbered(25));
+    answer.countDown();
+    pagesRead();
+
+    assertKept(false, numbered(25));
   }
 
   @Test
@@ -787,7 +835,7 @@ class KeptPagesTest extends PreviewTest {
 
     // The page of the rest is asked for once a try.
     assertThat(internet.requests(ThreadsPage.address("olga.hike", 7))).isEqualTo(2);
-    assertThat(state()).isEqualTo("SAVING");
+    assertKept(true, numbered(7, 25));
     hasThread(numbered(25));
     clock.later(Duration.ofHours(1));
     pagesRead();
@@ -849,10 +897,7 @@ class KeptPagesTest extends PreviewTest {
     pagesRead();
     assertThat(reads).hasSize(1);
 
-    for (int i = 0; i < 3; i++) {
-      clock.later(Duration.ofHours(1));
-      pagesRead();
-    }
+    pagesReadHourly(3);
     assertThat(reads).hasSize(3);
     assertThat(state()).isEqualTo("FAILED");
   }
