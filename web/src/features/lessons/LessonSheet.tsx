@@ -33,7 +33,8 @@ interface LessonSheetProps {
 /**
  * One Lesson, titled with its day: «Состоится» («Прошёл» once its day is over), «Перенести» with
  * «Новая дата», or «Отменить» with «Списать урок», as it is now. «Состоится» undoes a cancellation
- * and a move, only the cancellation once the scheduled day has no Lesson any more. An added Lesson also has «Удалить урок».
+ * and a move, only the cancellation once the scheduled day has no Lesson any more. An added Lesson
+ * also has «Удалить урок».
  */
 export function LessonSheet({ course, lesson, save, remove, onClose }: LessonSheetProps) {
   const { t } = useTranslation();

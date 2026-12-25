@@ -6,9 +6,9 @@ import { dueLine } from './lessonTexts';
 import type { DueCourse } from './useCourses';
 
 /**
- * A Course due a Payment as a row on Home («Сегодня»): its icon, «Оплатить: Плавание», under it whose
- * it is, unless the Member's own, and how many paid Lessons are left; opens its screen, `state` going into
- * the history entry (`openedFrom`).
+ * A Course due a Payment as a row on Home («Сегодня»): its icon, «Оплатить: Плавание», under it
+ * whose it is, unless the Member's own, and how many paid Lessons are left; opens its screen,
+ * `state` going into the history entry (`openedFrom`).
  */
 export function DueCourseRow({ due, state }: { due: DueCourse; state?: unknown }) {
   const { t } = useTranslation();

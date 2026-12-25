@@ -114,13 +114,15 @@ class CoursesTest {
   void aMemberSeesTheChildrensCoursesAndTheirOwnByName() throws Exception {
     course("childId", masha, swimming, "Плавание", "");
     course("memberId", annaId, ceramics, "Керамика", "");
+    course("childId", masha, UUID.randomUUID(), "Ёлочные игрушки", "");
+    course("childId", masha, UUID.randomUUID(), "Дзюдо", "");
 
     assertThat(courses.seenBy(annaId))
         .extracting(CourseOverview::name)
-        .containsExactly("Керамика", "Плавание");
+        .containsExactly("Дзюдо", "Ёлочные игрушки", "Керамика", "Плавание");
     assertThat(courses.seenBy(borisId))
         .extracting(CourseOverview::name)
-        .containsExactly("Плавание");
+        .containsExactly("Дзюдо", "Ёлочные игрушки", "Плавание");
   }
 
   @Test

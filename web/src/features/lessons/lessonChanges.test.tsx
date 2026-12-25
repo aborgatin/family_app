@@ -311,6 +311,9 @@ describe('«Прошёл» of a Lesson moved, then cancelled on its new day', ()
   const withNewSchedule = ({ course }: Seeded) => {
     syncServer.seed('course_schedule', [scheduleRow(course.id, [], '2026-12-20')]);
   };
+  const finished = ({ course }: Seeded) => {
+    syncServer.change('course', course.id, { finishedDay: '2026-12-20' });
+  };
   const CANCELLED = 'Чт, 17 декабря | Перенесён со вт, 22 декабря | отменён';
   const HELD = 'Чт, 17 декабря | Перенесён со вт, 22 декабря | −1';
 
@@ -324,6 +327,7 @@ describe('«Прошёл» of a Lesson moved, then cancelled on its new day', ()
   it.each([
     ['a Break', inBreak],
     ['a new schedule', withNewSchedule],
+    ['finishing the Course', finished],
   ])('is held on the new day once %s took its own away, offline too', async (_, takeAway) => {
     const user = userEvent.setup();
     const seeded = seedCancelledMove();
