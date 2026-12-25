@@ -1308,7 +1308,7 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `shared/cases/pageTexts.json`: a row's `descriptionLine.ts` relies on these shapes),
     `links.LinkPreviewsTest`, `links.LinkPreviewSafetyTest`, `links.PreviewsSurviveRestartTest`,
     `links.SavedLinksRedoneTest` (the app of today started on a database of `V59`,
-    `links.InstallationBeforeShortTitles`), `links.PreviewsAndCoversTest` (a slow picture doesn't
+    `links.EarlierInstallation`), `links.PreviewsAndCoversTest` (a slow picture doesn't
     hold up a cover) and `links.preview.RealConnectionTest`.
 - **Kept pages** (spec #305, #308): what the page of a Link says, held by the app, so far a Threads
   post or thread, an Instagram post, or a post of a public Telegram channel. One a Link at most, in
@@ -1415,6 +1415,19 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     - A program from before #317 asks only `…/jobs`, so it never gets one.
     - Tested by `links.HomePagesTest`; `links.HomeComputer` is the computer and what sites answer
       it.
+  - **Links saved before Kept pages** (#318) get theirs once. `V66` gives each one with an address,
+    without a Kept page and never tried, a job with `saved_at`. `PendingKeptPages.takeDue` and
+    `HomePages.take` give these out after all others that are due, the newest first; the server's
+    passes over those `Sources` doesn't know.
+    - `SavedLinksPace` (`saved_links_pace`) lets at most one a minute begin, tries again counted,
+      over a restart too: the server and the home downloader one each, or the server's would leave
+      the other no turn.
+    - The Link says nothing: `page_state` stays `null` while it waits, here or at home, and after a
+      failure, so «Скачать» stays in «⋯». `KeptPages` shows a wait and a failure only of a Link that
+      said `SAVING`. A page with nothing to keep is `NOTHING`, as any other.
+    - Asked for by a Member, it is a job as any other from then on (`saved_at` goes), with all its
+      tries, the first now, also when it waited for the home downloader.
+    - Tested by `links.PostsOfSavedLinksTest`, on a database of `V61`.
   - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
     deleted meanwhile keeps nothing, nor does one whose Kept page was. No `LinkAdded`, no last used
     Folder. It also deletes the Kept page with its Link or Folder, and writes it again when the Link
@@ -2107,6 +2120,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V62__kept_page.sql`            | `kept_page` (syncable; → `link`, unique; `author`, `parts`); `pending_kept_page` (→ `link` cascading; `attempts`, `due_at`): the pages still to be kept; `link.page_state`, `kept_posts`, `kept_pictures`, `kept_incomplete` (#308) |
 | `V63__post_pictures.sql`        | `kept_page.picture_ids`; `unused_post_picture`: objects still to be deleted, as `unused_video` (#310) |
 | `V65__home_pages.sql`           | `pending_kept_page.for_home` and whose taking it is (`take_id`, `lapses_at`, …): the page is for the home downloader (#317) |
+| `V66__posts_of_saved_links.sql` | `pending_kept_page.saved_at`; a job for every Link there with an address, whose post is to be kept, once; `saved_links_pace`: when the next of them may be begun (#318) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -2227,6 +2241,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |
+  | `links.EarlierInstallation` | a test of what an update does to Links saved before: the app of today started, and restarted, on a database of an earlier version |
   | `links.ThreadsPage` | a test that needs a Threads page: made-up posts in the shape of a real one |
   | `links.InstagramPage` | a test that needs the embed page of an Instagram post: a made-up carousel, single picture or video |
   | `links.TelegramPage` | a test that needs the embed page of a Telegram post: made-up, in the shape of a real one |

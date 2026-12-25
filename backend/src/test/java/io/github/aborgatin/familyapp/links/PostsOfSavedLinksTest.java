@@ -110,26 +110,28 @@ class PostsOfSavedLinksTest {
     saved(1);
     saved(2);
     saved(3);
-    String now = address(9);
 
     try (Running app = installation.start(Duration.ZERO, PostsOfSavedLinksTest::allPosts)) {
       pagesRead(app);
       assertThat(asked(app)).containsExactly(address(3));
 
       app.clock().later(Duration.ofMinutes(1));
-      pushApplied(app.anna(), link(UUID.randomUUID(), installation.cinema, now));
+      // Its post is read from another address than its preview.
+      app.internet().page(TelegramPage.embed(7), TelegramPage.of("Чем кормить синиц").html());
+      pushApplied(
+          app.anna(), link(UUID.randomUUID(), installation.cinema, TelegramPage.address(7)));
       pagesRead(app);
       app.clock().later(Duration.ofSeconds(59));
       pagesRead(app);
-      // The Link saved now is asked for twice: for its preview too.
-      assertThat(asked(app).stream().distinct()).containsExactly(address(3), now, address(2));
+      assertThat(app.internet().requests())
+          .filteredOn(one -> one.contains("olga.hike") || one.equals(TelegramPage.embed(7)))
+          .containsExactly(address(3), TelegramPage.embed(7), address(2));
 
       app.clock().later(Duration.ofSeconds(1));
       pagesRead(app);
-      assertThat(asked(app)).last().isEqualTo(address(1));
       app.clock().later(Duration.ofDays(1));
       pagesRead(app);
-      assertThat(asked(app)).hasSize(5);
+      assertThat(asked(app)).containsExactly(address(3), address(2), address(1));
     }
   }
 
