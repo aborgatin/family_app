@@ -442,7 +442,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   Link's page is, and what its Kept page holds; a push of them is left out.
 - **Kept pages** (`kept_page`, ticket #308; owned by `links`): `linkId`, `author` and `parts`, a
   list in order of `{kind, text, media?}`; `media`, only of a part that shows something, is a list
-  in order of `{kind, pictureId, width, height}` (#310; a `VIDEO` has its cover's, or `null`s). The
+  in order of `{kind, pictureId, width, height, linkVideo?}` (#310; a `VIDEO` has its cover's, or
+  `null`s; `linkVideo: true` is of the one whose file the Link's `videoId` is, if it has any, #314). The
   pictures themselves don't sync. A client leaves out a `kind` it doesn't know, of either. Only the
   server writes one: an upsert is `sync.read_only`. A push may delete it, by who sees the Link
   (`folder.not_found` otherwise), and the Link's `kept…` fields then clear. Pulled by who sees the

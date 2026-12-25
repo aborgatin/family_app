@@ -63,8 +63,7 @@ class PostVideoSurvivesRestartTest {
         internet.neverAnswers(FILE, beingGot);
       }
       internet.page(
-          POST,
-          ThreadsPage.of("olga.hike", "Раз").shows(1, ThreadsPage.video(COVER, FILE)).html());
+          POST, ThreadsPage.of("olga.hike", "Раз").shows(1, ThreadsPage.video(COVER, FILE)).html());
       return internet;
     }
   }

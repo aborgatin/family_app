@@ -1249,7 +1249,9 @@ row, 16px corners on `fill`, each picture whole. It is as high as its tallest pi
   as «Фото 1 из 16»; keys and buttons read out the new one.
 - **A single picture** just stands there, «Фото»: no number, no buttons, no stop for Tab.
 - **A video** has its place by its cover, under a ▶ on `picture-mark` (on plain `fill` without a
-  cover); a tap opens its source in a new tab.
+  cover); a tap opens its source in a new tab. One the app has kept plays in its place instead, by
+  a `VideoPlayer` (`player`, «Видео 2 из 16»); while it shows, «2/16» is at the top right, off the
+  player's controls, and the arrow keys are the player's when it has the focus.
 
 ### Toast
 

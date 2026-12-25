@@ -81,7 +81,7 @@ class PostVideos {
   @Transactional(propagation = Propagation.MANDATORY)
   int found(Link link, List<Optional<PageVideo>> videos) {
     if (!isOwn(link)) {
-      return videos.isEmpty() ? -1 : 0; // The Downloader takes a post's first one too.
+      return videos.isEmpty() ? -1 : 0; // The Downloader brings one only of a post with one.
     }
     Optional<Known> known = known(link.id());
     if (known.isPresent() && known.get().video() != null) {

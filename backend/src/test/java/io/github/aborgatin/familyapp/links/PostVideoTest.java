@@ -419,6 +419,48 @@ class PostVideoTest extends PreviewTest {
     assertThat(internet.requests(FILE)).isEqualTo(1);
   }
 
+  /**
+   * The thread's start, with a video of its own, is read only the second time: the Link's video
+   * stays the one it had, at its own post.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aThreadReadInPartAndThenWholeKeepsTheVideoItHad(boolean deleted) throws Exception {
+    String[] texts =
+        IntStream.rangeClosed(1, 25).mapToObj(i -> i + "/ Совет").toArray(String[]::new);
+    String shown = videoAt(FILE, VideoFiles.H264);
+    String saved = ThreadsPage.address("olga.hike", 22);
+    internet.page(saved, ThreadsPage.within("olga.hike", 22, texts).shows(23, shown).html());
+    internet.answers(ThreadsPage.address("olga.hike", 7), 503, "text/html", new byte[0]);
+    save(saved);
+    String videoId = awaitVideo();
+    assertThat(field(film, "keptPosts")).isEqualTo(19);
+    assertThat(places()).containsExactly("17/1");
+    if (deleted) {
+      deleteVideo();
+    }
+
+    String earlier = "http://video.example/earlier.mp4?e=1";
+    internet.page(
+        ThreadsPage.address("olga.hike", 7), ThreadsPage.within("olga.hike", 7, texts).html());
+    internet.page(
+        POST,
+        ThreadsPage.within("olga.hike", 1, texts)
+            .shows(2, videoAt(earlier, VideoFiles.HEVC))
+            .shows(23, shown)
+            .html());
+    pushApplied(boris, SyncRequests.delete("kept_page", keptPageId(boris, film)));
+    ask("kept-pages");
+    LockWaits.waitUntil(() -> Integer.valueOf(25).equals(field(film, "keptPosts")));
+    othersTried();
+
+    assertThat(places()).containsExactly("23/1");
+    assertThat(field(film, "videoId")).isEqualTo(deleted ? null : videoId);
+    assertThat(field(film, "videoState")).isNull();
+    assertThat(internet.requests(FILE)).isEqualTo(1);
+    assertThat(internet.requests(earlier)).isZero();
+  }
+
   /** As Members could until #307: a Threads Link with a video from a phone. */
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
@@ -445,9 +487,7 @@ class PostVideoTest extends PreviewTest {
     }
     internet.page(
         POST,
-        ThreadsPage.of("olga.hike", "Аптечка")
-            .shows(1, videoAt(FILE, VideoFiles.H264))
-            .html());
+        ThreadsPage.of("olga.hike", "Аптечка").shows(1, videoAt(FILE, VideoFiles.H264)).html());
 
     ask("kept-pages");
     LockWaits.waitUntil(() -> kept(boris, film) != null);

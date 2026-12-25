@@ -1982,7 +1982,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   - Asking (`askForVideo`) is online only and sends the Outbox first; offline the screen says it
     needs a connection, and the last known state stays.
   - `downloads` (`useHasDownloader`) is `GET /api/links/videos`'s, kept on the device for offline.
-    Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads.
+    Without a downloader `load` leaves every `videoState` out, so nothing speaks of downloads; but
+    a Threads Link's stays, as the server gets those videos itself (`canGetVideo`, #314). «Скачать»
+    isn't offered of one whose page is being kept or failed: the video comes with that.
   - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
 - **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
   Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
@@ -1999,11 +2001,13 @@ the cards the Member may see (their own and the Children's); the client still fi
   - **Pictures** (#310): a post's `media`, in the source's order, shown by `PostMedia` in the kit's
     `PictureStrip`: over the author on the Link's screen, the first post's only; under each post's
     text on the reading screen (`TextRow`'s `below`). A video shows its cover and opens the source.
+    The Link's own (`linkVideo`, #314), once kept, plays in place of its cover on the reading screen
+    (`VideoSection`), alone or in the strip; on the Link's screen it is on top, so not here too.
     They are read from `postPictureUrl`, and need a connection.
   - «Описание» is hidden while there is a Kept page, unless a Member wrote their own or is writing
     it.
   - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
-  - Tested by `keptPages.test.tsx` and `postPictures.test.tsx` (`keptPage`, `keptPicture` in
+  - Tested by `keptPages.test.tsx`, `postPictures.test.tsx` and `postVideo.test.tsx` (`keptPage`, `keptPicture` in
     `@/test/links`, `layOutLines` in `@/test/textLines`, and `layOutStrips` in
     `@/test/pictureStrip`, as jsdom has no layout), `shared/ui/CutText.test.tsx` and
     `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome by the screenshot

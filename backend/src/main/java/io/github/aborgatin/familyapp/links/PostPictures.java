@@ -80,7 +80,8 @@ class PostPictures {
         parts.add(new KeptPart(part.kind(), part.text(), media));
       }
       whole = true;
-      return new KeptDraft(content.author(), parts, content.incomplete() || missing, content.videos());
+      return new KeptDraft(
+          content.author(), parts, content.incomplete() || missing, content.videos());
     } finally {
       if (!whole) {
         stored.forEach(unused::add);

@@ -17,9 +17,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * What the Downloader said of Links to Threads, which it doesn't know, goes with the update that has
- * the app get their videos itself (ticket #314). Run against a database of the version before, in a
- * schema of its own.
+ * What the Downloader said of Links to Threads, which it doesn't know, goes with the update that
+ * has the app get their videos itself (ticket #314). Run against a database of the version before,
+ * in a schema of its own.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)

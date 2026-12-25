@@ -237,8 +237,7 @@ class SafeFetch {
 
   /** {@link #get(URI, String, int)}, the app naming itself {@code agent}. */
   Fetched get(URI address, String accept, int maxBytes, String agent) throws IOException {
-    return answered(
-        address, accept, agent, (attempt, at, entity) -> read(at, entity, maxBytes));
+    return answered(address, accept, agent, (attempt, at, entity) -> read(at, entity, maxBytes));
   }
 
   /**
