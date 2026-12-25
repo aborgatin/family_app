@@ -28,7 +28,8 @@ step with the headings).
   ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
   FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
-  CoverHeader, DefaultCover, StepperRow, TextRow, ProgressRow, VideoPlayer, Toast, Spinner
+  CoverHeader, DefaultCover, StepperRow, WeekdayRow, SumRow, TextRow, ProgressRow, VideoPlayer,
+  Toast, Spinner
 
 ## Tokens
 
@@ -56,6 +57,7 @@ a new token here, with its light and dark values.
 | `bar`              | `#F2F2F7` at 80% | `#161617` at 80% | the nav bar once content is under it       |
 | `destructive`      | `#D70015`        | `#FF453A`        | delete, log out, errors                    |
 | `destructive-fill` | `#D70015`        | `#E0262B`        | background of the swipe «Удалить» button   |
+| `attention`        | `#B84D00`        | `#FF9F0A`        | an orange value (`ListRow`'s `valueTone`)  |
 | `attention-fill`   | `#FF9500`        | `#FF9F0A`        | background of an orange `Badge`            |
 | `on-attention`     | `#000000`        | `#000000`        | text on `attention-fill`                   |
 | `attention-tint`   | `#FFF4E5`        | `#2E2618`        | a row waiting on someone (`CommentRow`)    |
@@ -89,8 +91,9 @@ Contrast is WCAG AA (4.5:1 for text) in both themes, checked by `shared/ui/theme
 text/background pair; a new token that carries text or sits under it gets its pair there. The Child
 colors are the same in both themes. The three `child*` tokens mix the Child color the element sets
 in `--child-color` (`@theme inline`, so they mix where used); `label` (the initial) is checked on
-the `child-tint` of every Child color in both themes. Three deliberate departures from the iOS
-values: light destructive text is `#D70015` (iOS `#FF3B30` is 3.5:1 on white), in dark the filled
+the `child-tint` of every Child color in both themes. Four deliberate departures from the iOS
+values: light destructive text is `#D70015` (iOS `#FF3B30` is 3.5:1 on white), light attention text
+is `#B84D00` (iOS `#FF9500` is 2.2:1 on white), in dark the filled
 button is `#0071E3` (white on `#0A84FF` is 3.7:1), and the swipe «Удалить» in dark is `#E0262B`
 (white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with
 the Child colours; besides controls it only marks progress (a Goal's bar, the steps reached in
@@ -262,12 +265,13 @@ line in `subhead` `secondary-label` under the large title, scrolling away with i
 ### Button
 
 Does something. `variant`: `plain` (accent text, default), `destructive` (red text), `primary`
-(filled, full width, for the one confirm action of an auth form). Text, an icon before text
-(`icon`), or an icon alone with a translated `label`. `type="submit"` inside a form. `size="small"`:
-footnote-sized, for a section footer («Повторить»); it keeps its touch target without pushing the
-lines apart. `expanded` marks a button that shows or hides something (`aria-expanded`). Touch: 44px
-target; primary is 50px tall. Fine pointer: 28px (primary 36px). Hover dims it; disabled is 40%
-opacity.
+(filled, full width: the one confirm action of an auth form, or the one main action of a screen,
+which may stand between its sections, outside any cell). Text, an icon
+before text (`icon`), or an icon alone with a translated `label`. `type="submit"` inside a form.
+`size="small"`: footnote-sized, for a section footer («Повторить»); it keeps its touch target
+without pushing the lines apart. `expanded` marks a button that shows or hides something
+(`aria-expanded`). Touch: 44px target; primary is 50px tall. Fine pointer: 28px (primary 36px).
+Hover dims it; disabled is 40% opacity.
 
 ### EditButton
 
@@ -615,7 +619,8 @@ A row of a `GroupedSection` that isn't a field: `title`, optional `subtitle` (se
 description),
 `leading` (an `Initials`, a `ChildAvatar`, an `IconSquare`, a colour dot; centred in an
 `Initials`-wide slot, and the hairline above the row then starts at the text, as on iOS), `value`
-(right-aligned, secondary colour), `busy` (spinner). What it does decides what it is:
+(right-aligned, secondary colour, or coloured by `valueTone`, below), `busy` (spinner). What it does
+decides what it is:
 
 - `to`: opens another screen, chevron on the right (a link); `state` goes into the history entry
   (a List row on Home says it was opened from Home, so the List goes back there), else the
@@ -637,6 +642,10 @@ in the subtitle under it, cut with «…». A `Button` can go in `value` (the «
 that wasn't copied). `badges`: `Badge`s in a line of their own under the subtitle, 4px apart,
 wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text VoiceOver reads after the title,
 «, Личный», but not shown: what a picture in the row says (a List's Visibility badge).
+
+`valueTone` colours the `value`: `attention` orange (`attention`: something is near, a Course's last
+paid Lesson), `danger` red (`destructive`: it has happened, a debt); without it the value is grey.
+The words say it too («долг 1»), since a colour alone isn't read out.
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the
 row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine
@@ -1200,6 +1209,28 @@ A small whole number changed one at a time, as a row of a `GroupedSection` («П
 the left, − the number + at the right, the buttons round on `fill` with an accent sign, 44px targets
 on touch. − stops at `min`, + at `max`. A group named by `label`; `lessLabel` and `moreLabel` name
 the buttons, and the new number is read out.
+
+### WeekdayRow
+
+Any number of weekdays, none included, as a row of a `GroupedSection` (a Course's «Расписание»):
+seven equal columns, «Пн» to «Вс», each in a circle: chosen, `accent-fill` with semibold `on-accent`
+text; not chosen, `fill` with `label` text. A `group` named by its `label`, which is for assistive
+technology only, as the group's header says what the days are for; its `name` links it to footer
+messages. Each day is a toggle button (`aria-pressed`) named in full («Понедельник»): a tap, a
+click, Space or Enter chooses it or takes it back, Tab goes from day to day, focus shows the accent
+outline. `value` and `onChange` hold the chosen days as ISO numbers (`Weekday`, 1 is Monday), Monday
+first. Touch: targets 44px tall and a seventh of the row wide (46px on a 375px phone) around a 36px
+circle; fine pointer: 32px around 28px.
+
+### SumRow
+
+An optional sum of money as a row of a `GroupedSection` (a Course's «Сумма»): an `InputRow` with the
+decimal keyboard, reading «необязательно» while empty. Once something is typed, the currency, € or
+₽, shows at the right of the field in a `SelectRow`'s pill, named «Валюта»; clearing the field hides
+it and keeps the choice. The text stays as typed, with a comma or a point: the screen reads it with
+`parseDecimal` and checks the limits, and an error about it goes to the group's footer by the row's
+`name`. A sum is shown with `formatMoney(sum, currency)` (`@/shared/numbers`): «120 €», «12 500 ₽»,
+cents only when there are any («99,50 €»).
 
 ### TextRow
 

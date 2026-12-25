@@ -528,6 +528,32 @@
       "pink": "Розовый",
       "grey": "Серый"
     },
+    "weekdays": {
+      "monday": "Понедельник",
+      "tuesday": "Вторник",
+      "wednesday": "Среда",
+      "thursday": "Четверг",
+      "friday": "Пятница",
+      "saturday": "Суббота",
+      "sunday": "Воскресенье"
+    },
+    "weekdaysShort": {
+      "monday": "Пн",
+      "tuesday": "Вт",
+      "wednesday": "Ср",
+      "thursday": "Чт",
+      "friday": "Пт",
+      "saturday": "Сб",
+      "sunday": "Вс"
+    },
+    "sum": {
+      "optional": "необязательно",
+      "currency": "Валюта",
+      "currencies": {
+        "EUR": "€",
+        "RUB": "₽"
+      }
+    },
     "soon": "скоро"
   },
   "goals": {

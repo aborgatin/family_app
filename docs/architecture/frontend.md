@@ -120,7 +120,7 @@ web/src/
     text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
                         (`isTooLong`)
     dates/              days written YYYY-MM-DD: parsing, comparing, showing them
-    numbers/            numbers with a decimal comma: parsing, showing them
+    numbers/            numbers with a decimal comma: parsing, showing them; sums of money
     text/               an optional text as saved: trimmed, blank as none
     retry/              trying again later, with backoff
     links/              http(s) links in what the Member typed

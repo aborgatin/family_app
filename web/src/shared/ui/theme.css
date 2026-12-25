@@ -9,7 +9,7 @@
  *
  * Contrast: theme.test.ts checks every text/background pair against WCAG AA (4.5:1) in both
  * themes. That is why some values aren't the iOS ones: filled buttons in dark use #0071e3 (white on
- * #0a84ff is 3.7), destructive text in light is #d70015 (iOS #ff3b30 is 3.5 on #f2f2f7) and the
+ * #0a84ff is 3.7), attention text in light is #b84d00 (iOS #ff9500 is 2.2 on white), destructive text in light is #d70015 (iOS #ff3b30 is 3.5 on #f2f2f7) and the
  * dark destructive fill is #e0262b (white on #ff453a is 3.4).
  */
 @import 'tailwindcss';
@@ -39,6 +39,8 @@
   --color-destructive: #d70015;
   /* Background of a filled destructive button (swipe «Удалить»); text on it is on-accent. */
   --color-destructive-fill: #d70015;
+  /* Orange text: a value something is about to need attention for (ListRow's `valueTone`). */
+  --color-attention: #b84d00;
   /* Background of an orange Badge, something waiting on the Member («Ждёт ответа»); text on it is
      on-attention. */
   --color-attention-fill: #ff9500;
@@ -203,6 +205,7 @@
     --color-bar: rgb(22 22 23 / 0.8);
     --color-destructive: #ff453a;
     --color-destructive-fill: #e0262b;
+    --color-attention: #ff9f0a;
     --color-attention-fill: #ff9f0a;
     --color-on-attention: #000000;
     --color-attention-tint: #2e2618;

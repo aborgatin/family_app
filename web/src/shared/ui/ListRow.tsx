@@ -126,9 +126,14 @@ export interface RowCaptionPart {
   tone?: 'destructive';
 }
 
+/** Orange (`attention`): something is near; red (`danger`): it has happened (a debt). */
+type ValueTone = 'attention' | 'danger';
+
 type ListRowProps = RowAction &
   RowContentProps & {
     disabled?: boolean;
+    /** Colours `value`; without it the value is grey. The words must say it too, not the colour alone. */
+    valueTone?: ValueTone;
     /**
      * With `onClick`: a link of its own at the right end of the row, outside the row's button
      * (an Illness event's paperclip, which opens its Document). `label` names it (already
@@ -154,6 +159,7 @@ export function ListRow({
   wrapTitle,
   leading,
   value,
+  valueTone,
   busy = false,
   muted,
   badges,
@@ -174,6 +180,7 @@ export function ListRow({
       wrapTitle={wrapTitle}
       leading={leading}
       value={value}
+      valueTone={valueTone}
       busy={busy}
       muted={muted}
       badges={badges}
@@ -300,6 +307,8 @@ export const TAPPABLE =
 
 const TONES = { label: '', destructive: 'text-destructive', accent: 'text-accent' };
 
+const VALUE_TONES = { attention: 'text-attention', danger: 'text-destructive' };
+
 /** The parts of a row in their order; `chevron` for a row that opens another screen. */
 export function RowInside({
   title,
@@ -310,6 +319,7 @@ export function RowInside({
   wrapTitle = false,
   leading,
   value,
+  valueTone,
   busy = false,
   muted = false,
   badges,
@@ -319,6 +329,7 @@ export function RowInside({
   below,
 }: RowContentProps & {
   tone?: keyof typeof TONES;
+  valueTone?: ValueTone;
   chevron?: boolean;
   /** The title is a text field: it scrolls its own text, and its focus outline mustn't be cut. */
   field?: boolean;
@@ -354,7 +365,11 @@ export function RowInside({
         {badges !== undefined && <span className="mt-1 flex flex-wrap gap-1">{badges}</span>}
       </span>
       {value !== undefined && (
-        <span className="shrink-0 truncate text-secondary-label">{value}</span>
+        <span
+          className={`shrink-0 truncate ${valueTone === undefined ? 'text-secondary-label' : VALUE_TONES[valueTone]}`}
+        >
+          {value}
+        </span>
       )}
       {busy && <Spinner />}
       {chevron && (

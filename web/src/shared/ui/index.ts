@@ -87,6 +87,8 @@ export { FilterChips, type FilterChip } from './FilterChips';
 export { CoverHeader, CoverPicture, PictureCard, PictureGrid, RowPicture } from './PictureGrid';
 export { DefaultCover } from './DefaultCover';
 export { StepperRow } from './StepperRow';
+export { SumRow } from './SumRow';
+export { WeekdayRow, type Weekday } from './WeekdayRow';
 export { TextRow } from './TextRow';
 export { ProgressRow } from './ProgressRow';
 export { VideoPlayer } from './VideoPlayer';
