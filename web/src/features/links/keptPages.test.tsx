@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localStore } from '@/shared/sync/localStore';
 import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { asksForPages, folderRow, keptPage, linkRow, linkRows } from '@/test/links';
+import { asksForPages, folderRow, keptPage, linkRow, linkRows, seedKeptPage } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
 import { backLink } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
@@ -37,13 +37,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The Link has this Kept page: its first post, then its continuations. */
-function seedKept(texts: string[], { incomplete = false, link = {} } = {}) {
-  const { page, summary } = keptPage(post, 'olga.hike', texts, incomplete);
-  syncServer.seed('link', [{ ...post, ...summary, ...link }]);
-  syncServer.seed('kept_page', [page]);
-  return page;
-}
+const seedKept = (texts: string[], fields?: Record<string, unknown>) =>
+  seedKeptPage(post, 'olga.hike', texts, fields);
 
 const thread = (posts: number) =>
   Array.from({ length: posts }, (_, i) => `${String(i + 1)}/ Совет`);
@@ -64,7 +59,7 @@ describe('The screen of a Link with a Kept page', () => {
   });
 
   it('stands below the video', async () => {
-    seedKept(['Пластыри'], { link: { videoId: 'v1', videoSize: 3e6 } });
+    seedKept(['Пластыри'], { videoId: 'v1', videoSize: 3e6 });
     renderApp(LINK);
 
     const video = await screen.findByLabelText('Аптечка в поход', { selector: 'video' });
@@ -94,7 +89,7 @@ describe('The screen of a Link with a Kept page', () => {
   });
 
   it('keeps «Описание» with the Member’s own, until it is cleared', async () => {
-    seedKept(['Пластыри'], { link: { description: 'Взять летом' } });
+    seedKept(['Пластыри'], { description: 'Взять летом' });
     const user = userEvent.setup();
     renderApp(LINK);
     const description = await screen.findByRole('textbox', { name: 'Описание' });
@@ -112,7 +107,7 @@ describe('The screen of a Link with a Kept page', () => {
   });
 
   it('says when it was kept only in part', async () => {
-    seedKept(['Пластыри'], { incomplete: true });
+    seedKept(['Пластыри'], { keptIncomplete: true });
     renderApp(LINK);
 
     expect(await screen.findByText('Сохранено не полностью')).toBeInTheDocument();
@@ -247,7 +242,7 @@ describe('The reading screen', () => {
   });
 
   it('says when it was kept only in part', async () => {
-    seedKept(thread(3), { incomplete: true });
+    seedKept(thread(3), { keptIncomplete: true });
     renderApp(READING);
 
     expect(await screen.findByText('Сохранено не полностью')).toBeInTheDocument();

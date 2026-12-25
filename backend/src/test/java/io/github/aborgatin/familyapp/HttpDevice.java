@@ -57,6 +57,20 @@ public final class HttpDevice {
     return this;
   }
 
+  /** Sets the new installation up as Anna, who is logged in on this device then. */
+  public void bootstrapAnna() throws IOException, InterruptedException {
+    send("GET", "/api/auth/session", null);
+    HttpResponse<String> response =
+        send(
+            "POST",
+            "/api/auth/bootstrap",
+            """
+            {"email":"anna@example.com","password":"secret123","displayName":"Анна",
+             "grammaticalGender":"FEMININE"}
+            """);
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+  }
+
   public HttpResponse<String> send(String method, String path, String json)
       throws IOException, InterruptedException {
     BodyPublisher body = json == null ? BodyPublishers.noBody() : BodyPublishers.ofString(json);

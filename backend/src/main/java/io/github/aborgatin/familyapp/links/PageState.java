@@ -9,7 +9,7 @@ package io.github.aborgatin.familyapp.links;
 enum PageState {
   /** It is to be read, or read again after a failure. */
   SAVING,
-  /** Every try failed, or gave nothing better than the Kept page there is. */
+  /** Every try failed, or gave nothing that takes the place of the Kept page there is. */
   FAILED,
   /** The page was read and has nothing to keep: the app says nothing of it. */
   NOTHING

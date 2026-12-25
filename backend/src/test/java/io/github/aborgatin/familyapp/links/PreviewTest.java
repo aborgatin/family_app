@@ -35,9 +35,9 @@ import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * What the tests of a Link's preview share (spec #235, ticket #263): the app reading made-up sites
- * ({@link FakeInternet}), Anna and Boris with the Shared Folder «Кино», Anna's Private one, and
- * Links saved and looked at through the sync.
+ * What the tests of a Link's preview and of its Kept page share (tickets #263, #308): the app
+ * reading made-up sites ({@link FakeInternet}), Anna and Boris with the Shared Folder «Кино»,
+ * Anna's Private one, and Links saved and looked at through the sync.
  */
 @SpringBootTest(properties = {"links.previews.enabled=true", "links.previews.time-limit=3s"})
 @AutoConfigureMockMvc

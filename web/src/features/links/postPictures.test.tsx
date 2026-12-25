@@ -4,10 +4,10 @@ import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
 import {
   folderRow,
-  keptPage,
   keptPicture,
   linkRow,
   linkRows,
+  seedKeptPage,
   type KeptPostSeed,
 } from '@/test/links';
 import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
@@ -39,11 +39,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function seedKept(posts: KeptPostSeed[], link: Record<string, unknown> = {}) {
-  const { page, summary } = keptPage(post, 'anna.kino', posts);
-  syncServer.seed('link', [{ ...post, ...summary, ...link }]);
-  syncServer.seed('kept_page', [page]);
-}
+const seedKept = (posts: KeptPostSeed[], fields?: Record<string, unknown>) =>
+  seedKeptPage(post, 'anna.kino', posts, fields);
 const strips = () => screen.queryAllByRole('group', { name: 'Фотографии' });
 /** The strip at this place on the screen, from 0. */
 function strip(place: number): HTMLElement {
@@ -54,9 +51,6 @@ function strip(place: number): HTMLElement {
 /** The addresses of the pictures in `element`, in order. */
 const shownIn = (element: Element) =>
   [...element.querySelectorAll('img')].map((picture) => picture.getAttribute('src'));
-function expectBefore(a: Element, b: Element) {
-  expect(isAfter(b, a)).toBe(true);
-}
 const carousel = (n: number) =>
   Array.from({ length: n }, (_, i) => keptPicture(`p${String(i + 1)}`));
 
@@ -67,8 +61,8 @@ describe('The screen of a Link', () => {
 
     const text = await screen.findByText('Для всей семьи');
     expect(strips()).toHaveLength(1);
-    expectBefore(strip(0), screen.getByText('anna.kino'));
-    expectBefore(strip(0), text);
+    expect(isAfter(screen.getByText('anna.kino'), strip(0))).toBe(true);
+    expect(isAfter(text, strip(0))).toBe(true);
     expect(shownIn(strip(0))).toEqual(
       Array.from({ length: 16 }, (_, i) => address(`p${String(i + 1)}`)),
     );
@@ -113,7 +107,7 @@ describe('The screen of a Link', () => {
     renderApp(LINK);
 
     const video = await screen.findByLabelText('Зимние мультфильмы', { selector: 'video' });
-    expectBefore(video, await screen.findByRole('group', { name: 'Фотографии' }));
+    expect(isAfter(await screen.findByRole('group', { name: 'Фотографии' }), video)).toBe(true);
   });
 
   it('opens the source from a video among them, and leaves out what it doesn’t know', async () => {
@@ -159,11 +153,11 @@ describe('The reading screen', () => {
       [address('b'), address('c')],
       [address('d')],
     ]);
-    expectBefore(screen.getByText('Начало'), strip(0));
-    expectBefore(strip(0), screen.getByText('Без фото'));
-    expectBefore(screen.getByText('Без фото'), strip(1));
-    expectBefore(strip(1), last);
-    expectBefore(last, strip(2));
+    expect(isAfter(strip(0), screen.getByText('Начало'))).toBe(true);
+    expect(isAfter(screen.getByText('Без фото'), strip(0))).toBe(true);
+    expect(isAfter(strip(1), screen.getByText('Без фото'))).toBe(true);
+    expect(isAfter(last, strip(1))).toBe(true);
+    expect(isAfter(strip(2), last)).toBe(true);
   });
 });
 

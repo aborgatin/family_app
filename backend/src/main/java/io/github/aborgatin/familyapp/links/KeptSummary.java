@@ -24,10 +24,15 @@ record KeptSummary(
 
   /**
    * Whether it is to take the place of the Kept page there is: a complete one always, an incomplete
-   * one only of an incomplete one with fewer posts, or as many posts and fewer pictures.
+   * one never of a complete one. Of another incomplete one, when it has more (posts, or as many
+   * posts and more pictures); {@code asked}, a Member asked for it: unless it has less, as its text
+   * may be another.
    */
-  boolean improves(@Nullable KeptSummary there) {
-    return there == null || !incomplete || (there.incomplete && hasMoreThan(there));
+  boolean replaces(@Nullable KeptSummary there, boolean asked) {
+    if (there == null || !incomplete) {
+      return true;
+    }
+    return there.incomplete && (asked ? !there.hasMoreThan(this) : hasMoreThan(there));
   }
 
   private boolean hasMoreThan(KeptSummary there) {

@@ -3,9 +3,9 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { asksForPages, folderRow, keptPage, linkRow, linkRows } from '@/test/links';
+import { asksForPages, folderRow, linkRow, linkRows, seedKeptPage } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
-import { confirmDelete } from '@/test/listMenu';
+import { confirmDelete, menuEntries } from '@/test/listMenu';
 import { openMoreMenu, pickFromMoreMenu } from '@/test/navBar';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
@@ -33,13 +33,8 @@ beforeEach(() => {
   layOutLines(40);
 });
 
-/** The Link has a Kept page of these posts; `link`: more of its row. */
-function seedKept(texts: string[], link: Record<string, unknown> = {}) {
-  const { page, summary } = keptPage(post, 'olga.hike', texts);
-  syncServer.seed('link', [{ ...post, ...summary, ...link }]);
-  syncServer.seed('kept_page', [page]);
-  return page;
-}
+const seedKept = (texts: string[], fields?: Record<string, unknown>) =>
+  seedKeptPage(post, 'olga.hike', texts, fields);
 
 const opened = () => screen.findByRole('heading', { level: 1, name: 'Аптечка в поход' });
 const more = () => screen.queryByRole('button', { name: 'Ещё' });
@@ -48,10 +43,6 @@ async function openMenu(user: UserEvent) {
   await openMoreMenu(user);
   return screen.findByRole('menu');
 }
-const entries = (menu: HTMLElement) =>
-  within(menu)
-    .getAllByRole('menuitem')
-    .map((entry) => entry.textContent);
 
 describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
   it('gets the post that was never tried', async () => {
@@ -74,7 +65,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
     const user = userEvent.setup();
     renderApp(LINK);
     const menu = await openMenu(user);
-    expect(entries(menu)).toEqual(['Скачать']);
+    expect(menuEntries()).toEqual(['Скачать']);
 
     await user.click(within(menu).getByRole('menuitem', { name: 'Скачать' }));
 
@@ -142,11 +133,12 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(NEEDS_INTERNET);
 
     syncServer.goOnline();
-    syncServer.change('link', post.id, { videoState: null });
+    // The note shows that the change is here: «Скачать» was in the menu before it too.
+    syncServer.change('link', post.id, { videoState: null, note: 'Для похода' });
     reconnect();
-    await waitFor(async () => {
-      expect(entries(await openMenu(user))).toEqual(['Скачать']);
-    });
+    await screen.findByDisplayValue('Для похода');
+    await openMenu(user);
+    expect(menuEntries()).toEqual(['Скачать']);
     syncServer.goOffline();
     await user.click(screen.getByRole('menuitem', { name: 'Скачать' }));
 
@@ -167,7 +159,7 @@ describe('«Скачать заново»', () => {
     renderApp(LINK);
     await screen.findByText('Пластыри');
     const menu = await openMenu(user);
-    expect(entries(menu)).toEqual(['Скачать заново', 'Удалить сохранённое']);
+    expect(menuEntries()).toEqual(['Скачать заново', 'Удалить сохранённое']);
 
     await user.click(within(menu).getByRole('menuitem', { name: 'Скачать заново' }));
 
@@ -258,7 +250,8 @@ describe('«Удалить сохранённое»', () => {
     });
     expect(syncServer.row('link', post.id)).toMatchObject({ videoId: 'v1', keptPosts: null });
     expect(screen.getByLabelText('Аптечка в поход', { selector: 'video' })).toBeInTheDocument();
-    expect(entries(await openMenu(user))).toEqual(['Скачать']);
+    await openMenu(user);
+    expect(menuEntries()).toEqual(['Скачать']);
   });
 
   it('works without a connection, and is sent later', async () => {
