@@ -18,8 +18,8 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk-noble AS backend
 WORKDIR /backend
 COPY backend/gradlew backend/settings.gradle.kts backend/build.gradle.kts ./
 COPY backend/gradle/ gradle/
-# Resolve Gradle and dependencies in their own layer so source changes reuse it.
-RUN ./gradlew --no-daemon dependencies > /dev/null
+# Gradle and the libraries in their own layer, so source changes download nothing.
+RUN ./gradlew --no-daemon downloadLibraries
 COPY backend/src/ src/
 # The Child color palette lives in the web app and is read by build.gradle.kts from ../web.
 COPY web/src/shared/palette/ /web/src/shared/palette/
