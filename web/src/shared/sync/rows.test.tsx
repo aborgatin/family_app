@@ -2,10 +2,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { makeUnreadable } from '@/test/unreadableTable';
 import { localStore, type Row } from './localStore';
-import { useRows, useRowsWith, writeRows } from './rows';
+import { deleteRow, useRows, useRowsWith } from './rows';
 
 // The rows of a table found by an index of it (#308), and all of them when they can't be read
-// (#316); a change made only here (#315).
+// (#316); what the server records in another row with a delete (#315).
 
 const shown: string[] = [];
 
@@ -48,20 +48,20 @@ it('never gives one value’s rows for another', async () => {
   expect(shown).not.toContain('b: p1');
 });
 
-it('changes a row as the server is expected to, sending nothing of it, and makes none', async () => {
+it('deletes a row with what the server records in another one, and makes no such row', async () => {
   await localStore.rows('link').put({ id: 'a', title: 'Дюна', keptPosts: 3 });
+  const fields = { keptPosts: null };
 
-  await writeRows([
-    { table: 'kept_page', id: 'p1', delete: true },
-    { table: 'link', id: 'a', expected: { keptPosts: null } },
-    { table: 'link', id: 'gone', expected: { keptPosts: null } },
-  ]);
+  await deleteRow('kept_page', 'p1', { records: { table: 'link', id: 'a', fields } });
+  await deleteRow('kept_page', 'p2', { records: { table: 'link', id: 'gone', fields } });
 
+  expect(await localStore.rows('kept_page').toArray()).toEqual([]);
   expect(await localStore.rows('link').toArray()).toEqual([
     { id: 'a', title: 'Дюна', keptPosts: null },
   ]);
   expect(await localStore.outbox.toArray()).toMatchObject([
     { table: 'kept_page', id: 'p1', op: 'delete' },
+    { table: 'kept_page', id: 'p2', op: 'delete' },
   ]);
 });
 

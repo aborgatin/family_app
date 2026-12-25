@@ -457,10 +457,9 @@ code that touches IndexedDB or the sync API:
     then its Goal list); `writeRows(writes)`: the same with deletes among them (a `RowDelete`,
     `{table, id, delete: true}`: a Habit's delete, then the unit of each Goal it turns into a Number
     one), or a `RowForget` (`{table, id, hereOnly: true}`: the row goes from this device and nothing
-    is sent, as the server does the same or sends it again), or a `RowExpect` (`{table, id,
-    expected}`: fields changed on this device only, as the server will change them by itself: a
-    Link's when its Kept page is deleted); `deleteRow(table, id)`. Both write the
-    row and the Outbox in one transaction and resolve at once, online or not;
+    is sent, as the server does the same or sends it again); `deleteRow(table, id, {records?})`,
+    whose `records` name another row by its `id` (a Kept page's delete clears its Link's summary,
+    #315). Both write the row and the Outbox in one transaction and resolve at once, online or not;
   - `setMarked(table, marks, fields, value)`: a Member's mark of something (a Pin, a Mute) on or
     off: adds a row unless `marks` has one, or deletes them all;
   - `useSaveRejection()` → `{message, dismiss}`: the message about the last operation the server
@@ -2002,7 +2001,8 @@ the cards the Member may see (their own and the Children's); the client still fi
     or both. With a Kept page: «Скачать заново», under which the old one stays, with «Сохраняем
     пост…» or «Не получилось скачать. Осталась прежняя копия.» (`gettingAgainMessage`); and «Удалить
     сохранённое», which asks. `removePage` deletes it through the Outbox, so also offline, and
-    clears the Link's summary here at once (`RowExpect`). Getting is online only (`useAskForPage`).
+    clears the Link's summary here at once (the delete's `records`). Getting is online only
+    (`useAskForPage`).
   - `LinkReadingPage` has every post whole, from the local store, so also on a cold start offline.
     Back leads to the Link, which keeps where it was opened from (`LinkStateScope`).
   - **Pictures** (#310): a post's `media`, in the source's order, shown by `PostMedia` in the kit's

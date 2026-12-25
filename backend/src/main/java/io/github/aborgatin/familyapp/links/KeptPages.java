@@ -116,16 +116,17 @@ class KeptPages implements SyncableTable {
 
   /**
    * A Member asks for the Link's page to be read, never tried, after its tries are over, or to have
-   * the Kept page there is got again: with all its tries, or those left of one still to be read for
-   * its rest. One asked for already is left alone. {@code link.source_unknown} when the app can't
-   * read such an address.
+   * the Kept page there is got again, with all its tries. One kept in part, still to be read for
+   * its rest, has the next of those it has left now ({@link PendingKeptPages#add}); any other asked
+   * for already is left alone. {@code link.source_unknown} when the app can't read such an address.
    */
   void ask(Link link) {
     if (!canRead(link)) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.source_unknown", Map.of("linkId", link.id().toString()));
     }
-    if (link.pageState() == PageState.SAVING) {
+    boolean inPart = link.kept() != null && link.kept().incomplete();
+    if (link.pageState() == PageState.SAVING && !inPart) {
       return;
     }
     link.changePageState(PageState.SAVING);

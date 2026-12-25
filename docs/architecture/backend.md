@@ -1354,7 +1354,7 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       picture and caption are taken from the HTML. So are a carousel's when its data is missing, and
       then it is incomplete (`data-media-type` says `GraphSidecar`).
     - A post that is only a video has nothing to keep. An address of a Reel (`/reel/`, `/reels/`,
-      `/tv/`, `/share/reel/`) is one without asking, so a refusal never leaves a message on it.
+      `/tv/`, `/share/reel/`) is always one, so it isn't known: nothing is asked, said or offered.
     - A page that isn't of the post is a refusal: a login page, another post, or the note Instagram
       shows, with a 200, for one that is gone.
   - `KeptContent.fitted()` is the limits, for every source: 100 posts, 100,000 characters and 100
@@ -1373,12 +1373,14 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     got are deleted. `page_state` stays `null` all along.
   - **Asking** (#315): `POST /api/links/kept-pages` `{linkId}` (204, `KeptPages.ask`) reads the page
     of a Link never tried, one that failed, or one that has a Kept page. It says `SAVING` and queues
-    the page with all its tries (one still queued for its rest has those left); while it is `SAVING`
-    asking changes nothing. The Kept page there is stays until `keep` puts the new one in its place,
-    by the same `improves`; when every try fails, or gives nothing better, it stays and the Link
-    says `FAILED`. The pull's `pageReadable` tells the client whether `Sources` knows the address,
-    so it has no list of its own; it is worked out for each pull, so a new `SourceReader` reaches
-    Links pulled before only when they change or are pulled in full.
+    the page with all its tries; while it is `SAVING` asking changes nothing. One kept in part whose
+    job only waits for its next try has that try now, also when it is `SAVING`, with those it has
+    left (`PendingKeptPages.add`); while it is being read, nothing changes for it either. The Kept
+    page there is stays until `keep` puts the new one in its place, by the same `improves`; when
+    every try fails, or gives nothing better, it stays and the Link says `FAILED`. The pull's
+    `pageReadable` tells the client whether `Sources` knows the address, so it has no list of its
+    own; it is worked out for each pull, so a new `SourceReader` reaches Links pulled before only
+    when they change or are pulled in full.
   - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
     deleted meanwhile keeps nothing, nor does one whose Kept page was. No `LinkAdded`, no last used
     Folder. It also deletes the Kept page with its Link or Folder, and writes it again when the Link

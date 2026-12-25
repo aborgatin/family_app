@@ -287,6 +287,55 @@ describe('«Удалить сохранённое»', () => {
       expect(syncServer.rows('kept_page')).toEqual([]);
     });
   });
+
+  it('stays done when the Link comes as it was before that was sent', async () => {
+    seedKept(['1/ Раз', '2/ Два']);
+    const user = userEvent.setup();
+    const app = renderApp(LINK);
+    await screen.findByText('1/ Раз');
+    const release = syncServer.holdPulls();
+    const pulls = syncServer.pulls.length;
+    syncServer.change('link', post.id, { note: 'Для похода' });
+    await announceChanges();
+    await waitFor(() => {
+      expect(syncServer.pulls.length).toBeGreaterThan(pulls);
+    });
+    server.use(http.post('/api/sync/push', () => HttpResponse.error()));
+    await pick(user, 'Удалить сохранённое');
+    await user.click(within(await question()).getByRole('button', { name: 'Удалить' }));
+    await screen.findByRole('textbox', { name: 'Описание' });
+
+    release();
+
+    expect(await screen.findByDisplayValue('Для похода')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Описание' })).toBeInTheDocument();
+    expect(syncServer.rows('kept_page')).toHaveLength(1);
+    await app.router.navigate(FOLDER);
+    await waitFor(() => {
+      expect(linkRows('Ссылки')[0]).toMatch(/Threads$/);
+    });
+  });
+
+  it('leaves the post got again on another device since', async () => {
+    const page = seedKept(['Раз']);
+    const user = userEvent.setup();
+    renderApp(LINK);
+    await screen.findByText('Раз');
+    syncServer.goOffline();
+    await pick(user, 'Удалить сохранённое');
+    await user.click(within(await question()).getByRole('button', { name: 'Удалить' }));
+    await screen.findByRole('textbox', { name: 'Описание' });
+
+    syncServer.change('kept_page', page.id, 'deleted');
+    const { page: later, summary } = keptPage(post, 'olga.hike', ['Иначе']);
+    syncServer.seed('kept_page', [{ ...later, id: crypto.randomUUID() }]);
+    syncServer.change('link', post.id, { ...summary });
+    syncServer.goOnline();
+    reconnect();
+
+    expect(await screen.findByText('Иначе')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Описание' })).not.toBeInTheDocument();
+  });
 });
 
 describe('The server that refuses to read the page', () => {

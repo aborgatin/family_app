@@ -157,8 +157,8 @@ export function useSyncedRows<T extends { id: string }>(
  * local row are sent (Last write wins per field, so a change from the other Member that a pull
  * brought stays). Nothing differs → nothing is written. `local` fields go only into the local row,
  * until the server's copy replaces it: they are never sent (e.g. when an Item was ticked off here,
- * which the server records itself). `records`: what the server will record with it in the Member's
- * one row of another table (`Operation.records`).
+ * which the server records itself). `records`: what the server will record with it in a row of
+ * another table (`Operation.records`).
  */
 export async function upsertRow(
   table: SyncedTable,
@@ -226,16 +226,6 @@ export interface RowForget {
 }
 
 /**
- * Changes a row on this device only, in a `writeRows` batch, as the server will do by itself on the
- * batch's other writes, until its copy arrives. Nothing for a row that isn't here.
- */
-export interface RowExpect {
-  table: SyncedTable;
-  id: string;
-  expected: Record<string, unknown>;
-}
-
-/**
  * Several `upsertRow`s in one transaction: their Outbox operations are written together, in this
  * order, or not at all, so the push sends them together (e.g. a new Illness, then its first event;
  * a new Goal, then its Goal list).
@@ -246,11 +236,10 @@ export async function upsertRows(writes: readonly RowWrite[]): Promise<void> {
 
 /**
  * `upsertRows` with deletes among the writes (`deleteRow`s), in this order: e.g. a Habit's delete,
- * then the unit of each Goal the server turns into a Number Goal with it; and `RowForget`s and
- * `RowExpect`s.
+ * then the unit of each Goal the server turns into a Number Goal with it; and `RowForget`s.
  */
 export async function writeRows(
-  writes: readonly (RowWrite | RowDelete | RowForget | RowExpect)[],
+  writes: readonly (RowWrite | RowDelete | RowForget)[],
 ): Promise<void> {
   dismissSaveRejection();
   const tables = [...new Set(writes.map(({ table }) => table))].map((table) =>
@@ -262,10 +251,6 @@ export async function writeRows(
       const { table, id } = row;
       if ('hereOnly' in row) {
         await localStore.rows(table).delete(id);
-        continue;
-      }
-      if ('expected' in row) {
-        await localStore.rows(table).update(id, row.expected);
         continue;
       }
       any =
@@ -282,17 +267,21 @@ export async function writeRows(
  * Deletes the row, locally and in the Outbox. `madeEarlier`: the Member asked for it a while ago
  * (`deferredDelete.ts`), so «Не удалось сохранить» about another change stays, and nothing is
  * written for a row that has gone meanwhile (deleted on another device or in another tab).
+ * `records`: what the server will record with it in another row (`Operation.records`).
  */
 export async function deleteRow(
   table: SyncedTable,
   id: string,
-  { madeEarlier = false }: { madeEarlier?: boolean } = {},
+  { madeEarlier = false, records }: { madeEarlier?: boolean; records?: Operation['records'] } = {},
 ): Promise<void> {
   await write(
     table,
     id,
-    (existing) => (madeEarlier && existing === undefined ? undefined : { table, id, op: 'delete' }),
-    table,
+    (existing) =>
+      madeEarlier && existing === undefined
+        ? undefined
+        : { table, id, op: 'delete', ...(records !== undefined && { records }) },
+    records?.table,
     { madeEarlier },
   );
 }

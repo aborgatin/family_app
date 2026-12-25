@@ -641,7 +641,9 @@ auth.required` without one) tells open apps when to pull:
   itself with the upsert in the Member's one row of another table (`ONE_ROW_TABLES`: `last_folder`,
   with a new Link): written to that local row and kept with the operation, never pushed, and applied
   again after a pull while it is pending, also once the operation's own row is deleted. A row the
-  device made up before the server's first one gives way to it (their ids differ). A new
+  device made up before the server's first one gives way to it (their ids differ). A delete may
+  carry `records` too, and they may name any row by its `id`, changed only if it is here: a Kept
+  page's delete clears what its Link says of it (#315). A new
   List field (`doneHiddenAt`, #93; `keepBoughtInPlace`, #147; `icon`, `iconColor`, #212) needs no
   store version either.
 - **Sync engine** (`engine.ts`): pushes the Outbox in order (batches of 100), drops what the server

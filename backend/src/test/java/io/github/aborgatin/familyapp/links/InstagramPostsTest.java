@@ -138,26 +138,6 @@ class InstagramPostsTest extends PreviewTest {
     assertThat(field(film, "keptPosts")).isNull();
   }
 
-  /** So that no failure of the site leaves a message on a video's Link. */
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "http://www.instagram.com/reel/Cpost1-_/?igsh=abc",
-        "http://www.instagram.com/reels/Cpost1-_/",
-        "http://www.instagram.com/anna.kino/reel/Cpost1-_/",
-        "http://www.instagram.com/tv/Cpost1-_",
-        "http://www.instagram.com/share/reel/BAabc/"
-      })
-  void aReelHasNothingToKeepWhateverItsPageSays(String address) throws Exception {
-    internet.answers(PAGE, 503, "text/html", new byte[0]);
-
-    save(address);
-
-    awaitState("NOTHING");
-    assertThat(internet.requests(PAGE)).isZero();
-    assertThat(kept(boris, film)).isNull();
-  }
-
   static Stream<Arguments> refusals() {
     return Stream.of(
         Arguments.of("a post that is gone or private", InstagramPage.broken()),
@@ -215,6 +195,7 @@ class InstagramPostsTest extends PreviewTest {
     awaitKept();
 
     assertThat(text()).isEqualTo("Лес");
+    assertThat(field(film, "pageReadable")).isEqualTo(true);
     assertThat(field(film, "address")).isEqualTo(address);
   }
 
@@ -234,6 +215,7 @@ class InstagramPostsTest extends PreviewTest {
     awaitKept();
 
     assertThat(text()).isEqualTo("Лес");
+    assertThat(field(film, "pageReadable")).isEqualTo(true);
     assertThat(field(film, "address")).isEqualTo(shared);
   }
 
@@ -281,13 +263,20 @@ class InstagramPostsTest extends PreviewTest {
         "http://www.instagram.com/stories/anna.kino/123/",
         "http://www.instagram.com/reels/",
         "http://www.instagram.com/reels/audio/123/",
+        "http://www.instagram.com/reel/Cpost1-_/?igsh=abc",
+        "http://www.instagram.com/reels/Cpost1-_/",
+        "http://www.instagram.com/anna.kino/reel/Cpost1-_/",
+        "http://www.instagram.com/tv/Cpost1-_",
+        "http://www.instagram.com/share/reel/BAabc/",
+        "http://www.instagram.com/share/reels/BAabc",
         "http://notinstagram.com/p/Cpost1-_/"
       })
-  void whatIsNoPostIsLeftAlone(String address) throws Exception {
+  void whatIsNoPostOrAlwaysAVideoIsLeftAlone(String address) throws Exception {
     hasPost();
 
     save(address);
 
+    assertThat(field(film, "pageReadable")).isEqualTo(false);
     assertThat(state()).isNull();
     pagesRead();
     assertThat(internet.requests(PAGE)).isZero();

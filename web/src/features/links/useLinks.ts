@@ -3,15 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
 import { ApiError, type UploadOptions } from '@/shared/api';
 import { ingredientKey } from '@/shared/ingredientNames';
-import {
-  byId,
-  deleteRow,
-  onServer,
-  upsertRow,
-  useRows,
-  writeRows,
-  type LocalLoad,
-} from '@/shared/sync';
+import { byId, deleteRow, onServer, upsertRow, useRows, type LocalLoad } from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
@@ -313,14 +305,13 @@ export function useLinks() {
   /** Deletes the Link's Kept page only, for every Member; the Link then says nothing of one. */
   const removePage = useCallback(
     (id: string, pageId: string) =>
-      writeRows([
-        { table: 'kept_page', id: pageId, delete: true },
-        {
+      deleteRow('kept_page', pageId, {
+        records: {
           table: 'link',
           id,
-          expected: { pageState: null, keptPosts: null, keptPictures: null, keptIncomplete: null },
+          fields: { pageState: null, keptPosts: null, keptPictures: null, keptIncomplete: null },
         },
-      ]),
+      }),
     [],
   );
   /** Deletes the video only; the Link, which must have an address, stays. */

@@ -746,16 +746,53 @@ class KeptPagesTest extends PreviewTest {
   }
 
   @Test
-  void askingForOneKeptInPartWhoseRestIsStillToBeReadLeavesItsTries() throws Exception {
+  void askingForOneKeptInPartHasItsNextTryNowAndAskingOnceMoreTheOneAfter() throws Exception {
     savedInPart(503);
 
     ask(boris, film, 204);
     pagesRead();
-
     assertThat(state()).isEqualTo("SAVING");
     assertThat(field(film, "keptPosts")).isEqualTo(19);
+
     hasThread(numbered(25));
-    clock.later(Duration.ofMinutes(1));
+    ask(anna, film, 204);
+    pagesRead();
+    assertKept(false, numbered(25));
+  }
+
+  @Test
+  void askingForOneKeptInPartGivesItNoMoreTriesThanItHasLeft() throws Exception {
+    savedInPart(503);
+
+    for (int i = 0; i < 2; i++) {
+      ask(boris, film, 204);
+      pagesRead();
+    }
+
+    assertThat(state()).isEqualTo("FAILED");
+    assertThat(field(film, "keptPosts")).isEqualTo(19);
+  }
+
+  @Test
+  void askingForOneKeptInPartWhileItsRestIsBeingReadChangesNothing() throws Exception {
+    savedInPart(503);
+    String saved = ThreadsPage.address("olga.hike", 22);
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    internet.heldPage(
+        saved, ThreadsPage.within("olga.hike", 22, numbered(25)).html(), asked, answer);
+    ask(boris, film, 204);
+    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+
+    ask(anna, film, 204);
+    answer.countDown();
+    pagesRead();
+
+    // The page of the rest is asked for once a try.
+    assertThat(internet.requests(ThreadsPage.address("olga.hike", 7))).isEqualTo(2);
+    assertThat(state()).isEqualTo("SAVING");
+    hasThread(numbered(25));
+    clock.later(Duration.ofHours(1));
     pagesRead();
     assertKept(false, numbered(25));
   }

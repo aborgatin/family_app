@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
@@ -30,12 +29,9 @@ class InstagramReader implements SourceReader {
   /** Maybe after its account's name. */
   private static final Pattern POST = Pattern.compile("(/[^/]+)?/p/([\\w-]+)(/.*)?");
 
-  /** A Reel, also as it is shared: always only a video. */
-  private static final Pattern VIDEO =
-      Pattern.compile("(/[^/]+)?/(reels?|tv)/(?!audio/)[\\w-]+(/.*)?");
-
-  /** Short forms, which redirect to the post's own. */
-  private static final Pattern SHARED = Pattern.compile("/share/(p/)?[\\w-]+(/.*)?");
+  /** Short forms, which redirect to the post's own; not a Reel's. */
+  private static final Pattern SHARED =
+      Pattern.compile("/share/(p/)?(?!(reels?|tv)/)[\\w-]+(/.*)?");
 
   /** What the data comes after, in a script. */
   private static final String BEFORE_DATA = "\"contextJSON\":";
@@ -53,23 +49,19 @@ class InstagramReader implements SourceReader {
     this.json = json;
   }
 
+  /** Not a Reel's address: it is always only a video, so there is nothing to keep or to offer. */
   @Override
   public boolean knows(URI address) {
     String path = address.getPath();
-    return isInstagram(address)
-        && Stream.of(POST, VIDEO, SHARED).anyMatch(form -> form.matcher(path).matches());
+    return isInstagram(address) && (POST.matcher(path).matches() || SHARED.matcher(path).matches());
   }
 
   private static boolean isInstagram(URI address) {
     return PageTexts.isInstagram(address.toString());
   }
 
-  /** Nothing is asked about a Reel, so that no failure is told of what has nothing to keep. */
   @Override
   public Optional<Found> read(URI address, PageFetch pages) throws NotReadException {
-    if (VIDEO.matcher(address.getPath()).matches()) {
-      return Optional.empty();
-    }
     boolean shared = SHARED.matcher(address.getPath()).matches();
     Matcher post = POST.matcher((shared ? ledTo(address, pages) : address).getPath());
     return post.matches()

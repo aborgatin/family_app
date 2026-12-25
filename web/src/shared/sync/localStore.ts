@@ -79,11 +79,12 @@ export interface Operation {
    */
   local?: Record<string, unknown>;
   /**
-   * What the server will record by itself with this operation, in the Member's one row of `table`
-   * (`ONE_ROW_TABLES`): written to that local row with the operation, never sent, and again after
-   * a pull while the operation is pending. It outlives the operation's own row.
+   * What the server will record by itself with this operation, in the row `id` of `table`, if it is
+   * here, or without an `id` in the Member's one row of it (`ONE_ROW_TABLES`): written to that local
+   * row with the operation, never sent, and again after a pull while the operation is pending. It
+   * outlives the operation's own row.
    */
-  records?: { table: SyncedTable; fields: Record<string, unknown> };
+  records?: { table: SyncedTable; id?: string; fields: Record<string, unknown> };
   /**
    * Set on an upsert written when the device had no row with this id: it creates the row. A full
    * pull, which leaves deleted rows out, re-applies pending upserts of a row it didn't send only
@@ -372,15 +373,19 @@ export async function applyLocally(operation: Operation): Promise<void> {
 }
 
 /**
- * Writes what the server will record with the operation (`Operation.records`); `id` is the row's
- * until the server's arrives. Call it only with something to write: awaiting nothing ends a Dexie
- * transaction.
+ * Writes what the server will record with the operation (`Operation.records`); `id` is the
+ * Member's one row's until the server's arrives. Call it only with something to write: awaiting
+ * nothing ends a Dexie transaction.
  */
 export async function applyRecords(
   id: string,
   records: NonNullable<Operation['records']>,
 ): Promise<void> {
   const rows = localStore.rows(records.table);
+  if (records.id !== undefined) {
+    await rows.update(records.id, records.fields);
+    return;
+  }
   const existing = await rows.toCollection().first();
   await rows.put({ id, ...existing, ...records.fields });
 }

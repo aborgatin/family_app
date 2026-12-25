@@ -210,6 +210,7 @@ class TelegramPostsTest extends PreviewTest {
     save(address);
 
     assertThat(awaitKept()).containsEntry("parts", posts("Пирог"));
+    assertThat(field(film, "pageReadable")).isEqualTo(true);
     assertThat(field(film, "address")).isEqualTo(address);
   }
 
@@ -228,6 +229,7 @@ class TelegramPostsTest extends PreviewTest {
   void anAddressThatIsNoPublicPostsShowsNothing(String address) throws Exception {
     save(address);
 
+    assertThat(field(film, "pageReadable")).isEqualTo(false);
     assertThat(state()).isNull();
     previewsRead();
     assertThat(state()).isNull();
