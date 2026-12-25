@@ -1311,17 +1311,18 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `links.InstallationBeforeShortTitles`), `links.PreviewsAndCoversTest` (a slow picture doesn't
     hold up a cover) and `links.preview.RealConnectionTest`.
 - **Kept pages** (spec #305, #308): what the page of a Link says, held by the app, so far a Threads
-  post or thread. One a Link at most, in one form for every source: the `author` and the `parts` in
-  order (`links.page.KeptPart`: a `kind`, `POST` so far, its text and its media), `kept_page.parts`.
+  post or thread, an Instagram post, or a post of a public Telegram channel. One a Link at most, in
+  one form for every source: the `author` and the `parts` in order (`links.page.KeptPart`: a `kind`,
+  `POST` so far, its text and its media), `kept_page.parts`.
   - **The Link's row carries the summary**, for lists: `link.page_state` (`PageState`: `SAVING`,
     `FAILED`, `NOTHING` for a page read with nothing to keep; `null` for an unknown source and once
     there is a Kept page, even in part) and `KeptSummary` (`kept_posts`, `kept_pictures`,
     `kept_incomplete`, `null` without one).
   - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
     which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
-    (`knows`, `read`), a `@Component`; `ThreadsReader` is the first. It gets
-    `links.preview.PageFetch`, the fetch all of them share: through `SafeFetch`, at most 5 MB, as
-    `FamilyAppLinkPreview/1.0` asking for `text/html`, with no login.
+    (`knows`, `read`), a `@Component`; `ThreadsReader`, `InstagramReader` and `TelegramReader` so
+    far. It gets `links.preview.PageFetch`, the fetch all of them share: through `SafeFetch`, at
+    most 5 MB, as `FamilyAppLinkPreview/1.0` asking for `text/html`, with no login.
   - `ThreadsReader` takes the post the address names and what its author added in the same thread,
     in order, from the data in the page; replies, and the author's answers to them, are left out.
     A share address works, by the address it redirects to. From a post in the middle it goes up: a
@@ -1333,6 +1334,29 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     ends the way up there, and `Found.stopped` says why (`PageFetch.Reason`), when that left
     something out. The Link's address stays as it was saved. An answer under somebody else's post is
     kept with only the author's own posts next to it.
+  - `TelegramReader` (#313) reads the page Telegram makes for embedding,
+    `https://t.me/<channel>/<n>?embed=1&mode=tme`: the post's own has only the channel's name. The
+    `author` is the channel's name, the one part has the whole text and an album's pictures and
+    videos in order, whichever of its pictures the address names. Words that lead to an address have
+    it after them, «рецепт (https://…)». Addresses it knows are those of a post on `t.me` or
+    `telegram.me`, also with `/s/`; a channel's own, an invitation and a private channel's
+    (`/c/…`) are of no known source. A removed post, and a channel that is private by now, are
+    errors with status 200: refused, as is a post that Telegram shows only in its app. A round
+    video message is a video. Anything else (a file, a voice message, a sticker, a poll, a place)
+    isn't kept: a post of nothing more has nothing to keep, one with a text, a picture or a video
+    beside it is incomplete.
+  - `InstagramReader` (#312) reads the page Instagram has of a post for other sites to show,
+    `/p/<code>/embed/captioned/`; the post's own has only a title and one picture. Every form of a
+    post's address is known (`img_index` and the like, the account's name first, `instagr.am`), and
+    a share address by the one it redirects to. One part: the caption and the slides.
+    - A carousel's caption and slides come from the data in a script, a video in it by its cover. A
+      single picture's page has no such data (`contextJSON` is `null`) and is whole without it: its
+      picture and caption are taken from the HTML. So are a carousel's when its data is missing, and
+      then it is incomplete (`data-media-type` says `GraphSidecar`).
+    - A post that is only a video has nothing to keep. An address of a Reel (`/reel/`, `/reels/`,
+      `/tv/`, `/share/reel/`) is one without asking, so a refusal never leaves a message on it.
+    - A page that isn't of the post is a refusal: a login page, another post, or the note Instagram
+      shows, with a 200, for one that is gone.
   - `KeptContent.fitted()` is the limits, for every source: 100 posts, 100,000 characters and 100
     pictures (the covers of videos among them), over them cut and incomplete. The text is only text:
     markup in it stays as it was written.
@@ -1379,10 +1403,11 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   - `POST /api/links/kept-pages` `{linkId}` (204) reads the page again: `KeptPages.ask` queues it
     with all its tries. It changes nothing while one is being read or kept.
   - `links.previews.enabled: false` reads none of these either; the Links stay `SAVING`.
-  - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`)
-    and `links.PreviewsSurviveRestartTest`; the pictures by `links.PostPicturesTest`,
-    `links.PostPicturesSurviveRestartTest` and `links.PreviewsAndCoversTest`; the ways in by
-    `ShortcutSaveTest` and `McpLinksToolsTest`.
+  - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`),
+    `links.InstagramPostsTest` (`links.InstagramPage`), `links.TelegramPostsTest`
+    (`links.TelegramPage`) and `links.PreviewsSurviveRestartTest`; the pictures by
+    `links.PostPicturesTest`, `links.PostPicturesSurviveRestartTest` and
+    `links.PreviewsAndCoversTest`; the ways in by `ShortcutSaveTest` and `McpLinksToolsTest`.
 - **Kept videos** (#267, ADR-0015): `link.video_id`, `video_size`, `video_chunk_size` and
   `video_type`, all or none; a Link has an address, a video, or both (`link_address_or_video`).
   - `KeptVideos.store(file, use)` is **the one way a video comes in**, from any `InputStream`: it
@@ -2174,6 +2199,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |
   | `links.ThreadsPage` | a test that needs a Threads page: made-up posts in the shape of a real one |
+  | `links.InstagramPage` | a test that needs the embed page of an Instagram post: a made-up carousel, single picture or video |
+  | `links.TelegramPage` | a test that needs the embed page of a Telegram post: made-up, in the shape of a real one |
   | `links.KeptPageRows` | a test of what comes after a page was read: a Link's Kept page, written as the server stores it |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |

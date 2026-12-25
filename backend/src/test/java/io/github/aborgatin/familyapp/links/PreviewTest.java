@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links;
 import static io.github.aborgatin.familyapp.LinkOperations.folder;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
@@ -12,10 +13,12 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryFileStore;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
+import io.github.aborgatin.familyapp.recipes.Photos;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -125,6 +128,49 @@ abstract class PreviewTest {
     }
   }
 
+  /** The address of a made-up picture, which the site answers with this file. */
+  String at(String name, byte[] file) {
+    String address = "http://pictures.example/" + name + ".jpg?e=1";
+    internet.answers(address, 200, "image/jpeg", file);
+    return address;
+  }
+
+  /** The address of a made-up picture of this size: the size tells which one it is. */
+  String pictureAt(int width, int height) {
+    return at(width + "x" + height, Photos.jpeg(width, height));
+  }
+
+  /** The posts of a Kept page, in order. */
+  @SuppressWarnings("unchecked") // JsonPath returns the JSON objects as Maps.
+  static List<Map<String, Object>> parts(Map<String, Object> kept) {
+    return (List<Map<String, Object>>) kept.get("parts");
+  }
+
+  /** What each post of the Kept page of «film» shows, in order. */
+  @SuppressWarnings("unchecked") // JsonPath returns the JSON objects as Maps.
+  List<List<Map<String, Object>>> media() {
+    return parts(kept(boris, film)).stream()
+        .map(part -> (List<Map<String, Object>>) part.getOrDefault("media", List.of()))
+        .toList();
+  }
+
+  /** {@link #media}, each as «PICTURE 300×200». */
+  List<List<String>> sizes() {
+    return media().stream()
+        .map(
+            post ->
+                post.stream()
+                    .map(one -> one.get("kind") + " " + one.get("width") + "×" + one.get("height"))
+                    .toList())
+        .toList();
+  }
+
+  /** The Kept page of «film», once there is one. */
+  Map<String, Object> awaitKept() throws Exception {
+    LockWaits.waitUntil(() -> kept(boris, film) != null);
+    return kept(boris, film);
+  }
+
   /** Waits until the devices get this title of the page of «film». */
   void awaitTitle(String title) throws Exception {
     LockWaits.waitUntil(() -> title.equals(field(film, "pageTitle")));
@@ -146,6 +192,29 @@ abstract class PreviewTest {
     internet.page(address, "<title>Read last</title>");
     pushApplied(device, link(marker, folder, address));
     LockWaits.waitUntil(() -> "Read last".equals(field(device, marker, "pageTitle")));
+  }
+
+  /** How getting the Kept page of «film» goes. */
+  @Nullable
+  Object state() {
+    return field(film, "pageState");
+  }
+
+  void awaitState(@Nullable String state) throws Exception {
+    LockWaits.waitUntil(() -> Objects.equals(state(), state));
+  }
+
+  /** The page of «film» is asked for again, and after the last try getting it has failed. */
+  void triedInVainToTheEnd() throws Exception {
+    pagesRead();
+    assertThat(state()).isEqualTo("SAVING");
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+    assertThat(state()).isEqualTo("SAVING");
+    clock.later(Duration.ofHours(1));
+    pagesRead();
+    assertThat(state()).isEqualTo("FAILED");
+    assertThat(kept(boris, film)).isNull();
   }
 
   /**

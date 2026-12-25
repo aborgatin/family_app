@@ -12,13 +12,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.aborgatin.familyapp.Browser;
-import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -70,11 +68,6 @@ class KeptPagesTest extends PreviewTest {
     return kept(device, film);
   }
 
-  Map<String, Object> awaitKept() throws Exception {
-    LockWaits.waitUntil(() -> kept(boris) != null);
-    return kept(boris);
-  }
-
   @Test
   void anAuthorsThreadIsKeptWholeInOrderWithoutAnyonesReplies() throws Exception {
     answers(
@@ -98,14 +91,6 @@ class KeptPagesTest extends PreviewTest {
         .containsEntry("keptPosts", 3)
         .containsEntry("keptPictures", 0)
         .containsEntry("keptIncomplete", false);
-  }
-
-  Object state() {
-    return field(film, "pageState");
-  }
-
-  void awaitState(@Nullable String state) throws Exception {
-    LockWaits.waitUntil(() -> Objects.equals(state(), state));
   }
 
   void ask(Browser device, UUID link, int status) throws Exception {
@@ -289,11 +274,6 @@ class KeptPagesTest extends PreviewTest {
     assertThat(parts).isEqualTo(posts(numbered(first, first + parts.size() - 1)));
     assertThat(field(film, "keptIncomplete")).isEqualTo(true);
     assertThat(reads).hasSizeLessThan(10);
-  }
-
-  @SuppressWarnings("unchecked") // JsonPath returns the JSON objects as Maps.
-  static List<Map<String, Object>> parts(Map<String, Object> kept) {
-    return (List<Map<String, Object>>) kept.get("parts");
   }
 
   /** «film», saved at post 22 of 25: kept from the 7th on, as that one's page answers so. */
@@ -648,11 +628,7 @@ class KeptPagesTest extends PreviewTest {
   void failed() throws Exception {
     answers(POST, 503, "");
     save(POST);
-    for (int i = 0; i < 3; i++) {
-      pagesRead();
-      clock.later(Duration.ofHours(1));
-    }
-    assertThat(state()).isEqualTo("FAILED");
+    triedInVainToTheEnd();
     reads.clear();
   }
 

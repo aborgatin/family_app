@@ -843,9 +843,10 @@ const keptPageLink = (name, row, shown, ...then) => ({
   ],
 });
 /**
- * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: a
- * carousel of 16 with a video in it, a single picture, a post without text, a thread, and two with
- * a video the Link may have (#314): alone in a later post, and among pictures.
+ * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: of
+ * Instagram (#312) a carousel of 16 with a video in it, a single picture and a post without text; of
+ * Threads a thread, and two with a video the Link may have (#314), alone in a later post and among
+ * pictures; of a Telegram channel a post with three pictures (#313).
  */
 const postPictures = async (page, { sql }) => {
   const drawn = await page.evaluate(() =>
@@ -875,38 +876,43 @@ const postPictures = async (page, { sql }) => {
     height: [1350, 1000, 1600][shape],
   });
   const kept = [
-    ["21", "anna.kino", "Зимние мультфильмы для всей семьи", 1, 15, [{
+    ["21", "www.instagram.com/p/21", "anna.kino", "Зимние мультфильмы для всей семьи", 1, 15, [{
       kind: "POST",
       text: "Зимние мультфильмы для всей семьи.\nСобрала те, что нравятся и детям, и взрослым. Сохраняйте!",
       media: Array.from({ length: 16 }, (_, i) => (i === 1 ? shown(0, "VIDEO") : shown(0))),
     }]],
-    ["22", "les.ryadom", "Лес за городом", 1, 1, [
+    ["22", "www.instagram.com/p/22", "les.ryadom", "Лес за городом", 1, 1, [
       { kind: "POST", text: "Первый снег, и никого вокруг.", media: [shown(1)] },
     ]],
-    ["23", "katok.zimoy", "Каток во дворе", 1, 2, [{ kind: "POST", text: "", media: [shown(1), shown(2)] }]],
-    ["24", "olga.hike", "Зимний поход", 3, 3, [
+    ["23", "www.instagram.com/p/23", "katok.zimoy", "Каток во дворе", 1, 2, [{ kind: "POST", text: "", media: [shown(1), shown(2)] }]],
+    ["24", "www.threads.com/@olga.hike/post/24", "olga.hike", "Зимний поход", 3, 3, [
       { kind: "POST", text: "Зимой в поход тоже можно. Рассказываю, как мы готовились." },
       { kind: "POST", text: "1/ Место: лес рядом с домом.", media: [shown(1)] },
       { kind: "POST", text: "2/ Что взять, на двух карточках.", media: [shown(0), shown(0)] },
     ]],
-    ["25", "lyzhi.detyam", "Первые лыжи", 3, 0, [
+    ["25", "t.me/biblioteka_na_lesnoy/25", "Библиотека на Лесной", "Библиотека на Лесной", 1, 3, [{
+      kind: "POST",
+      text: "Читаем вслух по субботам\n\nВ 11:00, в детском зале. Возьмите сменную обувь.\nЗапись: https://library.example/reading",
+      media: [shown(1), shown(0), shown(2)],
+    }]],
+    ["26", "www.threads.com/@lyzhi.detyam/post/26", "lyzhi.detyam", "Первые лыжи", 3, 0, [
       { kind: "POST", text: "Как поставить ребёнка на лыжи. Рассказываю, что помогло нам." },
       { kind: "POST", text: "1/ Сначала без палок.", media: [{ ...shown(1, "VIDEO"), linkVideo: true }] },
       { kind: "POST", text: "2/ Потом с маленькой горки.", media: [shown(1, "VIDEO")] },
     ]],
-    ["26", "sneg.vo.dvore", "Снежная крепость", 1, 2, [{
+    ["27", "www.threads.com/@sneg.vo.dvore/post/27", "sneg.vo.dvore", "Снежная крепость", 1, 2, [{
       kind: "POST",
       text: "Крепость за час, втроём.",
       media: [shown(1), { ...shown(1, "VIDEO"), linkVideo: true }, shown(1)],
     }]],
   ];
-  for (const [n, author, title, count, pictures, parts] of kept) {
+  for (const [n, address, author, title, count, pictures, parts] of kept) {
     const id = `11c00000-0000-4000-8000-0000000000${n}`;
     await sql(`
       INSERT INTO link (id, folder_id, creator_id, address, page_title, created_at,
         kept_posts, kept_pictures, kept_incomplete)
       SELECT '${id}', 'f01de000-0000-4000-8000-000000000001', m.id,
-        'https://www.threads.com/@${author}/post/${n}', '${title}', now() - ${n} * interval '1 second',
+        'https://${address}', '${title}', now() - ${n} * interval '1 second',
         ${count}, ${pictures}, false
       FROM member m WHERE m.email = 'anna@example.com';
       INSERT INTO kept_page (id, link_id, author, parts)
@@ -5678,6 +5684,7 @@ export default {
     },
     postPicturesLink("link-post-picture", "/^Лес за городом/", picturesDrawn),
     postPicturesLink("link-post-without-text", "/^Каток/", picturesDrawn),
+    postPicturesLink("link-post-telegram", "/^Библиотека на Лесной/", picturesDrawn),
     postPicturesLink(
       "link-reading-pictures",
       "/^Зимний поход/",
@@ -5687,11 +5694,11 @@ export default {
     ),
     // The video of a Threads post (#314): on top of the Link's screen, at its post to read, alone
     // and among pictures; and while the server still gets it.
-    postPicturesLink("link-post-video", "/^Первые лыжи/", ...addPostVideo(25)),
+    postPicturesLink("link-post-video", "/^Первые лыжи/", ...addPostVideo(26)),
     postPicturesLink(
       "link-post-video-reading",
       "/^Первые лыжи/",
-      ...addPostVideo(25),
+      ...addPostVideo(26),
       ...readWithVideo,
       playAndSeek,
     ),
@@ -5699,7 +5706,7 @@ export default {
       ...postPicturesLink(
         "link-post-video-among-pictures",
         "/^Снежная крепость/",
-        ...addPostVideo(26),
+        ...addPostVideo(27),
         ...readWithVideo,
         (page) => page.getByRole("group", { name: "Фотографии" }).focus(),
         (page) => page.keyboard.press("ArrowRight"),
@@ -5713,7 +5720,7 @@ export default {
     postPicturesLink(
       "link-post-video-unavailable",
       "/^Первые лыжи/",
-      ...addPostVideo(25),
+      ...addPostVideo(26),
       async (page, { sql }) => {
         await sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;");
         await page.goto(`${page.url().replace(/[?#].*$/, "")}/read`);
@@ -5725,7 +5732,7 @@ export default {
       "/^Снежная крепость/",
       async (page, { sql }) => {
         await sql(
-          "UPDATE link SET video_state = 'DOWNLOADING' WHERE id = '11c00000-0000-4000-8000-000000000026';",
+          "UPDATE link SET video_state = 'DOWNLOADING' WHERE id = '11c00000-0000-4000-8000-000000000027';",
         );
         await page.reload();
       },

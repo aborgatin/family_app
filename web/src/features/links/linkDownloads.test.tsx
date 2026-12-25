@@ -215,7 +215,7 @@ describe('«Скачать» in «⋯»', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
     await user.click(await screen.findByRole('link', { name: /kino\/9/ }));
 
-    expect(await screen.findByRole('link', { name: /^Открыть/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /^Открыть.*Telegram/ })).toHaveAttribute(
       'href',
       'https://t.me/kino/9',
     );

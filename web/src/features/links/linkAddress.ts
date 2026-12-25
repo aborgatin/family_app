@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next';
+import type { ParseKeys, TFunction } from 'i18next';
 import { isLink } from '@/shared/links';
 import { isTooLong } from '@/shared/text';
 import type { LinkSourceKind } from '@/shared/ui';
@@ -66,9 +66,16 @@ export function linkSource(address: string | null): LinkSource {
   return { kind: site?.kind ?? 'web', host };
 }
 
-/** What a Link's source is called: its host, but Threads by its name, which both its hosts share. */
+/** The sources of Kept pages, which are called by their names. */
+const NAMES: Partial<Record<LinkSourceKind, ParseKeys>> = {
+  instagram: 'links.instagram',
+  telegram: 'links.telegram',
+  threads: 'links.threads',
+};
+
+/** What a Link's source is called: its name, else its host. */
 export function sourceName(address: string | null, t: TFunction): string {
   const { kind, host } = linkSource(address);
-  if (kind === 'threads') return t('links.threads');
-  return host ?? t('links.fromPhone');
+  const name = NAMES[kind];
+  return name ? t(name) : (host ?? t('links.fromPhone'));
 }

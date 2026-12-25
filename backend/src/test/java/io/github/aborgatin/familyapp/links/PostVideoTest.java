@@ -84,7 +84,7 @@ class PostVideoTest extends PreviewTest {
     return (String) field(film, "videoId");
   }
 
-  void awaitState(String state) throws Exception {
+  void awaitVideoState(String state) throws Exception {
     LockWaits.waitUntil(() -> state.equals(field(film, "videoState")));
   }
 
@@ -102,15 +102,6 @@ class PostVideoTest extends PreviewTest {
     assertThat(field(film, "pageState")).isNull();
     assertThat(field(film, "keptIncomplete")).isEqualTo(false);
     assertThat(media().get(0).get(0)).containsEntry("kind", "VIDEO").containsEntry("width", 90);
-  }
-
-  /** What each post of «film» shows, in order. */
-  @SuppressWarnings("unchecked")
-  List<List<Map<String, Object>>> media() {
-    return ((List<Map<String, Object>>) kept(boris, film).get("parts"))
-        .stream()
-            .map(part -> (List<Map<String, Object>>) part.getOrDefault("media", List.of()))
-            .toList();
   }
 
   /** Where in the thread the Link's video is, as «post/media», from 1. */
@@ -182,10 +173,27 @@ class PostVideoTest extends PreviewTest {
     assertThat(TestDownloader.of(mvc).take()).isNull();
   }
 
+  /** Of a source without videos of its own for the app: the post still says where it belongs. */
+  @Test
+  void aVideoTheDownloaderBringsHasItsPlaceInThePostToo() throws Exception {
+    internet.page(
+        InstagramPage.address(InstagramPage.CODE),
+        InstagramPage.carousel(
+                "anna.kino", "На катке", InstagramPage.picture(COVER), InstagramPage.video(COVER))
+            .html());
+    save("http://www.instagram.com/p/" + InstagramPage.CODE + "/");
+    awaitKept();
+
+    TestDownloader.of(mvc).bringNext(VideoFiles.H264);
+
+    assertPlays(awaitVideo(), VideoFiles.H264);
+    assertThat(places()).containsExactly("1/2");
+  }
+
   @Test
   void aPostWithoutAVideoSaysSoAndNothingIsAskedFor() throws Exception {
     save(ThreadsPage.of("olga.hike", "Раз").shows(1, picture(COVER)));
-    awaitState("NOT_VIDEO");
+    awaitVideoState("NOT_VIDEO");
     assertThat(places()).isEmpty();
 
     ask("videos/downloads");
@@ -274,7 +282,7 @@ class PostVideoTest extends PreviewTest {
         });
     saveWithVideo();
 
-    awaitState(state);
+    awaitVideoState(state);
 
     assertOnlyThePost(state);
     LockWaits.waitUntil(() -> videos.keys().isEmpty());
@@ -300,7 +308,7 @@ class PostVideoTest extends PreviewTest {
 
     saveWithVideo();
 
-    awaitState("TOO_LARGE");
+    awaitVideoState("TOO_LARGE");
   }
 
   @Test
@@ -372,7 +380,7 @@ class PostVideoTest extends PreviewTest {
   void aMemberTriesAFailedOneAgain() throws Exception {
     byte[] file = VideoFiles.ofCodec("hev1");
     save(ThreadsPage.of("olga.hike", "Аптечка").shows(1, videoAt(FILE, file)));
-    awaitState("FAILED");
+    awaitVideoState("FAILED");
     internet.answers(FILE, 200, "video/mp4", VideoFiles.H264);
 
     ask("videos/downloads");
@@ -470,7 +478,7 @@ class PostVideoTest extends PreviewTest {
     internet.page(saved, ThreadsPage.within("olga.hike", 22, texts).html());
     internet.answers(ThreadsPage.address("olga.hike", 7), 503, "text/html", new byte[0]);
     save(saved);
-    awaitState("NOT_VIDEO");
+    awaitVideoState("NOT_VIDEO");
     if (asked) {
       ask("videos/downloads");
       othersTried();
