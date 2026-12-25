@@ -312,7 +312,7 @@ The file of a Link's video held by the app itself, downloaded from the source or
 _Avoid_: Archive, download, media, cached video, Document
 
 **Kept page** — —:
-What the page of a Link says and shows, held by the app itself so it is read without the source's app or an account there: a post, a thread (its author's first post and their own continuations, without anyone's replies) or an article, with its author, text and pictures in the source's order. It stays as it was when the source changes or removes the page, until a Member gets it again («Скачать заново») or deletes it («Удалить сохранённое»), which leaves the Link. One got only in part says «Сохранено не полностью».
+What the page of a Link says and shows, held by the app itself so it is read without the source's app or an account there: a post, a thread (its author's first post and their own continuations, without anyone's replies) or an article, with its author, text and pictures in the source's order. It stays as it was when the source changes or removes the page, until a Member gets it again («Скачать заново») or deletes it («Удалить сохранённое»), which leaves the Link. One got only in part says «Сохранено не полностью»; the app may still try for the rest a while, and what it then gets takes its place.
 _Avoid_: Archive, snapshot, copy, HTML, PDF, reader view, saved post
 
 **Device copy** — «На этом устройстве»:

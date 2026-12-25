@@ -389,7 +389,8 @@ code that touches IndexedDB or the sync API:
   device (sync.md "Client UUIDs"; tested against Python's `uuid.uuid5` over the case file
   `goals/cases/nameBasedId.json` in `goalsRows.test.ts`, which the server's `GoalRowIds` runs too).
 - `engine.ts`: `startSync()` / `stopSync()` / `requestSync()`, `onSessionEnded(listener)`,
-  `onPulled(listener)` (after each pull; internal to the folder).
+  `onPulled(listener)` (after each pull; internal to the folder). `onServer(request)` is for what
+  only the server can do, a file or an errand: the Outbox first, the request, then a sync.
   `AuthGuard` first calls `claimLocalStore(memberId)` (keeps the store when it is that Member's or
   nobody's, wipes it when it is another Member's), shows «Загрузка…» until it is done, then starts
   the engine while the Member is logged in and the server has confirmed the session (keyed on the
@@ -1962,7 +1963,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   outside Apple's). A row says «· видео».
   - Uploading, only as a new Link (`videosApi.uploadVideo`, `useVideoUpload`): online only, by
     `api.upload`, the one `XMLHttpRequest` here, as `fetch` doesn't tell how much has gone out. The
-    size and the first bytes are checked before sending. The Outbox goes first (`flushOutbox`), the
+    size and the first bytes are checked before sending. The Outbox goes first (`onServer`), the
     Link comes with the next pull. Closing the sheet stops it.
   - `VideoFields`, only on a Link with a video: its size and «Удалить видео», a push of `videoId:
     null`. A Link without an address (`address: null`, a video from the phone) has «Источник: С
@@ -2144,7 +2145,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   - `useCoverPicture(coverId)` (`coverPictures.ts`) reads the kept picture into one object URL,
     shared by all screens until no Recipe names the cover. It never asks the network.
   - `CoverSection`, first on the form: «Фото» uploads the chosen photo at once (`setCover`:
-    `flushOutbox()`, the upload, `requestSync()`; online only, S4), «Убрать фото» asks and clears
+    `onServer`, online only, S4), «Убрать фото» asks and clears
     `coverId` through the Outbox, offline too. `COVER_TYPES` names JPEG and PNG only, so an iPhone
     turns a HEIC photo into a JPEG as it is chosen.
 - Tested by `covers.test.tsx` (all of covers), `recipes.test.tsx` (the Module, the tabs, adding,
@@ -2306,6 +2307,7 @@ helper a second test file needs moves here.
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
 | `keptPage(link, author, posts, incomplete)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
+| `takesAsking(path, change)` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull |
 | `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
 | `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |
 | `postPicturesServer()`, `picturesIn(element)`, `keptPostPictures()` (`@/test/postPictures`) | the pictures of Kept pages for one test, each answered with its id: `requests`, `failWith(status)`, `work()`, `hold()`; the ids of those on show in an element; the ids of those kept on the device |

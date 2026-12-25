@@ -1315,8 +1315,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   order (`links.page.KeptPart`: a `kind`, `POST` so far, its text and its media), `kept_page.parts`.
   - **The Link's row carries the summary**, for lists: `link.page_state` (`PageState`: `SAVING`,
     `FAILED`, `NOTHING` for a page read with nothing to keep; `null` for an unknown source and once
-    there is a Kept page) and `KeptSummary` (`kept_posts`, `kept_pictures`, `kept_incomplete`,
-    `null` without one).
+    there is a Kept page, even in part) and `KeptSummary` (`kept_posts`, `kept_pictures`,
+    `kept_incomplete`, `null` without one).
   - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
     which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
     (`knows`, `read`), a `@Component`; `ThreadsReader` is the first. It gets
@@ -1329,9 +1329,10 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     earliest one is opened next, at most 7 times, until nothing of the author's is above. That first
     post's page gives the thread. When it isn't got, or leaves out the saved post or the end, what
     the pages on the way had is kept, in order; it is incomplete unless the first post (no reply, or
-    right under somebody else's post) and the end were among it. A failure on the way up isn't tried
-    again. The Link's address stays as it was saved. An answer under somebody else's post is kept
-    with only the author's own posts next to it.
+    right under somebody else's post) and the end were among it. A page above that isn't got
+    ends the way up there, and `Found.stopped` says why (`PageFetch.Reason`), when that left
+    something out. The Link's address stays as it was saved. An answer under somebody else's post is
+    kept with only the author's own posts next to it.
   - `KeptContent.fitted()` is the limits, for every source: 100 posts, 100,000 characters and 100
     pictures (the covers of videos among them), over them cut and incomplete. The text is only text:
     markup in it stays as it was written.
@@ -1339,6 +1340,14 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     known source, whatever way it came. `KeptPageReading` reads one page at a time on its own
     thread, after the commit and with no transaction or lock open, and again after a restart. Not
     now, or refused, is tried again after a minute and an hour, then `FAILED`.
+  - **A page read in part** (`Found.mayGoOn()`: stopped by not now or a refusal) is kept at once,
+    and its job stays queued with the tries it has left; every end of the tries goes through
+    `KeptPageReading.endIfLast`. Stopped by a 404 or 410, or by the bound on steps, it is all there
+    is and the job ends. What a later try finds takes the older one's place in the same row, when
+    `KeptSummary.improves`: a complete one always, an incomplete one only of an incomplete one with
+    fewer posts, or as many posts and fewer pictures; else nothing is written, and the pictures just
+    got are deleted. `page_state` stays `null` all along: a Link with a Kept page is never `SAVING`
+    or `FAILED`.
   - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
     deleted meanwhile keeps nothing. No `LinkAdded`, no last used Folder. It also deletes the Kept
     page with its Link or Folder, and writes it again when the Link moves between a Private and a
@@ -1352,15 +1361,16 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       picture, made a JPEG of at most 1600 pixels a side and 1 MB, never enlarged. Its
       `SmallPictures` is its own, so it holds up neither covers nor previews.
     - One that can't be got is left out and makes the page incomplete; a video keeps its place
-      without a cover. It isn't tried again. A store that fails costs the whole try instead.
+      without a cover. It isn't tried again for that alone; a page read again for its rest has all
+      its pictures got anew. A store that fails costs the whole try instead.
     - The objects are `post-pictures/<id>`, encrypted, and never change. `kept_page.picture_ids`
       has every id the parts name (not synced): `findByPicture` finds the page of one by it.
     - `GET /api/links/kept-pages/pictures/{id}` serves one to a Member who sees the Link
       (`link.picture_not_found` otherwise), `no-store`.
     - **None stays behind**: an id is in `unused_post_picture` from before its upload until
       `KeptPages.keep` takes it out in the transaction that writes the page, and again from the
-      one that deletes the page, its Link or its Folder (`KeptPages.drop`, which whatever replaces
-      a Kept page must call too). `UnusedFilesCleaner` deletes what is due, as for videos (below).
+      one that replaces the page's content (`keep` too) or deletes the page, its Link or its Folder.
+      `UnusedFilesCleaner` deletes what is due, as for videos (below).
     - `kept_pictures` counts the pictures, not the videos.
   - `POST /api/links/kept-pages` `{linkId}` (204) reads the page again: `KeptPages.ask` queues it
     with all its tries. It changes nothing while one is being read or kept.

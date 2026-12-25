@@ -2,7 +2,6 @@ package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.links.PendingKeptPages.PageWanted;
 import io.github.aborgatin.familyapp.links.PendingKeptPages.Pending;
-import io.github.aborgatin.familyapp.links.page.KeptContent;
 import io.github.aborgatin.familyapp.links.page.Sources;
 import io.github.aborgatin.familyapp.links.page.Sources.Reading;
 import io.github.aborgatin.familyapp.sync.SyncLock;
@@ -102,22 +101,22 @@ class KeptPageReading {
 
   private void write(Pending page, Reading reading) {
     switch (reading) {
-      case Reading.Found found -> keep(page, found.content());
+      case Reading.Found found -> keep(page, found);
       case Reading.Nothing nothing -> locked(() -> pages.end(page.linkId(), PageState.NOTHING));
-      case Reading.Refused refused -> failed(page);
-      case Reading.NotNow notNow -> failed(page);
+      case Reading.Refused refused -> endIfLast(page);
+      case Reading.NotNow notNow -> endIfLast(page);
     }
   }
 
   /** The pictures are got first, however long they take; a store that fails costs the try. */
-  private void keep(Pending page, KeptContent content) {
+  private void keep(Pending page, Reading.Found found) {
     KeptDraft draft;
     try {
-      draft = pictures.store(content, loop::stopped);
+      draft = pictures.store(found.content(), loop::stopped);
     } catch (RuntimeException | OutOfMemoryError e) {
       if (!loop.stopped()) {
         log.warn("Could not store the pictures of Link {}", page.linkId(), e);
-        failed(page);
+        endIfLast(page);
       }
       return;
     }
@@ -126,16 +125,19 @@ class KeptPageReading {
     }
     boolean kept = false;
     try {
-      kept = locked(() -> pages.keep(page.linkId(), draft));
+      kept = locked(() -> pages.keep(page.linkId(), draft, found.mayGoOn()));
     } finally {
       if (!kept) {
         pictures.discard(draft);
       }
     }
+    if (found.mayGoOn()) {
+      endIfLast(page);
+    }
   }
 
   /** Another try comes by itself, unless this was the last. */
-  private void failed(Pending page) {
+  private void endIfLast(Pending page) {
     if (page.last()) {
       locked(() -> pages.end(page.linkId(), PageState.FAILED));
     }
