@@ -621,10 +621,10 @@ const VIDEO = fs.readFileSync(
 );
 const VIDEO_FILE = { name: "IMG_0412.MOV", mimeType: "video/quicktime", buffer: VIDEO };
 /**
- * Steps on the screen of «Дюна» that give it a video, as a downloader would: a real one, uploaded as
- * a Link of its own and then moved here in the database, as no downloader runs.
+ * Steps on the screen of this Link that give it a video, as a downloader would: a real one, uploaded
+ * as a Link of its own and then moved here in the database, as no downloader runs.
  */
-const addVideo = [
+const addVideoTo = (link) => [
   async (page, { sql }) => {
     const uploaded = "11c00000-0000-4000-8000-0000000000ff";
     const cookies = await page.context().cookies();
@@ -647,12 +647,14 @@ const addVideo = [
       WHERE id = '${uploaded}';
       UPDATE link SET video_id = kept.video_id, video_size = kept.video_size,
         video_chunk_size = kept.video_chunk_size, video_type = kept.video_type
-      FROM kept WHERE id = '11c00000-0000-4000-8000-000000000001';
+      FROM kept WHERE id = '${link}';
       COMMIT;`);
     await page.reload();
   },
   { waitFor: "role=button[name=\"Удалить видео\"]" },
 ];
+/** `addVideoTo` «Дюна». */
+const addVideo = addVideoTo("11c00000-0000-4000-8000-000000000001");
 /** The «+» of «Ссылки» and of a Folder. */
 const NEW_LINK = { click: 'role=banner >> role=button[name="Новая ссылка"]' };
 /** Steps that choose this file in «Новая ссылка», fill in the rest by `more` steps and send it. */
@@ -861,7 +863,8 @@ const gotAgainInVain = async (page, { sql }) => {
 /**
  * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: of
  * Instagram (#312) a carousel of 16 with a video in it, a single picture and a post without text; of
- * Threads a thread; of a Telegram channel a post with three pictures (#313).
+ * Threads a thread, and two with a video the Link may have (#314), alone in a later post and among
+ * pictures; of a Telegram channel a post with three pictures (#313).
  */
 const postPictures = async (page, { sql }) => {
   const drawn = await page.evaluate(() =>
@@ -910,6 +913,16 @@ const postPictures = async (page, { sql }) => {
       text: "Читаем вслух по субботам\n\nВ 11:00, в детском зале. Возьмите сменную обувь.\nЗапись: https://library.example/reading",
       media: [shown(1), shown(0), shown(2)],
     }]],
+    ["26", "www.threads.com/@lyzhi.detyam/post/26", "lyzhi.detyam", "Первые лыжи", 3, 0, [
+      { kind: "POST", text: "Как поставить ребёнка на лыжи. Рассказываю, что помогло нам." },
+      { kind: "POST", text: "1/ Сначала без палок.", media: [{ ...shown(1, "VIDEO"), linkVideo: true }] },
+      { kind: "POST", text: "2/ Потом с маленькой горки.", media: [shown(1, "VIDEO")] },
+    ]],
+    ["27", "www.threads.com/@sneg.vo.dvore/post/27", "sneg.vo.dvore", "Снежная крепость", 1, 2, [{
+      kind: "POST",
+      text: "Крепость за час, втроём.",
+      media: [shown(1), { ...shown(1, "VIDEO"), linkVideo: true }, shown(1)],
+    }]],
   ];
   for (const [n, address, author, title, count, pictures, parts] of kept) {
     const id = `11c00000-0000-4000-8000-0000000000${n}`;
@@ -926,6 +939,12 @@ const postPictures = async (page, { sql }) => {
   await page.reload();
   await page.waitForSelector("role=link[name=/^Каток во дворе/]");
 };
+/** `addVideoTo` the Link of `postPictures` with this number. */
+const addPostVideo = (n) => addVideoTo(`11c00000-0000-4000-8000-0000000000${n}`);
+/** Opens the reading screen of the Link on show, which may not offer it. */
+const openToRead = (page) => page.goto(`${page.url().replace(/[?#].*$/, "")}/read`);
+/** `openToRead`, and waits for its video. */
+const readWithVideo = [openToRead, { waitFor: "video" }];
 /** Every strip on the screen has its first picture. */
 const picturesDrawn = (page) =>
   page.waitForFunction(() => {
@@ -5703,6 +5722,51 @@ export default {
       "/^Зимний поход/",
       { click: 'role=link[name="Читать полностью"]' },
       { waitFor: 'role=heading[level=1][name="olga.hike · 3 поста"]' },
+      picturesDrawn,
+    ),
+    // The video of a Threads post (#314): on top of the Link's screen, at its post to read, alone
+    // and among pictures; and while the server still gets it.
+    postPicturesLink("link-post-video", "/^Первые лыжи/", ...addPostVideo(26)),
+    postPicturesLink(
+      "link-post-video-reading",
+      "/^Первые лыжи/",
+      ...addPostVideo(26),
+      ...readWithVideo,
+      playAndSeek,
+    ),
+    {
+      ...postPicturesLink(
+        "link-post-video-among-pictures",
+        "/^Снежная крепость/",
+        ...addPostVideo(27),
+        ...readWithVideo,
+        (page) => page.getByRole("group", { name: "Фотографии" }).focus(),
+        (page) => page.keyboard.press("ArrowRight"),
+        { waitFor: "text=2/3" },
+        { wait: 600 },
+      ),
+      // Chrome moves a strip back to its start for a full-page shot.
+      fullPage: false,
+    },
+    // The bucket has lost it: that is said at its post.
+    postPicturesLink(
+      "link-post-video-unavailable",
+      "/^Первые лыжи/",
+      ...addPostVideo(26),
+      (_, { sql }) => sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;"),
+      openToRead,
+      { waitFor: "text=Видео недоступно" },
+    ),
+    postPicturesLink(
+      "link-post-video-downloading",
+      "/^Снежная крепость/",
+      async (page, { sql }) => {
+        await sql(
+          "UPDATE link SET video_state = 'DOWNLOADING' WHERE id = '11c00000-0000-4000-8000-000000000027';",
+        );
+        await page.reload();
+      },
+      { waitFor: "text=Скачиваем видео…" },
       picturesDrawn,
     ),
     // «⋯» of a Link the downloader never tried.

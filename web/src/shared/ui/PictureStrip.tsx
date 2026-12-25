@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CONTROL_FOCUS } from './fieldFocus';
 import { Icon } from './Icon';
@@ -13,6 +13,8 @@ export interface StripItem {
   height?: number | null;
   /** It is a video, which plays at this address, outside the app. */
   videoHref?: string;
+  /** It is a video that plays right here, by this, in place of its picture. */
+  player?: ReactNode;
 }
 
 interface PictureStripProps {
@@ -29,7 +31,8 @@ const ROUND_BUTTON =
  * Pictures that belong together, one at a time across the column: swiped sideways, or moved by the
  * arrow keys, and with a fine pointer by buttons; «2/16» says which one shows. As high as its
  * tallest picture from the start, so nothing jumps while they load or as they are swiped. A video
- * shows its cover with a mark and opens at its source. A single picture just stands there.
+ * shows its cover with a mark and opens at its source, or plays in its place until it is out of view.
+ * A single picture just stands there.
  */
 export function PictureStrip({ items }: PictureStripProps) {
   const { t } = useTranslation();
@@ -43,6 +46,17 @@ export function PictureStrip({ items }: PictureStripProps) {
   const count = items.length;
   const many = count > 1;
   const shown = Math.min(place, count - 1);
+  const playing = items[shown]?.player !== undefined;
+
+  // One that plays on out of view would only be heard.
+  useEffect(() => {
+    [...(strip.current?.children ?? [])].forEach((slide, index) => {
+      if (index === shown) return;
+      slide.querySelectorAll('video').forEach((video) => {
+        if (!video.paused) video.pause();
+      });
+    });
+  }, [shown]);
 
   function follow() {
     const element = strip.current;
@@ -67,6 +81,8 @@ export function PictureStrip({ items }: PictureStripProps) {
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    // A player's own keys: they seek, or change how loud it is.
+    if (event.target instanceof HTMLVideoElement) return;
     const targets: Partial<Record<string, number>> = {
       ArrowLeft: shown - 1,
       ArrowRight: shown + 1,
@@ -114,8 +130,9 @@ export function PictureStrip({ items }: PictureStripProps) {
           <p
             aria-hidden="true"
             className={
-              'pointer-events-none absolute right-2 bottom-2 rounded-full bg-picture-mark px-2 ' +
-              'py-0.5 text-footnote text-on-icon tabular-nums'
+              'pointer-events-none absolute right-2 rounded-full bg-picture-mark px-2 py-0.5 ' +
+              // A player has its controls at the bottom.
+              `text-footnote text-on-icon tabular-nums ${playing ? 'top-2' : 'bottom-2'}`
             }
           >
             {t('ui.pictures.place', { place: shown + 1, count })}
@@ -156,6 +173,7 @@ function shape(items: readonly StripItem[]): number {
 
 /** «Фото 2 из 16»; a single one is only «Фото». */
 function nameOf(item: StripItem | undefined, place: number, count: number, t: TFunction): string {
+  if (item?.player !== undefined) return t('ui.pictures.playerOf', { place, count });
   const video = item?.videoHref !== undefined;
   if (count === 1) return t(video ? 'ui.pictures.video' : 'ui.pictures.picture');
   return t(video ? 'ui.pictures.videoOf' : 'ui.pictures.pictureOf', { place, count });
@@ -163,8 +181,15 @@ function nameOf(item: StripItem | undefined, place: number, count: number, t: TF
 
 function Slide({ item, place, count }: { item: StripItem; place: number; count: number }) {
   const { t } = useTranslation();
-  const { src, videoHref } = item;
+  const { src, videoHref, player } = item;
   const name = nameOf(item, place, count, t);
+  if (player !== undefined) {
+    return (
+      <div role="group" aria-label={name} className="flex size-full flex-col justify-center">
+        {player}
+      </div>
+    );
+  }
   if (videoHref === undefined) return <Picture src={src} name={name} />;
   return (
     <a

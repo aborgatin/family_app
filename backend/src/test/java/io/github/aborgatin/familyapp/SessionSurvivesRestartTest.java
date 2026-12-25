@@ -21,14 +21,7 @@ class SessionSurvivesRestartTest {
     HttpDevice phone = new HttpDevice();
     try (ConfigurableApplicationContext app = startApp()) {
       HttpDevice setup = new HttpDevice().at(app);
-      setup.send("GET", "/api/auth/session", null);
-      setup.send(
-          "POST",
-          "/api/auth/bootstrap",
-          """
-          {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-           "grammaticalGender":"FEMININE"}
-          """);
+      setup.bootstrapAnna();
 
       phone.at(app).send("GET", "/api/auth/session", null);
       HttpResponse<String> login =

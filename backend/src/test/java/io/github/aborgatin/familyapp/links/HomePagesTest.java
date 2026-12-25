@@ -63,6 +63,13 @@ class HomePagesTest extends PreviewTest {
     everyTry("SAVING", WAITING);
   }
 
+  /** «film», a post of a source whose page has another address than the post. */
+  void telegramRefusedHere() throws Exception {
+    internet.answers(TelegramPage.embed(7), 403, "text/html", new byte[0]);
+    save(TelegramPage.address(7));
+    everyTry("SAVING", WAITING);
+  }
+
   @Test
   void afterTheServersLastTryThePageWaitsForHome() throws Exception {
     refusedHere(POST);
@@ -139,11 +146,8 @@ class HomePagesTest extends PreviewTest {
 
   @Test
   void everySourceIsReadAtHomeByTheSameReaders() throws Exception {
-    String embed = TelegramPage.embed(7);
-    internet.answers(embed, 403, "text/html", new byte[0]);
-    save(TelegramPage.address(7));
-    everyTry("SAVING", WAITING);
-    home.gives(embed, TelegramPage.of("Чем кормить синиц").html());
+    telegramRefusedHere();
+    home.gives(TelegramPage.embed(7), TelegramPage.of("Чем кормить синиц").html());
 
     assertThat(home.finishNext()).isEqualTo("KEPT");
 
@@ -664,15 +668,14 @@ class HomePagesTest extends PreviewTest {
   /** Nor does a program from before page jobs get one: it asks only there. */
   @Test
   void aPageIsNoVideoJobAndTheServersDownloaderGetsNone() throws Exception {
-    refusedHere(POST);
+    telegramRefusedHere();
     TestDownloader server = TestDownloader.of(mvc);
     server.result(server.takeId(), "FAILED"); // The post's video, which has jobs of its own.
-    while (server.take() != null) {} // Those of the other Links here.
 
     assertThat(server.takePage()).isNull();
     assertThat(home.downloader.take())
         .containsOnlyKeys("id", "address", "maxSeconds", "maxBytes")
-        .containsEntry("address", POST);
+        .containsEntry("address", TelegramPage.address(7));
     assertThat(home.downloader.take()).isNull();
     assertThat(home.downloader.takePage()).isNotNull(); // Neither waits for the other.
   }
