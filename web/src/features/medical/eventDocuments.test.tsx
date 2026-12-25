@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openedDocuments } from '@/shared/files';
 import {
   anna,
   boris,
@@ -202,6 +203,7 @@ describe('«Документ» in the event sheets', () => {
     syncServer.seed('illness_event', [fever]);
     syncServer.seed('document', [old]);
     const documents = documentsServer();
+    await openedDocuments.keep(`/api/documents/${old.id}/file`, new Response(PDF_BYTES));
     const user = userEvent.setup();
     await openIllness(cold);
     await user.click(await screen.findByRole('button', { name: /^38,5\u00a0°C/ }));
@@ -214,6 +216,7 @@ describe('«Документ» in the event sheets', () => {
     await closed();
     expect(documents.uploads[0]?.get('replaces')).toBe(old.id);
     expect(syncServer.row('document', old.id)).toBeUndefined();
+    expect(await openedDocuments.get(`/api/documents/${old.id}/file`)).toBeUndefined();
     await waitFor(() => {
       expect(screen.getByRole('link', { name: 'Документы (1)' })).toBeInTheDocument();
     });
