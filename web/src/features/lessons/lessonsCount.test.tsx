@@ -267,7 +267,7 @@ it('sends nothing computed: neither the count nor a Lesson goes to the server', 
     'course: alreadyPaid, childId, dueAt, firstDay, icon, iconColor, memberId, name,',
     'packageCurrency, packageLessons, packageSum',
   ].join(' ');
-  const schedule = 'course_schedule: appliesFrom, courseId, weekdays';
+  const schedule = 'course_schedule: appliesFrom, changedOn, courseId, weekdays';
   await waitFor(() => {
     expect(
       syncServer.pushes

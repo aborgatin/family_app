@@ -73,7 +73,10 @@ export interface Operation {
   table: SyncedTable;
   id: string;
   op: 'upsert' | 'delete';
-  /** An upsert carries only the fields that changed (all of them when it creates the row). */
+  /**
+   * An upsert carries only the fields that changed (all of them when it creates the row); a delete
+   * only what the server asks to know about it (`RowDelete.fields`).
+   */
   fields?: Record<string, unknown>;
   /**
    * Fields written to the local row with the upsert but never sent: what the device knows only

@@ -29,3 +29,8 @@ export function isPayable(day: string): boolean {
 export function isLessonDay(day: string, { firstDay }: { firstDay: string }): boolean {
   return day >= firstDay && day <= addYears(dayOf(new Date()), 1);
 }
+
+/** The latest day (`YYYY-MM-DD`) a new schedule may apply from: a year after `today`. */
+export function latestScheduleDay(today: string): string {
+  return addYears(today, 1);
+}

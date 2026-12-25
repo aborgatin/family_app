@@ -290,7 +290,12 @@ describe('«Новое занятие»', () => {
       table: 'course_schedule',
       id: nameBasedId(course?.id ?? '', '2026-12-25'),
       op: 'upsert',
-      fields: { courseId: course?.id, appliesFrom: '2026-12-25', weekdays: [2, 5] },
+      fields: {
+        courseId: course?.id,
+        appliesFrom: '2026-12-25',
+        weekdays: [2, 5],
+        changedOn: '2026-12-25',
+      },
     });
   });
 
