@@ -181,12 +181,16 @@ export const HISTORY = 'История';
 export async function expectRows(header: string, rows: string[]) {
   await waitFor(() => {
     const [, cell] = screen.queryByRole('region', { name: header })?.children ?? [];
-    expect(
-      Array.from(cell?.children ?? [], (row) =>
-        Array.from(row.querySelectorAll(':scope > span > span, :scope > span:not(:has(span))'))
-          .map((part) => part.textContent.replaceAll('\u00a0', ' '))
-          .join(' | '),
-      ),
-    ).toEqual(rows);
+    expect(Array.from(cell?.children ?? [], rowText)).toEqual(rows);
   });
+}
+
+function rowText(row: Element): string {
+  const parts = Array.from(
+    row.querySelectorAll(':scope > span > span, :scope > span:not(:has(span))'),
+    (part) => part.textContent,
+  );
+  // A text outside those parts would go unnoticed.
+  expect(parts.join('')).toBe(row.textContent);
+  return parts.join(' | ').replaceAll('\u00a0', ' ');
 }

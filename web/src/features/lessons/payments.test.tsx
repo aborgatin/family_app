@@ -343,7 +343,7 @@ describe('A Payment opened from the history', () => {
 
     await sheetClosed();
     await expectLeft('1');
-    expect(screen.queryByRole('region', { name: 'История' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: HISTORY })).not.toBeInTheDocument();
     await waitFor(() => {
       expect(syncServer.row('course_payment', payment.id)).toBeUndefined();
     });

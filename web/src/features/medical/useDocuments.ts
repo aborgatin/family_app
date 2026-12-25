@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { asApiError, type ApiError } from '@/shared/api';
 import { openedDocuments, UPLOAD_MAX_SIZE } from '@/shared/files';
 import { byId, deleteRow, flushOutbox, requestSync, upsertRow, useRows } from '@/shared/sync';
-import { compareNames } from '@/shared/text';
-import { trimmedOrNone } from '@/shared/text';
+import { compareNames, trimmedOrNone } from '@/shared/text';
 import {
   documentFileUrl,
   documentIdOf,
