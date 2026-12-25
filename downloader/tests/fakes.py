@@ -103,7 +103,7 @@ class Site(_Server):
         self.pages: dict[str, dict] = {}
         self.asked: list[str] = []
         self.told: list[dict[str, str]] = []  # The headers of each request.
-        self.kind: str | None = None  # The type it says of what `real` holds.
+        self.content_type: str | None = None  # The type it says of what `real` holds.
         super().__init__(self._answer)
 
     def watch(self, name: str) -> str:
@@ -143,8 +143,8 @@ class Site(_Server):
                 answer(request, 200, said.read_bytes())
             else:
                 text = said if isinstance(said, str) else json.dumps(said)
-                kind = {"Content_Type": self.kind} if self.kind else {}
-                answer(request, 200, text.encode(), **kind)
+                more = {"Content_Type": self.content_type} if self.content_type else {}
+                answer(request, 200, text.encode(), **more)
         elif kind == "silent":  # Takes the question and never answers.
             time.sleep(10)
         elif kind in ("cut", "half"):  # The connection ends before the answer does.
@@ -180,7 +180,7 @@ class Brought:
     step: int
     said: str
     address: str | None
-    kind: str | None
+    content_type: str | None
     body: bytes
 
 

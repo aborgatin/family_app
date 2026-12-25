@@ -49,11 +49,14 @@ class HomePageReading {
     LATER
   }
 
-  /** What to do next; without a {@code question}, only to say that the job goes on. */
-  record Step(UUID id, int number, @Nullable Question question) {}
+  /** How the job goes on after an answer. */
+  sealed interface Next {}
 
-  /** The next step, or how the job ended: one of them. */
-  record Next(@Nullable Step step, @Nullable Result result) {}
+  /** What to do next; without a {@code question}, only to say that the job goes on. */
+  record Step(UUID id, int number, @Nullable Question question) implements Next {}
+
+  /** The job is over. */
+  record Ended(Result result) implements Next {}
 
   /** The job under way. */
   private static final class Job {
@@ -78,7 +81,7 @@ class HomePageReading {
 
     Next ask(@Nullable Question question) {
       step = new Step(taken.id(), step.number() + 1, question);
-      return new Next(step, null);
+      return step;
     }
   }
 
@@ -101,9 +104,8 @@ class HomePageReading {
     leave();
     for (Optional<Taken> taken = jobs.take(); taken.isPresent(); taken = jobs.take()) {
       job = new Job(taken.get());
-      Next next = goOn(job);
-      if (next.step() != null) {
-        return Optional.of(next.step());
+      if (goOn(job) instanceof Step first) {
+        return Optional.of(first);
       }
       job = null; // Nothing to ask: no source has such an address any more.
     }
@@ -124,14 +126,14 @@ class HomePageReading {
       return Optional.empty();
     }
     if (step != now.step.number()) {
-      return Optional.of(new Next(now.step, null));
+      return Optional.of(now.step);
     }
     Question question = now.step.question();
     if (question != null) {
       (now.picture == null ? now.pages : now.picture).add(question, answer);
     }
     Next next = goOn(now);
-    if (next.result() != null) {
+    if (next instanceof Ended) {
       job = null;
     }
     return Optional.of(next);
@@ -198,29 +200,30 @@ class HomePageReading {
 
   private Next keep(Job job, Gathering pictures) {
     job.pictures = null; // Whatever fails from here on, they are the Kept page's, or gone below.
-    boolean mayGoOn = job.found.mayGoOn();
+    boolean restRefused = job.found.stopped() == PageFetch.Reason.REFUSED;
+    boolean unanswered = job.found.stopped() == PageFetch.Reason.NOT_NOW || pictures.unanswered();
     boolean kept = false;
     try {
-      kept = jobs.keep(job.taken.id(), pictures.draft(), mayGoOn);
+      kept = jobs.keep(job.taken.id(), pictures.draft(), restRefused || unanswered);
     } finally {
       if (!kept) {
         pictures.discard();
       }
     }
-    if (!mayGoOn) {
-      return new Next(null, kept ? Result.KEPT : Result.FAILED);
+    if (unanswered) {
+      return again(job);
     }
-    return job.found.stopped() == PageFetch.Reason.NOT_NOW
-        ? again(job)
-        : end(job, PageState.FAILED, Result.FAILED);
+    return restRefused
+        ? end(job, PageState.FAILED, Result.FAILED)
+        : new Ended(kept ? Result.KEPT : Result.FAILED);
   }
 
   private Next again(Job job) {
-    return new Next(null, jobs.again(job.taken.id()) ? Result.LATER : Result.FAILED);
+    return new Ended(jobs.again(job.taken.id()) ? Result.LATER : Result.FAILED);
   }
 
   private Next end(Job job, PageState state, Result result) {
     jobs.end(job.taken.id(), state);
-    return new Next(null, result);
+    return new Ended(result);
   }
 }

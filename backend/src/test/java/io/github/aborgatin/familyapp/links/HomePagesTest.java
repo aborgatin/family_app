@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.links;
 
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static io.github.aborgatin.familyapp.links.KeptPageRows.posts;
+import static io.github.aborgatin.familyapp.links.KeptPagesTest.numbered;
 import static io.github.aborgatin.familyapp.links.ThreadsPage.picture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,9 +21,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
  * With a home downloader set up (spec #305, ticket #317), a page the server can't get for its Kept
@@ -38,10 +41,13 @@ class HomePagesTest extends PreviewTest {
 
   static final String POST = ThreadsPage.address("olga.hike", 1);
   static final String WAITING = "WAITING_FOR_HOME";
-  static final String[] TEXTS =
-      IntStream.rangeClosed(1, 25).mapToObj(n -> "№" + n).toArray(String[]::new);
+  static final String[] TEXTS = numbered(25);
 
   @Autowired HomePages pages;
+
+  @Autowired
+  @Qualifier("requestMappingHandlerMapping")
+  RequestMappingHandlerMapping endpoints;
 
   HomeComputer home;
 
@@ -50,35 +56,17 @@ class HomePagesTest extends PreviewTest {
     home = new HomeComputer(mvc);
   }
 
-  /** The server's tries of «film»'s page, saved or asked for by now, all fail. */
-  void lastTryHereFails() throws Exception {
-    pagesRead();
-    clock.later(Duration.ofMinutes(1));
-    pagesRead();
-    clock.later(Duration.ofHours(1));
-    pagesRead();
-  }
-
   /** «film», whose post refuses the server. */
   void refusedHere(String address) throws Exception {
     internet.answers(address, 403, "text/html", new byte[0]);
     save(address);
-    lastTryHereFails();
+    everyTry("SAVING", WAITING);
   }
 
   @Test
   void afterTheServersLastTryThePageWaitsForHome() throws Exception {
-    internet.answers(POST, 403, "text/html", new byte[0]);
-    save(POST);
-    pagesRead();
-    clock.later(Duration.ofMinutes(1));
-    pagesRead();
-    assertThat(state()).isEqualTo("SAVING");
+    refusedHere(POST);
 
-    clock.later(Duration.ofHours(1));
-    pagesRead();
-
-    assertThat(state()).isEqualTo(WAITING);
     long asked = internet.requests(POST);
     clock.later(Duration.ofDays(1));
     pagesRead();
@@ -154,7 +142,7 @@ class HomePagesTest extends PreviewTest {
     String embed = TelegramPage.embed(7);
     internet.answers(embed, 403, "text/html", new byte[0]);
     save(TelegramPage.address(7));
-    lastTryHereFails();
+    everyTry("SAVING", WAITING);
     home.gives(embed, TelegramPage.of("Чем кормить синиц").html());
 
     assertThat(home.finishNext()).isEqualTo("KEPT");
@@ -187,7 +175,7 @@ class HomePagesTest extends PreviewTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"404", "503", "REFUSED", "NO_CONNECTION", "not a picture"})
+  @ValueSource(strings = {"404", "403", "REFUSED", "not a picture"})
   void aPictureNotToBeHadAtHomeEitherMakesThePageIncomplete(String said) throws Exception {
     refusedHere(POST);
     String refused = "http://pictures.example/refused.jpg";
@@ -207,6 +195,44 @@ class HomePagesTest extends PreviewTest {
 
     assertThat(sizes()).containsExactly(List.of("PICTURE 300×200"));
     assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+    clock.later(Duration.ofDays(1));
+    assertThat(home.downloader.takePage()).isNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"NO_CONNECTION", "503", "429"})
+  void aPictureThatGivesNoAnswerAtHomeIsAskedForAgainAfterAWhile(String said) throws Exception {
+    home.gives(POST, readHereWithAPicture(403, "text/plain"));
+    home.says(PICTURE, said);
+
+    assertThat(home.finishNext()).isEqualTo("LATER");
+
+    assertThat(sizes()).containsExactly(List.of("PICTURE 300×200")); // What there is, meanwhile.
+    assertThat(state()).isNull();
+    clock.later(Duration.ofMinutes(10).minusSeconds(1));
+    assertThat(home.downloader.takePage()).isNull();
+    clock.later(Duration.ofSeconds(1));
+    home.gives(PICTURE, "image/jpeg", Photos.jpeg(200, 300));
+    assertThat(home.finishNext()).isEqualTo("KEPT");
+    assertThat(sizes()).containsExactly(List.of("PICTURE 200×300", "PICTURE 300×200"));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+    clock.later(Duration.ofDays(1));
+    assertThat(home.downloader.takePage()).isNull();
+  }
+
+  @Test
+  void aPictureThatNeverAnswersAtHomeIsGivenUpAfterTwentyTries() throws Exception {
+    home.gives(POST, readHereWithAPicture(403, "text/plain"));
+    home.says(PICTURE, "NO_CONNECTION");
+    for (int tried = 1; tried <= 20; tried++) {
+      assertThat(home.finishNext()).isEqualTo(tried < 20 ? "LATER" : "FAILED");
+      clock.later(Duration.ofMinutes(10L * tried)); // Each wait is longer.
+    }
+
+    assertThat(home.downloader.takePage()).isNull();
+    assertThat(sizes()).containsExactly(List.of("PICTURE 300×200"));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+    assertThat(state()).isNull();
   }
 
   private static final String PICTURE = "http://pictures.example/one.jpg";
@@ -291,6 +317,11 @@ class HomePagesTest extends PreviewTest {
     assertThat(state()).isEqualTo(WAITING);
     assertThat(kept(boris, film)).containsEntry("parts", posts("Раз"));
     home.gives(POST, html);
+    home.says(PICTURE, "NO_CONNECTION");
+    assertThat(home.finishNext()).isEqualTo("LATER");
+    assertThat(state()).isEqualTo(WAITING);
+    assertThat(kept(boris, film)).containsEntry("parts", posts("Раз"));
+    clock.later(Duration.ofMinutes(10));
     home.gives(PICTURE, "image/jpeg", Photos.jpeg(200, 300));
     assertThat(home.finishNext()).isEqualTo("KEPT");
     assertThat(sizes()).containsExactly(List.of("PICTURE 200×300"));
@@ -483,7 +514,7 @@ class HomePagesTest extends PreviewTest {
 
     assertThat(state()).isEqualTo("SAVING");
     assertThat(home.downloader.takePage()).isNull();
-    lastTryHereFails();
+    everyTry("SAVING", WAITING);
     assertThat(state()).isEqualTo(WAITING);
   }
 
@@ -506,15 +537,8 @@ class HomePagesTest extends PreviewTest {
     internet.page(saved, ThreadsPage.within("olga.hike", 22, TEXTS).html());
     internet.answers(ThreadsPage.address("olga.hike", 7), 403, "text/html", new byte[0]);
     save(saved);
-    lastTryHereFails();
-    assertInPart(null);
-  }
-
-  private void assertInPart(String state) throws Exception {
-    assertThat(SyncRequests.fields(boris, "link", film))
-        .containsEntry("pageState", state)
-        .containsEntry("keptPosts", 19)
-        .containsEntry("keptIncomplete", true);
+    everyTry(null, null);
+    assertKept(true, numbered(7, 25));
   }
 
   @Test
@@ -527,8 +551,7 @@ class HomePagesTest extends PreviewTest {
 
     assertThat(home.finishNext()).isEqualTo("KEPT");
 
-    assertThat(kept(boris, film)).containsEntry("parts", posts(TEXTS));
-    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+    assertKept(false, TEXTS);
   }
 
   @Test
@@ -540,7 +563,7 @@ class HomePagesTest extends PreviewTest {
 
     assertThat(home.finishNext()).isEqualTo("FAILED");
 
-    assertInPart(null);
+    assertKept(true, numbered(7, 25));
     assertThat(home.downloader.takePage()).isNull();
   }
 
@@ -552,7 +575,7 @@ class HomePagesTest extends PreviewTest {
     ask(boris, film, 204);
     pagesRead();
 
-    assertInPart(null);
+    assertKept(true, numbered(7, 25));
     assertThat(internet.requests(ThreadsPage.address("olga.hike", 22))).isEqualTo(asked);
     assertThat(home.downloader.takePage()).isNotNull();
   }
@@ -565,7 +588,7 @@ class HomePagesTest extends PreviewTest {
     internet.answers(POST, 403, "text/html", new byte[0]);
 
     ask(boris, film, 204);
-    lastTryHereFails();
+    everyTry("SAVING", WAITING);
 
     assertThat(state()).isEqualTo(WAITING);
     assertThat(kept(boris, film)).containsEntry("parts", posts("Раз"));
@@ -625,6 +648,17 @@ class HomePagesTest extends PreviewTest {
 
     home.gives(POST, ThreadsPage.of("olga.hike", "Раз").html());
     assertThat(home.finish(job)).isEqualTo("KEPT"); // It is still the computer's.
+  }
+
+  @Test
+  void theHomeKeyOpensNothingButItsJobs() throws Exception {
+    TestDownloader program = home.downloader;
+
+    assertThat(
+            KeyedCalls.assertOpensNothingBut(
+                "/api/downloader/", program.key(), program.ip(), mvc, endpoints))
+        .contains("GET /api/sync/pull", "POST /api/links/kept-pages");
+    anna.postJson(TestDownloader.PAGES, "{}").andExpect(status().isUnauthorized());
   }
 
   /** Nor does a program from before page jobs get one: it asks only there. */

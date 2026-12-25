@@ -51,7 +51,7 @@ class SiteAnswer:
 
     said: str
     address: str | None = None
-    kind: str | None = None
+    content_type: str | None = None
     body: bytes = b""
 
 
@@ -111,7 +111,10 @@ class App:
     def answer_page(self, step: PageStep, answer: SiteAnswer) -> PageStep | str:
         """The next step, or how the job ended."""
         headers = {"Site-Answer": answer.said}
-        for name, value in (("Site-Address", answer.address), ("Site-Content-Type", answer.kind)):
+        for name, value in (
+            ("Site-Address", answer.address),
+            ("Site-Content-Type", answer.content_type),
+        ):
             # A stranger's text: what is no plain header is left out.
             if value and len(value) <= _HEADER_LENGTH and value.isascii() and value.isprintable():
                 headers[name] = value

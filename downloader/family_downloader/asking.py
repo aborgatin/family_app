@@ -2,10 +2,11 @@
 
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import TypeVar
 
-from .app import AppUnavailable
+from .app import AppUnavailable, JobGone
 
 log = logging.getLogger(__name__)
 
@@ -13,6 +14,10 @@ _Job = TypeVar("_Job")
 _Answer = TypeVar("_Answer")
 
 _TRIES = 5
+
+
+class Stopping(Exception):
+    """The downloader is being stopped: the app gives the job out again in ten minutes."""
 
 
 def one_after_another(
@@ -41,6 +46,19 @@ def one_after_another(
             stop.wait(idle)
         else:
             finish(job)
+
+
+@contextmanager
+def left_unfinished(job: str) -> Iterator[None]:
+    """Ends a `job` that is no more, or not now, this downloader's to finish, and tells the log."""
+    try:
+        yield
+    except JobGone:
+        log.info("%s: nobody wants it any more", job)
+    except Stopping:
+        log.info("%s: left for later, the downloader stops", job)
+    except AppUnavailable as e:
+        log.warning("%s: lost, %s", job, e)
 
 
 def persist(

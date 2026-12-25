@@ -207,7 +207,7 @@ class KeptPages implements SyncableTable {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   void giveUpHere(UUID linkId) {
-    if (!downloaders.home()) {
+    if (!mayComeFromHome()) {
       end(linkId, PageState.FAILED);
     } else if (pending.sendHome(linkId)) {
       Link link = linkOf(linkId);

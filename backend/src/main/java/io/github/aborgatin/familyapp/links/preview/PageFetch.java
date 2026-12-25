@@ -20,7 +20,7 @@ public class PageFetch {
   /** Several times what the pages of the known sources are. */
   static final int MAX_BYTES = 5 * 1024 * 1024;
 
-  private final SafeFetch.Way way;
+  private final SafeFetch.Fetcher fetcher;
 
   @Autowired
   PageFetch(SafeFetch fetch) {
@@ -28,8 +28,8 @@ public class PageFetch {
   }
 
   /** For {@link BroughtAnswers#pages}. */
-  PageFetch(SafeFetch.Way way) {
-    this.way = way;
+  PageFetch(SafeFetch.Fetcher fetcher) {
+    this.fetcher = fetcher;
   }
 
   /** {@code address}: where the redirects led. */
@@ -76,7 +76,7 @@ public class PageFetch {
   public FetchedPage get(URI address) throws NotReadException {
     SafeFetch.Fetched page;
     try {
-      page = way.get(address, "text/html", MAX_BYTES, SafeFetch.APP);
+      page = fetcher.get(address, "text/html", MAX_BYTES, SafeFetch.APP);
     } catch (SafeFetch.GoneException e) {
       throw new NotReadException("gone", e, Reason.GONE);
     } catch (SafeFetch.RefusedException e) {

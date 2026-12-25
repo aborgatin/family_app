@@ -5,8 +5,8 @@ the router or this computer. No cookies, login or proxy: it has none and reads n
 nothing of the sites; what to ask, and what the answer means, is the app's.
 
 Reads `ask.json` in its folder; writes the `body` of a 200 there and, as JSON, what else there is to
-say: `answer` (a status, `REFUSED` or `NO_CONNECTION`), `address` (where redirects led), `kind`
-(what the site calls the body) and `why`, in words of our own.
+say: `answer` (a status, `REFUSED` or `NO_CONNECTION`), `address` (where redirects led),
+`content_type` (what the site calls the body) and `why`, in words of our own.
 """
 
 import http.client
@@ -53,8 +53,8 @@ def fetch(address: str, headers: dict[str, str], max_bytes: int, body: Path) -> 
                     status = str(site.status)
                     return {"answer": status, "address": address, "why": f"it answered {status}"}
                 body.write_bytes(_all(site, max_bytes))
-                kind = site.getheader("Content-Type") or ""
-                return {"answer": "200", "address": address, "kind": kind}
+                content_type = site.getheader("Content-Type") or ""
+                return {"answer": "200", "address": address, "content_type": content_type}
             finally:
                 connection.close()
         raise _Refused("it leads on without an end")

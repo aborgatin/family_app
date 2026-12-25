@@ -100,7 +100,7 @@ class DownloaderController {
       @PathVariable UUID jobId,
       @RequestBody Ended ended) {
     if (ended.result() == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
+      throw invalid();
     }
     VideoState state = ended.result().state;
     if (state == null) {
@@ -142,11 +142,15 @@ class DownloaderController {
       }
       throw refused;
     } catch (IOException e) { // The upload broke off: the job goes on.
-      throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
+      throw invalid();
     }
   }
 
   static ApiException gone() {
     return new ApiException(HttpStatus.GONE, "downloader_job.gone");
+  }
+
+  static ApiException invalid() {
+    return new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
   }
 }

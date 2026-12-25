@@ -93,18 +93,7 @@ class HomePages {
   /** The downloader is still at the job; {@code false}: it is no longer its. */
   @Transactional
   boolean going(UUID takeId) {
-    Instant now = clock.instant();
-    return jdbc.update(
-            """
-            UPDATE pending_kept_page
-            SET lapses_at = least(?, taken_at + ? * interval '1 second')
-            WHERE take_id = ? AND lapses_at > ?
-            """,
-            Timestamp.from(now.plus(Takings.LEASE)),
-            Takings.LONGEST.toSeconds(),
-            takeId,
-            Timestamp.from(now))
-        == 1;
+    return Takings.goesOn(jdbc, "pending_kept_page", takeId, clock.instant());
   }
 
   /**

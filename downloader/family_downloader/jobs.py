@@ -11,7 +11,7 @@ from typing import Any
 
 from . import formats, processes, versions
 from .app import App, AppUnavailable, Job, JobGone, Result
-from .asking import one_after_another, persist
+from .asking import Stopping, left_unfinished, one_after_another, persist
 from .guarded import READABLE
 from .settings import Settings
 
@@ -91,10 +91,6 @@ def _only_video(entries: list[Any]) -> dict[str, Any]:
     return videos[0]
 
 
-class _Stopping(Exception):
-    """The downloader is being stopped: the app gives the job out again in ten minutes."""
-
-
 class Downloader:
     def __init__(self, settings: Settings, app: App, stop: threading.Event):
         self._settings = settings
@@ -104,7 +100,7 @@ class Downloader:
 
     def run(self) -> None:
         """Until `stop` is set. Whatever goes wrong with one job, the next is taken."""
-        self._clear()  # What a crash left.
+        processes.fresh(self._work)  # What a crash left.
         log.info("Started with yt-dlp %s", versions.in_use(self._settings.data))
         one_after_another("job", self._app.take, self.finish, self._stop, self._settings.idle)
         log.info("Stopped")
@@ -113,14 +109,9 @@ class Downloader:
         """Does the job; never throws, and leaves no file."""
         log.info("Job %s taken", job.id)
         try:
-            self._clear()
-            _Running(self._settings, self._app, self._stop, self._work, job).finish()
-        except JobGone:
-            log.info("Job %s: nobody wants it any more", job.id)
-        except _Stopping:
-            log.info("Job %s: left for later, the downloader stops", job.id)
-        except AppUnavailable as e:
-            log.warning("Job %s: lost, %s", job.id, e)
+            with left_unfinished(f"Job {job.id}"):
+                processes.fresh(self._work)
+                _Running(self._settings, self._app, self._stop, self._work, job).finish()
         except Exception as e:  # The type only: its text may hold the address.
             log.error("Job %s: broken by %s", job.id, type(e).__name__)
             try:
@@ -129,10 +120,6 @@ class Downloader:
                 pass
         finally:
             shutil.rmtree(self._work, ignore_errors=True)
-
-    def _clear(self) -> None:
-        shutil.rmtree(self._work, ignore_errors=True)
-        self._work.mkdir(parents=True, mode=0o700)
 
 
 class _Running:
@@ -182,7 +169,7 @@ class _Running:
 
     def _check(self) -> None:
         if self._stop.is_set():
-            raise _Stopping
+            raise Stopping
         if self._gone.is_set():
             raise JobGone
 

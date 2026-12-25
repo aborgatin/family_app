@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import processes
-from .app import App, AppUnavailable, JobGone, PageStep, SiteAnswer
-from .asking import one_after_another, persist
+from .app import App, PageStep, SiteAnswer
+from .asking import Stopping, left_unfinished, one_after_another, persist
 from .settings import Settings
 
 log = logging.getLogger(__name__)
@@ -28,10 +28,6 @@ _ENDS = {
     "FAILED": "not to be had",
     "LATER": "later again",
 }
-
-
-class _Stopping(Exception):
-    """The downloader is being stopped: the app gives the job out again in ten minutes."""
 
 
 @dataclass(frozen=True)
@@ -63,13 +59,8 @@ class Pages:
         """Does the job; never throws, and leaves no file."""
         log.info("Page job %s taken", first.id)
         try:
-            log.info("Page job %s: %s", first.id, self._ended(first))
-        except JobGone:
-            log.info("Page job %s: nobody wants it any more", first.id)
-        except _Stopping:
-            log.info("Page job %s: left for later, the downloader stops", first.id)
-        except AppUnavailable as e:
-            log.warning("Page job %s: lost, %s", first.id, e)
+            with left_unfinished(f"Page job {first.id}"):
+                log.info("Page job %s: %s", first.id, self._ended(first))
         except Exception as e:  # The type only: its text may hold the address.
             log.error("Page job %s: broken by %s", first.id, type(e).__name__)
         finally:
@@ -93,13 +84,12 @@ class Pages:
 
     def _check(self) -> None:
         if self._stop.is_set():
-            raise _Stopping
+            raise Stopping
 
     def _bring(self, step: PageStep) -> _Brought:
         if step.address is None:  # The app has something to do itself: only to go on.
             return _Brought(SiteAnswer("NO_CONNECTION"))
-        shutil.rmtree(self._work, ignore_errors=True)
-        self._work.mkdir(parents=True, mode=0o700)
+        processes.fresh(self._work)
         ask = {"address": step.address, "headers": step.headers, "max_bytes": step.max_bytes}
         (self._work / "ask.json").write_text(json.dumps(ask))
         try:
@@ -120,7 +110,7 @@ class Pages:
             SiteAnswer(
                 said["answer"],
                 said.get("address"),
-                said.get("kind"),
+                said.get("content_type"),
                 body.read_bytes() if said["answer"] == "200" else b"",
             ),
             said.get("why", ""),

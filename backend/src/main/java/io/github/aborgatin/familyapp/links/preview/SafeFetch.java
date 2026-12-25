@@ -148,9 +148,12 @@ class SafeFetch {
     }
   }
 
-  /** How an address is asked: by this server, or in its place at home ({@link BroughtAnswers}). */
+  /**
+   * Asks an address: this server does, or the computer at home in its place ({@link
+   * BroughtAnswers}).
+   */
   @FunctionalInterface
-  interface Way {
+  interface Fetcher {
     /** As {@link SafeFetch#get(URI, String, int, String)}. */
     Fetched get(URI address, String accept, int maxBytes, String agent) throws IOException;
   }

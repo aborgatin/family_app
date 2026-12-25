@@ -291,15 +291,6 @@ class KeptPagesTest extends PreviewTest {
     assertKept(true, numbered(7, 25));
   }
 
-  /** As the Link's row says it too: a post that is there, whatever is still to be read of it. */
-  void assertKept(boolean incomplete, String... texts) throws Exception {
-    assertThat(kept(boris)).containsEntry("parts", posts(texts));
-    assertThat(SyncRequests.fields(boris, "link", film))
-        .containsEntry("pageState", null)
-        .containsEntry("keptPosts", texts.length)
-        .containsEntry("keptIncomplete", incomplete);
-  }
-
   @ParameterizedTest
   @ValueSource(ints = {403, 429, 503})
   void whatWasFoundIsKeptAtOnceAndTheRestGotOnALaterTry(int status) throws Exception {
