@@ -77,6 +77,7 @@ class LinksSyncTest {
         .containsEntry("pictureId", null)
         .containsEntry("videoId", null)
         .containsEntry("videoSize", null)
+        .containsEntry("pageReadable", false)
         .containsEntry("pageState", null)
         .containsEntry("keptPosts", null)
         .containsEntry("keptPictures", null)
@@ -93,6 +94,7 @@ class LinksSyncTest {
             "videoId",
             "videoSize",
             "videoState",
+            "pageReadable",
             "pageState",
             "keptPosts",
             "keptPictures",

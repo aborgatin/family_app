@@ -57,7 +57,7 @@ class Link implements SyncedRecord {
   @Enumerated(EnumType.STRING)
   private VideoState videoState;
 
-  /** How getting the Kept page goes, or how it ended without one ({@link KeptPages}). */
+  /** How getting the Kept page goes, or how it ended without a new one ({@link KeptPages}). */
   @Nullable
   @Enumerated(EnumType.STRING)
   private PageState pageState;

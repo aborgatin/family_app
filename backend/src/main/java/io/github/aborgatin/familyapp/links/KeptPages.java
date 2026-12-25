@@ -96,7 +96,7 @@ class KeptPages implements SyncableTable {
 
   /** The new Link, not saved yet, says that its page is being kept, when its source is known. */
   void expect(Link link) {
-    if (sources.know(link.address())) {
+    if (canRead(link)) {
       link.changePageState(PageState.SAVING);
     }
   }
@@ -109,17 +109,23 @@ class KeptPages implements SyncableTable {
     }
   }
 
+  /** Whether the app can read the Link's page to keep it, as far as its address says. */
+  boolean canRead(Link link) {
+    return sources.know(link.address());
+  }
+
   /**
-   * A Member asks for the Link's page to be read, after its tries are over: with all of them again.
-   * One waiting to be read, or kept already, is left alone. {@code link.source_unknown} when the
-   * app can't read such an address.
+   * A Member asks for the Link's page to be read, never tried, after its tries are over, or to have
+   * the Kept page there is got again: with all its tries, or those left of one still to be read for
+   * its rest. One asked for already is left alone. {@code link.source_unknown} when the app can't
+   * read such an address.
    */
   void ask(Link link) {
-    if (!sources.know(link.address())) {
+    if (!canRead(link)) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.source_unknown", Map.of("linkId", link.id().toString()));
     }
-    if (link.pageState() == PageState.SAVING || link.kept() != null) {
+    if (link.pageState() == PageState.SAVING) {
       return;
     }
     link.changePageState(PageState.SAVING);
@@ -164,6 +170,9 @@ class KeptPages implements SyncableTable {
     Link link = linkOf(linkId);
     KeptSummary summary = KeptSummary.of(draft);
     if (!summary.improves(link.kept())) {
+      if (!mayGoOn) {
+        endWithoutNew(link, PageState.FAILED);
+      }
       return false;
     }
     KeptPage page = pages.findByLinkIdAndDeletedFalse(linkId).orElseGet(() -> new KeptPage(linkId));
@@ -178,17 +187,27 @@ class KeptPages implements SyncableTable {
 
   /**
    * Reading the Link's page is over without a new Kept page, unless nobody waits for one any more.
-   * A Link that has one, whole or not, says nothing of it.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   void end(UUID linkId, PageState state) {
     if (pending.forget(linkId)) {
-      Link link = linkOf(linkId);
-      if (link.kept() == null) {
-        link.changePageState(state);
-        links.saveAndFlush(link);
-      }
+      endWithoutNew(linkOf(linkId), state);
     }
+  }
+
+  /**
+   * A Link that has a Kept page keeps it, and says that getting it again failed, whatever the
+   * reason, only when a Member asked for that: of a rest that never came it says nothing.
+   */
+  private void endWithoutNew(Link link, PageState state) {
+    if (link.kept() == null) {
+      link.changePageState(state);
+    } else if (link.pageState() == PageState.SAVING) {
+      link.changePageState(PageState.FAILED);
+    } else {
+      return;
+    }
+    links.saveAndFlush(link);
   }
 
   /** Kept pages changed since {@code version}, each seen as its Link is (A1). */

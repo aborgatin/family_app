@@ -2,13 +2,14 @@ package io.github.aborgatin.familyapp.links;
 
 /**
  * How getting a Link's Kept page goes, as the Members see it (ticket #308); {@code null} on the
- * Link when it was never tried, or is there, even in part with the rest still to be read. The web
- * app shows nothing for a state it doesn't know.
+ * Link when it was never tried, or is there, even in part with the rest still to be read. With a
+ * Kept page it tells of getting that one again (ticket #315), which stays meanwhile and after a
+ * failure. The web app shows nothing for a state it doesn't know.
  */
 enum PageState {
   /** It is to be read, or read again after a failure. */
   SAVING,
-  /** Every try failed. */
+  /** Every try failed, or gave nothing better than the Kept page there is. */
   FAILED,
   /** The page was read and has nothing to keep: the app says nothing of it. */
   NOTHING

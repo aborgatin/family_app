@@ -22,8 +22,8 @@ class KeptPagesController {
   }
 
   /**
-   * «Попробовать ещё раз»: has the Link's page read again. The Link says how it goes ({@link
-   * PageState}); asking meanwhile changes nothing.
+   * «Скачать», «Попробовать ещё раз» and «Скачать заново»: has the Link's page read, or read again.
+   * The Link says how it goes ({@link PageState}); asking meanwhile changes nothing.
    */
   @PostMapping("/api/links/kept-pages")
   @ResponseStatus(HttpStatus.NO_CONTENT)

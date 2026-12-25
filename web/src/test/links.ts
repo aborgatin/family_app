@@ -54,6 +54,7 @@ export function linkRow(
     videoId: null as string | null,
     videoSize: null as number | null,
     videoState: null as string | null,
+    pageReadable: false,
     pageState: null as string | null,
     keptPosts: null as number | null,
     keptPictures: null as number | null,
@@ -133,6 +134,11 @@ export function takesAsking(
     }),
   );
   return asked;
+}
+
+/** `takesAsking` for the Links' pages, each being kept, or got again, since. */
+export function asksForPages(): string[] {
+  return takesAsking('/api/links/kept-pages', () => ({ pageState: 'SAVING' }));
 }
 
 /** The `n`th Pin of a Folder (only the Member's own ever arrive). */

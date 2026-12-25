@@ -642,9 +642,169 @@ class KeptPagesTest extends PreviewTest {
     assertThat(awaitKept()).containsEntry("parts", posts("Раз"));
     assertThat(state()).isNull();
     assertThat(added.events).filteredOn(event -> event.linkId().equals(film)).hasSize(1);
+  }
+
+  @Test
+  void aKeptPageIsGotAgainWhenAMemberAsksAndReplacedOnceItIsRead() throws Exception {
+    UUID page = savedThread();
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    internet.heldPage(POST, ThreadsPage.of("olga.hike", "Иначе").html(), asked, answer);
+
+    ask(boris, film, 204);
+    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+    assertThat(state()).isEqualTo("SAVING");
+    assertThat(kept(anna)).containsEntry("parts", posts("Раз", "Два"));
+    assertThat(field(film, "keptPosts")).isEqualTo(2);
+    answer.countDown();
+    pagesRead();
+
+    assertKept(false, "Иначе");
+    assertThat(keptPageId(boris, film)).isEqualTo(page);
+    assertThat(added.events).filteredOn(event -> event.linkId().equals(film)).hasSize(1);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("failures")
+  void aKeptPageThatCanNotBeGotAgainStaysAndTheLinkSaysSo(String what, int status, String html)
+      throws Exception {
+    savedThread();
+    answers(POST, status, html);
+    reads.clear();
+
     ask(boris, film, 204);
     pagesRead();
+    ask(anna, film, 204);
+    pagesRead();
     assertThat(reads).hasSize(1);
+    assertThat(state()).isEqualTo("SAVING");
+    for (int i = 0; i < 3; i++) {
+      clock.later(Duration.ofHours(1));
+      pagesRead();
+    }
+
+    assertThat(reads).hasSize(3);
+    assertStayed("Раз", "Два");
+
+    answers(POST, 200, ThreadsPage.of("olga.hike", "Иначе").html());
+    ask(boris, film, 204);
+    pagesRead();
+    assertKept(false, "Иначе");
+  }
+
+  /** The complete Kept page there was is as it was, and the Link says that getting it failed. */
+  private void assertStayed(String... texts) throws Exception {
+    assertThat(kept(boris)).containsEntry("parts", posts(texts));
+    assertThat(SyncRequests.fields(boris, "link", film))
+        .containsEntry("pageState", "FAILED")
+        .containsEntry("keptPosts", texts.length)
+        .containsEntry("keptIncomplete", false);
+  }
+
+  @Test
+  void anIncompleteOneNeverReplacesACompleteOne() throws Exception {
+    savedThread();
+    answers(POST, 200, ThreadsPage.of("olga.hike", "Раз", "Два", "Три").more().html());
+
+    ask(boris, film, 204);
+    pagesRead();
+
+    assertStayed("Раз", "Два");
+  }
+
+  /** Its rest may come on a later try, so the Link says that it failed only after the last. */
+  @Test
+  void anIncompleteOneWhoseRestMayComeNeverReplacesACompleteOne() throws Exception {
+    hasThread(numbered(25));
+    save(ThreadsPage.address("olga.hike", 22));
+    pagesRead();
+    assertKept(false, numbered(25));
+    answers(ThreadsPage.address("olga.hike", 7), 503, "");
+
+    ask(boris, film, 204);
+    pagesRead();
+    assertThat(state()).isEqualTo("SAVING");
+    assertThat(kept(boris)).containsEntry("parts", posts(numbered(25)));
+    for (int i = 0; i < 2; i++) {
+      clock.later(Duration.ofHours(1));
+      pagesRead();
+    }
+
+    assertStayed(numbered(25));
+  }
+
+  @Test
+  void aKeptPageStaysWhenItsSourceHasNothingToKeepAnyMore() throws Exception {
+    savedThread();
+    internet.redirects(POST, "https://www.threads.com/@olga.hike");
+    answers("https://www.threads.com/@olga.hike", 200, "<title>Ольга</title>");
+
+    ask(boris, film, 204);
+    pagesRead();
+
+    assertStayed("Раз", "Два");
+  }
+
+  @Test
+  void askingForOneKeptInPartWhoseRestIsStillToBeReadLeavesItsTries() throws Exception {
+    savedInPart(503);
+
+    ask(boris, film, 204);
+    pagesRead();
+
+    assertThat(state()).isEqualTo("SAVING");
+    assertThat(field(film, "keptPosts")).isEqualTo(19);
+    hasThread(numbered(25));
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+    assertKept(false, numbered(25));
+  }
+
+  @Test
+  void aKeptPageDeletedWhileItIsGotAgainDoesNotComeBack() throws Exception {
+    UUID page = savedThread();
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    internet.heldPage(POST, ThreadsPage.of("olga.hike", "Иначе").html(), asked, answer);
+    ask(boris, film, 204);
+    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+
+    pushApplied(boris, SyncRequests.delete("kept_page", page));
+    answer.countDown();
+    pagesRead();
+
+    assertThat(kept(boris)).isNull();
+    assertThat(SyncRequests.fields(boris, "link", film))
+        .containsEntry("pageState", null)
+        .containsEntry("keptPosts", null);
+  }
+
+  @Test
+  void aDeletedOneIsGotAgainOnlyWhenAMemberAsks() throws Exception {
+    UUID page = savedThread();
+    pushApplied(boris, SyncRequests.delete("kept_page", page));
+    reads.clear();
+    clock.later(Duration.ofDays(1));
+    pagesRead();
+    assertThat(reads).isEmpty();
+
+    ask(anna, film, 204);
+    pagesRead();
+
+    assertKept(false, "Раз", "Два");
+    assertThat(keptPageId(boris, film)).isNotEqualTo(page);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "http://www.threads.com/@olga.hike/post/Dpost1-_,true",
+    "http://www.threads.com/@olga.hike,false",
+    "http://nowhere.example/,false"
+  })
+  void aLinkSaysWhetherItsPageCanBeKept(String address, boolean readable) throws Exception {
+    save(address);
+
+    assertThat(field(film, "pageReadable")).isEqualTo(readable);
   }
 
   @Test

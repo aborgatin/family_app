@@ -7,6 +7,7 @@ import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static io.github.aborgatin.familyapp.links.ThreadsPage.picture;
 import static io.github.aborgatin.familyapp.links.ThreadsPage.video;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.LockWaits;
@@ -379,6 +380,68 @@ class PostPicturesTest extends PreviewTest {
 
     assertThat(sizes()).containsExactly(List.of("PICTURE 300×200", "PICTURE 30×20"));
     awaitStored(pictureIds());
+  }
+
+  /** A Member asks for the page of «film» again, and it is read. */
+  void askAgain() throws Exception {
+    boris
+        .postJson("/api/links/kept-pages", "{\"linkId\":\"%s\"}".formatted(film))
+        .andExpect(status().isNoContent());
+    pagesRead();
+  }
+
+  @Test
+  void aKeptPageGotAgainHasItsNewPicturesAndTheOldOnesGo() throws Exception {
+    saved(ThreadsPage.of("olga.hike", "Раз").shows(1, sized(300, 200), sized(200, 300)));
+    List<String> old = pictureIds();
+    awaitStored(old);
+    internet.page(POST, ThreadsPage.of("olga.hike", "Раз").shows(1, sized(100, 100)).html());
+
+    askAgain();
+
+    assertThat(sizes()).containsExactly(List.of("PICTURE 100×100"));
+    awaitStored(pictureIds());
+    assertThat(get(boris, old.get(0)).getStatus()).isEqualTo(404);
+  }
+
+  @Test
+  void aKeptPageGotAgainWithoutOneOfItsPicturesDoesNotReplaceTheCompleteOne() throws Exception {
+    saved(ThreadsPage.of("olga.hike", "Раз").shows(1, sized(300, 200)));
+    List<String> old = pictureIds();
+    internet.page(
+        POST,
+        ThreadsPage.of("olga.hike", "Раз")
+            .shows(1, sized(100, 100), sized(9, 9), picture("http://pictures.example/no.jpg?e=1"))
+            .html());
+
+    askAgain();
+
+    assertThat(pictureIds()).isEqualTo(old);
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+    assertThat(field(film, "pageState")).isEqualTo("FAILED");
+    awaitStored(old);
+  }
+
+  @Test
+  void aKeptPageDeletedWhileItsPicturesAreGotAgainLeavesNone() throws Exception {
+    saved(ThreadsPage.of("olga.hike", "Раз").shows(1, sized(300, 200)));
+    UUID page = keptPageId(boris, film);
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    String slow = at("slow", Photos.jpeg(30, 20));
+    internet.held(slow, asked, answer);
+    internet.page(
+        POST, ThreadsPage.of("olga.hike", "Раз").shows(1, sized(100, 100), picture(slow)).html());
+    boris
+        .postJson("/api/links/kept-pages", "{\"linkId\":\"%s\"}".formatted(film))
+        .andExpect(status().isNoContent());
+    assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
+
+    pushApplied(anna, SyncRequests.delete("kept_page", page));
+    answer.countDown();
+
+    LockWaits.waitUntil(() -> stored().isEmpty());
+    assertThat(kept(anna, film)).isNull();
   }
 
   /** The page of this post of a thread of 18: it has at most 15 of those above. */
