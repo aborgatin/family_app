@@ -121,10 +121,9 @@ web/src/
                         videos in pieces; the largest file an upload takes
     palette/            Child color palette and Avatar set, read by the backend too
     text/               a typed text as saved (`trimmedOrNone`), its length as the server counts it
-                        (`isTooLong`)
+                        (`isTooLong`), a large first letter (`capitalized`)
     dates/              days written YYYY-MM-DD: parsing, comparing, showing them
     numbers/            numbers with a decimal comma: parsing, showing them; sums of money
-    text/               an optional text as saved: trimmed, blank as none
     retry/              trying again later, with backoff
     links/              http(s) links in what the Member typed
     clock/              now, a new value at midnight and on return to the foreground
@@ -1150,9 +1149,9 @@ saved as `null` — then the Avatar set, each drawn in the chosen colour), Де�
 `useAutoSaveText` with `''` for none). Each change saves only that field through
 `useChildren().save` (local store + Outbox), so it shows at once offline too; after a rejection («Не
 удалось сохранить» app-wide) the rows show the server's value again. Then a red «Удалить ребёнка»
-`ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message «Списки, профиль и медкарта
-ребёнка тоже будут удалены.», then back to «Взрослые и дети» (replacing the history entry). An
-unknown id shows «Такого ребёнка нет: возможно, его удалили.».
+`ConfirmRow`: the `ActionSheet` «Удалить „Маша“?» with the same message «Списки, профиль, медкарта
+и занятия ребёнка тоже будут удалены.», then back to «Взрослые и дети» (replacing the history
+entry). An unknown id shows «Такого ребёнка нет: возможно, его удалили.».
 
 ## Home «Дети» and the Child page
 

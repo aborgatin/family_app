@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
+import { capitalized } from '@/shared/text';
 import { EmptyState, Page } from '@/shared/ui';
 import { scheduleText } from './courseRows';
 import { LESSONS_PATH } from './lessonsPaths';
@@ -36,9 +37,7 @@ export function CoursePage() {
     <Page
       title={course.name}
       subtitle={
-        group.child === undefined
-          ? schedule.charAt(0).toUpperCase() + schedule.slice(1)
-          : `${group.child.name} · ${schedule}`
+        group.child === undefined ? capitalized(schedule) : `${group.child.name} · ${schedule}`
       }
       back={back}
     >

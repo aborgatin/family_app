@@ -4,6 +4,11 @@ export function trimmedOrNone(text: string): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+/** `text` with its first letter large: «Декабрь 2026» from «декабрь 2026». */
+export function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Whether `text` is over `max` characters, counted as the server does: code points, an emoji one. */
 export function isTooLong(text: string, max: number): boolean {
   return Array.from(text).length > max;

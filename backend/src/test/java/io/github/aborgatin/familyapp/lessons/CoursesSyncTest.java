@@ -19,9 +19,11 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.sync.NameBasedId;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -249,7 +251,7 @@ class CoursesSyncTest {
   /** Маша's Course whose {@code field} carries {@code value} (JSON). */
   private String courseCarrying(String field, String value) {
     Map<String, String> fields =
-        new java.util.LinkedHashMap<>(
+        new LinkedHashMap<>(
             Map.of(
                 "childId", "\"" + masha + "\"",
                 "name", "\"Плавание\"",
@@ -263,7 +265,7 @@ class CoursesSyncTest {
         swimming,
         fields.entrySet().stream()
             .map(entry -> "\"" + entry.getKey() + "\":" + entry.getValue())
-            .collect(java.util.stream.Collectors.joining(",", "{", "}")));
+            .collect(Collectors.joining(",", "{", "}")));
   }
 
   @Test
