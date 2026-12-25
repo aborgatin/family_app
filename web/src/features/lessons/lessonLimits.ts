@@ -2,7 +2,7 @@ import { addYears, dayOf } from '@/shared/dates';
 import { parseDecimal } from '@/shared/numbers';
 
 /*
- * What the server allows in a Course's Package and in its Payments (spec #330 "Limits").
+ * What the server allows in a Course's Package, its Payments and its Lessons (spec #330 "Limits").
  */
 
 /** The most Lessons in a Package or a Payment, already paid for, or owed. */
@@ -20,4 +20,12 @@ export function parseSum(text: string): number | undefined {
 export function isPayable(day: string): boolean {
   const today = dayOf(new Date());
   return day <= today && day >= addYears(today, -1);
+}
+
+/**
+ * Whether a Lesson may be added on, or moved to, `day` (`YYYY-MM-DD`): from the Course's first day
+ * to a year ahead.
+ */
+export function isLessonDay(day: string, { firstDay }: { firstDay: string }): boolean {
+  return day >= firstDay && day <= addYears(dayOf(new Date()), 1);
 }

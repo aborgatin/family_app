@@ -1,17 +1,38 @@
 import { useTranslation } from 'react-i18next';
 import { GroupedSection, ListRow } from '@/shared/ui';
-import type { Lesson } from './courseLessons';
-import { nextLessonDay } from './lessonTexts';
+import { lessonKey, type Lesson } from './courseLessons';
+import { movedLine, nextLessonDay } from './lessonTexts';
 
-/** «Ближайшие уроки» of a Course, the nearest first; not on the screen without any. */
-export function NextLessonsSection({ lessons }: { lessons: readonly Lesson[] }) {
+interface NextLessonsSectionProps {
+  /** The nearest first (`courseLessons`). */
+  lessons: readonly Lesson[];
+  /** A tap on a Lesson. */
+  onOpenLesson: (lesson: Lesson) => void;
+  /** «Добавить урок». */
+  onAdd: () => void;
+}
+
+/**
+ * «Ближайшие уроки» of a Course, as given, a cancelled one with «отменён», a moved one with the day
+ * it was moved from; each opens its sheet. Then «Добавить урок», the only row without Lessons.
+ */
+export function NextLessonsSection({ lessons, onOpenLesson, onAdd }: NextLessonsSectionProps) {
   const { t } = useTranslation();
-  if (lessons.length === 0) return null;
   return (
     <GroupedSection header={t('lessons.next')}>
-      {lessons.map(({ day }) => (
-        <ListRow key={day} title={nextLessonDay(t, day)} />
+      {lessons.map((lesson) => (
+        <ListRow
+          key={lessonKey(lesson)}
+          title={nextLessonDay(t, lesson.day)}
+          subtitle={movedLine(t, lesson)}
+          wrapSubtitle="words"
+          value={lesson.cancelled === true ? t('lessons.cancelled') : undefined}
+          onClick={() => {
+            onOpenLesson(lesson);
+          }}
+        />
       ))}
+      <ListRow title={t('lessons.addLesson')} accent onClick={onAdd} />
     </GroupedSection>
   );
 }

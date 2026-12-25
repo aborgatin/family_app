@@ -4,8 +4,8 @@ import { nameBasedId } from '@/shared/sync';
 import { anna, fixtureId, masha } from './fixtures';
 
 /*
- * The «Занятия» helpers (spec #330): `course`, `course_schedule` and `course_payment` rows as the
- * pull sends them, and the steps in «Новое занятие».
+ * The «Занятия» helpers (spec #330): `course`, `course_schedule`, `course_payment` and
+ * `lesson_change` rows as the pull sends them, and the steps in «Новое занятие».
  */
 
 let courses = 0;
@@ -60,6 +60,42 @@ export function paymentRow(
     recordedById: anna.id,
     via: null as string | null,
     ...fields,
+  };
+}
+
+/**
+ * The change to the Course's Lesson of `scheduledDay` as the pull sends it, under the id every
+ * device gives it: cancelled there, unless `fields` say otherwise (`day`: moved).
+ */
+export function changeRow(
+  courseId: string,
+  scheduledDay: string,
+  fields: Record<string, unknown> = { cancelled: true },
+) {
+  return {
+    id: nameBasedId(courseId, scheduledDay),
+    courseId,
+    scheduledDay: scheduledDay as string | null,
+    day: scheduledDay,
+    cancelled: false,
+    stillCounts: false,
+    ...fields,
+  };
+}
+
+let addedLessons = 0;
+
+/** A Lesson added to the Course outside its schedule, as the pull sends it. */
+export function addedLessonRow(
+  courseId: string,
+  day: string,
+  fields: Record<string, unknown> = {},
+) {
+  addedLessons += 1;
+  return {
+    ...changeRow(courseId, day, fields),
+    id: fixtureId('adde0000', addedLessons),
+    scheduledDay: null,
   };
 }
 

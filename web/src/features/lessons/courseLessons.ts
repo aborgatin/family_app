@@ -1,5 +1,5 @@
 import { addDays, weekdayOf } from '@/shared/dates';
-import type { Course, CoursePayment, CourseSchedule } from './courseRows';
+import type { Course, CoursePayment, CourseSchedule, LessonChange } from './courseRows';
 
 /*
  * The Lessons of a Course and its count of paid ones left (GLOSSARY "Lessons"), computed from its
@@ -16,38 +16,118 @@ export interface CourseRecords extends Pick<Course, 'firstDay' | 'alreadyPaid'> 
   schedules: readonly ScheduleVersion[];
   /** Its Payments, in any order. */
   payments: readonly Pick<CoursePayment, 'lessons'>[];
+  /** Its cancelled, moved and added Lessons, in any order. */
+  changes: readonly ChangeRecord[];
 }
 
-/** One Lesson of a Course. */
+/** What the rule reads of a change: only an added Lesson's `id`. */
+type ChangeRecord =
+  | (Omit<LessonChange, 'id' | 'courseId' | 'scheduledDay'> & { scheduledDay: string })
+  | (Omit<LessonChange, 'courseId' | 'scheduledDay'> & { scheduledDay: null });
+
+/** One Lesson of a Course; with only its `day` it goes as scheduled. */
 export interface Lesson {
-  /** `YYYY-MM-DD`. */
+  /** The day it is on, `YYYY-MM-DD`. Two Lessons may share one: `lessonKey` tells them apart. */
   day: string;
+  /** The scheduled day of a Lesson moved to another one. */
+  movedFrom?: string;
+  /** The id of an added Lesson (its `lesson_change`). */
+  addedId?: string;
+  /** It doesn't take place. */
+  cancelled?: true;
+  /** Cancelled, it uses up a paid Lesson all the same. */
+  stillCounts?: true;
 }
 
 /** What `courseLessons` works out of a Course on a day. */
 export interface CourseLessons {
   /** Paid Lessons left; below zero is a debt. */
   left: number;
-  /** The nearest Lessons whose day isn't over, today's first; at most `NEXT_LESSONS`. */
+  /**
+   * The Lessons whose day isn't over, today's first: the nearest `NEXT_LESSONS`, and after them
+   * every cancelled, moved or added one.
+   */
   next: Lesson[];
   /** The Lessons whose day is over, newest first. */
   past: Lesson[];
 }
 
-/** How many of the next Lessons are given. */
+/** How many of the next Lessons are given, whatever they are. */
 const NEXT_LESSONS = 3;
 
 /** The Lessons of a Course as they stand on the day `today` (`YYYY-MM-DD`). */
 export function courseLessons(course: CourseRecords, today: string): CourseLessons {
-  const past: Lesson[] = [];
-  const next: Lesson[] = [];
+  const changes = course.changes.filter(
+    ({ scheduledDay }) => scheduledDay === null || isScheduled(course, scheduledDay),
+  );
+  const changedDays = new Set(changes.map(({ scheduledDay }) => scheduledDay));
+
+  const lessons: Lesson[] = [];
+  let toCome = 0;
   for (const day of scheduledDays(course)) {
-    if (day < today) past.unshift({ day });
-    else next.push({ day });
-    if (next.length === NEXT_LESSONS) break;
+    if (changedDays.has(day)) continue;
+    lessons.push({ day });
+    if (day >= today) toCome += 1;
+    if (toCome === NEXT_LESSONS) break;
   }
+  lessons.push(...changes.map(changedLesson));
+  lessons.sort(inOrder);
+
+  const past = lessons.filter(({ day }) => day < today).reverse();
+  const next = lessons
+    .filter(({ day }) => day >= today)
+    .filter((lesson, index) => index < NEXT_LESSONS || isChanged(lesson));
   const paid = course.payments.reduce((sum, { lessons }) => sum + lessons, course.alreadyPaid);
-  return { left: paid - past.length, next, past };
+  return { left: paid - past.filter(usesUpOne).length, next, past };
+}
+
+/** Whether the Lesson uses up a paid one once its day is over. */
+export function usesUpOne({ cancelled, stillCounts }: Lesson): boolean {
+  return cancelled !== true || stillCounts === true;
+}
+
+/** What names the Lesson among its Course's, on whatever day: its scheduled day or its id. */
+export function lessonKey({ day, movedFrom, addedId }: Lesson): string {
+  return addedId ?? movedFrom ?? day;
+}
+
+/** The Lesson as its change makes it. One moved back to its own day is an ordinary one again. */
+function changedLesson(change: ChangeRecord): Lesson {
+  const { scheduledDay, day, cancelled, stillCounts } = change;
+  return {
+    day,
+    ...(scheduledDay === null
+      ? { addedId: change.id }
+      : scheduledDay !== day && { movedFrom: scheduledDay }),
+    ...(cancelled && { cancelled }),
+    ...(cancelled && stillCounts && { stillCounts }),
+  };
+}
+
+/** Whether it differs from the schedule: cancelled, moved or added. */
+export function isChanged({ movedFrom, addedId, cancelled }: Lesson): boolean {
+  return movedFrom !== undefined || addedId !== undefined || cancelled === true;
+}
+
+/**
+ * By day; on one day the scheduled Lesson, then the moved ones by their scheduled day, then the
+ * added ones by id, so every device agrees.
+ */
+function inOrder(a: Lesson, b: Lesson): number {
+  return (
+    compare(a.day, b.day) ||
+    compare(a.addedId ?? '', b.addedId ?? '') ||
+    compare(a.movedFrom ?? '', b.movedFrom ?? '')
+  );
+}
+
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Whether the schedule has a Lesson on `day`, whatever was changed in it. */
+function isScheduled({ firstDay, schedules }: CourseRecords, day: string): boolean {
+  return day >= firstDay && scheduleOn(schedules, day)?.weekdays.includes(weekdayOf(day)) === true;
 }
 
 /**

@@ -4,6 +4,7 @@ import { localDay, longDay, weekdayOf } from '@/shared/dates';
 import { formatMoney } from '@/shared/numbers';
 import { capitalized } from '@/shared/text';
 import { weekdaysText } from '@/shared/ui';
+import { usesUpOne, type Lesson } from './courseLessons';
 import type { CoursePayment } from './courseRows';
 
 /** The value of a `ListRow` that says how many paid Lessons are left, red in debt. */
@@ -34,6 +35,27 @@ export function nextLessonDay(t: TFunction, day: string): string {
 /** A day of a Course's history: «Ср, 23 декабря», with the year when it isn't `now`'s. */
 export function pastDay(t: TFunction, day: string, now: Date): string {
   return withWeekday(t, day, now);
+}
+
+/**
+ * The second line of a moved Lesson: «Перенесён со ср, 30 декабря», with the year when it isn't the
+ * one of the day the Lesson is on; `undefined` for any other.
+ */
+export function movedLine(t: TFunction, { day, movedFrom }: Lesson): string | undefined {
+  if (movedFrom === undefined) return undefined;
+  const from = `${weekdaysText(t, [weekdayOf(movedFrom)])}, ${longDay(localDay(movedFrom), localDay(day))}`;
+  // «со вторника», «со среды»; «с» before the others.
+  return [2, 3].includes(weekdayOf(movedFrom))
+    ? t('lessons.movedFromSo', { day: from })
+    : t('lessons.movedFrom', { day: from });
+}
+
+/** What a past Lesson says at the right: «−1», «отменён» or «отменён, −1». */
+export function pastValue(t: TFunction, lesson: Lesson): string {
+  return [
+    ...(lesson.cancelled === true ? [t('lessons.cancelled')] : []),
+    ...(usesUpOne(lesson) ? [t('lessons.used')] : []),
+  ].join(', ');
 }
 
 /**

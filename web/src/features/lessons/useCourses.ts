@@ -14,14 +14,22 @@ import {
 } from '@/shared/sync';
 import type { Weekday } from '@/shared/ui';
 import {
+  lessonChangeId,
   scheduleId,
   type Course,
   type CourseDetails,
   type CoursePayment,
   type CourseSchedule,
+  type LessonChange,
   type PaymentDetails,
 } from './courseRows';
-import { courseLessons, scheduleOn, type CourseLessons } from './courseLessons';
+import {
+  courseLessons,
+  isChanged,
+  scheduleOn,
+  type CourseLessons,
+  type Lesson,
+} from './courseLessons';
 
 /** Whose a new Course is: a Child or the Member themselves. */
 export type CoursePerson = { childId: string } | { memberId: string };
@@ -41,6 +49,14 @@ export interface ShownCourse extends Course {
   /** Its Payments, in no particular order. */
   payments: readonly CoursePayment[];
 }
+
+/** What a Member says of a Lesson in its sheet. */
+export type LessonOutcome =
+  /** It takes place, or did: a scheduled one on its scheduled day, an added one on its own. */
+  | { kind: 'held' }
+  | { kind: 'moved'; day: string }
+  /** It doesn't take place on the day it is on; `stillCounts`: it uses up a paid one all the same. */
+  | { kind: 'cancelled'; stillCounts: boolean };
 
 /** The Courses of one person; `child` is `undefined` for the Member's own. */
 export interface CourseGroup {
@@ -62,6 +78,11 @@ export function newPaymentId(): string {
   return crypto.randomUUID();
 }
 
+/** An added Lesson's id, made on the device (S3) once when its sheet opens. */
+export function newLessonId(): string {
+  return crypto.randomUUID();
+}
+
 /**
  * The Courses the Member sees (the pull never brings the other Member's own): the only data access
  * of this feature. It reads the local store and writes through the Outbox (S4), so it works the
@@ -72,7 +93,9 @@ export function newPaymentId(): string {
  *   pull has brought them yet (a new device, an app just updated);
  * - `create(id, course)`: adds a Course from today with the first version of its schedule;
  * - `recordPayment(id, courseId, details)`: adds a Payment, recorded by the Member here until the
- *   server says so; `correctPayment(id, details)` sends what differs, `deletePayment(id)` deletes.
+ *   server says so; `correctPayment(id, details)` sends what differs, `deletePayment(id)` deletes;
+ * - `changeLesson(courseId, lesson, outcome)`: cancels or moves a Lesson, or undoes that;
+ *   `addLesson(id, courseId, day)` adds one outside the schedule, `deleteLesson(id)` deletes it.
  */
 export function useCourses() {
   const memberId = useSession().session.member?.id;
@@ -80,6 +103,7 @@ export function useCourses() {
   const courses = useRows('course') as Course[] | undefined;
   const schedules = useRows('course_schedule') as CourseSchedule[] | undefined;
   const payments = useRows('course_payment') as CoursePayment[] | undefined;
+  const changes = useRows('lesson_change') as LessonChange[] | undefined;
   const pulled = useTablePulled('course');
   const today = dayOf(useNow());
 
@@ -88,6 +112,7 @@ export function useCourses() {
       courses === undefined ||
       schedules === undefined ||
       payments === undefined ||
+      changes === undefined ||
       children.status === 'loading'
     ) {
       return { status: 'loading' };
@@ -101,7 +126,15 @@ export function useCourses() {
           return {
             ...course,
             weekdays: scheduleOn(versions, today)?.weekdays ?? [],
-            lessons: courseLessons({ ...course, schedules: versions, payments: paid }, today),
+            lessons: courseLessons(
+              {
+                ...course,
+                schedules: versions,
+                payments: paid,
+                changes: changes.filter(({ courseId }) => courseId === course.id),
+              },
+              today,
+            ),
             payments: paid,
           };
         })
@@ -116,7 +149,7 @@ export function useCourses() {
     return groups.length === 0 && pulled !== true
       ? { status: 'loading' }
       : { status: 'ready', value: groups };
-  }, [courses, schedules, payments, children, pulled, today, memberId]);
+  }, [courses, schedules, payments, changes, children, pulled, today, memberId]);
 
   const create = useCallback((id: string, { person, weekdays, ...details }: NewCourse) => {
     const firstDay = dayOf(new Date());
@@ -150,5 +183,48 @@ export function useCourses() {
   );
   const deletePayment = useCallback((id: string) => deleteRow('course_payment', id), []);
 
-  return { load, create, recordPayment, correctPayment, deletePayment };
+  const changeLesson = useCallback(
+    async (courseId: string, lesson: Lesson, outcome: LessonOutcome) => {
+      const scheduledDay = lesson.addedId === undefined ? (lesson.movedFrom ?? lesson.day) : null;
+      const id = lesson.addedId ?? lessonChangeId(courseId, lesson.movedFrom ?? lesson.day);
+      const asScheduled =
+        outcome.kind === 'held' || (outcome.kind === 'moved' && outcome.day === scheduledDay);
+      if (asScheduled && scheduledDay !== null) {
+        // Only what differs from the schedule is stored (ADR-0017).
+        if (isChanged(lesson)) await deleteRow('lesson_change', id);
+        return;
+      }
+      await upsertRow('lesson_change', id, {
+        courseId,
+        scheduledDay,
+        day: outcome.kind === 'moved' ? outcome.day : lesson.day,
+        cancelled: outcome.kind === 'cancelled',
+        stillCounts: outcome.kind === 'cancelled' && outcome.stillCounts,
+      });
+    },
+    [],
+  );
+  const addLesson = useCallback(
+    (id: string, courseId: string, day: string) =>
+      upsertRow('lesson_change', id, {
+        courseId,
+        scheduledDay: null,
+        day,
+        cancelled: false,
+        stillCounts: false,
+      }),
+    [],
+  );
+  const deleteLesson = useCallback((id: string) => deleteRow('lesson_change', id), []);
+
+  return {
+    load,
+    create,
+    recordPayment,
+    correctPayment,
+    deletePayment,
+    changeLesson,
+    addLesson,
+    deleteLesson,
+  };
 }

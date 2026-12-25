@@ -75,6 +75,27 @@ export interface CoursePayment extends PaymentDetails {
   via: string | null;
 }
 
+/**
+ * What differs from the schedule in one Lesson of a Course (ADR-0017): a scheduled one cancelled or
+ * moved, or one added outside the schedule.
+ */
+export interface LessonChange {
+  id: string;
+  courseId: string;
+  /** The day of the schedule whose Lesson it changes; `null` for an added one. */
+  scheduledDay: string | null;
+  /** `YYYY-MM-DD`: the day the Lesson is on now. */
+  day: string;
+  cancelled: boolean;
+  /** Cancelled, it uses up a paid Lesson all the same. */
+  stillCounts: boolean;
+}
+
+/** The id of the change to a scheduled Lesson: the UUID v5 of that day in its Course's id. */
+export function lessonChangeId(courseId: string, scheduledDay: string): string {
+  return nameBasedId(courseId, scheduledDay);
+}
+
 /** A schedule version's id: the UUID v5 of its day (`YYYY-MM-DD`) in its Course's id. */
 export function scheduleId(courseId: string, appliesFrom: string): string {
   return nameBasedId(courseId, appliesFrom);

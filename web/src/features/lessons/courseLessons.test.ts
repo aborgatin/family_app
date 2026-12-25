@@ -3,7 +3,7 @@ import type { Weekday } from '@/shared/ui';
 import file from './cases/courseLessons.json';
 import { courseLessons } from './courseLessons';
 
-// The counting rule (spec #330, ticket #333, ADR-0017) over the example cases the server runs too.
+// The counting rule (spec #330, tickets #333 and #335, ADR-0017) over the example cases the server runs too.
 // What a case leaves out is said in the file's `_about`.
 
 describe('The Lessons of a Course', () => {
@@ -11,6 +11,7 @@ describe('The Lessons of a Course', () => {
     const lessons = courseLessons(
       {
         payments: [],
+        changes: [],
         ...course,
         // JSON types a weekday as any number.
         schedules: course.schedules.map((version) => ({

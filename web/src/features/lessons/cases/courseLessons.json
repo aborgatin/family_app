@@ -1,5 +1,5 @@
 {
-  "_about": "The count of paid Lessons left and the next Lessons of a Course on the day `today` (spec #330, ADR-0017; courseLessons.ts), run by the web's courseLessons.test.ts, and by the server once it has the rule. A new kind of record in `course`, of answer in `expected` or of mark on a Lesson in `next` is a new optional field, so the cases already here stay as they are: a record left out of `course` means the Course has none, an answer left out of `expected` is not checked by that case, and a Lesson with only its `day` is an ordinary one. Weekdays are ISO numbers, 1 is Monday. 2026-12-21 is a Monday, 2026-12-25 a Friday.",
+  "_about": "The count of paid Lessons left, the next and the past Lessons of a Course on the day `today` (spec #330, ADR-0017; courseLessons.ts), run by the web's courseLessons.test.ts, and by the server once it has the rule. A new kind of record in `course`, of answer in `expected` or of mark on a Lesson in `next` is a new optional field, so the cases already here stay as they are: a record left out of `course` means the Course has none, an answer left out of `expected` is not checked by that case, and a Lesson with only its `day` is an ordinary one. In `changes`, a `scheduledDay` of null is an added Lesson, and only that has an `id` here (the others' is made of the Course and the day); in a Lesson, `movedFrom` is the scheduled day of one that is on another day, `addedId` the id of an added one, `cancelled` and `stillCounts` are there only when true. On one day the scheduled Lesson comes first, then the moved ones by scheduled day, then the added ones by id; `past` is the other way round, newest first. Weekdays are ISO numbers, 1 is Monday. 2026-12-21 is a Monday, 2026-12-25 a Friday.",
   "cases": [
     {
       "name": "a Lesson whose day is over uses up a paid one, today's not yet",
@@ -573,6 +573,875 @@
       "today": "2026-12-25",
       "expected": {
         "left": 20
+      }
+    },
+    {
+      "name": "a cancelled Lesson uses up nothing",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-18",
+            "cancelled": true,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 6,
+        "next": [
+          {
+            "day": "2026-12-25"
+          },
+          {
+            "day": "2027-01-01"
+          },
+          {
+            "day": "2027-01-08"
+          }
+        ],
+        "past": [
+          {
+            "day": "2026-12-18",
+            "cancelled": true
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a cancelled Lesson that still counts uses up one",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-18",
+            "cancelled": true,
+            "stillCounts": true
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "past": [
+          {
+            "day": "2026-12-18",
+            "cancelled": true,
+            "stillCounts": true
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a cancelled Lesson that still counts uses up one only once its day is over",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": true
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "next": [
+          {
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": true
+          },
+          {
+            "day": "2027-01-01"
+          },
+          {
+            "day": "2027-01-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a Lesson moved ahead uses up one on its new day, not on the scheduled one",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-26",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 6,
+        "next": [
+          {
+            "day": "2026-12-25"
+          },
+          {
+            "day": "2026-12-26",
+            "movedFrom": "2026-12-18"
+          },
+          {
+            "day": "2027-01-01"
+          }
+        ],
+        "past": [
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a moved Lesson has used up one once its new day is over",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-26",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-27",
+      "expected": {
+        "left": 4,
+        "past": [
+          {
+            "day": "2026-12-26",
+            "movedFrom": "2026-12-18"
+          },
+          {
+            "day": "2026-12-25"
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a Lesson still to come moved to a day that is over has used up one",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2027-01-01",
+            "day": "2026-12-21",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 4,
+        "next": [
+          {
+            "day": "2026-12-25"
+          },
+          {
+            "day": "2027-01-08"
+          },
+          {
+            "day": "2027-01-15"
+          }
+        ],
+        "past": [
+          {
+            "day": "2026-12-21",
+            "movedFrom": "2027-01-01"
+          },
+          {
+            "day": "2026-12-18"
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a Lesson moved onto a day that has one: both are there and both count",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-11",
+            "day": "2026-12-18",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "past": [
+          {
+            "day": "2026-12-18",
+            "movedFrom": "2026-12-11"
+          },
+          {
+            "day": "2026-12-18"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a Lesson moved onto the scheduled day of another moved one keeps its own way",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2027-01-01",
+            "day": "2027-01-02",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2027-01-01",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "next": [
+          {
+            "day": "2027-01-01",
+            "movedFrom": "2026-12-25"
+          },
+          {
+            "day": "2027-01-02",
+            "movedFrom": "2027-01-01"
+          },
+          {
+            "day": "2027-01-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a moved Lesson moved again is one Lesson, on its last day, from the scheduled one",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-29",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "next": [
+          {
+            "day": "2026-12-29",
+            "movedFrom": "2026-12-25"
+          },
+          {
+            "day": "2027-01-01"
+          },
+          {
+            "day": "2027-01-08"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a Lesson moved back to its own day is an ordinary one",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-18",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "next": [
+          {
+            "day": "2026-12-25"
+          },
+          {
+            "day": "2027-01-01"
+          },
+          {
+            "day": "2027-01-08"
+          }
+        ],
+        "past": [
+          {
+            "day": "2026-12-18"
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a moved Lesson then cancelled stays on its new day and uses up nothing",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-22",
+            "cancelled": true,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 6,
+        "past": [
+          {
+            "day": "2026-12-22",
+            "movedFrom": "2026-12-18",
+            "cancelled": true
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an added Lesson uses up one too, and a second one on a Lesson's day another",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-12-22",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000002",
+            "scheduledDay": null,
+            "day": "2026-12-18",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 3,
+        "past": [
+          {
+            "day": "2026-12-22",
+            "addedId": "a0000000-0000-4000-8000-000000000001"
+          },
+          {
+            "day": "2026-12-18",
+            "addedId": "a0000000-0000-4000-8000-000000000002"
+          },
+          {
+            "day": "2026-12-18"
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an added Lesson that is cancelled uses up one only if it still counts",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-12-21",
+            "cancelled": true,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000002",
+            "scheduledDay": null,
+            "day": "2026-12-22",
+            "cancelled": true,
+            "stillCounts": true
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 4,
+        "past": [
+          {
+            "day": "2026-12-22",
+            "addedId": "a0000000-0000-4000-8000-000000000002",
+            "cancelled": true,
+            "stillCounts": true
+          },
+          {
+            "day": "2026-12-21",
+            "addedId": "a0000000-0000-4000-8000-000000000001",
+            "cancelled": true
+          },
+          {
+            "day": "2026-12-18"
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "two added Lessons on one day both count, on a Course without weekdays",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": []
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000002",
+            "scheduledDay": null,
+            "day": "2026-12-24",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-12-24",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000003",
+            "scheduledDay": null,
+            "day": "2026-12-25",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": -2,
+        "next": [
+          {
+            "day": "2026-12-25",
+            "addedId": "a0000000-0000-4000-8000-000000000003"
+          }
+        ],
+        "past": [
+          {
+            "day": "2026-12-24",
+            "addedId": "a0000000-0000-4000-8000-000000000002"
+          },
+          {
+            "day": "2026-12-24",
+            "addedId": "a0000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the next Lessons are the nearest three and every later changed one",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2027-01-22",
+            "day": "2027-01-22",
+            "cancelled": true,
+            "stillCounts": false
+          },
+          {
+            "scheduledDay": "2027-02-05",
+            "day": "2027-02-06",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2027-06-01",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "next": [
+          {
+            "day": "2026-12-25",
+            "cancelled": true
+          },
+          {
+            "day": "2027-01-01"
+          },
+          {
+            "day": "2027-01-08"
+          },
+          {
+            "day": "2027-01-22",
+            "cancelled": true
+          },
+          {
+            "day": "2027-02-06",
+            "movedFrom": "2027-02-05"
+          },
+          {
+            "day": "2027-06-01",
+            "addedId": "a0000000-0000-4000-8000-000000000001"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a change whose scheduled day has no Lesson is ignored",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-17",
+            "day": "2026-12-17",
+            "cancelled": true,
+            "stillCounts": true
+          },
+          {
+            "scheduledDay": "2026-12-16",
+            "day": "2026-12-22",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "scheduledDay": "2026-12-30",
+            "day": "2026-12-31",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "next": [
+          {
+            "day": "2026-12-25"
+          },
+          {
+            "day": "2027-01-01"
+          },
+          {
+            "day": "2027-01-08"
+          }
+        ],
+        "past": [
+          {
+            "day": "2026-12-18"
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a changed schedule drops the changes to the Lessons it no longer has, not the added ones",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          },
+          {
+            "appliesFrom": "2026-12-25",
+            "weekdays": [1]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2027-01-01",
+            "day": "2027-01-02",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2027-01-03",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-18",
+            "cancelled": true,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 6,
+        "next": [
+          {
+            "day": "2026-12-28"
+          },
+          {
+            "day": "2027-01-03",
+            "addedId": "a0000000-0000-4000-8000-000000000001"
+          },
+          {
+            "day": "2027-01-04"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a late correction: a Lesson long over is cancelled and another added, the count follows",
+      "course": {
+        "firstDay": "2026-10-02",
+        "alreadyPaid": 2,
+        "schedules": [
+          {
+            "appliesFrom": "2026-10-02",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-10-09",
+            "day": "2026-10-09",
+            "cancelled": true,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-10-14",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000002",
+            "scheduledDay": null,
+            "day": "2026-10-15",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-10-24",
+      "expected": {
+        "left": -3,
+        "past": [
+          {
+            "day": "2026-10-23"
+          },
+          {
+            "day": "2026-10-16"
+          },
+          {
+            "day": "2026-10-15",
+            "addedId": "a0000000-0000-4000-8000-000000000002"
+          },
+          {
+            "day": "2026-10-14",
+            "addedId": "a0000000-0000-4000-8000-000000000001"
+          },
+          {
+            "day": "2026-10-09",
+            "cancelled": true
+          },
+          {
+            "day": "2026-10-02"
+          }
+        ]
       }
     }
   ]

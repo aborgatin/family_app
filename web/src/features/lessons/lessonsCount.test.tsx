@@ -137,7 +137,12 @@ describe('A Course’s screen', () => {
     renderApp(`/lessons/${olympiad.id}`);
 
     expect(await leftRow()).toHaveTextContent('Осталось уроков2');
-    await expectRows('Ближайшие уроки', ['Пт, 25 декабря', 'Пн, 28 декабря', 'Ср, 30 декабря']);
+    await expectRows('Ближайшие уроки', [
+      'Пт, 25 декабря',
+      'Пн, 28 декабря',
+      'Ср, 30 декабря',
+      'Добавить урок',
+    ]);
     await expectRows('История', [
       'Ср, 23 декабря | −1',
       'Пн, 21 декабря | −1',
@@ -154,13 +159,13 @@ describe('A Course’s screen', () => {
     expect(within(await leftRow()).getByText('долг 1')).toHaveClass('text-destructive');
   });
 
-  it('just created has neither past Lessons nor, without a schedule, next ones', async () => {
+  it('just created has neither past Lessons nor, without a schedule, next ones: only «Добавить урок»', async () => {
     const ceramics = seedCourse('Керамика', { firstDay: '2026-12-25' });
     renderApp(`/lessons/${ceramics.id}`);
 
     expect(await leftRow()).toHaveTextContent('Осталось уроков0');
     expect(screen.queryByRole('region', { name: 'История' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Ближайшие уроки' })).not.toBeInTheDocument();
+    await expectRows('Ближайшие уроки', ['Добавить урок']);
   });
 
   it('shows the last 10 of a longer history, the rest in place with «Показать все»', async () => {
@@ -193,7 +198,12 @@ describe('A Course’s screen', () => {
     const first = renderApp(`/lessons/${swimming.id}`);
     await screen.findByRole('region', { name: 'История' });
     await expectRows('История', ['Ср, 30 декабря | −1']);
-    await expectRows('Ближайшие уроки', ['Ср, 6 января', 'Ср, 13 января', 'Ср, 20 января']);
+    await expectRows('Ближайшие уроки', [
+      'Ср, 6 января',
+      'Ср, 13 января',
+      'Ср, 20 января',
+      'Добавить урок',
+    ]);
     first.unmount();
 
     vi.setSystemTime(new Date(2027, 0, 1, 12, 0));
@@ -211,14 +221,24 @@ describe('A Course’s screen', () => {
     });
     renderApp(`/lessons/${swimming.id}`);
     expect(await leftRow()).toHaveTextContent('Осталось уроков1');
-    await expectRows('Ближайшие уроки', ['Пт, 25 декабря', 'Пт, 1 января', 'Пт, 8 января']);
+    await expectRows('Ближайшие уроки', [
+      'Пт, 25 декабря',
+      'Пт, 1 января',
+      'Пт, 8 января',
+      'Добавить урок',
+    ]);
 
     vi.setSystemTime(new Date(2026, 11, 26, 0, 30));
     document.dispatchEvent(new Event('visibilitychange'));
 
     await screen.findByRole('region', { name: 'История' });
     await expectRows('История', ['Пт, 25 декабря | −1']);
-    await expectRows('Ближайшие уроки', ['Пт, 1 января', 'Пт, 8 января', 'Пт, 15 января']);
+    await expectRows('Ближайшие уроки', [
+      'Пт, 1 января',
+      'Пт, 8 января',
+      'Пт, 15 января',
+      'Добавить урок',
+    ]);
     expect(await leftRow()).toHaveTextContent('Осталось уроков0');
   });
 });
