@@ -41,6 +41,8 @@ step with the headings).
 - [Ideas](#ideas): «Идеи»: the Home tile and its count, the list `/ideas` and its segments, the
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
+- [Lessons](#lessons): «Занятия»: the Courses by person `/lessons`, the sheet «Новое занятие», a
+  Course's screen, the schedule in force on a day
 - [Links](#links): «Ссылки»: Folders and Links data, the Folder offered first, the screens `/links`,
   a Folder, its settings and a Link, the sheet «Новая ссылка», the search
 - [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
@@ -99,6 +101,7 @@ web/src/
     medical/            Medical cards: Illnesses, Conditions, Medicines, Documents
     goals/              Goals, Habits, Life areas, Monthly reviews, the Goals switch
     ideas/              Ideas and their Discussion
+    lessons/            Lessons «Занятия»: the Courses, their schedules
     links/              Links «Ссылки»: the Folders, the Links in them, the search
     recipes/            Recipes: the two tabs, a Recipe, its form, search and filters, covers
   shared/
@@ -199,6 +202,8 @@ frame around every screen.
 | `/goals/:goalId`         | `GoalPage` (to Home while the switch is off; an unknown Goal says «Такой цели нет») | logged in |
 | `/ideas`                 | `IdeasPage` «Идеи» | logged in |
 | `/ideas/:ideaId`         | `IdeaPage` (an unknown Idea says «Такой идеи нет») | logged in |
+| `/lessons`               | `LessonsPage` «Занятия» | logged in |
+| `/lessons/:courseId`     | `CoursePage` (an unknown Course says «Такого занятия нет») | logged in |
 | `/links`                 | `LinksPage` «Ссылки» (`?q=`: the search) | logged in |
 | `/links/folders/:folderId` | `FolderPage` (an unknown Folder says so) | logged in |
 | `/links/folders/:folderId/settings` | `FolderSettingsPage` «Настройки папки» | logged in |
@@ -373,7 +378,9 @@ code that touches IndexedDB or the sync API:
   adds `item_recipe`, the Items' links to Recipes, indexed by `itemId`, a dependent table of its
   Item, #256; version 24 adds `folder`, `link`, indexed by `folderId`, a dependent table of its
   Folder, `folder_pin`, not one, and `last_folder`, #262; version 25 adds `folder_mute`, indexed by
-  `folderId`, a dependent table of its Folder, #264). A row of
+  `folderId`, a dependent table of its Folder, #264; version 26 adds `course`, indexed by `childId`,
+  a dependent table of its Child, and `course_schedule`, indexed by `courseId`, one of its Course,
+  #332). A row of
   `KEPT_WHEN_DELETED` (`medicine`) stays when deleted, here or on the server, marked `deleted: true`
   (sync.md, Client). A row holds the fields the pull sent and `version`, the Version it was pulled
   with (none on a row created here until the pull brings it back). Also there: `outbox` (`++seq`)
@@ -1108,13 +1115,14 @@ fields (a wrong current password empties that field). `app/routes.tsx` passes
 nothing without a birthday or before it; `i18n` plurals `children.age.years_*` / `months_*`,
 computed from the device's date) and a chevron to `/settings/children/:id`
 (`childSettingsPath(id)`). Edit mode deletes only (Children have no order); a swipe and right-click
-delete too; each asks first, «Удалить „Маша“?» with the message «Списки, профиль и медкарта ребёнка
-тоже будут удалены.» (`children.deleteTakesAll`; the server deletes the Child lists and the Medical
-card with the Child, #90, #129). «Добавить ребёнка» in the screen's «+» menu (`useAddChild()`, #226)
-opens `NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows as the Child screen
-(`ChildRows`), name and colour required, saved only with «Готово» (at once, also offline); the Child
-appears in the list in order. With no Children the footer says «Детей пока нет». A rejected new
-Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every rejected change).
+delete too; each asks first, «Удалить „Маша“?» with the message «Списки, профиль, медкарта и занятия
+ребёнка тоже будут удалены.» (`children.deleteTakesAll`; the server deletes the Child lists, the
+Medical card and the Courses with the Child, #90, #129, #332). «Добавить ребёнка» in the screen's
+«+» menu (`useAddChild()`, #226) opens `NewChildSheet`: a `Sheet` «Новый ребёнок» with the same rows
+as the Child screen (`ChildRows`), name and colour required, saved only with «Готово» (at once, also
+offline); the Child appears in the list in order. With no Children the footer says «Детей пока нет».
+A rejected new Child leaves the list (and «Не удалось сохранить» shows app-wide, as for every
+rejected change).
 
 «Поля профиля» (`ChildFieldsPage`, `/settings/family/fields`, `CHILD_FIELDS_SETTINGS_PATH`, back to
 «Взрослые и дети», #227) is an untitled edit-mode list, its «Изменить» in the nav bar (`EditButton`,
@@ -1161,7 +1169,8 @@ who never chose, live, in order: «Списки» blue (`/lists`, see
 [Routing and the auth guard](#routing-and-the-auth-guard)), «Медкарта» red (`/medical`, see
 [Medical cards](#medical-cards)), «Цели» orange (`/goals`, whatever the Goals switch: with it off
 the hub offers to turn it on, see [Goals](#goals)), «Идеи» purple (`/ideas`, with a `CountBadge` of
-`useAwaitingIdeasCount()`, see [Ideas](#ideas)). Trial: «Ссылки» indigo (`/links`, see
+`useAwaitingIdeasCount()`, see [Ideas](#ideas)), «Занятия» pink (`/lessons`, see
+[Lessons](#lessons)). Trial: «Ссылки» indigo (`/links`, see
 [Links](#links)) and «Рецепты» green (`/recipes`, see [Recipes](#recipes)). Upcoming: «Поездки»
 teal, greyed and named «…, скоро» (no visible caption), a tap showing «Поездки появятся скоро»
 (`home.soon.*`) in the grid's `Toast`. «Изменить» at the right of the header opens the screen below.
@@ -1886,6 +1895,29 @@ the cards the Member may see (their own and the Children's); the client still fi
   failure; the sheet's hint with a connection, «Подключить ассистента» without one from the list
   and from Settings, neither offline).
 
+## Lessons
+
+«Занятия» (spec #330, ticket #332, ADR-0017), `features/lessons`:
+
+- **Data**: `useCourses()` → `{load, create(id, course)}`: `load` has the Courses by person, the
+  Children in Home's order, those without a Course left out, then the Member's own (`child`
+  `undefined`), in each by name, every Course with the `weekdays` in force today. It stays `loading`
+  while there are none and no pull has brought them. `create` writes the Course from today and the
+  first version of its schedule in one step (`upsertRows`). `newCourseId()` makes the id once when
+  the sheet opens.
+- **The rules** (`courseRows.ts`): `scheduleOn(versions, day)` is the version in force on a day, the
+  latest that applies by then; `scheduleText` «пн, ср, пт» or «без расписания»; `courseIcon` falls
+  back to the default icon (`study`, blue) for a code this build doesn't know.
+- **The list** `LessonsPage` (`/lessons`, back to «Семья»): a group per person, the Member's own
+  under «Мои»; a name is cut on its second line. «+» in the nav bar, and the button under the text
+  while there is no Course, open «Новое занятие».
+- **«Новое занятие»** `NewCourseSheet`: the name and «Кто занимается» are required, said under the
+  group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
+  €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке».
+- **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия»): the whole name, and under it
+  whose it is and its weekdays.
+- Tested by `lessons/lessons.test.tsx`; the rows to seed come from `@/test/lessons`.
+
 ## Links
 
 «Ссылки» (spec #235, ticket #262), `features/links`; a Trial Module on Home
@@ -2251,6 +2283,7 @@ helper a second test file needs moves here.
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
+| `courseRow(name, fields)`, `scheduleRow(courseId, weekdays, appliesFrom?)` (`@/test/lessons`) | Courses and their schedule versions to seed, as the pull sends them: Маша's, from 1 December 2026 |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |

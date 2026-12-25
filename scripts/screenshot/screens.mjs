@@ -126,7 +126,7 @@ const doneEarlier = [
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
 /** The Modules on the screen «Главный экран» that are on until a Member hides them (#234): no trial one. */
-const MODULES = ["Списки", "Медкарта", "Цели", "Идеи", "Поездки"];
+const MODULES = ["Списки", "Медкарта", "Цели", "Идеи", "Занятия", "Поездки"];
 /** The Home blocks on the screen «Главный экран» (#237) that can be hidden together: the third stays. */
 const BLOCKS = ["Разделы", "Сегодня"];
 /** A step on the screen «Главный экран» that flips this switch of its list «Блоки» or «Разделы». */
@@ -823,6 +823,21 @@ const openIdea = (title) => [
   { click: `role=link[name=/^${title}/]` },
   { waitFor: 'role=group[name="Статус"]' },
 ];
+/** Steps on /lessons that open «Новое занятие» and fill in the name, the person and the weekdays (#332). */
+const fillCourse = (name, person, ...weekdays) => [
+  { click: 'role=banner >> role=button[name="Новое занятие"]' },
+  { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
+  { select: 'role=dialog >> role=combobox[name="Кто занимается"]', value: person },
+  ...weekdays.map((day) => ({ click: `role=dialog >> role=button[name="${day}"]` })),
+];
+/** Steps on /lessons that add a Course through «Новое занятие», back on the list. */
+const addCourse = (name, person, ...weekdays) => [
+  ...fillCourse(name, person, ...weekdays),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: `role=main >> role=link[name=/^${name}/]` },
+];
+/** A Course with a name longer than two lines of a phone. */
+const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
 /** A Recipe with every field (#252). */
 const BORSCH = {
   name: "Борщ",
@@ -4656,6 +4671,94 @@ export default {
       group: "Ideas",
       path: "/",
       steps: [{ waitFor: 'role=link[name="Идеи"]' }],
+    },
+    // «Занятия» (#332) with no Course yet: what will be here and «Новое занятие».
+    {
+      name: "lessons-empty",
+      group: "Lessons",
+      path: "/lessons",
+      steps: [{ waitFor: "text=Здесь будет видно, сколько оплаченных уроков осталось." }],
+    },
+    // The Courses by person: Маша's (a long name cut on its second line), Петя's, then «Мои».
+    {
+      name: "lessons-list",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        ...addCourse("Шахматы", "Петя", "Суббота"),
+        ...addCourse("Керамика", "Анна"),
+      ],
+    },
+    // «Новое занятие» as it opens, and filled in, a sum with its currency.
+    {
+      name: "lessons-new",
+      group: "Lessons",
+      path: "/lessons",
+      fullPage: false,
+      steps: [
+        { click: 'role=banner >> role=button[name="Новое занятие"]' },
+        { waitFor: 'role=dialog >> role=combobox[name="Напоминать"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-new-filled",
+      group: "Lessons",
+      path: "/lessons",
+      fullPage: false,
+      steps: [
+        ...fillCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        { fill: 'role=dialog >> role=textbox[name="Сумма"]', value: "12 500" },
+        { select: 'role=dialog >> role=combobox[name="Валюта"]', value: "₽" },
+        { click: 'role=dialog >> role=group[name="Уже оплачено уроков"] >> role=button[name="Меньше уроков"]' },
+        { wait: 300 },
+      ],
+    },
+    // «Готово» with nothing filled in, and a sum that is none.
+    {
+      name: "lessons-new-errors",
+      group: "Lessons",
+      path: "/lessons",
+      fullPage: false,
+      steps: [
+        { click: 'role=banner >> role=button[name="Новое занятие"]' },
+        { fill: 'role=dialog >> role=textbox[name="Сумма"]', value: "0" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Выберите, кто занимается" },
+        { wait: 300 },
+      ],
+    },
+    // A Course's screen: a Child's with a long name, the Member's own, and one that isn't there.
+    {
+      name: "lessons-course",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        { click: `role=main >> role=link[name=/^${LONG_COURSE}/]` },
+        { waitFor: "text=Маша · пн, ср, пт" },
+      ],
+    },
+    {
+      name: "lessons-course-own",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Керамика", "Анна"),
+        { click: "role=main >> role=link[name=/^Керамика/]" },
+        { waitFor: "text=Без расписания" },
+      ],
+    },
+    {
+      name: "lessons-course-not-found",
+      group: "Lessons",
+      path: "/lessons/00000000-0000-4000-8000-000000000000",
+      steps: [{ waitFor: "text=Такого занятия нет: возможно, его удалили." }],
     },
     // No Ideas yet: the invitation and «Предложить идею» (#191).
     {

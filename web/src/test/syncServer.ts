@@ -72,7 +72,8 @@ type Rejecter = (
  * deleted Habit takes its Check-ins (`goals.HabitService`, #160), after turning the Goals counting
  * it into Number Goals (`countManually`, #161); a deleted Idea takes its comments
  * (`ideas.IdeaService`, #192); a deleted Folder takes its Links and Pins (`links.FolderService`,
- * #262), and its Mutes (`links.FolderUnshared`, #264).
+ * #262), and its Mutes (`links.FolderUnshared`, #264); a deleted Child takes their Courses, and a
+ * deleted Course its schedule (`lessons.CourseService`, #332).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -95,6 +96,8 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'folder', table: 'link', key: 'folderId' },
   { parent: 'folder', table: 'folder_pin', key: 'folderId' },
   { parent: 'folder', table: 'folder_mute', key: 'folderId' },
+  { parent: 'child', table: 'course', key: 'childId' },
+  { parent: 'course', table: 'course_schedule', key: 'courseId' },
 ];
 
 /**
@@ -115,6 +118,7 @@ const RESTORED_WITH: readonly { parent: string; table: string; key: string }[] =
   { parent: 'life_area', table: 'area_rating', key: 'lifeAreaId' },
   { parent: 'habit', table: 'check_in', key: 'habitId' },
   { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
+  { parent: 'course', table: 'course_schedule', key: 'courseId' },
 ];
 
 /**

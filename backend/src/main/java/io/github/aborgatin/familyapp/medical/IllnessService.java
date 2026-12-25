@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.medical;
 import io.github.aborgatin.familyapp.error.FieldErrors;
 import io.github.aborgatin.familyapp.family.ChildDeleted;
 import io.github.aborgatin.familyapp.family.Children;
+import io.github.aborgatin.familyapp.family.Person;
 import io.github.aborgatin.familyapp.sync.Operation;
 import io.github.aborgatin.familyapp.sync.Outcome;
 import io.github.aborgatin.familyapp.sync.SyncRow;
@@ -55,7 +56,7 @@ class IllnessService implements SyncableTable {
   public Outcome apply(Operation operation) {
     Optional<Illness> existing = illnesses.findById(operation.id());
     if (existing.isPresent() && !existing.get().person().visibleTo(operation.memberId())) {
-      throw Person.notFound("illnessId", operation.id());
+      throw MedicalNotFound.of("illnessId", operation.id());
     }
     return Outcome.deleteWins(operation, existing, this::upsert, this::delete);
   }
@@ -75,7 +76,7 @@ class IllnessService implements SyncableTable {
     UUID memberId = person.memberId();
     UUID childId = person.childId();
     if (memberId != null && !memberId.equals(operation.memberId())) {
-      throw Person.notFound("illnessId", operation.id());
+      throw MedicalNotFound.of("illnessId", operation.id());
     }
     if (childId != null && !children.known(childId)) {
       throw Children.notFound(childId);

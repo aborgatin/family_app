@@ -88,7 +88,8 @@ export { CoverHeader, CoverPicture, PictureCard, PictureGrid, RowPicture } from 
 export { DefaultCover } from './DefaultCover';
 export { StepperRow } from './StepperRow';
 export { SumRow } from './SumRow';
-export { WeekdayRow, type Weekday } from './WeekdayRow';
+export { WeekdayRow } from './WeekdayRow';
+export { weekdaysText, type Weekday } from './weekdays';
 export { TextRow } from './TextRow';
 export { ProgressRow } from './ProgressRow';
 export { VideoPlayer } from './VideoPlayer';

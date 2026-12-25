@@ -25,3 +25,25 @@ describe("A ListRow's value", () => {
     expect(red).not.toHaveClass('text-secondary-label');
   });
 });
+
+// Where a line ends is the browser's: the class is what a test can see of it.
+describe("A ListRow's title", () => {
+  const title = 'Подготовка к олимпиаде по математике';
+
+  it('is cut at the end of the first line', () => {
+    render(<ListRow title={title} />);
+    expect(screen.getByText(title)).toHaveClass('truncate');
+  });
+
+  it('is cut at the end of the second line with twoLines, whole for VoiceOver', () => {
+    render(<ListRow title={title} wrapTitle="twoLines" />);
+    expect(screen.getByText(title)).toHaveClass('line-clamp-2');
+    expect(screen.getByText(title)).not.toHaveClass('truncate');
+  });
+
+  it('is never cut with wrapTitle', () => {
+    render(<ListRow title={title} wrapTitle />);
+    expect(screen.getByText(title)).not.toHaveClass('truncate');
+    expect(screen.getByText(title)).not.toHaveClass('line-clamp-2');
+  });
+});

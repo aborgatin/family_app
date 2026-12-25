@@ -608,7 +608,9 @@ chosen at first, so the wheel shows «—» until turned and then goes on from 3
 (#156) is one more: «—» then 1–10; there the row also has a `subtitle`, a second `subhead` line in
 `secondary-label` under the label, wrapped in full and not part of the select's name (the Life
 area's Anchor), and a `hint`, short `subhead` text in `secondary-label` right before the pill («было
-7»). A disabled row dims the subtitle with the label.
+7»). A disabled row dims the subtitle with the label. `stacked` puts the pill on a line of its own
+under the label, at the left, at every width: for choices too long to stand beside the label on a
+phone (a Course's «Напоминать»: «на первом неоплаченном уроке», #332).
 
 ### ListRow
 
@@ -636,10 +638,12 @@ rows take focus (accent outline inside the cell), Enter / Space activate them.
 character (a link to copy by hand), `"words"` between words (an Announcement's text in «Что
 нового»). `wrapTitle` does the same for the title, wrapping between words: an Illness event's title,
 whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description
-in the subtitle under it, cut with «…». A `Button` can go in `value` (the «Скопировать» of a link
-that wasn't copied). `badges`: `Badge`s in a line of their own under the subtitle, 4px apart,
-wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text VoiceOver reads after the title,
-«, Личный», but not shown: what a picture in the row says (a List's Visibility badge).
+in the subtitle under it, cut with «…»; `wrapTitle="twoLines"` cuts the title with «…» at the end of
+its second line (a Course's name in «Занятия», #332). A `Button` can go in `value` (the
+«Скопировать» of a link that wasn't copied). `badges`: `Badge`s in a line of their own under the
+subtitle, 4px apart, wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text VoiceOver
+reads after the title, «, Личный», but not shown: what a picture in the row says (a List's
+Visibility badge).
 
 `valueTone` colours the `value`: `attention` orange (`attention`: something is near, a Course's last
 paid Lesson), `danger` red (`destructive`: it has happened, a debt); without it the value is grey.
@@ -1218,7 +1222,8 @@ messages. Each day is a toggle button (`aria-pressed`) named in full («Поне
 click, Space or Enter chooses it or takes it back, Tab goes from day to day, focus shows the accent
 outline. `value` and `onChange` hold the chosen days as ISO numbers (`Weekday`, 1 is Monday), Monday
 first. Touch: targets 44px tall and a seventh of the row wide (46px on a 375px phone) around a 36px
-circle; fine pointer: 32px around 28px.
+circle; fine pointer: 32px around 28px. Weekdays read as text are `weekdaysText(t, days)`: «пн, ср,
+пт».
 
 ### SumRow
 

@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import '@/shared/i18n';
 import { GroupedSection, type SectionMessage } from './GroupedSection';
-import { WeekdayRow, type Weekday } from './WeekdayRow';
+import { WeekdayRow } from './WeekdayRow';
+import type { Weekday } from './weekdays';
 
 function Schedule({
   chosen = [],

@@ -502,7 +502,7 @@ describe('Deleting a Child', () => {
     await user.click(await screen.findByRole('button', { name: 'Удалить ребёнка' }));
     const confirmation = screen.getByRole('dialog', { name: 'Удалить „Маша“?' });
     expect(confirmation).toHaveAccessibleDescription(
-      'Списки, профиль и медкарта ребёнка тоже будут удалены.',
+      'Списки, профиль, медкарта и занятия ребёнка тоже будут удалены.',
     );
     await user.click(within(confirmation).getByRole('button', { name: 'Удалить' }));
 

@@ -268,7 +268,7 @@ describe('A Child list', () => {
 
 describe('Deleting a Child in Settings', () => {
   const QUESTION = 'Удалить „Маша“?';
-  const WARNING = 'Списки, профиль и медкарта ребёнка тоже будут удалены.';
+  const WARNING = 'Списки, профиль, медкарта и занятия ребёнка тоже будут удалены.';
 
   beforeEach(() => {
     server.use(membersHandler([anna, boris]), invitesHandler([]));
