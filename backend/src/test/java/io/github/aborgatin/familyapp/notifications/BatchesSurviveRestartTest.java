@@ -34,14 +34,7 @@ class BatchesSurviveRestartTest {
     try (ConfigurableApplicationContext app = startApp()) {
       app.getBean(TestClock.class).set(start);
       HttpDevice anna = new HttpDevice().at(app);
-      anna.send("GET", "/api/auth/session", null);
-      anna.send(
-          "POST",
-          "/api/auth/bootstrap",
-          """
-          {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-           "grammaticalGender":"FEMININE"}
-          """);
+      anna.bootstrapAnna();
       ok(anna.send("PATCH", "/api/members/me", "{\"notificationsEnabled\":true}"));
       ok(anna.send("POST", "/api/push/subscriptions", PushDevices.subscription(ANNA_PHONE)));
       UUID home = UUID.randomUUID();

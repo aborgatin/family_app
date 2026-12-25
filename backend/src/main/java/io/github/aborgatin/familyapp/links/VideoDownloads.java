@@ -35,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Link's state is a quiet write of the Link, under the {@link SyncLock}: no {@link LinkAdded}, no
  * last used Folder. Whoever locks both takes the {@link SyncLock} before a job's row, as a push
  * does.
+ *
+ * <p>The Links whose video the app gets itself are no jobs here: {@link PostVideos}.
  */
 @Component
 class VideoDownloads {
@@ -61,14 +63,21 @@ class VideoDownloads {
   private final SyncLock lock;
   private final Clock clock;
   private final DownloaderKeys keys;
+  private final PostVideos postVideos;
 
   VideoDownloads(
-      JdbcTemplate jdbc, LinkRepository links, SyncLock lock, Clock clock, DownloaderKeys keys) {
+      JdbcTemplate jdbc,
+      LinkRepository links,
+      SyncLock lock,
+      Clock clock,
+      DownloaderKeys keys,
+      PostVideos postVideos) {
     this.jdbc = jdbc;
     this.links = links;
     this.lock = lock;
     this.clock = clock;
     this.keys = keys;
+    this.postVideos = postVideos;
   }
 
   boolean enabled() {
@@ -77,10 +86,13 @@ class VideoDownloads {
 
   // For a Member
 
-  /** The Link, new and with an address, has its video got without a Member asking. */
+  /**
+   * The Link, new and with an address, has its video got without a Member asking; one the app gets
+   * itself comes with its Kept page.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   void add(Link link) {
-    if (enabled()) {
+    if (enabled() && !postVideos.isOwn(link)) {
       want(link, false, null);
     }
   }
@@ -91,6 +103,10 @@ class VideoDownloads {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   void ask(Link link) {
+    if (postVideos.isOwn(link)) {
+      postVideos.ask(link);
+      return;
+    }
     if (!enabled()) {
       throw new ApiException(HttpStatus.CONFLICT, "link.downloads_off");
     }
@@ -132,6 +148,7 @@ class VideoDownloads {
   @Transactional(propagation = Propagation.MANDATORY)
   void forget(UUID linkId) {
     jdbc.update("DELETE FROM video_download WHERE link_id = ?", linkId);
+    postVideos.forget(linkId);
   }
 
   /** {@link #forget}, for every Link of the Folder. */
@@ -140,6 +157,7 @@ class VideoDownloads {
     jdbc.update(
         "DELETE FROM video_download WHERE link_id IN (SELECT id FROM link WHERE folder_id = ?)",
         folderId);
+    postVideos.forgetFolder(folderId);
   }
 
   // For a downloader

@@ -61,7 +61,7 @@ table adds it here.
 | `usually_at_home` | `V48__usually_at_home.sql` | client: UUID v5 of the Ingredient name's key in a fixed namespace (`usuallyAtHomeId`), so one row per name on every device; Defaults by the migration, with the same ids; the Family's, pulled and changed by every Member, never deleted (#255) | #218  |
 | `item_recipe` | `V50__item_recipe.sql`          | client: UUID v5 of the Recipe's id in the Item's id (`nameBasedId`), so one row per Item and Recipe on every device; follows the Visibility of the Item's List; deleting it may take the Item back (#256) | #218  |
 | `folder`      | `V52__links.sql`                | client (`newFolderId()`); a Member's starting Folder «Моё» by the server: the migration, bootstrap and Invite acceptance (#262) | #235  |
-| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql`, `V60__link_description.sql`, `V62__kept_page.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle`, `pageDescription` (#281) and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269); `pageState`, `keptPosts`, `keptPictures`, `keptIncomplete` (#308) and `pageReadable` (#315) by the server | #235  |
+| `link`        | `V52__links.sql`, `V55__link_preview.sql`, `V56__link_video.sql`, `V57__video_download.sql`, `V60__link_description.sql`, `V62__kept_page.sql` | client (`newLinkId()`), or an upload; seen as its Folder is (#262); `pageTitle`, `pageDescription` (#281) and `pictureId` by the server (#263), `videoId` and `videoSize` by a video's upload (REST), a push only clears it (#267); `videoState` by the downloaders (#268, #269), or by the server for a video it gets itself (#314); `pageState`, `keptPosts`, `keptPictures`, `keptIncomplete` (#308) and `pageReadable` (#315) by the server | #235  |
 | `folder_pin`  | `V52__links.sql`                | client (`crypto.randomUUID()`) (#262) | #235  |
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
@@ -443,9 +443,10 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   whether the server can read the address's page to keep it. A push of them is left out.
 - **Kept pages** (`kept_page`, ticket #308; owned by `links`): `linkId`, `author` and `parts`, a
   list in order of `{kind, text, media?}`; `media`, only of a part that shows something, is a list
-  in order of `{kind, pictureId, width, height}` (#310; a `VIDEO` has its cover's, or `null`s). The
-  pictures themselves don't sync. A client leaves out a `kind` it doesn't know, of either. Only the
-  server writes one: an upsert is `sync.read_only`. A push may delete it, by who sees the Link
+  in order of `{kind, pictureId, width, height, linkVideo?}` (#310; a `VIDEO` has its cover's, or
+  `null`s; `linkVideo: true` is of the one whose file the Link's `videoId` is, if it has any, #314).
+  The pictures themselves don't sync. A client leaves out a `kind` it doesn't know, of either. Only
+  the server writes one: an upsert is `sync.read_only`. A push may delete it, by who sees the Link
   (`folder.not_found` otherwise), and the Link's `kept…` fields then clear. Pulled by who sees the
   Link: moved into a Private Folder, or its Folder made Private, it is a tombstone for the others,
   and comes to them when it is Shared again. It goes with its Link, and with its Folder.

@@ -22,9 +22,8 @@ final class ThreadsPage {
       "\"media_type\":19,\"carousel_media\":null,\"video_versions\":null,"
           + "\"image_versions2\":{\"candidates\":[]}";
 
-  private static final String VIDEO =
-      "\"media_type\":2,"
-          + "\"video_versions\":[{\"type\":101,\"url\":\"https://video.example/v.mp4\"}],";
+  /** The site's own file of a video whose test doesn't care for it; nothing answers there. */
+  private static final String NO_FILE = "http://video.example/none.mp4?e=1";
 
   private final String account;
   private final int first;
@@ -135,12 +134,27 @@ final class ThreadsPage {
 
   /** A video, with a cover at this address. */
   static String video(String cover) {
-    return VIDEO + candidates(cover);
+    return video(cover, NO_FILE);
+  }
+
+  /** A video, with a cover and its file at these addresses. */
+  static String video(String cover, String file) {
+    return versions(file) + candidates(cover);
+  }
+
+  /** The site offers a video more than once, so far at one and the same address. */
+  private static String versions(String file) {
+    String version = "{\"type\":%d,\"width\":720,\"height\":1280,\"url\":\"" + file + "\"}";
+    return "\"media_type\":2,\"video_versions\":["
+        + version.formatted(101)
+        + ","
+        + version.formatted(102)
+        + "],";
   }
 
   /** A video without a cover. */
   static String videoAlone() {
-    return VIDEO + "\"image_versions2\":{\"candidates\":[]}";
+    return versions(NO_FILE) + "\"image_versions2\":{\"candidates\":[]}";
   }
 
   private static String candidates(String address) {
