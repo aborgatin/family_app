@@ -202,6 +202,9 @@ class McpLessonsToolsTest {
   void theOtherMembersOwnCourseIsNeitherSeenNorChanged() throws Exception {
     UUID guitar = UUID.randomUUID();
     course(boris, "memberId", borisId, guitar, "Гитара", "");
+    UUID finished = UUID.randomUUID();
+    course(boris, "memberId", borisId, finished, "Гитара летом", "");
+    pushApplied(boris, SyncRequests.upsert("course", finished, "{\"finishedDay\":\"2026-12-25\"}"));
     // Already there, so a call that writes nothing would answer them.
     pushApplied(
         boris,
@@ -211,7 +214,7 @@ class McpLessonsToolsTest {
     String lesson = NameBasedId.of(guitar, "2026-12-25").toString();
 
     assertThat(call(claude, "list_courses", Map.of())).doesNotContain("Гитара");
-    for (UUID unseen : List.of(guitar, UUID.randomUUID())) {
+    for (UUID unseen : List.of(guitar, finished, UUID.randomUUID())) {
       String id = unseen.toString();
       for (String refused :
           List.of(

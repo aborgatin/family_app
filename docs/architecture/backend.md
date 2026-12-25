@@ -1854,10 +1854,13 @@ unchanged, and these are the MCP server's own, listed as `SERVER_ONLY` in
 or locked with a password, #178), `medical.medicine_not_found` (`params.medicines [{id, name}]`,
 every Medicine of the Family's list: `log_dose` naming none of them, or several, #179),
 `assistant_import.not_found` (404, `params.importId`: `undo_import` of an import the Member doesn't
-have through this Assistant, #254) and `assistant_import.expired` (409, `params.importId`:
-`undo_import` of an import whose records are all older than 7 days,
-#180). `assistant_upload.gone` (410) is the answer to a used, expired or unknown upload URL's PUT
-(#180), which only an Assistant's `curl -T` gets; also `SERVER_ONLY`.
+have through this Assistant, #254), `assistant_import.expired` (409, `params.importId`:
+`undo_import` of an import whose records are all older than 7 days, #180),
+`lessons.lesson_not_found` (404, `params.lessonId`: `change_lesson` of a Lesson the Course doesn't
+have, #340) and `lessons.course_finished` (409, `params.courseId`: `add_lesson` to a finished Course
+the Member sees; another Member's own is `lessons.not_found`, #330). `assistant_upload.gone` (410)
+is the answer to a used, expired or unknown upload URL's PUT (#180), which only an Assistant's `curl
+-T` gets; also `SERVER_ONLY`.
 
 The iOS Shortcut's codes (`links.shortcut.ShortcutMessages`, #266) carry a Russian `message` too and
 are `SERVER_ONLY`: `shortcut_key.invalid` (401: no key, a wrong or a revoked one),

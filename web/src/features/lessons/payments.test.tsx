@@ -15,12 +15,12 @@ import { press, sheetClosed } from '@/test/sheet';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 import { localStore } from '@/shared/sync/localStore';
 
-// Payments of a Course on its screen (spec #330, ticket #334): «Отметить оплату», the sheet
+// Payments of a Course on its screen (spec #330, ticket #334): «Добавить оплату», the sheet
 // «Оплата», and their rows in the history.
 
 setUpLessonsTests();
 
-const RECORD = 'Отметить оплату';
+const RECORD = 'Добавить оплату';
 
 async function openSheet(user: UserEvent, button: string | RegExp = RECORD) {
   await user.click(await screen.findByRole('button', { name: button }));
@@ -33,7 +33,7 @@ const lessons = (sheet: PaymentSheet) =>
 const sum = (sheet: PaymentSheet) => sheet.getByRole('textbox', { name: 'Сумма' });
 const day = (sheet: PaymentSheet) => sheet.getByLabelText('Дата');
 
-describe('«Отметить оплату»', () => {
+describe('«Добавить оплату»', () => {
   it('records the usual Payment in two taps: the Package’s Lessons and sum, today', async () => {
     const user = userEvent.setup();
     const course = seedCourse('Плавание', {

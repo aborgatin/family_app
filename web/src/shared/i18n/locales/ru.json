@@ -1055,7 +1055,7 @@
     "recordedBy": "Отмечено: {{name}}",
     "recordedBy_masculine": "Отметил {{name}}",
     "recordedBy_feminine": "Отметила {{name}}",
-    "recordPayment": "Отметить оплату",
+    "recordPayment": "Добавить оплату",
     "payment": "Оплата",
     "paymentLessons": "Уроков",
     "paidDay": "Дата",

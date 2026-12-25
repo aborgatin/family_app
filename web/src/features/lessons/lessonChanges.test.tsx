@@ -731,7 +731,7 @@ it('changes nothing with «Готово» right away, or with «Отмена»',
   await press(user, sheet, 'Отмена');
   await sheetClosed();
   // The Outbox goes in order: once the Payment is there, anything before it would be.
-  await user.click(screen.getByRole('button', { name: 'Отметить оплату' }));
+  await user.click(screen.getByRole('button', { name: 'Добавить оплату' }));
   await user.click(await screen.findByRole('button', { name: 'Готово' }));
 
   await waitFor(() => {

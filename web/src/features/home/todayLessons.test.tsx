@@ -166,7 +166,7 @@ describe('A Payment', () => {
     syncServer.goOffline();
 
     await openFromToday(user);
-    await user.click(await screen.findByRole('button', { name: 'Отметить оплату' }));
+    await user.click(await screen.findByRole('button', { name: 'Добавить оплату' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Оплата' }));
     expect(sheet.getByText('Долг 3, станет долг 2')).toBeInTheDocument();
     await press(user, sheet, 'Готово');
