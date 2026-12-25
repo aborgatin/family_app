@@ -15,7 +15,12 @@ version = "0.0.1-SNAPSHOT"
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 
-repositories { mavenCentral() }
+// Google's mirror of Maven Central first: Central answers CI's shared addresses with 429 (too many
+// requests). Central itself has what the mirror doesn't have yet.
+repositories {
+  maven("https://maven-central.storage-download.googleapis.com/maven2/")
+  mavenCentral()
+}
 
 // Spring Boot 3.5 manages a Flyway that predates PostgreSQL 18 support; production runs 18.
 extra["flyway.version"] = "11.20.3"
@@ -195,6 +200,17 @@ tasks.withType<Test>().configureEach {
     showCauses = true
     showStackTraces = true
   }
+}
+
+// The Dockerfile runs it in a layer of its own, which source changes reuse. The `dependencies`
+// report
+// downloads only the libraries' descriptions, not the libraries.
+tasks.register("downloadLibraries") {
+  description = "Downloads every library bootJar needs."
+  val libraries =
+    listOf("compileClasspath", "annotationProcessor", "runtimeClasspath").map { configurations[it] }
+  inputs.files(libraries)
+  doLast { inputs.files.forEach { check(it.exists()) } }
 }
 
 // Boot sets it too, but only once the app starts.
