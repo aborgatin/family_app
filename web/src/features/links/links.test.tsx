@@ -73,7 +73,7 @@ describe('A Folder', () => {
     await waitFor(() => {
       expect(linkRows('Ссылки')).toEqual([
         'threads · Аптечка | Threads',
-        'instagram · Монтаж | instagram.com',
+        'instagram · Монтаж | Instagram',
         'web · https://example.com/a?b=c | example.com',
         'telegram · Канал | t.me',
         'youtube · Дюна | youtu.be',

@@ -18,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -101,34 +100,6 @@ class KeptPagesTest extends PreviewTest {
         .containsEntry("keptPictures", 0)
         .containsEntry("keptIncomplete", false);
   }
-
-  Object state() {
-    return field(film, "pageState");
-  }
-
-  void awaitState(@Nullable String state) throws Exception {
-    LockWaits.waitUntil(() -> Objects.equals(state(), state));
-  }
-
-  /**
-   * Waits until every page due by now was read: they are read one at a time, the longest due first,
-   * so one that becomes due now is read last.
-   */
-  void pagesRead() throws Exception {
-    pagesRead(cinema);
-  }
-
-  /** {@link #pagesRead()}, told by a Link saved into this Folder. */
-  void pagesRead(UUID folder) throws Exception {
-    clock.later(Duration.ofSeconds(1));
-    UUID marker = UUID.randomUUID();
-    String address = ThreadsPage.address("marker.example", ++markers);
-    internet.page(address, ThreadsPage.at("marker.example", markers, "Last").html());
-    pushApplied(anna, link(marker, folder, address));
-    LockWaits.waitUntil(() -> field(marker, "keptPosts") != null);
-  }
-
-  int markers = 100;
 
   void ask(Browser device, UUID link, int status) throws Exception {
     device

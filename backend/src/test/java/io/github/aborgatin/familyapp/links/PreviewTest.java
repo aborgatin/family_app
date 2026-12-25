@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -180,6 +181,36 @@ abstract class PreviewTest {
     pushApplied(device, link(marker, folder, address));
     LockWaits.waitUntil(() -> "Read last".equals(field(device, marker, "pageTitle")));
   }
+
+  /** How getting the Kept page of «film» goes. */
+  @Nullable
+  Object state() {
+    return field(film, "pageState");
+  }
+
+  void awaitState(@Nullable String state) throws Exception {
+    LockWaits.waitUntil(() -> Objects.equals(state(), state));
+  }
+
+  /**
+   * Waits until every page due by now was read to be kept: they are read one at a time, the longest
+   * due first, so one that becomes due now is read last.
+   */
+  void pagesRead() throws Exception {
+    pagesRead(cinema);
+  }
+
+  /** {@link #pagesRead()}, told by a Link saved into this Folder. */
+  void pagesRead(UUID folder) throws Exception {
+    clock.later(Duration.ofSeconds(1));
+    UUID marker = UUID.randomUUID();
+    String address = ThreadsPage.address("marker.example", ++markers);
+    internet.page(address, ThreadsPage.at("marker.example", markers, "Last").html());
+    pushApplied(anna, link(marker, folder, address));
+    LockWaits.waitUntil(() -> field(marker, "keptPosts") != null);
+  }
+
+  private int markers = 100;
 
   /** The status a Member's device gets for the picture. */
   int statusOf(Browser device, Object pictureId) throws Exception {

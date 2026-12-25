@@ -840,8 +840,9 @@ const keptPageLink = (name, row, shown, ...then) => ({
   ],
 });
 /**
- * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: a
- * carousel of 16 with a video in it, a single picture, a post without text and a thread.
+ * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: of
+ * Instagram (#312) a carousel of 16 with a video in it, a single picture and a post without text; of
+ * Threads a thread.
  */
 const postPictures = async (page, { sql }) => {
   const drawn = await page.evaluate(() =>
@@ -871,28 +872,28 @@ const postPictures = async (page, { sql }) => {
     height: [1350, 1000, 1600][shape],
   });
   const kept = [
-    ["21", "anna.kino", "Зимние мультфильмы для всей семьи", 1, 15, [{
+    ["21", "instagram.com/p/21", "anna.kino", "Зимние мультфильмы для всей семьи", 1, 15, [{
       kind: "POST",
       text: "Зимние мультфильмы для всей семьи.\nСобрала те, что нравятся и детям, и взрослым. Сохраняйте!",
       media: Array.from({ length: 16 }, (_, i) => (i === 1 ? shown(0, "VIDEO") : shown(0))),
     }]],
-    ["22", "les.ryadom", "Лес за городом", 1, 1, [
+    ["22", "instagram.com/p/22", "les.ryadom", "Лес за городом", 1, 1, [
       { kind: "POST", text: "Первый снег, и никого вокруг.", media: [shown(1)] },
     ]],
-    ["23", "katok.zimoy", "Каток во дворе", 1, 2, [{ kind: "POST", text: "", media: [shown(1), shown(2)] }]],
-    ["24", "olga.hike", "Зимний поход", 3, 3, [
+    ["23", "instagram.com/p/23", "katok.zimoy", "Каток во дворе", 1, 2, [{ kind: "POST", text: "", media: [shown(1), shown(2)] }]],
+    ["24", "threads.com/@olga.hike/post/24", "olga.hike", "Зимний поход", 3, 3, [
       { kind: "POST", text: "Зимой в поход тоже можно. Рассказываю, как мы готовились." },
       { kind: "POST", text: "1/ Место: лес рядом с домом.", media: [shown(1)] },
       { kind: "POST", text: "2/ Что взять, на двух карточках.", media: [shown(0), shown(0)] },
     ]],
   ];
-  for (const [n, author, title, count, pictures, parts] of kept) {
+  for (const [n, address, author, title, count, pictures, parts] of kept) {
     const id = `11c00000-0000-4000-8000-0000000000${n}`;
     await sql(`
       INSERT INTO link (id, folder_id, creator_id, address, page_title, created_at,
         kept_posts, kept_pictures, kept_incomplete)
       SELECT '${id}', 'f01de000-0000-4000-8000-000000000001', m.id,
-        'https://www.threads.com/@${author}/post/${n}', '${title}', now() - ${n} * interval '1 second',
+        'https://www.${address}', '${title}', now() - ${n} * interval '1 second',
         ${count}, ${pictures}, false
       FROM member m WHERE m.email = 'anna@example.com';
       INSERT INTO kept_page (id, link_id, author, parts)

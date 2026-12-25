@@ -11,7 +11,8 @@ import org.jsoup.nodes.Entities;
 /**
  * A made-up page of an Instagram post for other sites to show (spec #305, ticket #312), of the
  * shape the real ones have as far as the app reads them: the kind of the post, one picture and the
- * caption in its HTML, and of anything but a single picture also the data, a string of JSON in JSON.
+ * caption in its HTML, and of anything but a single picture also the data, a string of JSON in
+ * JSON.
  */
 final class InstagramPage {
 
@@ -99,12 +100,10 @@ final class InstagramPage {
         class="CaptionComments"><a href="%1$s">View all 12 comments</a></div></div></div>
         """
             .formatted(
-                post,
-                kind,
-                account,
-                Entities.escape(slides.get(0).address()),
-                markup(caption)),
-        data ? written(written(Map.of("context", Map.of("type", kind), "gql_data", media()))) : "null");
+                post, kind, account, Entities.escape(slides.get(0).address()), markup(caption)),
+        data
+            ? written(written(Map.of("context", Map.of("type", kind), "gql_data", media())))
+            : "null");
   }
 
   /** The caption as the page writes it: its lines, and a mention or a hashtag as a link. */
@@ -126,8 +125,7 @@ final class InstagramPage {
     if (kind.equals("GraphSidecar")) {
       post.put(
           "edge_sidecar_to_children",
-          Map.of(
-              "edges", slides.stream().map(slide -> Map.of("node", shown(slide))).toList()));
+          Map.of("edges", slides.stream().map(slide -> Map.of("node", shown(slide))).toList()));
     }
     return Map.of("shortcode_media", post);
   }
