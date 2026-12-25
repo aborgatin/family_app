@@ -17,6 +17,8 @@ export interface KeptMedia {
   /** In pixels; `null` without a picture. */
   width: number | null;
   height: number | null;
+  /** It is the one video the Link has, when it has any (`Link.videoId`). */
+  linkVideo?: boolean;
 }
 
 /** A post of a Kept page: its text, never markup and maybe empty, then what it shows, in order. */

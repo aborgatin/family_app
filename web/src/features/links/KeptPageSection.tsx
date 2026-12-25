@@ -13,7 +13,7 @@ const LINES = 8;
 
 /**
  * The Link's Kept page on its screen: the pictures of its first post (those of later ones show only
- * where it is read); who wrote it and that post's text, whole when it is short and alone, else its
+ * where it is read), without the Link's video, which is on top; who wrote it and that post's text, whole when it is short and alone, else its
  * start and «Читать полностью» (`LinkReadingPage`); under it that it isn't complete. While there is
  * none, that the server is keeping it, or that it failed («Попробовать ещё раз»); of anything else,
  * nothing.
@@ -36,7 +36,7 @@ export function KeptPageSection({
   const [first] = page.posts;
   return (
     <>
-      <PostMedia link={link} post={first} />
+      <PostMedia link={link} post={first} videoElsewhere />
       <GroupedSection
         label={heading}
         messages={[link.keptIncomplete === true && { text: t('links.page.incomplete') }]}

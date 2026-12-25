@@ -29,6 +29,27 @@ afterEach(() => {
 });
 
 describe('PictureStrip', () => {
+  it('has a video that plays in its place, with its own keys and its controls uncovered', () => {
+    const player = <video data-testid="player" controls />;
+    render(<PictureStrip items={[picture(1), { ...cover('/cover'), player }, picture(3)]} />);
+
+    const place = screen.getByRole('group', { name: 'Видео 2 из 3' });
+    expect(place).toContainElement(screen.getByTestId('player'));
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(place.querySelector('img')).toBeNull();
+    expect(screen.getByText('1/3')).toHaveClass('bottom-2');
+
+    act(() => {
+      scrollStrip(strip(), 1);
+    });
+    expect(screen.getByText('2/3')).toHaveClass('top-2');
+    // The browser's player seeks by the arrows.
+    expect(fireEvent.keyDown(screen.getByTestId('player'), { key: 'ArrowRight' })).toBe(true);
+    expect(screen.getByText('2/3')).toBeInTheDocument();
+    fireEvent.keyDown(strip(), { key: 'ArrowRight' });
+    expect(screen.getByText('3/3')).toBeInTheDocument();
+  });
+
   it('shows every picture in order, each named by its place', () => {
     render(<PictureStrip items={[picture(1), picture(2), picture(3)]} />);
 

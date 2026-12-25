@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useServerReachable } from '@/shared/api';
 import { deviceValue } from '@/shared/deviceStorage';
+import { linkSource } from './linkAddress';
 import { useAsking } from './useAsking';
 import type { Link, Links } from './useLinks';
 import { downloadsVideos } from './videosApi';
@@ -38,17 +39,34 @@ export function downloadState({ videoState }: Link): DownloadState | undefined {
 }
 
 /**
- * Whether «⋯» offers to get the video: the server knows the Link, whose address it never tried. (One
- * without an address has a video, as its only content.)
+ * Whether the server can get the Link's video: with a downloader, or by itself, as it does Threads',
+ * which the downloader doesn't know (#314). Without either the Link says nothing of getting one.
  */
-export function canAskForVideo({ videoId, videoState, version }: Link): boolean {
-  return version !== undefined && typeof videoId !== 'string' && typeof videoState !== 'string';
+export function canGetVideo({ address }: Pick<Link, 'address'>, hasDownloader: boolean): boolean {
+  return hasDownloader || isGotByServer(address);
+}
+function isGotByServer(address: string | null): boolean {
+  return linkSource(address).kind === 'threads';
+}
+
+/**
+ * Whether «⋯» offers to get the video: the server knows the Link, whose address it never tried. (One
+ * without an address has a video, as its only content.) One the server gets itself comes with the Kept
+ * page, so while that is on its way, or failed and is offered again, this isn't.
+ */
+export function canAskForVideo({ address, videoId, videoState, pageState, version }: Link): boolean {
+  return (
+    version !== undefined &&
+    typeof videoId !== 'string' &&
+    typeof videoState !== 'string' &&
+    !(isGotByServer(address) && typeof pageState === 'string')
+  );
 }
 
 /** What the server said last, so that offline the states show as they were. */
 const stored = deviceValue('family-app.link-downloads');
 
-/** Whether the server has a downloader; without one no Link says anything of downloads. */
+/** Whether the server has a downloader; without one a Link says nothing of downloads (`canGetVideo`). */
 export function useHasDownloader(): boolean {
   const reachable = useServerReachable();
   const [has, setHas] = useState(() => stored.read() === 'on');

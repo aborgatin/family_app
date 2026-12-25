@@ -68,6 +68,8 @@ interface KeptMediaRow {
   pictureId: string | null;
   width: number | null;
   height: number | null;
+  /** Of the one video the Link has, or may have (#314). */
+  linkVideo?: boolean;
 }
 
 /** A picture of a post, or by `kind` a video's cover, three by two unless said. */

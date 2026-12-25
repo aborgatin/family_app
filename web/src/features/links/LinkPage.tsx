@@ -22,7 +22,7 @@ import { KeptPageSection } from './KeptPageSection';
 import { sourceName } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { VideoFields, VideoSection } from './LinkVideo';
-import { canAskForVideo, useAskForVideo } from './useDownloads';
+import { canAskForVideo, canGetVideo, useAskForVideo } from './useDownloads';
 import { VideoDownload } from './VideoDownload';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
@@ -72,7 +72,7 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
       title={shownTitle(link, t) ?? t('links.link')}
       back={back}
       actions={
-        links.downloads &&
+        canGetVideo(link, links.downloads) &&
         canAskForVideo(link) && (
           <NavMenu
             label={t('ui.more')}
