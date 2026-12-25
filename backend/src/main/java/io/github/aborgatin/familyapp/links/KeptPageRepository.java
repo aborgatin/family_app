@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,6 +18,8 @@ interface KeptPageRepository extends Repository<KeptPage, UUID> {
   Optional<KeptPage> findById(UUID id);
 
   Optional<KeptPage> findByLinkIdAndDeletedFalse(UUID linkId);
+
+  List<KeptPage> findByLinkIdInAndDeletedFalse(Collection<UUID> linkIds);
 
   /** The Kept page that names the picture, unless it was deleted. */
   @Query(

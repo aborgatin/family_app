@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
-import { beforeEach, expect, it } from 'vitest';
-import { localStore } from './localStore';
-import { useRowsWith } from './rows';
+import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { makeUnreadable } from '@/test/unreadableTable';
+import { localStore, type Row } from './localStore';
+import { useRows, useRowsWith } from './rows';
 
-// The rows of a table found by an index of it (#308).
+// The rows of a table found by an index of it (#308), and all of them when they can't be read (#316).
 
 const shown: string[] = [];
 
@@ -13,6 +14,10 @@ function Rows({ linkId }: { linkId: string }) {
   shown.push(text);
   return <p>{text}</p>;
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 beforeEach(async () => {
   shown.length = 0;
@@ -40,4 +45,33 @@ it('never gives one value’s rows for another', async () => {
   expect(await screen.findByText('b: p2')).toBeInTheDocument();
   expect(shown).toContain('b: not read');
   expect(shown).not.toContain('b: p1');
+});
+
+const NONE: Row[] = [];
+
+function AllRows() {
+  const rows = useRows('kept_page', NONE);
+  return <p>{rows === undefined ? 'not read' : `all: ${rows.map(({ id }) => id).join()}`}</p>;
+}
+
+it('gives what to do without when the rows can’t be read', async () => {
+  makeUnreadable('kept_page');
+  render(<AllRows />);
+
+  expect(await screen.findByText('all:')).toBeInTheDocument();
+});
+
+it('keeps the rows it has when a later read fails', async () => {
+  render(<AllRows />);
+  await screen.findByText('all: p1,p2');
+  const reads = makeUnreadable('kept_page');
+
+  // In a transaction, as a pull writes: Dexie then reads the table again.
+  const table = localStore.rows('kept_page');
+  await localStore.transaction('rw', table, () => table.put({ id: 'p3', linkId: 'a' }));
+  await waitFor(() => {
+    expect(reads).toHaveBeenCalled();
+  });
+
+  expect(await screen.findByText('all: p1,p2')).toBeInTheDocument();
 });

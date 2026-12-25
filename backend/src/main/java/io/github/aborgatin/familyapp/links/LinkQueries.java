@@ -36,6 +36,7 @@ class LinkQueries implements Links {
   private final LinkRepository links;
   private final FolderPinRepository pins;
   private final LastFolderRepository lastFolders;
+  private final KeptPageRepository keptPages;
   private final Members members;
 
   LinkQueries(
@@ -43,11 +44,13 @@ class LinkQueries implements Links {
       LinkRepository links,
       FolderPinRepository pins,
       LastFolderRepository lastFolders,
+      KeptPageRepository keptPages,
       Members members) {
     this.folders = folders;
     this.links = links;
     this.pins = pins;
     this.lastFolders = lastFolders;
+    this.keptPages = keptPages;
     this.members = members;
   }
 
@@ -139,10 +142,22 @@ class LinkQueries implements Links {
       return List.of();
     }
     List<UUID> seen = foldersOf(memberId).stream().map(Folder::id).toList();
+    List<Link> inSeen = links.findByFolderIdInAndDeletedFalse(seen);
+    Set<UUID> byKeptPage =
+        keptPages.findByLinkIdInAndDeletedFalse(inSeen.stream().map(Link::id).toList()).stream()
+            .filter(page -> contains(page, wanted))
+            .map(KeptPage::linkId)
+            .collect(Collectors.toSet());
     return newestFirst(
-        links.findByFolderIdInAndDeletedFalse(seen).stream()
-            .filter(link -> contains(saved(link, List.of()), wanted))
+        inSeen.stream()
+            .filter(
+                link -> byKeptPage.contains(link.id()) || contains(saved(link, List.of()), wanted))
             .toList());
+  }
+
+  private static boolean contains(KeptPage page, String wanted) {
+    return contains(page.author(), wanted)
+        || page.parts().stream().anyMatch(part -> contains(part.text(), wanted));
   }
 
   private static boolean contains(SavedLink link, String wanted) {

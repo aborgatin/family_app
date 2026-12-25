@@ -5,7 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.springframework.lang.Nullable;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * A made-up page of a Threads post (spec #305), of the shape the real ones have as far as the app
@@ -31,8 +32,11 @@ final class ThreadsPage {
   private final Map<Integer, List<String>> shown = new HashMap<>();
 
   private boolean more;
+  private boolean reply;
   private boolean continued = true;
-  @Nullable private String above;
+
+  /** The posts above the page's own, as its data has them, the earliest first. */
+  private List<String> above = List.of();
 
   private ThreadsPage(String account, int first, List<String> thread) {
     this.account = account;
@@ -50,11 +54,31 @@ final class ThreadsPage {
     return new ThreadsPage(account, number, List.of(text));
   }
 
-  /** The page of a later post of a thread: {@code above}, whose post it follows at once. */
-  static ThreadsPage after(String above, String account, int number, String... thread) {
-    ThreadsPage page = new ThreadsPage(account, number, List.of(thread));
-    page.above = above;
+  /** The page of this post of a thread that begins with post 1: at most 15 posts above it. */
+  static ThreadsPage within(String account, int number, String... thread) {
+    List<String> texts = List.of(thread);
+    ThreadsPage page = new ThreadsPage(account, number, texts.subList(number - 1, texts.size()));
+    page.above =
+        IntStream.range(Math.max(1, number - 15), number)
+            .mapToObj(n -> post(account, n, texts.get(n - 1), n > 1))
+            .toList();
     return page;
+  }
+
+  /** The same page with a post of each of these accounts over it all, the start of it first. */
+  ThreadsPage under(String... accounts) {
+    Stream<String> posts =
+        IntStream.range(0, accounts.length)
+            .mapToObj(i -> post(accounts[i], 601 + i, "Пост выше", i > 0));
+    above = Stream.concat(posts, above.stream()).toList();
+    return this;
+  }
+
+  /** The page's post answers another, and the page doesn't say which. */
+  ThreadsPage withoutThoseAbove() {
+    above = List.of();
+    reply = true;
+    return this;
   }
 
   /** Somebody's reply to the post, and the author's answer to it. */
@@ -132,7 +156,7 @@ final class ThreadsPage {
 
   String html() {
     List<String> all = new ArrayList<>(blocks);
-    all.add(block("\"media\":" + own(first, thread.get(0), above != null)));
+    all.add(block("\"media\":" + own(first, thread.get(0), reply || !above.isEmpty())));
     List<String> rest = new ArrayList<>();
     for (int i = 1; i < thread.size(); i++) {
       rest.add(own(first + i, thread.get(i), true));
@@ -141,15 +165,7 @@ final class ThreadsPage {
     if (continued) {
       all.add(media("\"self_thread\":{\"posts\":" + posts(rest, more) + "}"));
     }
-    all.add(
-        media(
-            "\"containing_thread\":{\"posts\":"
-                + posts(
-                    above == null
-                        ? List.of()
-                        : List.of(post(above, first - 1, "Пост выше", first > 2)),
-                    false)
-                + "}"));
+    all.add(media("\"containing_thread\":{\"posts\":" + posts(above, false) + "}"));
     return "<html><head><title>Threads</title></head><body>"
         + "<script type=\"application/json\" data-sjs>{\"require\":[[\"nothing\",null]]}</script>"
         + all.stream()

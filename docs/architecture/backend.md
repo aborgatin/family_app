@@ -1242,8 +1242,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `folderToOfferFirst(memberId)`, the Folder they last saved a Link into themselves, else their
     starting one, else the first they see; `contents(folderId, memberId)`, the Folder with its Links
     newest first, or `folder.not_found`; `link(linkId, memberId)`; `search(memberId, text)` over
-    the title and description shown, note and address, ignoring case and ё/е, as the web's search
-    does.
+    the title and description shown, note and address, and the Kept page's author and texts (#316),
+    ignoring case and ё/е, as the web's search does: both run `shared/cases/linkSearch.json`.
   - `SavedLink`: `title` and `description` are what a Member wrote, `pageTitle` and
     `pageDescription` the page's; `shownDescription()` is `description`, else `pageDescription`;
     `shownTitle()` is `title`, else `pageTitle`, else «Видео» for a Link without an address;
@@ -1324,9 +1324,14 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `FamilyAppLinkPreview/1.0` asking for `text/html`, with no login.
   - `ThreadsReader` takes the post the address names and what its author added in the same thread,
     in order, from the data in the page; replies, and the author's answers to them, are left out.
-    A share address works, by the address it redirects to. A thread is incomplete when the page
-    doesn't hold its end, or when the address names a post from its middle: what is above it is
-    left out.
+    A share address works, by the address it redirects to. From a post in the middle it goes up: a
+    page has at most 15 posts above its own and doesn't say that there are more, so the page of the
+    earliest one is opened next, at most 7 times, until nothing of the author's is above. That first
+    post's page gives the thread. When it isn't got, or leaves out the saved post or the end, what
+    the pages on the way had is kept, in order; it is incomplete unless the first post (no reply, or
+    right under somebody else's post) and the end were among it. A failure on the way up isn't tried
+    again. The Link's address stays as it was saved. An answer under somebody else's post is kept
+    with only the author's own posts next to it.
   - `KeptContent.fitted()` is the limits, for every source: 100 posts, 100,000 characters and 100
     pictures (the covers of videos among them), over them cut and incomplete. The text is only text:
     markup in it stays as it was written.
@@ -2136,6 +2141,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |
   | `links.ThreadsPage` | a test that needs a Threads page: made-up posts in the shape of a real one |
+  | `links.KeptPageRows` | a test of what comes after a page was read: a Link's Kept page, written as the server stores it |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
@@ -2205,6 +2211,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
 - **Shared rule cases** (`RuleCases`; `lists.ItemNamesTest` runs the web's
   `shared/cases/ingredientNames.json`, #255; `links.preview.PageTextsTest`, `pageTexts.json`, #279;
+  `links.LinksQueryTest`, `linkSearch.json`, #316;
   `goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules (`Progress`, `YearMarker`,
   `Streak`, `GoalRowIds`) are called directly on the web's case files, not through HTTP, because the
   cases are the contract both sides keep (spec #167 "Java ports"); what an Assistant reads of them

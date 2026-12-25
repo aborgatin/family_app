@@ -139,6 +139,27 @@ class PostPicturesTest extends PreviewTest {
   }
 
   @Test
+  void aThreadSavedFromItsMiddleHasThePicturesOfEveryPost() throws Exception {
+    String[] texts = {"Аптечка", "1/ Пластыри", "2/ Градусник"};
+    internet.page(
+        POST,
+        ThreadsPage.within("olga.hike", 1, texts)
+            .shows(1, sized(300, 200))
+            .shows(2, sized(200, 300))
+            .shows(3, sized(400, 100))
+            .html());
+    String middle = ThreadsPage.address("olga.hike", 2);
+    internet.page(middle, ThreadsPage.within("olga.hike", 2, texts).html());
+
+    save(middle);
+    LockWaits.waitUntil(() -> kept(boris, film) != null);
+
+    assertThat(sizes())
+        .containsExactly(
+            List.of("PICTURE 300×200"), List.of("PICTURE 200×300"), List.of("PICTURE 400×100"));
+  }
+
+  @Test
   void aPostWithoutTextKeepsItsPictures() throws Exception {
     saved(ThreadsPage.of("olga.hike", "").shows(1, sized(300, 200), sized(200, 300)));
 

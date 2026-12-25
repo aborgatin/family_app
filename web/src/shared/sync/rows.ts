@@ -22,19 +22,24 @@ import {
  * Every local row of `table`, kept up to date as the store changes (local writes and pulls);
  * `undefined` until the first read. The rows are in no particular order: sort them in the feature,
  * and give them the feature's type there (`rows as Child[]`): the store holds what the pull sent.
+ * `ifUnreadable`: what to give when the first read fails, for a screen that can do without them;
+ * else they stay `undefined`. The same array at every render.
  */
-export function useRows(table: SyncedTable): Row[] | undefined {
+export function useRows(table: SyncedTable, ifUnreadable?: Row[]): Row[] | undefined {
   const [rows, setRows] = useState<Row[]>();
   useEffect(() => {
     const subscription = liveQuery(() => localStore.rows(table).toArray()).subscribe({
       next: (value) => {
         setRows(value);
       },
+      error: () => {
+        setRows((read) => read ?? ifUnreadable);
+      },
     });
     return () => {
       subscription.unsubscribe();
     };
-  }, [table]);
+  }, [table, ifUnreadable]);
   return rows;
 }
 

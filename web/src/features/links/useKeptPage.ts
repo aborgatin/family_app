@@ -1,11 +1,12 @@
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
-import { useRowsWith } from '@/shared/sync';
+import { ingredientKey } from '@/shared/ingredientNames';
+import { useRows, useRowsWith, type Row } from '@/shared/sync';
 import type { Link } from './useLinks';
 
 /*
  * What the server keeps of a Link's page (spec #305, #308): the Kept page's own row, with its text,
- * read only where it is shown; and what the Link's row says of it, for lists.
+ * read only where it is shown or searched; and what the Link's row says of it, for lists.
  */
 
 /** A picture of a post, or a video, which has its place there by its cover. */
@@ -35,8 +36,8 @@ interface KeptPageRow {
   id: string;
   linkId: string;
   author: string;
-  /** In order. A `kind` this app doesn't know is left out. */
-  parts: { kind: string; text: string; media?: MediaRow[] }[];
+  /** In order. A `kind` this app doesn't know isn't shown, and may have no text. */
+  parts: { kind: string; text?: string; media?: MediaRow[] }[];
 }
 /** A `kind` this app doesn't know is left out too. */
 type MediaRow = Omit<KeptMedia, 'kind'> & { kind: string };
@@ -56,12 +57,34 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
       author: row.author,
       posts: row.parts
         .filter(({ kind }) => kind === 'POST')
-        .map(({ text, media = [] }) => ({
-          text,
-          media: media.filter(isKnown),
-        })),
+        .map(({ text = '', media = [] }) => ({ text, media: media.filter(isKnown) })),
     };
   }, [rows]);
+}
+
+/** By a Link's id, what the search looks through in its Kept page, each text as `ingredientKey`. */
+export type KeptPageKeys = ReadonlyMap<string, readonly string[]>;
+
+const NONE: Row[] = [];
+
+/**
+ * The author and the texts of every Kept page, for `findLinks`; `undefined` until the local store
+ * is read, none if it can't be: the search then goes by the Links alone. They may be megabytes, so mount it only while there is a search: the texts are read and
+ * made keys once then, not at every letter typed.
+ */
+export function useKeptPageKeys(): KeptPageKeys | undefined {
+  const rows = useRows('kept_page', NONE) as unknown as KeptPageRow[] | undefined;
+  return useMemo(
+    () =>
+      rows &&
+      new Map(
+        rows.map(({ linkId, author, parts }) => [
+          linkId,
+          [author, ...parts.map(({ text = '' }) => text)].map(ingredientKey),
+        ]),
+      ),
+    [rows],
+  );
 }
 
 /** Whether the Link has a Kept page, by its own row. */

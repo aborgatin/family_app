@@ -5,6 +5,7 @@ import static io.github.aborgatin.familyapp.LinkOperations.folderVisibility;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.LinkOperations.move;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
+import static io.github.aborgatin.familyapp.links.KeptPageRows.posts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,7 +16,6 @@ import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -83,12 +83,6 @@ class KeptPagesTest extends PreviewTest {
   Map<String, Object> awaitKept() throws Exception {
     LockWaits.waitUntil(() -> kept(boris) != null);
     return kept(boris);
-  }
-
-  static List<Map<String, Object>> posts(String... texts) {
-    return Arrays.stream(texts)
-        .map(text -> Map.<String, Object>of("kind", "POST", "text", text))
-        .toList();
   }
 
   @Test
@@ -247,7 +241,7 @@ class KeptPagesTest extends PreviewTest {
     return Stream.of(
         ThreadsPage.of("olga.hike", "Раз", "Два").more(),
         ThreadsPage.of("olga.hike", "Раз", "Два").withoutContinuations(),
-        ThreadsPage.after("olga.hike", "olga.hike", 1, "Раз", "Два"));
+        ThreadsPage.of("olga.hike", "Раз", "Два").withoutThoseAbove());
   }
 
   @ParameterizedTest
@@ -263,7 +257,7 @@ class KeptPagesTest extends PreviewTest {
 
   @Test
   void anAnswerUnderSomeoneElsesPostIsWholeWithoutTheirs() throws Exception {
-    answers(POST, 200, ThreadsPage.after("petr.primer", "olga.hike", 1, "Мой ответ").html());
+    answers(POST, 200, ThreadsPage.of("olga.hike", "Мой ответ").under("petr.primer").html());
 
     save(POST);
 
@@ -271,11 +265,139 @@ class KeptPagesTest extends PreviewTest {
     assertThat(field(film, "keptIncomplete")).isEqualTo(false);
   }
 
+  static String[] numbered(int posts) {
+    return numbered(1, posts);
+  }
+
+  static String[] numbered(int first, int last) {
+    return IntStream.rangeClosed(first, last).mapToObj(n -> "№" + n).toArray(String[]::new);
+  }
+
+  /** The site has the thread: the page of each of its posts, as Threads gives it. */
+  void hasThread(String... texts) {
+    hasThreadUnder(new String[0], texts);
+  }
+
+  /** The same thread, answering a post of the last of these accounts. */
+  void hasThreadUnder(String[] accounts, String... texts) {
+    for (int n = 1; n <= texts.length; n++) {
+      answers(
+          ThreadsPage.address("olga.hike", n),
+          200,
+          ThreadsPage.within("olga.hike", n, texts)
+              .under(accounts)
+              .reply("petr.primer", "Чужой ответ", "Ответ автора")
+              .html());
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"2,2", "8,25", "22,25", "25,25", "100,100"})
+  void aThreadSavedFromItsMiddleIsKeptWholeFromItsFirstPost(int saved, int there) throws Exception {
+    hasThread(numbered(there));
+    String address = ThreadsPage.address("olga.hike", saved);
+
+    save(address);
+
+    assertThat(awaitKept()).containsEntry("parts", posts(numbered(there)));
+    assertThat(SyncRequests.fields(boris, "link", film))
+        .containsEntry("address", address)
+        .containsEntry("keptPosts", there)
+        .containsEntry("keptIncomplete", false);
+  }
+
+  @Test
+  void theWayUpAThreadEndsAndWhatWasFoundIsKeptInOrder() throws Exception {
+    hasThread(numbered(200));
+
+    save(ThreadsPage.address("olga.hike", 200));
+
+    List<Map<String, Object>> parts = parts(awaitKept());
+    assertThat(parts).hasSizeGreaterThan(50);
+    int first = Integer.parseInt(((String) parts.get(0).get("text")).substring(1));
+    assertThat(first).isGreaterThan(1);
+    assertThat(parts).isEqualTo(posts(numbered(first, first + parts.size() - 1)));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+    assertThat(reads).hasSizeLessThan(10);
+  }
+
+  @SuppressWarnings("unchecked") // JsonPath returns the JSON objects as Maps.
+  static List<Map<String, Object>> parts(Map<String, Object> kept) {
+    return (List<Map<String, Object>>) kept.get("parts");
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {404, 503})
+  void whatWasFoundIsKeptWhenAPostAboveIsNotGiven(int status) throws Exception {
+    hasThread(numbered(25));
+    answers(ThreadsPage.address("olga.hike", 7), status, "");
+
+    save(ThreadsPage.address("olga.hike", 22));
+
+    assertThat(awaitKept()).containsEntry("parts", posts(numbered(7, 25)));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+  }
+
+  @Test
+  void aThreadWhoseFirstPostWasSeenIsWholeWithoutItsOwnPage() throws Exception {
+    hasThread(numbered(5));
+    answers(POST, 503, "");
+
+    save(ThreadsPage.address("olga.hike", 3));
+
+    assertThat(awaitKept()).containsEntry("parts", posts(numbered(5)));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+  }
+
+  /** As when the author went on from one post twice, or the thread is longer than a page has. */
+  @Test
+  void theSavedPostIsKeptWhenTheFirstPostsPageDoesNotHaveIt() throws Exception {
+    hasThread("Раз", "Два", "Три");
+    answers(POST, 200, ThreadsPage.of("olga.hike", "Раз", "Другое").html());
+
+    save(ThreadsPage.address("olga.hike", 3));
+
+    assertThat(awaitKept()).containsEntry("parts", posts("Раз", "Два", "Три"));
+  }
+
+  @Test
+  void theEndOfAThreadIsKeptWhenOnlyTheSavedPostsPageHasIt() throws Exception {
+    hasThread(numbered(5));
+    answers(POST, 200, ThreadsPage.of("olga.hike", numbered(3)).more().html());
+
+    save(ThreadsPage.address("olga.hike", 3));
+
+    assertThat(awaitKept()).containsEntry("parts", posts(numbered(5)));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+  }
+
+  @Test
+  void anAnswerToAReplyInTheAuthorsOwnThreadIsKeptAlone() throws Exception {
+    answers(
+        POST,
+        200,
+        ThreadsPage.of("olga.hike", "Мой ответ").under("olga.hike", "petr.primer").html());
+
+    save(POST);
+
+    assertThat(awaitKept()).containsEntry("parts", posts("Мой ответ"));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+  }
+
+  @Test
+  void anAnswerInTwoPostsUnderSomeoneElsesIsKeptFromItsOwnFirst() throws Exception {
+    hasThreadUnder(new String[] {"petr.primer"}, "Мой ответ", "И ещё");
+
+    save(ThreadsPage.address("olga.hike", 2));
+
+    assertThat(awaitKept()).containsEntry("parts", posts("Мой ответ", "И ещё"));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+  }
+
   @ParameterizedTest
   @CsvSource({"100,100,false", "101,100,true"})
   void aThreadIsKeptUpToAHundredPosts(int there, int kept, boolean incomplete) throws Exception {
-    String[] texts = IntStream.rangeClosed(1, there).mapToObj(n -> "№" + n).toArray(String[]::new);
-    answers(POST, 200, ThreadsPage.of("olga.hike", texts).html());
+    answers(POST, 200, ThreadsPage.of("olga.hike", numbered(there)).html());
 
     save(POST);
 

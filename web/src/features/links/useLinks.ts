@@ -18,6 +18,7 @@ import { addressProblem, fullAddress } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
 import { useHasDownloader } from './useDownloads';
 import { requestKeptPage } from './keptPagesApi';
+import type { KeptPageKeys } from './useKeptPage';
 import { requestDownload, uploadVideo } from './videosApi';
 
 const MAX_TITLE = 300;
@@ -188,15 +189,22 @@ export function foldersFor(
 }
 
 /**
- * The Links whose title or description shown, note or address contains `text`, compared as names are
- * (ignoring case and ё/е), as the server's `LinkQueries.search` does.
+ * The Links whose title or description shown, note or address, or whose Kept page's author or a text
+ * of it, contains `text`, compared as names are (ignoring case and ё/е), as the server's
+ * `LinkQueries.search` does (`cases/linkSearch.json`).
  */
-export function findLinks(links: readonly Link[], text: string, t: TFunction): Link[] {
+export function findLinks(
+  links: readonly Link[],
+  keptPages: KeptPageKeys,
+  text: string,
+  t: TFunction,
+): Link[] {
   const wanted = ingredientKey(text);
-  return links.filter((link) =>
-    [shownTitle(link, t), shownDescription(link), link.note, link.address].some(
-      (field) => field !== null && ingredientKey(field).includes(wanted),
-    ),
+  return links.filter(
+    (link) =>
+      [shownTitle(link, t), shownDescription(link), link.note, link.address].some(
+        (field) => field !== null && ingredientKey(field).includes(wanted),
+      ) || keptPages.get(link.id)?.some((key) => key.includes(wanted)),
   );
 }
 

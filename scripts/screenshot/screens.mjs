@@ -5298,6 +5298,20 @@ export default {
         { waitFor: "role=link[name=/^Дюны на закате/]" },
       ],
     },
+    // A Link found by the text of a later post of its Kept page only (#316).
+    {
+      name: "links-search-kept",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        keptPages,
+        { click: 'role=banner >> role=link[name="Ссылки"]' },
+        { fill: 'role=searchbox[name="Поиск"]', value: "котелок" },
+        { waitFor: "role=link[name=/^Что взять/]" },
+      ],
+    },
     // A Link found whose picture can't be loaded shows its source's icon.
     {
       name: "links-search-picture-missing",
@@ -5636,7 +5650,11 @@ export default {
       steps: [...cinemaFolder, postPictures],
     },
     postPicturesLink("link-post-carousel", "/^Зимние мульт/", picturesDrawn),
-    postPicturesLink("link-post-video-cover", "/^Зимние мульт/", swipeStrip, picturesDrawn),
+    {
+      ...postPicturesLink("link-post-video-cover", "/^Зимние мульт/", swipeStrip, picturesDrawn),
+      // Chrome moves a strip back to its start for a full-page shot.
+      fullPage: false,
+    },
     postPicturesLink("link-post-picture", "/^Лес за городом/", picturesDrawn),
     postPicturesLink("link-post-without-text", "/^Каток/", picturesDrawn),
     postPicturesLink(

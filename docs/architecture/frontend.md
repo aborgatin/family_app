@@ -433,10 +433,12 @@ code that touches IndexedDB or the sync API:
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
   - `useTablePulled(table)`: the same for one table: also `false` just after an update of the app
     adds it, until the full pull (the screen «Главный экран», #234);
-  - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
-    unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
+  - `useRows(table, ifUnreadable?)`: every local row, live (Dexie `liveQuery`), `undefined` until
+    the first read; unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
+    `ifUnreadable` is given when the first read fails, for a screen that can do without these rows
+    (else they stay `undefined`);
   - `useRowsWith(table, key, value)`: the same, only the rows whose `key`, an index of the table, is
-    `value`: for rows too large to read them all (a Link's Kept page, #308);
+    `value`: for rows too large to read them all for one (a Link's Kept page, #308);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
     table on the local store; `load` is a `LocalLoad` (`loading` until the first read, then
     `ready` with the rows sorted by `inOrder`; it never fails); `save` is `upsertRow`, `remove`
@@ -1911,16 +1913,21 @@ the cards the Member may see (their own and the Children's); the client still fi
   same rule on the server. A Folder's own «+» offers that Folder instead.
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`; `fullAddress`, on the web only,
   adds the «https://» left out of «youtu.be/dune» before saving; `linkSource`: Instagram, YouTube,
-  Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's never
-  from a Shared Folder into a Private one), `findLinks` (the title and description shown, note,
-  address, ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео»
-  without an address), `shownDescription` (the Members', else the page's, #281), `change` (a title
-  or description equal to the page's, or empty, is saved as `null`, none of the Members' own, #282),
-  `shownName` (the title shown, else note, else address).
+  Telegram, Threads or any site by its host; `sourceName`, the host, but «Threads» for both hosts of
+  Threads), `foldersFor` (where a Link may go: the other Member's never from a Shared Folder into a
+  Private one), `findLinks` (the title and description shown, note, address, and the Kept page's
+  author and texts, ignoring case and ё/е; both sides run `shared/cases/linkSearch.json`),
+  `shownTitle` (the Members', else the page's, else «Видео» without an address), `shownDescription`
+  (the Members', else the page's, #281), `change` (a title or description equal to the page's, or
+  empty, is saved as `null`, none of the Members' own, #282), `shownName` (the title shown, else
+  note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
-  text is in the address (`?q=`), so back from a Link finds it again. With no Folder, an
-  `EmptyState` offers to make one.
+  text is in the address (`?q=`), so back from a Link finds it again. The Kept pages (#316) are
+  read and made keys (`useKeptPageKeys`) once, when a search begins, not at every letter; «Ничего не
+  нашлось» waits for them; if this device can't read them, the search goes by the Links alone. The
+  results follow the field by `useDeferredValue`, so a letter that finds hundreds never holds up the
+  next. With no Folder, an `EmptyState` offers to make one.
 - **A Folder** (`FolderPage`): its Links; «+», and in «⋯» its Pin, on a Shared one
   «Без уведомлений» (its Mute; «Включить уведомления» once Muted, #264), and «Настройки папки»
   (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
@@ -1980,8 +1987,8 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
   Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
   «25 постов», a single post's «16 фото» (nothing without pictures), «сохраняем пост» or «пост не
-  скачался», before a video's mark. The text is a row of its own, read only where it is shown:
-  `useKeptPage(linkId)`, over `useRowsWith`, which reads by an index.
+  скачался», before a video's mark. The text is a row of its own, read only where it is shown or
+  searched: `useKeptPage(linkId)`, over `useRowsWith`, which reads by an index.
   - `KeptPageSection`, on the Link's screen under the video: the first post's pictures, the author
     and the first post, by the kit's `CutText` whole up to 8 lines; a longer one, and any thread,
     with «Читать полностью». «Сохранено не полностью» stands under it. While there is none:
@@ -2034,7 +2041,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
   Link goes into it.
 - Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
-  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkAddress.test.ts` and
+  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkSearch.test.tsx`,
+  `links/linkAddress.test.ts` and
   `links/descriptionLine.test.ts`.
 
 ## Recipes
@@ -2265,6 +2273,7 @@ helper a second test file needs moves here.
 | `liveUpdates()` (`@/test/eventSource`) | the live-update connection the app made, opened, to `emit` on |
 | `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`) | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
+| `makeUnreadable(table)` (`@/test/unreadableTable`) | a screen on a device whose store can't read a table: every read of the whole table fails, until `vi.restoreAllMocks()` |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow`, `itemHistoryRow` (`@/test/fixtures`) | Lists, Categories, Items and names of the Item history to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |

@@ -13,7 +13,7 @@ import java.util.List;
  */
 public record KeptContent(String author, List<PagePart> parts, boolean incomplete) {
 
-  private static final int MAX_POSTS = 100;
+  static final int MAX_POSTS = 100;
 
   /** Of all the parts together, the covers of videos too: each is a file to keep. */
   private static final int MAX_PICTURES = 100;
