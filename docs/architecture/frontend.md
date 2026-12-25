@@ -2316,7 +2316,7 @@ helper a second test file needs moves here.
 | `renderApp(path, { offline })` (`@/test/renderApp`) | any screen test: mounts the whole app at `path`; render twice for an app restart |
 | `syncServer` (`@/test/syncServer`) | any synced data: `seed` rows, `change` as the other Member, read `row`/`pushes`, `goOffline`, `holdPulls` |
 | `server` (`@/test/server`) | a non-sync endpoint: `server.use(http.get(…))` for that test |
-| `network` (`@/test/network`) | a real loss of signal: every request fails, whatever handler would answer |
+| `network` (`@/test/network`) | a real loss of signal: every request fails, whatever handler would answer; `answered()` first, when a late answer would undo what the test shows |
 | `FakeEventSource` (`@/test/eventSource`) | live updates: `latest().emit('changed', …)`, a dropped connection |
 | `reconnect()` (`@/test/syncServer`) | the connection is back after `goOffline()`: the app notices (`online` event) and sends what is waiting |
 | `announceChanges()` (`@/test/syncServer`) | the server announces its latest Version on that connection, as after the other Member's commit: the app pulls |

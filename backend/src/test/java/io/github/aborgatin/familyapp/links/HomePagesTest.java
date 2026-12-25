@@ -616,7 +616,7 @@ class HomePagesTest extends PreviewTest {
   @Test
   void anArticleStillToBeReadWhenTheTrialEndedDoesNotWaitForHome() throws Exception {
     save(ArticlePage.ADDRESS);
-    KeptPageRows.queue(jdbc, film, ArticlePage.ADDRESS, "SAVING");
+    KeptPageRows.queue(jdbc, film, ArticlePage.ADDRESS, PageState.SAVING);
 
     pagesRead();
 
@@ -628,7 +628,7 @@ class HomePagesTest extends PreviewTest {
   void anArticleThatWaitedForHomeWhenTheTrialEndedHasFailedWhetherOrNotAnyoneIsThere()
       throws Exception {
     save(ArticlePage.ADDRESS);
-    KeptPageRows.queue(jdbc, film, ArticlePage.ADDRESS, WAITING);
+    KeptPageRows.queue(jdbc, film, ArticlePage.ADDRESS, PageState.WAITING_FOR_HOME);
 
     pages.endLost(); // What the app does by itself every few minutes.
 

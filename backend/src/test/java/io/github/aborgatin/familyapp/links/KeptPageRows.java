@@ -57,15 +57,15 @@ public final class KeptPageRows {
 
   /**
    * The page of the Link was asked for before now, and is still to be read: here, or at home in the
-   * state {@code WAITING_FOR_HOME}, where it has all of its time left.
+   * state {@link PageState#WAITING_FOR_HOME}, where it has all of its time left.
    */
-  static void queue(JdbcTemplate jdbc, UUID linkId, String address, String state) {
-    jdbc.update("UPDATE link SET page_state = ? WHERE id = ?", state, linkId);
+  static void queue(JdbcTemplate jdbc, UUID linkId, String address, PageState state) {
+    jdbc.update("UPDATE link SET page_state = ? WHERE id = ?", state.name(), linkId);
     jdbc.update(
         "INSERT INTO pending_kept_page (link_id, address, due_at) VALUES (?, ?, now() - interval '1 year')",
         linkId,
         address);
-    if (state.equals("WAITING_FOR_HOME")) {
+    if (state == PageState.WAITING_FOR_HOME) {
       jdbc.update(
           """
           UPDATE pending_kept_page SET for_home = TRUE, gives_up_at = now() + interval '10 years'

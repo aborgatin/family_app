@@ -2313,7 +2313,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `links.ArticlePage` | a test that needs an article: a made-up page of any site, the text among what isn't it |
   | `links.TestDownloader` | a test that needs a downloader, the server's or the home one: takes jobs and reports them |
   | `links.HomeComputer` | a test of pages from the home downloader: what each address answers at home, and page jobs done to their end |
-  | `links.KeptPageRows` | a test of what comes after a page was read: a Link's Kept page, written as the server stores it |
+  | `links.KeptPageRows` | a test of what comes after a page was read, or while it waits: a Link's Kept page, a post's or an article's, or its place in the queue, here or at home, written as the server stores them |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
 

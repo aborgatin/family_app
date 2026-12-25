@@ -53,9 +53,9 @@ export function LinkPage() {
   const { linkId } = useParams();
   const links = useLinks();
   const page = useKeptPage(linkId ?? '');
-  useLeaveGonePicture(links, linkId, page);
   const { load } = links;
   const link = load.status === 'ready' ? load.value.find(({ id }) => id === linkId) : undefined;
+  useLeaveGonePicture(link, load.status === 'ready', page);
   if (link === undefined) {
     return <LinksMissing loading={load.status === 'loading'} text={t('links.notFound')} />;
   }

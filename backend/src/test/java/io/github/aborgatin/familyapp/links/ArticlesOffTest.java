@@ -58,7 +58,7 @@ class ArticlesOffTest extends PreviewTest {
   void anArticleStillToBeReadWhenTheTrialEndedHasFailedAtOnce() throws Exception {
     internet.page(ADDRESS, ArticlePage.with("").html());
     save(ADDRESS);
-    KeptPageRows.queue(jdbc, film, ADDRESS, "SAVING");
+    KeptPageRows.queue(jdbc, film, ADDRESS, PageState.SAVING);
 
     pagesRead();
 

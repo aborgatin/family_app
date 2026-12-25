@@ -339,33 +339,35 @@ class PostVideoTest extends PreviewTest {
 
   // Again
 
+  /** Where the page names the video of {@link #FILE} later. */
+  static final String SECOND = "http://video.example/first.mp4?e=2";
+
   @Test
   void aVideoNotGotIsTriedTwiceMoreEachTimeWithTheAddressThePageNamesThen() throws Exception {
     internet.answers(FILE, 403, "text/plain", new byte[0]);
     saveWithVideo();
     othersTried();
     assertOnlyThePost("DOWNLOADING");
-    String second = "http://video.example/first.mp4?e=2";
-    internet.answers(second, 503, "text/plain", new byte[0]);
+    internet.answers(SECOND, 503, "text/plain", new byte[0]);
     internet.page(
-        POST, ThreadsPage.of("olga.hike", "Аптечка").shows(1, video(COVER, second)).html());
+        POST, ThreadsPage.of("olga.hike", "Аптечка").shows(1, video(COVER, SECOND)).html());
 
     clock.later(Duration.ofMinutes(1));
     othersTried();
     assertThat(internet.requests(FILE)).isEqualTo(1);
-    assertThat(internet.requests(second)).isEqualTo(1);
+    assertThat(internet.requests(SECOND)).isEqualTo(1);
     assertOnlyThePost("DOWNLOADING");
     clock.later(Duration.ofMinutes(59));
     othersTried();
-    assertThat(internet.requests(second)).isEqualTo(1);
+    assertThat(internet.requests(SECOND)).isEqualTo(1);
     clock.later(Duration.ofMinutes(1));
     othersTried();
 
-    assertThat(internet.requests(second)).isEqualTo(2);
+    assertThat(internet.requests(SECOND)).isEqualTo(2);
     assertOnlyThePost("FAILED");
     clock.later(Duration.ofDays(1));
     othersTried();
-    assertThat(internet.requests(second)).isEqualTo(2);
+    assertThat(internet.requests(SECOND)).isEqualTo(2);
   }
 
   @Test
@@ -404,8 +406,6 @@ class PostVideoTest extends PreviewTest {
   }
 
   // Of a page only the computer at home gets
-
-  static final String SECOND = "http://video.example/first.mp4?e=2";
 
   /** At home the site gives the post, with its video's file at this address. */
   HomeComputer givesAtHome(String file) {

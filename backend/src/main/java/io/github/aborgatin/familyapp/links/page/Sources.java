@@ -67,8 +67,7 @@ public class Sources {
    * and the site is no source's. {@link #know} never says so of one: nothing is read by itself.
    */
   public boolean mayHaveArticle(@Nullable String address) {
-    return articles.on()
-        && PageFetch.address(address).filter(page -> !isAtSource(page)).isPresent();
+    return articles.on() && isAtNoSource(address);
   }
 
   /**
@@ -76,8 +75,12 @@ public class Sources {
    * for before it ended is not to be had any more, here or at home.
    */
   public boolean isArticleTurnedOff(String address) {
-    return !articles.on()
-        && PageFetch.address(address).filter(page -> !isAtSource(page)).isPresent();
+    return !articles.on() && isAtNoSource(address);
+  }
+
+  /** Whether it is the address of a page, on a site that is no source's. */
+  private boolean isAtNoSource(@Nullable String address) {
+    return PageFetch.address(address).filter(page -> !isAtSource(page)).isPresent();
   }
 
   private boolean isAtSource(URI address) {
