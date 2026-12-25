@@ -1,5 +1,5 @@
 {
-  "_about": "The count of paid Lessons left, the next and the past Lessons of a Course on the day `today` (spec #330, ADR-0017; courseLessons.ts), run by the web's courseLessons.test.ts, and by the server once it has the rule. A new kind of record in `course`, of answer in `expected` or of mark on a Lesson in `next` is a new optional field, so the cases already here stay as they are: a record left out of `course` means the Course has none, an answer left out of `expected` is not checked by that case, and a Lesson with only its `day` is an ordinary one. In `changes`, a `scheduledDay` of null is an added Lesson, and only that has an `id` here (the others' is made of the Course and the day); in a Lesson, `movedFrom` is the scheduled day of one that is on another day, `addedId` the id of an added one, `cancelled` and `stillCounts` are there only when true. On one day the scheduled Lesson comes first, then the moved ones by scheduled day, then the added ones by id; `past` is the other way round, newest first. In `breaks`, a `lastDay` of null is a Break without a known end. A Course finished on a day has a version without weekdays from the next one, and one resumed a version from the day it was resumed on; `finishedDay`, left out unless it matters, is the last day of one still finished: it has no Lesson after it, whatever records are left. Weekdays are ISO numbers, 1 is Monday. 2026-12-21 is a Monday, 2026-12-25 a Friday.",
+  "_about": "The count of paid Lessons left, the next and the past Lessons of a Course, and whether it is due a Payment, on the day `today` (spec #330, ADR-0017; courseLessons.ts), run by the web's courseLessons.test.ts, and by the server once it has the rule. A new kind of record in `course`, of answer in `expected` or of mark on a Lesson in `next` is a new optional field, so the cases already here stay as they are: a record left out of `course` means the Course has none, an answer left out of `expected` is not checked by that case, and a Lesson with only its `day` is an ordinary one. In `changes`, a `scheduledDay` of null is an added Lesson, and only that has an `id` here (the others' is made of the Course and the day); in a Lesson, `movedFrom` is the scheduled day of one that is on another day, `addedId` the id of an added one, `cancelled` and `stillCounts` are there only when true. On one day the scheduled Lesson comes first, then the moved ones by scheduled day, then the added ones by id; `past` is the other way round, newest first. In `breaks`, a `lastDay` of null is a Break without a known end. A Course finished on a day has a version without weekdays from the next one, and one resumed a version from the day it was resumed on; `finishedDay`, left out unless it matters, is the last day of one still finished: it has no Lesson after it, whatever records are left. `due` is whether the Course is due a Payment (GLOSSARY \"Due a Payment\"); for it `dueAt` left out is `FIRST_UNPAID`, and `resumedDay`, left out unless it matters, is the day a finished Course was last resumed on. Weekdays are ISO numbers, 1 is Monday. 2026-12-21 is a Monday, 2026-12-25 a Friday.",
   "cases": [
     {
       "name": "a Lesson whose day is over uses up a paid one, today's not yet",
@@ -2513,6 +2513,1582 @@
             "day": "2026-12-04"
           }
         ]
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: the first Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2026-12-04",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: paid that day, not any more",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-04",
+      "expected": {
+        "left": 2,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: nor the day after it",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-05",
+      "expected": {
+        "left": 1,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: nor on the second Lesson's day, a paid one",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-11",
+      "expected": {
+        "left": 1,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: nor the day after that, with none left",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-12",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: nor the day before the third Lesson",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-17",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: again on the third Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-18",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: still the day after it, now in debt",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          }
+        ]
+      },
+      "today": "2026-12-19",
+      "expected": {
+        "left": -1,
+        "due": true
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: paid on the third Lesson's day, not any more",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          },
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-18"
+          }
+        ]
+      },
+      "today": "2026-12-18",
+      "expected": {
+        "left": 2,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: nor on the fourth Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          },
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-18"
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 1,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the first unpaid, a Package of 2: again on the fifth Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-04"
+          },
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-18"
+          }
+        ]
+      },
+      "today": "2027-01-01",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "due at the last paid, a Package of 2: not on the first Lesson's day, with two left",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "dueAt": "LAST_PAID",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2026-12-04",
+      "expected": {
+        "left": 2,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the last paid, a Package of 2: nor the day after it, with one left",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "dueAt": "LAST_PAID",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2026-12-05",
+      "expected": {
+        "left": 1,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the last paid, a Package of 2: on the second Lesson's day, the last paid one",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "dueAt": "LAST_PAID",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2026-12-11",
+      "expected": {
+        "left": 1,
+        "due": true
+      }
+    },
+    {
+      "name": "due at the last paid, a Package of 2: still the day after it, with none left",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "dueAt": "LAST_PAID",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2026-12-12",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "due at the last paid, a Package of 2: paid that day, not any more",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "dueAt": "LAST_PAID",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-11"
+          }
+        ]
+      },
+      "today": "2026-12-11",
+      "expected": {
+        "left": 3,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the last paid, a Package of 2: nor on the third Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "dueAt": "LAST_PAID",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-11"
+          }
+        ]
+      },
+      "today": "2026-12-18",
+      "expected": {
+        "left": 2,
+        "due": false
+      }
+    },
+    {
+      "name": "due at the last paid, a Package of 2: again on the fourth Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "dueAt": "LAST_PAID",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 2,
+            "paidDay": "2026-12-11"
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 1,
+        "due": true
+      }
+    },
+    {
+      "name": "due at the last paid: on the day of an unpaid Lesson too",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "dueAt": "LAST_PAID",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2026-12-04",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "not due without a Lesson yet, even in debt",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": -2,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2026-12-03",
+      "expected": {
+        "left": -2,
+        "due": false
+      }
+    },
+    {
+      "name": "a Payment smaller than the debt, dated the day before the Lesson: due on the Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 1,
+            "paidDay": "2026-12-24"
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": -2,
+        "due": true
+      }
+    },
+    {
+      "name": "a Payment smaller than the debt, dated the day before the Lesson: due after it too",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 1,
+            "paidDay": "2026-12-24"
+          }
+        ]
+      },
+      "today": "2026-12-27",
+      "expected": {
+        "left": -3,
+        "due": true
+      }
+    },
+    {
+      "name": "a Payment smaller than the debt, dated the Lesson's day: not due",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 1,
+            "paidDay": "2026-12-25"
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": -2,
+        "due": false
+      }
+    },
+    {
+      "name": "a Payment smaller than the debt, dated after the Lesson's day: not due",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 1,
+            "paidDay": "2026-12-26"
+          }
+        ]
+      },
+      "today": "2026-12-27",
+      "expected": {
+        "left": -3,
+        "due": false
+      }
+    },
+    {
+      "name": "a Payment smaller than the debt, due again on the next Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "payments": [
+          {
+            "lessons": 1,
+            "paidDay": "2026-12-25"
+          }
+        ]
+      },
+      "today": "2027-01-01",
+      "expected": {
+        "left": -3,
+        "due": true
+      }
+    },
+    {
+      "name": "a cancelled Lesson: not due on its day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "a cancelled Lesson that still counts: not due on its day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": true
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "a cancelled Lesson that still counts: not due the day after it, in debt",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": true
+          }
+        ]
+      },
+      "today": "2026-12-26",
+      "expected": {
+        "left": -1,
+        "due": false
+      }
+    },
+    {
+      "name": "a cancelled Lesson: still due since the one before it",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": -1,
+        "due": true
+      }
+    },
+    {
+      "name": "a cancelled Lesson: still due the day after it, since the one before it",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 2,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-26",
+      "expected": {
+        "left": -1,
+        "due": true
+      }
+    },
+    {
+      "name": "a cancelled Lesson before the last one keeps its paid one: not due yet",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-18",
+            "cancelled": true,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 1,
+        "due": false
+      }
+    },
+    {
+      "name": "a cancelled Lesson before the last one that still counts uses it up: due",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-18",
+            "cancelled": true,
+            "stillCounts": true
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "a cancelled Lesson and an added one on its day: due",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-25",
+            "cancelled": true,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-12-25",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "a Lesson moved ahead: not due on its scheduled day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-29",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "a Lesson moved ahead: due on its new day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-25",
+            "day": "2026-12-29",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-29",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "a Lesson moved earlier: due on its new day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 4,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2027-01-01",
+            "day": "2026-12-28",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-28",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "an added Lesson: due on its day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 4,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-12-28",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-28",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "an added Lesson of a Course without weekdays: due on its day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": []
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-12-25",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "two Lessons on one day, one of them paid: not due, the morning had one left",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 1,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": []
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2026-12-25",
+            "cancelled": false,
+            "stillCounts": false
+          },
+          {
+            "id": "a0000000-0000-4000-8000-000000000002",
+            "scheduledDay": null,
+            "day": "2026-12-25",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2026-12-26",
+      "expected": {
+        "left": -1,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered at 0: not due the day before it",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2026-12-20",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered at 0: not due on its first day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2026-12-21",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered at 0: not due on its last day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2027-01-09",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered at 0: not due the day after it",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2027-01-10",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered at 0: not due the day before the next Lesson",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2027-01-14",
+      "expected": {
+        "left": 0,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered at 0: due on the next Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 3,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2027-01-15",
+      "expected": {
+        "left": 0,
+        "due": true
+      }
+    },
+    {
+      "name": "a Break entered in debt: due the day before it",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2026-12-20",
+      "expected": {
+        "left": -3,
+        "due": true
+      }
+    },
+    {
+      "name": "a Break entered in debt: not due on its first day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2026-12-21",
+      "expected": {
+        "left": -3,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered in debt: not due on its last day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2027-01-09",
+      "expected": {
+        "left": -3,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered in debt: not due the day after it",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2027-01-10",
+      "expected": {
+        "left": -3,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered in debt: not due the day before the next Lesson",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2027-01-14",
+      "expected": {
+        "left": -3,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break entered in debt: due on the next Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2027-01-15",
+      "expected": {
+        "left": -3,
+        "due": true
+      }
+    },
+    {
+      "name": "a Break without a known end: not due",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": null
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": -3,
+        "due": false
+      }
+    },
+    {
+      "name": "a Break still to come: due until it begins",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-28",
+            "lastDay": "2027-01-09"
+          }
+        ]
+      },
+      "today": "2026-12-27",
+      "expected": {
+        "left": -4,
+        "due": true
+      }
+    },
+    {
+      "name": "an added Lesson inside a Break: not due on its day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2027-01-05",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2027-01-05",
+      "expected": {
+        "left": -3,
+        "due": false
+      }
+    },
+    {
+      "name": "an added Lesson inside a Break: not due after the Break either",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2027-01-05",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2027-01-10",
+      "expected": {
+        "left": -4,
+        "due": false
+      }
+    },
+    {
+      "name": "an added Lesson on the last day of a Break: not due the day after",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          }
+        ],
+        "changes": [
+          {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "scheduledDay": null,
+            "day": "2027-01-09",
+            "cancelled": false,
+            "stillCounts": false
+          }
+        ]
+      },
+      "today": "2027-01-10",
+      "expected": {
+        "left": -4,
+        "due": false
+      }
+    },
+    {
+      "name": "of two ended Breaks the later one decides, in whatever order they come",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "breaks": [
+          {
+            "firstDay": "2026-12-21",
+            "lastDay": "2027-01-09"
+          },
+          {
+            "firstDay": "2026-12-10",
+            "lastDay": "2026-12-12"
+          }
+        ]
+      },
+      "today": "2027-01-10",
+      "expected": {
+        "left": -2,
+        "due": false
+      }
+    },
+    {
+      "name": "finished: not due, on its last Lesson's day either",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "finishedDay": "2026-12-25",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          },
+          {
+            "appliesFrom": "2026-12-26",
+            "weekdays": []
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": -3,
+        "due": false
+      }
+    },
+    {
+      "name": "finished: not due later",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "finishedDay": "2026-12-25",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          },
+          {
+            "appliesFrom": "2026-12-26",
+            "weekdays": []
+          }
+        ]
+      },
+      "today": "2027-01-20",
+      "expected": {
+        "left": -4,
+        "due": false
+      }
+    },
+    {
+      "name": "resumed in debt: not due that day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "resumedDay": "2027-01-13",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          },
+          {
+            "appliesFrom": "2026-12-26",
+            "weekdays": []
+          },
+          {
+            "appliesFrom": "2027-01-13",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2027-01-13",
+      "expected": {
+        "left": -4,
+        "due": false
+      }
+    },
+    {
+      "name": "resumed in debt: not due the day before the next Lesson",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "resumedDay": "2027-01-13",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          },
+          {
+            "appliesFrom": "2026-12-26",
+            "weekdays": []
+          },
+          {
+            "appliesFrom": "2027-01-13",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2027-01-14",
+      "expected": {
+        "left": -4,
+        "due": false
+      }
+    },
+    {
+      "name": "resumed in debt: due on the next Lesson's day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "resumedDay": "2027-01-13",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          },
+          {
+            "appliesFrom": "2026-12-26",
+            "weekdays": []
+          },
+          {
+            "appliesFrom": "2027-01-13",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2027-01-15",
+      "expected": {
+        "left": -4,
+        "due": true
+      }
+    },
+    {
+      "name": "resumed on a Lesson's day: due that day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 0,
+        "resumedDay": "2027-01-15",
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          },
+          {
+            "appliesFrom": "2026-12-26",
+            "weekdays": []
+          },
+          {
+            "appliesFrom": "2027-01-15",
+            "weekdays": [5]
+          }
+        ]
+      },
+      "today": "2027-01-15",
+      "expected": {
+        "left": -4,
+        "due": true
       }
     }
   ]

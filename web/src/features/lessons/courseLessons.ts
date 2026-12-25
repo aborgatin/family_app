@@ -4,6 +4,7 @@ import type {
   CourseBreak,
   CoursePayment,
   CourseSchedule,
+  DueAt,
   LessonChange,
 } from './courseRows';
 
@@ -20,13 +21,16 @@ type ScheduleVersion = Pick<CourseSchedule, 'appliesFrom' | 'weekdays'>;
 type BreakDays = Pick<CourseBreak, 'firstDay' | 'lastDay'>;
 
 /** What is stored of one Course that its Lessons and its count come from. */
-export interface CourseRecords extends Pick<Course, 'firstDay' | 'finishedDay' | 'alreadyPaid'> {
+export interface CourseRecords extends Pick<
+  Course,
+  'firstDay' | 'finishedDay' | 'resumedDay' | 'alreadyPaid' | 'dueAt'
+> {
   /** The versions of its schedule, in any order. */
   schedules: readonly ScheduleVersion[];
   /** Its Breaks, the ended ones too, in any order. */
   breaks: readonly BreakDays[];
   /** Its Payments, in any order. */
-  payments: readonly Pick<CoursePayment, 'lessons'>[];
+  payments: readonly Pick<CoursePayment, 'lessons' | 'paidDay'>[];
   /** Its cancelled, moved and added Lessons, in any order. */
   changes: readonly ChangeRecord[];
 }
@@ -96,6 +100,33 @@ export function courseLessons(course: CourseRecords, today: string): CourseLesso
     .filter((lesson, index) => index < NEXT_LESSONS || isChanged(lesson));
   const paid = course.payments.reduce((sum, { lessons }) => sum + lessons, course.alreadyPaid);
   return { left: paid - past.filter(usesUpOne).length, next, past };
+}
+
+/** At how many paid Lessons left a Course is due a Payment, or fewer, by its `dueAt`. */
+export const DUE_AT_LEFT: Record<DueAt, number> = { FIRST_UNPAID: 0, LAST_PAID: 1 };
+
+/**
+ * Whether the Course is due a Payment on the day `today` (GLOSSARY "Due a Payment"); `lessons` are
+ * its `courseLessons` of that day. The latest Lesson that isn't cancelled, today's or a past one,
+ * decides: how many paid ones were left on its morning, and that no Payment is dated that day or
+ * later. One before the end of a Break or before the Course was resumed no longer does.
+ */
+export function isDue(course: CourseRecords, lessons: CourseLessons, today: string): boolean {
+  const { finishedDay, resumedDay, dueAt, breaks, payments } = course;
+  if (finishedDay !== null || breaks.some((days) => isInBreak(days, today))) return false;
+
+  const { left, next, past } = lessons;
+  const latest = [...next.filter(({ day }) => day === today), ...past].find(
+    ({ cancelled }) => cancelled !== true,
+  )?.day;
+  if (latest === undefined || (resumedDay !== null && latest < resumedDay)) return false;
+  const isBeforeBreakEnd = breaks.some(
+    ({ lastDay }) => lastDay !== null && lastDay < today && latest <= lastDay,
+  );
+  if (isBeforeBreakEnd || payments.some(({ paidDay }) => paidDay >= latest)) return false;
+
+  const usedSince = past.filter((lesson) => lesson.day >= latest && usesUpOne(lesson)).length;
+  return left + usedSince <= DUE_AT_LEFT[dueAt];
 }
 
 /** Whether the Lesson uses up a paid one once its day is over. */
