@@ -112,6 +112,16 @@ describe('«Сохранить текст» in «⋯»', () => {
     });
   });
 
+  it('is there for Telegram’s own site, which has no posts', async () => {
+    keepsArticles();
+    syncServer.seed('link', [{ ...article, address: 'https://telegram.org/blog/a' }]);
+    const user = userEvent.setup();
+    renderApp(LINK);
+    await opened();
+
+    expect(await entries(user)).toEqual([SAVE]);
+  });
+
   it('is not there without the trial', async () => {
     syncServer.seed('link', [article]);
     renderApp(LINK);

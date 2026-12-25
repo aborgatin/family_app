@@ -71,6 +71,15 @@ public class Sources {
         && PageFetch.address(address).filter(page -> !isAtSource(page)).isPresent();
   }
 
+  /**
+   * Whether the page at the address would be read as an article, but the trial is off: one asked
+   * for before it ended is not to be had any more, here or at home.
+   */
+  public boolean isArticleTurnedOff(String address) {
+    return !articles.on()
+        && PageFetch.address(address).filter(page -> !isAtSource(page)).isPresent();
+  }
+
   private boolean isAtSource(URI address) {
     return readers.stream().anyMatch(reader -> reader.isAtSource(address));
   }
@@ -101,7 +110,7 @@ public class Sources {
       return new Reading.Nothing();
     }
     if (!articles.on()) {
-      return new Reading.Refused(); // Asked for before the trial ended.
+      return new Reading.Refused(); // Whoever reads asks isArticleTurnedOff first.
     }
     return read(() -> articles.read(page.get(), pages));
   }

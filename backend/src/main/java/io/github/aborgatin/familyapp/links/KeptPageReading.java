@@ -4,10 +4,8 @@ import io.github.aborgatin.familyapp.links.PendingKeptPages.PageWanted;
 import io.github.aborgatin.familyapp.links.PendingKeptPages.Pending;
 import io.github.aborgatin.familyapp.links.page.Sources;
 import io.github.aborgatin.familyapp.links.page.Sources.Reading;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -17,7 +15,6 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Reads the waiting Links' pages for their Kept pages (spec #305, ticket #308), as {@link
@@ -36,8 +33,7 @@ class KeptPageReading {
   private final Sources sources;
   private final KeptPages pages;
   private final PostPictures pictures;
-  private final SyncLock lock;
-  private final TransactionTemplate transaction;
+  private final LockedChanges changes;
 
   private final BackgroundLoop loop;
 
@@ -46,14 +42,12 @@ class KeptPageReading {
       Sources sources,
       KeptPages pages,
       PostPictures pictures,
-      SyncLock lock,
-      TransactionTemplate transaction) {
+      LockedChanges changes) {
     this.pending = pending;
     this.sources = sources;
     this.pages = pages;
     this.pictures = pictures;
-    this.lock = lock;
-    this.transaction = transaction;
+    this.changes = changes;
     this.loop = new BackgroundLoop("kept-pages", this::readDue);
   }
 
@@ -80,6 +74,10 @@ class KeptPageReading {
       if (next.isEmpty()) {
         return;
       }
+      if (sources.isArticleTurnedOff(next.get().address())) {
+        end(next.get(), PageState.FAILED);
+        continue;
+      }
       Reading reading = next.get().over() ? new Reading.NotNow() : read(next.get());
       if (!loop.stopped()) {
         write(next.get(), reading);
@@ -102,7 +100,7 @@ class KeptPageReading {
   private void write(Pending page, Reading reading) {
     switch (reading) {
       case Reading.Found found -> keep(page, found);
-      case Reading.Nothing nothing -> locked(() -> pages.end(page.linkId(), PageState.NOTHING));
+      case Reading.Nothing nothing -> end(page, PageState.NOTHING);
       case Reading.Refused refused -> endIfLast(page);
       case Reading.NotNow notNow -> endIfLast(page);
     }
@@ -128,7 +126,7 @@ class KeptPageReading {
     boolean kept = false;
     try {
       kept =
-          locked(
+          changes.makeIf(
               () -> {
                 boolean stays =
                     pages.keep(page.linkId(), draft, found.mayGoOn() || picturesFromHome);
@@ -147,27 +145,14 @@ class KeptPageReading {
     }
   }
 
+  private void end(Pending page, PageState state) {
+    changes.make(() -> pages.end(page.linkId(), state));
+  }
+
   /** Another try comes by itself, unless this was the server's last. */
   private void endIfLast(Pending page) {
     if (page.last()) {
-      locked(() -> pages.endAfterLastTry(page.linkId()));
+      changes.make(() -> pages.endAfterLastTry(page.linkId()));
     }
-  }
-
-  private void locked(Runnable change) {
-    locked(
-        () -> {
-          change.run();
-          return true;
-        });
-  }
-
-  private boolean locked(BooleanSupplier change) {
-    return Boolean.TRUE.equals(
-        transaction.execute(
-            status -> {
-              lock.lock();
-              return change.getAsBoolean();
-            }));
   }
 }

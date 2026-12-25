@@ -38,20 +38,10 @@ class ArticlesOffTest extends PreviewTest {
     assertThat(kept(boris, film)).isNull();
   }
 
-  /** As the trial left it. */
-  private void keptArticle() {
-    KeptPageRows.insert(jdbc, film, "Вера Колесова", List.of("Берите с запасом седла."));
-    jdbc.update("UPDATE link SET kept_posts = 0 WHERE id = ?", film);
-    jdbc.update(
-        "UPDATE kept_page SET parts = replace(parts::text, 'POST', 'PARAGRAPH')::jsonb"
-            + " WHERE link_id = ?",
-        film);
-  }
-
   @Test
   void anArticleKeptBeforeStaysToReadSearchAndDelete() throws Exception {
     save(ADDRESS);
-    keptArticle();
+    KeptPageRows.insertArticle(jdbc, film, "Вера Колесова", List.of("Берите с запасом седла."));
 
     assertThat(kept(boris, film)).extracting("parts").asString().contains("Берите с запасом");
     assertThat(links.search(UUID.fromString(SyncRequests.memberId(boris)), "запасом"))
@@ -65,17 +55,14 @@ class ArticlesOffTest extends PreviewTest {
   }
 
   @Test
-  void anArticleStillToBeReadWhenTheTrialEndedHasFailed() throws Exception {
+  void anArticleStillToBeReadWhenTheTrialEndedHasFailedAtOnce() throws Exception {
     internet.page(ADDRESS, ArticlePage.with("").html());
     save(ADDRESS);
-    jdbc.update("UPDATE link SET page_state = 'SAVING' WHERE id = ?", film);
-    jdbc.update(
-        "INSERT INTO pending_kept_page (link_id, address, due_at) VALUES (?, ?, now() - interval '1 year')",
-        film,
-        ADDRESS);
+    KeptPageRows.queue(jdbc, film, ADDRESS, "SAVING");
 
-    everyTry("SAVING", "FAILED");
+    pagesRead();
 
+    assertThat(state()).isEqualTo("FAILED");
     assertThat(kept(boris, film)).isNull();
   }
 }
