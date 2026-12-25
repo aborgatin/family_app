@@ -433,10 +433,12 @@ code that touches IndexedDB or the sync API:
     until the first read: tells "not arrived yet" from "not there" (the Goals switch);
   - `useTablePulled(table)`: the same for one table: also `false` just after an update of the app
     adds it, until the full pull (the screen «Главный экран», #234);
-  - `useRows(table)`: every local row, live (Dexie `liveQuery`), `undefined` until the first read;
-    unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
+  - `useRows(table, ifUnreadable?)`: every local row, live (Dexie `liveQuery`), `undefined` until
+    the first read; unordered, untyped (`Row`): the feature sorts and casts (`as Child[]`);
+    `ifUnreadable` is given when the first read fails, for a screen that can do without these rows
+    (else they stay `undefined`);
   - `useRowsWith(table, key, value)`: the same, only the rows whose `key`, an index of the table, is
-    `value`: for rows too large to read them all (a Link's Kept page, #308);
+    `value`: for rows too large to read them all for one (a Link's Kept page, #308);
   - `useSyncedRows(table, inOrder)` → `{load, save(id, fields), remove(id)}`: a feature's whole
     table on the local store; `load` is a `LocalLoad` (`loading` until the first read, then
     `ready` with the rows sorted by `inOrder`; it never fails); `save` is `upsertRow`, `remove`
@@ -1922,8 +1924,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
   text is in the address (`?q=`), so back from a Link finds it again. The Kept pages (#316) are
   read and made keys (`useKeptPageKeys`) once, when a search begins, not at every letter; «Ничего не
-  нашлось» waits for them. The results follow the field by `useDeferredValue`, so a letter that
-  finds hundreds never holds up the next. With no Folder, an `EmptyState` offers to make one.
+  нашлось» waits for them; if this device can't read them, the search goes by the Links alone. The
+  results follow the field by `useDeferredValue`, so a letter that finds hundreds never holds up the
+  next. With no Folder, an `EmptyState` offers to make one.
 - **A Folder** (`FolderPage`): its Links; «+», and in «⋯» its Pin, on a Shared one
   «Без уведомлений» (its Mute; «Включить уведомления» once Muted, #264), and «Настройки папки»
   (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
@@ -2262,6 +2265,7 @@ helper a second test file needs moves here.
 | `liveUpdates()` (`@/test/eventSource`) | the live-update connection the app made, opened, to `emit` on |
 | `fakePushDevice({permission, answer, subscribedAt})`, `pushServer()` (`@/test/pushDevice`) | a device that can receive push (jsdom has none: without it every test is a device without push): fake `Notification`, `PushManager`, `serviceWorker.ready`; the server's VAPID key and subscription endpoints, recording `posted` / `deleted` |
 | `upgradeStoreFrom(version, seed)` (`@/test/olderStore`) | a store-upgrade test: an older store with rows or Outbox operations, then the current one opened over it (lint rejects store versions declared anywhere else) |
+| `makeUnreadable(table)` (`@/test/unreadableTable`) | a screen on a device whose store can't read a table: every read of the whole table fails, until `vi.restoreAllMocks()` |
 | `anna`, `boris`, `masha`, `petya`, `weight`, `height`, `sessionHandler`, `membersHandler`, `invitesHandler`, `fixtureId` (`@/test/fixtures`) | Members, Children, Child fields, the auth/settings handlers every test needs, and ids for seeded rows |
 | `listRow`, `categoryRow`, `itemRow`, `itemHistoryRow` (`@/test/fixtures`) | Lists, Categories, Items and names of the Item history to seed, as the pull sends them, every field at its default; `fields` changes some |
 | `childListRow`, `pinRow`, `moduleChoiceRow(module, fields)`, `homeBlockRow(block, fields)` (`@/test/fixtures`) | a Child list of Маша's (`listRow` with her `childId`); a Pin of the Member's to seed; Anna's Module or Home block choice, under the id every device gives it |

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { ingredientKey } from '@/shared/ingredientNames';
-import { useRows, useRowsWith } from '@/shared/sync';
+import { useRows, useRowsWith, type Row } from '@/shared/sync';
 import type { Link } from './useLinks';
 
 /*
@@ -25,8 +25,8 @@ interface KeptPageRow {
   id: string;
   linkId: string;
   author: string;
-  /** In order. A `kind` this app doesn't know is left out. */
-  parts: { kind: string; text: string }[];
+  /** In order. A `kind` this app doesn't know isn't shown, and may have no text. */
+  parts: { kind: string; text?: string }[];
 }
 
 /** The Link's Kept page: `null` without one, `undefined` until the local store is read. */
@@ -38,7 +38,7 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
     if (row === undefined) return null;
     return {
       author: row.author,
-      posts: row.parts.filter(({ kind }) => kind === 'POST').map(({ text }) => ({ text })),
+      posts: row.parts.filter(({ kind }) => kind === 'POST').map(({ text = '' }) => ({ text })),
     };
   }, [rows]);
 }
@@ -46,27 +46,22 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
 /** By a Link's id, what the search looks through in its Kept page, each text as `ingredientKey`. */
 export type KeptPageKeys = ReadonlyMap<string, readonly string[]>;
 
-/** What the search needs of a Kept page, whatever its parts are: one may have no text. */
-interface SearchedRow {
-  linkId: string;
-  author: string;
-  parts: { text?: string }[];
-}
+const NONE: Row[] = [];
 
 /**
  * The author and the texts of every Kept page, for `findLinks`; `undefined` until the local store
- * is read. They may be megabytes, so mount it only while there is a search: the texts are read and
+ * is read, none if it can't be: the search then goes by the Links alone. They may be megabytes, so mount it only while there is a search: the texts are read and
  * made keys once then, not at every letter typed.
  */
 export function useKeptPageKeys(): KeptPageKeys | undefined {
-  const rows = useRows('kept_page') as unknown as SearchedRow[] | undefined;
+  const rows = useRows('kept_page', NONE) as unknown as KeptPageRow[] | undefined;
   return useMemo(
     () =>
       rows &&
       new Map(
         rows.map(({ linkId, author, parts }) => [
           linkId,
-          [author, ...parts.map(({ text }) => text ?? '')].map(ingredientKey),
+          [author, ...parts.map(({ text = '' }) => text)].map(ingredientKey),
         ]),
       ),
     [rows],

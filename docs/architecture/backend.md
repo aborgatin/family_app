@@ -2113,6 +2113,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |
   | `links.ThreadsPage` | a test that needs a Threads page: made-up posts in the shape of a real one |
+  | `links.KeptPageRows` | a test of what comes after a page was read: a Link's Kept page, written as the server stores it |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
 
@@ -2182,6 +2183,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   ordering guarantee is proven by watching the database. Use `LockWaits` for any new such test.
 - **Shared rule cases** (`RuleCases`; `lists.ItemNamesTest` runs the web's
   `shared/cases/ingredientNames.json`, #255; `links.preview.PageTextsTest`, `pageTexts.json`, #279;
+  `links.LinksQueryTest`, `linkSearch.json`, #316;
   `goals.GoalRuleCasesTest`, #176): the Java ports of the Goals rules (`Progress`, `YearMarker`,
   `Streak`, `GoalRowIds`) are called directly on the web's case files, not through HTTP, because the
   cases are the contract both sides keep (spec #167 "Java ports"); what an Assistant reads of them

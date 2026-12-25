@@ -5,6 +5,7 @@ import static io.github.aborgatin.familyapp.LinkOperations.folderVisibility;
 import static io.github.aborgatin.familyapp.LinkOperations.link;
 import static io.github.aborgatin.familyapp.LinkOperations.move;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
+import static io.github.aborgatin.familyapp.links.KeptPageRows.posts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,7 +16,6 @@ import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -83,12 +83,6 @@ class KeptPagesTest extends PreviewTest {
   Map<String, Object> awaitKept() throws Exception {
     LockWaits.waitUntil(() -> kept(boris) != null);
     return kept(boris);
-  }
-
-  static List<Map<String, Object>> posts(String... texts) {
-    return Arrays.stream(texts)
-        .map(text -> Map.<String, Object>of("kind", "POST", "text", text))
-        .toList();
   }
 
   @Test
