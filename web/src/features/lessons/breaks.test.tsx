@@ -359,14 +359,31 @@ describe('An ended Break in the history', () => {
   it.each([
     ['2026-12-10', '2026-12-10', '10 декабря'],
     ['2026-11-28', '2026-12-02', '28 ноября – 2 декабря'],
-    ['2025-12-28', '2026-01-10', '28 декабря – 10 января'],
-    ['2025-01-02', '2025-01-10', '2–10 января'],
+    ['2025-12-28', '2026-01-10', '28 декабря 2025 – 10 января'],
+    ['2025-01-02', '2025-01-02', '2 января 2025'],
+    ['2025-01-02', '2025-01-10', '2–10 января 2025'],
+    ['2025-11-28', '2025-12-02', '28 ноября – 2 декабря 2025'],
+    ['2024-12-28', '2025-01-10', '28 декабря 2024 – 10 января 2025'],
   ])('from %s to %s reads «Перерыв, %s», without a count', async (from, to, text) => {
-    const course = seedCourse('Плавание', { firstDay: '2025-01-01' });
+    const course = seedCourse('Плавание', { firstDay: '2024-12-01' });
     syncServer.seed('course_break', [breakRow(course.id, from, to)]);
     renderApp(`/lessons/${course.id}`);
 
     await expectRows(HISTORY, [`Перерыв, ${text}`]);
+  });
+
+  it('has its year beside a Lesson and a Payment with theirs', async () => {
+    const course = seedCourse('Плавание', { firstDay: '2025-01-01' });
+    syncServer.seed('course_break', [breakRow(course.id, '2025-12-14', '2025-12-20')]);
+    syncServer.seed('lesson_change', [addedLessonRow(course.id, '2025-12-20')]);
+    syncServer.seed('course_payment', [paymentRow(course.id, 8, '2025-12-20')]);
+    renderApp(`/lessons/${course.id}`);
+
+    await expectRows(HISTORY, [
+      'Перерыв, 14–20 декабря 2025',
+      'Сб, 20 декабря 2025 | −1',
+      'Сб, 20 декабря 2025 | Отметила Анна | +8',
+    ]);
   });
 
   it('stands by its last day, above a Lesson and a Payment of that day; two such keep their order', async () => {

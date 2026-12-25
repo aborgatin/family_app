@@ -6,7 +6,7 @@ import { GroupedSection, ListRow } from '@/shared/ui';
 import type { HistoryEntry } from './courseHistory';
 import { lessonKey, type Lesson } from './courseLessons';
 import type { CourseBreak, CoursePayment } from './courseRows';
-import { breakText, movedLine, pastDay, pastValue, paymentLine } from './lessonTexts';
+import { endedBreakText, movedLine, pastDay, pastValue, paymentLine } from './lessonTexts';
 
 /** The most entries shown before «Показать все». */
 const MOST_ENTRIES = 10;
@@ -24,9 +24,10 @@ interface HistorySectionProps {
 
 /**
  * «История» of a Course, as given: its past Lessons, each with the paid one it used up («−1»), or
- * «отменён», and the day it was moved from, its Payments («+8», «Отметил Саша · 120 €») and its ended
- * Breaks («Перерыв, 2–10 января», which change no count). Each opens its sheet. The last `MOST_ENTRIES`, and «Показать все», which opens the rest in place until
- * the Member leaves the screen. Not on the screen without any.
+ * «отменён», and the day it was moved from, its Payments («+8», «Отметил Саша · 120 €») and its
+ * ended Breaks («Перерыв, 2–10 января», which change no count). Each opens its sheet. The last
+ * `MOST_ENTRIES`, and «Показать все», which opens the rest in place until the Member leaves the
+ * screen. Not on the screen without any.
  */
 export function HistorySection({
   entries,
@@ -72,7 +73,8 @@ export function HistorySection({
         return (
           <ListRow
             key={entry.ended.id}
-            title={t('lessons.endedBreak', { days: breakText(t, entry.ended) })}
+            title={endedBreakText(t, entry.ended, now)}
+            wrapTitle
             onClick={() => {
               onOpenBreak(entry.ended);
             }}

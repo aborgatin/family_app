@@ -4,7 +4,7 @@ import { dayParts, localDay, longDay, weekdayOf } from '@/shared/dates';
 import { formatMoney } from '@/shared/numbers';
 import { capitalized } from '@/shared/text';
 import { weekdaysText, type Weekday } from '@/shared/ui';
-import { DUE_AT_LEFT, isInBreak, usesUpOne, type Lesson } from './courseLessons';
+import { DUE_AT_LEFT, isInBreak, usesUpOne, type Ended, type Lesson } from './courseLessons';
 import { scheduleText, type BreakDetails, type Course, type CoursePayment } from './courseRows';
 
 /** The value of a `ListRow` that says how many paid Lessons are left. */
@@ -114,16 +114,38 @@ export function balanceLine(t: TFunction, now: number, then: number): string {
 }
 
 /**
- * A Break's days: «2–10 января», «28 декабря – 10 января», «2 января» for one day, «с 2 января»
- * without a known end. Never with the year, in the history neither: its place there tells it.
+ * A Break's days in the row «Перерыв»: «2–10 января», «28 декабря – 10 января», «2 января» for one
+ * day, «с 2 января» without a known end. Never with the year: it is one now or within a year.
  */
 export function breakText(t: TFunction, { firstDay, lastDay }: BreakDetails): string {
-  if (lastDay === null) return t('lessons.breakSince', { day: dayAndMonth(firstDay) });
-  if (lastDay === firstDay) return dayAndMonth(firstDay);
+  return lastDay === null
+    ? t('lessons.breakSince', { day: dayAndMonth(firstDay) })
+    : daysText(firstDay, lastDay, dayAndMonth);
+}
+
+/**
+ * An ended Break in a Course's history: «Перерыв, 2–10 января», with the year when it isn't
+ * `now`'s, once if both days are of it: «Перерыв, 28 декабря 2025 – 10 января», «Перерыв,
+ * 28 ноября – 2 декабря 2025».
+ */
+export function endedBreakText(
+  t: TFunction,
+  { firstDay, lastDay }: Ended<BreakDetails>,
+  now: Date,
+): string {
+  return t('lessons.endedBreak', {
+    days: daysText(firstDay, lastDay, (day) => longDay(localDay(day), now)),
+  });
+}
+
+/** From the first day to the last, `write` giving a day; what both share is said once, at the end. */
+function daysText(firstDay: string, lastDay: string, write: (day: string) => string): string {
+  if (firstDay === lastDay) return write(lastDay);
   const [from, to] = [dayParts(firstDay), dayParts(lastDay)];
-  return from.month === to.month && from.year === to.year
-    ? `${String(from.day)}–${dayAndMonth(lastDay)}`
-    : `${dayAndMonth(firstDay)} – ${dayAndMonth(lastDay)}`;
+  if (from.year !== to.year) return `${write(firstDay)} – ${write(lastDay)}`;
+  return from.month === to.month
+    ? `${String(from.day)}–${write(lastDay)}`
+    : `${dayAndMonth(firstDay)} – ${write(lastDay)}`;
 }
 
 /**

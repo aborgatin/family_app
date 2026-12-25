@@ -641,12 +641,12 @@ rows take focus (accent outline inside the cell), Enter / Space activate them.
 character (a link to copy by hand), `"words"` between words (an Announcement's text in «Что
 нового»). `wrapTitle` does the same for the title, wrapping between words: an Illness event's title,
 whose parts all count («Ибупрофен 20 мг/мл — 5 мл · 38,5 °C» on a phone), its date and Description
-in the subtitle under it, cut with «…»; `wrapTitle="twoLines"` cuts the title with «…» at the end of
-its second line (a Course's name in «Занятия», #332). A `Button` can go in `value` (the
-«Скопировать» of a link that wasn't copied). `badges`: `Badge`s in a line of their own under the
-subtitle, 4px apart, wrapping (an Idea's «Обсуждаем»). `spokenText` (translated): text VoiceOver
-reads after the title, «, Личный», but not shown: what a picture in the row says (a List's
-Visibility badge).
+in the subtitle under it, cut with «…»; an ended Break with both its days (#330);
+`wrapTitle="twoLines"` cuts the title with «…» at the end of its second line (a Course's name in
+«Занятия», #332). A `Button` can go in `value` (the «Скопировать» of a link that wasn't copied).
+`badges`: `Badge`s in a line of their own under the subtitle, 4px apart, wrapping (an Idea's
+«Обсуждаем»). `spokenText` (translated): text VoiceOver reads after the title, «, Личный», but not
+shown: what a picture in the row says (a List's Visibility badge).
 
 `valueTone` colours the `value`: `attention` orange (`attention`: something is near: a Course has as
 few paid Lessons left as make it due a Payment, none or, if it is set so, one, and isn't finished),

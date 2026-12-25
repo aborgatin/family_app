@@ -9,8 +9,8 @@ export type HistoryEntry =
   | { kind: 'break'; day: string; ended: Ended<CourseBreak> };
 
 /**
- * A Course's history, newest day first: its past Lessons, in their own order, its Payments and
- * its ended Breaks, each by its last day. On one day a Break, which ends with the day, stands above a
+ * A Course's history, newest day first: its past Lessons, in their own order, its Payments and its
+ * ended Breaks, each by its last day. On one day a Break, which ends with the day, stands above a
  * Lesson and a Lesson above a Payment; two Breaks, or two Payments, go by id.
  */
 export function courseHistory(

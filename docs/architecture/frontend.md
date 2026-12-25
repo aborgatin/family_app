@@ -2005,8 +2005,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   (`currentBreak`); an ended one (`endedBreaks`, whose last day is before today) is a row of
   «История» instead, never in both, and opens the same sheet to change its days or delete it. Given
   days that aren't over yet, it moves to the row; beside another such Break the server refuses it
-  (`course_break.exists`). `breakText` writes it: «нет», «2–10 января»,
-  «с 2 января».
+  (`course_break.exists`). `breakText` writes the row: «2–10 января», «с 2
+  января», never with the year.
 - **«Изменить»** `EditCourseSheet`, from the nav bar of a Course: only the fields changed there are
   saved, so the other Member's change made meanwhile to another stays. It shows the
   schedule's last version, one still to come with its day «Действует с». Weekdays other than those
@@ -2025,11 +2025,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   nor «Перерыв». The entries are `courseHistory(past, payments, endedBreaks)`
   (`courseHistory.ts`), a union by `kind`, newest day first, a Break by its last day: a past Lesson
   with `pastValue`, a Payment with «+8», who recorded it and the sum, if any, an ended Break
-  «Перерыв, 2–10 января» without a value, as it changes no count. On one day a Break stands above a
-  Lesson and a Lesson above a Payment; two Breaks, or two Payments, go by id. A finished Course has
-  its ended Breaks there too; its sheet takes a first day only up to the Course's last one, and any
-  last day it takes otherwise. One given days that aren't over yet there is on no screen until the
-  Course is resumed. A new kind of entry is a new member of the union and its row.
+  «Перерыв, 2–10 января» (`endedBreakText`; a year that isn't this one is said, as in the other
+  rows, once for two days of it) without a value, as it changes no count. On one day a Break stands
+  above a Lesson and a Lesson above a Payment; two Breaks, or two Payments, go by id. A finished
+  Course has its ended Breaks there too; its sheet takes a first day only up to the Course's last
+  one, and any last day it takes otherwise. One given days that aren't over yet there is on no
+  screen until the Course is resumed. A new kind of entry is a new member of the union and its row.
 - **«Оплата»** `PaymentSheet` (#334): the number of Lessons and the sum from the Package, today;
   from a Payment in the history, the Payment's own, with «Удалить оплату», which asks. «Сумма» only
   when the Course has a usual one or the Payment has one; emptied, there is none. The day is from a

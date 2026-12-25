@@ -30,10 +30,10 @@ import { newBreakId, newLessonId, newPaymentId, useCourses } from './useCourses'
  * from: its name as the large title, and under it whose it is and its weekdays («Маша · пн, ср,
  * пт»; for the Member's own the weekdays alone, «Пн, ср»). Then how many paid Lessons are left,
  * «Отметить оплату», the next Lessons, the Break that isn't over and the history: a Lesson opens
- * its sheet, a Payment the same one as a new Payment, an ended Break the one of «Перерыв». A finished Course says so («Маша · пн, ср, пт
- * · завершено») and has no Lessons to add nor «Перерыв». «Изменить» opens its form, which also
- * finishes, resumes and deletes it. An unknown Course, or one deleted while the screen is open,
- * says so.
+ * its sheet, a Payment the same one as a new Payment, an ended Break the one of «Перерыв». A
+ * finished Course says so («Маша · пн, ср, пт · завершено») and has no Lessons to add nor
+ * «Перерыв». «Изменить» opens its form, which also finishes, resumes and deletes it. An unknown
+ * Course, or one deleted while the screen is open, says so.
  */
 export function CoursePage() {
   const { t } = useTranslation();
