@@ -131,7 +131,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 
 `POST /api/sync/push` with `{"operations": [{table, id, op, fields?}, …]}`:
 
-- `op` is `upsert` (with only the fields the Member changed) or `delete`. An upsert of an unknown
+- `op` is `upsert` (with only the fields the Member changed) or `delete` (without fields, but for
+  a schedule version's `changedOn`, "Courses" below). An upsert of an unknown
   id creates the record and must carry every required field; of a known id it changes only the
   fields it carries.
 - **Last write wins per field, by server arrival.** Operations apply in arrival order; no client
@@ -472,8 +473,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   back. No version may apply from a day before the change was made (`appliesFrom` `value.invalid`),
   or past Lessons would change (#336): that day is `changedOn`, the device's, sent with every upsert
   and not stored, so a change made offline is taken however late it arrives; without it, today with
-  a day's leeway. Deleting a Course, or its Child, deletes its versions; anything for a deleted
-  Course is `ignored`.
+  a day's leeway. By the same day a delete takes only a version still to come (its delete carries
+  `changedOn` too); one that already applied is refused. Deleting a Course, or its Child, deletes
+  its versions; anything for a deleted Course is `ignored`.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`family.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An

@@ -11,8 +11,9 @@ import org.springframework.lang.Nullable;
 
 /**
  * One Outbox operation as a {@link SyncableTable} receives it: the record {@code id}, whether it is
- * an {@code upsert} or a {@code delete}, the fields an upsert carries (only the changed ones; none
- * for a delete), and the Member who pushed it.
+ * an {@code upsert} or a {@code delete}, the fields it carries (an upsert only the changed ones; a
+ * delete none, but for what a table asks to know about it: a schedule version's {@code changedOn}),
+ * and the Member who pushed it.
  *
  * <p>An upsert of an unknown id creates the record and must carry every required field; of a known
  * id it changes only the fields it carries (Last write wins per field, by server arrival).

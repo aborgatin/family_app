@@ -1226,7 +1226,8 @@ and read only by the pull (rules: sync.md "Courses"). No public API yet.
   new table extends it and writes only its own fields; `CourseService` doesn't change.
 - `CourseScheduleService` (`course_schedule`, a `CourseTable`): a version's id is
   `CourseSchedule.idOf(courseId, appliesFrom)`, the UUID v5 the app computes too. It
-  refuses a version from a day before the change was made (`changedOn`; sync.md "Courses", #336).
+  refuses a version from a day before the change was made, and deleting one that already applied
+  (`changedOn`; sync.md "Courses", #336).
 - `VisibleCourses`: the lookup both use, repository-backed, so no service depends on another.
 
 ### `links`

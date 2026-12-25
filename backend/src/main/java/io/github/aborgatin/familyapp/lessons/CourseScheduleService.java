@@ -37,13 +37,27 @@ class CourseScheduleService extends CourseTable<CourseSchedule> {
    * CourseSchedule#idOf}), the day from the Course's first one to a year ahead, with a day's leeway
    * for a device in another time zone. An upsert of a known one changes its weekdays, and brings a
    * deleted one back (not delete-wins, its id being name-based). Neither may change the schedule of
-   * a day before the change was made ({@link #notBeforeTheChange}). {@code weekdays} is a list of
-   * ISO numbers 1–7, maybe empty, stored in order, each once.
+   * a day before the change was made ({@link #changedOn}). A delete takes only a version still to
+   * come on that day: one that already applied stays, as do the Lessons it gave. {@code weekdays}
+   * is a list of ISO numbers 1–7, maybe empty, stored in order, each once.
    */
   @Override
   Outcome apply(Operation operation, Course course, Optional<CourseSchedule> existing) {
     return Outcome.upsertRestores(
-        operation, existing, (upsert, version) -> upsert(upsert, course, version), this::delete);
+        operation,
+        existing,
+        (upsert, version) -> upsert(upsert, course, version),
+        version -> deleteToCome(operation, version));
+  }
+
+  private Outcome deleteToCome(Operation operation, CourseSchedule version) {
+    FieldErrors errors = new FieldErrors();
+    LocalDate changedOn = changedOn(operation, errors);
+    if (changedOn != null && !version.appliesFrom().isAfter(changedOn)) {
+      errors.add("appliesFrom", FieldErrors.VALUE_INVALID);
+    }
+    errors.throwIfAny();
+    return delete(version);
   }
 
   private Outcome upsert(Operation operation, Course course, Optional<CourseSchedule> existing) {
@@ -92,20 +106,24 @@ class CourseScheduleService extends CourseTable<CourseSchedule> {
     return version;
   }
 
-  /**
-   * Past Lessons keep the schedule they had: the version's day is not before {@code changedOn}, the
-   * day the device made the change on ({@code YYYY-MM-DD}, not stored), as a change made offline
-   * may arrive days later. Without it the change is of today, with a day's leeway for a device in
-   * another time zone.
-   */
   private void notBeforeTheChange(Operation operation, CourseSchedule version, FieldErrors errors) {
-    LocalDate changedOn =
-        operation.has("changedOn")
-            ? errors.requiredParsed("changedOn", operation.text("changedOn"), LocalDate::parse)
-            : InstallationTime.today(clock).minusDays(1);
+    LocalDate changedOn = changedOn(operation, errors);
     if (changedOn != null && version.appliesFrom().isBefore(changedOn)) {
       errors.add("appliesFrom", FieldErrors.VALUE_INVALID);
     }
+  }
+
+  /**
+   * The day the device made the change on ({@code changedOn}, {@code YYYY-MM-DD}, not stored; sent
+   * with a delete too), as a change made offline may arrive days later. Past Lessons keep the
+   * schedule they had, so nothing before it changes. Without it the change is of today, with a
+   * day's leeway for a device in another time zone.
+   */
+  @Nullable
+  private LocalDate changedOn(Operation operation, FieldErrors errors) {
+    return operation.has("changedOn")
+        ? errors.requiredParsed("changedOn", operation.text("changedOn"), LocalDate::parse)
+        : InstallationTime.today(clock).minusDays(1);
   }
 
   /** The weekdays as pushed, in order, each once; {@code null} when it isn't a list of them. */

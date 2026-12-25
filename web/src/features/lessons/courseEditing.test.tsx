@@ -254,7 +254,6 @@ describe('A changed schedule', () => {
     await waitFor(() => {
       expect(syncServer.rows('course_schedule').map((version) => version.appliesFrom)).toEqual([
         '2026-12-01',
-        '2027-01-01',
         '2027-12-25',
       ]);
     });
@@ -317,6 +316,185 @@ describe('A changed schedule', () => {
       expect(syncServer.operations('course')).toHaveLength(1);
     });
     expect(syncServer.operations('course_schedule')).toEqual([]);
+  });
+});
+
+describe('A schedule change still to come', () => {
+  const NEW_YEAR = '2027-01-01';
+
+  /** «Плавание», on Tuesdays, with these versions still to come. */
+  function seedChanging(...versions: [day: string, weekdays: number[]][]) {
+    const course = seedSwimming();
+    syncServer.seed(
+      'course_schedule',
+      versions.map(([from, weekdays]) => scheduleRow(course.id, weekdays, from)),
+    );
+    return course;
+  }
+
+  /** The Course's versions on the server, by day: «2026-12-01: 2». */
+  async function expectVersions(expected: string[]) {
+    await waitFor(() => {
+      expect(
+        syncServer
+          .rows('course_schedule')
+          .map(({ appliesFrom: from, weekdays }) => `${String(from)}: ${String(weekdays)}`)
+          .sort(),
+      ).toEqual(expected);
+    });
+  }
+
+  const chosenDays = (form: Form) =>
+    form.getAllByRole('button', { pressed: true }).map((button) => button.textContent);
+
+  it('is shown at once with its day; left as it is, nothing of it is saved', async () => {
+    const user = userEvent.setup();
+    const course = seedChanging([NEW_YEAR, [3, 5]]);
+    renderApp(`/lessons/${course.id}`);
+    expect(await screen.findByText('Маша · вт')).toBeInTheDocument();
+    const form = await openForm(user);
+
+    expect(chosenDays(form)).toEqual(['Ср', 'Пт']);
+    expect(appliesFrom(form)).toHaveValue(NEW_YEAR);
+    await user.type(form.getByRole('textbox', { name: 'Название' }), ' 2');
+    await user.click(done(form));
+
+    await formClosed();
+    await waitFor(() => {
+      expect(syncServer.operations('course')).toHaveLength(1);
+    });
+    expect(syncServer.operations('course_schedule')).toEqual([]);
+  });
+
+  it('gets other weekdays on its day', async () => {
+    const user = userEvent.setup();
+    const course = seedChanging([NEW_YEAR, [5]]);
+    renderApp(`/lessons/${course.id}`);
+    const form = await openForm(user);
+    await user.click(day(form, 'Суббота'));
+    await user.click(done(form));
+
+    await expectVersions(['2026-12-01: 2', '2027-01-01: 5,6']);
+  });
+
+  it.each([
+    ['later', '2027-01-08', ['Вт, 29 декабря', 'Вт, 5 января', 'Пт, 8 января']],
+    ['nearer', '2026-12-27', ['Пт, 1 января', 'Пт, 8 января', 'Пт, 15 января']],
+  ])('moves to a %s day', async (_, to, next) => {
+    const user = userEvent.setup();
+    const course = seedChanging([NEW_YEAR, [5]]);
+    renderApp(`/lessons/${course.id}`);
+    const form = await openForm(user);
+    setAppliesFrom(form, to);
+    await user.click(done(form));
+
+    await formClosed();
+    await expectRows('Ближайшие уроки', next);
+    await expectVersions(['2026-12-01: 2', `${to}: 5`]);
+  });
+
+  it('goes once the weekdays in force today are chosen again, which ask for no day', async () => {
+    const user = userEvent.setup();
+    const course = seedChanging([NEW_YEAR, [5]]);
+    renderApp(`/lessons/${course.id}`);
+    let form = await openForm(user);
+    await user.click(day(form, 'Пятница'));
+    await user.click(day(form, 'Вторник'));
+    expect(appliesFrom(form)).not.toBeInTheDocument();
+    await user.click(done(form));
+
+    await formClosed();
+    await expectRows('Ближайшие уроки', ['Вт, 29 декабря', 'Вт, 5 января', 'Вт, 12 января']);
+    await expectVersions(['2026-12-01: 2']);
+    expect(syncServer.operations('course_schedule')).toEqual([
+      {
+        table: 'course_schedule',
+        id: nameBasedId(course.id, NEW_YEAR),
+        op: 'delete',
+        fields: { changedOn: TODAY },
+      },
+    ]);
+
+    // Saved again from the same day, it is back.
+    form = await openForm(user);
+    await user.click(day(form, 'Пятница'));
+    setAppliesFrom(form, NEW_YEAR);
+    await user.click(done(form));
+    await expectVersions(['2026-12-01: 2', '2027-01-01: 2,5']);
+  });
+
+  it('is replaced by a schedule from an earlier day, the versions that applied stay', async () => {
+    const user = userEvent.setup();
+    // Two still to come: made on two devices offline.
+    const course = seedChanging(['2026-12-15', [4]], [NEW_YEAR, [5]], ['2027-01-11', [6]]);
+    renderApp(`/lessons/${course.id}`);
+    const form = await openForm(user);
+    expect(chosenDays(form)).toEqual(['Сб']);
+    await user.click(day(form, 'Воскресенье'));
+    setAppliesFrom(form, TODAY);
+    await user.click(done(form));
+
+    await expectVersions(['2026-12-01: 2', '2026-12-15: 4', '2026-12-25: 6,7']);
+  });
+
+  it('of two, both go once the weekdays in force today are chosen again, those that applied stay', async () => {
+    const user = userEvent.setup();
+    const course = seedChanging(['2026-12-15', [4]], [NEW_YEAR, [5]], ['2027-01-11', [6]]);
+    renderApp(`/lessons/${course.id}`);
+    const form = await openForm(user);
+    await user.click(day(form, 'Суббота'));
+    await user.click(day(form, 'Четверг'));
+    await user.click(done(form));
+
+    await expectVersions(['2026-12-01: 2', '2026-12-15: 4']);
+  });
+
+  it('that applied at midnight, the form open, stays', async () => {
+    const user = userEvent.setup();
+    const course = seedChanging(['2026-12-26', [5]]);
+    renderApp(`/lessons/${course.id}`);
+    const form = await openForm(user);
+    vi.setSystemTime(new Date(2026, 11, 26, 0, 1));
+    await user.click(day(form, 'Суббота'));
+    setAppliesFrom(form, NEW_YEAR);
+    await user.click(done(form));
+
+    await expectVersions(['2026-12-01: 2', '2026-12-26: 5', '2027-01-01: 5,6']);
+  });
+
+  it('is undone offline, at once, and stays undone however late it is sent', async () => {
+    const user = userEvent.setup();
+    const course = seedChanging([NEW_YEAR, [5]]);
+    const first = renderApp(`/lessons/${course.id}`);
+    await screen.findByText('Маша · вт');
+    syncServer.goOffline();
+    const form = await openForm(user);
+    await user.click(day(form, 'Пятница'));
+    await user.click(day(form, 'Вторник'));
+    await user.click(done(form));
+    await expectRows('Ближайшие уроки', ['Вт, 29 декабря', 'Вт, 5 января', 'Вт, 12 января']);
+    first.unmount();
+
+    vi.setSystemTime(new Date(2027, 0, 3, 12, 0));
+    renderApp(`/lessons/${course.id}`, { offline: true });
+    expect(await screen.findByText('Маша · вт')).toBeInTheDocument();
+    reconnect();
+    await expectVersions(['2026-12-01: 2']);
+    expect(syncServer.operations('course_schedule')).toMatchObject([
+      { op: 'delete', fields: { changedOn: TODAY } },
+    ]);
+  });
+
+  it('undone by the other Member goes from the open screen', async () => {
+    const course = seedChanging([NEW_YEAR, [5]]);
+    renderApp(`/lessons/${course.id}`);
+    await screen.findByText('Маша · вт');
+    await expectRows('Ближайшие уроки', ['Вт, 29 декабря', 'Пт, 1 января', 'Пт, 8 января']);
+
+    syncServer.change('course_schedule', nameBasedId(course.id, NEW_YEAR), 'deleted');
+    await announceChanges();
+
+    await expectRows('Ближайшие уроки', ['Вт, 29 декабря', 'Вт, 5 января', 'Вт, 12 января']);
   });
 });
 

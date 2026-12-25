@@ -4,6 +4,7 @@ import static io.github.aborgatin.familyapp.LessonOperations.COURSE;
 import static io.github.aborgatin.familyapp.LessonOperations.SCHEDULE;
 import static io.github.aborgatin.familyapp.LessonOperations.courseOf;
 import static io.github.aborgatin.familyapp.LessonOperations.courseWith;
+import static io.github.aborgatin.familyapp.LessonOperations.deleteScheduleOn;
 import static io.github.aborgatin.familyapp.LessonOperations.schedule;
 import static io.github.aborgatin.familyapp.LessonOperations.scheduleChangedOn;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
@@ -435,6 +436,58 @@ class CoursesSyncTest {
     assertThat(SyncRequests.fields(boris, SCHEDULE, version))
         .containsEntry("weekdays", List.of(4))
         .doesNotContainKey("changedOn");
+  }
+
+  @Test
+  void onlyAScheduleVersionStillToComeIsDeleted() throws Exception {
+    String firstDay = "2026-12-01";
+    UUID first = versionId(swimming, firstDay);
+    UUID past = versionId(swimming, "2026-12-15");
+    UUID today = versionId(swimming, TODAY);
+    UUID tomorrow = versionId(swimming, "2026-12-26");
+    UUID later = versionId(swimming, "2027-01-11");
+    pushApplied(
+        anna,
+        courseOf("childId", masha, swimming, "Плавание", firstDay),
+        scheduleChangedOn(firstDay, first, swimming, firstDay, 1),
+        scheduleChangedOn(firstDay, past, swimming, "2026-12-15", 2),
+        schedule(today, swimming, TODAY, 3),
+        schedule(tomorrow, swimming, "2026-12-26", 4),
+        schedule(later, swimming, "2027-01-11", 5));
+
+    SyncRequests.push(
+            boris,
+            SyncRequests.delete(SCHEDULE, first),
+            SyncRequests.delete(SCHEDULE, past),
+            deleteScheduleOn(TODAY, today),
+            deleteScheduleOn(TODAY, tomorrow),
+            SyncRequests.delete(SCHEDULE, later))
+        .andExpect(
+            jsonPath(
+                "$.results[*].status",
+                contains("rejected", "rejected", "rejected", "applied", "applied")))
+        .andExpect(jsonPath("$.results[2].code").value("validation.failed"))
+        .andExpect(jsonPath("$.results[2].params.errors[*].field", contains("appliesFrom")));
+
+    assertThat(SyncRequests.fields(anna, SCHEDULE, first)).isNotNull();
+    assertThat(SyncRequests.fields(anna, SCHEDULE, past)).isNotNull();
+    assertThat(SyncRequests.fields(anna, SCHEDULE, today)).isNotNull();
+    assertThat(SyncRequests.fields(anna, SCHEDULE, tomorrow)).isNull();
+    assertThat(SyncRequests.fields(anna, SCHEDULE, later)).isNull();
+  }
+
+  @Test
+  void aVersionDeletedOfflineBeforeItAppliedIsDeletedHoweverLateItArrives() throws Exception {
+    String firstDay = "2026-12-01";
+    UUID version = versionId(swimming, "2026-12-20");
+    pushApplied(
+        anna,
+        courseOf("childId", masha, swimming, "Плавание", firstDay),
+        scheduleChangedOn(firstDay, version, swimming, "2026-12-20", 4));
+
+    pushApplied(anna, deleteScheduleOn("2026-12-19", version));
+
+    assertThat(SyncRequests.fields(boris, SCHEDULE, version)).isNull();
   }
 
   @Test

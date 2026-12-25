@@ -6,6 +6,7 @@ import { dayOf, dayParts } from '@/shared/dates';
 import { ConfirmRow, DateRow, GroupedSection, Sections, Sheet } from '@/shared/ui';
 import { CourseFields, type CourseField } from './CourseFields';
 import { courseInput, detailsOf, inputErrors, type SharedDetails } from './courseInput';
+import { lastSchedule, sameWeekdays, scheduleChange } from './scheduleChange';
 import type { CourseChanges, ShownCourse } from './useCourses';
 
 interface EditCourseSheetProps {
@@ -21,19 +22,30 @@ interface EditCourseSheetProps {
 
 /**
  * «Изменить» of a Course: the form of «Новое занятие» without who is taught and what was already
- * paid. Other weekdays than those in force ask for «Действует с», today unless changed, up to a
- * year ahead. «Готово» saves only what was changed here. At the bottom «Удалить занятие», which
+ * paid. It shows the last version of the schedule, one still to come with its day «Действует с».
+ * Other weekdays than those in force today ask for that day, today unless changed, up to a year
+ * ahead; those in force again undo what was to come (`scheduleChange`). «Готово» saves only what
+ * was changed here. At the bottom «Удалить занятие», which
  * asks first.
  */
 export function EditCourseSheet({ course, save, remove, onClose }: EditCourseSheetProps) {
   const { t } = useTranslation();
   const today = dayOf(useNow());
-  const [opened] = useState(() => courseInput(course));
+  const [{ opened, openedDay }] = useState(() => {
+    const last = lastSchedule(course.schedules);
+    return {
+      opened: courseInput({ ...course, weekdays: last?.weekdays ?? [] }),
+      // Set while that version is still to come.
+      openedDay: last !== undefined && last.appliesFrom > today ? last.appliesFrom : undefined,
+    };
+  });
   const [input, setInput] = useState(opened);
   // `undefined` until the Member picks a day: the earliest one, also after midnight.
-  const [pickedDay, setPickedDay] = useState<string>();
+  const [pickedDay, setPickedDay] = useState(openedDay);
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<CourseField>>({});
-  const newSchedule = input.weekdays.join() !== opened.weekdays.join();
+  const otherWeekdays = !sameWeekdays(input.weekdays, opened.weekdays);
+  const withDay =
+    !sameWeekdays(input.weekdays, course.weekdays) || (openedDay !== undefined && !otherWeekdays);
 
   /** Today; the first day of a Course made on a device whose calendar is a day ahead. */
   const earliest = (now: string) => (now < course.firstDay ? course.firstDay : now);
@@ -41,8 +53,9 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
   async function done() {
     const now = dayOf(new Date());
     const appliesFrom = pickedDay ?? earliest(now);
+    const newSchedule = otherWeekdays || pickedDay !== openedDay;
     const errors: FieldMessages<CourseField> = inputErrors(input);
-    if (newSchedule) {
+    if (newSchedule && withDay) {
       if (appliesFrom === '') errors.appliesFrom = fieldMessageKey('required');
       else if (appliesFrom < earliest(now) || appliesFrom > yearAfter(now)) {
         errors.appliesFrom = 'lessons.appliesFromInvalid';
@@ -53,7 +66,14 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
 
     await save({
       details: changedDetails(detailsOf(opened), detailsOf(input)),
-      ...(newSchedule && { schedule: { appliesFrom, weekdays: input.weekdays } }),
+      ...(newSchedule && {
+        schedule: scheduleChange(
+          course.schedules,
+          openedDay,
+          { appliesFrom, weekdays: input.weekdays },
+          now,
+        ),
+      }),
     });
     onClose();
   }
@@ -73,7 +93,7 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
           onChange={setInput}
           fieldErrors={fieldErrors}
           appliesFrom={
-            newSchedule && (
+            withDay && (
               <DateRow
                 label={t('lessons.appliesFrom')}
                 name="appliesFrom"

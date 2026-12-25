@@ -4809,6 +4809,30 @@ export default {
       fullPage: false,
       steps: [...editCourse(LONG_COURSE), { wait: 300 }],
     },
+    // The form opened again on a schedule saved for a later day: shown at once, with its day.
+    {
+      name: "lessons-edit-to-come",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...editCourse("Плавание"),
+        async (page) => {
+          const day = await page.evaluate(() => {
+            const later = new Date();
+            later.setDate(later.getDate() + 14);
+            return later.toLocaleDateString("sv");
+          });
+          await page.locator('input[name="appliesFrom"]').fill(day);
+        },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "text=Маша · пн, ср" },
+        { click: 'role=banner >> role=button[name="Изменить"]' },
+        { waitFor: "role=dialog >> text=Действует с" },
+        { wait: 300 },
+      ],
+    },
     {
       name: "lessons-edit-errors",
       group: "Lessons",

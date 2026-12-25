@@ -52,4 +52,10 @@ public final class LessonOperations {
         "{\"courseId\":\"%s\",\"appliesFrom\":\"%s\",\"weekdays\":[%d],\"changedOn\":\"%s\"}"
             .formatted(course, appliesFrom, weekday, changedOn));
   }
+
+  /** The deletion of a schedule version, made on the day {@code changedOn}. */
+  public static String deleteScheduleOn(String changedOn, UUID id) {
+    return "{\"table\":\"%s\",\"id\":\"%s\",\"op\":\"delete\",\"fields\":{\"changedOn\":\"%s\"}}"
+        .formatted(SCHEDULE, id, changedOn);
+  }
 }

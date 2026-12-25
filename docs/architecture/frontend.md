@@ -456,7 +456,8 @@ code that touches IndexedDB or the sync API:
     several upserts (each a `RowWrite`, with its own `local` fields) in one transaction, so their
     Outbox operations go together and in order (a new Illness, then its first event; a new Goal,
     then its Goal list); `writeRows(writes)`: the same with deletes among them (a `RowDelete`,
-    `{table, id, delete: true}`: a Habit's delete, then the unit of each Goal it turns into a Number
+    `{table, id, delete: true}`, with `fields` the server asks about it (a schedule version's
+    `changedOn`): a Habit's delete, then the unit of each Goal it turns into a Number
     one), or a `RowForget` (`{table, id, hereOnly: true}`: the row goes from this device and nothing
     is sent, as the server does the same or sends it again); `deleteRow(table, id)`. Both write the
     row and the Outbox in one transaction and resolve at once, online or not;
@@ -1906,10 +1907,10 @@ the cards the Member may see (their own and the Children's); the client still fi
   today and its `lessons` as they stand today (`courseLessons`, below; `useNow`, so they move on at
   midnight). It stays `loading` while there are none and no pull has brought them. `create` writes
   the Course from today and the first version of its schedule in one step (`upsertRows`).
-  `newCourseId()` makes the id once when the sheet opens. `save` writes the changed `details` and,
-  with a `schedule`, the version from its day, replacing one from the same day; every version is
-  sent with `changedOn`, the device's day (sync.md "Courses"). `remove` deletes the Course and all
-  that belongs to it.
+  `newCourseId()` makes the id once when the sheet opens. `save` writes the changed `details` and
+  what becomes of the schedule versions (`scheduleChange`), in one step; every version written or
+  deleted is sent with `changedOn`, the device's day (sync.md "Courses"). `remove` deletes the
+  Course and all that belongs to it.
 - **The counting rule** (`courseLessons.ts`, pure: no React, store or clock; ADR-0017):
   `courseLessons(records, today)` → `{left, next, past}`: `left` is already paid minus the Lessons
   whose day is before `today`, from the Course's first day on, below zero a debt; `next` the nearest
@@ -1935,9 +1936,12 @@ the cards the Member may see (their own and the Children's); the client still fi
   group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
   €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке».
 - **«Изменить»** `EditCourseSheet`, from the nav bar of a Course: only the fields changed there are
-  saved, so the other Member's change made meanwhile to another stays. Weekdays other than those in
-  force today show «Действует с», today unless changed, up to a year ahead; put back, it goes away
-  and no version is saved. «Удалить занятие» asks, then goes back to the list.
+  saved, so the other Member's change made meanwhile to another stays. It shows the
+  schedule's last version, one still to come with its day «Действует с». Weekdays other than those
+  in force today show that day, today unless changed, up to a year ahead. `scheduleChange.ts` says
+  what is written: the version from that day, none staying after it (a shown one still to come
+  moves); the weekdays in force today chosen again only delete those still to come. A version that
+  already applied always stays. «Удалить занятие» asks, then goes back to the list.
 - **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия»): the whole name, and under it
   whose it is and its weekdays; «Осталось уроков»; `NextLessonsSection` «Ближайшие уроки»;
   `HistorySection` «История», each past Lesson with «−1», the last 10 and «Показать все», which

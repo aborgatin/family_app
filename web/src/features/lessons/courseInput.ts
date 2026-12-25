@@ -39,7 +39,7 @@ export const NEW_COURSE_INPUT: CourseInput = {
   dueAt: 'FIRST_UNPAID',
 };
 
-/** A Course's fields as they are, with the weekdays in force today. */
+/** A Course's fields as they are, with these weekdays. */
 export function courseInput(course: Course & { weekdays: readonly Weekday[] }): CourseInput {
   return {
     name: course.name,
