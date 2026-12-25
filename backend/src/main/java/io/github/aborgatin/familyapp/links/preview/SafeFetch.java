@@ -71,7 +71,7 @@ class SafeFetch {
 
   private static final int MAX_REDIRECTS = 5;
   private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
-  private static final String AGENT = "Mozilla/5.0 (compatible; FamilyAppLinkPreview/1.0)";
+  private static final String AGENT = "Mozilla/5.0 (compatible; " + PageFetch.AGENT + ")";
 
   private static final Pattern CHARSET =
       Pattern.compile("(?i);\\s*charset\\s*=\\s*\"?([^\\s;\"]+)");
@@ -144,12 +144,22 @@ class SafeFetch {
   }
 
   /** Not worth asking again: a refused address, or an answer that isn't one. */
-  static final class RefusedException extends IOException {
+  static class RefusedException extends IOException {
 
     private static final long serialVersionUID = 1L;
 
     RefusedException(String message) {
       super(message);
+    }
+  }
+
+  /** The site says that there is nothing at the address. */
+  static final class GoneException extends RefusedException {
+
+    private static final long serialVersionUID = 1L;
+
+    private GoneException(int status) {
+      super("answered " + status);
     }
   }
 
@@ -283,6 +293,9 @@ class SafeFetch {
     }
     if (status == 408 || status == 429 || status >= 500) {
       throw new IOException("answered " + status);
+    }
+    if (status == 404 || status == 410) {
+      throw new GoneException(status);
     }
     throw new RefusedException("answered " + status);
   }

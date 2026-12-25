@@ -52,17 +52,15 @@ class KeptPagesTest extends PreviewTest {
 
   /** The site answers the address so, and {@link #reads} has what the readers asked. */
   void answers(String address, int status, String html) {
-    byte[] body = html.getBytes(StandardCharsets.UTF_8);
-    internet.handles(
+    internet.answers(
+        address, status, "text/html; charset=\"utf-8\"", html.getBytes(StandardCharsets.UTF_8));
+    internet.beforeAnswering(
         address,
         exchange -> {
           if ("FamilyAppLinkPreview/1.0"
               .equals(exchange.getRequestHeaders().getFirst("User-Agent"))) {
             reads.add(Map.copyOf(exchange.getRequestHeaders()));
           }
-          exchange.getResponseHeaders().add("Content-Type", "text/html; charset=\"utf-8\"");
-          exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
-          exchange.getResponseBody().write(body);
         });
   }
 
@@ -326,16 +324,146 @@ class KeptPagesTest extends PreviewTest {
     return (List<Map<String, Object>>) kept.get("parts");
   }
 
-  @ParameterizedTest
-  @ValueSource(ints = {404, 503})
-  void whatWasFoundIsKeptWhenAPostAboveIsNotGiven(int status) throws Exception {
+  /** «film», saved at post 22 of 25: kept from the 7th on, as that one's page answers so. */
+  void savedInPart(int status) throws Exception {
     hasThread(numbered(25));
     answers(ThreadsPage.address("olga.hike", 7), status, "");
-
     save(ThreadsPage.address("olga.hike", 22));
+    pagesRead();
+    assertKept(true, numbered(7, 25));
+  }
 
-    assertThat(awaitKept()).containsEntry("parts", posts(numbered(7, 25)));
-    assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+  /** As the Link's row says it too: a post that is there, whatever is still to be read of it. */
+  void assertKept(boolean incomplete, String... texts) throws Exception {
+    assertThat(kept(boris)).containsEntry("parts", posts(texts));
+    assertThat(SyncRequests.fields(boris, "link", film))
+        .containsEntry("pageState", null)
+        .containsEntry("keptPosts", texts.length)
+        .containsEntry("keptIncomplete", incomplete);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {403, 429, 503})
+  void whatWasFoundIsKeptAtOnceAndTheRestGotOnALaterTry(int status) throws Exception {
+    savedInPart(status);
+    UUID page = keptId();
+    hasThread(numbered(25));
+
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+
+    assertKept(false, numbered(25));
+    assertThat(keptId()).isEqualTo(page);
+    reads.clear();
+    clock.later(Duration.ofDays(1));
+    pagesRead();
+    assertThat(reads).isEmpty();
+  }
+
+  @Test
+  void whatWasFoundIsAllThereIsWhenAPostAboveIsGone() throws Exception {
+    savedInPart(404);
+    reads.clear();
+
+    clock.later(Duration.ofDays(1));
+    pagesRead();
+
+    assertThat(reads).isEmpty();
+    assertKept(true, numbered(7, 25));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {7, 22})
+  void whatWasFoundStaysAsItIsWhenEveryTryFails(int unread) throws Exception {
+    savedInPart(503);
+    answers(ThreadsPage.address("olga.hike", unread), 503, "");
+    long before = version(boris);
+    reads.clear();
+
+    for (int i = 0; i < 4; i++) {
+      clock.later(Duration.ofHours(1));
+      pagesRead();
+    }
+
+    // Two more tries, each of the page of post 22 and, when it answers, of the one above.
+    assertThat(reads).hasSize(unread == 22 ? 2 : 4);
+    assertKept(true, numbered(7, 25));
+    assertThat(SyncRequests.change(boris, before, "link", film)).isNull();
+    assertThat(changedSince(before)).isEmpty();
+  }
+
+  /** The Kept page of «film», if it was written after this Version, even if nothing changed. */
+  List<Map<String, Object>> changedSince(long version) throws Exception {
+    return SyncRequests.changes(boris, "kept_page").stream()
+        .filter(change -> film.toString().equals(SyncRequests.fieldsOf(change).get("linkId")))
+        .filter(change -> ((Number) change.get("version")).longValue() > version)
+        .toList();
+  }
+
+  UUID keptId() throws Exception {
+    return UUID.fromString((String) changedSince(0).get(0).get("id"));
+  }
+
+  @Test
+  void aLaterTryThatFindsMoreButNotAllReplacesWhatWasFound() throws Exception {
+    hasThread(numbered(40));
+    answers(ThreadsPage.address("olga.hike", 25), 503, "");
+    save(ThreadsPage.address("olga.hike", 40));
+    pagesRead();
+    assertKept(true, numbered(25, 40));
+    hasThread(numbered(40));
+    answers(ThreadsPage.address("olga.hike", 10), 503, "");
+
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+
+    assertKept(true, numbered(10, 40));
+  }
+
+  @Test
+  void aLaterTryThatFindsLessLeavesWhatWasFound() throws Exception {
+    hasThread(numbered(40));
+    answers(ThreadsPage.address("olga.hike", 10), 503, "");
+    save(ThreadsPage.address("olga.hike", 40));
+    pagesRead();
+    answers(ThreadsPage.address("olga.hike", 25), 503, "");
+
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+
+    assertKept(true, numbered(10, 40));
+  }
+
+  @Test
+  void theEndOfAThreadIsGotOnALaterTry() throws Exception {
+    hasThread(numbered(5));
+    answers(
+        ThreadsPage.address("olga.hike", 3),
+        200,
+        ThreadsPage.within("olga.hike", 3, numbered(4)).more().html());
+    answers(POST, 503, "");
+    save(ThreadsPage.address("olga.hike", 3));
+    pagesRead();
+    assertKept(true, numbered(4));
+    answers(POST, 200, ThreadsPage.of("olga.hike", numbered(5)).html());
+
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+
+    assertKept(false, numbered(5));
+  }
+
+  @Test
+  void whatWasFoundAndDeletedDoesNotComeBack() throws Exception {
+    savedInPart(503);
+    hasThread(numbered(25));
+
+    pushApplied(boris, SyncRequests.delete("kept_page", keptId()));
+    clock.later(Duration.ofMinutes(1));
+    pagesRead();
+
+    assertThat(kept(boris)).isNull();
+    assertThat(state()).isNull();
   }
 
   @Test

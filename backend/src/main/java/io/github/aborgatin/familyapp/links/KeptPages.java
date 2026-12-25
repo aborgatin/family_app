@@ -147,24 +147,40 @@ class KeptPages implements SyncableTable {
     pages.bumpVersionOf(linkId);
   }
 
-  /** Keeps what was read of the Link's page, unless nobody waits for it any more. */
+  /**
+   * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Link has as
+   * much already ({@link KeptSummary#improves}): then nothing is written. It takes the place of an
+   * older one in the same row. {@code goesOn}: the page is still to be read again, for the rest.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
-  void keep(UUID linkId, KeptContent content) {
-    if (pending.forget(linkId)) {
-      Link link = linkOf(linkId);
-      pages.saveAndFlush(new KeptPage(linkId, content));
-      link.changeKept(KeptSummary.of(content));
+  void keep(UUID linkId, KeptContent content, boolean goesOn) {
+    if (!(goesOn ? pending.waits(linkId) : pending.forget(linkId))) {
+      return;
+    }
+    Link link = linkOf(linkId);
+    KeptSummary summary = KeptSummary.of(content);
+    if (summary.improves(link.kept())) {
+      KeptPage page =
+          pages.findByLinkIdAndDeletedFalse(linkId).orElseGet(() -> new KeptPage(linkId));
+      page.replace(content);
+      pages.saveAndFlush(page);
+      link.changeKept(summary);
       links.saveAndFlush(link);
     }
   }
 
-  /** Reading the Link's page is over without a Kept page, unless nobody waits for one any more. */
+  /**
+   * Reading the Link's page is over without a new Kept page, unless nobody waits for one any more.
+   * A Link that has one, whole or not, says nothing of it.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   void end(UUID linkId, PageState state) {
     if (pending.forget(linkId)) {
       Link link = linkOf(linkId);
-      link.changePageState(state);
-      links.saveAndFlush(link);
+      if (link.kept() == null) {
+        link.changePageState(state);
+        links.saveAndFlush(link);
+      }
     }
   }
 

@@ -143,7 +143,8 @@ public class PagePreviews {
         .orElse(true);
   }
 
-  private static boolean isLoginInstead(URI asked, URI answered) {
+  /** Whether the redirects led to a page that asks to log in, from one that doesn't. */
+  static boolean isLoginInstead(URI asked, URI answered) {
     return !LOGIN_PATH.matcher(asked.getPath()).matches()
         && LOGIN_PATH.matcher(answered.getPath()).matches();
   }

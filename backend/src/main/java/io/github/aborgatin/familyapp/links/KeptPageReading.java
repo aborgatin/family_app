@@ -97,7 +97,12 @@ class KeptPageReading {
 
   private void write(Pending page, Reading reading) {
     switch (reading) {
-      case Reading.Found found -> locked(() -> pages.keep(page.linkId(), found.content()));
+      case Reading.Found found -> {
+        locked(() -> pages.keep(page.linkId(), found.content(), found.mayGoOn()));
+        if (found.mayGoOn()) {
+          failed(page);
+        }
+      }
       case Reading.Nothing nothing -> locked(() -> pages.end(page.linkId(), PageState.NOTHING));
       case Reading.Refused refused -> failed(page);
       case Reading.NotNow notNow -> failed(page);

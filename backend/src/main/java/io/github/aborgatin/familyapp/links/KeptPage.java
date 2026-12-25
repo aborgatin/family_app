@@ -48,9 +48,13 @@ class KeptPage implements SyncedRecord {
 
   protected KeptPage() {}
 
-  KeptPage(UUID linkId, KeptContent content) {
+  /** To be given its content by {@link #replace}. */
+  KeptPage(UUID linkId) {
     this.id = UUID.randomUUID();
     this.linkId = linkId;
+  }
+
+  void replace(KeptContent content) {
     this.author = content.author();
     this.parts = content.parts();
   }
