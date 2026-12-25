@@ -188,7 +188,7 @@ export function CoursePage() {
         <LessonSheet
           course={course}
           lesson={openLesson}
-          save={(outcome) => changeLesson(course.id, openLesson, outcome)}
+          save={(outcome) => changeLesson(course, openLesson, outcome)}
           remove={deleteLesson}
           onClose={() => {
             setOpenLesson(undefined);

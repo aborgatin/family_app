@@ -14,7 +14,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import type { Lesson } from './courseLessons';
-import { isLessonDay } from './lessonLimits';
+import { lessonDayError } from './lessonLimits';
 import { nextLessonDay, pastDay } from './lessonTexts';
 import type { LessonOutcome, ShownCourse } from './useCourses';
 
@@ -33,7 +33,7 @@ interface LessonSheetProps {
 /**
  * One Lesson, titled with its day: «Состоится» («Прошёл» once its day is over), «Перенести» with
  * «Новая дата», or «Отменить» with «Списать урок», as it is now. «Состоится» undoes a cancellation
- * and a move. An added Lesson also has «Удалить урок».
+ * and a move, only the cancellation once the scheduled day has no Lesson any more. An added Lesson also has «Удалить урок».
  */
 export function LessonSheet({ course, lesson, save, remove, onClose }: LessonSheetProps) {
   const { t } = useTranslation();
@@ -55,9 +55,7 @@ export function LessonSheet({ course, lesson, save, remove, onClose }: LessonShe
       const known = day === lesson.day || day === lesson.movedFrom;
       const errors: FieldMessages<'day'> = {};
       if (day === '') errors.day = fieldMessageKey('required');
-      else if (!known && !isLessonDay(day, course, dayOf(new Date())))
-        errors.day =
-          course.finishedDay === null ? 'lessons.lessonDayInvalid' : 'lessons.lessonDayFinished';
+      else if (!known) errors.day = lessonDayError(day, course, dayOf(new Date()));
       setFieldErrors(errors);
       if (errors.day !== undefined) return;
       await save({ kind, day });

@@ -169,7 +169,8 @@ function inOrder(a: Lesson, b: Lesson): number {
   );
 }
 
-function compare(a: string, b: string): number {
+/** Orders days, or ids, for `sort`: the earliest first. */
+export function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
@@ -221,6 +222,27 @@ export function currentBreak<Break extends BreakDays>(
 }
 
 /**
+ * Whether the Course has a Lesson on `day` by its schedule: from its first day to the last one of a
+ * finished Course, outside its Breaks. What a change makes of that Lesson doesn't matter.
+ */
+export function hasScheduledLesson(
+  {
+    firstDay,
+    finishedDay,
+    schedules,
+    breaks,
+  }: Pick<CourseRecords, 'firstDay' | 'finishedDay' | 'schedules' | 'breaks'>,
+  day: string,
+): boolean {
+  return (
+    day >= firstDay &&
+    (finishedDay === null || day <= finishedDay) &&
+    scheduleOn(schedules, day)?.weekdays.includes(weekdayOf(day)) === true &&
+    !breaks.some((days) => isInBreak(days, day))
+  );
+}
+
+/**
  * The days with a Lesson by the schedule and outside the Breaks, from the Course's first day on:
  * without end, unless the last version has no weekdays or a Break has no last day.
  */
@@ -251,7 +273,7 @@ export function scheduleOn<Version extends ScheduleVersion>(
 export function versionsByDay<Version extends ScheduleVersion>(
   versions: readonly Version[],
 ): Version[] {
-  return [...versions].sort((a, b) => (a.appliesFrom < b.appliesFrom ? -1 : 1));
+  return [...versions].sort((a, b) => compare(a.appliesFrom, b.appliesFrom));
 }
 
 /** `scheduleOn` for versions already in the order of their days. */

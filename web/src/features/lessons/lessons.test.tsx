@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { anna, masha, moduleChoiceRow, petya, UUID_V4 } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import { moduleLabels, moduleTile } from '@/test/home';
 import {
   choosePerson,
@@ -163,7 +164,7 @@ describe('The list of Courses', () => {
     await expectCourses(['Маша', 'Плавание | вт']);
 
     vi.setSystemTime(new Date(2026, 11, 28, 8, 0));
-    document.dispatchEvent(new Event('visibilitychange'));
+    bringToForeground();
 
     await expectCourses(['Маша', 'Плавание | чт']);
   });

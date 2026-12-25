@@ -4,7 +4,7 @@ import { fieldMessageKey, type FieldMessages } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
 import { ConfirmRow, DateRow, GroupedSection, Sections, Sheet, useFooterLines } from '@/shared/ui';
 import type { BreakDetails, Course, CourseBreak } from './courseRows';
-import { isBreakEnd, isLessonDay } from './lessonLimits';
+import { isBreakEnd, lessonDayError } from './lessonLimits';
 
 interface BreakSheetProps {
   course: Course;
@@ -33,13 +33,13 @@ export function BreakSheet({ course, opened, save, remove, onClose }: BreakSheet
   async function done() {
     const today = dayOf(new Date());
     const errors: FieldMessages<keyof BreakDetails> = {};
-    if (firstDay === '') errors.firstDay = fieldMessageKey('required');
-    else if (!isLessonDay(firstDay, course, today)) errors.firstDay = 'lessons.lessonDayInvalid';
-    else if (lastDay !== '' && !isBreakEnd(lastDay, firstDay, today)) {
+    errors.firstDay =
+      firstDay === '' ? fieldMessageKey('required') : lessonDayError(firstDay, course, today);
+    if (errors.firstDay === undefined && lastDay !== '' && !isBreakEnd(lastDay, firstDay, today)) {
       errors.lastDay = 'lessons.breakLastDayInvalid';
     }
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (errors.firstDay !== undefined || errors.lastDay !== undefined) return;
 
     await save({ firstDay, lastDay: lastDay === '' ? null : lastDay });
     onClose();

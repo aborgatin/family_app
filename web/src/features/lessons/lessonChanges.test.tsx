@@ -4,14 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { nameBasedId } from '@/shared/sync';
 import { localStore } from '@/shared/sync/localStore';
 import { UUID_V4 } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import {
   addedLessonRow,
+  breakRow,
   changeRow,
   expectLeft,
   expectRows,
   HISTORY,
   NEXT,
   paymentRow,
+  scheduleRow,
   seedCourse,
   setUpLessonsTests,
 } from '@/test/lessons';
@@ -176,7 +179,7 @@ describe('A moved Lesson', () => {
     await expectRows(HISTORY, ['Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
 
     vi.setSystemTime(new Date(2027, 0, 1, 12, 0));
-    document.dispatchEvent(new Event('visibilitychange'));
+    bringToForeground();
     await expectLeft('4');
     await expectRows(HISTORY, [
       'Чт, 31 декабря 2026 | Перенесён со вт, 22 декабря | −1',
@@ -290,6 +293,91 @@ describe('A moved Lesson', () => {
       'Вт, 12 января',
       'Добавить урок',
     ]);
+  });
+});
+
+describe('«Прошёл» of a Lesson moved, then cancelled on its new day', () => {
+  /** The Lesson of Tuesday the 22nd, moved to Thursday the 17th and cancelled there. */
+  function seedCancelledMove() {
+    const course = seedSwimming();
+    const change = changeRow(course.id, '2026-12-22', { day: '2026-12-17', cancelled: true });
+    syncServer.seed('lesson_change', [change]);
+    return { course, change };
+  }
+  type Seeded = ReturnType<typeof seedCancelledMove>;
+  const inBreak = ({ course }: Seeded) => {
+    syncServer.seed('course_break', [breakRow(course.id, '2026-12-21', '2026-12-23')]);
+  };
+  const withNewSchedule = ({ course }: Seeded) => {
+    syncServer.seed('course_schedule', [scheduleRow(course.id, [], '2026-12-20')]);
+  };
+  const CANCELLED = 'Чт, 17 декабря | Перенесён со вт, 22 декабря | отменён';
+  const HELD = 'Чт, 17 декабря | Перенесён со вт, 22 декабря | −1';
+
+  async function undo(user: UserEvent) {
+    const sheet = await openLesson(user, HISTORY, 'Чт, 17 декабря');
+    await choose(user, sheet, 'Прошёл');
+    await press(user, sheet, 'Готово');
+    await sheetClosed();
+  }
+
+  it.each([
+    ['a Break', inBreak],
+    ['a new schedule', withNewSchedule],
+  ])('is held on the new day once %s took its own away, offline too', async (_, takeAway) => {
+    const user = userEvent.setup();
+    const seeded = seedCancelledMove();
+    takeAway(seeded);
+    const path = `/lessons/${seeded.course.id}`;
+    const first = renderApp(path);
+    await expectRows(HISTORY, [CANCELLED, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    await expectLeft('6');
+    syncServer.goOffline();
+    await undo(user);
+    first.unmount();
+
+    renderApp(path, { offline: true });
+    await expectRows(HISTORY, [HELD, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    await expectLeft('5');
+    reconnect();
+    await waitFor(() => {
+      expect(syncServer.row('lesson_change', seeded.change.id)).toMatchObject({
+        day: '2026-12-17',
+        cancelled: false,
+      });
+    });
+    await expectRows(HISTORY, [HELD, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+  });
+
+  it('goes back to its own day while that still has a Lesson, offline too', async () => {
+    const user = userEvent.setup();
+    const { course, change } = seedCancelledMove();
+    renderApp(`/lessons/${course.id}`);
+    await expectRows(HISTORY, [CANCELLED, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    syncServer.goOffline();
+    await undo(user);
+
+    const asScheduled = ['Вт, 22 декабря | −1', 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1'];
+    await expectRows(HISTORY, asScheduled);
+    reconnect();
+    await waitFor(() => {
+      expect(syncServer.row('lesson_change', change.id)).toBeUndefined();
+    });
+    await expectRows(HISTORY, asScheduled);
+  });
+
+  it('leaves one that wasn’t cancelled where it is once its own day has none', async () => {
+    const user = userEvent.setup();
+    const course = seedSwimming();
+    const change = changeRow(course.id, '2026-12-22', { day: '2026-12-17' });
+    syncServer.seed('lesson_change', [change]);
+    syncServer.seed('course_break', [breakRow(course.id, '2026-12-21', '2026-12-23')]);
+    renderApp(`/lessons/${course.id}`);
+    await expectLeft('5');
+    await undo(user);
+
+    await expectRows(HISTORY, [HELD, 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    await expectLeft('5');
   });
 });
 

@@ -4,7 +4,7 @@ import { fieldMessageKey, type FieldMessages } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
 import { DateRow, GroupedSection, Sheet, useFooterLines } from '@/shared/ui';
 import type { Course } from './courseRows';
-import { isLessonDay } from './lessonLimits';
+import { lessonDayError } from './lessonLimits';
 
 interface AddLessonSheetProps {
   course: Course;
@@ -23,8 +23,8 @@ export function AddLessonSheet({ course, add, onClose }: AddLessonSheetProps) {
 
   async function done() {
     const errors: FieldMessages<'day'> = {};
-    if (day === '') errors.day = fieldMessageKey('required');
-    else if (!isLessonDay(day, course, dayOf(new Date()))) errors.day = 'lessons.lessonDayInvalid';
+    errors.day =
+      day === '' ? fieldMessageKey('required') : lessonDayError(day, course, dayOf(new Date()));
     setFieldErrors(errors);
     if (errors.day !== undefined) return;
 

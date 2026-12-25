@@ -32,6 +32,7 @@ import {
 import {
   courseLessons,
   currentBreak,
+  hasScheduledLesson,
   isChanged,
   isDue,
   scheduleOn,
@@ -76,7 +77,10 @@ export interface ShownCourse extends Course {
 
 /** What a Member says of a Lesson in its sheet. */
 export type LessonOutcome =
-  /** It takes place, or did: a scheduled one on its scheduled day, an added one on its own. */
+  /**
+   * It takes place, or did: a scheduled one on its scheduled day, or, moved from a day that has no
+   * Lesson any more, on the day it is on; an added one on its own.
+   */
   | { kind: 'held' }
   | { kind: 'moved'; day: string }
   /** It doesn't take place on the day it is on; `stillCounts`: it uses up a paid one all the same. */
@@ -136,7 +140,7 @@ export function newLessonId(): string {
  *   takes that off the device (`DEPENDENT_TABLES`);
  * - `recordPayment(id, courseId, details)`: adds a Payment, recorded by the Member here until the
  *   server says so; `correctPayment(id, details)` sends what differs, `deletePayment(id)` deletes;
- * - `changeLesson(courseId, lesson, outcome)`: cancels or moves a Lesson, or undoes that;
+ * - `changeLesson(course, lesson, outcome)`: cancels or moves a Lesson, or undoes that;
  *   `addLesson(id, courseId, day)` adds one outside the schedule, `deleteLesson(id)` deletes it;
  * - `saveBreak(id, courseId, days)`: adds a Break or changes its days, `deleteBreak(id)` deletes it.
  */
@@ -293,18 +297,22 @@ export function useCourses() {
   const deletePayment = useCallback((id: string) => deleteRow('course_payment', id), []);
 
   const changeLesson = useCallback(
-    async (courseId: string, lesson: Lesson, outcome: LessonOutcome) => {
+    async (course: ShownCourse, lesson: Lesson, outcome: LessonOutcome) => {
       const scheduledDay = lesson.addedId === undefined ? (lesson.movedFrom ?? lesson.day) : null;
-      const id = lesson.addedId ?? lessonChangeId(courseId, lesson.movedFrom ?? lesson.day);
+      const id = lesson.addedId ?? lessonChangeId(course.id, lesson.movedFrom ?? lesson.day);
+      // Without its change, a Lesson moved from a day that has none any more would be gone.
+      const hasOwnDay =
+        lesson.movedFrom === undefined || hasScheduledLesson(course, lesson.movedFrom);
       const asScheduled =
-        outcome.kind === 'held' || (outcome.kind === 'moved' && outcome.day === scheduledDay);
+        (outcome.kind === 'held' && hasOwnDay) ||
+        (outcome.kind === 'moved' && outcome.day === scheduledDay);
       if (asScheduled && scheduledDay !== null) {
         // Only what differs from the schedule is stored (ADR-0017).
         if (isChanged(lesson)) await deleteRow('lesson_change', id);
         return;
       }
       await upsertRow('lesson_change', id, {
-        courseId,
+        courseId: course.id,
         scheduledDay,
         day: outcome.kind === 'moved' ? outcome.day : lesson.day,
         cancelled: outcome.kind === 'cancelled',

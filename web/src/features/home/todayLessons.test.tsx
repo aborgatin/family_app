@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { anna, boris, itemRow, listRow, petya, pinRow, sessionHandler } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import { expectNoToday, expectToday } from '@/test/home';
 import {
   addedLessonRow,
@@ -13,6 +14,7 @@ import {
   seedCourse,
   setUpLessonsTests,
 } from '@/test/lessons';
+import { listIconOf } from '@/test/listIcon';
 import { backLink } from '@/test/navBar';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
@@ -57,7 +59,7 @@ const yoga = (days: number) =>
 /** The app at noon of this December 2026 day (32: 1 January), back in the foreground. */
 function comeBackOn(day: number) {
   vi.setSystemTime(new Date(2026, 11, day, 12, 0));
-  document.dispatchEvent(new Event('visibilitychange'));
+  bringToForeground();
 }
 
 /** Opens the Course from its row in «Сегодня». */
@@ -77,6 +79,14 @@ describe('A Course due a Payment', () => {
     renderApp('/');
 
     await expectToday([`${DUE}${line}`]);
+  });
+
+  it('is led by the Course’s icon', async () => {
+    seedSwimming({ icon: 'sport', iconColor: 'green' });
+    renderApp('/');
+
+    const row = await screen.findByRole('link', { name: new RegExp(DUE) });
+    expect(listIconOf(row)).toBe('sport/green');
   });
 
   it('is not there while more are paid for', async () => {

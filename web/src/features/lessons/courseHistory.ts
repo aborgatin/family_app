@@ -1,5 +1,5 @@
 import { byId } from '@/shared/sync';
-import type { Lesson } from './courseLessons';
+import { compare, type Lesson } from './courseLessons';
 import type { CoursePayment } from './courseRows';
 
 /** One row of a Course's history: what kind it is and what it shows. Every kind has its day. */
@@ -22,5 +22,5 @@ export function courseHistory(
       .map((payment) => ({ kind: 'payment' as const, day: payment.paidDay, payment })),
   ];
   // The sort is stable, so entries of one day stay as they were put together above.
-  return entries.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  return entries.sort((a, b) => compare(b.day, a.day));
 }

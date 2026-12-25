@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { localStore } from '@/shared/sync/localStore';
 import { masha, UUID_V4 } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import {
   breakRow,
   changeRow,
@@ -171,7 +172,7 @@ describe('«Перерыв» on a Course’s screen', () => {
     await expectLeft('7');
 
     vi.setSystemTime(new Date(2026, 11, 26, 0, 1));
-    fireEvent(document, new Event('visibilitychange'));
+    bringToForeground();
     await expectBreak('нет');
     const sheet = await openBreak(user);
     expect(firstDay(sheet)).toHaveValue('2026-12-26');
@@ -250,6 +251,50 @@ describe('«Перерыв» on a Course’s screen', () => {
     await waitFor(() => {
       expect(syncServer.rows('course_break')).toMatchObject([{ courseId: course.id }]);
     });
+  });
+
+  it.each([
+    [
+      'changes',
+      async (user: UserEvent, sheet: BreakSheet) => {
+        set(lastDay(sheet), '2027-01-03');
+        await press(user, sheet, 'Готово');
+      },
+      { row: '2–3 января', next: ['Вт, 29 декабря', 'Вт, 5 января', 'Вт, 12 января'] },
+      [{ firstDay: '2027-01-02', lastDay: '2027-01-03' }],
+    ],
+    [
+      'deletes',
+      async (user: UserEvent, sheet: BreakSheet) => {
+        await press(user, sheet, 'Удалить перерыв');
+        const question = within(await screen.findByRole('dialog', { name: 'Удалить перерыв?' }));
+        await press(user, question, 'Удалить');
+      },
+      { row: 'нет', next: ['Вт, 29 декабря', 'Вт, 5 января', 'Вт, 12 января'] },
+      [],
+    ],
+  ])('%s it offline: kept across a restart, sent on reconnecting', async (_, act, shown, sent) => {
+    const user = userEvent.setup();
+    const course = seedSwimming();
+    syncServer.seed('course_break', [breakRow(course.id, '2027-01-02', '2027-01-10')]);
+    const first = renderApp(`/lessons/${course.id}`);
+    await expectBreak('2–10 января');
+    syncServer.goOffline();
+    await act(user, await openBreak(user));
+    await sheetClosed();
+    await expectBreak(shown.row);
+    first.unmount();
+
+    renderApp(`/lessons/${course.id}`, { offline: true });
+    await expectBreak(shown.row);
+    await expectRows(NEXT, [...shown.next, 'Добавить урок']);
+    expect(syncServer.operations('course_break')).toEqual([]);
+    reconnect();
+    await waitFor(() => {
+      expect(syncServer.operations('course_break')).toHaveLength(1);
+    });
+    expect(syncServer.rows('course_break')).toMatchObject(sent);
+    await expectBreak(shown.row);
   });
 
   it('refused by the server because the other Member set one meanwhile, gives way to it', async () => {

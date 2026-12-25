@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { bringToForeground } from '@/test/foreground';
 import {
   choosePerson,
   expectLeft,
@@ -197,7 +198,7 @@ describe('A Course’s screen', () => {
     await expectRows(NEXT, ['Пт, 25 декабря', 'Пт, 1 января', 'Пт, 8 января', 'Добавить урок']);
 
     vi.setSystemTime(new Date(2026, 11, 26, 0, 30));
-    document.dispatchEvent(new Event('visibilitychange'));
+    bringToForeground();
 
     await screen.findByRole('region', { name: HISTORY });
     await expectRows(HISTORY, ['Пт, 25 декабря | −1']);
@@ -221,7 +222,7 @@ it('sends nothing computed: neither the count nor a Lesson goes to the server', 
 
   // Eight days later: 25 December and 1 January are over.
   vi.setSystemTime(new Date(2027, 0, 2, 8, 0));
-  document.dispatchEvent(new Event('visibilitychange'));
+  bringToForeground();
   await expectCount('Керамика', 'долг 2');
 
   // The Outbox goes in order, so once the second Course is there, all before it is too.

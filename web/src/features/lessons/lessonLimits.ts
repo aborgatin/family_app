@@ -43,6 +43,20 @@ export function isLessonDay(
   return day >= firstDay && day <= (finishedDay ?? addYears(today, 1));
 }
 
+/**
+ * What is wrong with `day` where `isLessonDay` must hold, as the key of its message; `undefined` for
+ * a day it takes.
+ */
+export function lessonDayError(
+  day: string,
+  course: { firstDay: string; finishedDay: string | null },
+  today: string,
+): 'lessons.lessonDayInvalid' | 'lessons.lessonDayFinished' | undefined {
+  if (isLessonDay(day, course, today)) return undefined;
+  // A finished one: the other Member may have finished it while the sheet was open.
+  return course.finishedDay === null ? 'lessons.lessonDayInvalid' : 'lessons.lessonDayFinished';
+}
+
 /** Whether a Break from `firstDay` may end on `day`: from its first day to a year ahead. */
 export function isBreakEnd(day: string, firstDay: string, today: string): boolean {
   return day >= firstDay && day <= addYears(today, 1);

@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { nameBasedId } from '@/shared/sync';
 import { anna, petya } from '@/test/fixtures';
+import { bringToForeground } from '@/test/foreground';
 import {
   addedLessonRow,
   breakRow,
@@ -101,7 +102,7 @@ describe('«Завершить занятие»', () => {
     ]);
 
     vi.setSystemTime(new Date(2027, 0, 20, 12, 0));
-    fireEvent(document, new Event('visibilitychange'));
+    bringToForeground();
     await expectLeft('4');
     await expectRows(NEXT, []);
     await expectRows(HISTORY, [
@@ -237,7 +238,7 @@ describe('«Возобновить занятие»', () => {
     renderApp(`/lessons/${course.id}`);
     await expectLeft('5');
     vi.setSystemTime(new Date(2027, 0, 8, 12, 0));
-    fireEvent(document, new Event('visibilitychange'));
+    bringToForeground();
     await resume(user);
 
     expect(await screen.findByText('Маша · вт, пт')).toBeInTheDocument();
@@ -473,4 +474,28 @@ it('a Lesson of a finished Course is moved no later than its last day', async ()
     'Пн, 21 декабря | Перенесён с пт, 18 декабря | −1',
     'Вт, 15 декабря | −1',
   ]);
+});
+
+describe('A sheet open while the other Member finishes the Course says so of a later day', () => {
+  const FINISHED = 'Дата — от первого дня занятия до дня, когда его завершили';
+
+  it.each([
+    ['«Добавить урок»', 'Добавить урок', 'Дата'],
+    ['«Перерыв»', /^Перерыв/, 'Первый день'],
+  ])('%s', async (_, row, field) => {
+    const user = userEvent.setup();
+    const course = seedSwimming();
+    renderApp(`/lessons/${course.id}`);
+    await user.click(await screen.findByRole('button', { name: row }));
+    const sheet = within(await screen.findByRole('dialog'));
+
+    syncServer.change('course', course.id, { finishedDay: '2026-12-24' });
+    await announceChanges();
+    // Behind the open sheet, so by its text alone.
+    expect(await screen.findByText('Маша · вт, пт · завершено')).toBeInTheDocument();
+    await press(user, sheet, 'Готово');
+
+    expect(sheet.getByLabelText(field)).toHaveValue(TODAY);
+    expect(sheet.getByLabelText(field)).toHaveAccessibleDescription(FINISHED);
+  });
 });
