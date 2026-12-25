@@ -24,7 +24,7 @@ export function AddLessonSheet({ course, add, onClose }: AddLessonSheetProps) {
   async function done() {
     const errors: FieldMessages<'day'> = {};
     if (day === '') errors.day = fieldMessageKey('required');
-    else if (!isLessonDay(day, course)) errors.day = 'lessons.lessonDayInvalid';
+    else if (!isLessonDay(day, course, dayOf(new Date()))) errors.day = 'lessons.lessonDayInvalid';
     setFieldErrors(errors);
     if (errors.day !== undefined) return;
 

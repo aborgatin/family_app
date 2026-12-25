@@ -1,43 +1,25 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, masha, membersHandler, petya, sessionHandler } from '@/test/fixtures';
-import { choosePerson, courseRow, openNewCourse, scheduleRow } from '@/test/lessons';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  choosePerson,
+  expectLeft,
+  expectRows,
+  HISTORY,
+  leftRow,
+  NEXT,
+  openNewCourse,
+  scheduleRow,
+  seedCourse,
+  setUpLessonsTests,
+} from '@/test/lessons';
 import { renderApp } from '@/test/renderApp';
-import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
 
 // The count of paid Lessons left in the list `/lessons`, and a Course's screen with its next
 // Lessons and its history (spec #330, ticket #333). The rule itself: courseLessons.test.ts.
 
-const FRIDAY = new Date(2026, 11, 25, 12, 0);
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
-  document.cookie = 'XSRF-TOKEN=token-from-server';
-  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
-  server.use(membersHandler([anna, boris]));
-  syncServer.seed('member', [
-    { id: anna.id, displayName: 'Анна', grammaticalGender: 'FEMININE' },
-    { id: boris.id, displayName: 'Борис', grammaticalGender: 'MASCULINE' },
-  ]);
-  syncServer.seed('child', [petya, masha]);
-});
-afterEach(() => {
-  vi.useRealTimers();
-  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-});
-
-/** Seeds a Course of Маша's with this schedule from its first day. */
-function seedCourse(
-  name: string,
-  { weekdays = [], ...fields }: { weekdays?: number[] } & Record<string, unknown>,
-) {
-  const course = courseRow(name, fields);
-  syncServer.seed('course', [course]);
-  syncServer.seed('course_schedule', [scheduleRow(course.id, weekdays, course.firstDay)]);
-  return course;
-}
+setUpLessonsTests();
 
 /** The value at the right of the list's row `name`. */
 async function countOf(name: string): Promise<HTMLElement> {
@@ -49,28 +31,6 @@ async function expectCount(name: string, count: string) {
   await waitFor(async () => {
     expect((await countOf(name)).textContent).toBe(count);
   });
-}
-
-/** The rows of the section `header`, top to bottom, as text: title and value. */
-function rowsOf(header: string): (string | null)[] {
-  const [, cell] = screen.getByRole('region', { name: header }).children;
-  return Array.from(cell?.children ?? [], (row) =>
-    Array.from(row.children, (part) => part.textContent).join(' | '),
-  );
-}
-
-async function expectRows(header: string, rows: string[]) {
-  await waitFor(() => {
-    expect(rowsOf(header)).toEqual(rows);
-  });
-}
-
-/** The row «Осталось уроков», with its value. */
-async function leftRow(): Promise<HTMLElement> {
-  const label = await screen.findByText('Осталось уроков');
-  const row = label.parentElement?.parentElement;
-  if (!row) throw new Error('«Осталось уроков» is in no row');
-  return row;
 }
 
 describe('The count of paid Lessons left in the list', () => {
@@ -136,14 +96,9 @@ describe('A Course’s screen', () => {
     });
     renderApp(`/lessons/${olympiad.id}`);
 
-    expect(await leftRow()).toHaveTextContent('Осталось уроков2');
-    await expectRows('Ближайшие уроки', [
-      'Пт, 25 декабря',
-      'Пн, 28 декабря',
-      'Ср, 30 декабря',
-      'Добавить урок',
-    ]);
-    await expectRows('История', [
+    await expectLeft('2');
+    await expectRows(NEXT, ['Пт, 25 декабря', 'Пн, 28 декабря', 'Ср, 30 декабря', 'Добавить урок']);
+    await expectRows(HISTORY, [
       'Ср, 23 декабря | −1',
       'Пн, 21 декабря | −1',
       'Пт, 18 декабря | −1',
@@ -163,9 +118,9 @@ describe('A Course’s screen', () => {
     const ceramics = seedCourse('Керамика', { firstDay: '2026-12-25' });
     renderApp(`/lessons/${ceramics.id}`);
 
-    expect(await leftRow()).toHaveTextContent('Осталось уроков0');
-    expect(screen.queryByRole('region', { name: 'История' })).not.toBeInTheDocument();
-    await expectRows('Ближайшие уроки', ['Добавить урок']);
+    await expectLeft('0');
+    expect(screen.queryByRole('region', { name: HISTORY })).not.toBeInTheDocument();
+    await expectRows(NEXT, ['Добавить урок']);
   });
 
   it('shows the last 10 of a longer history, the rest in place with «Показать все»', async () => {
@@ -185,31 +140,26 @@ describe('A Course’s screen', () => {
       'Вт, 27 октября | −1',
       'Вт, 20 октября | −1',
     ];
-    await screen.findByRole('region', { name: 'История' });
-    await expectRows('История', [...lastTen, 'Показать все']);
+    await screen.findByRole('region', { name: HISTORY });
+    await expectRows(HISTORY, [...lastTen, 'Показать все']);
 
     await user.click(screen.getByRole('button', { name: 'Показать все' }));
-    await expectRows('История', [...lastTen, 'Вт, 13 октября | −1', 'Вт, 6 октября | −1']);
+    await expectRows(HISTORY, [...lastTen, 'Вт, 13 октября | −1', 'Вт, 6 октября | −1']);
   });
 
   it('names the year of a past Lesson in another year, not of the next ones', async () => {
     vi.setSystemTime(new Date(2026, 11, 31, 12, 0));
     const swimming = seedCourse('Плавание', { weekdays: [3], firstDay: '2026-12-30' });
     const first = renderApp(`/lessons/${swimming.id}`);
-    await screen.findByRole('region', { name: 'История' });
-    await expectRows('История', ['Ср, 30 декабря | −1']);
-    await expectRows('Ближайшие уроки', [
-      'Ср, 6 января',
-      'Ср, 13 января',
-      'Ср, 20 января',
-      'Добавить урок',
-    ]);
+    await screen.findByRole('region', { name: HISTORY });
+    await expectRows(HISTORY, ['Ср, 30 декабря | −1']);
+    await expectRows(NEXT, ['Ср, 6 января', 'Ср, 13 января', 'Ср, 20 января', 'Добавить урок']);
     first.unmount();
 
     vi.setSystemTime(new Date(2027, 0, 1, 12, 0));
     renderApp(`/lessons/${swimming.id}`);
-    await screen.findByRole('region', { name: 'История' });
-    await expectRows('История', ['Ср, 30 декабря 2026 | −1']);
+    await screen.findByRole('region', { name: HISTORY });
+    await expectRows(HISTORY, ['Ср, 30 декабря 2026 | −1']);
   });
 
   it('moves today’s Lesson to the history once the day is over', async () => {
@@ -220,26 +170,16 @@ describe('A Course’s screen', () => {
       firstDay: '2026-12-25',
     });
     renderApp(`/lessons/${swimming.id}`);
-    expect(await leftRow()).toHaveTextContent('Осталось уроков1');
-    await expectRows('Ближайшие уроки', [
-      'Пт, 25 декабря',
-      'Пт, 1 января',
-      'Пт, 8 января',
-      'Добавить урок',
-    ]);
+    await expectLeft('1');
+    await expectRows(NEXT, ['Пт, 25 декабря', 'Пт, 1 января', 'Пт, 8 января', 'Добавить урок']);
 
     vi.setSystemTime(new Date(2026, 11, 26, 0, 30));
     document.dispatchEvent(new Event('visibilitychange'));
 
-    await screen.findByRole('region', { name: 'История' });
-    await expectRows('История', ['Пт, 25 декабря | −1']);
-    await expectRows('Ближайшие уроки', [
-      'Пт, 1 января',
-      'Пт, 8 января',
-      'Пт, 15 января',
-      'Добавить урок',
-    ]);
-    expect(await leftRow()).toHaveTextContent('Осталось уроков0');
+    await screen.findByRole('region', { name: HISTORY });
+    await expectRows(HISTORY, ['Пт, 25 декабря | −1']);
+    await expectRows(NEXT, ['Пт, 1 января', 'Пт, 8 января', 'Пт, 15 января', 'Добавить урок']);
+    await expectLeft('0');
   });
 });
 

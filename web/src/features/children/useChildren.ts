@@ -1,4 +1,5 @@
 import { byId, useSyncedRows, type LocalLoad } from '@/shared/sync';
+import { compareNames } from '@/shared/text';
 import type { Child } from './childTypes';
 
 export type ChildrenLoad = LocalLoad<Child>;
@@ -31,9 +32,6 @@ export function newChildId(): string {
   return crypto.randomUUID();
 }
 
-/** Names compare the Russian way («ё» sorts with «е»). */
-const byName = new Intl.Collator('ru');
-
 /** Oldest first, no birthday last, then by name, then id (spec #5, Ordering). */
 function inOrder(children: Child[]): Child[] {
   return [...children].sort((a, b) => {
@@ -42,6 +40,6 @@ function inOrder(children: Child[]): Child[] {
       if (b.birthday === null) return -1;
       return a.birthday < b.birthday ? -1 : 1;
     }
-    return byName.compare(a.name, b.name) || byId(a, b);
+    return compareNames(a.name, b.name) || byId(a, b);
   });
 }

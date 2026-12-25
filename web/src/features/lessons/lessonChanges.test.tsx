@@ -1,47 +1,40 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nameBasedId } from '@/shared/sync';
 import { localStore } from '@/shared/sync/localStore';
-import { anna, boris, masha, membersHandler, sessionHandler, UUID_V4 } from '@/test/fixtures';
-import { addedLessonRow, changeRow, courseRow, paymentRow, scheduleRow } from '@/test/lessons';
+import { UUID_V4 } from '@/test/fixtures';
+import {
+  addedLessonRow,
+  changeRow,
+  expectLeft,
+  expectRows,
+  HISTORY,
+  NEXT,
+  paymentRow,
+  seedCourse,
+  setUpLessonsTests,
+} from '@/test/lessons';
 import { renderApp } from '@/test/renderApp';
-import { server } from '@/test/server';
+import { press, sheetClosed } from '@/test/sheet';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 // Cancelled, moved and added Lessons on a Course's screen (spec #330, ticket #335): the sheet of a
 // Lesson and «Добавить урок». The rule itself: courseLessons.test.ts.
 
-const FRIDAY = new Date(2026, 11, 25, 12, 0);
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
-  document.cookie = 'XSRF-TOKEN=token-from-server';
-  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
-  server.use(membersHandler([anna, boris]));
-  syncServer.seed('member', [
-    { id: anna.id, displayName: 'Анна', grammaticalGender: 'FEMININE' },
-    { id: boris.id, displayName: 'Борис', grammaticalGender: 'MASCULINE' },
-  ]);
-  syncServer.seed('child', [masha]);
-});
-afterEach(() => {
-  vi.useRealTimers();
-  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-});
+setUpLessonsTests();
 
 /**
  * Seeds Маша's Course «Плавание», on Tuesdays from 8 December with 8 Lessons paid for: on Friday
  * the 25th those of the 8th, 15th and 22nd are over, 5 are left.
  */
-function seedSwimming({
-  weekdays = [2],
-  ...fields
-}: { weekdays?: number[] } & Record<string, unknown> = {}) {
-  const course = courseRow('Плавание', { firstDay: '2026-12-08', alreadyPaid: 8, ...fields });
-  syncServer.seed('course', [course]);
-  syncServer.seed('course_schedule', [scheduleRow(course.id, weekdays, course.firstDay)]);
-  return course;
+function seedSwimming(fields: Record<string, unknown> & { weekdays?: number[] } = {}) {
+  return seedCourse('Плавание', {
+    firstDay: '2026-12-08',
+    alreadyPaid: 8,
+    weekdays: [2],
+    ...fields,
+  });
 }
 
 /** Opens the sheet of the Lesson whose row in the section `header` starts with `day`. */
@@ -52,9 +45,6 @@ async function openLesson(user: UserEvent, header: string, day: string) {
 }
 type LessonSheet = Awaited<ReturnType<typeof openLesson>>;
 
-const NEXT = 'Ближайшие уроки';
-const PAST = 'История';
-
 async function openNewLesson(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: 'Добавить урок' }));
   return within(await screen.findByRole('dialog', { name: 'Добавить урок' }));
@@ -62,39 +52,9 @@ async function openNewLesson(user: UserEvent) {
 
 const choose = (user: UserEvent, sheet: LessonSheet, name: string) =>
   user.click(sheet.getByRole('radio', { name }));
-const press = (user: UserEvent, sheet: LessonSheet, name: string) =>
-  user.click(sheet.getByRole('button', { name }));
 async function setDay(user: UserEvent, sheet: LessonSheet, label: string, day: string) {
   await user.clear(sheet.getByLabelText(label));
   if (day !== '') await user.type(sheet.getByLabelText(label), day);
-}
-
-async function closed() {
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-}
-
-/** «Осталось уроков» on the screen reads `count`. */
-async function expectLeft(count: string) {
-  const label = await screen.findByText('Осталось уроков');
-  await waitFor(() => {
-    expect(label.parentElement?.parentElement).toHaveTextContent(`Осталось уроков${count}`);
-  });
-}
-
-/** The rows of the section `header`, top to bottom: the day, its second line if any, the value. */
-async function expectRows(header: string, rows: string[]) {
-  await waitFor(() => {
-    const [, cell] = screen.queryByRole('region', { name: header })?.children ?? [];
-    expect(
-      Array.from(cell?.children ?? [], (row) =>
-        Array.from(row.querySelectorAll(':scope > span > span, :scope > span:not(:has(span))'))
-          .map((part) => part.textContent)
-          .join(' | '),
-      ),
-    ).toEqual(rows);
-  });
 }
 
 describe('A cancelled Lesson', () => {
@@ -115,7 +75,7 @@ describe('A cancelled Lesson', () => {
     expect(sheet.queryByLabelText('Новая дата')).not.toBeInTheDocument();
     await press(user, sheet, 'Готово');
 
-    await closed();
+    await sheetClosed();
     await expectRows(NEXT, [
       'Вт, 29 декабря | отменён',
       'Вт, 5 января',
@@ -146,27 +106,27 @@ describe('A cancelled Lesson', () => {
     renderApp(`/lessons/${course.id}`);
     await expectLeft('5');
 
-    const sheet = await openLesson(user, PAST, 'Вт, 15 декабря');
+    const sheet = await openLesson(user, HISTORY, 'Вт, 15 декабря');
     expect(sheet.getByRole('radio', { name: 'Прошёл' })).toBeChecked();
     expect(sheet.queryByRole('radio', { name: 'Состоится' })).not.toBeInTheDocument();
     await choose(user, sheet, 'Отменить');
     await press(user, sheet, 'Готово');
     await expectLeft('6');
-    await expectRows(PAST, [
+    await expectRows(HISTORY, [
       'Вт, 22 декабря | −1',
       'Вт, 15 декабря | отменён',
       'Вт, 8 декабря | −1',
     ]);
-    await closed();
+    await sheetClosed();
 
-    const again = await openLesson(user, PAST, 'Вт, 15 декабря');
+    const again = await openLesson(user, HISTORY, 'Вт, 15 декабря');
     expect(again.getByRole('radio', { name: 'Отменить' })).toBeChecked();
     await user.click(again.getByRole('switch', { name: 'Списать урок' }));
     expect(again.queryByText('Урок останется оплаченным.')).not.toBeInTheDocument();
     await press(user, again, 'Готово');
 
     await expectLeft('5');
-    await expectRows(PAST, [
+    await expectRows(HISTORY, [
       'Вт, 22 декабря | −1',
       'Вт, 15 декабря | отменён, −1',
       'Вт, 8 декабря | −1',
@@ -181,12 +141,12 @@ describe('A cancelled Lesson', () => {
     renderApp(`/lessons/${course.id}`);
     await expectLeft('6');
 
-    const sheet = await openLesson(user, PAST, 'Вт, 15 декабря');
+    const sheet = await openLesson(user, HISTORY, 'Вт, 15 декабря');
     await choose(user, sheet, 'Прошёл');
     await press(user, sheet, 'Готово');
 
     await expectLeft('5');
-    await expectRows(PAST, ['Вт, 22 декабря | −1', 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    await expectRows(HISTORY, ['Вт, 22 декабря | −1', 'Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
     await waitFor(() => {
       expect(syncServer.row('lesson_change', change.id)).toBeUndefined();
     });
@@ -199,7 +159,7 @@ describe('A moved Lesson', () => {
     const course = seedSwimming();
     renderApp(`/lessons/${course.id}`);
 
-    const sheet = await openLesson(user, PAST, 'Вт, 22 декабря');
+    const sheet = await openLesson(user, HISTORY, 'Вт, 22 декабря');
     await choose(user, sheet, 'Перенести');
     expect(sheet.getByLabelText('Новая дата')).toHaveValue('');
     expect(sheet.queryByRole('switch')).not.toBeInTheDocument();
@@ -213,12 +173,12 @@ describe('A moved Lesson', () => {
       'Вт, 5 января',
       'Добавить урок',
     ]);
-    await expectRows(PAST, ['Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
+    await expectRows(HISTORY, ['Вт, 15 декабря | −1', 'Вт, 8 декабря | −1']);
 
     vi.setSystemTime(new Date(2027, 0, 1, 12, 0));
     document.dispatchEvent(new Event('visibilitychange'));
     await expectLeft('4');
-    await expectRows(PAST, [
+    await expectRows(HISTORY, [
       'Чт, 31 декабря 2026 | Перенесён со вт, 22 декабря | −1',
       'Вт, 29 декабря 2026 | −1',
       'Вт, 15 декабря 2026 | −1',
@@ -318,7 +278,7 @@ describe('A moved Lesson', () => {
       'Вт, 12 января',
       'Добавить урок',
     ]);
-    await closed();
+    await sheetClosed();
 
     const again = await openLesson(user, NEXT, 'Чт, 31 декабря');
     await choose(user, again, 'Перенести');
@@ -346,7 +306,7 @@ describe('«Добавить урок»', () => {
     expect(sheet.queryByRole('switch')).not.toBeInTheDocument();
     await press(user, sheet, 'Готово');
 
-    await closed();
+    await sheetClosed();
     await expectRows(NEXT, ['Пт, 25 декабря', 'Добавить урок']);
     await expectLeft('8');
     await waitFor(() => {
@@ -378,7 +338,7 @@ describe('«Добавить урок»', () => {
     await press(user, sheet, 'Готово');
 
     await expectLeft('4');
-    await expectRows(PAST, [
+    await expectRows(HISTORY, [
       'Вт, 22 декабря | −1',
       'Вт, 22 декабря | −1',
       'Вт, 15 декабря | −1',
@@ -393,7 +353,7 @@ describe('«Добавить урок»', () => {
 
     await press(user, await openNewLesson(user), 'Отмена');
 
-    await closed();
+    await sheetClosed();
     expect(syncServer.operations('lesson_change')).toEqual([]);
   });
 
@@ -405,34 +365,34 @@ describe('«Добавить урок»', () => {
     renderApp(`/lessons/${course.id}`);
     await expectLeft('7');
 
-    const cancelling = await openLesson(user, PAST, 'Пн, 21 декабря');
+    const cancelling = await openLesson(user, HISTORY, 'Пн, 21 декабря');
     await choose(user, cancelling, 'Отменить');
     await press(user, cancelling, 'Готово');
     await expectLeft('8');
-    await expectRows(PAST, ['Пн, 21 декабря | отменён']);
-    await closed();
+    await expectRows(HISTORY, ['Пн, 21 декабря | отменён']);
+    await sheetClosed();
 
-    const holding = await openLesson(user, PAST, 'Пн, 21 декабря');
+    const holding = await openLesson(user, HISTORY, 'Пн, 21 декабря');
     await choose(user, holding, 'Прошёл');
     await press(user, holding, 'Готово');
     await expectLeft('7');
-    await closed();
+    await sheetClosed();
 
-    const moving = await openLesson(user, PAST, 'Пн, 21 декабря');
+    const moving = await openLesson(user, HISTORY, 'Пн, 21 декабря');
     await choose(user, moving, 'Перенести');
     expect(moving.getByLabelText('Новая дата')).toHaveValue('');
     await setDay(user, moving, 'Новая дата', '2026-12-24');
     await press(user, moving, 'Готово');
     // There is no scheduled day to say it was moved from.
-    await expectRows(PAST, ['Чт, 24 декабря | −1']);
-    await closed();
+    await expectRows(HISTORY, ['Чт, 24 декабря | −1']);
+    await sheetClosed();
 
-    await press(user, await openLesson(user, PAST, 'Чт, 24 декабря'), 'Удалить урок');
+    await press(user, await openLesson(user, HISTORY, 'Чт, 24 декабря'), 'Удалить урок');
     const question = within(await screen.findByRole('dialog', { name: 'Удалить урок?' }));
     await user.click(question.getByRole('button', { name: 'Удалить' }));
-    await closed();
+    await sheetClosed();
     await expectLeft('8');
-    expect(screen.queryByRole('region', { name: PAST })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: HISTORY })).not.toBeInTheDocument();
     await waitFor(() => {
       expect(syncServer.row('lesson_change', lesson.id)).toBeUndefined();
     });
@@ -465,7 +425,7 @@ describe('The day of an added or a moved Lesson', () => {
     await press(user, adding, 'Готово');
     expect(adding.getByLabelText('Дата')).toHaveAccessibleDescription(message);
     await press(user, adding, 'Отмена');
-    await closed();
+    await sheetClosed();
 
     const moving = await openLesson(user, NEXT, 'Вт, 29 декабря');
     await choose(user, moving, 'Перенести');
@@ -476,7 +436,7 @@ describe('The day of an added or a moved Lesson', () => {
   });
 
   it.each([
-    ['2026-12-08', PAST, 'Вт, 8 декабря | −1'],
+    ['2026-12-08', HISTORY, 'Вт, 8 декабря | −1'],
     ['2027-12-25', NEXT, 'Сб, 25 декабря'],
   ])('%s is taken', async (day, header, row) => {
     const user = userEvent.setup();
@@ -502,7 +462,7 @@ it('keeps a day a little past the year ahead that another device gave the Lesson
   await choose(user, sheet, 'Перенести');
   await press(user, sheet, 'Готово');
 
-  await closed();
+  await sheetClosed();
   await waitFor(() => {
     expect(syncServer.row('lesson_change', change.id)).toMatchObject({
       day: '2027-12-26',
@@ -540,13 +500,13 @@ it('changes nothing with «Готово» right away, or with «Отмена»',
   renderApp(`/lessons/${course.id}`);
 
   await press(user, await openLesson(user, NEXT, 'Чт, 31 декабря'), 'Готово');
-  await closed();
+  await sheetClosed();
   await press(user, await openLesson(user, NEXT, 'Вт, 5 января'), 'Готово');
-  await closed();
+  await sheetClosed();
   const sheet = await openLesson(user, NEXT, 'Вт, 5 января');
   await choose(user, sheet, 'Отменить');
   await press(user, sheet, 'Отмена');
-  await closed();
+  await sheetClosed();
   // The Outbox goes in order: once the Payment is there, anything before it would be.
   await user.click(screen.getByRole('button', { name: 'Отметить оплату' }));
   await user.click(await screen.findByRole('button', { name: 'Готово' }));
@@ -579,7 +539,7 @@ it('stands above a Payment of the same day, both Lessons of a day apart', async 
   await user.click(added);
   expect(await screen.findByRole('button', { name: 'Удалить урок' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Отмена' }));
-  await closed();
+  await sheetClosed();
 
   await user.click(scheduled);
   await screen.findByRole('dialog');
@@ -598,30 +558,30 @@ describe('Offline', () => {
     await expectLeft('6');
     syncServer.goOffline();
 
-    const undoing = await openLesson(user, PAST, 'Вт, 8 декабря');
+    const undoing = await openLesson(user, HISTORY, 'Вт, 8 декабря');
     await choose(user, undoing, 'Прошёл');
     await press(user, undoing, 'Готово');
-    await closed();
-    const cancelling = await openLesson(user, PAST, 'Вт, 15 декабря');
+    await sheetClosed();
+    const cancelling = await openLesson(user, HISTORY, 'Вт, 15 декабря');
     await choose(user, cancelling, 'Отменить');
     await press(user, cancelling, 'Готово');
-    await closed();
+    await sheetClosed();
     const moving = await openLesson(user, NEXT, 'Вт, 29 декабря');
     await choose(user, moving, 'Перенести');
     await setDay(user, moving, 'Новая дата', '2026-12-31');
     await press(user, moving, 'Готово');
-    await closed();
+    await sheetClosed();
     const adding = await openNewLesson(user);
     await setDay(user, adding, 'Дата', '2026-12-24');
     await press(user, adding, 'Готово');
-    await closed();
+    await sheetClosed();
     first.unmount();
 
     renderApp(`/lessons/${course.id}`, { offline: true });
     const expectAll = async () => {
       // Paid 8; used up on the 8th, the 22nd and the 24th.
       await expectLeft('5');
-      await expectRows(PAST, [
+      await expectRows(HISTORY, [
         'Чт, 24 декабря | −1',
         'Вт, 22 декабря | −1',
         'Вт, 15 декабря | отменён',
@@ -655,7 +615,7 @@ describe('Offline', () => {
     renderApp(`/lessons/${course.id}`);
     await expectLeft('5');
     syncServer.goOffline();
-    const sheet = await openLesson(user, PAST, 'Вт, 22 декабря');
+    const sheet = await openLesson(user, HISTORY, 'Вт, 22 декабря');
     await choose(user, sheet, 'Отменить');
     await press(user, sheet, 'Готово');
     await expectLeft('6');
@@ -668,7 +628,7 @@ describe('Offline', () => {
         expect.objectContaining({ day: '2026-12-22', cancelled: true }),
       ]);
     });
-    await expectRows(PAST, [
+    await expectRows(HISTORY, [
       'Вт, 22 декабря | отменён',
       'Вт, 15 декабря | −1',
       'Вт, 8 декабря | −1',

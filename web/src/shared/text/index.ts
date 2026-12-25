@@ -13,3 +13,10 @@ export function capitalized(text: string): string {
 export function isTooLong(text: string, max: number): boolean {
   return Array.from(text).length > max;
 }
+
+const russian = new Intl.Collator('ru');
+
+/** Orders two names the Russian way, for `sort`: «ё» with «е». */
+export function compareNames(a: string, b: string): number {
+  return russian.compare(a, b);
+}

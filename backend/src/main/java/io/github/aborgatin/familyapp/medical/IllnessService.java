@@ -73,14 +73,9 @@ class IllnessService implements SyncableTable {
       errors.add("name", FieldErrors.REQUIRED);
     }
     errors.throwIfAny();
-    UUID memberId = person.memberId();
-    UUID childId = person.childId();
-    if (memberId != null && !memberId.equals(operation.memberId())) {
-      throw MedicalNotFound.of("illnessId", operation.id());
-    }
-    if (childId != null && !children.known(childId)) {
-      throw Children.notFound(childId);
-    }
+    boolean childDeleted =
+        children.deletedMeanwhile(
+            person, operation.memberId(), () -> MedicalNotFound.of("illnessId", operation.id()));
     Illness illness =
         new Illness(
             operation.id(),
@@ -90,10 +85,9 @@ class IllnessService implements SyncableTable {
             operation.trimmedText("description"),
             operation.number("position"),
             clock.instant());
-    if (childId != null && !children.present(childId)) {
-      // The Child was deleted meanwhile: delete wins. Kept as deleted, so the events logged with
-      // it offline (the same push) are ignored too, not medical.not_found (an upload for a
-      // deleted Child is medical.not_found instead: see Person.of).
+    if (childDeleted) {
+      // Kept as deleted, so the events logged with it offline (the same push) are ignored too, not
+      // medical.not_found (an upload for a deleted Child is medical.not_found: see Person.of).
       illness.markDeleted();
       illnesses.saveAndFlush(illness);
       return Outcome.IGNORED;

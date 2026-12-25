@@ -291,7 +291,10 @@ Shared patterns inside `family`:
   commits or rolls back with the Member: `lists.list.PinService` pins the Shared shopping lists with
   no Child for the new Member (their starting Pins), and `links.StartingFolders` creates their
   Folder «Моё» (#262).
-- **`Children`** (public): `known(id)` (a Child with this id was ever created, deleted or not) and
+- **`Children`** (public): `deletedMeanwhile(person, viewer, notSeen)` (the checks of a new sync row
+  for a `Person`, an Illness's and a Course's: `true` when its Child was deleted meanwhile, so the
+  row is stored deleted and `ignored`; throws when the viewer can't see it or the Child never
+  existed), `known(id)` (a Child with this id was ever created, deleted or not) and
   `present(id)` (created and not deleted), for another module's rows that are about a Child, and
   `notFound(id)`, the `child.not_found` rejection. `lists` checks a new Child list's `childId` with
   it. For an Assistant (`mcp`, #173): `names()` (`whoami`) and `overview()` → `ChildOverview` per
@@ -1234,7 +1237,8 @@ the push and read only by the pull (rules: sync.md "Courses"). No public API yet
   Lessons. The id of a change to a scheduled Lesson is `LessonChange.idOf(courseId, scheduledDay)`,
   restorable (`Outcome.upsertRestores`); an added one (no scheduled day) is delete-wins.
 - `LessonFields`: the checks a Package and a Payment share (a number of Lessons, a sum).
-- `VisibleCourses`: the lookup both use, repository-backed, so no service depends on another.
+- `VisibleCourses`: which Courses a Member sees, for `CourseService` and every `CourseTable`;
+  repository-backed, so no service depends on another.
 
 ### `links`
 

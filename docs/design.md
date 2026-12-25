@@ -196,7 +196,8 @@ plus spacing `n`).
 - **Explicit confirm** only for: auth forms (full-width primary button), creating something
   (a «Новый …» sheet with «Отмена» / «Готово», so a half-filled item is never saved), an Illness
   event's sheet and a Payment's, which edit it with the same rows it was recorded with, a Lesson's
-  sheet (cancelled or moved with «Готово»), and the password screen («Готово» in the nav bar).
+  sheet (cancelled or moved with «Готово»), a Course's «Изменить» (saved with «Готово»: a schedule
+  change needs its day), and the password screen («Готово» in the nav bar).
 - **Deleting always asks**, with an action sheet («Удалить „Маша“?» / «Удалить» / «Отменить»),
   whether it starts from a swipe, edit mode ⊖, right-click, «Удалить» in a menu or a «Удалить …»
   row. A full swipe only reveals «Удалить». A List's delete asks too, and also offers «Отменить» for

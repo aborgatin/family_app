@@ -15,6 +15,7 @@ import {
   type RowDelete,
   type RowWrite,
 } from '@/shared/sync';
+import { compareNames } from '@/shared/text';
 import type { Weekday } from '@/shared/ui';
 import {
   lessonChangeId,
@@ -57,7 +58,7 @@ export interface ShownCourse extends Course {
   /** All the versions of its schedule, in no order. */
   schedules: readonly CourseSchedule[];
   /** Its count of paid Lessons left, its next and past Lessons, as they stand today. */
-  lessons: CourseLessons;
+  standing: CourseLessons;
   /** Its Payments, in no particular order. */
   payments: readonly CoursePayment[];
 }
@@ -76,9 +77,6 @@ export interface CourseGroup {
   /** By name; never empty. */
   courses: ShownCourse[];
 }
-
-/** Names compare the Russian way («ё» sorts with «е»). */
-const byName = new Intl.Collator('ru');
 
 /** A new Course's id, made on the device (S3) once when its sheet opens. */
 export function newCourseId(): string {
@@ -138,24 +136,24 @@ export function useCourses() {
         .filter(belongs)
         .map((course) => {
           const versions = schedules.filter(({ courseId }) => courseId === course.id);
-          const paid = payments.filter(({ courseId }) => courseId === course.id);
+          const coursePayments = payments.filter(({ courseId }) => courseId === course.id);
           return {
             ...course,
             schedules: versions,
             weekdays: scheduleOn(versions, today)?.weekdays ?? [],
-            lessons: courseLessons(
+            standing: courseLessons(
               {
                 ...course,
                 schedules: versions,
-                payments: paid,
+                payments: coursePayments,
                 changes: changes.filter(({ courseId }) => courseId === course.id),
               },
               today,
             ),
-            payments: paid,
+            payments: coursePayments,
           };
         })
-        .sort((a, b) => byName.compare(a.name, b.name) || byId(a, b));
+        .sort((a, b) => compareNames(a.name, b.name) || byId(a, b));
     const groups = [
       ...children.value.map((child) => ({
         child,

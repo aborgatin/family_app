@@ -1,45 +1,37 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nameBasedId } from '@/shared/sync';
 import { localStore } from '@/shared/sync/localStore';
-import { anna, boris, masha, membersHandler, petya, sessionHandler } from '@/test/fixtures';
-import { courseRow, paymentRow, scheduleRow } from '@/test/lessons';
+import {
+  courseRow,
+  expectLeft,
+  expectRows,
+  HISTORY,
+  NEXT,
+  paymentRow,
+  scheduleRow,
+  seedCourse,
+  setUpLessonsTests,
+} from '@/test/lessons';
 import { listIconOf } from '@/test/listIcon';
 import { renderApp } from '@/test/renderApp';
-import { server } from '@/test/server';
+import { sheetClosed } from '@/test/sheet';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 // «Изменить» on a Course's screen: its fields, a new schedule from a chosen day, and deleting it
-// (spec #330, ticket #336). The rule for schedule versions: courseLessons.test.ts.
+// (spec #330, ticket #336). Which schedule versions a change writes and deletes (`scheduleChange`)
+// is tested here, through the form; which one is in force on a day: courseLessons.test.ts.
 
-const FRIDAY = new Date(2026, 11, 25, 12, 0);
 const TODAY = '2026-12-25';
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
-  document.cookie = 'XSRF-TOKEN=token-from-server';
-  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
-  server.use(membersHandler([anna, boris]));
-  syncServer.seed('member', [
-    { id: anna.id, displayName: 'Анна', grammaticalGender: 'FEMININE' },
-    { id: boris.id, displayName: 'Борис', grammaticalGender: 'MASCULINE' },
-  ]);
-  syncServer.seed('child', [petya, masha]);
-});
-afterEach(() => {
-  vi.useRealTimers();
-  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-});
+setUpLessonsTests();
 
 const NOT_FROM_TODAY = 'Дата — не раньше сегодняшней и не позже чем через год';
 
 /** Маша's «Плавание» on Tuesdays since 1 December, 10 Lessons paid for: 1, 8, 15 and 22 are over. */
 function seedSwimming(fields: Record<string, unknown> = {}) {
-  const course = courseRow('Плавание', { alreadyPaid: 10, ...fields });
-  syncServer.seed('course', [course]);
-  syncServer.seed('course_schedule', [scheduleRow(course.id, [2])]);
-  return course;
+  return seedCourse('Плавание', { alreadyPaid: 10, weekdays: [2], ...fields });
 }
 
 /** Opens the form with «Изменить» in the nav bar. */
@@ -57,29 +49,12 @@ function setAppliesFrom(form: Form, value: string) {
   fireEvent.change(form.getByLabelText('Действует с'), { target: { value } });
 }
 
-async function formClosed() {
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-}
-
-/** The rows of the section `header`, top to bottom, as text. */
-async function expectRows(header: string, rows: string[]) {
-  await waitFor(() => {
-    const [, cell] = screen.getByRole('region', { name: header }).children;
-    expect(Array.from(cell?.children ?? [], (row) => row.textContent)).toEqual(rows);
-  });
-}
-
-const PAST = ['Вт, 22 декабря−1', 'Вт, 15 декабря−1', 'Вт, 8 декабря−1', 'Вт, 1 декабря−1'];
-
-async function expectLeft(count: string) {
-  await waitFor(() => {
-    expect(screen.getByText('Осталось уроков').parentElement?.parentElement).toHaveTextContent(
-      `Осталось уроков${count}`,
-    );
-  });
-}
+const PAST = [
+  'Вт, 22 декабря | −1',
+  'Вт, 15 декабря | −1',
+  'Вт, 8 декабря | −1',
+  'Вт, 1 декабря | −1',
+];
 
 describe('«Изменить»', () => {
   it('opens the form filled in, without the person and what was already paid', async () => {
@@ -137,7 +112,7 @@ describe('«Изменить»', () => {
     await user.click(done(form));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Бассейн' })).toBeInTheDocument();
-    await formClosed();
+    await sheetClosed();
     await waitFor(() => {
       expect(syncServer.operations('course').map(({ fields }) => fields)).toEqual([
         {
@@ -168,7 +143,7 @@ describe('«Изменить»', () => {
     await user.type(form.getByRole('textbox', { name: 'Сумма' }), '99,5');
     await user.click(done(form));
 
-    await formClosed();
+    await sheetClosed();
     await waitFor(() => {
       expect(syncServer.rows('course')).toMatchObject([
         { name: 'Бассейн', packageLessons: 12, packageSum: 99.5 },
@@ -199,7 +174,7 @@ describe('A changed schedule', () => {
     const course = seedSwimming();
     renderApp(`/lessons/${course.id}`);
     await screen.findByText('Маша · вт');
-    await expectRows('История', PAST);
+    await expectRows(HISTORY, PAST);
     const form = await openForm(user);
 
     await user.click(day(form, 'Пятница'));
@@ -208,13 +183,8 @@ describe('A changed schedule', () => {
     await user.click(done(form));
 
     expect(await screen.findByText('Маша · пт')).toBeInTheDocument();
-    await expectRows('Ближайшие уроки', [
-      'Пт, 25 декабря',
-      'Пт, 1 января',
-      'Пт, 8 января',
-      'Добавить урок',
-    ]);
-    await expectRows('История', PAST);
+    await expectRows(NEXT, ['Пт, 25 декабря', 'Пт, 1 января', 'Пт, 8 января', 'Добавить урок']);
+    await expectRows(HISTORY, PAST);
     await expectLeft('6');
     await waitFor(() => {
       expect(syncServer.operations('course_schedule')).toEqual([
@@ -239,13 +209,8 @@ describe('A changed schedule', () => {
     setAppliesFrom(form, '2027-01-01');
     await user.click(done(form));
 
-    await formClosed();
-    await expectRows('Ближайшие уроки', [
-      'Вт, 29 декабря',
-      'Пт, 1 января',
-      'Вт, 5 января',
-      'Добавить урок',
-    ]);
+    await sheetClosed();
+    await expectRows(NEXT, ['Вт, 29 декабря', 'Пт, 1 января', 'Вт, 5 января', 'Добавить урок']);
     expect(screen.getByText('Маша · вт')).toBeInTheDocument();
     await expectLeft('6');
 
@@ -261,7 +226,7 @@ describe('A changed schedule', () => {
     expect(form.getByLabelText('Действует с')).toHaveAccessibleDescription('Заполните это поле');
     setAppliesFrom(form, '2027-12-25');
     await user.click(done(form));
-    await formClosed();
+    await sheetClosed();
     await waitFor(() => {
       expect(syncServer.rows('course_schedule').map((version) => version.appliesFrom)).toEqual([
         '2026-12-01',
@@ -279,7 +244,7 @@ describe('A changed schedule', () => {
     vi.setSystemTime(new Date(2026, 11, 26, 0, 1));
     await user.click(done(form));
 
-    await formClosed();
+    await sheetClosed();
     await waitFor(() => {
       expect(syncServer.operations('course_schedule')).toMatchObject([
         { fields: { appliesFrom: '2026-12-26', changedOn: '2026-12-26' } },
@@ -295,7 +260,7 @@ describe('A changed schedule', () => {
       const form = await openForm(user);
       await user.click(day(form, name));
       await user.click(done(form));
-      await formClosed();
+      await sheetClosed();
     }
 
     expect(await screen.findByText('Маша · вт, пт, сб')).toBeInTheDocument();
@@ -322,7 +287,7 @@ describe('A changed schedule', () => {
     await user.type(form.getByRole('textbox', { name: 'Название' }), ' 2');
     await user.click(done(form));
 
-    await formClosed();
+    await sheetClosed();
     await waitFor(() => {
       expect(syncServer.operations('course')).toHaveLength(1);
     });
@@ -370,7 +335,7 @@ describe('A schedule change still to come', () => {
     await user.type(form.getByRole('textbox', { name: 'Название' }), ' 2');
     await user.click(done(form));
 
-    await formClosed();
+    await sheetClosed();
     await waitFor(() => {
       expect(syncServer.operations('course')).toHaveLength(1);
     });
@@ -399,8 +364,8 @@ describe('A schedule change still to come', () => {
     setAppliesFrom(form, to);
     await user.click(done(form));
 
-    await formClosed();
-    await expectRows('Ближайшие уроки', [...next, 'Добавить урок']);
+    await sheetClosed();
+    await expectRows(NEXT, [...next, 'Добавить урок']);
     await expectVersions(['2026-12-01: 2', `${to}: 5`]);
   });
 
@@ -414,13 +379,8 @@ describe('A schedule change still to come', () => {
     expect(appliesFrom(form)).not.toBeInTheDocument();
     await user.click(done(form));
 
-    await formClosed();
-    await expectRows('Ближайшие уроки', [
-      'Вт, 29 декабря',
-      'Вт, 5 января',
-      'Вт, 12 января',
-      'Добавить урок',
-    ]);
+    await sheetClosed();
+    await expectRows(NEXT, ['Вт, 29 декабря', 'Вт, 5 января', 'Вт, 12 января', 'Добавить урок']);
     await expectVersions(['2026-12-01: 2']);
     expect(syncServer.operations('course_schedule')).toEqual([
       {
@@ -488,12 +448,7 @@ describe('A schedule change still to come', () => {
     await user.click(day(form, 'Пятница'));
     await user.click(day(form, 'Вторник'));
     await user.click(done(form));
-    await expectRows('Ближайшие уроки', [
-      'Вт, 29 декабря',
-      'Вт, 5 января',
-      'Вт, 12 января',
-      'Добавить урок',
-    ]);
+    await expectRows(NEXT, ['Вт, 29 декабря', 'Вт, 5 января', 'Вт, 12 января', 'Добавить урок']);
     first.unmount();
 
     vi.setSystemTime(new Date(2027, 0, 3, 12, 0));
@@ -510,22 +465,12 @@ describe('A schedule change still to come', () => {
     const course = seedChanging([NEW_YEAR, [5]]);
     renderApp(`/lessons/${course.id}`);
     await screen.findByText('Маша · вт');
-    await expectRows('Ближайшие уроки', [
-      'Вт, 29 декабря',
-      'Пт, 1 января',
-      'Пт, 8 января',
-      'Добавить урок',
-    ]);
+    await expectRows(NEXT, ['Вт, 29 декабря', 'Пт, 1 января', 'Пт, 8 января', 'Добавить урок']);
 
     syncServer.change('course_schedule', nameBasedId(course.id, NEW_YEAR), 'deleted');
     await announceChanges();
 
-    await expectRows('Ближайшие уроки', [
-      'Вт, 29 декабря',
-      'Вт, 5 января',
-      'Вт, 12 января',
-      'Добавить урок',
-    ]);
+    await expectRows(NEXT, ['Вт, 29 декабря', 'Вт, 5 января', 'Вт, 12 января', 'Добавить урок']);
   });
 });
 
@@ -595,7 +540,7 @@ describe('Offline', () => {
     vi.setSystemTime(new Date(2026, 11, 28, 12, 0));
     renderApp(`/lessons/${course.id}`, { offline: true });
     expect(await screen.findByRole('heading', { level: 1, name: 'Плавание 2' })).toBeVisible();
-    await expectRows('История', ['Пт, 25 декабря−1', ...PAST]);
+    await expectRows(HISTORY, ['Пт, 25 декабря | −1', ...PAST]);
     reconnect();
     await waitFor(() => {
       expect(syncServer.rows('course')).toMatchObject([{ name: 'Плавание 2' }]);

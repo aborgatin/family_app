@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
 import { dayOf } from '@/shared/dates';
-import { formatNumber, type Currency } from '@/shared/numbers';
+import type { Currency } from '@/shared/numbers';
 import {
   ConfirmRow,
   DateRow,
@@ -14,7 +14,7 @@ import {
   useFooterLines,
 } from '@/shared/ui';
 import type { CoursePayment, PaymentDetails } from './courseRows';
-import { isPayable, MOST_LESSONS, parseSum } from './lessonLimits';
+import { isPayable, MOST_LESSONS, parseSum, sumText } from './lessonLimits';
 import { balanceLine } from './lessonTexts';
 import type { ShownCourse } from './useCourses';
 
@@ -50,21 +50,21 @@ export function PaymentSheet({ course, payment, save, remove, onClose }: Payment
     () => payment ?? { ...usual, paidDay: dayOf(new Date()) },
   );
   const [lessons, setLessons] = useState(filledIn.lessons);
-  const [sum, setSum] = useState(filledIn.sum === null ? '' : formatNumber(filledIn.sum));
+  const [sum, setSum] = useState(sumText(filledIn.sum));
   const [currency, setCurrency] = useState<Currency>(filledIn.currency);
   const [paidDay, setPaidDay] = useState(filledIn.paidDay);
   const [fieldErrors, setFieldErrors] = useState<FieldMessages<Field>>({});
 
-  const { left } = course.lessons;
+  const { left } = course.standing;
   // The count has the opened Payment's Lessons already.
   const counted = course.payments.find(({ id }) => id === payment?.id)?.lessons ?? 0;
 
   async function done() {
-    const paidSum = sum.trim() === '' ? null : parseSum(sum);
+    const paidSum = parseSum(sum);
     const errors: FieldMessages<Field> = {};
     if (paidSum === undefined) errors.sum = 'lessons.sumInvalid';
     if (paidDay === '') errors.paidDay = fieldMessageKey('required');
-    else if (paidDay !== payment?.paidDay && !isPayable(paidDay)) {
+    else if (paidDay !== payment?.paidDay && !isPayable(paidDay, dayOf(new Date()))) {
       errors.paidDay = 'lessons.paidDayInvalid';
     }
     setFieldErrors(errors);

@@ -1,12 +1,41 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { nameBasedId } from '@/shared/sync';
-import { anna, fixtureId, masha } from './fixtures';
+import { anna, boris, fixtureId, masha, membersHandler, petya, sessionHandler } from './fixtures';
+import { server } from './server';
+import { syncServer } from './syncServer';
 
 /*
  * The «Занятия» helpers (spec #330): `course`, `course_schedule`, `course_payment` and
- * `lesson_change` rows as the pull sends them, and the steps in «Новое занятие».
+ * `lesson_change` rows as the pull sends them, the steps in «Новое занятие», and what a Course's
+ * screen shows.
  */
+
+/** «Now» in the Lessons tests: Friday 25 December 2026, noon. */
+const FRIDAY = new Date(2026, 11, 25, 12, 0);
+
+/**
+ * Before each test of the file: it is `FRIDAY`, Anna is logged in, Boris is the other Member, and
+ * the Children are Петя and Маша. Only `Date` is faked: a test moves it with `vi.setSystemTime`.
+ */
+export function setUpLessonsTests(): void {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
+    document.cookie = 'XSRF-TOKEN=token-from-server';
+    server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+    server.use(membersHandler([anna, boris]));
+    syncServer.seed('member', [
+      { id: anna.id, displayName: 'Анна', grammaticalGender: 'FEMININE' },
+      { id: boris.id, displayName: 'Борис', grammaticalGender: 'MASCULINE' },
+    ]);
+    syncServer.seed('child', [petya, masha]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  });
+}
 
 let courses = 0;
 
@@ -38,6 +67,17 @@ export function scheduleRow(
   appliesFrom = '2026-12-01',
 ) {
   return { id: nameBasedId(courseId, appliesFrom), courseId, appliesFrom, weekdays };
+}
+
+/** Seeds a Course (`courseRow`) with these weekdays, none by default, from its first day. */
+export function seedCourse(
+  name: string,
+  { weekdays = [], ...fields }: { weekdays?: number[] } & Record<string, unknown> = {},
+) {
+  const course = courseRow(name, fields);
+  syncServer.seed('course', [course]);
+  syncServer.seed('course_schedule', [scheduleRow(course.id, weekdays, course.firstDay)]);
+  return course;
 }
 
 let payments = 0;
@@ -112,4 +152,41 @@ export type CourseSheet = Awaited<ReturnType<typeof openNewCourse>>;
 export async function choosePerson(user: UserEvent, sheet: CourseSheet, who: string) {
   const person = sheet.getByRole('combobox', { name: 'Кто занимается' });
   await user.selectOptions(person, await within(person).findByRole('option', { name: who }));
+}
+
+/** The row «Осталось уроков» of a Course's screen, with its value. */
+export async function leftRow(): Promise<HTMLElement> {
+  const label = await screen.findByText('Осталось уроков');
+  const row = label.parentElement?.parentElement;
+  if (!row) throw new Error('«Осталось уроков» is in no row');
+  return row;
+}
+
+/** Waits until «Осталось уроков» on a Course's screen reads `count`: «6», «долг 1». */
+export async function expectLeft(count: string) {
+  const row = await leftRow();
+  await waitFor(() => {
+    expect(row.textContent).toBe(`Осталось уроков${count}`);
+  });
+}
+
+/** The sections of a Course's screen, by header. */
+export const NEXT = 'Ближайшие уроки';
+export const HISTORY = 'История';
+
+/**
+ * Waits until the section `header` has these rows, top to bottom, each as «title | second line, if
+ * any | value, if any»; `[]` also when it isn't on the screen.
+ */
+export async function expectRows(header: string, rows: string[]) {
+  await waitFor(() => {
+    const [, cell] = screen.queryByRole('region', { name: header })?.children ?? [];
+    expect(
+      Array.from(cell?.children ?? [], (row) =>
+        Array.from(row.querySelectorAll(':scope > span > span, :scope > span:not(:has(span))'))
+          .map((part) => part.textContent.replaceAll('\u00a0', ' '))
+          .join(' | '),
+      ),
+    ).toEqual(rows);
+  });
 }

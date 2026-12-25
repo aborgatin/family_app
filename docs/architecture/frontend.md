@@ -509,9 +509,9 @@ The synced hooks:
 
 - `useChildren()` → `{load, save(id, fields), remove(id)}` (`useSyncedRows('child', …)`): `load`
   is `loading` until the first local read, then `ready` with the Children in order (birthday, then
-  name by `Intl.Collator('ru')`, then id); it never fails. `useChild(id)` is the same with
-  `child` picked out (`undefined` while loading, and for an unknown or deleted Child), for the
-  screens about one Child. `save` resolves at once, offline too:
+  name by `compareNames` of `@/shared/text`, the Russian order, then id); it never fails.
+  `useChild(id)` is the same with `child` picked out (`undefined` while loading, and for an unknown
+  or deleted Child), for the screens about one Child. `save` resolves at once, offline too:
   the «Новый ребёнок» sheet passes every field, the Child screen only the field that changed, and
   only fields that differ from the local row are sent, so a change the other Member made meanwhile
   stays. `newChildId()` uses `crypto.randomUUID()`; the sheet gets its id once when it opens.
@@ -538,7 +538,7 @@ The synced hooks:
   without the List whose delete can still be undone (`deleteList`, below), so whoever shows Lists or
   their Items goes by it, never by the `list` rows; `load` is `ready` with every List the pull
   brought (never the other Member's Private ones: the server filters them), by name with
-  `Intl.Collator('ru')`, then id. `save` creates (all of `name`, `kind`, `visibility`) or sends only
+  `compareNames`, then id. `save` creates (all of `name`, `kind`, `visibility`) or sends only
   the given fields that differ from the current local row (List settings pass only the changed one).
   `ownerId` and `createdAt` are set by the server and absent locally until the pull after the
   create. `newListId()` makes the id once when «Новый список» opens. Used by `ListsSection` (the
@@ -1391,7 +1391,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Количество» are required («Заполните это поле»).
 - **Medicines in Settings** (`MedicinesPage`, `/settings/medicines`, «Лекарства», built like «Поля
   профиля» without reordering, its «Изменить» in the nav bar): an edit-mode list of `EditableRow`s
-  by name (`Intl.Collator('ru')`), each renamed in place (auto-saved, «Название лекарства «…»»);
+  by name (`compareNames`), each renamed in place (auto-saved, «Название лекарства «…»»);
   every delete asks («Удалить лекарство „…“?»). «Добавить лекарство» opens `NewMedicineSheet`
   («Новое лекарство», «Название» with the placeholder «Ибупрофен 20 мг/мл»). A name the list already
   has, ignoring case, is refused before anything is written: «Такое лекарство уже есть» under the
@@ -1907,7 +1907,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   changeLesson(courseId, lesson, outcome), addLesson(id, courseId, day), deleteLesson(id)}`: `load`
   has the Courses by person, the Children in Home's order, those without a Course left out, then the
   Member's own (`child` `undefined`), in each by name, every Course with the `weekdays` in force
-  today and its `lessons` as they stand today (`courseLessons`, below; `useNow`, so they move on at
+  today and its `standing` today (`courseLessons`, below; `useNow`, so it moves on at
   midnight) and its `payments`. It stays `loading` while there are none and no pull has brought
   them. `create` writes the Course from today and the first version of its schedule in one step
   (`upsertRows`). `newCourseId()` makes the id once when the sheet opens, `newPaymentId()` a
@@ -1940,7 +1940,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   `movedLine` («Перенесён со ср, 30 декабря»), `pastValue` («−1», «отменён», «отменён, −1»);
   `paymentLine` («Отметил Саша через Claude · 120 €», the name by `throughAssistant` of
   `features/members`, as in Ideas) and `balanceLine` («Осталось 1, станет 9», «Долг 3, станет долг
-  1»). `lessonLimits.ts` has the limits the sheets check.
+  1»). `lessonLimits.ts` has the limits the sheets check, each function given today, and the sum as
+  typed (`parseSum`, `sumText`).
 - **The list** `LessonsPage` (`/lessons`, back to «Семья»): a group per person, the Member's own
   under «Мои». A Course is a `CourseRow`: its icon, its name, cut on the second line, its weekdays
   and `countValue`. «+» in the nav bar, and the button under the text while there is no Course, open
@@ -1985,7 +1986,7 @@ the cards the Member may see (their own and the Children's); the client still fi
   from the Course's first to a year ahead (`isLessonDay`).
 - Tested by `lessons/lessons.test.tsx`, `lessonsCount.test.tsx`, `payments.test.tsx`,
   `courseEditing.test.tsx`, `lessonChanges.test.tsx` and `childCourses.test.tsx` (the Child page);
-  the rows to seed come from `@/test/lessons`.
+  the rows to seed and the readers of a Course's screen come from `@/test/lessons`.
 
 ## Links
 
@@ -2353,6 +2354,9 @@ helper a second test file needs moves here.
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
 | `courseRow(name, fields)`, `scheduleRow(courseId, weekdays, appliesFrom?)`, `paymentRow(courseId, lessons, paidDay, fields)`, `changeRow(courseId, scheduledDay, fields)`, `addedLessonRow(courseId, day, fields)` (`@/test/lessons`) | Courses, their schedule versions, Payments and changed Lessons to seed, as the pull sends them: Маша's, from 1 December 2026; Payments of Anna's without a sum |
+| `setUpLessonsTests()`, `seedCourse(name, {weekdays, …fields})` (`@/test/lessons`) | a «Занятия» test file: before each test it is Friday 25 December 2026, Anna is logged in, with Boris, Петя and Маша; a Course on the server with its schedule from its first day |
+| `openNewCourse(user)`, `choosePerson(user, sheet, who)`, `leftRow()`, `expectLeft(count)`, `expectRows(header, rows)`, `NEXT`, `HISTORY` (`@/test/lessons`) | «Новое занятие» opened, and who is taught chosen in it; a Course's screen: the row «Осталось уроков», waiting for its count, waiting for exactly these rows of «Ближайшие уроки» or «История», each «title \| second line \| value» |
+| `sheetClosed()`, `press(user, sheet, name)` (`@/test/sheet`) | waiting until no sheet or question is open; pressing a button of the open one |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |
 | `backLink()`, `navBarButton(name)`, `findNavBarButton(name)`, `openNavMenu(user, menu)`, `pickFromNavMenu(user, menu, entry)`, `openMoreMenu(user)`, `pickFromMoreMenu(user, entry)` (`@/test/navBar`) | the nav bar of the screen on show: its back link; its button `name` (`find…` waits for it); its menu `menu` («Ещё» for «⋯», «Добавить» for «+») opened, or opened and `entry` picked; the same for «⋯» |
 | `recipeRow(name, fields)`, `ingredient(name, fields)`, `step(text)`, `recipeRows(section)`, `onion`, `beef`, `salt`, `atHomeRow(name, atHome)`, `itemRecipeRow(itemId, recipeId)` (`@/test/recipes`) | Recipes to seed, as the pull sends them, only a name unless `fields` say otherwise, each newer than the one before; the rows of «Сохранённые» or «Не разобраны» as text; the Ingredients of the tests' «Борщ»; whether a name is usually at home, and an Item's link to a Recipe, each under the id every device gives it |

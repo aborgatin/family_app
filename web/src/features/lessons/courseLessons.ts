@@ -135,7 +135,7 @@ function isScheduled({ firstDay, schedules }: CourseRecords, day: string): boole
  * last version has no weekdays.
  */
 function* scheduledDays({ firstDay, schedules }: CourseRecords): Generator<string> {
-  const versions = byDay(schedules);
+  const versions = versionsByDay(schedules);
   const last = versions.at(-1);
   for (let day = firstDay; ; day = addDays(day, 1)) {
     const version = inForce(versions, day);
@@ -152,10 +152,13 @@ export function scheduleOn<Version extends ScheduleVersion>(
   versions: readonly Version[],
   day: string,
 ): Version | undefined {
-  return inForce(byDay(versions), day);
+  return inForce(versionsByDay(versions), day);
 }
 
-function byDay<Version extends ScheduleVersion>(versions: readonly Version[]): Version[] {
+/** The versions in the order of their days, the last one last. */
+export function versionsByDay<Version extends ScheduleVersion>(
+  versions: readonly Version[],
+): Version[] {
   return [...versions].sort((a, b) => (a.appliesFrom < b.appliesFrom ? -1 : 1));
 }
 

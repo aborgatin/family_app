@@ -6,7 +6,7 @@ import { dayOf } from '@/shared/dates';
 import { ConfirmRow, DateRow, GroupedSection, Sections, Sheet } from '@/shared/ui';
 import { CourseFields, type CourseField } from './CourseFields';
 import { courseInput, detailsOf, inputErrors, type SharedDetails } from './courseInput';
-import { latestScheduleDay } from './lessonLimits';
+import { earliestScheduleDay, isScheduleDay } from './lessonLimits';
 import { lastSchedule, sameWeekdays, scheduleChange } from './scheduleChange';
 import type { CourseChanges, ShownCourse } from './useCourses';
 
@@ -47,17 +47,14 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
   const withDay =
     !sameWeekdays(input.weekdays, course.weekdays) || (openedDay !== undefined && !otherWeekdays);
 
-  /** Today; the first day of a Course made on a device whose calendar is a day ahead. */
-  const earliest = (now: string) => (now < course.firstDay ? course.firstDay : now);
-
   async function done() {
     const now = dayOf(new Date());
-    const appliesFrom = pickedDay ?? earliest(now);
+    const appliesFrom = pickedDay ?? earliestScheduleDay(course, now);
     const newSchedule = otherWeekdays || pickedDay !== openedDay;
     const errors: FieldMessages<CourseField> = inputErrors(input);
     if (newSchedule && withDay) {
       if (appliesFrom === '') errors.appliesFrom = fieldMessageKey('required');
-      else if (appliesFrom < earliest(now) || appliesFrom > latestScheduleDay(now)) {
+      else if (!isScheduleDay(appliesFrom, course, now)) {
         errors.appliesFrom = 'lessons.appliesFromInvalid';
       }
     }
@@ -97,7 +94,7 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
               <DateRow
                 label={t('lessons.appliesFrom')}
                 name="appliesFrom"
-                value={pickedDay ?? earliest(today)}
+                value={pickedDay ?? earliestScheduleDay(course, today)}
                 onChange={setPickedDay}
               />
             )

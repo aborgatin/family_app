@@ -1,51 +1,26 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  anna,
-  boris,
-  masha,
-  membersHandler,
-  moduleChoiceRow,
-  petya,
-  sessionHandler,
-  UUID_V4,
-} from '@/test/fixtures';
+import { describe, expect, it, vi } from 'vitest';
+import { anna, masha, moduleChoiceRow, petya, UUID_V4 } from '@/test/fixtures';
 import { moduleLabels, moduleTile } from '@/test/home';
 import {
   choosePerson,
   courseRow,
   openNewCourse,
   scheduleRow,
+  setUpLessonsTests,
   type CourseSheet,
 } from '@/test/lessons';
 import { listIconOf } from '@/test/listIcon';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
-import { server } from '@/test/server';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 import { nameBasedId } from '@/shared/sync';
 
 // «Занятия» (spec #330, ticket #332): the tile on Home, the list `/lessons`, «Новое занятие» and a
 // Course's screen `/lessons/:courseId`. The count of paid Lessons: lessonsCount.test.tsx.
 
-const FRIDAY = new Date(2026, 11, 25, 12, 0);
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
-  document.cookie = 'XSRF-TOKEN=token-from-server';
-  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
-  server.use(membersHandler([anna, boris]));
-  syncServer.seed('member', [
-    { id: anna.id, displayName: 'Анна', grammaticalGender: 'FEMININE' },
-    { id: boris.id, displayName: 'Борис', grammaticalGender: 'MASCULINE' },
-  ]);
-  syncServer.seed('child', [petya, masha]);
-});
-afterEach(() => {
-  vi.useRealTimers();
-  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-});
+setUpLessonsTests();
 
 const EMPTY = 'Здесь будет видно, сколько оплаченных уроков осталось.';
 const NOT_FOUND = 'Такого занятия нет: возможно, его удалили.';

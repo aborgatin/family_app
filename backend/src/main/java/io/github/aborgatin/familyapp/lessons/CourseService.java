@@ -85,18 +85,15 @@ class CourseService implements SyncableTable {
       errors.add("firstDay", FieldErrors.VALUE_INVALID);
     }
     errors.throwIfAny();
-    if (!person.visibleTo(operation.memberId())) {
-      throw VisibleCourses.notFound("courseId", operation.id());
-    }
-    UUID childId = person.childId();
-    if (childId != null && !children.known(childId)) {
-      throw Children.notFound(childId);
-    }
+    boolean childDeleted =
+        children.deletedMeanwhile(
+            person,
+            operation.memberId(),
+            () -> VisibleCourses.notFound("courseId", operation.id()));
     Course course = new Course(operation.id(), person, firstDay);
     course.change(details);
-    if (childId != null && !children.present(childId)) {
-      // The Child was deleted meanwhile: delete wins. Kept as deleted, so what was pushed with it
-      // (its schedule) is ignored too, not lessons.not_found.
+    if (childDeleted) {
+      // Kept as deleted, so its schedule, pushed with it, is ignored too, not lessons.not_found.
       course.markDeleted();
       courses.saveAndFlush(course);
       return Outcome.IGNORED;

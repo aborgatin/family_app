@@ -1,44 +1,24 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, masha, membersHandler, sessionHandler, UUID_V4 } from '@/test/fixtures';
-import { courseRow, paymentRow, scheduleRow } from '@/test/lessons';
+import { describe, expect, it } from 'vitest';
+import { boris, UUID_V4 } from '@/test/fixtures';
+import {
+  expectLeft,
+  expectRows,
+  HISTORY,
+  paymentRow,
+  seedCourse,
+  setUpLessonsTests,
+} from '@/test/lessons';
 import { renderApp } from '@/test/renderApp';
-import { server } from '@/test/server';
+import { press, sheetClosed } from '@/test/sheet';
 import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 import { localStore } from '@/shared/sync/localStore';
 
 // Payments of a Course on its screen (spec #330, ticket #334): «Отметить оплату», the sheet
 // «Оплата», and their rows in the history.
 
-const FRIDAY = new Date(2026, 11, 25, 12, 0);
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
-  document.cookie = 'XSRF-TOKEN=token-from-server';
-  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
-  server.use(membersHandler([anna, boris]));
-  syncServer.seed('member', [
-    { id: anna.id, displayName: 'Анна', grammaticalGender: 'FEMININE' },
-    { id: boris.id, displayName: 'Борис', grammaticalGender: 'MASCULINE' },
-  ]);
-  syncServer.seed('child', [masha]);
-});
-afterEach(() => {
-  vi.useRealTimers();
-  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-});
-
-/** Seeds Маша's Course «Плавание» with these weekdays from its first day. */
-function seedCourse({
-  weekdays = [],
-  ...fields
-}: { weekdays?: number[] } & Record<string, unknown>) {
-  const course = courseRow('Плавание', fields);
-  syncServer.seed('course', [course]);
-  syncServer.seed('course_schedule', [scheduleRow(course.id, weekdays, course.firstDay)]);
-  return course;
-}
+setUpLessonsTests();
 
 const RECORD = 'Отметить оплату';
 
@@ -52,41 +32,15 @@ const lessons = (sheet: PaymentSheet) =>
   within(sheet.getByRole('group', { name: 'Уроков' })).getByRole('status');
 const sum = (sheet: PaymentSheet) => sheet.getByRole('textbox', { name: 'Сумма' });
 const day = (sheet: PaymentSheet) => sheet.getByLabelText('Дата');
-const press = (user: UserEvent, sheet: PaymentSheet, name: string) =>
-  user.click(sheet.getByRole('button', { name }));
-
-/** «Осталось уроков» on the screen reads `count`. */
-async function expectLeft(count: string) {
-  const label = await screen.findByText('Осталось уроков');
-  await waitFor(() => {
-    expect(label.parentElement?.parentElement).toHaveTextContent(`Осталось уроков${count}`);
-  });
-}
-
-/** The rows of «История», top to bottom: the day, its second line if any, the value. */
-async function expectHistory(rows: string[]) {
-  await waitFor(() => {
-    const [, cell] = screen.queryByRole('region', { name: 'История' })?.children ?? [];
-    expect(
-      Array.from(cell?.children ?? [], (row) =>
-        Array.from(row.querySelectorAll(':scope > span > span, :scope > span:not(:has(span))'))
-          .map((part) => part.textContent.replaceAll('\u00a0', ' '))
-          .join(' | '),
-      ),
-    ).toEqual(rows);
-  });
-}
-
-async function closed() {
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-}
 
 describe('«Отметить оплату»', () => {
   it('records the usual Payment in two taps: the Package’s Lessons and sum, today', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ alreadyPaid: 1, packageSum: 12500, packageCurrency: 'RUB' });
+    const course = seedCourse('Плавание', {
+      alreadyPaid: 1,
+      packageSum: 12500,
+      packageCurrency: 'RUB',
+    });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
@@ -98,9 +52,9 @@ describe('«Отметить оплату»', () => {
     expect(sheet.queryByRole('button', { name: 'Удалить оплату' })).not.toBeInTheDocument();
     await press(user, sheet, 'Готово');
 
-    await closed();
+    await sheetClosed();
     await expectLeft('9');
-    await expectHistory(['Пт, 25 декабря | Отметила Анна · 12 500 ₽ | +8']);
+    await expectRows(HISTORY, ['Пт, 25 декабря | Отметила Анна · 12 500 ₽ | +8']);
     await waitFor(() => {
       expect(syncServer.operations('course_payment')).toEqual([
         {
@@ -121,7 +75,7 @@ describe('«Отметить оплату»', () => {
 
   it('has no «Сумма» for a Course without a usual one, nor does the row', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ alreadyPaid: -1, packageLessons: 1 });
+    const course = seedCourse('Плавание', { alreadyPaid: -1, packageLessons: 1 });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
@@ -130,12 +84,12 @@ describe('«Отметить оплату»', () => {
     await press(user, sheet, 'Готово');
 
     await expectLeft('0');
-    await expectHistory(['Пт, 25 декабря | Отметила Анна | +1']);
+    await expectRows(HISTORY, ['Пт, 25 декабря | Отметила Анна | +1']);
   });
 
   it('says what the count becomes as the number changes, a debt left too', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ alreadyPaid: -3, packageLessons: 2 });
+    const course = seedCourse('Плавание', { alreadyPaid: -3, packageLessons: 2 });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
@@ -153,7 +107,7 @@ describe('«Отметить оплату»', () => {
 
   it('takes at most 100 Lessons', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ packageLessons: 99 });
+    const course = seedCourse('Плавание', { packageLessons: 99 });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
@@ -164,7 +118,7 @@ describe('«Отметить оплату»', () => {
 
   it('takes another number, sum, currency and day than the usual ones', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ packageLessons: 2, packageSum: 120 });
+    const course = seedCourse('Плавание', { packageLessons: 2, packageSum: 120 });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
@@ -176,25 +130,25 @@ describe('«Отметить оплату»', () => {
     await user.type(day(sheet), '2025-12-25');
     await press(user, sheet, 'Готово');
 
-    await expectHistory(['Чт, 25 декабря 2025 | Отметила Анна · 5 000,50 ₽ | +3']);
+    await expectRows(HISTORY, ['Чт, 25 декабря 2025 | Отметила Анна · 5 000,50 ₽ | +3']);
     await expectLeft('3');
   });
 
   it('may leave the sum out this once', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ packageSum: 120 });
+    const course = seedCourse('Плавание', { packageSum: 120 });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
     await user.clear(sum(sheet));
     await press(user, sheet, 'Готово');
 
-    await expectHistory(['Пт, 25 декабря | Отметила Анна | +8']);
+    await expectRows(HISTORY, ['Пт, 25 декабря | Отметила Анна | +8']);
   });
 
   it.each(['0', '1000000,01', '10,005', 'сто'])('refuses the sum «%s»', async (typed) => {
     const user = userEvent.setup();
-    const course = seedCourse({ packageSum: 120 });
+    const course = seedCourse('Плавание', { packageSum: 120 });
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
@@ -215,7 +169,7 @@ describe('«Отметить оплату»', () => {
     ['2025-12-24', 'Дата — не позже сегодняшней и не раньше чем год назад'],
   ])('refuses the day «%s»', async (typed, message) => {
     const user = userEvent.setup();
-    const course = seedCourse({});
+    const course = seedCourse('Плавание');
     renderApp(`/lessons/${course.id}`);
 
     const sheet = await openSheet(user);
@@ -230,12 +184,12 @@ describe('«Отметить оплату»', () => {
 
   it('records nothing with «Отмена»', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ alreadyPaid: 1 });
+    const course = seedCourse('Плавание', { alreadyPaid: 1 });
     renderApp(`/lessons/${course.id}`);
 
     await press(user, await openSheet(user), 'Отмена');
 
-    await closed();
+    await sheetClosed();
     await expectLeft('1');
     expect(syncServer.operations('course_payment')).toEqual([]);
   });
@@ -243,7 +197,7 @@ describe('«Отметить оплату»', () => {
 
 describe('Payments in the history', () => {
   it('stand by day under that day’s Lesson, with who recorded them and the sum, if any', async () => {
-    const course = seedCourse({ weekdays: [1, 3], firstDay: '2026-12-16' });
+    const course = seedCourse('Плавание', { weekdays: [1, 3], firstDay: '2026-12-16' });
     syncServer.seed('course_payment', [
       paymentRow(course.id, 4, '2026-12-21', { recordedById: boris.id, sum: 120 }),
       paymentRow(course.id, 8, '2026-12-20', { via: 'Claude', sum: 99.5 }),
@@ -253,7 +207,7 @@ describe('Payments in the history', () => {
     ]);
     renderApp(`/lessons/${course.id}`);
 
-    await expectHistory([
+    await expectRows(HISTORY, [
       'Ср, 23 декабря | −1',
       'Ср, 23 декабря | Отметила Анна | +1',
       'Пн, 21 декабря | −1',
@@ -268,18 +222,21 @@ describe('Payments in the history', () => {
 
   it('are named neutrally for a Member without a Grammatical gender', async () => {
     syncServer.change('member', boris.id, { grammaticalGender: null });
-    const course = seedCourse({});
+    const course = seedCourse('Плавание');
     syncServer.seed('course_payment', [
       paymentRow(course.id, 4, '2026-12-21', { recordedById: boris.id }),
     ]);
     renderApp(`/lessons/${course.id}`);
 
-    await expectHistory(['Пн, 21 декабря | Отмечено: Борис | +4']);
+    await expectRows(HISTORY, ['Пн, 21 декабря | Отмечено: Борис | +4']);
   });
 
   it('count towards the last 10, the rest open with «Показать все»', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ weekdays: [1, 2, 3, 4, 5, 6, 7], firstDay: '2026-12-15' });
+    const course = seedCourse('Плавание', {
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      firstDay: '2026-12-15',
+    });
     syncServer.seed('course_payment', [
       paymentRow(course.id, 8, '2026-12-24'),
       paymentRow(course.id, 8, '2026-12-10'),
@@ -296,10 +253,10 @@ describe('Payments in the history', () => {
   });
 
   it('keep their sum and currency when the Package changes', async () => {
-    const course = seedCourse({ packageSum: 120 });
+    const course = seedCourse('Плавание', { packageSum: 120 });
     syncServer.seed('course_payment', [paymentRow(course.id, 8, '2026-12-21', { sum: 120 })]);
     renderApp(`/lessons/${course.id}`);
-    await expectHistory(['Пн, 21 декабря | Отметила Анна · 120 € | +8']);
+    await expectRows(HISTORY, ['Пн, 21 декабря | Отметила Анна · 120 € | +8']);
 
     syncServer.change('course', course.id, {
       name: 'Бассейн',
@@ -309,14 +266,18 @@ describe('Payments in the history', () => {
     await announceChanges();
 
     await screen.findByRole('heading', { level: 1, name: 'Бассейн' });
-    await expectHistory(['Пн, 21 декабря | Отметила Анна · 120 € | +8']);
+    await expectRows(HISTORY, ['Пн, 21 декабря | Отметила Анна · 120 € | +8']);
   });
 });
 
 describe('A Payment opened from the history', () => {
   it('is corrected in the same sheet: only what changed is sent, whoever recorded it stays', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ alreadyPaid: 1, packageSum: 500, packageCurrency: 'RUB' });
+    const course = seedCourse('Плавание', {
+      alreadyPaid: 1,
+      packageSum: 500,
+      packageCurrency: 'RUB',
+    });
     const payment = paymentRow(course.id, 8, '2026-12-21', { sum: 120, recordedById: boris.id });
     syncServer.seed('course_payment', [payment]);
     renderApp(`/lessons/${course.id}`);
@@ -330,9 +291,9 @@ describe('A Payment opened from the history', () => {
     expect(sheet.getByText('Осталось 9, станет 8')).toBeInTheDocument();
     await press(user, sheet, 'Готово');
 
-    await closed();
+    await sheetClosed();
     await expectLeft('8');
-    await expectHistory(['Пн, 21 декабря | Отметил Борис · 120 € | +7']);
+    await expectRows(HISTORY, ['Пн, 21 декабря | Отметил Борис · 120 € | +7']);
     await waitFor(() => {
       expect(syncServer.operations('course_payment')).toEqual([
         { table: 'course_payment', id: payment.id, op: 'upsert', fields: { lessons: 7 } },
@@ -342,13 +303,13 @@ describe('A Payment opened from the history', () => {
 
   it('has «Сумма» when it was paid with one, or the Course has a usual one by now', async () => {
     const user = userEvent.setup();
-    const withoutUsual = seedCourse({});
+    const withoutUsual = seedCourse('Плавание');
     syncServer.seed('course_payment', [paymentRow(withoutUsual.id, 8, '2026-12-21', { sum: 120 })]);
     const first = renderApp(`/lessons/${withoutUsual.id}`);
     expect(sum(await openSheet(user, /^Пн, 21 декабря/))).toHaveValue('120');
     first.unmount();
 
-    const withUsual = seedCourse({ packageSum: 500 });
+    const withUsual = seedCourse('Плавание', { packageSum: 500 });
     syncServer.seed('course_payment', [paymentRow(withUsual.id, 8, '2026-12-22')]);
     renderApp(`/lessons/${withUsual.id}`);
     expect(sum(await openSheet(user, /^Вт, 22 декабря/))).toHaveValue('');
@@ -356,7 +317,7 @@ describe('A Payment opened from the history', () => {
 
   it('keeps a day older than a year', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({});
+    const course = seedCourse('Плавание');
     syncServer.seed('course_payment', [paymentRow(course.id, 8, '2025-06-02')]);
     renderApp(`/lessons/${course.id}`);
 
@@ -364,12 +325,12 @@ describe('A Payment opened from the history', () => {
     await press(user, sheet, 'Больше уроков');
     await press(user, sheet, 'Готово');
 
-    await expectHistory(['Пн, 2 июня 2025 | Отметила Анна | +9']);
+    await expectRows(HISTORY, ['Пн, 2 июня 2025 | Отметила Анна | +9']);
   });
 
   it('is deleted after asking, and the count follows at once', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({ alreadyPaid: 1 });
+    const course = seedCourse('Плавание', { alreadyPaid: 1 });
     const payment = paymentRow(course.id, 8, '2026-12-21');
     syncServer.seed('course_payment', [payment]);
     renderApp(`/lessons/${course.id}`);
@@ -380,7 +341,7 @@ describe('A Payment opened from the history', () => {
     expect(syncServer.operations('course_payment')).toEqual([]);
     await user.click(question.getByRole('button', { name: 'Удалить' }));
 
-    await closed();
+    await sheetClosed();
     await expectLeft('1');
     expect(screen.queryByRole('region', { name: 'История' })).not.toBeInTheDocument();
     await waitFor(() => {
@@ -392,7 +353,7 @@ describe('A Payment opened from the history', () => {
 describe('Offline', () => {
   it('records, corrects and deletes, kept across a restart and sent on reconnecting', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({});
+    const course = seedCourse('Плавание');
     const wrong = paymentRow(course.id, 5, '2026-12-22');
     const extra = paymentRow(course.id, 3, '2026-12-21');
     syncServer.seed('course_payment', [wrong, extra]);
@@ -401,21 +362,21 @@ describe('Offline', () => {
     syncServer.goOffline();
 
     await press(user, await openSheet(user), 'Готово');
-    await closed();
+    await sheetClosed();
     const correction = await openSheet(user, /^Вт, 22 декабря/);
     await press(user, correction, 'Меньше уроков');
     await press(user, correction, 'Готово');
-    await closed();
+    await sheetClosed();
     await press(user, await openSheet(user, /^Пн, 21 декабря/), 'Удалить оплату');
     await user.click(await screen.findByRole('button', { name: 'Удалить' }));
-    await closed();
+    await sheetClosed();
     const history = ['Пт, 25 декабря | Отметила Анна | +8', 'Вт, 22 декабря | Отметила Анна | +4'];
-    await expectHistory(history);
+    await expectRows(HISTORY, history);
     first.unmount();
 
     renderApp(`/lessons/${course.id}`, { offline: true });
     await expectLeft('12');
-    await expectHistory(history);
+    await expectRows(HISTORY, history);
     expect(syncServer.operations('course_payment')).toEqual([]);
 
     reconnect();
@@ -427,12 +388,12 @@ describe('Offline', () => {
           .sort(),
       ).toEqual([4, 8]);
     });
-    await expectHistory(history);
+    await expectRows(HISTORY, history);
   });
 
   it('keeps its Payment beside the one the other Member recorded for the same day', async () => {
     const user = userEvent.setup();
-    const course = seedCourse({});
+    const course = seedCourse('Плавание');
     renderApp(`/lessons/${course.id}`);
     await expectLeft('0');
     syncServer.goOffline();
@@ -452,7 +413,7 @@ describe('Offline', () => {
 });
 
 it('leaves this device with its Course, deleted by the other Member', async () => {
-  const course = seedCourse({});
+  const course = seedCourse('Плавание');
   syncServer.seed('course_payment', [paymentRow(course.id, 4, '2026-12-21')]);
   renderApp(`/lessons/${course.id}`);
   await expectLeft('4');

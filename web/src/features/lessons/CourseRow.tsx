@@ -18,7 +18,7 @@ export function CourseRow({ course, state }: { course: ShownCourse; state?: unkn
       wrapTitle="twoLines"
       subtitle={scheduleText(t, course.weekdays)}
       leading={<IconSquare {...courseIcon(course)} />}
-      {...countValue(t, course.lessons.left)}
+      {...countValue(t, course.standing.left)}
       to={coursePath(course.id)}
       state={state}
     />

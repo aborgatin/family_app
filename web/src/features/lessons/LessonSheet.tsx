@@ -55,7 +55,8 @@ export function LessonSheet({ course, lesson, save, remove, onClose }: LessonShe
       const known = day === lesson.day || day === lesson.movedFrom;
       const errors: FieldMessages<'day'> = {};
       if (day === '') errors.day = fieldMessageKey('required');
-      else if (!known && !isLessonDay(day, course)) errors.day = 'lessons.lessonDayInvalid';
+      else if (!known && !isLessonDay(day, course, dayOf(new Date())))
+        errors.day = 'lessons.lessonDayInvalid';
       setFieldErrors(errors);
       if (errors.day !== undefined) return;
       await save({ kind, day });

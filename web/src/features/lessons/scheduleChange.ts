@@ -1,5 +1,5 @@
 import type { Weekday } from '@/shared/ui';
-import { scheduleOn } from './courseLessons';
+import { scheduleOn, versionsByDay } from './courseLessons';
 import type { CourseSchedule } from './courseRows';
 
 /** Weekdays from a day on (`YYYY-MM-DD`). */
@@ -18,7 +18,7 @@ export interface ScheduleChange {
 
 /** A Course's last schedule version, the one «Изменить» shows. */
 export function lastSchedule(versions: readonly CourseSchedule[]): CourseSchedule | undefined {
-  return [...versions].sort((a, b) => (a.appliesFrom < b.appliesFrom ? 1 : -1))[0];
+  return versionsByDay(versions).at(-1);
 }
 
 /**

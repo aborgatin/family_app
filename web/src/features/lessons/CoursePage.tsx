@@ -93,7 +93,7 @@ export function CoursePage() {
     >
       <Sections>
         <GroupedSection>
-          <ListRow title={t('lessons.leftLabel')} {...countNumber(t, course.lessons.left)} />
+          <ListRow title={t('lessons.leftLabel')} {...countNumber(t, course.standing.left)} />
         </GroupedSection>
         <Button
           variant="primary"
@@ -104,14 +104,14 @@ export function CoursePage() {
           {t('lessons.recordPayment')}
         </Button>
         <NextLessonsSection
-          lessons={course.lessons.next}
+          lessons={course.standing.next}
           onOpenLesson={setOpenLesson}
           onAdd={() => {
             setAddingId(newLessonId());
           }}
         />
         <HistorySection
-          entries={courseHistory(course.lessons.past, course.payments)}
+          entries={courseHistory(course.standing.past, course.payments)}
           onOpenLesson={setOpenLesson}
           onOpenPayment={(payment) => {
             setPaying({ id: payment.id, payment });

@@ -15,16 +15,19 @@ interface CountValue {
 
 /** «6 уроков»; «долг 1» below zero. */
 export function countValue(t: TFunction, left: number): CountValue {
-  return left < 0 ? debtValue(t, left) : { value: t('lessons.left', { count: left }) };
+  return leftOrDebt(t, left, t('lessons.left', { count: left }));
 }
 
 /** The same beside «Осталось уроков»: the number alone, «6»; «долг 1» below zero. */
 export function countNumber(t: TFunction, left: number): CountValue {
-  return left < 0 ? debtValue(t, left) : { value: String(left) };
+  return leftOrDebt(t, left, String(left));
 }
 
-function debtValue(t: TFunction, left: number): CountValue {
-  return { value: t('lessons.debt', { number: -left }), valueTone: 'danger' };
+/** The one place that says a debt: «долг 1» below zero, `text` otherwise. */
+function leftOrDebt(t: TFunction, left: number, text: string): CountValue {
+  return left < 0
+    ? { value: t('lessons.debt', { number: -left }), valueTone: 'danger' }
+    : { value: text };
 }
 
 /** A Lesson's day still to come, at most a year away: «Пн, 28 декабря», never with its year. */
@@ -85,11 +88,8 @@ export function paymentLine(
 /** «Осталось 1, станет 9», «Долг 3, станет долг 1»: the paid Lessons left now and then. */
 export function balanceLine(t: TFunction, now: number, then: number): string {
   return t('lessons.balance', {
-    now:
-      now < 0
-        ? capitalized(t('lessons.debt', { number: -now }))
-        : t('lessons.leftNow', { number: now }),
-    then: then < 0 ? t('lessons.debt', { number: -then }) : String(then),
+    now: capitalized(leftOrDebt(t, now, t('lessons.leftNow', { number: now })).value),
+    then: countNumber(t, then).value,
   });
 }
 

@@ -1,5 +1,5 @@
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
-import { formatNumber, type Currency } from '@/shared/numbers';
+import type { Currency } from '@/shared/numbers';
 import type { IconPicture, IconValue, Weekday } from '@/shared/ui';
 import {
   courseIcon,
@@ -8,7 +8,7 @@ import {
   type CourseDetails,
   type DueAt,
 } from './courseRows';
-import { parseSum } from './lessonLimits';
+import { parseSum, sumText } from './lessonLimits';
 
 /** What `CourseFields` holds: the fields «Новое занятие» and «Изменить» share, as typed. */
 export interface CourseInput {
@@ -45,7 +45,7 @@ export function courseInput(course: Course & { weekdays: readonly Weekday[] }): 
     icon: courseIcon(course),
     weekdays: course.weekdays,
     packageLessons: course.packageLessons,
-    sum: course.packageSum === null ? '' : formatNumber(course.packageSum),
+    sum: sumText(course.packageSum),
     currency: course.packageCurrency,
     dueAt: course.dueAt,
   };
@@ -55,7 +55,7 @@ export function courseInput(course: Course & { weekdays: readonly Weekday[] }): 
 export function inputErrors(input: CourseInput): FieldMessages<SharedField> {
   return {
     ...(input.name.trim() === '' && { name: fieldMessageKey('required') }),
-    ...(packageSum(input) === undefined && { packageSum: 'lessons.sumInvalid' }),
+    ...(parseSum(input.sum) === undefined && { packageSum: 'lessons.sumInvalid' }),
   };
 }
 
@@ -66,13 +66,8 @@ export function detailsOf(input: CourseInput): SharedDetails {
     icon: input.icon.icon,
     iconColor: input.icon.color,
     packageLessons: input.packageLessons,
-    packageSum: packageSum(input) ?? null,
+    packageSum: parseSum(input.sum) ?? null,
     packageCurrency: input.currency,
     dueAt: input.dueAt,
   };
-}
-
-/** The Package's sum: `null` when left blank, `undefined` when it is none (`parseSum`). */
-function packageSum({ sum }: CourseInput): number | null | undefined {
-  return sum.trim() === '' ? null : parseSum(sum);
 }

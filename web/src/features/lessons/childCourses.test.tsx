@@ -1,28 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anna, boris, masha, membersHandler, petya, sessionHandler } from '@/test/fixtures';
-import { courseRow, scheduleRow } from '@/test/lessons';
+import { describe, expect, it } from 'vitest';
+import { anna, masha, petya } from '@/test/fixtures';
+import { courseRow, scheduleRow, setUpLessonsTests } from '@/test/lessons';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
-import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
 
 // «Занятия» on the Child page (spec #330, ticket #341): that Child's Courses and «Добавить занятие».
 
-const FRIDAY = new Date(2026, 11, 25, 12, 0);
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: FRIDAY });
-  document.cookie = 'XSRF-TOKEN=token-from-server';
-  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
-  server.use(membersHandler([anna, boris]));
-  syncServer.seed('child', [petya, masha]);
-});
-afterEach(() => {
-  vi.useRealTimers();
-  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-});
+setUpLessonsTests();
 
 const ADD = 'Добавить занятие';
 

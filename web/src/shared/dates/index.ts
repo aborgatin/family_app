@@ -95,8 +95,11 @@ export function addYears(day: string, years: number): string {
   return dayOf(new Date(year + years, month - 1, Math.min(date, lastOfMonth)));
 }
 
-/** The weekday of `day` (`YYYY-MM-DD`) as its ISO number: Monday is 1, Sunday 7. */
-export function weekdayOf(day: string): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
+/** A day of the week by its ISO number, Monday (1) to Sunday (7). */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** The weekday of `day` (`YYYY-MM-DD`). */
+export function weekdayOf(day: string): Weekday {
   // getDay(): 0 is Sunday.
   return ([7, 1, 2, 3, 4, 5, 6] as const)[localDay(day).getDay()] ?? 7;
 }
