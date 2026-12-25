@@ -2003,11 +2003,11 @@ the cards the Member may see (their own and the Children's); the client still fi
   - **«⋯»** (#315) is `LinkMenu`, the one place for a Link's entries. «Скачать» gets the video, the
     post (`canAskForPage`: the server says `pageReadable`, and it was never tried or was deleted),
     or both; for a Threads Link without a Kept page only the post, which brings its video. With a
-    Kept page: «Скачать заново», under which the old one stays, with «Сохраняем пост…», «Пост
-    сохранится позже» or «Не получилось скачать. Осталась прежняя копия.» (`gettingAgainMessage`);
-    and «Удалить сохранённое», which asks. `removePage` deletes it through the Outbox, so also
-    offline, and clears the Link's summary here at once (the delete's `records`). Getting is online
-    only (`useAskForPage`).
+    Kept page: «Скачать заново», under which the old one stays, with «Сохраняем
+    пост…», «Пост сохранится позже» or «Не получилось скачать. Осталась прежняя копия.»
+    (`gettingAgainMessage`); and «Удалить сохранённое», which asks. `removePage` deletes it through
+    the Outbox, so also offline, and clears the Link's summary here at once (the delete's
+    `records`). Getting is online only (`useAskForPage`).
   - **An article** (#319, `isArticle`) is what a Link has or may have when its site is no source's
     (`isAtSource`); a kept one has no posts. «Сохранить текст» in «⋯» (`canAskForArticle`) is there
     only while the server has the trial on: `useKeepsArticles`, from `GET /api/links/kept-pages`,

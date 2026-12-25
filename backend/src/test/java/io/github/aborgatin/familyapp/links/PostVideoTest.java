@@ -167,6 +167,24 @@ class PostVideoTest extends PreviewTest {
     assertThat(TestDownloader.of(mvc).take()).isNull();
   }
 
+  /** The page comes from the home downloader (#317), its video the app gets as ever. */
+  @Test
+  void theVideoOfAPageBroughtFromHomeIsGotToo() throws Exception {
+    internet.answers(POST, 403, "text/html", new byte[0]);
+    save(POST);
+    everyTry("SAVING", "WAITING_FOR_HOME");
+    HomeComputer home = new HomeComputer(mvc);
+    home.gives(
+        POST,
+        ThreadsPage.of("olga.hike", "Аптечка").shows(1, videoAt(FILE, VideoFiles.H264)).html());
+
+    assertThat(home.finishNext()).isEqualTo("KEPT");
+
+    assertPlays(awaitVideo(), VideoFiles.H264);
+    assertThat(places()).containsExactly("1/1");
+    assertThat(home.asked).containsExactly(POST);
+  }
+
   /** Of a source without videos of its own for the app: the post still says where it belongs. */
   @Test
   void aVideoTheDownloaderBringsHasItsPlaceInThePostToo() throws Exception {
@@ -497,12 +515,8 @@ class PostVideoTest extends PreviewTest {
       throws Exception {
     internet.answers(POST, 404, "text/html", new byte[0]);
     save(POST);
-    othersTried();
-    clock.later(Duration.ofHours(1));
-    othersTried();
-    clock.later(Duration.ofHours(1));
-    othersTried();
-    assertThat(field(film, "pageState")).isEqualTo("FAILED");
+    everyTry("SAVING", "WAITING_FOR_HOME");
+    assertThat(new HomeComputer(mvc).finishNext()).isEqualTo("FAILED"); // A 404 there too.
     UUID videoId = UUID.randomUUID();
     jdbc.update(
         """

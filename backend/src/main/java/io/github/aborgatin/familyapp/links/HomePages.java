@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import io.github.aborgatin.familyapp.links.downloader.Downloader;
 import io.github.aborgatin.familyapp.links.downloader.DownloaderKeys;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.sql.Timestamp;
@@ -25,7 +26,7 @@ class HomePages {
   /** A job just taken: {@code id} is the taking's. */
   record Taken(UUID id, String address) {}
 
-  private record Given(Taken job, boolean savedBefore) {}
+  private record TakenRow(Taken job, boolean savedBefore) {}
 
   private record Running(UUID linkId, int takings) {}
 
@@ -59,7 +60,7 @@ class HomePages {
   Optional<Taken> take() {
     endLost();
     Instant now = clock.instant();
-    Optional<Given> given =
+    Optional<TakenRow> row =
         jdbc
             .query(
                 """
@@ -69,25 +70,27 @@ class HomePages {
               SELECT link_id FROM pending_kept_page
               WHERE for_home AND due_at <= ? AND (take_id IS NULL OR lapses_at <= ?)
                 AND (saved_at IS NULL OR ?)
-              ORDER BY saved_at DESC NULLS FIRST, due_at, link_id LIMIT 1 FOR UPDATE SKIP LOCKED)
+              ORDER BY %s LIMIT 1 FOR UPDATE SKIP LOCKED)
             RETURNING take_id, address, saved_at IS NOT NULL AS saved_before
-            """,
-                (row, i) ->
-                    new Given(
-                        new Taken(row.getObject("take_id", UUID.class), row.getString("address")),
-                        row.getBoolean("saved_before")),
+            """
+                    .formatted(SavedLinksPace.ORDER),
+                (columns, i) ->
+                    new TakenRow(
+                        new Taken(
+                            columns.getObject("take_id", UUID.class), columns.getString("address")),
+                        columns.getBoolean("saved_before")),
                 Timestamp.from(now),
                 Timestamp.from(now.plus(Takings.LEASE)),
                 Timestamp.from(now.plus(Takings.WAIT_FOR_HOME)),
                 Timestamp.from(now),
                 Timestamp.from(now),
-                pace.allows(true))
+                pace.allows(Downloader.HOME))
             .stream()
             .findFirst();
-    if (given.isPresent() && given.get().savedBefore()) {
-      pace.begun(true);
+    if (row.isPresent() && row.get().savedBefore()) {
+      pace.begun(Downloader.HOME);
     }
-    return given.map(Given::job);
+    return row.map(TakenRow::job);
   }
 
   /** The downloader is still at the job; {@code false}: it is no longer its. */

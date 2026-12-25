@@ -11,12 +11,12 @@ import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.links.EarlierInstallation.Running;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -51,11 +51,7 @@ class PostsOfSavedLinksTest {
    */
   void pagesRead(Running app) throws Exception {
     for (int i = 0; i < 3; i++) {
-      UUID marker = UUID.randomUUID();
-      String address = ThreadsPage.address("marker.example", ++markers);
-      app.internet().page(address, ThreadsPage.at("marker.example", markers, "Last").html());
-      pushApplied(app.anna(), link(marker, installation.cinema, address));
-      LockWaits.waitUntil(() -> app.field(marker, "keptPosts") != null);
+      PreviewTest.markerKept(app.anna(), app.internet(), installation.cinema, ++markers);
     }
   }
 
@@ -164,10 +160,13 @@ class PostsOfSavedLinksTest {
   @Test
   void linksOfNoKnownSourceTakeNoTurn() throws Exception {
     UUID thread = saved(1);
+    List<UUID> others = new ArrayList<>();
     for (int i = 0; i < 3; i++) {
-      installation.link("https://www.instagram.com/reel/Creel" + i + "/", "Instagram", null);
-      installation.link("http://news.example/" + i, "Статья", null);
+      others.add(
+          installation.link("https://www.instagram.com/reel/Creel" + i + "/", "Instagram", null));
+      others.add(installation.link("http://news.example/" + i, "Статья", null));
     }
+    long before = installation.version();
 
     // An article is kept only when a Member asks (#319).
     try (Running app =
@@ -177,13 +176,19 @@ class PostsOfSavedLinksTest {
 
       assertThat(PreviewTest.kept(app.anna(), thread)).isNotNull();
       assertThat(app.internet().requests()).noneMatch(address -> address.contains("news.example"));
+      for (UUID other : others) {
+        assertThat(SyncRequests.change(app.anna(), before, "link", other)).isNull();
+      }
     }
   }
 
   // Quietly
 
+  /** Every site refuses the account's posts. */
   static void refused(FakeInternet internet) {
-    internet.answers(address(1), 403, "text/html", new byte[0]);
+    for (int post = 1; post <= 9; post++) {
+      internet.answers(address(post), 403, "text/html", new byte[0]);
+    }
   }
 
   /** The server's tries of the one Link there is all fail. */
@@ -222,18 +227,11 @@ class PostsOfSavedLinksTest {
     UUID saved = saved(1);
     installation.jdbc.update("UPDATE link SET title = 'Наше', note = 'В поход'");
     UUID own = installation.folder("Моё", "PRIVATE");
-    installation.jdbc.update(
-        "INSERT INTO last_folder (id, member_id, folder_id) VALUES (?, ?, ?)",
-        UUID.randomUUID(),
-        installation.annaId,
-        own);
+    installation.lastFolder(own);
     UUID deleted = saved(2);
-    installation.jdbc.update("UPDATE link SET deleted = true WHERE id = ?", deleted);
+    installation.delete(deleted);
     UUID onlyVideo = saved(3);
-    installation.jdbc.update(
-        "UPDATE link SET address = NULL, video_id = gen_random_uuid(), video_size = 1,"
-            + " video_chunk_size = 1, video_type = 'video/mp4' WHERE id = ?",
-        onlyVideo);
+    installation.onlyVideo(onlyVideo);
     long before = installation.version();
 
     try (Running app = installation.start(Duration.ZERO, PostsOfSavedLinksTest::allPosts)) {
@@ -279,9 +277,7 @@ class PostsOfSavedLinksTest {
   // Asked for meanwhile
 
   static void ask(Running app, UUID link) throws Exception {
-    app.anna()
-        .postJson("/api/links/kept-pages", "{\"linkId\":\"%s\"}".formatted(link))
-        .andExpect(status().isNoContent());
+    PreviewTest.ask(app.anna(), link, 204);
   }
 
   @Test
@@ -350,6 +346,121 @@ class PostsOfSavedLinksTest {
     }
   }
 
+  // The video of a Threads post
+
+  /** The file of the video in this post. */
+  static String file(int post) {
+    return "http://video.example/" + post + ".mp4";
+  }
+
+  /** The account's post of this number shows a video, whatever its file answers. */
+  static void showsAVideo(FakeInternet internet, int post) {
+    internet.page(
+        address(post),
+        ThreadsPage.at("olga.hike", post, "№" + post)
+            .shows(post, ThreadsPage.video("http://pictures.example/none.jpg", file(post)))
+            .html());
+  }
+
+  static void hasAVideo(FakeInternet internet, int post) {
+    showsAVideo(internet, post);
+    internet.answers(file(post), 200, "video/mp4", VideoFiles.H264);
+  }
+
+  @Test
+  void aThreadsPostKeptNowGetsItsVideo() throws Exception {
+    UUID saved = saved(1);
+
+    try (Running app = installation.start(Duration.ZERO, internet -> hasAVideo(internet, 1))) {
+      LockWaits.waitUntil(() -> app.field(saved, "videoId") != null);
+      assertThat(PreviewTest.kept(app.anna(), saved)).isNotNull();
+    }
+  }
+
+  @Test
+  void aVideoDeletedBeforeThePostIsKeptDoesNotComeBack() throws Exception {
+    UUID saved = saved(1);
+    installation.video(saved);
+
+    try (Running app = installation.start(Duration.ZERO, PostsOfSavedLinksTest::refused)) {
+      pagesRead(app);
+      pushApplied(app.anna(), SyncRequests.upsert("link", saved, "{\"videoId\":null}"));
+      hasAVideo(app.internet(), 1);
+      minuteLater(app);
+
+      assertThat(PreviewTest.kept(app.anna(), saved)).isNotNull();
+      pagesRead(app);
+      assertThat(app.field(saved, "videoId")).isNull();
+      assertThat(app.field(saved, "videoState")).isNull();
+      assertThat(app.internet().requests()).doesNotContain(file(1));
+    }
+  }
+
+  @Test
+  void aVideoThatCannotBeGotSaysNothingUntilAMemberAsks() throws Exception {
+    UUID saved = saved(1);
+    CountDownLatch getting = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+
+    try (Running app =
+        installation.start(
+            Duration.ZERO,
+            internet -> {
+              showsAVideo(internet, 1);
+              internet.answers(file(1), 200, "video/mp4", new byte[] {1});
+              internet.held(file(1), getting, answer);
+            })) {
+      assertThat(getting.await(10, TimeUnit.SECONDS)).isTrue();
+      assertThat(app.field(saved, "videoState")).isNull();
+      answer.countDown();
+      videoOfALinkSavedNow(app, 9); // They are got one at a time: the other one is over.
+      assertThat(PreviewTest.kept(app.anna(), saved)).isNotNull();
+      assertThat(app.field(saved, "videoState")).isNull();
+
+      TestDownloader.askFor(app.anna(), saved);
+
+      LockWaits.waitUntil(() -> "FAILED".equals(app.field(saved, "videoState")));
+    }
+  }
+
+  @Test
+  void theVideosOfSavedLinksHoldUpNoneOfALinkSavedNow() throws Exception {
+    saved(1);
+    saved(2);
+    CountDownLatch getting = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+
+    try (Running app =
+        installation.start(
+            Duration.ZERO,
+            internet -> {
+              hasAVideo(internet, 1);
+              hasAVideo(internet, 2);
+              internet.held(file(2), getting, answer);
+            })) {
+      assertThat(getting.await(10, TimeUnit.SECONDS)).isTrue();
+      minuteLater(app); // The older post is kept too, and its video waits.
+      hasAVideo(app.internet(), 9);
+      UUID savedNow = UUID.randomUUID();
+      pushApplied(app.anna(), link(savedNow, installation.cinema, address(9)));
+      LockWaits.waitUntil(() -> app.field(savedNow, "keptPosts") != null);
+      answer.countDown();
+      LockWaits.waitUntil(() -> app.internet().requests().contains(file(1)));
+
+      assertThat(app.internet().requests())
+          .filteredOn(one -> one.endsWith(".mp4"))
+          .containsExactly(file(2), file(9), file(1));
+    }
+  }
+
+  /** Saves a Link to the account's post of this number and waits until its video is kept. */
+  void videoOfALinkSavedNow(Running app, int post) throws Exception {
+    hasAVideo(app.internet(), post);
+    UUID link = UUID.randomUUID();
+    pushApplied(app.anna(), link(link, installation.cinema, address(post)));
+    LockWaits.waitUntil(() -> app.field(link, "videoId") != null);
+  }
+
   // At home
 
   static final String HOME = "--links.downloader.home-key=" + TestDownloader.HOME_KEY;
@@ -394,15 +505,7 @@ class PostsOfSavedLinksTest {
     for (int post = 1; post <= 3; post++) {
       saved(post);
     }
-    Consumer<FakeInternet> allRefused =
-        internet -> {
-          for (int post = 1; post <= 9; post++) {
-            internet.answers(address(post), 403, "text/html", new byte[0]);
-          }
-        };
-
-    Duration off = Duration.ofDays(1);
-    try (Running app = installation.start(Duration.ZERO, allRefused, HOME)) {
+    try (Running app = installation.start(Duration.ZERO, PostsOfSavedLinksTest::refused, HOME)) {
       for (int minute = 0; minute < 6; minute++) {
         minuteLater(app); // Each has two tries by then.
       }
@@ -427,7 +530,8 @@ class PostsOfSavedLinksTest {
       assertThat(home.asked).containsExactly(address(3), address(9), address(2));
     }
 
-    try (Running app = installation.start(off, allRefused, HOME)) {
+    try (Running app =
+        installation.start(Duration.ofDays(1), PostsOfSavedLinksTest::refused, HOME)) {
       HomeComputer home = new HomeComputer(app.mvc());
       home.finishNext();
       assertThat(home.asked).containsExactly(address(1));
@@ -439,13 +543,8 @@ class PostsOfSavedLinksTest {
   void afterARestartHomeIsAskedAsSlowly() throws Exception {
     saved(1);
     saved(2);
-    Consumer<FakeInternet> bothRefused =
-        internet -> {
-          refused(internet);
-          internet.answers(address(2), 403, "text/html", new byte[0]);
-        };
     Duration ran;
-    try (Running app = installation.start(Duration.ZERO, bothRefused, HOME)) {
+    try (Running app = installation.start(Duration.ZERO, PostsOfSavedLinksTest::refused, HOME)) {
       for (int minute = 0; minute < 4; minute++) {
         minuteLater(app);
       }
@@ -456,7 +555,8 @@ class PostsOfSavedLinksTest {
       ran = Duration.between(EarlierInstallation.START, app.clock().instant());
     }
 
-    try (Running app = installation.start(ran.plusSeconds(59), bothRefused, HOME)) {
+    try (Running app =
+        installation.start(ran.plusSeconds(59), PostsOfSavedLinksTest::refused, HOME)) {
       TestDownloader home = TestDownloader.atHome(app.mvc());
       assertThat(home.takePage()).isNull();
       app.clock().later(Duration.ofSeconds(1));

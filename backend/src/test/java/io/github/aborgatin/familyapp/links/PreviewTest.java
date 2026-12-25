@@ -206,7 +206,7 @@ abstract class PreviewTest {
   }
 
   /** The Member of the device asks for the Link's page to be kept, or got again. */
-  void ask(Browser device, UUID link, int status) throws Exception {
+  static void ask(Browser device, UUID link, int status) throws Exception {
     device
         .postJson("/api/links/kept-pages", "{\"linkId\":\"%s\"}".formatted(link))
         .andExpect(status().is(status));
@@ -253,11 +253,19 @@ abstract class PreviewTest {
   /** {@link #pagesRead()}, told by a Link saved into this Folder. */
   void pagesRead(UUID folder) throws Exception {
     clock.later(Duration.ofSeconds(1));
+    markerKept(anna, internet, folder, ++markers);
+  }
+
+  /**
+   * Saves one more Link, to the post of this number, into the Folder and waits until it is kept.
+   */
+  static void markerKept(Browser device, FakeInternet internet, UUID folder, int post)
+      throws Exception {
     UUID marker = UUID.randomUUID();
-    String address = ThreadsPage.address("marker.example", ++markers);
-    internet.page(address, ThreadsPage.at("marker.example", markers, "Last").html());
-    pushApplied(anna, link(marker, folder, address));
-    LockWaits.waitUntil(() -> field(marker, "keptPosts") != null);
+    String address = ThreadsPage.address("marker.example", post);
+    internet.page(address, ThreadsPage.at("marker.example", post, "Last").html());
+    pushApplied(device, link(marker, folder, address));
+    LockWaits.waitUntil(() -> field(device, marker, "keptPosts") != null);
   }
 
   private int markers = 100;

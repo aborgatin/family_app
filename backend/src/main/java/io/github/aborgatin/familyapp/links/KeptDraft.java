@@ -13,15 +13,15 @@ import java.util.UUID;
 /**
  * What becomes a Link's Kept page, its pictures stored already ({@link PostPictures#store}).
  *
- * @param withheld it lacks a picture that could be had from elsewhere ({@link PictureFetch.Got})
  * @param videos the files of the videos the parts show, each in its place among them
+ * @param withheld it lacks a picture that could be had from elsewhere ({@link PictureFetch.Got})
  */
 record KeptDraft(
     String author,
     List<KeptPart> parts,
     boolean incomplete,
-    boolean withheld,
-    List<Optional<PageVideo>> videos) {
+    List<Optional<PageVideo>> videos,
+    boolean withheld) {
 
   /** Every stored picture, the covers of videos too. */
   List<UUID> pictureIds() {
@@ -45,6 +45,6 @@ record KeptDraft(
       }
       marked.add(new KeptPart(part.kind(), part.text(), media));
     }
-    return new KeptDraft(author, marked, incomplete, withheld, videos);
+    return new KeptDraft(author, marked, incomplete, videos, withheld);
   }
 }

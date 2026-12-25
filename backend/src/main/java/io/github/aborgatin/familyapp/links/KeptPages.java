@@ -182,6 +182,7 @@ class KeptPages implements SyncableTable {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   boolean keep(UUID linkId, KeptDraft draft, boolean mayGoOn) {
+    boolean quietly = pending.isSavedBefore(linkId);
     if (!(mayGoOn ? pending.waits(linkId) : pending.forget(linkId))) {
       return false;
     }
@@ -196,7 +197,7 @@ class KeptPages implements SyncableTable {
     KeptPage page = pages.findByLinkIdAndDeletedFalse(linkId).orElseGet(() -> new KeptPage(linkId));
     page.pictureIds().forEach(unusedPictures::add);
     draft.pictureIds().forEach(unusedPictures::used);
-    page.replace(draft.withLinkVideo(videos.found(link, draft.videos())));
+    page.replace(draft.withLinkVideo(videos.found(link, draft.videos(), quietly)));
     pages.saveAndFlush(page);
     link.changeKept(summary);
     links.saveAndFlush(link);
