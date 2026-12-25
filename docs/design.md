@@ -569,6 +569,13 @@ A screen opts in, with one such control and a back button: «Списки», «�
 Without it a sideways swipe never moves the choice (Visibility, a choice in a sheet): one to the
 right that starts on it goes back.
 
+### TabContent
+
+What the chosen tab holds, on a screen whose `SegmentedControl` has `tabs`: inside `Sections`, right
+under the segments, around everything that changes with the tab, with the same gaps as `Sections`. A
+swipe between tabs moves it with the finger (see SwipeBack). What stays the same on every tab (a
+search field, a button below) goes outside.
+
 ### SwitchRow
 
 An on/off setting as a row of a `GroupedSection`, as an iOS switch (#108): `label` at the left, the
