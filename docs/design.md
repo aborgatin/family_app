@@ -28,7 +28,8 @@ step with the headings).
   ChildAvatar, PictureChoice, ConfirmRow, ActionSheet, CardGrid and Card, TileGrid and Tile,
   CountBadge, NewYear, RadarWheel, GoalProgressBar, HabitWeekGrid, TitledSections, SearchField,
   FilterChips, RemovableChips, PictureGrid and PictureCard, RowPicture, SourcePicture, CoverPicture,
-  CoverHeader, DefaultCover, StepperRow, TextRow, CutText, ProgressRow, VideoPlayer, Toast, Spinner
+  CoverHeader, DefaultCover, StepperRow, TextRow, CutText, ProgressRow, VideoPlayer, PictureStrip,
+  Toast, Spinner
 
 ## Tokens
 
@@ -60,6 +61,7 @@ a new token here, with its light and dark values.
 | `on-attention`     | `#000000`        | `#000000`        | text on `attention-fill`                   |
 | `attention-tint`   | `#FFF4E5`        | `#2E2618`        | a row waiting on someone (`CommentRow`)    |
 | `overlay`          | black at 35%     | black at 55%     | the dimmed page behind an action sheet     |
+| `picture-mark`     | black at 60%     | the same         | behind an `on-icon` mark on a picture      |
 | `swatch-edge`      | black at 12%     | white at 18%     | hairline around a colour dot (`Swatch`)    |
 | `check-shadow`     | black at 50%     | black at 50%     | keeps the white check on a colour readable |
 | `icon-red` … `icon-grey` | see below  | see below        | the square under a white picture (`IconSquare`) |
@@ -302,9 +304,10 @@ link leaving them (back to Home) takes nothing along.
 #296), `paperclip` (an Illness event's Document, 📎 in the spec), `reorder` (≡, a
 drag handle), `settings`, `spinner`, and on Settings' `IconSquare`s (#223) `bell` («Уведомления»),
 `sparkles` («Ассистенты»), `sunMoon` («Тема»), `shared` («Взрослые и дети»), `pill` («Лекарства»),
-`gift` («Что нового»), `video` (a camera: a Link's video from the phone, #267); a new icon is added
-to the map in `Icon.tsx`. Decorative (`aria-hidden`) unless given a `label`. Takes the current text
-colour, or `secondary-label` with `secondary`; default size 22px.
+`gift` («Что нового»), `video` (a camera: a Link's video from the phone, #267), `play` (▶ on a
+video's cover, #310); a new icon is added to the map in `Icon.tsx`. Decorative (`aria-hidden`)
+unless given a `label`. Takes the current text colour, or `secondary-label` with `secondary`;
+default size 22px.
 
 ### EmptyState
 
@@ -1205,7 +1208,9 @@ the buttons, and the new number is read out.
 
 Text to read as a row of a `GroupedSection`: whole, selectable, with its line breaks, its http(s)
 addresses links as in `TextAreaRow` (a Recipe's «Заметка»). `number` puts its place in the list
-before it, semibold in `secondary-label` (a Recipe's steps).
+before it, semibold in `secondary-label` (a Recipe's steps). `below` is what belongs to it, 10px
+under it in the same row, without a line between (a post's `PictureStrip`); an empty text takes no
+room.
 
 ### CutText
 
@@ -1229,6 +1234,21 @@ browser's own controls (play, seek, sound, full screen, on a phone inside the pa
 across the column with 16px corners on `fill`, in its own shape and no taller than 70% of the
 window. Only its beginning is read before it is played. `onError` leaves saying why to the screen,
 which shows a `GroupedSection` instead: a message and «Попробовать ещё раз».
+
+### PictureStrip
+
+Pictures that belong together, one at a time (the pictures of a post, #310): across the column or a
+row, 16px corners on `fill`, each picture whole. It is as high as its tallest picture needs, at most
+70% of the window, known from the sizes given: nothing jumps while they load or as it moves.
+
+- **Moving.** Swiped sideways, it stops at each picture. Focused by Tab, ← and →, Home and End. With
+  a fine pointer also by round buttons at its sides, each only where there is another picture. It
+  goes no further than its ends, and a swipe past them has no meaning here.
+- **Place.** «1/16» at the bottom right, `on-icon` on `picture-mark`. VoiceOver reads each picture
+  as «Фото 1 из 16»; keys and buttons read out the new one.
+- **A single picture** just stands there, «Фото»: no number, no buttons, no stop for Tab.
+- **A video** has its place by its cover, under a ▶ on `picture-mark` (on plain `fill` without a
+  cover); a tap opens its source in a new tab.
 
 ### Toast
 

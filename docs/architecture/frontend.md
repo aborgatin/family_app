@@ -1979,21 +1979,28 @@ the cards the Member may see (their own and the Children's); the client still fi
   - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
 - **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
   Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
-  «25 постов» (nothing for a single post), «сохраняем пост» or «пост не скачался», before a video's
-  mark. The text is a row of its own, read only where it is shown: `useKeptPage(linkId)`, over
-  `useRowsWith`, which reads by an index.
-  - `KeptPageSection`, on the Link's screen under the video: the author and the first post, by the
-    kit's `CutText` whole up to 8 lines; a longer one, and any thread, with «Читать полностью».
-    «Сохранено не полностью» stands under it. While there is none: «Сохраняем пост…», or
-    «Не получилось скачать» with «Попробовать ещё раз» (`askForPage`, online only); nothing for a
-    state it doesn't know.
+  «25 постов», a single post's «16 фото» (nothing without pictures), «сохраняем пост» or «пост не
+  скачался», before a video's mark. The text is a row of its own, read only where it is shown:
+  `useKeptPage(linkId)`, over `useRowsWith`, which reads by an index.
+  - `KeptPageSection`, on the Link's screen under the video: the first post's pictures, the author
+    and the first post, by the kit's `CutText` whole up to 8 lines; a longer one, and any thread,
+    with «Читать полностью». «Сохранено не полностью» stands under it. While there is none:
+    «Сохраняем пост…», or «Не получилось скачать» with «Попробовать ещё раз» (`askForPage`, online
+    only); nothing for a state it doesn't know.
   - `LinkReadingPage` has every post whole, from the local store, so also on a cold start offline.
     Back leads to the Link, which keeps where it was opened from (`LinkStateScope`).
+  - **Pictures** (#310): a post's `media`, in the source's order, shown by `PostMedia` in the kit's
+    `PictureStrip`: over the author on the Link's screen, the first post's only; under each post's
+    text on the reading screen (`TextRow`'s `below`). A video shows its cover and opens the source.
+    They are read from `postPictureUrl`, and need a connection.
   - «Описание» is hidden while there is a Kept page, unless a Member wrote their own or is writing
     it.
   - The posts are shown as text only (`LinkedText`): markup in them is seen, never run.
-  - Tested by `keptPages.test.tsx` (`keptPage` in `@/test/links`, `layOutLines` in
-    `@/test/textLines`, as jsdom has no layout) and `shared/ui/CutText.test.tsx`.
+  - Tested by `keptPages.test.tsx` and `postPictures.test.tsx` (`keptPage`, `keptPicture` in
+    `@/test/links`, `layOutLines` in `@/test/textLines`, and `layOutStrips` in
+    `@/test/pictureStrip`, as jsdom has no layout), `shared/ui/CutText.test.tsx` and
+    `shared/ui/PictureStrip.test.tsx`; swiping for real, in Chrome by the screenshot
+    `link-post-video-cover`.
 - **Device copies** (spec #290, `deviceVideos.ts`): the videos a Member saved on this device, and
   the queue of those to be saved, one for the whole app. `DeviceVideoKeeper`, mounted beside every
   screen in `app/routes.tsx`, runs it. Never synced; the server isn't told.

@@ -839,6 +839,130 @@ const keptPageLink = (name, row, shown, ...then) => ({
     ...then,
   ],
 });
+/**
+ * Adds Links of made-up posts with pictures to «Кино» (#310), by SQL, the pictures drawn here: a
+ * carousel of 16 with a video in it, a single picture, a post without text and a thread.
+ */
+const postPictures = async (page, { sql }) => {
+  const drawn = await page.evaluate(() =>
+    [[1080, 1350, "#e7dcf7"], [1600, 1000, "#cfe6dc"], [900, 1600, "#fbe6b8"]].map(([w, h, colour], n) => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [w, h];
+      const g = canvas.getContext("2d");
+      g.fillStyle = colour;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = "#4a2f5e";
+      g.font = "600 84px sans-serif";
+      g.fillText(["Ёжик и снег", "Лес зимой", "Каток"][n], 90, 200);
+      g.beginPath();
+      g.arc(w / 2, h * 0.62, w * 0.22, 0, 2 * Math.PI);
+      g.fill();
+      return canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+    }),
+  );
+  await page.route("**/api/links/kept-pages/pictures/*", (route) => {
+    const shape = Number(route.request().url().at(-1));
+    return route.fulfill({ contentType: "image/jpeg", body: Buffer.from(drawn[shape], "base64") });
+  });
+  const shown = (shape, kind = "PICTURE") => ({
+    kind,
+    pictureId: `91c00000-0000-4000-8000-00000000000${shape}`,
+    width: [1080, 1600, 900][shape],
+    height: [1350, 1000, 1600][shape],
+  });
+  const kept = [
+    ["21", "anna.kino", "Зимние мультфильмы для всей семьи", 1, 15, [{
+      kind: "POST",
+      text: "Зимние мультфильмы для всей семьи.\nСобрала те, что нравятся и детям, и взрослым. Сохраняйте!",
+      media: Array.from({ length: 16 }, (_, i) => (i === 1 ? shown(0, "VIDEO") : shown(0))),
+    }]],
+    ["22", "les.ryadom", "Лес за городом", 1, 1, [
+      { kind: "POST", text: "Первый снег, и никого вокруг.", media: [shown(1)] },
+    ]],
+    ["23", "katok.zimoy", "Каток во дворе", 1, 2, [{ kind: "POST", text: "", media: [shown(1), shown(2)] }]],
+    ["24", "olga.hike", "Зимний поход", 3, 3, [
+      { kind: "POST", text: "Зимой в поход тоже можно. Рассказываю, как мы готовились." },
+      { kind: "POST", text: "1/ Место: лес рядом с домом.", media: [shown(1)] },
+      { kind: "POST", text: "2/ Что взять, на двух карточках.", media: [shown(0), shown(0)] },
+    ]],
+  ];
+  for (const [n, author, title, count, pictures, parts] of kept) {
+    const id = `11c00000-0000-4000-8000-0000000000${n}`;
+    await sql(`
+      INSERT INTO link (id, folder_id, creator_id, address, page_title, created_at,
+        kept_posts, kept_pictures, kept_incomplete)
+      SELECT '${id}', 'f01de000-0000-4000-8000-000000000001', m.id,
+        'https://www.threads.com/@${author}/post/${n}', '${title}', now() - ${n} * interval '1 second',
+        ${count}, ${pictures}, false
+      FROM member m WHERE m.email = 'anna@example.com';
+      INSERT INTO kept_page (id, link_id, author, parts)
+      VALUES (gen_random_uuid(), '${id}', '${author}', $json$${JSON.stringify(parts)}$json$);`);
+  }
+  await page.reload();
+  await page.waitForSelector("role=link[name=/^Каток во дворе/]");
+};
+/** Every strip on the screen has its first picture. */
+const picturesDrawn = (page) =>
+  page.waitForFunction(() => {
+    const strips = [...document.querySelectorAll('[role=group][aria-label="Фотографии"]')];
+    return strips.length > 0 && strips.every((strip) => strip.querySelector("img")?.naturalWidth > 0);
+  });
+/** On the carousel: a finger's swipe on a phone, the button and the keys with a mouse; back at 2. */
+const swipeStrip = async (page) => {
+  const strip = page.getByRole("group", { name: "Фотографии" });
+  const at = (place) => page.getByText(`${place}/16`, { exact: true }).waitFor();
+  const height = (await strip.boundingBox()).height;
+  await at(1);
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (xDistance) => {
+      const box = await strip.boundingBox();
+      const y = box.y + box.height / 2;
+      const from = box.x + box.width / 2 - xDistance / 2;
+      const touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await touch("touchStart", { x: from, y });
+      for (let step = 1; step <= 11; step++) {
+        await touch("touchMove", { x: from + (xDistance * step) / 11, y });
+        await page.waitForTimeout(16);
+      }
+      await touch("touchEnd");
+    };
+    await swipe(-220);
+    await at(2);
+    await swipe(-220);
+    await at(3);
+    await swipe(220);
+  } else {
+    await page.getByRole("button", { name: "Следующее фото" }).click();
+    await at(2);
+    await strip.focus();
+    await page.keyboard.press("End");
+    await at(16);
+    await page.keyboard.press("Home");
+    await at(1);
+    await page.keyboard.press("ArrowRight");
+  }
+  await at(2);
+  await page.waitForFunction(() => {
+    const element = document.querySelector('[role=group][aria-label="Фотографии"]');
+    return element.scrollLeft === element.clientWidth;
+  });
+  if ((await strip.boundingBox()).height !== height) throw new Error("the strip changed its height");
+};
+/** The screen of one Link of `postPictures`, by its row's name; `then`: more steps on it. */
+const postPicturesLink = (name, row, ...then) => ({
+  name,
+  group: "Links",
+  path: "/links",
+  isolate: true,
+  steps: [
+    ...cinemaFolder,
+    postPictures,
+    { click: `role=link[name=${row}]` },
+    { waitFor: "text=/^Добавил/" },
+    ...then,
+  ],
+});
 /** Steps on /links, as seeded, that delete Анна's only Folder, «Моё». */
 const noFolder = [
   { click: "role=link[name=/^Моё/]" },
@@ -5502,6 +5626,25 @@ export default {
       "Читать полностью",
       { click: 'role=link[name="Читать полностью"]' },
       { waitFor: 'role=heading[level=1][name="olga.hike · 25 постов"]' },
+    ),
+    // The pictures of a post (#310): in rows, on the Link's screen, under their posts to read.
+    {
+      name: "folder-post-pictures",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [...cinemaFolder, postPictures],
+    },
+    postPicturesLink("link-post-carousel", "/^Зимние мульт/", picturesDrawn),
+    postPicturesLink("link-post-video-cover", "/^Зимние мульт/", swipeStrip, picturesDrawn),
+    postPicturesLink("link-post-picture", "/^Лес за городом/", picturesDrawn),
+    postPicturesLink("link-post-without-text", "/^Каток/", picturesDrawn),
+    postPicturesLink(
+      "link-reading-pictures",
+      "/^Зимний поход/",
+      { click: 'role=link[name="Читать полностью"]' },
+      { waitFor: 'role=heading[level=1][name="olga.hike · 3 поста"]' },
+      picturesDrawn,
     ),
     // «⋯» of a Link the downloader never tried.
     {

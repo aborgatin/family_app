@@ -441,8 +441,10 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `pageState` and `keptPosts`, `keptPictures`, `keptIncomplete` (#308) are how far keeping the
   Link's page is, and what its Kept page holds; a push of them is left out.
 - **Kept pages** (`kept_page`, ticket #308; owned by `links`): `linkId`, `author` and `parts`, a
-  list in order of `{kind, text}`; a client leaves out a `kind` it doesn't know. Only the server
-  writes one: an upsert is `sync.read_only`. A push may delete it, by who sees the Link
+  list in order of `{kind, text, media?}`; `media`, only of a part that shows something, is a list
+  in order of `{kind, pictureId, width, height}` (#310; a `VIDEO` has its cover's, or `null`s). The
+  pictures themselves don't sync. A client leaves out a `kind` it doesn't know, of either. Only the
+  server writes one: an upsert is `sync.read_only`. A push may delete it, by who sees the Link
   (`folder.not_found` otherwise), and the Link's `kept…` fields then clear. Pulled by who sees the
   Link: moved into a Private Folder, or its Folder made Private, it is a tombstone for the others,
   and comes to them when it is Shared again. It goes with its Link, and with its Folder.

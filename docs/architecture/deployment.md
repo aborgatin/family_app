@@ -471,12 +471,13 @@ production.
 ## Document files
 
 Documents on Medical cards are files (PDFs, photos), a Recipe can have a cover (a small photo,
-ADR-0016), and a saved Link the small picture of its page. Their contents live in a Cloudflare R2
-bucket of their own, not in PostgreSQL and not in a backup bucket; the database keeps each file's
-metadata and object key (ADR-0010). Documents are under `documents/`, covers under `recipe-covers/`,
-Links' pictures under `link-pictures/`: one bucket, one key, one backup, nothing to set up for the
-last two. The app encrypts every file before uploading it (AES-256-GCM with
-`DOCUMENTS_ENCRYPTION_KEY`), so the bucket only ever holds ciphertext.
+ADR-0016), and a saved Link the small picture of its page and the pictures of its post. Their
+contents live in a Cloudflare R2 bucket of their own, not in PostgreSQL and not in a backup bucket;
+the database keeps each file's metadata and object key (ADR-0010). Documents are under `documents/`,
+covers under `recipe-covers/`, Links' pictures under `link-pictures/`, posts' under
+`post-pictures/`: one bucket, one key, one backup, nothing to set up for the last three. The app
+encrypts every file before uploading it (AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`), so the bucket
+only ever holds ciphertext.
 
 Set up once, before the first deploy that needs it, in the Cloudflare dashboard:
 
