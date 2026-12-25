@@ -164,6 +164,14 @@ describe('A Link whose page is being kept', () => {
     });
   });
 
+  it('that waits for the home downloader says that the post comes later', async () => {
+    syncServer.seed('link', [{ ...post, pageState: 'WAITING_FOR_HOME' }]);
+    renderApp(LINK);
+
+    expect(await screen.findByText('Пост сохранится позже')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Попробовать ещё раз' })).not.toBeInTheDocument();
+  });
+
   it('that failed can be tried again', async () => {
     const asked = asksForPages();
     syncServer.seed('link', [{ ...post, pageState: 'FAILED' }]);
@@ -290,6 +298,7 @@ describe('A Link’s row', () => {
       { keptPosts: 1, videoId: 'v2', videoSize: 3e6 },
       { keptPosts: 4, keptIncomplete: true },
       { pageState: 'SAVING' },
+      { pageState: 'WAITING_FOR_HOME' },
       { pageState: 'FAILED' },
       { pageState: 'NOTHING' },
       {},
@@ -303,7 +312,7 @@ describe('A Link’s row', () => {
     renderApp(FOLDER);
 
     await waitFor(() => {
-      expect(linkRows('Ссылки').map((row) => row.replace(/^.*№\d \| /, ''))).toEqual([
+      expect(linkRows('Ссылки').map((row) => row.replace(/^.*№\d+ \| /, ''))).toEqual([
         'Threads · 25 постов',
         'Threads · 21 пост, видео',
         'Threads · 2 поста, скачиваем видео',
@@ -311,6 +320,7 @@ describe('A Link’s row', () => {
         'Threads · видео',
         'Threads · 4 поста',
         'Threads · сохраняем пост',
+        'Threads · пост позже',
         'Threads · пост не скачался',
         'Threads',
         'Threads',

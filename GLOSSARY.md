@@ -324,7 +324,7 @@ The program that gets a Link's Kept video from its source, one after another and
 _Avoid_: Bot, scraper, crawler, worker, yt-dlp
 
 **Home downloader** — —:
-The same Downloader on a computer at home, for what a source refuses to the server; optional. Until that computer is awake and takes the video, for up to seven days, the Link says «Видео скачается позже».
+The same Downloader on a computer at home, for what a source refuses to the server; optional. It also brings the page of a post for its Kept page, which the app then reads itself. Until that computer is awake and takes the job, for up to seven days, the Link says «Видео скачается позже» or «Пост сохранится позже».
 _Avoid_: Local downloader, laptop, proxy, second downloader
 
 **Shortcut key** — —:

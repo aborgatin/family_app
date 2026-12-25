@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.SyncRequests;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 
 /**
@@ -42,6 +44,8 @@ class KeptPagesTest extends PreviewTest {
 
   /** The requests of the readers of Kept pages; a preview's, of the same page, are others. */
   final List<Map<String, List<String>>> reads = new CopyOnWriteArrayList<>();
+
+  @Autowired HomePages homePages;
 
   @BeforeEach
   void noReads() {
@@ -624,6 +628,23 @@ class KeptPagesTest extends PreviewTest {
 
     assertThat(kept(boris)).containsEntry("parts", posts("Раз"));
     assertThat(state()).isNull();
+  }
+
+  /** As after the operator took the home downloader's key away (#317). */
+  @Test
+  void aPageThatWaitsForAHomeDownloaderThereIsNoMoreHasFailed() throws Exception {
+    answers(POST, 503, "");
+    save(POST);
+    pagesRead();
+    jdbc.update(
+        "UPDATE pending_kept_page SET for_home = TRUE, gives_up_at = ? WHERE link_id = ?",
+        Timestamp.from(clock.instant().plus(Duration.ofDays(7))),
+        film);
+    jdbc.update("UPDATE link SET page_state = 'WAITING_FOR_HOME' WHERE id = ?", film);
+
+    homePages.endLost(); // What the app does by itself every few minutes.
+
+    assertThat(state()).isEqualTo("FAILED");
   }
 
   /** «film» whose page was tried in vain to the end. */

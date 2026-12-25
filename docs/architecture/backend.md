@@ -146,7 +146,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263; it serves posts' pictures too), `SeenPictures` (a picture only for who sees its Link); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263; it serves posts' pictures too), `SeenPictures` (a picture only for who sees its Link); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `HomePages`, `HomePageReading`, `DownloaderPagesController` (pages from the home downloader, #317), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `Takings` (how long a downloader has a job), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
@@ -1315,9 +1315,10 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   one form for every source: the `author` and the `parts` in order (`links.page.KeptPart`: a `kind`,
   `POST` so far, its text and its media), `kept_page.parts`.
   - **The Link's row carries the summary**, for lists: `link.page_state` (`PageState`: `SAVING`,
-    `FAILED`, `NOTHING` for a page read with nothing to keep; `null` when it was never tried or was
-    deleted, and once there is a Kept page, even in part, unless a Member asked for it again) and
-    `KeptSummary` (`kept_posts`, `kept_pictures`, `kept_incomplete`, `null` without one).
+    `WAITING_FOR_HOME`, `FAILED`, `NOTHING` for a page read with nothing to keep; `null` when it was
+    never tried or was deleted, and once there is a Kept page, even in part, unless a Member asked
+    for it again) and `KeptSummary` (`kept_posts`, `kept_pictures`, `kept_incomplete`, `null`
+    without one).
   - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
     which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
     (`knows`, `read`), a `@Component`; `ThreadsReader`, `InstagramReader` and `TelegramReader` so
@@ -1363,14 +1364,16 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   - **The queue**, `PendingKeptPages` (`pending_kept_page`): a row written with the new Link of a
     known source, whatever way it came. `KeptPageReading` reads one page at a time on its own
     thread, after the commit and with no transaction or lock open, and again after a restart. Not
-    now, or refused, is tried again after a minute and an hour, then `FAILED`.
+    now, or refused, is tried again after a minute and an hour, then it waits for the home
+    downloader (below), or without one is `FAILED`.
   - **A page read in part** (`Found.mayGoOn()`: stopped by not now or a refusal) is kept at once,
     and its job stays queued with the tries it has left; every end of the tries goes through
-    `KeptPageReading.endIfLast`. Stopped by a 404 or 410, or by the bound on steps, it is all there
-    is and the job ends. What a later try finds takes the older one's place in the same row, when
-    `KeptSummary.improves`: a complete one always, an incomplete one only of an incomplete one with
-    fewer posts, or as many posts and fewer pictures; else the Kept page stays, and the pictures
-    just got are deleted. `page_state` stays `null` all along, unless a Member asks (below).
+    `KeptPageReading.endIfLast` to `KeptPages.giveUpHere`. Stopped by a 404 or 410, or by the bound
+    on steps, it is all there is and the job ends. What a later try finds takes the older one's
+    place in the same row, when `KeptSummary.improves`: a complete one always, an incomplete one
+    only of an incomplete one with fewer posts, or as many posts and fewer pictures; else the Kept
+    page stays, and the pictures just got are deleted. `page_state` stays `null` all along, unless a
+    Member asks (below).
   - **Asking** (#315): `POST /api/links/kept-pages` `{linkId}` (204, `KeptPages.ask`) reads the page
     of a Link never tried, one that failed, or one that has a Kept page. It says `SAVING` and queues
     the page with all its tries; while it is `SAVING` asking changes nothing. One kept in part whose
@@ -1381,6 +1384,37 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `pageReadable` tells the client whether `Sources` knows the address, so it has no list of its
     own; it is worked out for each pull, so a new `SourceReader` reaches Links pulled before only
     when they change or are pulled in full.
+  - **Pages from home** (#317): with `DOWNLOADER_HOME_KEY` set, a page the server's last try didn't
+    get goes on to the home downloader: `for_home` in its row, and `WAITING_FOR_HOME` on the Link.
+    One kept in part stays shown as it is, with no state, while its rest waits there, and asking
+    for it then changes nothing. So does a page the server did read but for a picture that was
+    refused or gave no answer (`PictureFetch.Got.withheld`): it goes home at once, without more
+    tries here, and is read anew there. A picture that is gone, or is none, is final.
+    - `HomePages` is the queue. The numbers are those of the videos (`Takings`): ten minutes a
+      taking, longer with every answer, three hours in all; 20 takings; seven days in which nobody
+      takes it; and ten minutes times the takings so far after a site that gave no answer. After
+      these, or a refusal at home, it is `FAILED`. `LostDownloads` ends those no program comes for.
+    - **The program brings, the app reads.** It gets an address and says what is there; the same
+      readers, limits and picture making as for the server's own pages do the rest, so a changed
+      site is still repaired in its reader alone. `HomePageReading` runs the reader over
+      `links.preview.BroughtAnswers`, which stands in for `SafeFetch`: an address not brought yet
+      ends the reading with `NotBroughtException`, that address is the next step, and with its
+      answer the reading begins anew. What was brought is only in memory, of one job at a time (at
+      most 5 MB a page, and the readers bound the pages): after a restart the job lapses and is
+      given out again.
+    - Pictures are got by the server, at most three in one answer, as the program waits for it; one
+      the server is refused is the next step. One not to be had at home either is final.
+    - **The contract**, with the home key only: `POST /api/downloader/pages` → `200 {id, step,
+      address, headers, maxBytes}` or `204` (always, for the server's key); `POST
+      …/{id}/{step}`, the body of a 200 as the request's (`application/octet-stream`), with
+      `Site-Answer` (the status, `REFUSED` or `NO_CONNECTION`), `Site-Address` (where redirects led)
+      and `Site-Content-Type` → `200 {next, result}`: the next step, or how it ended (`KEPT`,
+      `NOTHING`, `FAILED`, `LATER`). A step with `address: null` asks nothing: the app isn't done,
+      and any answer goes on. An answer to an earlier step, sent twice, gets the step there is now.
+      `410 downloader_job.gone` for a job not given out, lapsed or ended.
+    - A program from before #317 asks only `…/jobs`, so it never gets one.
+    - Tested by `links.HomePagesTest`; `links.HomeComputer` is the computer and what sites answer
+      it.
   - `KeptPages` writes the result under the `SyncLock`, only while the Link still waits for it: one
     deleted meanwhile keeps nothing, nor does one whose Kept page was. No `LinkAdded`, no last used
     Folder. It also deletes the Kept page with its Link or Folder, and writes it again when the Link
@@ -1395,8 +1429,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       picture, made a JPEG of at most 1600 pixels a side and 1 MB, never enlarged. Its
       `SmallPictures` is its own, so it holds up neither covers nor previews.
     - One that can't be got is left out and makes the page incomplete; a video keeps its place
-      without a cover. It isn't tried again for that alone; a page read again for its rest has all
-      its pictures got anew. A store that fails costs the whole try instead.
+      without a cover. It isn't tried again here for that alone (from home it is, below); a page
+      read again for its rest has all its pictures got anew. A store that fails costs the whole try
+      instead.
     - The objects are `post-pictures/<id>`, encrypted, and never change. `kept_page.picture_ids`
       has every id the parts name (not synced): `findByPicture` finds the page of one by it.
     - `GET /api/links/kept-pages/pictures/{id}` serves one to a Member who sees the Link
@@ -1487,6 +1522,12 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   [`deployment.md`](deployment.md#the-downloader)): `jobs.py` takes one job after another, asks
   yt-dlp what the address is, picks formats (`formats.py`: H.264 with AAC up to 720p, joined, never
   transcoded, the best that fits), downloads, checks the file with ffprobe and uploads it.
+  - **Page jobs** (#317, above) are `pages.py`, on a thread of its own beside the videos', so
+    neither kind waits for the other. Each address is asked by `fetching.py`, in a process of its
+    own under the same guard as yt-dlp: public addresses only, checked again at each of at most five
+    redirects; no cookies, login or proxy; the site is told only the three headers the app gave;
+    `maxBytes`, and a minute in all. It knows nothing of the sites. The log says how a job ended,
+    and the last thing that wasn't to be had, in words of its own. Working files: `/data/pages`.
   - **Limits it must keep**: no logins, cookies or proxies, nothing that gets around a site's
     refusal; a refused video stays a Link. Only sites yt-dlp knows by name (`--ies
     default,-generic`). The address goes after `--`, never through a shell.
@@ -1724,7 +1765,7 @@ there):
 | `GET/POST /api/shortcut-keys`, `DELETE /api/shortcut-keys/{id}` | the Member's Shortcut keys `[{id, name, createdAt, lastUsedAt}]`, newest first / create from `{name}` (`201`, the only answer with `key`) / revoke (`204`, idempotent) |
 | `GET /api/shortcut/folders`, `POST /api/shortcut/links` (a Shortcut key, no session) | the iOS Shortcut's (`links` above) |
 | `GET /api/links/videos`, `POST /api/links/videos/downloads`    | `{maxBytes, downloads}` / `{linkId}` → `204`: the server gets the Link's video from its source (#268) |
-| `POST /api/downloader/jobs…` (the downloader's key, no session) | the downloader's (`links` above) |
+| `POST /api/downloader/jobs…`, `POST /api/downloader/pages…` (a downloader's key, no session) | the downloaders' (`links` above) |
 | `GET /api/sync/events`                                         | SSE: `changed` `{version}` on connect and after each syncable commit; heartbeats   |
 | `GET /api/password-resets/by-token/{token}` (public)           | `{expiresAt}` or the reset's state error                                           |
 | `POST /api/password-resets/by-token/{token}/complete` (public) | `200 Member`; ends all the Member's sessions (same transaction), then logs in      |
@@ -2065,6 +2106,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V61__redo_link_previews.sql`   | `pending_link_preview.redo`; a row for every Link there with an address, whose texts are to be made anew, once (#283) |
 | `V62__kept_page.sql`            | `kept_page` (syncable; → `link`, unique; `author`, `parts`); `pending_kept_page` (→ `link` cascading; `attempts`, `due_at`): the pages still to be kept; `link.page_state`, `kept_posts`, `kept_pictures`, `kept_incomplete` (#308) |
 | `V63__post_pictures.sql`        | `kept_page.picture_ids`; `unused_post_picture`: objects still to be deleted, as `unused_video` (#310) |
+| `V65__home_pages.sql`           | `pending_kept_page.for_home` and whose taking it is (`take_id`, `lapses_at`, …): the page is for the home downloader (#317) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of

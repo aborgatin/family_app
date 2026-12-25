@@ -123,9 +123,20 @@ class KeptPageReading {
     if (loop.stopped()) {
       return; // The page is read again after the start, and these pictures go once due.
     }
+    // The pictures refused here aren't tried here again: they go home at once.
+    boolean picturesFromHome = draft.withheld() && !found.mayGoOn() && pages.mayComeFromHome();
     boolean kept = false;
     try {
-      kept = locked(() -> pages.keep(page.linkId(), draft, found.mayGoOn()));
+      kept =
+          locked(
+              () -> {
+                boolean stays =
+                    pages.keep(page.linkId(), draft, found.mayGoOn() || picturesFromHome);
+                if (picturesFromHome) {
+                  pages.giveUpHere(page.linkId());
+                }
+                return stays;
+              });
     } finally {
       if (!kept) {
         pictures.discard(draft);
@@ -136,10 +147,10 @@ class KeptPageReading {
     }
   }
 
-  /** Another try comes by itself, unless this was the last. */
+  /** Another try comes by itself, unless this was the server's last. */
   private void endIfLast(Pending page) {
     if (page.last()) {
-      locked(() -> pages.end(page.linkId(), PageState.FAILED));
+      locked(() -> pages.giveUpHere(page.linkId()));
     }
   }
 

@@ -22,14 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
  * The downloaders' jobs ({@code video_download}, spec #235, ticket #268): which Links' videos are
  * to be got from their source, and what became of it ({@link VideoState}). The app never calls the
  * downloader: it takes a job, says from time to time that it is still at it, and reports a result
- * or uploads the video, each under the id of that taking. A taking lapses {@link #LEASE} after the
- * last word of it; the job can then be taken again, under another id, so what comes late finds no
- * job and changes nothing.
+ * or uploads the video, each under the id of that taking. A taking lapses {@link Takings#LEASE}
+ * after the last word of it; the job can then be taken again, under another id, so what comes late
+ * finds no job and changes nothing.
  *
  * <p>The server's downloader tries first. With a home one set up ({@link DownloaderKeys#home},
  * ticket #269), a job the server's was refused or lost waits for that one, which gets no other; its
- * own takings lapse back into the wait until it is over ({@link #WAIT_FOR_HOME}). Either tries a
- * site it had no connection to again ({@link #unreached}), as often as it may take a job.
+ * own takings lapse back into the wait until it is over ({@link Takings#WAIT_FOR_HOME}). Either
+ * tries a site it had no connection to again ({@link #unreached}), as often as it may take a job.
  *
  * <p>Off without a key ({@link DownloaderKeys#enabled}): no Link becomes a job. A change of a
  * Link's state is a quiet write of the Link, under the {@link SyncLock}: no {@link LinkAdded}, no
@@ -42,24 +42,7 @@ class VideoDownloads {
   /** The longest video downloaded without a Member asking. */
   static final Duration MAX_LENGTH = Duration.ofMinutes(10);
 
-  private static final Duration LEASE = Duration.ofMinutes(10);
-
-  /** What one taking may last, whatever the downloader says. */
-  private static final Duration LONGEST_TAKING = Duration.ofHours(3);
-
   private static final int MAX_TAKINGS = 3;
-
-  /** At home a job is lost whenever the laptop is closed over it, so far more often. */
-  private static final int MAX_TAKINGS_AT_HOME = 20;
-
-  /**
-   * How long a job waits for the home downloader, from when the server's gave it up or the home one
-   * last took it.
-   */
-  private static final Duration WAIT_FOR_HOME = Duration.ofDays(7);
-
-  /** How long a job waits after a taking that didn't reach the site, times its takings so far. */
-  private static final Duration TRY_AGAIN = Duration.ofMinutes(10);
 
   /** How long after it was first taken, or asked for, a job nobody finished has failed. */
   private static final Duration GIVE_UP = Duration.ofDays(1);
@@ -185,8 +168,8 @@ class VideoDownloads {
                     row.getString("address"),
                     row.getBoolean("any_length")),
             Timestamp.from(now),
-            Timestamp.from(now.plus(LEASE)),
-            Timestamp.from(now.plus(WAIT_FOR_HOME)),
+            Timestamp.from(now.plus(Takings.LEASE)),
+            Timestamp.from(now.plus(Takings.WAIT_FOR_HOME)),
             Timestamp.from(now.plus(GIVE_UP)),
             downloader == Downloader.HOME,
             Timestamp.from(now),
@@ -218,8 +201,8 @@ class VideoDownloads {
             UPDATE video_download SET lapses_at = least(?, taken_at + ? * interval '1 second')
             WHERE take_id = ? AND lapses_at > ?
             """,
-            Timestamp.from(clock.instant().plus(LEASE)),
-            LONGEST_TAKING.toSeconds(),
+            Timestamp.from(clock.instant().plus(Takings.LEASE)),
+            Takings.LONGEST.toSeconds(),
             takeId,
             now)
         == 1;
@@ -261,11 +244,13 @@ class VideoDownloads {
         .ifPresent(
             job -> {
               boolean atHome = downloader == Downloader.HOME;
-              if (job.takings() >= (atHome ? MAX_TAKINGS_AT_HOME : MAX_TAKINGS)) {
+              if (job.takings() >= (atHome ? Takings.MAX_AT_HOME : MAX_TAKINGS)) {
                 failed(downloader, job.linkId());
                 return;
               }
-              putBack(job.linkId(), clock.instant().plus(TRY_AGAIN.multipliedBy(job.takings())));
+              putBack(
+                  job.linkId(),
+                  clock.instant().plus(Takings.TRY_AGAIN.multipliedBy(job.takings())));
               if (atHome) {
                 show(job.linkId(), VideoState.WAITING_FOR_HOME);
               }
@@ -331,7 +316,7 @@ class VideoDownloads {
                 row.getObject("link_id", UUID.class),
                 row.getBoolean("for_home"),
                 row.getBoolean("over")),
-        MAX_TAKINGS_AT_HOME,
+        Takings.MAX_AT_HOME,
         MAX_TAKINGS,
         now,
         keys.home(),
@@ -368,7 +353,7 @@ class VideoDownloads {
         """
         UPDATE video_download SET for_home = TRUE, takings = 0, gives_up_at = ? WHERE link_id = ?
         """,
-        Timestamp.from(clock.instant().plus(WAIT_FOR_HOME)),
+        Timestamp.from(clock.instant().plus(Takings.WAIT_FOR_HOME)),
         linkId);
     waitForHome(linkId);
   }

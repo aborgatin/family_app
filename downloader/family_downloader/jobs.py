@@ -2,7 +2,6 @@
 
 import json
 import logging
-import os
 import re
 import shutil
 import threading
@@ -12,6 +11,7 @@ from typing import Any
 
 from . import formats, processes, versions
 from .app import App, AppUnavailable, Job, JobGone, Result
+from .asking import one_after_another, persist
 from .guarded import READABLE
 from .settings import Settings
 
@@ -20,8 +20,6 @@ log = logging.getLogger(__name__)
 # Seconds: for finding out what an address is, and for a whole job (the app gives up at 3 hours).
 PROBE_SECONDS = 5 * 60
 JOB_SECONDS = 2 * 60 * 60
-
-UPLOAD_TRIES = 5
 
 # Instagram lists a post's pictures too, up to 20 with the videos. More is no post but a channel.
 POST_ITEMS = 20
@@ -108,22 +106,7 @@ class Downloader:
         """Until `stop` is set. Whatever goes wrong with one job, the next is taken."""
         self._clear()  # What a crash left.
         log.info("Started with yt-dlp %s", versions.in_use(self._settings.data))
-        said: str | None = ""  # Why the app gave no answer the last time, if it didn't.
-        while not self._stop.is_set():
-            job = None
-            try:
-                job = self._app.take()
-                if said is not None:
-                    log.info("The app answers again" if said else "The app answers, and takes the key")
-                    said = None
-            except AppUnavailable as e:
-                if str(e) != said:  # Once, not every few seconds of a night.
-                    said = str(e)
-                    log.warning("No job taken: %s", said)
-            if job is None:
-                self._stop.wait(self._settings.idle)
-            else:
-                self.finish(job)
+        one_after_another("job", self._app.take, self.finish, self._stop, self._settings.idle)
         log.info("Stopped")
 
     def finish(self, job: Job) -> None:
@@ -204,16 +187,7 @@ class _Running:
             raise JobGone
 
     def _persist(self, call):
-        """The end of a job is worth a few tries: the app may be restarting just now."""
-        for left in reversed(range(UPLOAD_TRIES)):
-            self._check()
-            try:
-                return call()
-            except AppUnavailable:
-                if left == 0:
-                    raise
-                self._stop.wait(self._settings.upload_pause)
-        raise AssertionError("unreachable")
+        return persist(call, self._check, self._stop, self._settings.upload_pause)
 
     def _download(self) -> Path:
         info = self._probe()
@@ -378,15 +352,5 @@ class _Running:
             raise _without_video(processes.errors(e.said)) from None
 
     def _environment(self) -> dict[str, str]:
-        """Nothing of this process's own, whose environment has the key."""
-        paths = [str(Path(__file__).parent.parent)]
         newer = versions.newest(self._settings.data)
-        if newer is not None:
-            paths.insert(0, str(newer))
-        return {
-            "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-            "PYTHONPATH": os.pathsep.join(paths),
-            "HOME": str(self._work),
-            "TMPDIR": str(self._work),
-            "LANG": "C.UTF-8",
-        }
+        return processes.environment(self._work, *([newer] if newer else []))

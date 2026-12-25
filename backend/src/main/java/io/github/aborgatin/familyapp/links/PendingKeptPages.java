@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.links;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -14,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The Links whose page is still to be read for a Kept page ({@code pending_kept_page}, ticket
  * #308): added with the Link, so a restart forgets none, and taken by {@link KeptPageReading}. A
- * row that is gone means that nobody waits any more: what was read meanwhile is dropped.
+ * row that is gone means that nobody waits any more: what was read meanwhile is dropped. One the
+ * server couldn't get may go on to the home downloader, and is {@link HomePages}' from then on.
  */
 @Component
 class PendingKeptPages {
@@ -84,7 +86,7 @@ class PendingKeptPages {
             .query(
                 """
                 SELECT link_id, address, attempts FROM pending_kept_page
-                WHERE due_at <= ? ORDER BY due_at, link_id LIMIT 1 FOR UPDATE
+                WHERE NOT for_home AND due_at <= ? ORDER BY due_at, link_id LIMIT 1 FOR UPDATE
                 """,
                 (row, i) ->
                     new DueRow(
@@ -110,14 +112,39 @@ class PendingKeptPages {
                 row.attempts() >= PageTries.MAX));
   }
 
+  /**
+   * The page still to be read is the home downloader's from now on, which has {@link
+   * Takings#WAIT_FOR_HOME} to take it; {@code false}: nobody waits for it any more.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  boolean sendHome(UUID linkId) {
+    Instant now = clock.instant();
+    return jdbc.update(
+            """
+            UPDATE pending_kept_page SET for_home = TRUE, due_at = ?, gives_up_at = ?
+            WHERE link_id = ? AND NOT for_home
+            """,
+            Timestamp.from(now),
+            Timestamp.from(now.plus(Takings.WAIT_FOR_HOME)),
+            linkId)
+        > 0;
+  }
+
+  /** Whether the Link's page waits for the home downloader, or is being got there. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  boolean isForHome(UUID linkId) {
+    return exists("SELECT 1 FROM pending_kept_page WHERE link_id = ? AND for_home", linkId);
+  }
+
   /** Whether the Link's page is still to be read. */
   @Transactional(propagation = Propagation.MANDATORY)
   boolean waits(UUID linkId) {
+    return exists("SELECT 1 FROM pending_kept_page WHERE link_id = ?", linkId);
+  }
+
+  private boolean exists(String query, UUID linkId) {
     return Boolean.TRUE.equals(
-        jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM pending_kept_page WHERE link_id = ?)",
-            Boolean.class,
-            linkId));
+        jdbc.queryForObject("SELECT EXISTS (" + query + ")", Boolean.class, linkId));
   }
 
   /** Nobody waits for the Link's page any more; {@code false}: nobody did. */

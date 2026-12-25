@@ -8,9 +8,11 @@ import io.github.aborgatin.familyapp.links.page.PageMedia;
 import io.github.aborgatin.familyapp.links.page.PagePart;
 import io.github.aborgatin.familyapp.links.preview.PictureFetch;
 import io.github.aborgatin.familyapp.picture.SmallPictures.Picture;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,36 +57,88 @@ class PostPictures {
 
   /**
    * Gets and stores the pictures of what was read, one after another: up to minutes, with no
-   * transaction open. One that can't be got makes the page incomplete. Until {@link
-   * UnusedPostPictures#used} they are unused, and go by themselves after a crash; whoever doesn't
-   * use them calls {@link #discard}. When the store fails, nothing is left and the exception goes
-   * on. {@code stopped}: get no more.
+   * transaction open. When the store fails, nothing is left and the exception goes on. Whoever
+   * doesn't use the draft calls {@link #discard}. {@code stopped}: get no more.
    */
   KeptDraft store(KeptContent content, BooleanSupplier stopped) {
-    List<UUID> stored = new ArrayList<>();
+    Gathering gathering = gather(content);
     boolean whole = false;
     try {
-      List<KeptPart> parts = new ArrayList<>();
-      boolean missing = false;
-      for (PagePart part : content.parts()) {
-        List<KeptMedia> media = new ArrayList<>();
-        for (PageMedia one : part.media()) {
-          Optional<KeptMedia> kept =
-              one.picture()
-                  .filter(address -> !stopped.getAsBoolean())
-                  .flatMap(fetch::get)
-                  .map(picture -> stored(one.kind(), picture, stored));
-          missing |= kept.isEmpty();
-          kept.or(() -> placeOf(one.kind())).ifPresent(media::add);
-        }
-        parts.add(new KeptPart(part.kind(), part.text(), media));
+      for (Optional<URI> next = gathering.next(); next.isPresent(); next = gathering.next()) {
+        gathering.got(stopped.getAsBoolean() ? PictureFetch.Got.NONE : fetch.get(next.get()));
       }
       whole = true;
-      return new KeptDraft(content.author(), parts, content.incomplete() || missing);
+      return gathering.draft();
     } finally {
       if (!whole) {
-        stored.forEach(unused::add);
+        gathering.discard();
       }
+    }
+  }
+
+  /** The pictures of what was read, still to be got one by one, wherever from. */
+  Gathering gather(KeptContent content) {
+    return new Gathering(content);
+  }
+
+  /**
+   * One page's pictures on the way in: each {@link #next} is {@link #got}, and stored. One that
+   * can't be had makes the page incomplete. Until {@link UnusedPostPictures#used} they are unused,
+   * and go by themselves when this is left behind, or at once by {@link #discard}.
+   */
+  final class Gathering {
+
+    private final KeptContent content;
+    private final List<PageMedia> wanted;
+
+    /** What became of the {@link #wanted} so far, in their order. */
+    private final List<Optional<KeptMedia>> media = new ArrayList<>();
+
+    private final List<UUID> stored = new ArrayList<>();
+
+    private boolean withheld;
+
+    private Gathering(KeptContent content) {
+      this.content = content;
+      this.wanted = content.parts().stream().flatMap(part -> part.media().stream()).toList();
+    }
+
+    /** Where the next picture is; empty when all were got. */
+    Optional<URI> next() {
+      while (media.size() < wanted.size()) {
+        Optional<URI> address = wanted.get(media.size()).picture();
+        if (address.isPresent()) {
+          return address;
+        }
+        media.add(Optional.empty());
+      }
+      return Optional.empty();
+    }
+
+    /** The {@link #next} one, or that it can't be had. */
+    void got(PictureFetch.Got got) {
+      KeptMedia.Kind kind = wanted.get(media.size()).kind();
+      media.add(got.picture().map(one -> stored(kind, one, stored)));
+      withheld |= got.withheld();
+    }
+
+    /** The page with all of them, once there is no {@link #next}. */
+    KeptDraft draft() {
+      Iterator<Optional<KeptMedia>> each = media.iterator();
+      List<KeptPart> parts = new ArrayList<>();
+      for (PagePart part : content.parts()) {
+        List<KeptMedia> shown = new ArrayList<>();
+        for (PageMedia one : part.media()) {
+          each.next().or(() -> placeOf(one.kind())).ifPresent(shown::add);
+        }
+        parts.add(new KeptPart(part.kind(), part.text(), shown));
+      }
+      boolean missing = media.stream().anyMatch(Optional::isEmpty);
+      return new KeptDraft(content.author(), parts, content.incomplete() || missing, withheld);
+    }
+
+    void discard() {
+      stored.forEach(unused::add);
     }
   }
 

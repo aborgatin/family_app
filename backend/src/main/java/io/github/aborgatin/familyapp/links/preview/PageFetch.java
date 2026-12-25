@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.Optional;
 import org.jsoup.nodes.Document;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -17,12 +18,18 @@ import org.springframework.stereotype.Component;
 public class PageFetch {
 
   /** Several times what the pages of the known sources are. */
-  private static final int MAX_BYTES = 5 * 1024 * 1024;
+  static final int MAX_BYTES = 5 * 1024 * 1024;
 
-  private final SafeFetch fetch;
+  private final SafeFetch.Way way;
 
+  @Autowired
   PageFetch(SafeFetch fetch) {
-    this.fetch = fetch;
+    this(fetch::get);
+  }
+
+  /** For {@link BroughtAnswers#pages}. */
+  PageFetch(SafeFetch.Way way) {
+    this.way = way;
   }
 
   /** {@code address}: where the redirects led. */
@@ -69,7 +76,7 @@ public class PageFetch {
   public FetchedPage get(URI address) throws NotReadException {
     SafeFetch.Fetched page;
     try {
-      page = fetch.get(address, "text/html", MAX_BYTES, SafeFetch.APP);
+      page = way.get(address, "text/html", MAX_BYTES, SafeFetch.APP);
     } catch (SafeFetch.GoneException e) {
       throw new NotReadException("gone", e, Reason.GONE);
     } catch (SafeFetch.RefusedException e) {

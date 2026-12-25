@@ -792,7 +792,8 @@ const linkDownload = (name, row, shown, ...before) => ({
 });
 /**
  * Adds Links of made-up Threads posts to «Кино», as the server keeps their pages (#308), by SQL: a
- * thread of 25, a short post, one kept in part, one being kept and one failed.
+ * thread of 25, a short post, one kept in part, one being kept, one failed and one that waits for the
+ * home downloader (#317).
  */
 const keptPages = async (page, { sql }) => {
   await sql(`
@@ -804,7 +805,8 @@ const keptPages = async (page, { sql }) => {
       ('11c00000-0000-4000-8000-000000000012', 2, 'dom.i.sad', 'Когда сажать тюльпаны'),
       ('11c00000-0000-4000-8000-000000000013', 3, 'hleb.doma', 'Закваска за пять дней'),
       ('11c00000-0000-4000-8000-000000000014', 4, 'gorod.peshkom', 'Маршрут на выходные'),
-      ('11c00000-0000-4000-8000-000000000015', 5, 'zimnie.ptitsy', 'Чем кормить синиц')
+      ('11c00000-0000-4000-8000-000000000015', 5, 'zimnie.ptitsy', 'Чем кормить синиц'),
+      ('11c00000-0000-4000-8000-000000000016', 6, 'lodka.i.veslo', 'Как собрать байдарку')
     ) AS l (id, n, author, title)
     JOIN member m ON m.email = 'anna@example.com';
     INSERT INTO kept_page (id, link_id, author, parts)
@@ -821,7 +823,8 @@ const keptPages = async (page, { sql }) => {
     UPDATE link SET kept_posts = 4, kept_pictures = 0, kept_incomplete = true
       WHERE id = '11c00000-0000-4000-8000-000000000013';
     UPDATE link SET page_state = 'SAVING' WHERE id = '11c00000-0000-4000-8000-000000000014';
-    UPDATE link SET page_state = 'FAILED' WHERE id = '11c00000-0000-4000-8000-000000000015';`);
+    UPDATE link SET page_state = 'FAILED' WHERE id = '11c00000-0000-4000-8000-000000000015';
+    UPDATE link SET page_state = 'WAITING_FOR_HOME' WHERE id = '11c00000-0000-4000-8000-000000000016';`);
   await page.reload();
   await page.waitForSelector("role=link[name=/^Что взять/]");
 };
@@ -5654,6 +5657,7 @@ export default {
     keptPageLink("link-kept-post", "/^Когда сажать/", "dom.i.sad"),
     keptPageLink("link-kept-thread", "/^Что взять/", "Читать полностью"),
     keptPageLink("link-kept-saving", "/^Маршрут/", "Сохраняем пост…"),
+    keptPageLink("link-kept-later", "/^Как собрать/", "Пост сохранится позже"),
     keptPageLink("link-kept-failed", "/^Чем кормить/", "Не получилось скачать"),
     keptPageLink("link-kept-incomplete", "/^Закваска/", "Сохранено не полностью"),
     keptPageLink(

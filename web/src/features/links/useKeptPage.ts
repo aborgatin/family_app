@@ -118,6 +118,12 @@ const STATES = {
     retry: false,
     again: 'links.page.saving',
   },
+  WAITING_FOR_HOME: {
+    title: 'links.page.waitingForHome',
+    row: 'links.page.rowWaitingForHome',
+    retry: false,
+    again: 'links.page.waitingForHome',
+  },
   FAILED: {
     title: 'links.page.failed',
     row: 'links.page.rowFailed',
@@ -134,7 +140,7 @@ export function keepingState(link: Link): KeepingState | undefined {
   return hasKeptPage(link) ? undefined : byName.get(link.pageState ?? '');
 }
 
-/** What stands under a Kept page of getting it again («Скачать заново»): under way, or failed. */
+/** What stands under a Kept page of getting it again («Скачать заново»): under way, later, or failed. */
 export function gettingAgainMessage({ pageState }: Link, t: TFunction) {
   const state = byName.get(pageState ?? '');
   return state && { text: t(state.again), announce: true };

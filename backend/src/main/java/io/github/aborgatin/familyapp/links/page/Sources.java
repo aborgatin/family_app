@@ -54,6 +54,11 @@ public class Sources {
 
   /** Reads the post at the address: seconds, or a few pages' worth of them. */
   public Reading read(String address) {
+    return read(address, pages);
+  }
+
+  /** {@link #read(String)}, the pages got this way. */
+  public Reading read(String address, PageFetch pages) {
     Optional<URI> page = PageFetch.address(address);
     Optional<SourceReader> reader = page.flatMap(this::readerOf);
     if (reader.isEmpty()) {
