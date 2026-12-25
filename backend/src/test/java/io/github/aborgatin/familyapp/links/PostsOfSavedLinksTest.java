@@ -343,6 +343,121 @@ class PostsOfSavedLinksTest {
     }
   }
 
+  // The video of a Threads post
+
+  /** The file of the video in this post. */
+  static String file(int post) {
+    return "http://video.example/" + post + ".mp4";
+  }
+
+  /** The account's post of this number shows a video, whatever its file answers. */
+  static void showsAVideo(FakeInternet internet, int post) {
+    internet.page(
+        address(post),
+        ThreadsPage.at("olga.hike", post, "№" + post)
+            .shows(post, ThreadsPage.video("http://pictures.example/none.jpg", file(post)))
+            .html());
+  }
+
+  static void hasAVideo(FakeInternet internet, int post) {
+    showsAVideo(internet, post);
+    internet.answers(file(post), 200, "video/mp4", VideoFiles.H264);
+  }
+
+  @Test
+  void aThreadsPostKeptNowGetsItsVideo() throws Exception {
+    UUID saved = saved(1);
+
+    try (Running app = installation.start(Duration.ZERO, internet -> hasAVideo(internet, 1))) {
+      LockWaits.waitUntil(() -> app.field(saved, "videoId") != null);
+      assertThat(PreviewTest.kept(app.anna(), saved)).isNotNull();
+    }
+  }
+
+  @Test
+  void aVideoDeletedBeforeThePostIsKeptDoesNotComeBack() throws Exception {
+    UUID saved = saved(1);
+    installation.video(saved);
+
+    try (Running app = installation.start(Duration.ZERO, PostsOfSavedLinksTest::refused)) {
+      pagesRead(app);
+      pushApplied(app.anna(), SyncRequests.upsert("link", saved, "{\"videoId\":null}"));
+      hasAVideo(app.internet(), 1);
+      minuteLater(app);
+
+      assertThat(PreviewTest.kept(app.anna(), saved)).isNotNull();
+      pagesRead(app);
+      assertThat(app.field(saved, "videoId")).isNull();
+      assertThat(app.field(saved, "videoState")).isNull();
+      assertThat(app.internet().requests()).doesNotContain(file(1));
+    }
+  }
+
+  @Test
+  void aVideoThatCannotBeGotSaysNothingUntilAMemberAsks() throws Exception {
+    UUID saved = saved(1);
+    CountDownLatch getting = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+
+    try (Running app =
+        installation.start(
+            Duration.ZERO,
+            internet -> {
+              showsAVideo(internet, 1);
+              internet.answers(file(1), 200, "video/mp4", new byte[] {1});
+              internet.held(file(1), getting, answer);
+            })) {
+      assertThat(getting.await(10, TimeUnit.SECONDS)).isTrue();
+      assertThat(app.field(saved, "videoState")).isNull();
+      answer.countDown();
+      videoOfALinkSavedNow(app, 9); // They are got one at a time: the other one is over.
+      assertThat(PreviewTest.kept(app.anna(), saved)).isNotNull();
+      assertThat(app.field(saved, "videoState")).isNull();
+
+      TestDownloader.askFor(app.anna(), saved);
+
+      LockWaits.waitUntil(() -> "FAILED".equals(app.field(saved, "videoState")));
+    }
+  }
+
+  @Test
+  void theVideosOfSavedLinksHoldUpNoneOfALinkSavedNow() throws Exception {
+    saved(1);
+    saved(2);
+    CountDownLatch getting = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+
+    try (Running app =
+        installation.start(
+            Duration.ZERO,
+            internet -> {
+              hasAVideo(internet, 1);
+              hasAVideo(internet, 2);
+              internet.held(file(2), getting, answer);
+            })) {
+      assertThat(getting.await(10, TimeUnit.SECONDS)).isTrue();
+      minuteLater(app); // The older post is kept too, and its video waits.
+      hasAVideo(app.internet(), 9);
+      UUID savedNow = UUID.randomUUID();
+      pushApplied(app.anna(), link(savedNow, installation.cinema, address(9)));
+      LockWaits.waitUntil(() -> app.field(savedNow, "keptPosts") != null);
+      answer.countDown();
+      LockWaits.waitUntil(() -> app.internet().requests().contains(file(1)));
+
+      assertThat(app.internet().requests())
+          .filteredOn(one -> one.endsWith(".mp4"))
+          .containsExactly(file(2), file(9), file(1));
+    }
+  }
+
+  /** Saves a Link to the account's post of this number and waits until its video is kept. */
+  void videoOfALinkSavedNow(Running app, int post) throws Exception {
+    hasAVideo(app.internet(), post);
+    UUID link = UUID.randomUUID();
+    pushApplied(app.anna(), link(link, installation.cinema, address(post)));
+    LockWaits.waitUntil(() -> app.field(link, "videoId") != null);
+  }
+
   // At home
 
   static final String HOME = "--links.downloader.home-key=" + TestDownloader.HOME_KEY;

@@ -174,6 +174,13 @@ class PendingKeptPages {
         linkId);
   }
 
+  /** Whether the Link's page is still to be read as that of a Link saved before Kept pages. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  boolean isSavedBefore(UUID linkId) {
+    return exists(
+        "SELECT 1 FROM pending_kept_page WHERE link_id = ? AND saved_at IS NOT NULL", linkId);
+  }
+
   /** Whether the Link's page is still to be read. */
   @Transactional(propagation = Propagation.MANDATORY)
   boolean waits(UUID linkId) {

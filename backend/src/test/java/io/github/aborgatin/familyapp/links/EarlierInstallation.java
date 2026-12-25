@@ -8,6 +8,7 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryFileStore;
+import io.github.aborgatin.familyapp.files.InMemoryLargeFileStore;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
 import java.io.IOException;
 import java.sql.Timestamp;
@@ -196,6 +197,7 @@ final class EarlierInstallation {
                 .toList(),
             TestClock.Config.class,
             PreviewTest.AddedLinks.class,
+            InMemoryLargeFileStore.Config.class,
             Sites.class);
     DefaultMockMvcBuilder builder = MockMvcBuilders.webAppContextSetup((WebApplicationContext) app);
     new SpringBootMockMvcBuilderCustomizer((WebApplicationContext) app).customize(builder);

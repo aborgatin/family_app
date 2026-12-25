@@ -76,10 +76,11 @@ class PostVideos {
   /**
    * The Link's page was read and shows these videos: the place among them of the Link's one, or -1.
    * That is the one it had before, else the first, which is then got unless the Link has a video.
-   * The Link is changed, not saved.
+   * The Link is changed, not saved. {@code quietly}: it says nothing of a video on its way, nor of
+   * one that can't be got, until a Member asks for it.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  int found(Link link, List<Optional<PageVideo>> videos) {
+  int found(Link link, List<Optional<PageVideo>> videos, boolean quietly) {
     if (!isOwn(link)) {
       return videos.isEmpty() ? -1 : 0; // The Downloader brings one only of a post with one.
     }
@@ -106,7 +107,9 @@ class PostVideos {
         wanted ? first.file().toString() : null,
         wanted ? Timestamp.from(clock.instant()) : null);
     if (wanted) {
-      link.changeVideoState(VideoState.DOWNLOADING);
+      if (!quietly) {
+        link.changeVideoState(VideoState.DOWNLOADING);
+      }
       events.publishEvent(new VideoWanted());
     }
     return 0;
@@ -172,7 +175,8 @@ class PostVideos {
   }
 
   /**
-   * The video longest due, or empty. The try counts from here, as {@link PendingKeptPages#takeDue}.
+   * The video longest due, or empty; one got quietly only after all others. The try counts from
+   * here, as {@link PendingKeptPages#takeDue}.
    */
   @Transactional
   Optional<Pending> takeDue() {
@@ -183,7 +187,8 @@ class PostVideos {
                 """
                 SELECT v.link_id, l.address, v.video, v.file, v.attempts
                 FROM post_video v JOIN link l ON l.id = v.link_id
-                WHERE v.due_at <= ? ORDER BY v.due_at, v.link_id LIMIT 1 FOR UPDATE OF v
+                WHERE v.due_at <= ?
+                ORDER BY l.video_state IS NULL, v.due_at, v.link_id LIMIT 1 FOR UPDATE OF v
                 """,
                 (row, i) ->
                     new DueRow(
@@ -222,7 +227,7 @@ class PostVideos {
       return false;
     }
     Link link = links.findById(linkId).orElseThrow();
-    if (link.videoState() != VideoState.DOWNLOADING) {
+    if (!isQuiet(link) && link.videoState() != VideoState.DOWNLOADING) {
       link.changeVideoState(VideoState.DOWNLOADING);
       links.saveAndFlush(link);
     }
@@ -259,9 +264,16 @@ class PostVideos {
     if (waits(linkId)) {
       jdbc.update("UPDATE post_video SET due_at = NULL WHERE link_id = ?", linkId);
       Link link = links.findById(linkId).orElseThrow();
-      link.changeVideoState(state);
-      links.saveAndFlush(link);
+      if (!isQuiet(link) || state == VideoState.NOT_VIDEO) {
+        link.changeVideoState(state);
+        links.saveAndFlush(link);
+      }
     }
+  }
+
+  /** The Link, whose video is still to be got, says nothing of it ({@link #found}). */
+  private static boolean isQuiet(Link link) {
+    return link.videoState() == null;
   }
 
   private boolean waits(UUID linkId) {

@@ -1428,6 +1428,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     - The Link says nothing: `page_state` stays `null` while it waits, here or at home, and after a
       failure, so «Скачать» stays in «⋯». `KeptPages` shows a wait and a failure only of a Link that
       said `SAVING`. A page with nothing to keep is `NOTHING`, as any other.
+    - So it goes with a video that comes with such a post (below): `video_state` stays `null` while
+      it is got and when it can't be, and it is got after those of all other Links.
     - Asked for by a Member, it is a job as any other from then on (`saved_at` goes), with all its
       tries, the first now, also when it waited for the home downloader.
     - Tested by `links.PostsOfSavedLinksTest`, on a database of `V61`.
@@ -1547,7 +1549,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     - `PostVideoGetting` gets one at a time on a thread of its own: `links.preview.VideoFetch`, by
       `SafeFetch.stream` (public addresses only, redirects checked, the time limit for the answer to
       begin and for each wait after that), straight into `KeptVideos.store`. Not got: again after a
-      minute and an hour, each time with the address the page names then; after the last `FAILED`.
+      minute and an hour, each time with the address the page names then; after the last `FAILED`,
+      or nothing for a Link saved before Kept pages, unless a Member asked.
       A file `CheckedVideo` refuses is `TOO_LARGE` or `FAILED` at once. The page stays as it is.
       There is no limit of ten minutes, as the page doesn't say how long a video is.
     - Off with `links.previews.enabled: false`. Tested by `links.PostVideoTest`,
