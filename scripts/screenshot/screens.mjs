@@ -4775,6 +4775,8 @@ export default {
         startedWeeksAgo("Плавание", 12, 10),
         { waitFor: "text=долг 2" },
         { click: 'role=button[name="Показать все"]' },
+        { eval: "window.scrollTo(0, 0)" },
+        { wait: 300 },
       ],
     },
     {
