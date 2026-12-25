@@ -241,7 +241,7 @@ class PagesTest(JobsCase):
                 self.assertRegex(self.lines[-1], rf"^Page job [0-9a-f-]+: {words}$")
         gone = self.real("secret-gone", 404)
         self.lines.clear()
-        self.run_page(address, gone)
+        self.run_page(gone, address)
         self.assertIn("kept (it answered 404)", self.lines[-1])
         self.assertNotIn("secret", "\n".join(self.lines))
         self.assertNotIn(self.site.url, "\n".join(self.lines))

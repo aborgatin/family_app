@@ -118,6 +118,7 @@ describe('«Скачать» in «⋯» of a Link without a Kept page', () => {
   it.each([
     { what: 'the app can’t read', link: { pageReadable: false } },
     { what: 'being kept', link: { pageState: 'SAVING' } },
+    { what: 'that waits for the home downloader', link: { pageState: 'WAITING_FOR_HOME' } },
     { what: 'that failed', link: { pageState: 'FAILED' } },
     { what: 'with nothing to keep', link: { pageState: 'NOTHING' } },
   ])('is not there for a page $what', async ({ link }) => {
@@ -180,6 +181,14 @@ describe('«Скачать заново»', () => {
     await announceChanges();
     expect(await screen.findByText('Градусник')).toBeInTheDocument();
     expect(screen.queryByText('Сохраняем пост…')).not.toBeInTheDocument();
+  });
+
+  it('that waits for the home downloader says so under the old one', async () => {
+    seedKept(['Пластыри'], { pageState: 'WAITING_FOR_HOME' });
+    renderApp(LINK);
+
+    expect(await screen.findByText('Пост сохранится позже')).toBeInTheDocument();
+    expect(screen.getByText('Пластыри')).toBeInTheDocument();
   });
 
   it('that failed says that the old one stayed, and can be asked for again', async () => {

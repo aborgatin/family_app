@@ -1029,6 +1029,8 @@
       "pictures_other": "{{count}} фото",
       "saving": "Сохраняем пост…",
       "rowSaving": "сохраняем пост",
+      "waitingForHome": "Пост сохранится позже",
+      "rowWaitingForHome": "пост позже",
       "failed": "Не получилось скачать",
       "rowFailed": "пост не скачался",
       "retry": "Попробовать ещё раз",

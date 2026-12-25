@@ -585,10 +585,11 @@ refuses stays a Link**: YouTube refuses servers often, and nothing here gets aro
 ## The home downloader
 
 Optional (#269), beside [the one on the server](#the-downloader), which must be on: the same program
-on a Mac at home, started at login. It gets the videos sites refuse the server, whenever the Mac is
-awake; until then the Link says «Видео скачается позже», until nobody has taken the job for seven
-days. It asks the app for jobs, so nothing is opened on the Mac or the router. It never keeps the
-Mac awake, and has no window and no Dock icon.
+on a Mac at home, started at login. It gets the videos sites refuse the server, and brings the app
+the pages of posts it is refused (#317), whenever the Mac is awake; until then the Link says «Видео
+скачается позже» or «Пост сохранится позже», until nobody has taken the job for seven days. It asks
+the app for jobs, so nothing is opened on the Mac or the router. It never keeps the Mac awake, and
+has no window and no Dock icon.
 
 **Set it up:**
 
@@ -609,16 +610,30 @@ Mac awake, and has no window and no Dock icon.
    downloader/home.sh status
    ```
 
-   says `state: running` and `The app answers, and takes the key`. Then save a Link to a video the
-   server is refused: its job and `kept` appear here.
+   says `state: running`, `The app answers, and takes the key` and `Page jobs: The app answers, and
+   takes the key`. Then save a Link to a video the server is refused: its job and `kept` appear
+   here.
 
 - **Log**: the end of it is in `status`, all of it in
   `~/Library/Application Support/io.github.aborgatin.family-downloader/log`; its lines are
-  [the server's](#the-downloader). `the app refuses the key`: run `install` again with the key of
-  the server's `.env`.
-- **Update yt-dlp**, when sites begin to fail: `downloader/home.sh update`; the next job uses it. A
-  newer program: `git pull`, then `install` again, with an empty key for the one there is. The same
-  after Homebrew has moved to another Python and `status` shows that it doesn't run.
+  [the server's](#the-downloader), and for a post `Page job …: kept`, `nothing to keep there`, `not
+  to be had` or `later again`, with the reason in our words. `the app refuses the key`: run
+  `install` again with the key of the server's `.env`.
+- **Update yt-dlp**, when sites begin to fail: `downloader/home.sh update`; the next job uses it.
+- **Update the program**, after a release that changes `downloader/`; nothing does it by itself.
+  First the server, then on the Mac, in the checkout:
+
+  ```sh
+  git pull
+  downloader/home.sh install https://<DOMAIN>
+  ```
+
+  with an empty key for the one there is. **Check it** as above. A program from before #317 goes on
+  with videos, and its log has no line that begins with `Page jobs:`: posts then wait their seven
+  days and fail. `No page job taken: the app answered 404` is the other way round, a server from
+  before #317. To see a post come through, find a Link that says «Пост сохранится позже»: within a
+  minute of `install`, `status` has its `Page job …` lines. `install` again also after Homebrew has
+  moved to another Python and `status` shows that it doesn't run.
 - **Stop it** until the next login: `downloader/home.sh stop`, and `start`.
 - **Remove it**: `downloader/home.sh uninstall` stops it and removes the program, the key, the log
   and its launchd item. Then blank `DOWNLOADER_HOME_KEY` on the server and `docker compose up -d`:

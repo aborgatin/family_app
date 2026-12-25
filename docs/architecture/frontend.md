@@ -1988,9 +1988,10 @@ the cards the Member may see (their own and the Children's); the client still fi
   - Tested by `linkDownloads.test.tsx` (`downloaderServer` in `@/test/linkVideos`).
 - **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
   Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
-  «25 постов», a single post's «16 фото» (nothing without pictures), «сохраняем пост» or «пост не
-  скачался», before a video's mark. The text is a row of its own, read only where it is shown or
-  searched: `useKeptPage(linkId)`, over `useRowsWith`, which reads by an index.
+  «25 постов», a single post's «16 фото» (nothing without pictures), «сохраняем пост», «пост позже»
+  (it waits for the home downloader, #317) or «пост не скачался», before a video's mark. The text is
+  a row of its own, read only where it is shown or searched: `useKeptPage(linkId)`, over
+  `useRowsWith`, which reads by an index.
   - `KeptPageSection`, on the Link's screen under the video: the first post's pictures, the author
     and the first post, by the kit's `CutText` whole up to 8 lines; a longer one, and any thread,
     with «Читать полностью». «Сохранено не полностью» stands under it. While there is none:
