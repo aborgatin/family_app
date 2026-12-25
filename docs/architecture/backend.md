@@ -1249,8 +1249,9 @@ by the push; read by the pull (rules: sync.md "Courses") and, computed, through 
 - `LessonsRule`: the server's copy of the web's counting rule and «Due a Payment»
   (`courseLessons.ts`, frontend.md "Lessons"), pure, given the day. `LessonsRuleCasesTest` runs
   every case of the web's `courseLessons.json`, so change the rule there first; a field of a Course
-  that `CourseRecords` doesn't have fails the case. It walks the days from the Course's first one,
-  so it is not for every scheduler step.
+  that `CourseRecords` doesn't have fails the case. It also runs the random Courses of
+  `courseLessonsRandom.json`, answered by the web's rule (frontend.md "Lessons"). It walks the days
+  from the Course's first one, so it is not for every scheduler step.
 
 - `CourseService` (the `course` `SyncableTable`): a Course's person (`family.Person`) and first day
   are fixed when it is created. Deleting one, or its Child (`onChildDeleted`), deletes what belongs
@@ -2534,8 +2535,9 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   (`--keep-going`, `--image`, `--stack`: its header). Formatting is checked, not applied:
   `scripts/quick-check.sh --fix` formats, and without `--fix` runs the fast guards, the format
   checks, lint, typecheck and Error Prone in about 20 s. From the web steps on, one `check.sh` runs
-  at a time on a computer: others wait their turn and say every minute which worktree they wait for
-  (`scripts/lib/check-queue.sh`; `CHECK_MAX_RUNS=2` lets two run). `scripts/merge-gate.sh
+  at a time on a computer: others wait their turn, first come first served and merges before checks,
+  and say every minute which worktree they wait for (`scripts/lib/check-queue.sh`;
+  `CHECK_MAX_RUNS=2` lets two run). `scripts/merge-gate.sh
   <integration branch>` merges into that branch within one turn, so the branch doesn't move under a
   merge being checked (its header).
 

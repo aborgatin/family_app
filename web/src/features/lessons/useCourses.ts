@@ -18,7 +18,6 @@ import {
 import { compareNames } from '@/shared/text';
 import type { Weekday } from '@/shared/ui';
 import {
-  lessonChangeId,
   scheduleId,
   type BreakDetails,
   type Course,
@@ -33,15 +32,13 @@ import {
   courseLessons,
   currentBreak,
   endedBreaks,
-  hasScheduledLesson,
-  isChanged,
   isDue,
-  keepsMove,
   scheduleOn,
   type CourseLessons,
   type Ended,
   type Lesson,
 } from './courseLessons';
+import { addedLesson, lessonChangeRows, type LessonOutcome } from './lessonChange';
 import { finishing, resuming, type LateChanges } from './finishing';
 import type { ScheduleChange, ScheduleFrom } from './scheduleChange';
 
@@ -80,21 +77,6 @@ export interface ShownCourse extends Course {
   endedBreaks: readonly Ended<CourseBreak>[];
 }
 
-/** What a Member says of a Lesson in its sheet. */
-export type LessonOutcome =
-  /**
-   * It takes place, or did: a scheduled one on its scheduled day, or, moved from a day that has no
-   * Lesson any more, on the day it is on; an added one on its own.
-   */
-  | { kind: 'held' }
-  /**
-   * To another day. From a day that has no Lesson any more it becomes an added one there when the
-   * rule would drop the move (`keepsMove`).
-   */
-  | { kind: 'moved'; day: string }
-  /** It doesn't take place on the day it is on; `stillCounts`: it uses up a paid one all the same. */
-  | { kind: 'cancelled'; stillCounts: boolean };
-
 /** The Courses of one person; `child` is `undefined` for the Member's own. */
 export interface CourseGroup {
   child: { id: string; name: string } | undefined;
@@ -126,11 +108,6 @@ export function newBreakId(): string {
 /** An added Lesson's id, made on the device (S3) once when its sheet opens. */
 export function newLessonId(): string {
   return crypto.randomUUID();
-}
-
-/** What is stored of a Lesson added on `day`. */
-function addedLesson(courseId: string, day: string) {
-  return { courseId, scheduledDay: null, day, cancelled: false, stillCounts: false };
 }
 
 /**
@@ -312,44 +289,8 @@ export function useCourses() {
   const deletePayment = useCallback((id: string) => deleteRow('course_payment', id), []);
 
   const changeLesson = useCallback(
-    async (course: ShownCourse, lesson: Lesson, outcome: LessonOutcome) => {
-      const scheduledDay = lesson.addedId === undefined ? (lesson.movedFrom ?? lesson.day) : null;
-      const id = lesson.addedId ?? lessonChangeId(course.id, lesson.movedFrom ?? lesson.day);
-      if (
-        outcome.kind === 'moved' &&
-        scheduledDay !== null &&
-        !keepsMove(course, scheduledDay, outcome.day)
-      ) {
-        // The rule would drop the move, from a day that has no Lesson any more: it is added there.
-        await writeRows([
-          { table: 'lesson_change', id, delete: true },
-          {
-            table: 'lesson_change',
-            id: newLessonId(),
-            fields: addedLesson(course.id, outcome.day),
-          },
-        ]);
-        return;
-      }
-      // Without its change, a Lesson moved from a day that has none any more would be gone.
-      const hasOwnDay =
-        lesson.movedFrom === undefined || hasScheduledLesson(course, lesson.movedFrom);
-      const asScheduled =
-        (outcome.kind === 'held' && hasOwnDay) ||
-        (outcome.kind === 'moved' && outcome.day === scheduledDay);
-      if (asScheduled && scheduledDay !== null) {
-        // Only what differs from the schedule is stored (ADR-0017).
-        if (isChanged(lesson)) await deleteRow('lesson_change', id);
-        return;
-      }
-      await upsertRow('lesson_change', id, {
-        courseId: course.id,
-        scheduledDay,
-        day: outcome.kind === 'moved' ? outcome.day : lesson.day,
-        cancelled: outcome.kind === 'cancelled',
-        stillCounts: outcome.kind === 'cancelled' && outcome.stillCounts,
-      });
-    },
+    (course: ShownCourse, lesson: Lesson, outcome: LessonOutcome) =>
+      writeRows(lessonChangeRows(course, lesson, outcome, newLessonId)),
     [],
   );
   const addLesson = useCallback(

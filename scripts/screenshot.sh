@@ -7,7 +7,8 @@
 #   scripts/screenshot.sh --out <dir> --date 2027-11-05     # as if today were that day, 10:00 Berlin
 #   scripts/screenshot.sh --out <dir> --gallery             # also <dir>/index.html with every shot
 #
-# Each shot also lands at half size in <dir>/previews/: read those, the full PNG only for a detail.
+# Look at <dir>/sheets/ first: contact sheets, up to 8 screens of one variant in an image. Each shot
+# is also at half size in <dir>/previews/; open the full PNG only for a detail.
 #
 # Starts its own database, backend and Vite on free ports, seeds data through the API and tears
 # everything down after. `--date` shifts the backend's clock and the browser's alike (a route's own

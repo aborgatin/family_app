@@ -14,7 +14,7 @@ scripts/screenshot.sh --out <dir> --date 2027-11-05  # as if today were 5 Novemb
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--out <dir>` | required | where the PNGs, `previews/`, `results.json` and `_logs/` go |
+| `--out <dir>` | required | where the PNGs, `previews/`, `sheets/`, `results.json` and `_logs/` go |
 | `--only a,b` | all | route names to shoot |
 | `--changed` | off | the routes this branch adds or changes (below), plus those in `--only` |
 | `--config <file>` | `screens.mjs` | a `.mjs` (`export default {routes}`) or `.json` screens file |
@@ -30,7 +30,9 @@ errors and console errors (and the `date` of a dated shot); the exit code is 1 i
 After the steps each shot is checked for two layout faults (`layout.mjs`), reported as step
 errors: a page wider than the screen, and fixed elements (tab bar, toast, offline banner) covering
 each other. While a dialog is open the second check is off: a sheet covers on purpose.
-An agent views the preview with the Read tool (a quarter of the pixels, so far fewer tokens; a
+An agent first looks at the contact sheets, `sheets/<variant>-<n>.png`: up to 8 phone or 6 desktop
+screens side by side, each under its route's name, a page longer than the screen cut there and
+marked «(cut)». For one screen it views the preview with the Read tool (a quarter of the pixels, so far fewer tokens; a
 phone shot is at the screen's own 390 px) and opens the full PNG only for a detail. Several runs
 from different checkouts can run at once: every service gets a free port and its own container.
 
