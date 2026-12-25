@@ -85,6 +85,13 @@ type Sheet = Awaited<ReturnType<typeof openSheet>>;
 
 const name = (sheet: Sheet) => sheet.getByRole('textbox', { name: 'Название' });
 const person = (sheet: Sheet) => sheet.getByRole('combobox', { name: 'Кто занимается' });
+/** Chooses who is taught, once the Children are read from the local store. */
+async function choosePerson(user: UserEvent, sheet: Sheet, who: string) {
+  await user.selectOptions(
+    person(sheet),
+    await within(person(sheet)).findByRole('option', { name: who }),
+  );
+}
 const done = (sheet: Sheet) => sheet.getByRole('button', { name: 'Готово' });
 const stepper = (sheet: Sheet, label: string) => within(sheet.getByRole('group', { name: label }));
 
@@ -247,7 +254,7 @@ describe('«Новое занятие»', () => {
     const sheet = await openSheet(user);
 
     await user.type(name(sheet), ' Плавание ');
-    await user.selectOptions(person(sheet), 'Маша');
+    await choosePerson(user, sheet, 'Маша');
     await user.click(sheet.getByRole('button', { name: 'Иконка' }));
     const icons = within(await screen.findByRole('dialog', { name: 'Иконка' }));
     await user.click(icons.getByRole('radio', { name: 'Зелёный' }));
@@ -313,7 +320,7 @@ describe('«Новое занятие»', () => {
     );
 
     await user.type(name(sheet), 'Керамика');
-    await user.selectOptions(person(sheet), 'Анна');
+    await choosePerson(user, sheet, 'Анна');
     await user.click(done(sheet));
 
     await expectCourses(['Мои', 'Керамика | без расписания']);
@@ -364,7 +371,7 @@ describe('«Новое занятие»', () => {
     expect(syncServer.operations('course')).toEqual([]);
 
     await user.type(name(sheet), 'Плавание');
-    await user.selectOptions(person(sheet), 'Маша');
+    await choosePerson(user, sheet, 'Маша');
     await user.click(done(sheet));
     await expectCourses(['Маша', 'Плавание | без расписания']);
   });
@@ -376,7 +383,7 @@ describe('«Новое занятие»', () => {
       renderApp('/lessons');
       const sheet = await openSheet(user);
       await user.type(name(sheet), 'Плавание');
-      await user.selectOptions(person(sheet), 'Маша');
+      await choosePerson(user, sheet, 'Маша');
       const sum = sheet.getByRole('textbox', { name: 'Сумма' });
       await user.type(sum, typed);
       await user.click(done(sheet));
@@ -416,7 +423,7 @@ describe('«Новое занятие»', () => {
     syncServer.goOffline();
     const sheet = await openSheet(user);
     await user.type(name(sheet), 'Плавание');
-    await user.selectOptions(person(sheet), 'Маша');
+    await choosePerson(user, sheet, 'Маша');
     await user.click(sheet.getByRole('button', { name: 'Вторник' }));
     await user.click(done(sheet));
     await expectCourses(['Маша', 'Плавание | вт']);
