@@ -5,7 +5,7 @@ import { anna, masha, petya } from '@/test/fixtures';
 import { courseRow, scheduleRow, setUpLessonsTests } from '@/test/lessons';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
-import { reconnect, syncServer } from '@/test/syncServer';
+import { announceChanges, reconnect, syncServer } from '@/test/syncServer';
 
 // «Занятия» on the Child page (spec #330, ticket #341): that Child's Courses and «Добавить занятие».
 
@@ -89,6 +89,21 @@ describe('«Занятия» on the Child page', () => {
     renderApp(`/children/${petya.id}`);
 
     await expectRows([]);
+  });
+
+  it('leaves out a finished Course, also one finished while it is open', async () => {
+    const swimming = courseRow('Плавание');
+    syncServer.seed('course', [
+      swimming,
+      courseRow('Английский'),
+      courseRow('Музыка', { finishedDay: '2026-12-20' }),
+    ]);
+    renderApp(`/children/${masha.id}`);
+    await expectRows(['Английскийбез расписания0 уроков', 'Плаваниебез расписания0 уроков']);
+
+    syncServer.change('course', swimming.id, { finishedDay: '2026-12-25' });
+    await announceChanges();
+    await expectRows(['Английскийбез расписания0 уроков']);
   });
 
   it('doesn’t offer to add one before the first pull', async () => {

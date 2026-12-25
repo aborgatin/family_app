@@ -342,6 +342,15 @@ class FakeSyncServer {
         this.hidePresses.get(operation.id) === hideDone ? {} : { doneHiddenAt: this.now() };
       this.hidePresses.set(operation.id, hideDone);
       this.write(operation.table, operation.id, { ...merged, ...stamp }, false);
+    } else if (operation.table === 'course') {
+      // The pull always has both days, `null` for a Course never finished or resumed (#337).
+      const unfinished = { finishedDay: null, resumedDay: null };
+      this.write(
+        operation.table,
+        operation.id,
+        { ...unfinished, ...current?.fields, ...operation.fields },
+        false,
+      );
     } else if (operation.table === 'course_schedule') {
       // `changedOn` (#336) only says when the change was made: checked by the server, not stored.
       const fields = { ...current?.fields, ...operation.fields };

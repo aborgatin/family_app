@@ -30,6 +30,8 @@ import {
   ChildCoursesSection,
   COURSE_PATH,
   CoursePage,
+  FINISHED_COURSES_PATH,
+  FinishedCoursesPage,
   LESSONS_PATH,
   LessonsPage,
 } from '@/features/lessons';
@@ -184,6 +186,7 @@ export const routes: RouteObject[] = [
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
           { path: LESSONS_PATH, element: <LessonsPage homePath={HOME_PATH} /> },
+          { path: FINISHED_COURSES_PATH, element: <FinishedCoursesPage /> },
           { path: COURSE_PATH, element: <CoursePage /> },
           { path: LINKS_PATH, element: <LinksPage homePath={HOME_PATH} /> },
           { path: FOLDER_PATH, element: <FolderPage /> },

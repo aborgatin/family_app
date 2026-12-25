@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { fieldMessageKey, type FieldMessages } from '@/shared/api';
 import { useNow } from '@/shared/clock';
 import { dayOf } from '@/shared/dates';
-import { ConfirmRow, DateRow, GroupedSection, Sections, Sheet } from '@/shared/ui';
+import { ConfirmRow, DateRow, GroupedSection, ListRow, Sections, Sheet } from '@/shared/ui';
 import { CourseFields, type CourseField } from './CourseFields';
 import { courseInput, detailsOf, inputErrors, type SharedDetails } from './courseInput';
 import { earliestScheduleDay, isScheduleDay } from './lessonLimits';
@@ -15,9 +15,13 @@ interface EditCourseSheetProps {
   course: ShownCourse;
   /** Saves the changes in the local store and the Outbox; resolves at once, offline too. */
   save: (changes: CourseChanges) => Promise<unknown>;
+  /** Finishes the Course after today. */
+  finish: () => Promise<unknown>;
+  /** Resumes a finished Course from today. */
+  resume: () => Promise<unknown>;
   /** Deletes the Course; the screen goes where its back link does. */
   remove: () => void;
-  /** Closes the sheet: after «Отмена», Esc, or once saved. */
+  /** Closes the sheet: after «Отмена», Esc, or once saved, finished or resumed. */
   onClose: () => void;
 }
 
@@ -26,11 +30,21 @@ interface EditCourseSheetProps {
  * paid. It shows the last version of the schedule, one still to come with its day «Действует с».
  * Other weekdays than those in force today ask for that day, today unless changed, up to a year
  * ahead; those in force again undo what was to come (`scheduleChange`). «Готово» saves only what
- * was changed here. At the bottom «Удалить занятие», which asks first.
+ * was changed here. A finished Course has no schedule to change. At the bottom «Завершить занятие», or
+ * «Возобновить занятие» of a finished one, at once and without the other changes made here, and
+ * «Удалить занятие», which asks first.
  */
-export function EditCourseSheet({ course, save, remove, onClose }: EditCourseSheetProps) {
+export function EditCourseSheet({
+  course,
+  save,
+  finish,
+  resume,
+  remove,
+  onClose,
+}: EditCourseSheetProps) {
   const { t } = useTranslation();
   const today = dayOf(useNow());
+  const isFinished = course.finishedDay !== null;
   const [{ opened, openedDay }] = useState(() => {
     const last = lastSchedule(course.schedules);
     return {
@@ -50,7 +64,7 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
   async function done() {
     const now = dayOf(new Date());
     const appliesFrom = pickedDay ?? earliestScheduleDay(course, now);
-    const newSchedule = otherWeekdays || pickedDay !== openedDay;
+    const newSchedule = !isFinished && (otherWeekdays || pickedDay !== openedDay);
     const errors: FieldMessages<CourseField> = inputErrors(input);
     if (newSchedule && withDay) {
       if (appliesFrom === '') errors.appliesFrom = fieldMessageKey('required');
@@ -89,6 +103,7 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
           input={input}
           onChange={setInput}
           fieldErrors={fieldErrors}
+          noSchedule={isFinished}
           appliesFrom={
             withDay && (
               <DateRow
@@ -101,6 +116,14 @@ export function EditCourseSheet({ course, save, remove, onClose }: EditCourseShe
           }
         />
         <GroupedSection>
+          <ListRow
+            accent
+            title={isFinished ? t('lessons.resume') : t('lessons.finish')}
+            onClick={() => {
+              void (isFinished ? resume() : finish());
+              onClose();
+            }}
+          />
           <ConfirmRow
             title={t('lessons.delete')}
             confirm={{

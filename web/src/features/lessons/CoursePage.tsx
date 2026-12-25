@@ -29,8 +29,10 @@ import { newBreakId, newLessonId, newPaymentId, useCourses } from './useCourses'
  * A Course's screen (`/lessons/:courseId`), back to the Courses, or to the Child page it was opened
  * from: its name as the large title, and under it whose it is and its weekdays («Маша · пн, ср,
  * пт»; for the Member's own the weekdays alone, «Пн, ср»). Then how many paid Lessons are left,
- * «Отметить оплату», the next Lessons and the history: a Lesson opens its sheet, a Payment the
- * same one as a new Payment. «Изменить» opens its form, which also deletes it. An unknown Course, or
+ * «Отметить оплату», the next Lessons, the Break that isn't over and the history: a Lesson opens its
+ * sheet, a Payment the same one as a new Payment. A finished Course says so («Маша · пн, ср, пт ·
+ * завершено») and has no Lessons to add nor a Break. «Изменить» opens its form, which also finishes,
+ * resumes and deletes it. An unknown Course, or
  * one deleted while the screen is open, says so.
  */
 export function CoursePage() {
@@ -39,7 +41,10 @@ export function CoursePage() {
   const navigate = useNavigate();
   const {
     load,
+    finished,
     save,
+    finish,
+    resume,
     remove,
     recordPayment,
     correctPayment,
@@ -63,10 +68,9 @@ export function CoursePage() {
     title: t('lessons.title'),
   };
 
-  const group =
-    load.status === 'ready'
-      ? load.value.find(({ courses }) => courses.some(({ id }) => id === courseId))
-      : undefined;
+  const group = [load, finished]
+    .flatMap((loaded) => (loaded.status === 'ready' ? loaded.value : []))
+    .find(({ courses }) => courses.some(({ id }) => id === courseId));
   const course = group?.courses.find(({ id }) => id === courseId);
   if (group === undefined || course === undefined) {
     return (
@@ -79,7 +83,11 @@ export function CoursePage() {
   }
 
   const { currentBreak } = course;
-  const schedule = scheduleText(t, course.weekdays);
+  const isFinished = course.finishedDay !== null;
+  const schedule = [
+    scheduleText(t, course.weekdays),
+    ...(isFinished ? [t('lessons.finishedMark')] : []),
+  ].join(' · ');
   return (
     <Page
       title={course.name}
@@ -109,26 +117,34 @@ export function CoursePage() {
         >
           {t('lessons.recordPayment')}
         </Button>
-        <NextLessonsSection
-          lessons={course.standing.next}
-          onOpenLesson={setOpenLesson}
-          onAdd={() => {
-            setAddingId(newLessonId());
-          }}
-        />
-        <GroupedSection>
-          <ListRow
-            title={t('lessons.break')}
-            value={currentBreak === undefined ? t('lessons.noBreak') : breakText(t, currentBreak)}
-            onClick={() => {
-              setOpenBreak(
-                currentBreak === undefined
-                  ? { id: newBreakId() }
-                  : { id: currentBreak.id, opened: currentBreak },
-              );
-            }}
+        {(!isFinished || course.standing.next.length > 0) && (
+          <NextLessonsSection
+            lessons={course.standing.next}
+            onOpenLesson={setOpenLesson}
+            onAdd={
+              isFinished
+                ? undefined
+                : () => {
+                    setAddingId(newLessonId());
+                  }
+            }
           />
-        </GroupedSection>
+        )}
+        {!isFinished && (
+          <GroupedSection>
+            <ListRow
+              title={t('lessons.break')}
+              value={currentBreak === undefined ? t('lessons.noBreak') : breakText(t, currentBreak)}
+              onClick={() => {
+                setOpenBreak(
+                  currentBreak === undefined
+                    ? { id: newBreakId() }
+                    : { id: currentBreak.id, opened: currentBreak },
+                );
+              }}
+            />
+          </GroupedSection>
+        )}
         <HistorySection
           entries={courseHistory(course.standing.past, course.payments)}
           onOpenLesson={setOpenLesson}
@@ -141,6 +157,8 @@ export function CoursePage() {
         <EditCourseSheet
           course={course}
           save={(changes) => save(course.id, changes)}
+          finish={() => finish(course)}
+          resume={() => resume(course)}
           remove={() => {
             // Leave first: the Course is gone from the local store as soon as it is deleted.
             void navigate(back.to, { replace: true });

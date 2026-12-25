@@ -37,6 +37,7 @@ import {
   type CourseLessons,
   type Lesson,
 } from './courseLessons';
+import { finishing, resuming } from './finishing';
 import type { ScheduleChange, ScheduleFrom } from './scheduleChange';
 
 /** Whose a new Course is: a Child or the Member themselves. */
@@ -56,7 +57,7 @@ export interface CourseChanges {
 
 /** A Course with what its screens show besides its own fields. */
 export interface ShownCourse extends Course {
-  /** The weekdays of the schedule in force today. */
+  /** The weekdays of the schedule in force today, of a finished Course on its last day. */
   weekdays: readonly Weekday[];
   /** All the versions of its schedule, in no order. */
   schedules: readonly CourseSchedule[];
@@ -64,9 +65,11 @@ export interface ShownCourse extends Course {
   standing: CourseLessons;
   /** Its Payments, in no particular order. */
   payments: readonly CoursePayment[];
+  /** Its cancelled, moved and added Lessons as they are stored, in no particular order. */
+  changes: readonly LessonChange[];
   /** Its Breaks, the ended ones too, in no particular order. */
   breaks: readonly CourseBreak[];
-  /** The Break that isn't over, today's or one still to come, if any. */
+  /** The Break that isn't over, today's or one still to come, if any; none of a finished Course. */
   currentBreak: CourseBreak | undefined;
 }
 
@@ -110,12 +113,16 @@ export function newLessonId(): string {
  * of this feature. It reads the local store and writes through the Outbox (S4), so it works the
  * same offline. A Course whose Child is gone is left out: the server deletes it with the Child.
  *
- * - `load`: the Courses by person, the Children in Home's order, those without a Course left out,
+ * - `load`: the current Courses by person, the Children in Home's order, those without a Course left out,
  *   then the Member's own. `loading` until the first local read, and while there are none and no
  *   pull has brought them yet (a new device, an app just updated);
+ * - `finished`: the finished ones, the same way, `loading` as `load` is; they are nowhere in `load`,
+ *   so no screen shows one by accident;
  * - `create(id, course)`: adds a Course from today with the first version of its schedule;
  * - `save(id, changes)`: changes a Course and the versions of its schedule (`scheduleChange`), in
  *   one step;
+ * - `finish(course)`: finishes it after today, `resume(course)` resumes it from today, each in one
+ *   step (`finishing.ts`);
  * - `remove(id)`: deletes it; the server deletes all that belongs to it, and the pull that follows
  *   takes that off the device (`DEPENDENT_TABLES`);
  * - `recordPayment(id, courseId, details)`: adds a Payment, recorded by the Member here until the
@@ -135,7 +142,10 @@ export function useCourses() {
   const pulled = useTablePulled('course');
   const today = dayOf(useNow());
 
-  const load = useMemo<LocalLoad<CourseGroup>>(() => {
+  const { load, finished } = useMemo<{
+    load: LocalLoad<CourseGroup>;
+    finished: LocalLoad<CourseGroup>;
+  }>(() => {
     if (
       courses === undefined ||
       schedules === undefined ||
@@ -144,7 +154,7 @@ export function useCourses() {
       breaks === undefined ||
       children.status === 'loading'
     ) {
-      return { status: 'loading' };
+      return { load: { status: 'loading' }, finished: { status: 'loading' } };
     }
     const shown = (belongs: (course: Course) => boolean): ShownCourse[] =>
       courses
@@ -153,36 +163,48 @@ export function useCourses() {
           const versions = schedules.filter(({ courseId }) => courseId === course.id);
           const coursePayments = payments.filter(({ courseId }) => courseId === course.id);
           const courseBreaks = breaks.filter(({ courseId }) => courseId === course.id);
+          const courseChanges = changes.filter(({ courseId }) => courseId === course.id);
           return {
             ...course,
             schedules: versions,
-            weekdays: scheduleOn(versions, today)?.weekdays ?? [],
+            weekdays: scheduleOn(versions, course.finishedDay ?? today)?.weekdays ?? [],
             standing: courseLessons(
               {
                 ...course,
                 schedules: versions,
                 payments: coursePayments,
                 breaks: courseBreaks,
-                changes: changes.filter(({ courseId }) => courseId === course.id),
+                changes: courseChanges,
               },
               today,
             ),
             payments: coursePayments,
+            changes: courseChanges,
             breaks: courseBreaks,
-            currentBreak: currentBreak(courseBreaks, today),
+            currentBreak:
+              course.finishedDay === null ? currentBreak(courseBreaks, today) : undefined,
           };
         })
         .sort((a, b) => compareNames(a.name, b.name) || byId(a, b));
-    const groups = [
+    const everyone = [
       ...children.value.map((child) => ({
         child,
         courses: shown(({ childId }) => childId === child.id),
       })),
       { child: undefined, courses: shown((course) => course.memberId === memberId) },
-    ].filter((group) => group.courses.length > 0);
-    return groups.length === 0 && pulled !== true
-      ? { status: 'loading' }
-      : { status: 'ready', value: groups };
+    ];
+    const those = (isFinished: boolean): LocalLoad<CourseGroup> => ({
+      status: 'ready',
+      value: everyone
+        .map(({ child, courses }) => ({
+          child,
+          courses: courses.filter(({ finishedDay }) => (finishedDay !== null) === isFinished),
+        }))
+        .filter((group) => group.courses.length > 0),
+    });
+    return pulled !== true && everyone.every((group) => group.courses.length === 0)
+      ? { load: { status: 'loading' }, finished: { status: 'loading' } }
+      : { load: those(false), finished: those(true) };
   }, [courses, schedules, payments, changes, breaks, children, pulled, today, memberId]);
 
   const create = useCallback((id: string, { person, weekdays, ...details }: NewCourse) => {
@@ -192,6 +214,7 @@ export function useCourses() {
         table: 'course',
         id,
         fields: { childId: null, memberId: null, ...person, ...details, firstDay },
+        local: { finishedDay: null, resumedDay: null },
       },
       scheduleWrite(id, { appliesFrom: firstDay, weekdays }),
     ]);
@@ -201,11 +224,41 @@ export function useCourses() {
     (id: string, { details, schedule }: CourseChanges) =>
       writeRows([
         { table: 'course', id, fields: { ...details } },
-        ...(schedule?.remove ?? []).map((day) => scheduleDelete(id, day)),
-        ...(schedule?.write === undefined ? [] : [scheduleWrite(id, schedule.write)]),
+        ...(schedule === undefined ? [] : scheduleRows(id, schedule)),
       ]),
     [],
   );
+
+  const finish = useCallback((course: ShownCourse) => {
+    const { finishedDay, schedule, removedChanges, notHeld } = finishing(course, dayOf(new Date()));
+    return writeRows([
+      { table: 'course', id: course.id, fields: { finishedDay } },
+      ...scheduleRows(course.id, schedule),
+      ...removedChanges.map(({ id }) => ({ table: 'lesson_change', id, delete: true }) as const),
+      ...notHeld.map(
+        ({ id, scheduledDay }) =>
+          ({
+            table: 'lesson_change',
+            id,
+            fields: { day: scheduledDay, cancelled: true, stillCounts: false },
+          }) as const,
+      ),
+    ]);
+  }, []);
+  const resume = useCallback((course: ShownCourse) => {
+    const { resumedDay, schedule, endedBreaks, removedBreaks } = resuming(
+      course,
+      dayOf(new Date()),
+    );
+    return writeRows([
+      { table: 'course', id: course.id, fields: { finishedDay: null, resumedDay } },
+      ...scheduleRows(course.id, schedule),
+      ...endedBreaks.map(
+        ({ id, lastDay }) => ({ table: 'course_break', id, fields: { lastDay } }) as const,
+      ),
+      ...removedBreaks.map(({ id }) => ({ table: 'course_break', id, delete: true }) as const),
+    ]);
+  }, []);
 
   const remove = useCallback((id: string) => deleteRow('course', id), []);
 
@@ -268,8 +321,11 @@ export function useCourses() {
 
   return {
     load,
+    finished,
     create,
     save,
+    finish,
+    resume,
     remove,
     recordPayment,
     correctPayment,
@@ -280,6 +336,17 @@ export function useCourses() {
     saveBreak,
     deleteBreak,
   };
+}
+
+/** The writes and deletes a `ScheduleChange` is made of. */
+function scheduleRows(
+  courseId: string,
+  { write, remove }: ScheduleChange,
+): (RowWrite | RowDelete)[] {
+  return [
+    ...remove.map((day) => scheduleDelete(courseId, day)),
+    ...(write === undefined ? [] : [scheduleWrite(courseId, write)]),
+  ];
 }
 
 /**

@@ -8,8 +8,8 @@ interface NextLessonsSectionProps {
   lessons: readonly Lesson[];
   /** A tap on a Lesson. */
   onOpenLesson: (lesson: Lesson) => void;
-  /** «Добавить урок». */
-  onAdd: () => void;
+  /** «Добавить урок»; without it the row isn't there. */
+  onAdd?: () => void;
 }
 
 /**
@@ -32,7 +32,7 @@ export function NextLessonsSection({ lessons, onOpenLesson, onAdd }: NextLessons
           }}
         />
       ))}
-      <ListRow title={t('lessons.addLesson')} accent onClick={onAdd} />
+      {onAdd !== undefined && <ListRow title={t('lessons.addLesson')} accent onClick={onAdd} />}
     </GroupedSection>
   );
 }

@@ -24,6 +24,8 @@ interface CourseFieldsProps {
   input: CourseInput;
   onChange: (input: CourseInput) => void;
   fieldErrors: FieldMessages<CourseField>;
+  /** Without «Расписание»: a finished Course has none to change. */
+  noSchedule?: boolean;
   /** The row `person`, after the name. */
   person?: ReactNode;
   /** The row `appliesFrom`, after the weekdays. */
@@ -41,6 +43,7 @@ export function CourseFields({
   input,
   onChange,
   fieldErrors,
+  noSchedule = false,
   person,
   appliesFrom,
   alreadyPaid,
@@ -73,20 +76,22 @@ export function CourseFields({
           }}
         />
       </GroupedSection>
-      <GroupedSection
-        header={t('lessons.schedule')}
-        messages={lines.form({ fields: ['appliesFrom'], fieldErrors })}
-      >
-        <WeekdayRow
-          label={t('lessons.weekdays')}
-          name="weekdays"
-          value={input.weekdays}
-          onChange={(weekdays) => {
-            change({ weekdays });
-          }}
-        />
-        {appliesFrom}
-      </GroupedSection>
+      {!noSchedule && (
+        <GroupedSection
+          header={t('lessons.schedule')}
+          messages={lines.form({ fields: ['appliesFrom'], fieldErrors })}
+        >
+          <WeekdayRow
+            label={t('lessons.weekdays')}
+            name="weekdays"
+            value={input.weekdays}
+            onChange={(weekdays) => {
+              change({ weekdays });
+            }}
+          />
+          {appliesFrom}
+        </GroupedSection>
+      )}
       <GroupedSection
         header={t('lessons.package')}
         messages={lines.form({ fields: ['packageSum'], fieldErrors })}

@@ -32,14 +32,15 @@ export function isPayable(day: string, today: string): boolean {
 }
 
 /**
- * Whether a Lesson may be added on, or moved to, `day`, or a Break may start on it: from the Course's first day to a year ahead.
+ * Whether a Lesson may be added on, or moved to, `day`, or a Break may start on it: from the
+ * Course's first day to a year ahead, of a finished one to its last day.
  */
 export function isLessonDay(
   day: string,
-  { firstDay }: { firstDay: string },
+  { firstDay, finishedDay }: { firstDay: string; finishedDay: string | null },
   today: string,
 ): boolean {
-  return day >= firstDay && day <= addYears(today, 1);
+  return day >= firstDay && day <= (finishedDay ?? addYears(today, 1));
 }
 
 /** Whether a Break from `firstDay` may end on `day`: from its first day to a year ahead. */
