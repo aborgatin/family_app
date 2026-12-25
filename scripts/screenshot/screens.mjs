@@ -909,6 +909,17 @@ const setBreak = (name, from, to) => [
   { fill: 'role=dialog >> css=input[name="lastDay"]', value: to },
   saveSheet,
 ];
+/**
+ * Steps on /lessons that add «Плавание», begun five weeks ago, with a Payment and a Break that is
+ * over by now, and stay on it (#330).
+ */
+const endedBreak = [
+  ...addCourse("Плавание", "Маша", "Вторник"),
+  startedWeeksAgo("Плавание", 5, 4),
+  ...setBreak("Плавание", dayFromToday(-20), dayFromToday(-10)),
+  ...recordPayment,
+  { waitFor: 'role=region[name="История"] >> role=button[name=/^Перерыв,/]' },
+];
 /** Steps on /lessons that finish the Course `name`, and stay on it (#337). */
 const finishCourse = (name) => [
   { click: `role=main >> role=link[name=/^${name}/]` },
@@ -5208,6 +5219,27 @@ export default {
       steps: [
         ...addCourse("Плавание", "Маша", "Вторник"),
         ...setBreak("Плавание", dayFromToday(10), dayFromToday(26)),
+        { wait: 300 },
+      ],
+    },
+    // A Break that is over: a row of the history, among Lessons and a Payment, and its sheet (#330).
+    {
+      name: "lessons-course-break-ended",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [...endedBreak, { wait: 300 }],
+    },
+    {
+      name: "lessons-break-ended",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...endedBreak,
+        { click: "role=button[name=/^Перерыв,/]" },
+        { waitFor: 'role=dialog >> role=button[name="Удалить перерыв"]' },
         { wait: 300 },
       ],
     },

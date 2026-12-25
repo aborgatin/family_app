@@ -225,8 +225,23 @@ export function currentBreak<Break extends BreakDays>(
   today: string,
 ): Break | undefined {
   return breaks
-    .filter(({ lastDay }) => lastDay === null || lastDay >= today)
+    .filter((days) => !isOver(days, today))
     .sort((a, b) => compare(a.firstDay, b.firstDay))[0];
+}
+
+/** A Break with a last day, which `endedBreaks` found over. */
+export type Ended<Break extends BreakDays> = Break & { lastDay: string };
+
+/** The Breaks that are over on `today`, the ones `currentBreak` never gives, in the order given. */
+export function endedBreaks<Break extends BreakDays>(
+  breaks: readonly Break[],
+  today: string,
+): Ended<Break>[] {
+  return breaks.filter((days) => isOver(days, today));
+}
+
+function isOver<Break extends BreakDays>(days: Break, today: string): days is Ended<Break> {
+  return days.lastDay !== null && days.lastDay < today;
 }
 
 /**

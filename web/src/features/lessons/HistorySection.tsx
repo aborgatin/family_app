@@ -5,8 +5,8 @@ import { useNow } from '@/shared/clock';
 import { GroupedSection, ListRow } from '@/shared/ui';
 import type { HistoryEntry } from './courseHistory';
 import { lessonKey, type Lesson } from './courseLessons';
-import type { CoursePayment } from './courseRows';
-import { movedLine, pastDay, pastValue, paymentLine } from './lessonTexts';
+import type { CourseBreak, CoursePayment } from './courseRows';
+import { breakText, movedLine, pastDay, pastValue, paymentLine } from './lessonTexts';
 
 /** The most entries shown before «Показать все». */
 const MOST_ENTRIES = 10;
@@ -18,15 +18,22 @@ interface HistorySectionProps {
   onOpenLesson: (lesson: Lesson) => void;
   /** A tap on a Payment. */
   onOpenPayment: (payment: CoursePayment) => void;
+  /** A tap on an ended Break. */
+  onOpenBreak: (ended: CourseBreak) => void;
 }
 
 /**
  * «История» of a Course, as given: its past Lessons, each with the paid one it used up («−1»), or
- * «отменён», and the day it was moved from, and its Payments («+8», «Отметил Саша · 120 €»). Each
- * opens its sheet. The last `MOST_ENTRIES`, and «Показать все», which opens the rest in place until
+ * «отменён», and the day it was moved from, its Payments («+8», «Отметил Саша · 120 €») and its ended
+ * Breaks («Перерыв, 2–10 января», which change no count). Each opens its sheet. The last `MOST_ENTRIES`, and «Показать все», which opens the rest in place until
  * the Member leaves the screen. Not on the screen without any.
  */
-export function HistorySection({ entries, onOpenLesson, onOpenPayment }: HistorySectionProps) {
+export function HistorySection({
+  entries,
+  onOpenLesson,
+  onOpenPayment,
+  onOpenBreak,
+}: HistorySectionProps) {
   const { t } = useTranslation();
   const now = useNow();
   const members = useFamilyMembers();
@@ -34,13 +41,12 @@ export function HistorySection({ entries, onOpenLesson, onOpenPayment }: History
   if (entries.length === 0) return null;
 
   function row(entry: HistoryEntry) {
-    const title = pastDay(t, entry.day, now);
     switch (entry.kind) {
       case 'lesson':
         return (
           <ListRow
             key={`lesson:${lessonKey(entry.lesson)}`}
-            title={title}
+            title={pastDay(t, entry.day, now)}
             subtitle={movedLine(t, entry.lesson)}
             wrapSubtitle="words"
             value={pastValue(t, entry.lesson)}
@@ -53,12 +59,22 @@ export function HistorySection({ entries, onOpenLesson, onOpenPayment }: History
         return (
           <ListRow
             key={entry.payment.id}
-            title={title}
+            title={pastDay(t, entry.day, now)}
             subtitle={paymentLine(t, entry.payment, members)}
             wrapSubtitle="words"
             value={t('lessons.paid', { number: entry.payment.lessons })}
             onClick={() => {
               onOpenPayment(entry.payment);
+            }}
+          />
+        );
+      case 'break':
+        return (
+          <ListRow
+            key={entry.ended.id}
+            title={t('lessons.endedBreak', { days: breakText(t, entry.ended) })}
+            onClick={() => {
+              onOpenBreak(entry.ended);
             }}
           />
         );

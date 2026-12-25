@@ -32,12 +32,14 @@ import {
 import {
   courseLessons,
   currentBreak,
+  endedBreaks,
   hasScheduledLesson,
   isChanged,
   isDue,
   keepsMove,
   scheduleOn,
   type CourseLessons,
+  type Ended,
   type Lesson,
 } from './courseLessons';
 import { finishing, resuming, type LateChanges } from './finishing';
@@ -74,6 +76,8 @@ export interface ShownCourse extends Course {
   breaks: readonly CourseBreak[];
   /** The Break that isn't over, today's or one still to come, if any; none of a finished Course. */
   currentBreak: CourseBreak | undefined;
+  /** The Breaks that are over, of a finished Course too, in no particular order. */
+  endedBreaks: readonly Ended<CourseBreak>[];
 }
 
 /** What a Member says of a Lesson in its sheet. */
@@ -207,6 +211,7 @@ export function useCourses() {
             breaks: courseBreaks,
             currentBreak:
               course.finishedDay === null ? currentBreak(courseBreaks, today) : undefined,
+            endedBreaks: endedBreaks(courseBreaks, today),
           };
         })
         .sort((a, b) => compareNames(a.name, b.name) || byId(a, b));

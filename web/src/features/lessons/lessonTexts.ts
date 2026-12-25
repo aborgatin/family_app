@@ -115,7 +115,7 @@ export function balanceLine(t: TFunction, now: number, then: number): string {
 
 /**
  * A Break's days: «2–10 января», «28 декабря – 10 января», «2 января» for one day, «с 2 января»
- * without a known end. Never with the year: it is one now or within a year.
+ * without a known end. Never with the year, in the history neither: its place there tells it.
  */
 export function breakText(t: TFunction, { firstDay, lastDay }: BreakDetails): string {
   if (lastDay === null) return t('lessons.breakSince', { day: dayAndMonth(firstDay) });

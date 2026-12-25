@@ -2001,9 +2001,12 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **«Завершённые»** `FinishedCoursesPage` (`/lessons/finished`, back to «Занятия»): the finished
   Courses by person (`CourseGroups`, as in the list), with their count or debt.
 - **«Перерыв»** `BreakSheet`, from its row on a Course: the first day, today at first, and the last
-  one, blank while not known; «Удалить перерыв» asks. The row and the sheet have the Break that
-  isn't over (`currentBreak`), never an ended one. `breakText` writes it: «нет», «2–10 января», «с 2
-  января».
+  one, blank while not known; «Удалить перерыв» asks. The row has the Break that isn't over
+  (`currentBreak`); an ended one (`endedBreaks`, whose last day is before today) is a row of
+  «История» instead, never in both, and opens the same sheet to change its days or delete it. Given
+  days that aren't over yet, it moves to the row; beside another such Break the server refuses it
+  (`course_break.exists`). `breakText` writes it: «нет», «2–10 января»,
+  «с 2 января».
 - **«Изменить»** `EditCourseSheet`, from the nav bar of a Course: only the fields changed there are
   saved, so the other Member's change made meanwhile to another stays. It shows the
   schedule's last version, one still to come with its day «Действует с». Weekdays other than those
@@ -2019,10 +2022,14 @@ the cards the Member may see (their own and the Children's); the client still fi
   урок», its only row without Lessons; «Перерыв»; `HistorySection` «История», the
   last 10 entries and «Показать все», which opens the rest in place. An empty history is not on
   the screen. A finished Course says «завершено» after its weekdays and has neither «Добавить урок»
-  nor «Перерыв». The entries are `courseHistory(past, payments)` (`courseHistory.ts`), a union by
-  `kind`, newest day first, a Lesson above a Payment on one day: a past Lesson with `pastValue`, a
-  Payment with «+8», who recorded it and the sum, if any. A new kind of entry is a new member of the
-  union and its row.
+  nor «Перерыв». The entries are `courseHistory(past, payments, endedBreaks)`
+  (`courseHistory.ts`), a union by `kind`, newest day first, a Break by its last day: a past Lesson
+  with `pastValue`, a Payment with «+8», who recorded it and the sum, if any, an ended Break
+  «Перерыв, 2–10 января» without a value, as it changes no count. On one day a Break stands above a
+  Lesson and a Lesson above a Payment; two Breaks, or two Payments, go by id. A finished Course has
+  its ended Breaks there too; its sheet takes a first day only up to the Course's last one, and any
+  last day it takes otherwise. One given days that aren't over yet there is on no screen until the
+  Course is resumed. A new kind of entry is a new member of the union and its row.
 - **«Оплата»** `PaymentSheet` (#334): the number of Lessons and the sum from the Package, today;
   from a Payment in the history, the Payment's own, with «Удалить оплату», which asks. «Сумма» only
   when the Course has a usual one or the Payment has one; emptied, there is none. The day is from a

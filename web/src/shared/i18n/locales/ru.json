@@ -1004,6 +1004,7 @@
     "noFinished": "Завершённых занятий нет.",
     "break": "Перерыв",
     "noBreak": "нет",
+    "endedBreak": "Перерыв, {{days}}",
     "breakSince": "с {{day}}",
     "onBreakUntil": "перерыв до {{day}}",
     "onBreakSince": "перерыв с {{day}}",
