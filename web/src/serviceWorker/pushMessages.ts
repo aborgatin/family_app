@@ -1,8 +1,10 @@
 import { createInstance } from 'i18next';
-import { daysFromToday, localDay, monthName, shortDay } from '@/shared/dates';
+import { dayText, daysFromToday, localDay, monthName, shortDay } from '@/shared/dates';
 import ru from '@/shared/i18n/locales/ru.json';
+import { formatMoney } from '@/shared/numbers';
 import {
   parsePushPayload,
+  type CourseReminderPayload,
   type DosePayload,
   type IdeaPayload,
   type LinksPayload,
@@ -62,6 +64,8 @@ function pushMessage(payload: PushPayload, now: Date): PushMessage {
         body: t('push.monthReminder', { month: monthName(payload.month) }),
         url: payload.url,
       };
+    case 'courseReminder':
+      return courseReminderMessage(payload, now);
     case 'idea':
       return ideaMessage(payload);
     case 'links':
@@ -129,6 +133,32 @@ function actorOf(payload: NotificationPayload | DosePayload | IdeaPayload | Link
   return payload.via === undefined
     ? payload.actorName
     : t('push.via', { actor: payload.actorName, via: payload.via });
+}
+
+/**
+ * «Сегодня «Плавание», Маша: пора платить» / «120 € за 8 уроков»; the Member's own names nobody. In
+ * debt the body begins with «Долг 1 урок.», without a sum it is «За 8 уроков». Late (after the
+ * server was down), the title says «Вчера» once the device's day has moved on.
+ */
+function courseReminderMessage(payload: CourseReminderPayload, now: Date): PushMessage {
+  const { courseName, childName, left, packageLessons, packageSum } = payload;
+  const day = dayText(t, payload.day, now);
+  const lessons = t('lessons.left', { count: packageLessons });
+  const toPay =
+    packageSum === null
+      ? t('push.course.lessons', { lessons })
+      : t('push.course.sum', { sum: formatMoney(packageSum, payload.packageCurrency), lessons });
+  return {
+    title:
+      childName === null
+        ? t('push.course.ownDue', { day, course: courseName })
+        : t('push.course.due', { day, course: courseName, child: childName }),
+    body:
+      left < 0
+        ? t('push.course.debt', { lessons: t('lessons.left', { count: -left }), toPay })
+        : toPay,
+    url: payload.url,
+  };
 }
 
 /**

@@ -1,0 +1,11 @@
+{
+  "type": "courseReminder",
+  "courseName": "Плавание",
+  "childName": "Маша",
+  "day": "2026-11-15",
+  "left": 0,
+  "packageLessons": 8,
+  "packageSum": 120.0,
+  "packageCurrency": "EUR",
+  "url": "/lessons/77777777-7777-4777-8777-777777777777"
+}

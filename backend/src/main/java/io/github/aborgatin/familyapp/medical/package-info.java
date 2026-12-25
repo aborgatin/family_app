@@ -7,9 +7,9 @@
  * io.github.aborgatin.familyapp.medical.MedicineDoseLogged} event (the dose Notification), the read
  * {@link io.github.aborgatin.familyapp.medical.MedicalCards} (an Assistant's) and {@link
  * DocumentUploads} (an Assistant's upload of a Document). Who sees a card's rows is decided in one
- * place, {@link io.github.aborgatin.familyapp.medical.Person}. Dependencies: {@code medical →
- * sync}, {@code medical → family} ({@code Children}, {@code ChildDeleted}, {@code Members}, {@code
- * FamilyLock}), {@code medical → files}, {@code medical → error}.
+ * place, {@link io.github.aborgatin.familyapp.family.Person}. Dependencies: {@code medical → sync},
+ * {@code medical → family} ({@code Person}, {@code Children}, {@code ChildDeleted}, {@code
+ * Members}, {@code FamilyLock}), {@code medical → files}, {@code medical → error}.
  */
 @ApplicationModule(displayName = "Medical")
 package io.github.aborgatin.familyapp.medical;

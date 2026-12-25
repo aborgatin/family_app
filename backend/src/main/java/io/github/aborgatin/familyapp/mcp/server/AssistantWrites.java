@@ -30,8 +30,8 @@ class AssistantWrites {
    * What a log row points at: {@code list:<id>}, {@code item:<id>}, {@code child:<id>}, {@code
    * goal:<id>}, {@code habit:<id>}, {@code month:<YYYY-MM>}, {@code illness:<id>}, {@code
    * illness_event:<id>}, {@code document:<id>}, {@code idea:<id>}, {@code folder:<id>}, {@code
-   * link:<id>}, {@code recipe:<id>}, {@code import_undo:<importId>}; an Assistant import's row is
-   * {@code import:<importId>} ({@link #logImport}).
+   * link:<id>}, {@code recipe:<id>}, {@code course:<id>}, {@code import_undo:<importId>}; an
+   * Assistant import's row is {@code import:<importId>} ({@link #logImport}).
    */
   record Target(String kind, String id) {
 
@@ -92,6 +92,11 @@ class AssistantWrites {
     /** A Recipe: created, changed, its cover uploaded (#254). */
     static Target recipe(UUID id) {
       return new Target("recipe", id.toString());
+    }
+
+    /** A Course: a Payment recorded, a Lesson changed or added (#340). */
+    static Target course(UUID id) {
+      return new Target("course", id.toString());
     }
 
     /** The undo of an Assistant import: a row of its own, apart from the import's. */

@@ -144,8 +144,7 @@ class SyncService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
     }
     Map<String, Object> fields = incoming.fields() == null ? Map.of() : incoming.fields();
-    return new Operation(
-        memberId, id, type, type == Operation.Type.DELETE ? Map.of() : fields, null);
+    return new Operation(memberId, id, type, fields, null);
   }
 
   /**

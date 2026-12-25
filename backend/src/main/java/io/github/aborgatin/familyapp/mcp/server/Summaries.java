@@ -166,15 +166,19 @@ final class Summaries {
     return value.toPlainString().replace('.', ',') + " °C";
   }
 
-  /** « — Маша» after a write on a Child's card; nothing on the Member's own. */
+  /** « — Маша» after a write on a Child's card or Course; nothing on the Member's own. */
   private static String onCard(@Nullable String childName) {
     return childName == null ? "" : " — " + childName;
   }
 
   /** {@code check_in}: the Habit and the day, «Отметил «Бег» за 10 декабря». */
   static String checkedIn(String habitName, LocalDate day) {
-    return "Отметил «%s» за %d %s"
-        .formatted(habitName, day.getDayOfMonth(), MONTHS_OF[day.getMonthValue() - 1]);
+    return "Отметил «%s» за %s".formatted(habitName, dayText(day));
+  }
+
+  /** «10 декабря». */
+  private static String dayText(LocalDate day) {
+    return "%d %s".formatted(day.getDayOfMonth(), MONTHS_OF[day.getMonthValue() - 1]);
   }
 
   /** {@code rate_month}: the month and each rating, «Оценил декабрь: Спорт 8, Деньги 5». */
@@ -321,6 +325,40 @@ final class Summaries {
   /** A Recipe's cover uploaded outside an import: «Загрузил фото рецепта «Борщ»». */
   static String coverUploaded(String recipeName) {
     return "Загрузил фото рецепта «%s»".formatted(recipeName);
+  }
+
+  /** {@code record_payment}: «Записал оплату «Плавание»: 8 уроков — Маша». */
+  static String paymentRecorded(String courseName, int lessons, @Nullable String childName) {
+    return "Записал оплату «%s»: %d %s%s"
+        .formatted(
+            courseName, lessons, plural(lessons, "урок", "урока", "уроков"), onCard(childName));
+  }
+
+  /**
+   * {@code change_lesson} cancelling it: «Отменил урок «Плавание» 29 декабря — Маша», with the paid
+   * one used up all the same «…29 декабря, списав его — Маша».
+   */
+  static String lessonCancelled(
+      String courseName, LocalDate day, boolean stillCounts, @Nullable String childName) {
+    return "Отменил урок «%s» %s%s%s"
+        .formatted(courseName, dayText(day), stillCounts ? ", списав его" : "", onCard(childName));
+  }
+
+  /** {@code change_lesson} moving it: «Перенёс урок «Плавание» с 25 декабря на 29 декабря». */
+  static String lessonMoved(
+      String courseName, LocalDate from, LocalDate to, @Nullable String childName) {
+    return "Перенёс урок «%s» с %s на %s%s"
+        .formatted(courseName, dayText(from), dayText(to), onCard(childName));
+  }
+
+  /** {@code change_lesson} undoing a cancellation or a move: «Вернул урок «Плавание» 1 января». */
+  static String lessonRestored(String courseName, LocalDate day, @Nullable String childName) {
+    return "Вернул урок «%s» %s%s".formatted(courseName, dayText(day), onCard(childName));
+  }
+
+  /** {@code add_lesson}: «Добавил урок «Плавание» 30 декабря — Маша». */
+  static String lessonAdded(String courseName, LocalDate day, @Nullable String childName) {
+    return "Добавил урок «%s» %s%s".formatted(courseName, dayText(day), onCard(childName));
   }
 
   /** The Idea status as the app names it. */

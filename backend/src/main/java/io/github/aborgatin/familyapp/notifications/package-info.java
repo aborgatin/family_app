@@ -12,8 +12,9 @@
  * session), {@code notifications → lists} (its events and query API), {@code notifications → sync}
  * (the {@code mute} and {@code folder_mute} tables), {@code notifications → medical} (its {@code
  * MedicineDoseLogged} event), {@code notifications → ideas} (its Idea events), {@code notifications
- * → links} (its events and query API), {@code notifications → home} ({@code ModuleChoices}, for a
- * Trial Module), {@code notifications → error}.
+ * → links} (its events and query API), {@code notifications → lessons} ({@code Courses}, for the
+ * Reminder of a Course due a Payment, spec #330), {@code notifications → home} ({@code
+ * ModuleChoices}, for a Trial Module), {@code notifications → error}.
  */
 @ApplicationModule(displayName = "Notifications")
 package io.github.aborgatin.familyapp.notifications;

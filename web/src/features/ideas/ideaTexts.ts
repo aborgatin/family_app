@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { dayOf, daysFromToday, shortDay, timeOf } from '@/shared/dates';
-import type { FamilyMember } from '@/features/members';
+import { throughAssistant, type FamilyMember } from '@/features/members';
 import type { IdeaComment } from './useIdeaComments';
 import type { Idea } from './useIdeas';
 
@@ -25,13 +25,6 @@ export function ideaDay(t: TFunction, at: string, now: Date): string {
   );
 }
 
-/** «Анна», or «Анна через Claude» for what an Assistant wrote as her (#197). */
-function writer(t: TFunction, member: FamilyMember, via: string | null | undefined): string {
-  return via == null
-    ? member.displayName
-    : t('ideas.through', { name: member.displayName, assistant: via });
-}
-
 /**
  * «Анна · вчера», «Анна через Claude · вчера» when an Assistant suggested it: the author's name
  * and the day the Idea was made; a deleted Member's Ideas keep their name. Just the day while the
@@ -45,7 +38,9 @@ export function ideaByline(
 ): string {
   const day = ideaDay(t, idea.createdAt, now);
   const author = members?.get(idea.authorId);
-  return author === undefined ? day : t('ideas.byline', { name: writer(t, author, idea.via), day });
+  return author === undefined
+    ? day
+    : t('ideas.byline', { name: throughAssistant(t, author.displayName, idea.via), day });
 }
 
 /**
@@ -80,7 +75,7 @@ export function commentByline(
   const member = members?.get(comment.authorId);
   return member === undefined
     ? when
-    : t('ideas.byline', { name: writer(t, member, comment.via), day: when });
+    : t('ideas.byline', { name: throughAssistant(t, member.displayName, comment.via), day: when });
 }
 
 /** The issue's number at the end of its link (`…/issues/123`, `…/pull/123`), if it has one. */

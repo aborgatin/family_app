@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { asApiError, type ApiError } from '@/shared/api';
 import { openedDocuments, UPLOAD_MAX_SIZE } from '@/shared/files';
 import { byId, deleteRow, flushOutbox, requestSync, upsertRow, useRows } from '@/shared/sync';
-import { trimmedOrNone } from '@/shared/text';
+import { compareNames, trimmedOrNone } from '@/shared/text';
 import {
   documentFileUrl,
   documentIdOf,
@@ -32,11 +32,9 @@ export function newDocumentId(): string {
   return crypto.randomUUID();
 }
 
-const byName = new Intl.Collator('ru');
-
 /** Newest first by date; one day's by title, then id. */
 function newestFirst(a: MedicalDocument, b: MedicalDocument): number {
-  return b.date.localeCompare(a.date) || byName.compare(a.title, b.title) || byId(a, b);
+  return b.date.localeCompare(a.date) || compareNames(a.title, b.title) || byId(a, b);
 }
 
 /**

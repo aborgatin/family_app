@@ -66,6 +66,11 @@ table adds it here.
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
+| `course`      | `V62__course.sql`               | client (`newCourseId()`); a Child's or a Member's, seen as a Medical card is; deleted with its Child; deleting it deletes what belongs to it (#332) | #330  |
+| `course_schedule` | `V62__course.sql`           | client: UUID v5 of the day it applies from in the Course's id (`scheduleId`), so one version per Course and day on every device; seen and deleted with its Course (#332) | #330  |
+| `course_payment` | `V63__course_payment.sql`   | client (`newPaymentId()`), random, so Payments recorded on two devices are both kept; `recordedById` and `via` by the server; seen and deleted with its Course (#334) | #330  |
+| `lesson_change` | `V64__lesson_change.sql`     | client: UUID v5 of the scheduled day in the Course's id (`lessonChangeId`), so one change per scheduled Lesson on every device; random (`newLessonId()`) for an added Lesson; seen and deleted with its Course (#335) | #330  |
+| `course_break` | `V65__course_break.sql`      | client (`newBreakId()`), random; one that isn't over per Course; seen and deleted with its Course (#337) | #330  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -106,14 +111,15 @@ rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's is 
 (`YYYY-MM-DD`) in its Habit's id (`checkInId`, #160); a Monthly review's is the month in its
 Member's id (#162); a Module choice's is the Module in its Member's id (#234), a Home block
 choice's the block's code (`block:today`, #237); an Item's link to a Recipe has the Recipe's id in
-its Item's id (#256). Two devices writing it offline push the same id, so
-they write one row and the last write wins, with no second row to resolve. Such a row is not
-delete-wins: an upsert of its deleted id restores it (an Area rating rated again after «—», a day
-checked in again after unchecking it, a month answered again), unless its parent is deleted.
-Delete-wins would make the row unwritable for good once deleted, since the same id is the only one
-it can have; its tables apply operations through `Outcome.upsertRestores` instead of
-`Outcome.deleteWins` (backend.md "`sync`"). A Module choice is never deleted, so the question
-doesn't arise.
+its Item's id (#256); a Course's schedule version has the day it applies from (`YYYY-MM-DD`) in its
+Course's id (#332), a change to a scheduled Lesson that Lesson's day (#335). Two devices writing it
+offline push the same id, so they write one row and the last write wins, with no second row to
+resolve. Such a row is not delete-wins: an upsert of its deleted id restores it (an Area rating
+rated again after «—», a day checked in again after unchecking it, a month answered again), unless
+its parent is deleted. Delete-wins would make the row unwritable for good once deleted, since the
+same id is the only one it can have; its tables apply operations through `Outcome.upsertRestores`
+instead of `Outcome.deleteWins` (backend.md "`sync`"). A Module choice is never deleted, so the
+question doesn't arise.
 
 **Ordering keys.** `child_field.position` is `DOUBLE PRECISION`. A move is one upsert carrying only
 the moved field's `position` (midpoint between its new neighbours, computed by the client in
@@ -128,9 +134,10 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 
 `POST /api/sync/push` with `{"operations": [{table, id, op, fields?}, …]}`:
 
-- `op` is `upsert` (with only the fields the Member changed) or `delete`. An upsert of an unknown
-  id creates the record and must carry every required field; of a known id it changes only the
-  fields it carries.
+- `op` is `upsert` (with only the fields the Member changed) or `delete` (without fields, but for
+  a schedule version's `changedOn`, "Courses" below; every other table ignores them). An upsert of
+  an unknown id creates the record and must carry every required field; of a known id it changes
+  only the fields it carries.
 - **Last write wins per field, by server arrival.** Operations apply in arrival order; no client
   timestamps are sent or used. Two operations changing different fields of one record both stay.
 - **Delete wins.** Any operation on a deleted record, and deleting an unknown or already deleted
@@ -451,8 +458,63 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `sync.read_only`. One row per Member, `folderId`, pulled by its own Member only: the server sets
   it in the operation that creates a Link from the Member's own device, never for a write through an
   Assistant (`via`), an edit or a move. It may name a Folder that is gone or hidden since.
+- **Courses** (`course`, `course_schedule`, ticket #332; owned by `lessons`): a Course names its
+  person, exactly one of `memberId` (the pusher) and `childId`, checked and seen as a Medical card's
+  rows are (`family.Person`): a Child's reaches every Member, a Member's own only that Member, and
+  another's is `lessons.not_found`. A `course` upsert of an unknown id carries the person, `name`
+  (trimmed), `icon` and `iconColor` (`course.icon_invalid`, `course.icon_color_invalid`),
+  `packageLessons` (1–100) and `firstDay` (`YYYY-MM-DD`, the device's day: any past one, as it may
+  have been offline, and no later than tomorrow); by default `packageSum` is `null` (else above 0,
+  up to 1 000 000, two decimals), `packageCurrency` `EUR` (or `RUB`; kept without a sum),
+  `alreadyPaid` 0 (−100–100) and `dueAt` `FIRST_UNPAID` (or `LAST_PAID`). Past a limit is
+  `validation.failed`. An unknown Child is `child.not_found`; with a deleted one the Course is
+  `ignored` (stored as deleted, so its schedule is `ignored` too). An upsert of a known Course
+  changes the fields it carries, never the person or `firstDay` (`value.invalid`). `finishedDay` is
+  set while the Course is finished, `resumedDay` is the day it was last resumed on, kept from then
+  on (#337): each `null` or from the first day to today, with a day's leeway. The app writes with
+  them what finishing and resuming do to the other tables, in one batch: the server doesn't, so rows
+  for days after `finishedDay` may arrive later; they give no Lessons and go when it is resumed. A
+  `course_schedule` upsert carries `courseId`, `appliesFrom` (from the Course's first day to a year
+  ahead) and `weekdays` (ISO numbers, 1 is Monday, maybe none); its id must be the name-based one; a
+  known version changes only its `weekdays`, and a deleted one comes back. No version may apply from
+  a day before the change was made (`appliesFrom` `value.invalid`), or past Lessons would change
+  (#336): that day is `changedOn`, the device's, sent with every upsert and not stored, so a change
+  made offline is taken however late it arrives; without it, today with a day's leeway. By the same
+  day a delete takes only a version still to come (its delete carries `changedOn` too); one that
+  already applied is refused, and so is the Course's first one, whatever day the device says.
+  Deleting a Course, or its Child, deletes all its rows; anything for a deleted Course
+  is `ignored`.
+- **Payments** (`course_payment`, ticket #334; owned by `lessons`): an upsert of an unknown id
+  carries `courseId`, `lessons` (1–100) and `paidDay` (`YYYY-MM-DD`, from a year ago to today, with
+  a day's leeway for another time zone); `sum` is optional (above 0, up to 1 000 000, two decimals)
+  and `currency` the Package's unless said (`EUR` or `RUB`; kept without a sum). Both are the
+  Payment's own: a changed Package leaves them. `recordedById`, the pushing Member, and `via`, the
+  Assistant they wrote through, are the server's, set once: what a push says of them is ignored. An
+  upsert of a known one changes the fields it carries, never the Course; the day it already has is
+  accepted however old, so a repeated push and a late correction work. Past a limit is
+  `validation.failed`. Delete wins.
+- **Changed Lessons** (`lesson_change`, ticket #335; owned by `lessons`): a scheduled Lesson
+  cancelled or moved, or one added outside the schedule. An upsert of an unknown id carries
+  `courseId`, `scheduledDay` (`YYYY-MM-DD`, the day of the schedule whose Lesson it changes, from
+  the Course's first day to two years ahead; `null` or absent for an added Lesson) and `day`, the
+  one the Lesson is on; `cancelled` and `stillCounts` (it uses up a paid Lesson all the same) are
+  `false` unless said, and `stillCounts` always is for a Lesson that isn't cancelled. `day` is from
+  the Course's first day to a year ahead, with a day's leeway for another time zone; the one the
+  Lesson has by the schedule is always accepted. The id of a change to a scheduled
+  Lesson must be the name-based one. An upsert of a known one changes the fields it carries, never
+  `scheduledDay`. Past a limit is `validation.failed`. Deleting the change to a scheduled Lesson
+  undoes it, and an upsert brings it back; an added Lesson is delete-wins. A change whose scheduled
+  day has no Lesson (any more) is stored and pulled like any other: whoever computes the Lessons
+  decides whether it still counts (frontend.md "Lessons").
+- **Breaks** (`course_break`, ticket #337; owned by `lessons`): an upsert of an unknown id carries
+  `courseId` and `firstDay`; `lastDay` is `null` or absent while the end isn't known. An upsert of a
+  known one changes the fields it carries, never the Course. Both days are included, from the
+  Course's first day to a year ahead, with a day's leeway for another time zone, the last not before
+  the first (`validation.failed`). A Course has one Break that isn't over at a time: a second is
+  `course_break.exists`; one whose last day is today counts as over here, as it may be on a device a
+  day ahead. Ended ones stay. Delete wins.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
-  name their person, exactly one of `memberId` and `childId` (`medical.Person`, the one place of the
+  name their person, exactly one of `memberId` and `childId` (`family.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
   `illness` upsert of an unknown id carries the person, `kind` (`ILLNESS` | `CONDITION`) and `name`
   (trimmed, required); `description` and `position` are optional, `ended` starts `false`, and
@@ -683,14 +745,16 @@ auth.required` without one) tells open apps when to pull:
   `item.due_time_without_due_date`, `item.repeat_without_due_date`, `item.assignee_on_private_list`,
   `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
   `illness.condition_takes_notes_only`, `folder.not_found`, `folder.owner_only`,
-  `folder.icon_invalid`, `folder.icon_color_invalid`, `link.address_invalid`,
+  `folder.icon_invalid`, `folder.icon_color_invalid`, `course.icon_invalid`,
+  `course.icon_color_invalid`, `course_break.exists`, `link.address_invalid`,
   `link.address_immutable`, `link.creator_only_to_private`, `link.video_only`,
   `folder_mute.private_folder`; anything else plain, including `child.not_found`,
   `child_field.not_found`, `category.list_not_shopping`, `item.category_not_found`,
-  `mute.not_found`, `pin.not_found`, `folder_pin.not_found`, `folder_mute.not_found` and
-  `module_choice.not_found`, which the app never sends), until closed or the Member's next change;
-  and the next pull is a full one (`since=0`, replacing every local row and re-applying the Outbox
-  as above), which restores the server's copy even of a row the pull since N would not send again.
+  `mute.not_found`, `pin.not_found`, `folder_pin.not_found`, `folder_mute.not_found`,
+  `lessons.not_found` and `module_choice.not_found`, which the app never sends), until closed or the
+  Member's next change; and the next pull is a full one (`since=0`, replacing every local row and
+  re-applying the Outbox as above), which restores the server's copy even of a row the pull since N
+  would not send again.
 - **Owner and logout**: the store records the Member whose data it holds. At login (and at start
   with a session) `AuthGuard` claims it for the Member before the engine starts: kept when it is
   theirs or nobody's, wiped first when it is another Member's, so their Outbox is never sent under

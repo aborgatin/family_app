@@ -101,8 +101,10 @@ export interface RowContentProps {
   /**
    * Shows the whole title, wrapped between words, instead of cutting it with «…»: for a line made
    * of several parts that all count (an Illness event, «22:00 · Ибупрофен 20 мг/мл — 5 мл · 38,5 °C»).
+   * `'twoLines'` wraps it too, but cuts it with «…» at the end of the second line: for a name that
+   * may be long and is shown whole on the screen the row opens (a Course).
    */
-  wrapTitle?: boolean;
+  wrapTitle?: boolean | 'twoLines';
   /**
    * Before the text: an `Initials`, a colour dot. Centred in a slot as wide as an `Initials`, so the
    * texts and the hairlines between rows line up.
@@ -126,9 +128,14 @@ export interface RowCaptionPart {
   tone?: 'destructive';
 }
 
+/** Orange (`attention`): something is near; red (`danger`): it has happened (a debt). */
+type ValueTone = 'attention' | 'danger';
+
 type ListRowProps = RowAction &
   RowContentProps & {
     disabled?: boolean;
+    /** Colours `value`; without it the value is grey. The words must say it too, not the colour alone. */
+    valueTone?: ValueTone;
     /**
      * With `onClick`: a link of its own at the right end of the row, outside the row's button
      * (an Illness event's paperclip, which opens its Document). `label` names it (already
@@ -154,6 +161,7 @@ export function ListRow({
   wrapTitle,
   leading,
   value,
+  valueTone,
   busy = false,
   muted,
   badges,
@@ -174,6 +182,7 @@ export function ListRow({
       wrapTitle={wrapTitle}
       leading={leading}
       value={value}
+      valueTone={valueTone}
       busy={busy}
       muted={muted}
       badges={badges}
@@ -300,6 +309,8 @@ export const TAPPABLE =
 
 const TONES = { label: '', destructive: 'text-destructive', accent: 'text-accent' };
 
+const VALUE_TONES = { attention: 'text-attention', danger: 'text-destructive' };
+
 /** The parts of a row in their order; `chevron` for a row that opens another screen. */
 export function RowInside({
   title,
@@ -310,6 +321,7 @@ export function RowInside({
   wrapTitle = false,
   leading,
   value,
+  valueTone,
   busy = false,
   muted = false,
   badges,
@@ -319,6 +331,7 @@ export function RowInside({
   below,
 }: RowContentProps & {
   tone?: keyof typeof TONES;
+  valueTone?: ValueTone;
   chevron?: boolean;
   /** The title is a text field: it scrolls its own text, and its focus outline mustn't be cut. */
   field?: boolean;
@@ -338,7 +351,7 @@ export function RowInside({
       <span
         className={`min-w-0 flex-1 py-2.5 pointer-fine:py-1.5 ${muted ? 'text-secondary-label' : TONES[tone]}`}
       >
-        <span className={field ? 'block' : wrapTitle ? 'block wrap-break-word' : 'block truncate'}>
+        <span className={field ? 'block' : titleWrap(wrapTitle)}>
           {title}
           {spokenText !== undefined && <span className="sr-only">, {spokenText}</span>}
         </span>
@@ -354,7 +367,11 @@ export function RowInside({
         {badges !== undefined && <span className="mt-1 flex flex-wrap gap-1">{badges}</span>}
       </span>
       {value !== undefined && (
-        <span className="shrink-0 truncate text-secondary-label">{value}</span>
+        <span
+          className={`shrink-0 truncate ${valueTone === undefined ? 'text-secondary-label' : VALUE_TONES[valueTone]}`}
+        >
+          {value}
+        </span>
       )}
       {busy && <Spinner />}
       {chevron && (
@@ -364,6 +381,12 @@ export function RowInside({
       )}
     </>
   );
+}
+
+/** How a title wraps (`RowContentProps.wrapTitle`). */
+function titleWrap(wrapTitle: NonNullable<RowContentProps['wrapTitle']>): string {
+  if (wrapTitle === 'twoLines') return 'line-clamp-2 wrap-break-word';
+  return wrapTitle ? 'block wrap-break-word' : 'block truncate';
 }
 
 /** The `caption` line: small and grey, its `destructive` parts red; nothing without parts. */

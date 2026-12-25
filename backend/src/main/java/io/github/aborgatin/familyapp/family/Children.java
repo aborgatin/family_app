@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -40,6 +41,26 @@ public class Children {
   /** Whether the Child with this id is there: created and not deleted. */
   public boolean present(UUID id) {
     return count("SELECT count(*) FROM child WHERE id = ? AND NOT deleted", id) > 0;
+  }
+
+  /**
+   * Whether a new sync row for {@code person} ({@link Person#of}) is to be stored deleted and
+   * {@code ignored}, because its Child was deleted meanwhile: delete wins, and what was pushed with
+   * the row is then ignored too. Throws {@code notSeen} when {@code viewer} can't see what is the
+   * person's, and {@link #notFound} when the Child was never created.
+   */
+  public boolean deletedMeanwhile(Person person, UUID viewer, Supplier<ApiException> notSeen) {
+    if (!person.visibleTo(viewer)) {
+      throw notSeen.get();
+    }
+    UUID childId = person.childId();
+    if (childId == null) {
+      return false;
+    }
+    if (!known(childId)) {
+      throw notFound(childId);
+    }
+    return !present(childId);
   }
 
   /** The name of the Child with this id while it is there (created and not deleted). */

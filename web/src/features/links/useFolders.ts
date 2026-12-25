@@ -10,6 +10,7 @@ import {
   useTablePulled,
   type LocalLoad,
 } from '@/shared/sync';
+import { compareNames } from '@/shared/text';
 
 /** A Folder as the local store keeps it (the fields the sync pull sends). */
 export interface Folder {
@@ -50,9 +51,6 @@ function marksOf(marks: readonly FolderMark[] | undefined, folderId: string): Fo
   return (marks ?? []).filter((mark) => mark.folderId === folderId);
 }
 
-/** Names compare the Russian way («ё» with «е»), as Lists' do. */
-const byName = new Intl.Collator('ru');
-
 /** Folders are created with an id the client generates (S3). */
 export function newFolderId(): string {
   return crypto.randomUUID();
@@ -88,7 +86,7 @@ export function useFolders() {
         }))
         .sort(
           (a, b) =>
-            Number(b.pinned) - Number(a.pinned) || byName.compare(a.name, b.name) || byId(a, b),
+            Number(b.pinned) - Number(a.pinned) || compareNames(a.name, b.name) || byId(a, b),
         ),
     };
   }, [rows, pins, mutes, pulled]);
