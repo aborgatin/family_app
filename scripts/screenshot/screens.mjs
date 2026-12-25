@@ -1014,6 +1014,9 @@ const viewPictures = async (page, { hasTouch }) => {
   if (hasTouch) {
     const swipe = await swiper(page, pages);
     await swipe(220);
+    // Chrome itself, on any page, can lose a swipe that begins within 0.1 s of one past the end, and
+    // nothing moves to tell when it is done with that one.
+    await page.waitForTimeout(500);
     await at(1);
     await swipe(-220);
     await at(2);
