@@ -47,6 +47,8 @@ export const SYNCED_TABLES = [
   'folder_pin',
   'last_folder',
   'folder_mute',
+  'course',
+  'course_schedule',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -116,6 +118,8 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'idea', table: 'idea_comment', key: 'ideaId' },
     { parent: 'folder', table: 'link', key: 'folderId' },
     { parent: 'folder', table: 'folder_mute', key: 'folderId' },
+    { parent: 'child', table: 'course', key: 'childId' },
+    { parent: 'course', table: 'course_schedule', key: 'courseId' },
   ];
 
 /**
@@ -206,6 +210,9 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   },
   // The Member's own Mutes of Folders (#264), dependent on their Folder, as Lists' Mutes.
   { folder_mute: 'id, folderId' },
+  // «Занятия» (spec #330, #332): Courses, dependent on their Child (none for a Member's own), and
+  // the versions of their schedule, dependent on their Course, one per day, its id from both.
+  { course: 'id, childId', course_schedule: 'id, courseId' },
 ];
 
 interface Meta {

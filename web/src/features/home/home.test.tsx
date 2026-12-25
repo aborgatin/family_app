@@ -18,7 +18,7 @@ describe('Home', () => {
     await screen.findByRole('region', { name: 'Дети' });
     await screen.findByRole('region', { name: 'Закреплённые' });
     await expectHomeBlocks(['Дети', 'Разделы', 'Закреплённые']);
-    for (const row of ['Списки', 'Медкарта', 'Цели и сферы', 'Идеи']) {
+    for (const row of ['Списки', 'Медкарта', 'Цели и сферы', 'Идеи', 'Занятия']) {
       expect(screen.queryByRole('region', { name: row })).not.toBeInTheDocument();
     }
   });
@@ -35,10 +35,11 @@ describe('Home', () => {
       'Медкарта',
       'Цели',
       'Идеи',
+      'Занятия',
       'Поездки',
     ]);
     expect(
-      items.slice(4).map((item) => within(item).getByRole('button').getAttribute('aria-label')),
+      items.slice(5).map((item) => within(item).getByRole('button').getAttribute('aria-label')),
     ).toEqual(['Поездки, скоро']);
     await user.click(await moduleTile('Списки'));
     expect(app.location()).toBe('/lists');

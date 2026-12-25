@@ -101,8 +101,10 @@ export interface RowContentProps {
   /**
    * Shows the whole title, wrapped between words, instead of cutting it with «…»: for a line made
    * of several parts that all count (an Illness event, «22:00 · Ибупрофен 20 мг/мл — 5 мл · 38,5 °C»).
+   * `'twoLines'` wraps it too, but cuts it with «…» at the end of the second line: for a name that
+   * may be long and is shown whole on the screen the row opens (a Course).
    */
-  wrapTitle?: boolean;
+  wrapTitle?: boolean | 'twoLines';
   /**
    * Before the text: an `Initials`, a colour dot. Centred in a slot as wide as an `Initials`, so the
    * texts and the hairlines between rows line up.
@@ -349,7 +351,7 @@ export function RowInside({
       <span
         className={`min-w-0 flex-1 py-2.5 pointer-fine:py-1.5 ${muted ? 'text-secondary-label' : TONES[tone]}`}
       >
-        <span className={field ? 'block' : wrapTitle ? 'block wrap-break-word' : 'block truncate'}>
+        <span className={field ? 'block' : titleWrap(wrapTitle)}>
           {title}
           {spokenText !== undefined && <span className="sr-only">, {spokenText}</span>}
         </span>
@@ -379,6 +381,12 @@ export function RowInside({
       )}
     </>
   );
+}
+
+/** How a title wraps (`RowContentProps.wrapTitle`). */
+function titleWrap(wrapTitle: NonNullable<RowContentProps['wrapTitle']>): string {
+  if (wrapTitle === 'twoLines') return 'line-clamp-2 wrap-break-word';
+  return wrapTitle ? 'block wrap-break-word' : 'block truncate';
 }
 
 /** The `caption` line: small and grey, its `destructive` parts red; nothing without parts. */

@@ -66,6 +66,8 @@ table adds it here.
 | `last_folder` | `V52__links.sql`                | the server, one row per Member; pull-only (#262) | #235  |
 | `folder_mute` | `V53__link_notifications.sql`   | client (`crypto.randomUUID()`) (#264) | #235  |
 | `idea_comment` | `V40__idea_comment.sql`        | client (`newIdeaCommentId()`); an Idea's Discussion, pulled by every Member; append-only (an upsert of a known one changes nothing, a delete is `sync.read_only`); deleted with its Idea; on an unknown Idea `validation.failed`, on a deleted one `ignored` (delete wins); a Question to the author only from another Member; one that `declines` sets the Idea's status to `declined` after it; each sets the Idea's `lastActivityAt` (#192) | #189  |
+| `course`      | `V62__course.sql`               | client (`newCourseId()`); a Child's or a Member's, seen as a Medical card is; deleted with its Child; deleting it deletes what belongs to it (#332) | #330  |
+| `course_schedule` | `V62__course.sql`           | client: UUID v5 of the day it applies from in the Course's id (`scheduleId`), so one version per Course and day on every device; seen and deleted with its Course (#332) | #330  |
 
 Not syncable (server-only, no sync columns, may be hard-deleted): `family` (one row, not exposed
 through the API; it would become syncable, with a migration adding the columns, if it is ever
@@ -106,7 +108,8 @@ rating's is the month (`YYYY-MM`) in its Life area's id (#156); a Check-in's is 
 (`YYYY-MM-DD`) in its Habit's id (`checkInId`, #160); a Monthly review's is the month in its
 Member's id (#162); a Module choice's is the Module in its Member's id (#234), a Home block
 choice's the block's code (`block:today`, #237); an Item's link to a Recipe has the Recipe's id in
-its Item's id (#256). Two devices writing it offline push the same id, so
+its Item's id (#256); a Course's schedule version has the day it applies from (`YYYY-MM-DD`) in its
+Course's id (#332). Two devices writing it offline push the same id, so
 they write one row and the last write wins, with no second row to resolve. Such a row is not
 delete-wins: an upsert of its deleted id restores it (an Area rating rated again after «—», a day
 checked in again after unchecking it, a month answered again), unless its parent is deleted.
@@ -451,8 +454,25 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   `sync.read_only`. One row per Member, `folderId`, pulled by its own Member only: the server sets
   it in the operation that creates a Link from the Member's own device, never for a write through an
   Assistant (`via`), an edit or a move. It may name a Folder that is gone or hidden since.
+- **Courses** (`course`, `course_schedule`, ticket #332; owned by `lessons`): a Course names its
+  person, exactly one of `memberId` (the pusher) and `childId`, checked and seen as a Medical card's
+  rows are (`family.Person`): a Child's reaches every Member, a Member's own only that Member, and
+  another's is `lessons.not_found`. A `course` upsert of an unknown id carries the person, `name`
+  (trimmed), `icon` and `iconColor` (`course.icon_invalid`, `course.icon_color_invalid`),
+  `packageLessons` (1–100) and `firstDay` (`YYYY-MM-DD`, the device's day: any past one, as it may
+  have been offline, and no later than tomorrow); by default `packageSum` is `null` (else above 0,
+  up to 1 000 000, two decimals), `packageCurrency` `EUR` (or `RUB`; kept without a sum),
+  `alreadyPaid` 0 (−100–100) and `dueAt` `FIRST_UNPAID` (or `LAST_PAID`). Past a limit is
+  `validation.failed`. An unknown Child is `child.not_found`; with a deleted one the Course is
+  `ignored` (stored as deleted, so its schedule is `ignored` too). An upsert of a known Course
+  changes the fields it carries, never the person or `firstDay` (`value.invalid`). `finishedDay` is
+  pulled and not written yet. A `course_schedule` upsert carries `courseId`, `appliesFrom` (from the
+  Course's first day to a year ahead) and `weekdays` (ISO numbers, 1 is Monday, maybe none); its id
+  must be the name-based one; a known version changes only its `weekdays`, and a deleted one comes
+  back. Deleting a Course, or its Child, deletes its versions; anything for a deleted Course is
+  `ignored`.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
-  name their person, exactly one of `memberId` and `childId` (`medical.Person`, the one place of the
+  name their person, exactly one of `memberId` and `childId` (`family.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An
   `illness` upsert of an unknown id carries the person, `kind` (`ILLNESS` | `CONDITION`) and `name`
   (trimmed, required); `description` and `position` are optional, `ended` starts `false`, and
@@ -683,11 +703,12 @@ auth.required` without one) tells open apps when to pull:
   `item.due_time_without_due_date`, `item.repeat_without_due_date`, `item.assignee_on_private_list`,
   `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
   `illness.condition_takes_notes_only`, `folder.not_found`, `folder.owner_only`,
-  `folder.icon_invalid`, `folder.icon_color_invalid`, `link.address_invalid`,
-  `link.address_immutable`, `link.creator_only_to_private`, `link.video_only`,
-  `folder_mute.private_folder`; anything else plain, including `child.not_found`,
-  `child_field.not_found`, `category.list_not_shopping`, `item.category_not_found`,
-  `mute.not_found`, `pin.not_found`, `folder_pin.not_found`, `folder_mute.not_found` and
+  `folder.icon_invalid`, `folder.icon_color_invalid`, `course.icon_invalid`,
+  `course.icon_color_invalid`, `link.address_invalid`, `link.address_immutable`,
+  `link.creator_only_to_private`, `link.video_only`, `folder_mute.private_folder`; anything else
+  plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
+  `item.category_not_found`, `mute.not_found`, `pin.not_found`, `folder_pin.not_found`,
+  `folder_mute.not_found`, `lessons.not_found` and
   `module_choice.not_found`, which the app never sends), until closed or the Member's next change;
   and the next pull is a full one (`since=0`, replacing every local row and re-applying the Outbox
   as above), which restores the server's copy even of a row the pull since N would not send again.

@@ -27,6 +27,11 @@ interface SelectRowProps<T extends string> {
   hint?: string;
   /** Decorative, before the label, as a `ListRow`'s (Settings «Тема»'s `IconSquare`). */
   leading?: ReactNode;
+  /**
+   * The pill on a line of its own under the label, at the left: for choices too long to stand beside
+   * the label on a phone (a Course's «на первом неоплаченном уроке»).
+   */
+  stacked?: boolean;
 }
 
 /**
@@ -45,13 +50,16 @@ export function SelectRow<T extends string>({
   subtitle,
   hint,
   leading,
+  stacked = false,
 }: SelectRowProps<T>) {
   const id = useId();
   const { describedBy, invalid } = useSectionRow(name);
 
   return (
     <div className={`${ROW_CLASSES} ${leading === undefined ? '' : LEADING_INSET}`}>
-      <span className={`flex min-w-0 items-center gap-3 py-2.5 ${disabled ? 'opacity-40' : ''}`}>
+      <span
+        className={`flex min-w-0 items-center gap-3 ${stacked ? 'col-span-full pt-2.5' : 'py-2.5'} ${disabled ? 'opacity-40' : ''}`}
+      >
         {leading !== undefined && (
           <span className="flex min-w-8 shrink-0 justify-center pointer-fine:min-w-7">
             {leading}
@@ -66,7 +74,9 @@ export function SelectRow<T extends string>({
           )}
         </span>
       </span>
-      <span className="flex min-w-0 items-center justify-end gap-2">
+      <span
+        className={`flex min-w-0 items-center gap-2 ${stacked ? 'col-span-full pb-1' : 'justify-end'}`}
+      >
         {busy && <Spinner />}
         {hint !== undefined && (
           <span className="text-subhead whitespace-nowrap text-secondary-label">{hint}</span>

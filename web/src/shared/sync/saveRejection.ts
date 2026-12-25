@@ -127,6 +127,11 @@ const REJECTION_KEYS = {
   'folder_mute.not_found': 'sync.saveRejected',
   // The Composer offers «Вопрос к автору» only to other Members: from another client.
   'idea.question_from_author': 'sync.rejected.ideaQuestionFromAuthor',
+  // Another Member's own Course: the pull never brings one, so the app never sends it.
+  'lessons.not_found': 'sync.saveRejected',
+  // From an app newer than the server, as a List's.
+  'course.icon_invalid': 'sync.rejected.listIconInvalid',
+  'course.icon_color_invalid': 'sync.rejected.listIconColorInvalid',
 } as const satisfies Readonly<Record<string, ErrorMessage['key']>>;
 
 export function rejectionMessage(code: string): ErrorMessage {

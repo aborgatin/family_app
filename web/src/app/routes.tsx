@@ -26,6 +26,7 @@ import {
   useModuleOn,
 } from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
+import { COURSE_PATH, CoursePage, LESSONS_PATH, LessonsPage } from '@/features/lessons';
 import {
   DEVICE_VIDEOS_PATH,
   DeviceVideoKeeper,
@@ -171,6 +172,8 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
+          { path: LESSONS_PATH, element: <LessonsPage homePath={HOME_PATH} /> },
+          { path: COURSE_PATH, element: <CoursePage /> },
           { path: LINKS_PATH, element: <LinksPage homePath={HOME_PATH} /> },
           { path: FOLDER_PATH, element: <FolderPage /> },
           { path: FOLDER_SETTINGS_PATH, element: <FolderSettingsPage /> },

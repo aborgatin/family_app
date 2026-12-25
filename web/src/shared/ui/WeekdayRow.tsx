@@ -1,18 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ROW_FRAME, useSectionRow } from './GroupedSection';
-
-const WEEKDAYS = [
-  { number: 1, key: 'monday' },
-  { number: 2, key: 'tuesday' },
-  { number: 3, key: 'wednesday' },
-  { number: 4, key: 'thursday' },
-  { number: 5, key: 'friday' },
-  { number: 6, key: 'saturday' },
-  { number: 7, key: 'sunday' },
-] as const;
-
-/** A day of the week by its ISO number, Monday (1) to Sunday (7). */
-export type Weekday = (typeof WEEKDAYS)[number]['number'];
+import { WEEKDAYS, type Weekday } from './weekdays';
 
 interface WeekdayRowProps {
   /** Already translated; names the days for assistive technology only («Дни недели»). */
