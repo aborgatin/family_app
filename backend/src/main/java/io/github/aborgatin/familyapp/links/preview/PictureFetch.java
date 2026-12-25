@@ -6,7 +6,6 @@ import io.github.aborgatin.familyapp.picture.UnusablePictureException;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -31,18 +30,25 @@ public class PictureFetch {
     this.fetch = fetch;
   }
 
-  /**
-   * What came of asking for a picture: made ready to be kept, or none.
-   *
-   * @param withheld there is none because the site refused it or gave no answer, so asked from
-   *     elsewhere it might give one; not when it is gone, or is no picture that may be kept
-   */
-  public record Got(Optional<Picture> picture, boolean withheld) {
+  /** What came of asking for a picture. */
+  public sealed interface Got {
 
-    /** There is no picture to be had, wherever it is asked from. */
-    public static final Got NONE = new Got(Optional.empty(), false);
+    /** The picture, made ready to be kept. */
+    record Found(Picture picture) implements Got {}
 
-    private static final Got WITHHELD = new Got(Optional.empty(), true);
+    /** It is gone, or is no picture that may be kept: there is none, wherever it is asked from. */
+    record None() implements Got {}
+
+    /** The site refused it: asked from elsewhere it might give it. */
+    record Refused() implements Got {}
+
+    /** There was no answer, or the site failed: another time or from elsewhere there might be. */
+    record NotNow() implements Got {}
+
+    /** Whether asking from elsewhere might give the picture there isn't. */
+    default boolean withheld() {
+      return this instanceof Refused || this instanceof NotNow;
+    }
   }
 
   /** The picture at the address. */
@@ -55,17 +61,21 @@ public class PictureFetch {
     return get(address, brought::get);
   }
 
-  private Got get(URI address, SafeFetch.Way way) {
+  private Got get(URI address, SafeFetch.Fetcher fetcher) {
     try {
       SafeFetch.Fetched file =
-          way.get(address, "image/jpeg,image/png", PagePreviews.MAX_PICTURE_BYTES, SafeFetch.APP);
-      return file.whole() ? new Got(Optional.of(pictures.picture(file.body())), false) : Got.NONE;
+          fetcher.get(
+              address, "image/jpeg,image/png", PagePreviews.MAX_PICTURE_BYTES, SafeFetch.APP);
+      return file.whole() ? new Got.Found(pictures.picture(file.body())) : new Got.None();
     } catch (SafeFetch.GoneException | UnusablePictureException e) {
       log.debug("No picture for a Kept page", e);
-      return Got.NONE;
+      return new Got.None();
+    } catch (SafeFetch.RefusedException e) {
+      log.debug("No picture for a Kept page from here", e);
+      return new Got.Refused();
     } catch (IOException e) {
-      log.debug("No picture for a Kept page now, or for this server", e);
-      return Got.WITHHELD;
+      log.debug("No picture for a Kept page now", e);
+      return new Got.NotNow();
     }
   }
 }

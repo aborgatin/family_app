@@ -65,7 +65,7 @@ class PostPictures {
     boolean whole = false;
     try {
       for (Optional<URI> next = gathering.next(); next.isPresent(); next = gathering.next()) {
-        gathering.got(stopped.getAsBoolean() ? PictureFetch.Got.NONE : fetch.get(next.get()));
+        gathering.got(stopped.getAsBoolean() ? new PictureFetch.Got.None() : fetch.get(next.get()));
       }
       whole = true;
       return gathering.draft();
@@ -98,6 +98,8 @@ class PostPictures {
 
     private boolean withheld;
 
+    private boolean unanswered;
+
     private Gathering(KeptContent content) {
       this.content = content;
       this.wanted = content.parts().stream().flatMap(part -> part.media().stream()).toList();
@@ -118,8 +120,17 @@ class PostPictures {
     /** The {@link #next} one, or that it can't be had. */
     void got(PictureFetch.Got got) {
       KeptMedia.Kind kind = wanted.get(media.size()).kind();
-      media.add(got.picture().map(one -> stored(kind, one, stored)));
+      media.add(
+          got instanceof PictureFetch.Got.Found found
+              ? Optional.of(stored(kind, found.picture(), stored))
+              : Optional.empty());
       withheld |= got.withheld();
+      unanswered |= got instanceof PictureFetch.Got.NotNow;
+    }
+
+    /** Whether one is missing only because there was no answer: another time it may be there. */
+    boolean unanswered() {
+      return unanswered;
     }
 
     /** The page with all of them, once there is no {@link #next}. */

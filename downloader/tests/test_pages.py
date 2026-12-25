@@ -79,9 +79,9 @@ class PagesTest(JobsCase):
             with self.subTest(to):
                 [brought] = self.run_page(self.real("short", Redirect(to)))
                 self.assertEqual(("200", there, b"x"), (brought.said, brought.address, brought.body))
-        self.site.kind = "text/html; charset=windows-1251"
+        self.site.content_type = "text/html; charset=windows-1251"
         [brought] = self.run_page(there)
-        self.assertEqual("text/html; charset=windows-1251", brought.kind)
+        self.assertEqual("text/html; charset=windows-1251", brought.content_type)
 
     # What isn't
 

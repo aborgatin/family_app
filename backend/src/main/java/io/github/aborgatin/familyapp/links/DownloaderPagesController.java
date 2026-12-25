@@ -1,7 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
-import io.github.aborgatin.familyapp.error.ApiException;
-import io.github.aborgatin.familyapp.links.HomePageReading.Next;
+import io.github.aborgatin.familyapp.links.HomePageReading.Ended;
 import io.github.aborgatin.familyapp.links.HomePageReading.Result;
 import io.github.aborgatin.familyapp.links.HomePageReading.Step;
 import io.github.aborgatin.familyapp.links.downloader.Downloader;
@@ -15,7 +14,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -96,7 +94,7 @@ class DownloaderPagesController {
     try { // One byte over tells that it is too large.
       body = request.getInputStream().readNBytes(BroughtAnswers.MAX_BYTES + 1);
     } catch (IOException e) { // It broke off: the job goes on.
-      throw invalid();
+      throw DownloaderController.invalid();
     }
     Answer answer =
         switch (said) {
@@ -104,7 +102,7 @@ class DownloaderPagesController {
           case "NO_CONNECTION" -> new Answer.NoConnection();
           default -> {
             if (!STATUS.matcher(said).matches()) {
-              throw invalid();
+              throw DownloaderController.invalid();
             }
             yield new Answer.Said(Integer.parseInt(said), address, contentType, body);
           }
@@ -112,11 +110,9 @@ class DownloaderPagesController {
     if (downloader != Downloader.HOME) {
       throw DownloaderController.gone();
     }
-    Next next = reading.answered(jobId, step, answer).orElseThrow(DownloaderController::gone);
-    return new Answered(next.step() == null ? null : PageStep.of(next.step()), next.result());
-  }
-
-  private static ApiException invalid() {
-    return new ApiException(HttpStatus.BAD_REQUEST, "request.invalid");
+    return switch (reading.answered(jobId, step, answer).orElseThrow(DownloaderController::gone)) {
+      case Step next -> new Answered(PageStep.of(next), null);
+      case Ended ended -> new Answered(null, ended.result());
+    };
   }
 }

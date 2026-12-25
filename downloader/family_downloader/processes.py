@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import signal
 import subprocess
 import time
@@ -76,6 +77,12 @@ def run(
     if process.returncode != 0:
         raise Failed(said)
     return Said(output.read_bytes(), said)
+
+
+def fresh(folder: Path) -> None:
+    """The folder a program is to run in, empty and for this user only."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True, mode=0o700)
 
 
 def environment(folder: Path, *modules: Path) -> dict[str, str]:

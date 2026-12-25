@@ -1,6 +1,10 @@
 package io.github.aborgatin.familyapp.links;
 
+import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * How a downloader's jobs are taken and given up, videos ({@link VideoDownloads}) and pages ({@link
@@ -27,4 +31,22 @@ final class Takings {
   static final Duration TRY_AGAIN = Duration.ofMinutes(10);
 
   private Takings() {}
+
+  /**
+   * The downloader is still at the job of this table: its taking lapses later, up to {@link
+   * #LONGEST}. {@code false}: it has lapsed, or there is none.
+   */
+  static boolean goesOn(JdbcTemplate jdbc, String table, UUID takeId, Instant now) {
+    return jdbc.update(
+            """
+            UPDATE %s SET lapses_at = least(?, taken_at + ? * interval '1 second')
+            WHERE take_id = ? AND lapses_at > ?
+            """
+                .formatted(table),
+            Timestamp.from(now.plus(LEASE)),
+            LONGEST.toSeconds(),
+            takeId,
+            Timestamp.from(now))
+        == 1;
+  }
 }

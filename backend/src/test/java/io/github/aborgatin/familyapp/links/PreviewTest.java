@@ -214,15 +214,32 @@ abstract class PreviewTest {
 
   /** The page of «film» is asked for again, and after the last try getting it has failed. */
   void triedInVainToTheEnd() throws Exception {
+    everyTry("SAVING", "FAILED");
+    assertThat(kept(boris, film)).isNull();
+  }
+
+  /** The server's tries of the page of «film», and what the Link says until the last and after. */
+  void everyTry(@Nullable String meanwhile, @Nullable String after) throws Exception {
     pagesRead();
-    assertThat(state()).isEqualTo("SAVING");
+    assertThat(state()).isEqualTo(meanwhile);
     clock.later(Duration.ofMinutes(1));
     pagesRead();
-    assertThat(state()).isEqualTo("SAVING");
+    assertThat(state()).isEqualTo(meanwhile);
     clock.later(Duration.ofHours(1));
     pagesRead();
-    assertThat(state()).isEqualTo("FAILED");
-    assertThat(kept(boris, film)).isNull();
+    assertThat(state()).isEqualTo(after);
+  }
+
+  /**
+   * «film» has a Kept page of these posts. Its row says so too: a post that is there, whatever is
+   * still to be read of it.
+   */
+  void assertKept(boolean incomplete, String... texts) throws Exception {
+    assertThat(kept(boris, film)).containsEntry("parts", KeptPageRows.posts(texts));
+    assertThat(SyncRequests.fields(boris, "link", film))
+        .containsEntry("pageState", null)
+        .containsEntry("keptPosts", texts.length)
+        .containsEntry("keptIncomplete", incomplete);
   }
 
   /**

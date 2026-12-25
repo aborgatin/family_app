@@ -1995,15 +1995,15 @@ the cards the Member may see (their own and the Children's); the client still fi
   - `KeptPageSection`, on the Link's screen under the video: the first post's pictures, the author
     and the first post, by the kit's `CutText` whole up to 8 lines; a longer one, and any thread,
     with «Читать полностью». «Сохранено не полностью» stands under it. While there is none:
-    «Сохраняем пост…», or «Не получилось скачать» with «Попробовать ещё раз» (`askForPage`, online
-    only); nothing for a state it doesn't know.
+    «Сохраняем пост…», «Пост сохранится позже», or «Не получилось скачать» with «Попробовать ещё
+    раз» (`askForPage`, online only); nothing for a state it doesn't know.
   - **«⋯»** (#315) is `LinkMenu`, the one place for a Link's entries. «Скачать» gets the video, the
     post (`canAskForPage`: the server says `pageReadable`, and it was never tried or was deleted),
     or both. With a Kept page: «Скачать заново», under which the old one stays, with «Сохраняем
-    пост…» or «Не получилось скачать. Осталась прежняя копия.» (`gettingAgainMessage`); and «Удалить
-    сохранённое», which asks. `removePage` deletes it through the Outbox, so also offline, and
-    clears the Link's summary here at once (the delete's `records`). Getting is online only
-    (`useAskForPage`).
+    пост…», «Пост сохранится позже» or «Не получилось скачать. Осталась прежняя копия.»
+    (`gettingAgainMessage`); and «Удалить сохранённое», which asks. `removePage` deletes it through
+    the Outbox, so also offline, and clears the Link's summary here at once (the delete's
+    `records`). Getting is online only (`useAskForPage`).
   - `LinkReadingPage` has every post whole, from the local store, so also on a cold start offline.
     Back leads to the Link, which keeps where it was opened from (`LinkStateScope`).
   - **Pictures** (#310): a post's `media`, in the source's order, shown by `PostMedia` in the kit's

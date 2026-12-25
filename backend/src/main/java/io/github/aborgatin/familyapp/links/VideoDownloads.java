@@ -195,17 +195,7 @@ class VideoDownloads {
       }
       show(job.get().linkId(), VideoState.DOWNLOADING);
     }
-    Timestamp now = Timestamp.from(clock.instant());
-    return jdbc.update(
-            """
-            UPDATE video_download SET lapses_at = least(?, taken_at + ? * interval '1 second')
-            WHERE take_id = ? AND lapses_at > ?
-            """,
-            Timestamp.from(clock.instant().plus(Takings.LEASE)),
-            Takings.LONGEST.toSeconds(),
-            takeId,
-            now)
-        == 1;
+    return Takings.goesOn(jdbc, "video_download", takeId, clock.instant());
   }
 
   /**

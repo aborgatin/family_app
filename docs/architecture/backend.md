@@ -1403,7 +1403,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       most 5 MB a page, and the readers bound the pages): after a restart the job lapses and is
       given out again.
     - Pictures are got by the server, at most three in one answer, as the program waits for it; one
-      the server is refused is the next step. One not to be had at home either is final.
+      the server is refused is the next step. One refused at home too, gone or no picture is final.
+      One that got no answer there is not: the page is kept without it meanwhile, and the job is
+      given out again, within the numbers above.
     - **The contract**, with the home key only: `POST /api/downloader/pages` → `200 {id, step,
       address, headers, maxBytes}` or `204` (always, for the server's key); `POST
       …/{id}/{step}`, the body of a 200 as the request's (`application/octet-stream`), with
@@ -2230,6 +2232,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `links.ThreadsPage` | a test that needs a Threads page: made-up posts in the shape of a real one |
   | `links.InstagramPage` | a test that needs the embed page of an Instagram post: a made-up carousel, single picture or video |
   | `links.TelegramPage` | a test that needs the embed page of a Telegram post: made-up, in the shape of a real one |
+  | `links.TestDownloader` | a test that needs a downloader, the server's or the home one: takes jobs and reports them |
+  | `links.HomeComputer` | a test of pages from the home downloader: what each address answers at home, and page jobs done to their end |
   | `links.KeptPageRows` | a test of what comes after a page was read: a Link's Kept page, written as the server stores it |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
