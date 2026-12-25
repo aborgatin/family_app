@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links.page;
 
+import io.github.aborgatin.familyapp.links.page.Sources.Reading.Found;
 import io.github.aborgatin.familyapp.links.preview.PageFetch;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.NotReadException;
 import java.net.URI;
@@ -17,7 +18,8 @@ interface SourceReader {
   /**
    * What the page at the address, one it {@link #knows}, says; empty when there is nothing to keep
    * there. {@link NotReadException} from the fetch goes through, and is thrown for a page that
-   * answers but doesn't give the post ({@code refused}). It needn't keep to the limits.
+   * answers but doesn't give the post ({@code REFUSED}); once there is something to keep, it ends
+   * the reading instead, as {@link Found#stopped}. It needn't keep to the limits.
    */
-  Optional<KeptContent> read(URI address, PageFetch pages) throws NotReadException;
+  Optional<Found> read(URI address, PageFetch pages) throws NotReadException;
 }

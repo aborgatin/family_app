@@ -35,8 +35,7 @@ public class PictureFetch {
   public Optional<Picture> get(URI address) {
     try {
       SafeFetch.Fetched file =
-          fetch.get(
-              address, "image/jpeg,image/png", PagePreviews.MAX_PICTURE_BYTES, PageFetch.AGENT);
+          fetch.get(address, "image/jpeg,image/png", PagePreviews.MAX_PICTURE_BYTES, SafeFetch.APP);
       return file.whole() ? Optional.of(pictures.picture(file.body())) : Optional.empty();
     } catch (IOException | UnusablePictureException e) {
       log.debug("No picture for a Kept page", e);

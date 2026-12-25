@@ -3,7 +3,7 @@ import { throwIfTooLong } from '@/shared/api';
 import { sortableTime } from '@/shared/dates';
 import { isLink } from '@/shared/links';
 import { formatNumber } from '@/shared/numbers';
-import { byId, flushOutbox, requestSync, upsertRow, useRows, useSyncedRows } from '@/shared/sync';
+import { byId, onServer, upsertRow, useRows, useSyncedRows } from '@/shared/sync';
 import { trimmedOrNone } from '@/shared/text';
 import { uploadCover } from './coversApi';
 import { TEXT_MAX, wholeNumber, type NumberField } from './recipeLimits';
@@ -158,11 +158,10 @@ export function useRecipes() {
    * Uploads the photo as the cover, in place of any. Online only: it first sends the Outbox, so the
    * Recipe is on the server; rejects with the `ApiError` (`network.unavailable` offline).
    */
-  const setCover = useCallback(async (recipe: Recipe, photo: File) => {
-    await flushOutbox();
-    await uploadCover(recipe.id, photo);
-    requestSync();
-  }, []);
+  const setCover = useCallback(
+    (recipe: Recipe, photo: File) => onServer(() => uploadCover(recipe.id, photo)),
+    [],
+  );
 
   const removeCover = useCallback((recipe: Recipe) => save(recipe.id, { coverId: null }), [save]);
 

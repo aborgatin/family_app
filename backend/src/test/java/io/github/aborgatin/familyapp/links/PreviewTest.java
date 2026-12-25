@@ -193,8 +193,8 @@ abstract class PreviewTest {
   }
 
   /**
-   * Waits until every page due by now was read to be kept: they are read one at a time, the longest
-   * due first, so one that becomes due now is read last.
+   * Waits until every page due by now was read for its Kept page: they are read one at a time, the
+   * longest due first, so one that becomes due now is read last.
    */
   void pagesRead() throws Exception {
     pagesRead(cinema);

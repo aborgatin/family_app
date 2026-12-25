@@ -31,8 +31,8 @@ import org.springframework.context.annotation.Primary;
 
 /**
  * No picture of a post stays behind when the app stops between an object and its row (spec #305,
- * ticket #310): neither one of a deleted Link nor one got for a page that wasn't kept yet. The
- * database and the store outlive the runs of the app.
+ * ticket #310): neither one of a deleted Link, nor one of a Kept page replaced since, nor one got
+ * for a page that wasn't kept yet. The database and the store outlive the runs of the app.
  */
 class PostPicturesSurviveRestartTest {
 
@@ -41,7 +41,13 @@ class PostPicturesSurviveRestartTest {
   static final Instant START = Instant.parse("2026-12-22T10:00:00Z");
   static final String DELETED = ThreadsPage.address("olga.hike", 1);
   static final String BEING_READ = ThreadsPage.address("olga.hike", 5);
+  static final String QUICK = "http://pictures.example/quick.jpg?e=1";
   static final String SLOW = "http://pictures.example/slow.jpg?e=1";
+
+  /** The first post of a thread, whose page isn't got at first, and the second, which is saved. */
+  static final String FIRST = ThreadsPage.address("petr.primer", 1);
+
+  static final String REPLACED = ThreadsPage.address("petr.primer", 2);
 
   static final CountDownLatch beingRead = new CountDownLatch(1);
 
@@ -59,21 +65,29 @@ class PostPicturesSurviveRestartTest {
     @Primary
     FakeInternet sites() throws IOException {
       FakeInternet internet = new FakeInternet();
-      String quick = "http://pictures.example/quick.jpg?e=1";
-      internet.answers(quick, 200, "image/jpeg", Photos.jpeg(30, 20));
+      internet.answers(QUICK, 200, "image/jpeg", Photos.jpeg(30, 20));
       internet.answers(SLOW, 200, "image/jpeg", Photos.jpeg(40, 20));
       if (beingRead.getCount() > 0) {
         internet.neverAnswers(SLOW, beingRead);
       }
       internet.page(
-          DELETED, ThreadsPage.of("olga.hike", "Раз").shows(1, ThreadsPage.picture(quick)).html());
+          DELETED, ThreadsPage.of("olga.hike", "Раз").shows(1, ThreadsPage.picture(QUICK)).html());
       internet.page(
           BEING_READ,
           ThreadsPage.at("olga.hike", 5, "Два")
-              .shows(5, ThreadsPage.picture(quick), ThreadsPage.picture(SLOW))
+              .shows(5, ThreadsPage.picture(QUICK), ThreadsPage.picture(SLOW))
               .html());
+      internet.answers(FIRST, 503, "text/html", new byte[0]);
+      internet.page(REPLACED, thread(2).more().html());
       return internet;
     }
+  }
+
+  /** The page of this post of a thread of two, each with a picture. */
+  private static ThreadsPage thread(int number) {
+    return ThreadsPage.within("petr.primer", number, "Раз", "Два")
+        .shows(1, ThreadsPage.picture(QUICK))
+        .shows(2, ThreadsPage.picture(QUICK));
   }
 
   /** The app was stopped for a day. */
@@ -92,6 +106,8 @@ class PostPicturesSurviveRestartTest {
     HttpDevice anna = new HttpDevice();
     UUID folder = UUID.randomUUID();
     UUID deleted = UUID.randomUUID();
+    Set<String> replacing;
+    Set<String> left;
     try (ConfigurableApplicationContext app = startApp()) {
       app.getBean(TestClock.class).set(START);
       anna.at(app).send("GET", "/api/auth/session", null);
@@ -104,21 +120,28 @@ class PostPicturesSurviveRestartTest {
           """);
       anna.pushApplied(LinkOperations.folder(folder, "Кино", "PRIVATE"));
       anna.pushApplied(LinkOperations.link(deleted, folder, DELETED));
-      LockWaits.waitUntil(() -> pictures(anna).size() == 1);
+      anna.pushApplied(LinkOperations.link(UUID.randomUUID(), folder, REPLACED));
+      LockWaits.waitUntil(() -> pictures(anna).size() == 3);
       store.failDeletes();
       anna.pushApplied(SyncRequests.delete("link", deleted));
+      Set<String> replaced = pictures(anna);
+      app.getBean(FakeInternet.class).page(FIRST, thread(1).html());
+      // Late enough for the thread's second try, which comes before the new Link's first.
+      app.getBean(TestClock.class).set(START.plusSeconds(90));
       anna.pushApplied(LinkOperations.link(UUID.randomUUID(), folder, BEING_READ));
       assertThat(beingRead.await(10, TimeUnit.SECONDS)).isTrue();
-      assertThat(store.keys()).hasSize(2);
+      replacing = pictures(anna);
+      assertThat(replacing).hasSize(2).doesNotContainAnyElementsOf(replaced);
+      left = store.keys();
+      assertThat(left).hasSize(6).containsAll(replacing).containsAll(replaced);
     }
-    Set<String> left = store.keys();
     store.allowDeletes();
 
     try (ConfigurableApplicationContext app = startApp(Later.class)) {
       anna.at(app);
-      LockWaits.waitUntil(() -> pictures(anna).size() == 2);
+      LockWaits.waitUntil(() -> pictures(anna).size() == 4);
       LockWaits.waitUntil(() -> store.keys().equals(pictures(anna)));
-      assertThat(store.keys()).doesNotContainAnyElementsOf(left);
+      assertThat(store.keys()).filteredOn(left::contains).hasSameElementsAs(replacing);
     }
   }
 

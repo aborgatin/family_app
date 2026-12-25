@@ -3,6 +3,7 @@ package io.github.aborgatin.familyapp.links.page;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.aborgatin.familyapp.links.page.Sources.Reading.Found;
 import io.github.aborgatin.familyapp.links.preview.PageFetch;
 import io.github.aborgatin.familyapp.links.preview.PageFetch.NotReadException;
 import java.net.URI;
@@ -63,13 +64,15 @@ class InstagramReader implements SourceReader {
 
   /** Nothing is asked about a Reel, so that no failure is told of what has nothing to keep. */
   @Override
-  public Optional<KeptContent> read(URI address, PageFetch pages) throws NotReadException {
+  public Optional<Found> read(URI address, PageFetch pages) throws NotReadException {
     if (VIDEO.matcher(address.getPath()).matches()) {
       return Optional.empty();
     }
     boolean shared = SHARED.matcher(address.getPath()).matches();
     Matcher post = POST.matcher((shared ? ledTo(address, pages) : address).getPath());
-    return post.matches() ? post(post.group(2), pages) : Optional.empty();
+    return post.matches()
+        ? post(post.group(2), pages).map(content -> new Found(content, null))
+        : Optional.empty();
   }
 
   /** Where the shared address redirects to: a post, or something else of Instagram's. */

@@ -5,7 +5,7 @@ import { CutText, GroupedSection, ListRow } from '@/shared/ui';
 import { linkReadingPath } from './linksPaths';
 import { PostMedia } from './PostMedia';
 import { useAsking } from './useAsking';
-import { keepingState, keptPageHeading, useKeptPage } from './useKeptPage';
+import { keepingState, keptPageHeading, keptPageMessages, useKeptPage } from './useKeptPage';
 import type { Link, Links } from './useLinks';
 
 /** A longer post, and any thread, is read whole on its own screen. */
@@ -37,10 +37,7 @@ export function KeptPageSection({
   return (
     <>
       <PostMedia link={link} post={first} />
-      <GroupedSection
-        label={heading}
-        messages={[link.keptIncomplete === true && { text: t('links.page.incomplete') }]}
-      >
+      <GroupedSection label={heading} messages={keptPageMessages(link, t)}>
         <CutText
           heading={heading}
           text={first?.text ?? ''}

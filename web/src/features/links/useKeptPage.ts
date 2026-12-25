@@ -99,6 +99,11 @@ export function keptPageHeading({ author, posts }: KeptPage, t: TFunction): stri
     : author;
 }
 
+/** What stands under the Kept page, wherever it is shown: whether it was kept only in part. */
+export function keptPageMessages({ keptIncomplete }: Link, t: TFunction) {
+  return [keptIncomplete === true && { text: t('links.page.incomplete') }];
+}
+
 /** What there is to say of a page that isn't kept; of any other state, nothing. */
 const STATES = {
   SAVING: { title: 'links.page.saving', row: 'links.page.rowSaving', retry: false },

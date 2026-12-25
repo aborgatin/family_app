@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { vi } from 'vitest';
 import { MEGABYTE } from './deviceVideos';
-import { linkRow } from './links';
+import { linkRow, takesAsking } from './links';
 import { network } from './network';
 import { server } from './server';
 import { syncServer } from './syncServer';
@@ -124,25 +124,24 @@ export function videosServer({ maxBytes = 1024 * MEGABYTE } = {}) {
  * video a Member asked for, each being looked for since, `titles` what the server had them called.
  */
 export function downloaderServer({ on = true } = {}) {
-  const asked: string[] = [];
   const titles: unknown[] = [];
+  const downloads = '/api/links/videos/downloads';
+  const asked = takesAsking(downloads, (row) => {
+    titles.push(row?.title);
+    return { videoState: row?.videoState === 'LONG' ? 'DOWNLOADING' : 'CHECKING' };
+  });
   server.use(
     http.get('/api/links/videos', () =>
       HttpResponse.json({ maxBytes: 500 * MEGABYTE, downloads: on }),
     ),
-    http.post<never, { linkId: string }>('/api/links/videos/downloads', async ({ request }) => {
-      if (!on) {
-        return HttpResponse.json({ code: 'link.downloads_off', params: {} }, { status: 409 });
-      }
-      const { linkId } = await request.json();
-      const row = syncServer.row('link', linkId);
-      asked.push(linkId);
-      titles.push(row?.title);
-      const long = row?.videoState === 'LONG';
-      syncServer.change('link', linkId, { videoState: long ? 'DOWNLOADING' : 'CHECKING' });
-      return new HttpResponse(null, { status: 204 });
-    }),
   );
+  if (!on) {
+    server.use(
+      http.post(downloads, () =>
+        HttpResponse.json({ code: 'link.downloads_off', params: {} }, { status: 409 }),
+      ),
+    );
+  }
   return { asked, titles };
 }
 

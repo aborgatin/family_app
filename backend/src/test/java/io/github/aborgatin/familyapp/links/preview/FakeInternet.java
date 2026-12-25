@@ -34,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -131,8 +132,7 @@ public final class FakeInternet implements Internet, DisposableBean {
 
   /** What answers the address counts {@code asked} down first, and waits for {@code answer}. */
   public void held(String address, CountDownLatch asked, CountDownLatch answer) {
-    HttpHandler answered = answers.get(address);
-    handles(
+    beforeAnswering(
         address,
         exchange -> {
           asked.countDown();
@@ -141,7 +141,6 @@ public final class FakeInternet implements Internet, DisposableBean {
           } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
           }
-          answered.handle(exchange);
         });
   }
 
@@ -156,6 +155,17 @@ public final class FakeInternet implements Internet, DisposableBean {
           } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
           }
+        });
+  }
+
+  /** Does this with every request for the address, then answers it as already said. */
+  public void beforeAnswering(String address, Consumer<HttpExchange> first) {
+    HttpHandler answer = answers.get(address);
+    handles(
+        address,
+        exchange -> {
+          first.accept(exchange);
+          answer.handle(exchange);
         });
   }
 

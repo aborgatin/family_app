@@ -1,6 +1,9 @@
 import { screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { anna, fixtureId } from './fixtures';
 import { listIconOf, visibilityBadgeOf } from './listIcon';
+import { server } from './server';
+import { syncServer } from './syncServer';
 
 /*
  * The «Ссылки» fakes (spec #235): `folder`, `link`, `folder_pin`, `folder_mute` and `last_folder`
@@ -110,6 +113,26 @@ export function keptPage(
       keptIncomplete: incomplete,
     },
   };
+}
+
+/**
+ * The server takes what a Member asks it to get for a Link, at `path`: the Links asked for. Each
+ * then changes by `change` of its row, for the next pull.
+ */
+export function takesAsking(
+  path: string,
+  change: (row: Record<string, unknown> | undefined) => Record<string, unknown>,
+): string[] {
+  const asked: string[] = [];
+  server.use(
+    http.post<never, { linkId: string }>(path, async ({ request }) => {
+      const { linkId } = await request.json();
+      asked.push(linkId);
+      syncServer.change('link', linkId, change(syncServer.row('link', linkId)));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return asked;
 }
 
 /** The `n`th Pin of a Folder (only the Member's own ever arrive). */

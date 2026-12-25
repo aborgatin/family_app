@@ -3,8 +3,8 @@ import { useLocation, useParams } from 'react-router';
 import { GroupedSection, LinkStateScope, Page, Sections, TextRow } from '@/shared/ui';
 import { LinksMissing } from './LinksMissing';
 import { linkPath } from './linksPaths';
-import { keptPageHeading, useKeptPage } from './useKeptPage';
 import { PostMedia } from './PostMedia';
+import { keptPageHeading, keptPageMessages, useKeptPage } from './useKeptPage';
 import { useLinks, type Link } from './useLinks';
 
 /**
@@ -38,10 +38,8 @@ function Reading({ link }: { link: Link }) {
       ) : (
         <Page title={keptPageHeading(page, t)} back={back}>
           <Sections>
-            <GroupedSection
-              messages={[link.keptIncomplete === true && { text: t('links.page.incomplete') }]}
-            >
-              {/* A post never moves in its Kept page, so its place is its key. */}
+            <GroupedSection messages={keptPageMessages(link, t)}>
+              {/* Posts have no ids. One moves only when the thread's start is got later. */}
               {page.posts.map(
                 (post, place) =>
                   (post.text !== '' || post.media.length > 0) && (
