@@ -90,6 +90,11 @@ export function usePictureMoves(
     setPlace(next);
     setSaid(nameOf(items[next], next + 1, count, t));
     current.scrollTo({ left: next * current.clientWidth });
+    // The focus doesn't stay on one that is out of sight now.
+    const { activeElement } = document;
+    if (activeElement !== current && current.contains(activeElement)) {
+      current.focus({ preventScroll: true });
+    }
   }
 
   function onKeyDown(event: KeyboardEvent) {

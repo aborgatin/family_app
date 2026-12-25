@@ -73,7 +73,7 @@ describe('The screen of a Link', () => {
     expect(strips()).toHaveLength(1);
     expectBefore(strip(0), screen.getByText('anna.kino'));
     expectBefore(strip(0), text);
-    expect(within(strip(0)).getAllByRole('img')).toHaveLength(16);
+    expect(within(strip(0)).getAllByRole('button')).toHaveLength(16);
     await shown(['p1', 'p2']);
     expect(screen.getByText('1/16')).toBeInTheDocument();
     act(() => {
