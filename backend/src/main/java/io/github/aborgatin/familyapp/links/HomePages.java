@@ -25,6 +25,8 @@ class HomePages {
   /** A job just taken: {@code id} is the taking's. */
   record Taken(UUID id, String address) {}
 
+  private record Given(Taken job, boolean savedBefore) {}
+
   private record Running(UUID linkId, int takings) {}
 
   private final JdbcTemplate jdbc;
@@ -32,39 +34,60 @@ class HomePages {
   private final SyncLock lock;
   private final Clock clock;
   private final DownloaderKeys keys;
+  private final SavedLinksPace pace;
 
-  HomePages(JdbcTemplate jdbc, KeptPages pages, SyncLock lock, Clock clock, DownloaderKeys keys) {
+  HomePages(
+      JdbcTemplate jdbc,
+      KeptPages pages,
+      SyncLock lock,
+      Clock clock,
+      DownloaderKeys keys,
+      SavedLinksPace pace) {
     this.jdbc = jdbc;
     this.pages = pages;
     this.lock = lock;
     this.clock = clock;
     this.keys = keys;
+    this.pace = pace;
   }
 
-  /** The job waiting longest, now taken, or empty. */
+  /**
+   * The job waiting longest, now taken, or empty. Those of Links saved before Kept pages come after
+   * all others, the newest first, as {@link SavedLinksPace} allows.
+   */
   @Transactional
   Optional<Taken> take() {
     endLost();
     Instant now = clock.instant();
-    return jdbc
-        .query(
-            """
+    Optional<Given> given =
+        jdbc
+            .query(
+                """
             UPDATE pending_kept_page SET take_id = gen_random_uuid(), taken_at = ?, lapses_at = ?,
               takings = takings + 1, gives_up_at = ?
             WHERE link_id = (
               SELECT link_id FROM pending_kept_page
               WHERE for_home AND due_at <= ? AND (take_id IS NULL OR lapses_at <= ?)
-              ORDER BY due_at, link_id LIMIT 1 FOR UPDATE SKIP LOCKED)
-            RETURNING take_id, address
+                AND (saved_at IS NULL OR ?)
+              ORDER BY saved_at DESC NULLS FIRST, due_at, link_id LIMIT 1 FOR UPDATE SKIP LOCKED)
+            RETURNING take_id, address, saved_at IS NOT NULL AS saved_before
             """,
-            (row, i) -> new Taken(row.getObject("take_id", UUID.class), row.getString("address")),
-            Timestamp.from(now),
-            Timestamp.from(now.plus(Takings.LEASE)),
-            Timestamp.from(now.plus(Takings.WAIT_FOR_HOME)),
-            Timestamp.from(now),
-            Timestamp.from(now))
-        .stream()
-        .findFirst();
+                (row, i) ->
+                    new Given(
+                        new Taken(row.getObject("take_id", UUID.class), row.getString("address")),
+                        row.getBoolean("saved_before")),
+                Timestamp.from(now),
+                Timestamp.from(now.plus(Takings.LEASE)),
+                Timestamp.from(now.plus(Takings.WAIT_FOR_HOME)),
+                Timestamp.from(now),
+                Timestamp.from(now),
+                pace.allows(true))
+            .stream()
+            .findFirst();
+    if (given.isPresent() && given.get().savedBefore()) {
+      pace.begun(true);
+    }
+    return given.map(Given::job);
   }
 
   /** The downloader is still at the job; {@code false}: it is no longer its. */

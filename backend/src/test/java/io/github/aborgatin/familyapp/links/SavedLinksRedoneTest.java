@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
-import io.github.aborgatin.familyapp.links.InstallationBeforeShortTitles.Running;
+import io.github.aborgatin.familyapp.links.EarlierInstallation.Running;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
 import io.github.aborgatin.familyapp.recipes.Photos;
 import java.time.Duration;
@@ -56,7 +56,7 @@ class SavedLinksRedoneTest {
   static final String ARTICLE_TITLE =
       "Как выбрать велосипед для ребёнка: размер колёс, вес рамы и…";
 
-  final InstallationBeforeShortTitles installation = new InstallationBeforeShortTitles();
+  final EarlierInstallation installation = new EarlierInstallation("59");
 
   /** Saved last, so once it is redone every other one was tried. */
   UUID last() {

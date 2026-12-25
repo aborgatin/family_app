@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.links;
 
+import io.github.aborgatin.familyapp.links.page.Sources;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -30,24 +31,35 @@ class PendingKeptPages {
    */
   record Pending(UUID linkId, String address, boolean last, boolean over) {}
 
-  private record DueRow(UUID linkId, String address, int attempts) {}
+  private record DueRow(UUID linkId, String address, int attempts, boolean savedBefore) {}
 
   private final JdbcTemplate jdbc;
   private final ApplicationEventPublisher events;
   private final Clock clock;
+  private final Sources sources;
+  private final SavedLinksPace pace;
 
   /** The Link whose page was taken last, until the next is; a restart reads none. */
   @Nullable private volatile UUID beingRead;
 
-  PendingKeptPages(JdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock) {
+  PendingKeptPages(
+      JdbcTemplate jdbc,
+      ApplicationEventPublisher events,
+      Clock clock,
+      Sources sources,
+      SavedLinksPace pace) {
     this.jdbc = jdbc;
     this.events = events;
     this.clock = clock;
+    this.sources = sources;
+    this.pace = pace;
   }
 
   /**
    * Has the Link's page read now: with all its tries, or, when it only waits for its next try, with
-   * those it has left. One that is being read stays as it is.
+   * those it has left. One that is being read stays as it is. That of a Link saved before Kept
+   * pages is as any other from now on, with all its tries, also when it waited for the home
+   * downloader: nobody was told of those it had.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   void add(UUID linkId, String address) {
@@ -56,7 +68,10 @@ class PendingKeptPages {
         jdbc.update(
             """
             INSERT INTO pending_kept_page (link_id, address, due_at) VALUES (?, ?, ?)
-            ON CONFLICT (link_id) DO NOTHING
+            ON CONFLICT (link_id) DO UPDATE SET attempts = 0, due_at = EXCLUDED.due_at,
+              saved_at = NULL, for_home = FALSE, gives_up_at = NULL, takings = 0,
+              take_id = NULL, taken_at = NULL, lapses_at = NULL
+            WHERE pending_kept_page.saved_at IS NOT NULL
             """,
             linkId,
             address,
@@ -76,26 +91,21 @@ class PendingKeptPages {
   /**
    * The page longest due, or empty; the one taken before is read by now. The attempt counts from
    * here, so one that takes the app down with it is not repeated forever either; {@link #forget}
-   * ends them.
+   * ends them. The Links saved before Kept pages come after all others, the newest first, as {@link
+   * SavedLinksPace} allows; those of no known source are passed over.
    */
   @Transactional
   Optional<Pending> takeDue() {
     Timestamp now = Timestamp.from(clock.instant());
-    Optional<DueRow> due =
-        jdbc
-            .query(
-                """
-                SELECT link_id, address, attempts FROM pending_kept_page
-                WHERE NOT for_home AND due_at <= ? ORDER BY due_at, link_id LIMIT 1 FOR UPDATE
-                """,
-                (row, i) ->
-                    new DueRow(
-                        row.getObject("link_id", UUID.class),
-                        row.getString("address"),
-                        row.getInt("attempts")),
-                now)
-            .stream()
-            .findFirst();
+    boolean savedBeforeToo = pace.allows(false);
+    Optional<DueRow> due = longestDue(now, savedBeforeToo);
+    while (due.isPresent() && due.get().savedBefore() && !sources.know(due.get().address())) {
+      forget(due.get().linkId());
+      due = longestDue(now, savedBeforeToo);
+    }
+    if (due.isPresent() && due.get().savedBefore()) {
+      pace.begun(false);
+    }
     beingRead = due.map(DueRow::linkId).orElse(null);
     due.ifPresent(
         row ->
@@ -110,6 +120,27 @@ class PendingKeptPages {
                 row.address(),
                 row.attempts() + 1 >= PageTries.MAX,
                 row.attempts() >= PageTries.MAX));
+  }
+
+  private Optional<DueRow> longestDue(Timestamp now, boolean savedBeforeToo) {
+    return jdbc
+        .query(
+            """
+            SELECT link_id, address, attempts, saved_at IS NOT NULL AS saved_before
+            FROM pending_kept_page
+            WHERE NOT for_home AND due_at <= ? AND (saved_at IS NULL OR ?)
+            ORDER BY saved_at DESC NULLS FIRST, due_at, link_id LIMIT 1 FOR UPDATE
+            """,
+            (row, i) ->
+                new DueRow(
+                    row.getObject("link_id", UUID.class),
+                    row.getString("address"),
+                    row.getInt("attempts"),
+                    row.getBoolean("saved_before")),
+            now,
+            savedBeforeToo)
+        .stream()
+        .findFirst();
   }
 
   /**
@@ -130,10 +161,15 @@ class PendingKeptPages {
         > 0;
   }
 
-  /** Whether the Link's page waits for the home downloader, or is being got there. */
+  /**
+   * Whether the Link's page waits for the home downloader, or is being got there; not of a Link
+   * saved before Kept pages, which waits without a word.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   boolean isForHome(UUID linkId) {
-    return exists("SELECT 1 FROM pending_kept_page WHERE link_id = ? AND for_home", linkId);
+    return exists(
+        "SELECT 1 FROM pending_kept_page WHERE link_id = ? AND for_home AND saved_at IS NULL",
+        linkId);
   }
 
   /** Whether the Link's page is still to be read. */

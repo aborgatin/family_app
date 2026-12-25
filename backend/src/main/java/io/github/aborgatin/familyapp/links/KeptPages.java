@@ -202,8 +202,8 @@ class KeptPages implements SyncableTable {
 
   /**
    * The server's tries of the Link's page are over: it waits for the home downloader, if one is set
-   * up, and else has failed. Of a rest that waits there the Link says nothing, unless a Member
-   * asked for the page.
+   * up, and else has failed. The Link says so only when it said that it is being kept: not of a
+   * rest that waits there, nor when it was saved before Kept pages.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   void giveUpHere(UUID linkId) {
@@ -211,7 +211,7 @@ class KeptPages implements SyncableTable {
       end(linkId, PageState.FAILED);
     } else if (pending.sendHome(linkId)) {
       Link link = linkOf(linkId);
-      if (link.kept() == null || link.pageState() == PageState.SAVING) {
+      if (link.pageState() == PageState.SAVING) {
         link.changePageState(PageState.WAITING_FOR_HOME);
         links.saveAndFlush(link);
       }
@@ -230,11 +230,12 @@ class KeptPages implements SyncableTable {
 
   /**
    * A Link that has a Kept page keeps it, and says that getting it again failed, whatever the
-   * reason, only when a Member asked for that: of a rest that never came it says nothing.
+   * reason. A failure shows only when the Link said that its page is on the way: not of a rest that
+   * never came, nor of a Link saved before Kept pages.
    */
   private void endWithoutNew(Link link, PageState state) {
-    if (link.kept() == null) {
-      link.changePageState(state);
+    if (link.kept() == null && state == PageState.NOTHING) {
+      link.changePageState(PageState.NOTHING);
     } else if (link.pageState() == PageState.SAVING
         || link.pageState() == PageState.WAITING_FOR_HOME) {
       link.changePageState(PageState.FAILED);
