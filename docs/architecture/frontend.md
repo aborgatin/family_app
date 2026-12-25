@@ -952,7 +952,7 @@ Everything visual is specified in [`design.md`](../design.md). In short:
 ## Settings
 
 `/settings` (`SettingsPage`, spec #222) is a short table of contents, back to «Семья», that fits one
-phone screen; each row but «Тема», «Новогодний режим» and «Отладка свайпов» opens a screen of its
+phone screen; each row but «Тема» and «Новогодний режим» opens a screen of its
 own, and a value on the right only ever shows a state, never a count. Top to bottom: the profile
 card (a `ListRow` with a large `Initials`, the Member's name and «Имя, пароль, выход», to
 «Профиль»); an untitled group of «Уведомления» (value «Вкл.» / «Выкл.», the session's

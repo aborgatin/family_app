@@ -6,15 +6,12 @@ import {
   fillOf,
   flickTimeLeft,
   isFarEnough,
-  isSteep,
   swipeFrom,
   swipeMoved,
-  untilTurn,
   type Direction,
   type SidewaysSwipe,
 } from './sidewaysSwipe';
 import { isRowOpen, isZoomedIn, keepsLeftSwipe, keepsTouch, pageKeepsTouches } from './swipeAreas';
-import { reportMove, reportTouch, reportVerdict, type SwipeVerdict } from './swipeDebug';
 import { returnTab, slideTab, turnTab } from './tabSlide';
 
 /** The click a browser may make of a swipe comes within this time (ms) of lifting the finger. */
@@ -55,9 +52,7 @@ export function SwipeBack() {
     function follow(next: Swipe | undefined): Swipe | undefined {
       // Also once it has begun: since then a long press may have opened a menu, or another screen,
       // one without a back button, may have opened.
-      const off = whyOff();
-      if (next !== undefined && off !== undefined) reportVerdict(off);
-      swipe = off === undefined ? next : undefined;
+      swipe = shownBackLink() === null || pageKeepsTouches() ? undefined : next;
       window.clearTimeout(flickEnd);
       if (swipe?.direction === undefined) {
         setCircle(undefined);
@@ -73,7 +68,6 @@ export function SwipeBack() {
         lightTab(ready ? tab : undefined);
         slideTab(slideOf(swipe), tab !== undefined);
       }
-      reportVerdict(swipe.far ? 'far' : ready ? 'flick' : 'short', untilTurn(swipe));
       // A finger that stays where it is stops being a flick too.
       const left = flickTimeLeft(swipe);
       if (left >= 0) {
@@ -89,24 +83,14 @@ export function SwipeBack() {
       if (event.pointerType !== 'touch') return;
       // A second finger ends the swipe of the first, and starts none. Nor does a touch while
       // a row is open: it only closes the row.
-      if (!event.isPrimary) {
-        if (swipe !== undefined) reportVerdict('secondFinger');
-        follow(undefined);
-        return;
-      }
-      const started = swipeFrom(event, hasTabs() && !keepsLeftSwipe(event.target));
-      const kept = keepsTouch(event.target) ? 'ownSwipes' : isRowOpen() ? 'rowOpen' : undefined;
-      reportTouch(event, kept ?? (started === undefined ? 'edge' : 'still'));
-      follow(kept === undefined ? started : undefined);
+      const starts = event.isPrimary && !keepsTouch(event.target) && !isRowOpen();
+      follow(starts ? swipeFrom(event, hasTabs() && !keepsLeftSwipe(event.target)) : undefined);
     }
 
     function move(event: PointerEvent) {
-      if (event.pointerType === 'touch' && event.isPrimary) reportMove(event);
       if (swipe?.pointerId !== event.pointerId) return;
       const hadSetOut = swipe.direction !== undefined;
-      const moved = swipeMoved(swipe, event);
-      if (moved === undefined) reportVerdict(whyNoSwipe(swipe, event));
-      const now = follow(moved);
+      const now = follow(swipeMoved(swipe, event));
       if (hadSetOut || now?.direction === undefined) return;
       // What is under the finger may leave the page from now on (the first rows arrive), and a
       // browser may then send the finger's events to nobody: the page itself gets them.
@@ -117,16 +101,14 @@ export function SwipeBack() {
       if (swipe?.pointerId !== event.pointerId) return;
       const last = follow(swipeMoved(swipe, event));
       if (last?.direction !== undefined) {
-        reportVerdict(finish(last, last.direction), untilTurn(last));
+        if (isFarEnough(last)) finish(last, last.direction);
         clickIgnoredUntil = Date.now() + CLICK_MS;
       }
       follow(undefined);
     }
 
     function cancel(event: PointerEvent) {
-      if (swipe?.pointerId !== event.pointerId) return;
-      reportVerdict('browser');
-      follow(undefined);
+      if (swipe?.pointerId === event.pointerId) follow(undefined);
     }
 
     /**
@@ -169,17 +151,6 @@ export function SwipeBack() {
   return circle === undefined ? null : <BackIndicator {...circle} />;
 }
 
-/** What keeps the screen on show from being swiped, if anything does. */
-function whyOff(): SwipeVerdict | undefined {
-  if (shownBackLink() === null) return 'noBackButton';
-  return pageKeepsTouches() ? 'busy' : undefined;
-}
-
-/** Why the finger that is now where `event` says set out as no swipe. */
-function whyNoSwipe(swipe: Swipe, event: PointerEvent): SwipeVerdict {
-  return isSteep({ ...swipe, x: event.clientX, y: event.clientY }) ? 'steep' : 'leftOnly';
-}
-
 /** The tab a swipe this way turns to: the next one comes from the right, under a finger going left. */
 function tabTowards(direction: Direction): HTMLElement | undefined {
   return tabBeside(direction === 'left' ? 'right' : 'left');
@@ -190,19 +161,17 @@ function slideOf({ startX, x, direction }: Swipe): number {
   return direction === 'left' ? Math.min(0, x - startX) : Math.max(0, x - startX);
 }
 
-/** Lifts the finger of a swipe: goes back, turns to a tab, or does nothing. Says which. */
-function finish(swipe: Swipe, direction: Direction): SwipeVerdict {
-  if (!isFarEnough(swipe)) return 'tooShort';
+/** Lifts the finger of a swipe that went far enough: goes back, or turns to a tab, if there is one. */
+function finish(swipe: Swipe, direction: Direction) {
   if (swipe.goesBack) {
     press(shownBackLink());
-    return 'wentBack';
+    return;
   }
   const tab = tabTowards(direction);
-  if (tab === undefined) return 'noTab';
+  if (tab === undefined) return;
   turnTab(direction, () => {
     press(tab);
   });
-  return 'changedTab';
 }
 
 /** `<html data-zoomed-in>` while the page is zoomed in: a finger moves it sideways too (theme.css). */

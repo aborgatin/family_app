@@ -969,10 +969,6 @@ touch that starts while a row's «Удалить» is revealed: a swipe right th
 (`SwipeToDelete`); for a touch that starts on a video, in the field being edited, or in an area with
 sideways swipes of its own. Such an area spreads `OWN_SWIPES` on its element: a drag handle does.
 
-**«Отладка свайпов»** in Settings (a `SwitchRow`, off at first, kept on the device) shows a panel at
-the bottom of every screen (`SwipeDebugPanel`): how far the last touch went, how far it came back,
-how much is left until letting go does something else, and what came of it or why it was no swipe.
-
 ### Initials
 
 The grey circle with a name's initial, as `leading` of a row about a Member. Decorative. (Not a

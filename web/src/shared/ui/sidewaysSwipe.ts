@@ -67,7 +67,7 @@ export function swipeMoved<S extends SidewaysSwipe>(swipe: S, event: PointerEven
 }
 
 /** Whether the finger went too much up or down to set out sideways. */
-export function isSteep({ startX, startY, x, y }: SidewaysSwipe): boolean {
+function isSteep({ startX, startY, x, y }: SidewaysSwipe): boolean {
   return Math.abs(x - startX) < SWIPE.slope * Math.abs(y - startY);
 }
 
@@ -77,11 +77,6 @@ function measured<S extends SidewaysSwipe>(swipe: S, before: number): S {
   if (!swipe.far) return { ...swipe, done, far: done >= SWIPE.far };
   const isOff = done <= SWIPE.far - SWIPE.back;
   return { ...swipe, done, far: !isOff, calledOff: swipe.calledOff || isOff };
-}
-
-/** How far (px) the finger still has to go, on or back, until `far` changes. */
-export function untilTurn(swipe: SidewaysSwipe): number {
-  return swipe.far ? swipe.done - (SWIPE.far - SWIPE.back) : SWIPE.far - swipe.done;
 }
 
 /** How full the circle is, 0 to 1: full whenever, and only when, letting go goes back. */
