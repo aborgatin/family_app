@@ -318,14 +318,14 @@ class KeptPagesTest extends PreviewTest {
   @ValueSource(ints = {403, 429, 503})
   void whatWasFoundIsKeptAtOnceAndTheRestGotOnALaterTry(int status) throws Exception {
     savedInPart(status);
-    UUID page = keptId();
+    UUID page = keptPageId(boris, film);
     hasThread(numbered(25));
 
     clock.later(Duration.ofMinutes(1));
     pagesRead();
 
     assertKept(false, numbered(25));
-    assertThat(keptId()).isEqualTo(page);
+    assertThat(keptPageId(boris, film)).isEqualTo(page);
     reads.clear();
     clock.later(Duration.ofDays(1));
     pagesRead();
@@ -370,10 +370,6 @@ class KeptPagesTest extends PreviewTest {
         .filter(change -> film.toString().equals(SyncRequests.fieldsOf(change).get("linkId")))
         .filter(change -> ((Number) change.get("version")).longValue() > version)
         .toList();
-  }
-
-  UUID keptId() throws Exception {
-    return UUID.fromString((String) changedSince(0).get(0).get("id"));
   }
 
   @Test
@@ -440,7 +436,7 @@ class KeptPagesTest extends PreviewTest {
     pushApplied(anna, link(UUID.randomUUID(), cinema, ThreadsPage.address("olga.hike", 1)));
     assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
 
-    pushApplied(boris, SyncRequests.delete("kept_page", keptId()));
+    pushApplied(boris, SyncRequests.delete("kept_page", keptPageId(boris, film)));
     answer.countDown();
     pagesRead();
 
@@ -453,7 +449,7 @@ class KeptPagesTest extends PreviewTest {
     savedInPart(503);
     hasThread(numbered(25));
 
-    pushApplied(boris, SyncRequests.delete("kept_page", keptId()));
+    pushApplied(boris, SyncRequests.delete("kept_page", keptPageId(boris, film)));
     clock.later(Duration.ofMinutes(1));
     pagesRead();
 

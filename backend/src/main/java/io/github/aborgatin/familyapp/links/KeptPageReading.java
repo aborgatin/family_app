@@ -103,8 +103,8 @@ class KeptPageReading {
     switch (reading) {
       case Reading.Found found -> keep(page, found);
       case Reading.Nothing nothing -> locked(() -> pages.end(page.linkId(), PageState.NOTHING));
-      case Reading.Refused refused -> failed(page);
-      case Reading.NotNow notNow -> failed(page);
+      case Reading.Refused refused -> endIfLast(page);
+      case Reading.NotNow notNow -> endIfLast(page);
     }
   }
 
@@ -116,7 +116,7 @@ class KeptPageReading {
     } catch (RuntimeException | OutOfMemoryError e) {
       if (!loop.stopped()) {
         log.warn("Could not store the pictures of Link {}", page.linkId(), e);
-        failed(page);
+        endIfLast(page);
       }
       return;
     }
@@ -132,12 +132,12 @@ class KeptPageReading {
       }
     }
     if (found.mayGoOn()) {
-      failed(page);
+      endIfLast(page);
     }
   }
 
   /** Another try comes by itself, unless this was the last. */
-  private void failed(Pending page) {
+  private void endIfLast(Pending page) {
     if (page.last()) {
       locked(() -> pages.end(page.linkId(), PageState.FAILED));
     }

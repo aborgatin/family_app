@@ -1342,8 +1342,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     now, or refused, is tried again after a minute and an hour, then `FAILED`.
   - **A page read in part** (`Found.mayGoOn()`: stopped by not now or a refusal) is kept at once,
     and its job stays queued with the tries it has left; every end of the tries goes through
-    `KeptPageReading.failed`. Stopped by a 404 or 410, or by the bound on steps, it is all there is
-    and the job ends. What a later try finds takes the older one's place in the same row, when
+    `KeptPageReading.endIfLast`. Stopped by a 404 or 410, or by the bound on steps, it is all there
+    is and the job ends. What a later try finds takes the older one's place in the same row, when
     `KeptSummary.improves`: a complete one always, an incomplete one only of an incomplete one with
     fewer posts, or as many posts and fewer pictures; else nothing is written, and the pictures just
     got are deleted. `page_state` stays `null` all along: a Link with a Kept page is never `SAVING`

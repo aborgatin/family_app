@@ -154,11 +154,11 @@ class KeptPages implements SyncableTable {
    * Keeps what was read of the Link's page, unless nobody waits for it any more, or the Link has as
    * much already ({@link KeptSummary#improves}): {@code false} then, nothing is written, and the
    * draft's pictures are nobody's. It takes the place of an older one in the same row, whose
-   * pictures go. {@code goesOn}: the page is still to be read again, for the rest.
+   * pictures go. {@code mayGoOn}: the page is still to be read again, for the rest.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  boolean keep(UUID linkId, KeptDraft draft, boolean goesOn) {
-    if (!(goesOn ? pending.waits(linkId) : pending.forget(linkId))) {
+  boolean keep(UUID linkId, KeptDraft draft, boolean mayGoOn) {
+    if (!(mayGoOn ? pending.waits(linkId) : pending.forget(linkId))) {
       return false;
     }
     Link link = linkOf(linkId);

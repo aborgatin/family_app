@@ -19,8 +19,6 @@ public class PageFetch {
   /** Several times what the pages of the known sources are. */
   private static final int MAX_BYTES = 5 * 1024 * 1024;
 
-  static final String AGENT = "FamilyAppLinkPreview/1.0";
-
   private final SafeFetch fetch;
 
   PageFetch(SafeFetch fetch) {
@@ -71,7 +69,7 @@ public class PageFetch {
   public FetchedPage get(URI address) throws NotReadException {
     SafeFetch.Fetched page;
     try {
-      page = fetch.get(address, "text/html", MAX_BYTES, AGENT);
+      page = fetch.get(address, "text/html", MAX_BYTES, SafeFetch.APP);
     } catch (SafeFetch.GoneException e) {
       throw new NotReadException("gone", e, Reason.GONE);
     } catch (SafeFetch.RefusedException e) {

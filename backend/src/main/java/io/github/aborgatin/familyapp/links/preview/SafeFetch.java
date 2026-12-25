@@ -71,7 +71,11 @@ class SafeFetch {
 
   private static final int MAX_REDIRECTS = 5;
   private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
-  private static final String AGENT = "Mozilla/5.0 (compatible; " + PageFetch.AGENT + ")";
+
+  /** The name the app goes by where only its own will do. */
+  static final String APP = "FamilyAppLinkPreview/1.0";
+
+  private static final String AGENT = "Mozilla/5.0 (compatible; " + APP + ")";
 
   private static final Pattern CHARSET =
       Pattern.compile("(?i);\\s*charset\\s*=\\s*\"?([^\\s;\"]+)");

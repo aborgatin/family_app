@@ -3,15 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
 import { ApiError, type UploadOptions } from '@/shared/api';
 import { ingredientKey } from '@/shared/ingredientNames';
-import {
-  byId,
-  deleteRow,
-  flushOutbox,
-  requestSync,
-  upsertRow,
-  useRows,
-  type LocalLoad,
-} from '@/shared/sync';
+import { byId, deleteRow, onServer, upsertRow, useRows, type LocalLoad } from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
@@ -206,16 +198,6 @@ export function findLinks(
         (field) => field !== null && ingredientKey(field).includes(wanted),
       ) || keptPages.get(link.id)?.some((key) => key.includes(wanted)),
   );
-}
-
-/**
- * Does what only the server can: online only, unlike the other changes. What was changed offline
- * goes first, so the Link or its Folder is there; the next pull brings the result.
- */
-async function onServer(request: () => Promise<void>): Promise<void> {
-  await flushOutbox();
-  await request();
-  requestSync();
 }
 
 /**
