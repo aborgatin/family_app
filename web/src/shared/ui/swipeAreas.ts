@@ -1,6 +1,6 @@
 /**
- * Where and when swiping back or between tabs (`SwipeBack`) leaves a touch alone. The state is read from the page as
- * it is: open overlays by their role, the rest by the attributes here.
+ * Where and when swiping back or between tabs (`SwipeBack`) leaves a touch alone. The state is read
+ * from the page as it is: open overlays by their role, the rest by the attributes here.
  */
 
 const OWN_SWIPES_MARK = 'data-own-swipes';

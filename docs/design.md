@@ -928,7 +928,8 @@ gesture. Nothing slides: the screen changes at once. Mouse, trackpad and pen do 
 next tab and one to the right to the tab before, by pressing the segment, one tab a swipe, with no
 circle and no animation. On the first tab a swipe right goes back, with the circle; on the last one
 a swipe left does nothing. While the screen shows no segments («Идеи» with no Ideas), a swipe right
-goes back. A swipe keeps to the side it set out to. The rules below are the same for both.
+goes back. A swipe keeps to the side it set out to, and to going back or changing the tab, whatever
+changes on the screen meanwhile. The rules below are the same for both.
 
 **The back indicator** is a 44px circle with the back chevron, 8px from the left edge, at the
 finger's height, over the screen, with a shadow; it moves nothing. `fill` with a `secondary-label`

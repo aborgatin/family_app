@@ -15,7 +15,8 @@ import { reconnect, syncServer } from '@/test/syncServer';
 
 // Swiping back (spec #321, ticket #322): on a touch screen a swipe to the right anywhere does what
 // the screen's back button does. What the browser makes of a real finger (scrolling, zoom) is
-// checked in Chromium (the screenshots) and on an iPhone. Tabs are in swipeTabs.test.tsx. Anna is the Member on this device.
+// checked in Chromium (the screenshots) and on an iPhone. Tabs are in swipeTabs.test.tsx. Anna is the
+// Member on this device.
 
 const groceries = listRow(1, 'Продукты', 'SHOPPING');
 

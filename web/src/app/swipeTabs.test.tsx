@@ -159,6 +159,44 @@ describe('A swipe on «Списки»', () => {
     expect(tab('TODO')).toBeChecked();
   });
 
+  it('moves one tab each when two follow quickly', async () => {
+    renderApp('/lists');
+    const title = await findTitle('Списки');
+
+    swipe(title, { ...LEFT, ms: 100 });
+    swipe(title, { ...LEFT, ms: 100 });
+
+    expect(tab('Желания')).toBeChecked();
+  });
+
+  it('that set out between tabs never goes back, whatever tab is chosen meanwhile', async () => {
+    const { app, title } = await openTodo();
+
+    const finger = touch(title, [100, 300]).move(250, 300);
+    // With a keyboard, say: the finger stays where it is.
+    fireEvent.click(tab('Покупки'));
+    finger.move(260, 300);
+    expect(backIndicator()).toBe('none');
+    finger.lift();
+
+    await pass(100);
+    expect(app.location()).toBe('/lists');
+    expect(tab('Покупки')).toBeChecked();
+  });
+
+  it('that set out to go back does so, whatever tab is chosen meanwhile', async () => {
+    const app = renderApp('/lists');
+
+    const finger = touch(await findTitle('Списки'), [100, 300]).move(250, 300);
+    fireEvent.click(tab('TODO'));
+    finger.move(260, 300);
+    expect(backIndicator()).toBe('blue');
+    finger.lift();
+
+    await findTitle('Семья');
+    expect(app.location()).toBe('/');
+  });
+
   it('is cancelled by a second finger or by the browser, and not made by a mouse', async () => {
     const { title } = await openTodo();
 
