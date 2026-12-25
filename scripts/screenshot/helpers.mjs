@@ -348,12 +348,12 @@ export const rowMenu = (name, scope = 'role=main') => async (page, ctx) => {
   await page.locator('role=menu').waitFor();
 };
 
-/** Where a finger goes down on `selector`: 100px from the left edge, in its middle. */
-async function startOn(page, selector) {
+/** Where a finger goes down on `selector`: 100px (or `x`) from the left edge, in its middle. */
+async function startOn(page, selector, x = 100) {
   const target = page.locator(selector).first();
   await target.waitFor();
   const box = await target.boundingBox();
-  return { x: 100, y: box.y + box.height / 2 };
+  return { x, y: box.y + box.height / 2 };
 }
 
 /**
@@ -428,6 +428,19 @@ export const closeRowWithFinger = (sectionName, selector) => async (page, ctx) =
     await revealed.waitFor({ state: 'detached', timeout: 2000 });
   }
   if (await page.locator('role=dialog').count()) throw new Error('a swipe from «Удалить» asks to delete');
+};
+
+/**
+ * A swipe left from `selector`, lifted, on a screen with tabs: the tab labelled `label` must be chosen,
+ * with no circle on the way and the same screen still open. Mouse: a click on the tab.
+ */
+export const swipeToTab = (label, selector) => async (page, ctx) => {
+  if (ctx.hasTouch) {
+    await dragWithoutGoingBack(page, await startOn(page, selector, 300), [-150, 0], 'changing the tab');
+  } else {
+    await page.locator(`role=main >> label:has-text("${label}")`).click();
+  }
+  await page.locator(`role=radio[name="${label}"][checked=true]`).waitFor({ timeout: 2000 });
 };
 
 /** A swipe back from `selector`, lifted: the screen titled `title` must open. Mouse: its back link. */

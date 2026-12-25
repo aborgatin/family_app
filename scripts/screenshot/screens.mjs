@@ -24,6 +24,7 @@ import {
   shortenTimer,
   sqlEscaped,
   swipeBackTo,
+  swipeToTab,
   toSection,
   today,
   updateInstalling,
@@ -1392,6 +1393,29 @@ export default {
         { waitFor: "text=Гипермаркет" },
         { click: 'role=radiogroup[name="Вид"] >> label:has-text("TODO")' },
         { waitFor: "text=Ремонт" },
+      ],
+    },
+    // The same tab after a swipe left that starts on a List's row (#324): neither the List nor its
+    // menu opens, and there is no circle.
+    {
+      name: "lists-swipe-tab",
+      group: "Lists screen",
+      path: "/lists",
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        swipeToTab("TODO", "role=link[name=/Гипермаркет/]"),
+        { waitFor: "text=Ремонт" },
+      ],
+    },
+    // A swipe right on «Покупки», the first tab: the blue circle, letting go goes back to «Семья».
+    {
+      name: "lists-swipe-back",
+      group: "Lists screen",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        holdSwipeBack("role=link[name=/Гипермаркет/]", 120),
       ],
     },
     // «Желания», remembered on the device from the last visit.

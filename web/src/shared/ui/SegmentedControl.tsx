@@ -20,7 +20,15 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   /** Shows the spinner left of the segments while the choice saves (`useAutoSaveChoice()`). */
   busy?: boolean;
+  /**
+   * The segments are the tabs of the screen, not a choice: on touch a swipe to the left or right
+   * anywhere on the screen, which needs a back button, moves between them (`SwipeBack`). One per
+   * screen.
+   */
+  tabs?: boolean;
 }
+
+const TABS_MARK = 'data-tabs';
 
 /**
  * A row of a GroupedSection that picks one of a few choices, as an iOS segmented control. The
@@ -34,6 +42,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   busy = false,
+  tabs = false,
 }: SegmentedControlProps<T>) {
   const id = useId();
   const labelId = `${id}-label`;
@@ -45,6 +54,7 @@ export function SegmentedControl<T extends string>({
       aria-describedby={describedBy}
       aria-invalid={invalid}
       className={`${ROW_CLASSES} py-1.5`}
+      {...(tabs && { [TABS_MARK]: '' })}
     >
       <span className={labelHidden ? 'sr-only' : 'flex items-center gap-2'}>
         <span id={labelId} className={invalid ? 'text-destructive' : undefined}>
@@ -76,6 +86,17 @@ export function SegmentedControl<T extends string>({
       </div>
     </div>
   );
+}
+
+/** Whether the screen on show has tabs. */
+export function hasTabs(): boolean {
+  return document.querySelector(`[${TABS_MARK}]`) !== null;
+}
+
+/** The tab next to the chosen one on the screen on show, if there is one: pressing it chooses it. */
+export function tabBeside(side: 'left' | 'right'): HTMLElement | undefined {
+  const tabs = [...document.querySelectorAll<HTMLInputElement>(`[${TABS_MARK}] input`)];
+  return tabs[tabs.findIndex((tab) => tab.checked) + (side === 'left' ? -1 : 1)];
 }
 
 const SEGMENT =

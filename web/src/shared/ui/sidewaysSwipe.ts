@@ -13,7 +13,9 @@ const SWIPE = {
   flickMs: 300,
 } as const;
 
-/** A finger on the screen that may be swiping to the right. */
+type Direction = 'left' | 'right';
+
+/** A finger on the screen that may be swiping sideways. */
 export interface SidewaysSwipe {
   pointerId: number;
   startX: number;
@@ -21,23 +23,36 @@ export interface SidewaysSwipe {
   startedAt: number;
   x: number;
   y: number;
-  /** It set out to the right: from then on it is a swipe, until it is lifted. */
-  recognised: boolean;
+  /** Whether a swipe to the left does anything where it began; if not, it is no swipe. */
+  leftToo: boolean;
+  /** Where it set out: from then on it is a swipe that way, until it is lifted. */
+  direction: Direction | undefined;
 }
 
 /** The swipe a touch may become, or `undefined` for one at the left edge. */
-export function swipeFrom(event: PointerEvent): SidewaysSwipe | undefined {
+export function swipeFrom(event: PointerEvent, leftToo: boolean): SidewaysSwipe | undefined {
   const { pointerId, clientX: x, clientY: y } = event;
   if (x < SWIPE.edge) return undefined;
-  return { pointerId, startX: x, startY: y, startedAt: Date.now(), x, y, recognised: false };
+  return {
+    pointerId,
+    startX: x,
+    startY: y,
+    startedAt: Date.now(),
+    x,
+    y,
+    leftToo,
+    direction: undefined,
+  };
 }
 
 /** The swipe with its finger where it is now, or `undefined` once it set out another way. */
 export function swipeMoved(swipe: SidewaysSwipe, event: PointerEvent): SidewaysSwipe | undefined {
   const moved = { ...swipe, x: event.clientX, y: event.clientY };
-  if (moved.recognised) return moved;
+  if (moved.direction !== undefined) return moved;
   if (!hasSetOut(moved.x - moved.startX, moved.y - moved.startY)) return moved;
-  return goesRight(moved) ? { ...moved, recognised: true } : undefined;
+  if (distance(moved, 'right') > 0) return { ...moved, direction: 'right' };
+  if (moved.leftToo && distance(moved, 'left') > 0) return { ...moved, direction: 'left' };
+  return undefined;
 }
 
 /**
@@ -48,11 +63,11 @@ export function hasSetOut(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= SWIPE.direction;
 }
 
-/** Whether lifting the finger now goes back. */
+/** Whether lifting the finger now goes back, or to the next tab. */
 export function isFarEnough(swipe: SidewaysSwipe): boolean {
-  if (!swipe.recognised || !goesRight(swipe)) return false;
-  const distance = swipe.x - swipe.startX;
-  return distance >= SWIPE.far || (distance >= SWIPE.flick && flickTimeLeft(swipe) >= 0);
+  if (swipe.direction === undefined) return false;
+  const gone = distance(swipe, swipe.direction);
+  return gone >= SWIPE.far || (gone >= SWIPE.flick && flickTimeLeft(swipe) >= 0);
 }
 
 /** How long (ms) the swipe can still end as a flick; negative once it is too slow for one. */
@@ -60,6 +75,8 @@ export function flickTimeLeft(swipe: SidewaysSwipe): number {
   return SWIPE.flickMs - (Date.now() - swipe.startedAt);
 }
 
-function goesRight({ startX, startY, x, y }: SidewaysSwipe): boolean {
-  return x > startX && x - startX >= SWIPE.slope * Math.abs(y - startY);
+/** How far (px) the finger is in this direction; 0 the other way, or not nearly horizontal. */
+function distance({ startX, startY, x, y }: SidewaysSwipe, direction: Direction): number {
+  const gone = direction === 'right' ? x - startX : startX - x;
+  return gone >= SWIPE.slope * Math.abs(y - startY) ? Math.max(0, gone) : 0;
 }

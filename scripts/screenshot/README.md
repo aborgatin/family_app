@@ -156,6 +156,7 @@ or update its route there, so the next change shoots it too. A route has:
   `rowMenu(name, scope?)` (a List row's menu: a held finger on touch, right-click on mouse),
   `holdSwipeBack(selector, by)` (a finger swiping back and still down), `swipeBackTo(title,
   selector)` (one lifted, which must open that screen; the back link on mouse),
+  `swipeToTab(label, selector)` (one to the left, which must choose that tab; a click on mouse),
   `scrollWithFinger(selector)` (a finger that must scroll and not go back),
   `closeRowWithFinger(section, selector)` (a row swiped open, which a swipe right must only close),
   `slowPut(prefix, ms)`, `connectAssistants(…{client, called})` (Анна's Assistant connections

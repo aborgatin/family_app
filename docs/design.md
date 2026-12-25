@@ -259,7 +259,8 @@ line in `subhead` `secondary-label` under the large title, scrolling away with i
 - Narrow: full width with 16px margins. Wide: the bar spans the window, its contents and the page
   sit in the 640px column.
 - Touch: a screen with `back` can also be swiped back from anywhere, with no code of its own
-  (`SwipeBack`). The button (`BackLink`, which `FileViewer` shares) is what the swipe presses.
+  (`SwipeBack`; on a screen with tabs, from the first one). The button (`BackLink`, which
+  `FileViewer` shares) is what the swipe presses.
 - Keyboard: the bar comes first in tab order (back, then actions), then the content.
 
 ### Button
@@ -557,8 +558,13 @@ edges (48px tall). Fine pointer: 24px segments. Its `name` links it to footer me
 every move; `busy` shows the `Spinner` after the label. `labelHidden` keeps the label for screen
 readers only and gives the segments the whole row, for a choice whose options say it all (Visibility
 «Личный» / «Общий» in «Новый список», named «Видимость»); not for auto-saved rows yet, since the
-spinner sits with the label. A sideways swipe never moves the choice: one to the right that starts
-on it goes back (`SwipeBack`).
+spinner sits with the label.
+
+`tabs` (#324): the segments are the screen's tabs, not a choice. On touch a swipe to the left or
+right anywhere on the screen then moves one tab (`SwipeBack`), doing what a tap on the segment does.
+A screen opts in, with one such control and a back button: «Списки», «Рецепты» and «Идеи» do.
+Without it a sideways swipe never moves the choice (Visibility, a choice in a sheet): one to the
+right that starts on it goes back.
 
 ### SwitchRow
 
@@ -850,7 +856,8 @@ deleting is a separate tap, which then asks. Swiping right anywhere on the scree
 or tapping anywhere else closes it; edit mode closes it too. A vertical move scrolls the page as
 usual. Touch only (`pointerType === 'touch'`): mouse and pen never move the row. Not reachable by
 keyboard (edit mode is). A closed row takes only a finger that sets out to the left, for the whole
-touch: one to the right goes back, as anywhere else (`SwipeBack`). While «Удалить» is revealed the
+touch: one to the right goes back, as anywhere else (`SwipeBack`). On a screen with tabs a swipe
+left on the row stays the row's (`OWN_LEFT_SWIPES`). While «Удалить» is revealed the
 row marks itself (`ROW_OPEN`), and a swipe right only closes it, on that row or elsewhere; the next
 one goes back. The row follows the first finger only.
 
@@ -916,6 +923,12 @@ right that starts anywhere does exactly what the screen's back button does, by p
 path, its history state; never the browser's back). The field being edited loses the focus first, so
 an auto-saved one saves. A screen without a back button (Home, login, the error screen) has no
 gesture. Nothing slides: the screen changes at once. Mouse, trackpad and pen do nothing.
+
+**Tabs** (#324): on a screen whose `SegmentedControl` has `tabs`, a swipe to the left goes to the
+next tab and one to the right to the tab before, by pressing the segment, one tab a swipe, with no
+circle and no animation. On the first tab a swipe right goes back, with the circle; on the last one
+a swipe left does nothing. While the screen shows no segments («Идеи» with no Ideas), a swipe right
+goes back. A swipe keeps to the side it set out to. The rules below are the same for both.
 
 **The back indicator** is a 44px circle with the back chevron, 8px from the left edge, at the
 finger's height, over the screen, with a shadow; it moves nothing. `fill` with a `secondary-label`
