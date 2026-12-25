@@ -923,20 +923,24 @@ Swiping back (spec #321), once in `AppShell` for every screen: on a touch screen
 right that starts anywhere does exactly what the screen's back button does, by pressing it (its
 path, its history state; never the browser's back). The field being edited loses the focus first, so
 an auto-saved one saves. A screen without a back button (Home, login, the error screen) has no
-gesture. Nothing slides: the screen changes at once. Mouse, trackpad and pen do nothing.
+gesture. Going back slides nothing: the screen changes at once. Mouse, trackpad and pen do nothing.
 
 **Tabs** (#324): on a screen whose `SegmentedControl` has `tabs`, a swipe to the left goes to the
 next tab and one to the right to the tab before, by pressing the segment, one tab a swipe, with no
-circle and no animation. On the first tab a swipe right goes back, with the circle; on the last one
-a swipe left does nothing. While the screen shows no segments («Идеи» with no Ideas), a swipe right
-goes back. A swipe keeps to the side it set out to, and to going back or changing the tab, whatever
-changes on the screen meanwhile. The rules below are the same for both.
+circle. What the tab holds (`TabContent`, under the segments in `Sections`) follows the finger; once
+letting go turns to the next tab, its segment lights up; then the old content leaves and the new one
+follows it in (0.25 s), or the old one returns. With no tab on that side the content gives a fifth
+of the way and returns. A tap on a segment, and any swipe with reduced motion, slides nothing. On
+the first tab a swipe right goes back, with the circle; on the last one a swipe left does nothing.
+While the screen shows no segments («Идеи» with no Ideas), a swipe right goes back. A swipe keeps to
+the side it set out to, and to going back or changing the tab, whatever changes on the screen
+meanwhile. The rules below are the same for both.
 
 **The back indicator** is a 44px circle with the back chevron, 8px from the left edge, at the
-finger's height, over the screen, with a shadow; it moves nothing. `fill` with a `secondary-label`
-chevron while letting go does nothing, `accent` with an `on-accent` one once it goes back, grey
-again when the finger returns. It is hidden from screen readers: for them, and for a keyboard, there
-is the button.
+height where the finger went down (it doesn't move up or down with it), over the screen, with a
+shadow; it moves nothing. `fill` with a `secondary-label` chevron while letting go does nothing,
+`accent` with an `on-accent` one once it goes back, grey again when the finger comes back far
+enough. It is hidden from screen readers: for them, and for a keyboard, there is the button.
 
 **What counts as one** is decided as the finger is lifted; in the code these
 numbers are in `sidewaysSwipe.ts` only:
@@ -945,8 +949,9 @@ numbers are in `sidewaysSwipe.ts` only:
 | --- | --- |
 | Not started by touches within | 24px of the left edge (the system's own gesture) |
 | Direction decided after | 10px, until the finger is lifted |
-| Nearly horizontal | sideways at least twice the vertical move |
+| Nearly horizontal, to set out | sideways at least twice the vertical move; after that up and down don't count |
 | Far enough | 80px |
+| Called off | 80px back from the furthest point; 80px on again from there counts once more |
 | Quick flick | from 40px, within 0.3 s |
 
 A second finger, or the browser taking the touch over to scroll, cancels it. What is under the
@@ -959,6 +964,10 @@ open; while a list is in edit mode (`GroupedSection` marks itself; not one that 
 touch that starts while a row's «Удалить» is revealed: a swipe right then only closes it
 (`SwipeToDelete`); for a touch that starts on a video, in the field being edited, or in an area with
 sideways swipes of its own. Such an area spreads `OWN_SWIPES` on its element: a drag handle does.
+
+**«Отладка свайпов»** in Settings (a `SwitchRow`, off at first, kept on the device) shows a panel at
+the bottom of every screen (`SwipeDebugPanel`): how far the last touch went, how far it came back,
+how much is left until letting go does something else, and what came of it or why it was no swipe.
 
 ### Initials
 

@@ -952,22 +952,23 @@ Everything visual is specified in [`design.md`](../design.md). In short:
 ## Settings
 
 `/settings` (`SettingsPage`, spec #222) is a short table of contents, back to «Семья», that fits one
-phone screen; each row but «Тема» and «Новогодний режим» opens a screen of its own, and a value on
-the right only ever shows a state, never a count. Top to bottom: the profile card (a `ListRow` with
-a large `Initials`, the Member's name and «Имя, пароль, выход», to «Профиль»); an untitled group of
-«Уведомления» (value «Вкл.» / «Выкл.», the session's `member.notificationsEnabled`, so offline too),
-«Ассистенты» (value the connected Assistants' names, «Claude, ChatGPT», from
-`useConnectedAssistantNames()` of `features/assistants`, which loads `GET /api/assistants`; no value
-while loading, offline, failed or with none), «Команда «В Семью»» (#266: only while «Ссылки» is on,
-`useModuleOn` of `features/home` passed in by `app/routes.tsx`, or while the Member has a Shortcut
-key, `useHasShortcutKey()` of `features/links`), «Главный экран» (what Home shows and in what order,
-below), «Тема» (`ThemeRow`, a `SelectRow`), «Новогодний режим» (`NewYearRow`, a `SwitchRow`, see
-"New Year" below) and «Видео на устройстве» (#297: only with videos saved on this device, value
-their size together, `useDeviceVideosSize()` of `features/links`); «Общее для семьи» with «Взрослые
-и дети» and «Лекарства»; and last the group with the one row «Что нового» (`AnnouncementListSection`
-from `features/notifications`, opening `/whats-new`, see "Data access"). Every row starts with an
-`IconSquare`: bell red, sparkles teal, link indigo, home green, sunMoon indigo, tree green, video
-indigo, shared blue, pill pink, gift orange.
+phone screen; each row but «Тема», «Новогодний режим» and «Отладка свайпов» opens a screen of its
+own, and a value on the right only ever shows a state, never a count. Top to bottom: the profile
+card (a `ListRow` with a large `Initials`, the Member's name and «Имя, пароль, выход», to
+«Профиль»); an untitled group of «Уведомления» (value «Вкл.» / «Выкл.», the session's
+`member.notificationsEnabled`, so offline too), «Ассистенты» (value the connected Assistants' names,
+«Claude, ChatGPT», from `useConnectedAssistantNames()` of `features/assistants`, which loads `GET
+/api/assistants`; no value while loading, offline, failed or with none), «Команда «В Семью»» (#266:
+only while «Ссылки» is on, `useModuleOn` of `features/home` passed in by `app/routes.tsx`, or while
+the Member has a Shortcut key, `useHasShortcutKey()` of `features/links`), «Главный экран» (what
+Home shows and in what order, below), «Тема» (`ThemeRow`, a `SelectRow`), «Новогодний режим»
+(`NewYearRow`, a `SwitchRow`, see "New Year" below) and «Видео на устройстве» (#297: only with
+videos saved on this device, value their size together, `useDeviceVideosSize()` of
+`features/links`); «Общее для семьи» with «Взрослые и дети» and «Лекарства»; and last the group with
+the one row «Что нового» (`AnnouncementListSection` from `features/notifications`, opening
+`/whats-new`, see "Data access"). Every row starts with an `IconSquare`: bell red, sparkles teal,
+link indigo, home green, sunMoon indigo, tree green, video indigo, shared blue, pill pink, gift
+orange.
 
 | Screen | Route | Built by | Back to |
 | --- | --- | --- | --- |

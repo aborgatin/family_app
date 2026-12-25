@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, EmptyState, GroupedSection, Page, Sections, SegmentedControl } from '@/shared/ui';
+import {
+  Button,
+  EmptyState,
+  GroupedSection,
+  Page,
+  Sections,
+  SegmentedControl,
+  TabContent,
+} from '@/shared/ui';
 import { ListLinkRow } from './ListLinkRow';
 import { readListsKind, storeListsKind } from './listsKindChoice';
 import { KIND_TEXTS, LIST_KINDS, type ListKind } from './listTypes';
@@ -66,17 +74,19 @@ export function ListsPage({ homePath }: ListsPageProps) {
             }}
           />
         </GroupedSection>
-        {load.status === 'loading' ? (
-          <EmptyState role="status">{t('common.loading')}</EmptyState>
-        ) : lists.length === 0 ? (
-          <EmptyState>{t('lists.empty')}</EmptyState>
-        ) : (
-          <GroupedSection>
-            {lists.map((list) => (
-              <ListLinkRow key={list.id} list={list} openCounts={openCounts} showVisibility />
-            ))}
-          </GroupedSection>
-        )}
+        <TabContent>
+          {load.status === 'loading' ? (
+            <EmptyState role="status">{t('common.loading')}</EmptyState>
+          ) : lists.length === 0 ? (
+            <EmptyState>{t('lists.empty')}</EmptyState>
+          ) : (
+            <GroupedSection>
+              {lists.map((list) => (
+                <ListLinkRow key={list.id} list={list} openCounts={openCounts} showVisibility />
+              ))}
+            </GroupedSection>
+          )}
+        </TabContent>
       </Sections>
     </Page>
   );

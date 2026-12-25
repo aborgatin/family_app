@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import { NavBarRegistry, OfflineCorner } from './OfflineIndicator';
 import { useMountCount } from './mountRegistry';
 import { SwipeBack } from './SwipeBack';
+import { SwipeDebugPanel } from './SwipeDebugPanel';
 import { ToastStack } from './toastStack';
 
 /**
@@ -23,11 +24,12 @@ export function AppShell({ children }: { children?: ReactNode }) {
     <NavBarRegistry value={navBars.register}>
       <ToastStack value={toasts}>
         <div className="flex min-h-dvh">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 overflow-x-clip">
             <Outlet />
           </div>
         </div>
         <SwipeBack />
+        <SwipeDebugPanel />
         <OfflineCorner navBarShown={navBars.shown} />
         {children}
       </ToastStack>

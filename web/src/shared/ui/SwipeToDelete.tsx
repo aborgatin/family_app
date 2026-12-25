@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { hasSetOut, isFarEnough, swipeFrom, swipeMoved, type SidewaysSwipe } from './sidewaysSwipe';
+import { hasSetOut, isFlick, swipeFrom, swipeMoved, type SidewaysSwipe } from './sidewaysSwipe';
 import { OWN_LEFT_SWIPES, ROW_OPEN } from './swipeAreas';
 
 /** How far the row slides to reveal «Удалить» (px); a longer swipe stops there. */
@@ -118,7 +118,7 @@ export function SwipeToDelete({
   function up(event: PointerEvent<HTMLElement>) {
     const right = drag.current?.right;
     // A quick flick to the right closes the row however short of half way it ends.
-    if (settle(event) && right !== undefined && isFarEnough(right)) setOffset(0);
+    if (settle(event) && right !== undefined && isFlick(right)) setOffset(0);
   }
 
   /** Ends the drag of this finger, if it has one: the row goes to where it is nearest. */

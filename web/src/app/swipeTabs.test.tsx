@@ -154,7 +154,7 @@ describe('A swipe on «Списки»', () => {
     touch(title, [300, 300]).move(300, 310).move(100, 310).lift();
     expect(tab('TODO')).toBeChecked();
 
-    touch(title, [300, 300]).move(150, 300).wait(1_000).move(221, 300).lift();
+    touch(title, [300, 300]).move(150, 300).wait(1_000).move(230, 300).lift();
     expect(tab('TODO')).toBeChecked();
   });
 
@@ -517,5 +517,51 @@ describe('Segments that are a choice, not tabs', () => {
       swipe(radio);
       expect(chosen()).toEqual(before);
     }
+  });
+});
+
+describe('What a tab holds, under the finger', () => {
+  const content = () => document.querySelector<HTMLElement>('[data-tab-content]')?.style.transform;
+  const lit = () => document.querySelector<HTMLInputElement>('[data-turning-to]')?.labels?.[0];
+
+  it('follows it, and the next tab lights up once letting go turns to it', async () => {
+    renderApp('/lists');
+    const finger = touch(await findTitle('Списки'), [300, 300])
+      .move(280, 300)
+      .wait(1_000)
+      .move(221, 340);
+    expect(content()).toBe('translateX(-79px)');
+    expect(lit()).toBeUndefined();
+
+    finger.move(220, 340);
+    expect(content()).toBe('translateX(-80px)');
+    expect(lit()).toHaveTextContent('TODO');
+    expect(tab('Покупки')).toBeChecked();
+
+    finger.lift();
+    expect(content()).toBe('');
+    expect(lit()).toBeUndefined();
+    expect(tab('TODO')).toBeChecked();
+  });
+
+  it('gives little way on the last tab, and returns', async () => {
+    const { title } = await openTodo();
+    swipe(title, LEFT);
+
+    const finger = touch(title, [300, 300]).move(200, 300);
+    expect(content()).toBe('translateX(-20px)');
+    expect(lit()).toBeUndefined();
+
+    finger.cancel();
+    expect(content()).toBe('');
+  });
+
+  it('stays in its place on a swipe back from the first tab', async () => {
+    renderApp('/lists');
+
+    const finger = touch(await findTitle('Списки'), [100, 300]).move(250, 300);
+
+    expect(content()).toBe('');
+    finger.cancel();
   });
 });

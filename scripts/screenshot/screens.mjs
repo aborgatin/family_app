@@ -11,6 +11,7 @@ import {
   failFetch,
   hang,
   holdSwipeBack,
+  holdTabSwipe,
   logAssistantActions,
   noChildFields,
   noLists,
@@ -24,6 +25,7 @@ import {
   shortenTimer,
   sqlEscaped,
   swipeBackTo,
+  showSwipeDebug,
   swipeToTab,
   toSection,
   today,
@@ -1405,6 +1407,30 @@ export default {
         { waitFor: "text=Гипермаркет" },
         swipeToTab("TODO", "role=link[name=/Гипермаркет/]"),
         { waitFor: "text=Ремонт" },
+      ],
+    },
+    // The same swipe held: the Lists follow the finger and «TODO» is lit.
+    {
+      name: "lists-swipe-tab-held",
+      group: "Lists screen",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        holdTabSwipe("TODO", "role=link[name=/Гипермаркет/]", 150),
+      ],
+    },
+    // «Отладка свайпов» on: the panel with the numbers of a swipe back that is held.
+    {
+      name: "lists-swipe-debug",
+      group: "Lists screen",
+      path: "/lists",
+      fullPage: false,
+      steps: [
+        { waitFor: "text=Гипермаркет" },
+        showSwipeDebug,
+        { waitFor: "text=Гипермаркет" },
+        holdSwipeBack("role=link[name=/Гипермаркет/]", 120, "ready"),
       ],
     },
     // A swipe right on «Покупки», the first tab: the blue circle, letting go goes back to «Семья».

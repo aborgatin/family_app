@@ -160,19 +160,27 @@ describe('Which touches go back', () => {
     expect(await wentBack()).toBe(true);
   });
 
-  it('a finger that sets out right and then goes down does not', async () => {
+  it('a finger that sets out right and then moves in an arc does', async () => {
     const { title, wentBack } = await openSettings();
 
-    touch(title, [100, 300]).move(120, 300).move(200, 400).lift();
+    touch(title, [100, 300]).move(120, 300).wait(1_000).move(180, 380).lift();
 
-    expect(await wentBack()).toBe(false);
+    expect(await wentBack()).toBe(true);
   });
 
   it('a finger that goes far and comes back does not', async () => {
     const { title, wentBack } = await openSettings();
 
-    const finger = touch(title, [100, 300]).move(250, 300).wait(1_000);
-    finger.move(179, 300).lift();
+    const finger = touch(title, [100, 300]).move(340, 300).wait(1_000);
+    finger.move(260, 300).lift();
+
+    expect(await wentBack()).toBe(false);
+  });
+
+  it('a flick that came back does not either', async () => {
+    const { title, wentBack } = await openSettings();
+
+    touch(title, [100, 300]).move(230, 300).move(150, 300).lift();
 
     expect(await wentBack()).toBe(false);
   });
@@ -240,10 +248,23 @@ describe('The circle at the left edge', () => {
     expect(backIndicator()).toBe('grey');
     finger.move(180, 300);
     expect(backIndicator()).toBe('blue');
-    finger.move(179, 300);
-    expect(backIndicator()).toBe('grey');
     finger.lift();
     expect(backIndicator()).toBe('none');
+  });
+
+  it('turns grey 80px back from the furthest point, and blue 80px on from there', async () => {
+    const { title } = await openSettings();
+
+    const finger = touch(title, [100, 300]).move(300, 300).wait(1_000).move(340, 300);
+    finger.move(261, 300);
+    expect(backIndicator()).toBe('blue');
+    finger.move(260, 300);
+    expect(backIndicator()).toBe('grey');
+    finger.move(240, 300).move(319, 300);
+    expect(backIndicator()).toBe('grey');
+    finger.move(320, 300);
+    expect(backIndicator()).toBe('blue');
+    finger.lift();
   });
 
   it('is blue for a short flick only while it is quick enough, also with the finger still', async () => {
@@ -258,12 +279,12 @@ describe('The circle at the left edge', () => {
     finger.lift();
   });
 
-  it('is at the finger’s height, and not read by screen readers', async () => {
+  it('stays at the height where the finger went down, and not read by screen readers', async () => {
     const { title } = await openSettings();
 
     const finger = touch(title, [100, 300]).move(200, 320);
     const circle = document.querySelector('[data-swipe-back]');
-    expect(circle).toHaveStyle({ top: '320px' });
+    expect(circle).toHaveStyle({ top: '300px' });
     expect(circle).toHaveAttribute('aria-hidden', 'true');
     finger.lift();
   });

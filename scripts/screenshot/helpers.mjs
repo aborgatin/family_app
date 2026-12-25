@@ -443,6 +443,24 @@ export const swipeToTab = (label, selector) => async (page, ctx) => {
   await page.locator(`role=radio[name="${label}"][checked=true]`).waitFor({ timeout: 2000 });
 };
 
+/**
+ * Holds a finger that went `by` px left from `selector` towards the tab `label`, which must light up:
+ * letting go turns to it. Mouse: nothing.
+ */
+export const holdTabSwipe = (label, selector, by) => async (page, ctx) => {
+  if (!ctx.hasTouch) return;
+  // The shots have reduced motion, with which nothing slides.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await drag(page, await startOn(page, selector, 300), [-by, 0]);
+  await page.locator(`role=main >> label:has-text("${label}") >> [data-turning-to]`).waitFor({ state: 'attached', timeout: 2000 });
+};
+
+/** Switches «Отладка свайпов» on, as its switch in Settings does, and opens the screen again. */
+export const showSwipeDebug = async (page) => {
+  await page.evaluate(() => localStorage.setItem('family-app.swipe-debug', 'on'));
+  await page.reload();
+};
+
 /** A swipe back from `selector`, lifted: the screen titled `title` must open. Mouse: its back link. */
 export const swipeBackTo = (title, selector) => async (page, ctx) => {
   if (ctx.hasTouch) await (await drag(page, await startOn(page, selector), [150, 0])).lift();

@@ -17,6 +17,7 @@ import {
   SETTINGS_NOTIFICATIONS_PATH,
   SETTINGS_PROFILE_PATH,
 } from './settingsPaths';
+import { SwipeDebugRow } from './SwipeDebugRow';
 import { ThemeRow } from './ThemeRow';
 
 interface SettingsPageProps {
@@ -32,8 +33,8 @@ interface SettingsPageProps {
  * The Settings screen (`/settings`), «Настройки», a short table of contents (spec #222): the
  * profile card; «Уведомления», «Ассистенты», «Команда «В Семью»» (while «Ссылки» is on, or while the
  * Member has a Shortcut key, so that a lost phone's can be revoked), «Главный экран», «Тема» and
- * «Новогодний режим», «Видео на устройстве» (while there are any); «Общее для семьи» («Взрослые и
- * дети», «Лекарства»); then «Что нового». Each row but «Тема» and «Новогодний режим» opens its own
+ * «Новогодний режим», «Отладка свайпов», «Видео на устройстве» (while there are any); «Общее для семьи» («Взрослые и
+ * дети», «Лекарства»); then «Что нового». Each row but «Тема» and the switches opens its own
  * screen; a value on the right only ever shows a state, never a count.
  */
 export function SettingsPage({ homePath, homeChoicesPath, useModuleOn }: SettingsPageProps) {
@@ -87,6 +88,7 @@ export function SettingsPage({ homePath, homeChoicesPath, useModuleOn }: Setting
           />
           <ThemeRow />
           <NewYearRow />
+          <SwipeDebugRow />
           {videosSize > 0 && (
             <ListRow
               leading={<IconSquare icon="video" color="indigo" />}
