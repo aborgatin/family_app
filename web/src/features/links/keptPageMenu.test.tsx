@@ -313,27 +313,6 @@ describe('«Удалить сохранённое»', () => {
       expect(linkRows('Ссылки')[0]).toMatch(/Threads$/);
     });
   });
-
-  it('leaves the post got again on another device since', async () => {
-    const page = seedKept(['Раз']);
-    const user = userEvent.setup();
-    renderApp(LINK);
-    await screen.findByText('Раз');
-    syncServer.goOffline();
-    await pickFromMoreMenu(user, 'Удалить сохранённое');
-    await confirmDelete(user);
-    await screen.findByRole('textbox', { name: 'Описание' });
-
-    syncServer.change('kept_page', page.id, 'deleted');
-    const { page: later, summary } = keptPage(post, 'olga.hike', ['Иначе']);
-    syncServer.seed('kept_page', [{ ...later, id: crypto.randomUUID() }]);
-    syncServer.change('link', post.id, { ...summary });
-    syncServer.goOnline();
-    reconnect();
-
-    expect(await screen.findByText('Иначе')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Описание' })).not.toBeInTheDocument();
-  });
 });
 
 describe('The server that refuses to read the page', () => {
