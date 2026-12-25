@@ -4,8 +4,12 @@ import type { TFunction } from 'i18next';
 
 /** The day's numbers: the year, the month (1–12) and the day of the month. */
 export function dayParts(day: string): { year: number; month: number; day: number } {
-  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
-  return { year, month, day: date };
+  // Slices, not `split`: the Lessons rule walks a Course day by day, and this is most of its time.
+  return {
+    year: Number(day.slice(0, 4)),
+    month: Number(day.slice(5, 7)),
+    day: Number(day.slice(8, 10)),
+  };
 }
 
 /** The day at its local midnight: the day as written, whatever the device's time zone. */

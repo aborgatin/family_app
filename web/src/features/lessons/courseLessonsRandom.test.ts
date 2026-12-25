@@ -46,6 +46,7 @@ it('changes one Lesson and no other, whatever the Member says of it', () => {
     const course = randomCourse(dice, number);
     const { records, today } = course;
     const { next, past } = courseLessons(records, today);
+    const before = allLessons(course);
     for (const lesson of [...next, ...past].filter(() => dice.oneIn(2))) {
       const day = addDays(today, dice.roll(60) - 30);
       const outcomes: LessonOutcome[] = [
@@ -55,20 +56,29 @@ it('changes one Lesson and no other, whatever the Member says of it', () => {
       ];
       for (const outcome of outcomes) {
         tried += 1;
-        const before = allLessons(course);
         const after = allLessons(changed(course, lesson, outcome));
         const others = before.filter((other) => lessonKey(other) !== lessonKey(lesson));
         const [result, ...more] = without(after, others);
-        const said = JSON.stringify({ course, lesson, outcome });
-        expect(after, said).toHaveLength(before.length);
-        expect(more, said).toEqual([]);
-        expect(result?.cancelled ?? false, said).toBe(outcome.kind === 'cancelled');
         const days = {
           held: [lesson.day, lesson.movedFrom],
           cancelled: [lesson.day],
           moved: [day],
-        };
-        expect(days[outcome.kind], said).toContain(result?.day);
+        }[outcome.kind];
+        // One `expect` for all of it: thousands of them are a good part of the test's time.
+        expect(
+          {
+            lessons: after.length,
+            othersChanged: more,
+            cancelled: result?.cancelled ?? false,
+            onItsDay: days.some((expected) => expected === result?.day),
+          },
+          JSON.stringify({ course, lesson, outcome, result }),
+        ).toEqual({
+          lessons: before.length,
+          othersChanged: [],
+          cancelled: outcome.kind === 'cancelled',
+          onItsDay: true,
+        });
       }
     }
   }
