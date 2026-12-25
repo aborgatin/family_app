@@ -41,6 +41,7 @@ export function HistorySection({ entries, onOpenPayment }: HistorySectionProps) 
             key={entry.payment.id}
             title={title}
             subtitle={paymentLine(t, entry.payment, members)}
+            wrapSubtitle="words"
             value={t('lessons.paid', { number: entry.payment.lessons })}
             onClick={() => {
               onOpenPayment(entry.payment);

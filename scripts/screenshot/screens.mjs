@@ -4815,8 +4815,8 @@ export default {
       ],
     },
     // Payments (#334): in the history among past Lessons, with a sum and without, one through an
-    // Assistant by the other Member; the sheet «Оплата» with a sum, without one in debt, from the
-    // history, and with what can't be saved.
+    // Assistant by the other Member, its second line longer than a phone; the sheet «Оплата» with a
+    // sum, without one in debt, from the history, and with what can't be saved.
     {
       name: "lessons-payments",
       group: "Lessons",
@@ -4830,7 +4830,7 @@ export default {
           await sql(`
             UPDATE course_payment SET paid_day = paid_day - 9, sum = NULL, lessons = 1
             WHERE id = (SELECT id FROM course_payment ORDER BY version LIMIT 1);
-            UPDATE course_payment SET via = 'Claude', currency = 'RUB',
+            UPDATE course_payment SET via = 'Claude', currency = 'RUB', sum = 999999.99,
               recorded_by_id = (SELECT id FROM member WHERE display_name = 'Борис')
             WHERE sum IS NOT NULL;`);
         },
