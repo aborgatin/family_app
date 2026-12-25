@@ -84,6 +84,53 @@ describe('SwipeToDelete', () => {
     expect(deleteButton()).not.toBeInTheDocument();
   });
 
+  it('closes on a swipe right that starts on «Удалить», and deletes nothing', () => {
+    renderOpen();
+    const button = screen.getByRole('button', { name: 'Удалить' });
+
+    const finger = touch(button, [300, 300]).move(310, 300).move(389, 300);
+    // Some browsers make a click of a swipe all the same.
+    finger.lift();
+    fireEvent.click(button);
+
+    expect(deleteButton()).not.toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('stays open when a swipe right on «Удалить» is too short, and deletes nothing', () => {
+    renderOpen();
+    const button = screen.getByRole('button', { name: 'Удалить' });
+
+    touch(button, [300, 300]).move(320, 300).lift();
+    fireEvent.click(button);
+    expect(onDelete).not.toHaveBeenCalled();
+
+    touch(button, [300, 300]).lift();
+    fireEvent.click(button);
+    expect(onDelete).toHaveBeenCalledOnce();
+  });
+
+  it('follows the first finger only: a second one on it changes nothing', () => {
+    render(row());
+
+    const finger = touch(milk(), [200, 300]).move(150, 300);
+    touch(milk(), [250, 300], { second: true }).move(250, 350).lift();
+    finger.move(50, 300).lift();
+    expect(deleteButton()).toBeInTheDocument();
+
+    touch(screen.getByText('Рядом'), [100, 600]).lift();
+    expect(deleteButton()).not.toBeInTheDocument();
+  });
+
+  it('settles where it is nearest when the browser takes the touch over', () => {
+    render(row());
+
+    touch(milk(), [200, 300]).move(180, 300).cancel();
+    expect(deleteButton()).not.toBeInTheDocument();
+    touch(milk(), [200, 300]).move(120, 300).cancel();
+    expect(deleteButton()).toBeInTheDocument();
+  });
+
   it('closes when it is turned off (edit mode), and stays closed', () => {
     const rerender = renderOpen();
 

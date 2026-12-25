@@ -52,7 +52,8 @@ export function SwipeToDelete({
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<Drag | null>(null);
-  const swiped = useRef(false);
+  /** What the last swipe started on, the row's content or «Удалить»: a click there may be its end. */
+  const swiped = useRef<EventTarget | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   // Turning it off (edit mode) closes it.
   const [wasDisabled, setWasDisabled] = useState(disabled);
@@ -76,8 +77,9 @@ export function SwipeToDelete({
     };
   }, [open, dragging]);
 
-  function down(event: PointerEvent<HTMLDivElement>) {
-    if (disabled || event.pointerType !== 'touch') return;
+  function down(event: PointerEvent<HTMLElement>) {
+    // Not a second finger either: the row stays with the first.
+    if (disabled || event.pointerType !== 'touch' || !event.isPrimary) return;
     drag.current = {
       pointerId: event.pointerId,
       x: event.clientX,
@@ -85,10 +87,10 @@ export function SwipeToDelete({
       from: offset,
       taken: false,
     };
-    swiped.current = false;
+    swiped.current = null;
   }
 
-  function move(event: PointerEvent<HTMLDivElement>) {
+  function move(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (current?.pointerId !== event.pointerId) return;
     const dx = event.clientX - current.x;
@@ -104,16 +106,24 @@ export function SwipeToDelete({
       event.currentTarget.setPointerCapture(event.pointerId);
       setDragging(true);
     }
-    swiped.current = true;
+    swiped.current = event.currentTarget;
     setOffset(Math.min(0, Math.max(-REVEAL, current.from + dx)));
   }
 
-  function up(event: PointerEvent<HTMLDivElement>) {
+  function up(event: PointerEvent<HTMLElement>) {
     if (drag.current?.pointerId !== event.pointerId) return;
     drag.current = null;
     setDragging(false);
     setOffset((now) => (now < -REVEAL / 2 ? -REVEAL : 0));
   }
+
+  /** On the row's content and on «Удалить»: a swipe may start on either. */
+  const finger = {
+    onPointerDown: down,
+    onPointerMove: move,
+    onPointerUp: up,
+    onPointerCancel: up,
+  };
 
   return (
     <div
@@ -126,10 +136,16 @@ export function SwipeToDelete({
       }}
       className="relative flex flex-1 self-stretch overflow-hidden"
     >
-      {open && (
+      {/* Also while a swipe that started on it has closed the row: it keeps the finger. */}
+      {(open || dragging) && (
         <button
           type="button"
-          onClick={() => {
+          {...finger}
+          onClick={(event) => {
+            if (swiped.current === event.currentTarget) {
+              swiped.current = null;
+              return;
+            }
             setOffset(0);
             onDelete();
           }}
@@ -144,16 +160,13 @@ export function SwipeToDelete({
         </button>
       )}
       <div
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
+        {...finger}
         onClickCapture={(event) => {
           // The click that ends a swipe, or a tap while open, only closes the row.
-          if (swiped.current || (open && !dragging)) {
+          if (swiped.current === event.currentTarget || (open && !dragging)) {
             event.preventDefault();
             event.stopPropagation();
-            swiped.current = false;
+            swiped.current = null;
             setOffset(0);
           }
         }}
