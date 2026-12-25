@@ -1,10 +1,9 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { childPath } from '@/features/children';
 import { GroupedSection, ListRow, LoadingRow, openedFrom } from '@/shared/ui';
 import { CourseRow } from './CourseRow';
-import { NewCourseSheet } from './NewCourseSheet';
-import { newCourseId, useCourses } from './useCourses';
+import { useCourses } from './useCourses';
+import { useNewCourseSheet } from './useNewCourseSheet';
 
 interface ChildCoursesSectionProps {
   /** The Child whose Courses to show, on their Child page. */
@@ -18,8 +17,7 @@ interface ChildCoursesSectionProps {
 export function ChildCoursesSection({ childId }: ChildCoursesSectionProps) {
   const { t } = useTranslation();
   const { load, create } = useCourses();
-  // The id of the Course being added, made once when its sheet opens (S3).
-  const [addingId, setAddingId] = useState<string>();
+  const newCourse = useNewCourseSheet(create, { childId });
 
   const group =
     load.status === 'ready' ? load.value.find(({ child }) => child?.id === childId) : undefined;
@@ -35,13 +33,7 @@ export function ChildCoursesSection({ childId }: ChildCoursesSectionProps) {
           load.status === 'loading' ? (
             <LoadingRow />
           ) : (
-            <ListRow
-              accent
-              title={t('lessons.addToChild')}
-              onClick={() => {
-                setAddingId(newCourseId());
-              }}
-            />
+            <ListRow accent title={t('lessons.addToChild')} onClick={newCourse.open} />
           )
         }
       >
@@ -49,17 +41,7 @@ export function ChildCoursesSection({ childId }: ChildCoursesSectionProps) {
           <CourseRow key={course.id} course={course} state={state} />
         ))}
       </GroupedSection>
-      {addingId !== undefined && (
-        <NewCourseSheet
-          key={addingId}
-          id={addingId}
-          childId={childId}
-          create={create}
-          onClose={() => {
-            setAddingId(undefined);
-          }}
-        />
-      )}
+      {newCourse.sheet}
     </>
   );
 }

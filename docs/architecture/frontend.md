@@ -1927,8 +1927,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Новое занятие».
 - **«Новое занятие»** `NewCourseSheet`: the name and «Кто занимается» are required, said under the
   group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
-  €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке». `childId` opens it with
-  that Child chosen.
+  €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке». The screens open it
+  through `useNewCourseSheet(create, {childId})`; with `childId` that Child is already chosen.
 - **On the Child page** `ChildCoursesSection` (#341), «Занятия» between «Медкарта» and «Списки» (the
   routes pass it into `ChildPage` as `lessons`): that Child's Courses from the same `load`, as
   `CourseRow`s, then «Добавить занятие», the only row without Courses, which opens «Новое занятие»
