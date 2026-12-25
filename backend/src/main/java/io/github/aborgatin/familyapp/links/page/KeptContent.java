@@ -13,7 +13,7 @@ import java.util.List;
  */
 public record KeptContent(String author, List<KeptPart> parts, boolean incomplete) {
 
-  private static final int MAX_POSTS = 100;
+  static final int MAX_POSTS = 100;
 
   /** Of all the parts together, as {@link FieldErrors#length} counts them. */
   private static final int MAX_CHARACTERS = 100_000;

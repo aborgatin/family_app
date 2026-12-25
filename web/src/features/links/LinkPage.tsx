@@ -19,7 +19,7 @@ import {
   useAutoSaveText,
 } from '@/shared/ui';
 import { KeptPageSection } from './KeptPageSection';
-import { linkSource } from './linkAddress';
+import { sourceName } from './linkAddress';
 import { LinkPicture } from './LinkPicture';
 import { VideoFields, VideoSection } from './LinkVideo';
 import { canAskForVideo, useAskForVideo } from './useDownloads';
@@ -66,7 +66,6 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
   const asking = useAskForVideo(link, links.askForVideo);
 
   const back = from ?? { to: folderPath(link.folderId), title: link.folder.name };
-  const source = linkSource(link.address);
   const picture = <LinkPicture link={link} />;
   return (
     <Page
@@ -95,7 +94,7 @@ function OpenLink({ link, links }: { link: Link; links: Links }) {
             <ListRow
               href={link.address}
               title={t('links.open')}
-              subtitle={source.name}
+              subtitle={sourceName(link.address, t)}
               leading={picture}
             />
           )}
