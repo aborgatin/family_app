@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { shownBackLink } from './BackLink';
 import { Icon } from './Icon';
+import { hasTabs, tabBeside } from './SegmentedControl';
 import {
   flickTimeLeft,
   isFarEnough,
@@ -8,7 +9,7 @@ import {
   swipeMoved,
   type SidewaysSwipe,
 } from './sidewaysSwipe';
-import { isRowOpen, isZoomedIn, keepsTouch, pageKeepsTouches } from './swipeAreas';
+import { isRowOpen, isZoomedIn, keepsLeftSwipe, keepsTouch, pageKeepsTouches } from './swipeAreas';
 
 /** The click a browser may make of a swipe comes within this time (ms) of lifting the finger. */
 const CLICK_MS = 500;
@@ -17,7 +18,9 @@ const CLICK_MS = 500;
  * Swiping back (`AppShell` has it once, for every screen): on a touch screen a swipe to the right
  * that starts anywhere presses the back button of the screen on show (`BackLink`). Meanwhile a circle
  * with «‹» at the left edge, at the finger's height, is grey, and `accent` once letting go goes
- * back. A screen without a back button has neither.
+ * back. A screen without a back button has neither. On a screen with tabs (`SegmentedControl`
+ * `tabs`) a swipe to either side moves one tab instead, with no circle; only a swipe to the right on
+ * the first one goes back.
  */
 export function SwipeBack() {
   const [circle, setCircle] = useState<{ y: number; ready: boolean }>();
@@ -34,11 +37,12 @@ export function SwipeBack() {
       // one without a back button, may have opened.
       swipe = shownBackLink() === null || pageKeepsTouches() ? undefined : next;
       window.clearTimeout(flickEnd);
-      if (swipe?.recognised !== true) {
+      if (swipe?.direction === undefined) {
         setCircle(undefined);
         return swipe;
       }
-      setCircle({ y: swipe.y, ready: isFarEnough(swipe) });
+      const goesBack = swipe.direction === 'right' && tabBeside('left') === undefined;
+      setCircle(goesBack ? { y: swipe.y, ready: isFarEnough(swipe) } : undefined);
       // A finger that stays where it is stops being a flick too.
       const left = flickTimeLeft(swipe);
       if (left >= 0) {
@@ -55,7 +59,7 @@ export function SwipeBack() {
       // A second finger ends the swipe of the first, and starts none. Nor does a touch while
       // a row is open: it only closes the row.
       const starts = event.isPrimary && !keepsTouch(event.target) && !isRowOpen();
-      follow(starts ? swipeFrom(event) : undefined);
+      follow(starts ? swipeFrom(event, hasTabs() && !keepsLeftSwipe(event.target)) : undefined);
     }
 
     function move(event: PointerEvent) {
@@ -66,8 +70,12 @@ export function SwipeBack() {
       if (swipe?.pointerId !== event.pointerId) return;
       const last = follow(swipeMoved(swipe, event));
       follow(undefined);
-      if (last?.recognised !== true) return;
-      if (isFarEnough(last)) goBack();
+      if (last?.direction === undefined) return;
+      if (isFarEnough(last)) {
+        press(
+          last.direction === 'left' ? tabBeside('right') : (tabBeside('left') ?? shownBackLink()),
+        );
+      }
       clickIgnoredUntil = Date.now() + CLICK_MS;
     }
 
@@ -119,10 +127,14 @@ function useZoomMark() {
   }, []);
 }
 
-/** Presses the back button. The field being edited loses the focus first, so that it saves itself. */
-function goBack() {
+/**
+ * Presses the back button or a tab, if there is one to press. The field being edited loses the focus
+ * first, so that it saves itself.
+ */
+function press(control: HTMLElement | null | undefined) {
+  if (!control) return;
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  shownBackLink()?.click();
+  control.click();
 }
 
 /** The circle of a swipe back: over the screen, which doesn't move. */

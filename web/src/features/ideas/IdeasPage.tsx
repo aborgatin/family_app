@@ -80,6 +80,7 @@ export function IdeasPage({ homePath }: IdeasPageProps) {
             <SegmentedControl
               label={t('ideas.segments')}
               labelHidden
+              tabs
               name="segment"
               options={[
                 { value: 'new', label: t('ideas.segmentNew', { n: bySegment.new.length }) },

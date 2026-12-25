@@ -223,7 +223,8 @@ itself.
 **«Списки»** (`LISTS_PATH`, #213, a valid Announcement `url`) is a Module, opened from its tile on
 Home and going back there; the app has no tab bar. It shows the Lists of one List kind, chosen
 with the segments «Покупки» / «TODO» / «Желания» (the kind texts) and kept on the device in
-`localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time): one group by
+`localStorage` (`family-app.lists-kind`, `listsKindChoice`; «Покупки» the first time). The segments
+are tabs, swiped between on touch (`SegmentedControl` `tabs`, #324). It shows one group by
 name, Shared and Private lists together, each List icon with its Visibility badge (a lock or two
 people, `ListLinkRow` `showVisibility`, as in «Закреплённые»; the row's name says «Личный» / «Общий»
 for VoiceOver); «Списков пока нет» for a kind with none; no Child lists or Goal lists. «+» in the
@@ -1816,7 +1817,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   none; the orange `Badge` «Ждёт ответа» while a question awaits an answer) opening the Idea;
   the footer about who sees them; then the `primary` «Предложить идею». Above them a
   `SegmentedControl` (`labelHidden`, in a `GroupedSection` of its own): «Новые · N», «В работе ·
-  N», «Закрытые» (no count), «Новые» on every visit (component state, not remembered); a row of
+  N», «Закрытые» (no count), «Новые» on every visit (component state, not remembered), swiped
+  between on touch (`tabs`, #324; with no segments a swipe right goes back); a row of
   a `discussing` or `declined` Idea has the `Badge` «Обсуждаем» / «Не будем» (`ListRow`'s
   `badges`). An empty segment: the `EmptyState` «Новых идей нет» / «В работе ничего нет» /
   «Закрытых пока нет». None at all yet: the `EmptyState` «Идей пока нет. Что хочется улучшить в
@@ -2028,7 +2030,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   two Ingredient names are compared, and in the search of Links (`findLinks`). The server's
   `ItemNames.key` runs the same cases (`shared/cases/ingredientNames.json`).
 - **The list** `RecipesPage` (`/recipes`, back to «Семья»): a `SegmentedControl` «Сохранённые» /
-  «Избранные», kept on the device (`recipesTab.ts`). «Сохранённые» are `ListRow`s with the minutes;
+  «Избранные», kept on the device (`recipesTab.ts`) and swiped between on touch (`tabs`, #324).
+  «Сохранённые» are `ListRow`s with the minutes;
   those with nothing but a name and an http(s) link (`isOnlyLink`) are last under «Не разобраны».
   «Избранные» is a `PictureGrid`. Every picture, the rows' small ones too, is
   `RecipeCover`: the cover, else the kit's `DefaultCover` by the Recipe's id.
@@ -2380,10 +2383,11 @@ FakeEventSource.CLOSED; sse.fail()`. See `features/children/liveUpdates.test.tsx
   finger (scrolling, its own menu, where the tap lands) needs a real one: `rowMenu` in the
   screenshots' `helpers.mjs`, and an iPhone.
 - A swipe's own rules (which touches go back, the circle, what is off) are tested in jsdom, with
-  `swipe` and `touch` and a fake clock (`app/swipeBack.test.tsx`). What jsdom can't show, the
+  `swipe` and `touch` and a fake clock (`app/swipeBack.test.tsx`; between tabs,
+  `app/swipeTabs.test.tsx`). What jsdom can't show, the
   browser taking the touch over to scroll or to zoom, needs a real finger in Chrome:
-  `holdSwipeBack`, `swipeBackTo`, `scrollWithFinger`, `closeRowWithFinger` and `rowActions` in the
-  screenshots' `helpers.mjs`, and an iPhone.
+  `holdSwipeBack`, `swipeBackTo`, `swipeToTab`, `scrollWithFinger`, `closeRowWithFinger` and
+  `rowActions` in the screenshots' `helpers.mjs`, and an iPhone.
 
 ## Screenshots
 

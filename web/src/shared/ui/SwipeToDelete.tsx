@@ -9,7 +9,7 @@ import {
   type Ref,
 } from 'react';
 import { hasSetOut } from './sidewaysSwipe';
-import { ROW_OPEN } from './swipeAreas';
+import { OWN_LEFT_SWIPES, ROW_OPEN } from './swipeAreas';
 
 /** How far the row slides to reveal «Удалить» (px); a longer swipe stops there. */
 const REVEAL = 88;
@@ -38,8 +38,8 @@ type SwipeToDeleteProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
 /**
  * Swipe a row left on a touch screen to reveal a red «Удалить» behind it, as on iOS. A full swipe
  * only reveals it: deleting is always a separate tap, which then asks. A swipe right anywhere, a tap
- * on the row or a tap anywhere else closes it. On a closed row a swipe right goes back
- * (`SwipeBack`). Touch only: mouse and pen do nothing (the Mac uses right-click, keyboards use edit
+ * on the row or a tap anywhere else closes it. On a closed row a swipe right goes back, or to the
+ * tab before (`SwipeBack`). Touch only: mouse and pen do nothing (the Mac uses right-click, keyboards use edit
  * mode). Fills its row; the row's content goes inside.
  */
 export function SwipeToDelete({
@@ -136,6 +136,7 @@ export function SwipeToDelete({
   return (
     <div
       {...rest}
+      {...(!disabled && OWN_LEFT_SWIPES)}
       {...(open && ROW_OPEN)}
       ref={(element) => {
         root.current = element;

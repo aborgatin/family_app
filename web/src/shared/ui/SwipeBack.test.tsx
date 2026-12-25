@@ -1,16 +1,19 @@
 import { render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeTime } from '@/test/fakeTime';
-import { backIndicator, swipe, touch } from '@/test/swipe';
+import { backIndicator, revealedDelete, swipe, touch } from '@/test/swipe';
 import { AppShell } from './AppShell';
+import { GroupedSection } from './GroupedSection';
 import { Page } from './Page';
+import { SegmentedControl } from './SegmentedControl';
 import { OWN_SWIPES } from './swipeAreas';
 import { SwipeToDelete } from './SwipeToDelete';
 
 // An area with sideways swipes of its own (`OWN_SWIPES`), which so far only drag
-// handles have. Swiping back itself is tested on the app's screens (app/swipeBack.test.tsx).
+// handles have, and a row with «Удалить» on a screen with tabs, which no screen has yet. Swiping
+// back and changing tabs are tested on the app's screens (app/swipeBack.test.tsx, swipeTabs.test.tsx).
 
 beforeEach(() => {
   fakeTime();
@@ -71,5 +74,73 @@ describe('An area that handles its own sideways swipes', () => {
     swipe(await screen.findByText('Без категории'));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Папка' })).toBeInTheDocument();
+  });
+});
+
+describe('A row with «Удалить» on a screen with tabs', () => {
+  const LEFT = { from: [300, 300], by: [-150, 0] } as const;
+
+  function Tabs({ rowDisabled = false }: { rowDisabled?: boolean }) {
+    const [tab, setTab] = useState('first');
+    return (
+      <>
+        <GroupedSection>
+          <SegmentedControl
+            label="Вид"
+            name="tab"
+            tabs
+            options={[
+              { value: 'first', label: 'Первая' },
+              { value: 'second', label: 'Вторая' },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        </GroupedSection>
+        <SwipeToDelete label="Удалить" onDelete={() => undefined} disabled={rowDisabled}>
+          <span>Строка</span>
+        </SwipeToDelete>
+        <p>Текст</p>
+      </>
+    );
+  }
+  const tab = (name: string) => screen.getByRole('radio', { name });
+
+  it('keeps a swipe left; one beside it changes the tab once the row is closed', async () => {
+    renderPost(<Tabs />);
+    const row = await screen.findByText('Строка');
+
+    swipe(row, LEFT);
+    expect(revealedDelete()).toBeInTheDocument();
+    expect(tab('Первая')).toBeChecked();
+
+    swipe(screen.getByText('Текст'), LEFT);
+    expect(revealedDelete()).not.toBeInTheDocument();
+    expect(tab('Первая')).toBeChecked();
+
+    swipe(screen.getByText('Текст'), LEFT);
+    expect(tab('Вторая')).toBeChecked();
+  });
+
+  it('leaves a swipe right to the tabs while closed, and only closes while open', async () => {
+    renderPost(<Tabs />);
+    const row = await screen.findByText('Строка');
+    swipe(screen.getByText('Текст'), LEFT);
+    swipe(row, LEFT);
+
+    swipe(row);
+    expect(revealedDelete()).not.toBeInTheDocument();
+    expect(tab('Вторая')).toBeChecked();
+
+    swipe(row);
+    expect(tab('Первая')).toBeChecked();
+  });
+
+  it('leaves a swipe left to the tabs while its «Удалить» is off', async () => {
+    renderPost(<Tabs rowDisabled />);
+
+    swipe(await screen.findByText('Строка'), LEFT);
+
+    expect(tab('Вторая')).toBeChecked();
   });
 });

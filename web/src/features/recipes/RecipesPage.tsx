@@ -80,6 +80,7 @@ export function RecipesPage({ homePath }: RecipesPageProps) {
           <SegmentedControl
             label={t('recipes.tabs')}
             labelHidden
+            tabs
             name="tab"
             options={[
               { value: 'saved', label: t('recipes.saved') },

@@ -1,19 +1,23 @@
 /**
- * Where and when swiping back (`SwipeBack`) leaves a touch alone. The state is read from the page as
+ * Where and when swiping back or between tabs (`SwipeBack`) leaves a touch alone. The state is read from the page as
  * it is: open overlays by their role, the rest by the attributes here.
  */
 
 const OWN_SWIPES_MARK = 'data-own-swipes';
+const OWN_LEFT_SWIPES_MARK = 'data-own-left-swipes';
 const EDIT_MODE_MARK = 'data-edit-mode';
 const ROW_OPEN_MARK = 'data-row-open';
 
 /**
  * Spread onto an element that handles its own sideways swipes (a drag handle, a strip of pictures):
- * a touch that starts in it never goes back.
+ * a touch that starts in it never goes back or changes the tab.
  */
 export const OWN_SWIPES = { [OWN_SWIPES_MARK]: '' };
 
-/** Spread onto a list while its edit mode is on: swiping back is off on the whole screen. */
+/** Spread onto a row that a swipe to the left opens: that swipe never changes the tab. */
+export const OWN_LEFT_SWIPES = { [OWN_LEFT_SWIPES_MARK]: '' };
+
+/** Spread onto a list while its edit mode is on: `SwipeBack` is off on the whole screen. */
 export const IN_EDIT_MODE = { [EDIT_MODE_MARK]: '' };
 
 /** Spread onto a row while its «Удалить» is revealed: a swipe right anywhere only closes it. */
@@ -25,6 +29,11 @@ export function keepsTouch(target: EventTarget | null): boolean {
   if (target.closest(`[${OWN_SWIPES_MARK}], video`) !== null) return true;
   const field = focusedTextField();
   return field !== undefined && field === target;
+}
+
+/** Whether a swipe to the left that starts on `target` belongs to what is there. */
+export function keepsLeftSwipe(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(`[${OWN_LEFT_SWIPES_MARK}]`) !== null;
 }
 
 /**

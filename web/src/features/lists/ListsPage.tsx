@@ -56,6 +56,7 @@ export function ListsPage({ homePath }: ListsPageProps) {
           <SegmentedControl
             label={t('lists.kind.label')}
             labelHidden
+            tabs
             name="kind"
             options={LIST_KINDS.map((value) => ({ value, label: t(KIND_TEXTS[value].choice) }))}
             value={kind}
