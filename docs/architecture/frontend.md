@@ -1914,7 +1914,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   Payment's. A Payment recorded here is the Member's own until the server says so (`local` fields).
   `save` writes the changed `details` and what becomes of the schedule versions (`scheduleChange`),
   in one step; every version written or deleted is sent with `changedOn`, the device's day (sync.md
-  "Courses"). `remove` deletes the Course and all that belongs to it. `changeLesson` takes the
+  "Courses"). `remove` deletes the Course; all that belongs to it goes on the server, then here with
+  the pull. `changeLesson` takes the
   Lesson as `courseLessons` gave it and what the Member said of it: `held`, `moved` to a day or
   `cancelled`. A scheduled one that is held, or moved back to its own day, has its `lesson_change`
   deleted: only what differs from the schedule is stored.

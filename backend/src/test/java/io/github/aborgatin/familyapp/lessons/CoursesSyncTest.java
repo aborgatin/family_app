@@ -491,6 +491,25 @@ class CoursesSyncTest {
   }
 
   @Test
+  void aCoursesFirstScheduleIsNeverDeletedWhateverDayTheDeviceSays() throws Exception {
+    UUID version = versionId(swimming, TODAY);
+    pushApplied(
+        anna,
+        courseOf("childId", masha, swimming, "Плавание", TODAY),
+        schedule(version, swimming, TODAY, 1));
+
+    SyncRequests.push(
+            anna,
+            deleteScheduleOn("2020-01-01", version),
+            // Without a day, yesterday is still today: the Course wasn't there yet.
+            SyncRequests.delete(SCHEDULE, version))
+        .andExpect(jsonPath("$.results[*].status", contains("rejected", "rejected")))
+        .andExpect(jsonPath("$.results[0].params.errors[*].field", contains("appliesFrom")));
+
+    assertThat(SyncRequests.fields(boris, SCHEDULE, version)).containsEntry("weekdays", List.of(1));
+  }
+
+  @Test
   void aDeletedScheduleVersionComesBackWhenWrittenAgain() throws Exception {
     UUID version = versionId(swimming, "2027-01-11");
     pushApplied(

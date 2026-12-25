@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nameBasedId } from '@/shared/sync';
+import { localStore } from '@/shared/sync/localStore';
 import { anna, boris, masha, membersHandler, petya, sessionHandler } from '@/test/fixtures';
 import { courseRow, paymentRow, scheduleRow } from '@/test/lessons';
 import { listIconOf } from '@/test/listIcon';
@@ -606,9 +607,10 @@ describe('Offline', () => {
     });
   });
 
-  it('a Course is deleted at once with its schedule, sent on reconnecting', async () => {
+  it('a Course is deleted at once; its schedule and Payments leave the device on reconnecting', async () => {
     const user = userEvent.setup();
     const course = seedSwimming();
+    syncServer.seed('course_payment', [paymentRow(course.id, 8, TODAY)]);
     const app = renderApp(`/lessons/${course.id}`);
     await screen.findByText('Маша · вт');
     syncServer.goOffline();
@@ -622,6 +624,11 @@ describe('Offline', () => {
     reconnect();
     await waitFor(() => {
       expect(syncServer.rows('course')).toEqual([]);
+    });
+    // No screen can show them without their Course, so the store itself is asked.
+    await waitFor(async () => {
+      expect(await localStore.rows('course_schedule').count()).toBe(0);
+      expect(await localStore.rows('course_payment').count()).toBe(0);
     });
   });
 });

@@ -134,9 +134,9 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
 `POST /api/sync/push` with `{"operations": [{table, id, op, fields?}, …]}`:
 
 - `op` is `upsert` (with only the fields the Member changed) or `delete` (without fields, but for
-  a schedule version's `changedOn`, "Courses" below). An upsert of an unknown
-  id creates the record and must carry every required field; of a known id it changes only the
-  fields it carries.
+  a schedule version's `changedOn`, "Courses" below; every other table ignores them). An upsert of
+  an unknown id creates the record and must carry every required field; of a known id it changes
+  only the fields it carries.
 - **Last write wins per field, by server arrival.** Operations apply in arrival order; no client
   timestamps are sent or used. Two operations changing different fields of one record both stay.
 - **Delete wins.** Any operation on a deleted record, and deleting an unknown or already deleted
@@ -476,7 +476,8 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   or past Lessons would change (#336): that day is `changedOn`, the device's, sent with every upsert
   and not stored, so a change made offline is taken however late it arrives; without it, today with
   a day's leeway. By the same day a delete takes only a version still to come (its delete carries
-  `changedOn` too); one that already applied is refused. Deleting a Course, or its Child, deletes
+  `changedOn` too); one that already applied is refused, and so is the Course's first one, whatever
+  day the device says. Deleting a Course, or its Child, deletes
   its versions and Payments; anything for a deleted Course is `ignored`.
 - **Payments** (`course_payment`, ticket #334; owned by `lessons`): an upsert of an unknown id
   carries `courseId`, `lessons` (1–100) and `paidDay` (`YYYY-MM-DD`, from a year ago to today, with

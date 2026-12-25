@@ -26,8 +26,7 @@ interface EditCourseSheetProps {
  * paid. It shows the last version of the schedule, one still to come with its day «Действует с».
  * Other weekdays than those in force today ask for that day, today unless changed, up to a year
  * ahead; those in force again undo what was to come (`scheduleChange`). «Готово» saves only what
- * was changed here. At the bottom «Удалить занятие», which
- * asks first.
+ * was changed here. At the bottom «Удалить занятие», which asks first.
  */
 export function EditCourseSheet({ course, save, remove, onClose }: EditCourseSheetProps) {
   const { t } = useTranslation();
