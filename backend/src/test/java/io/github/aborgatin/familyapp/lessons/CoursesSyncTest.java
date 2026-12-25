@@ -5,6 +5,7 @@ import static io.github.aborgatin.familyapp.LessonOperations.SCHEDULE;
 import static io.github.aborgatin.familyapp.LessonOperations.courseOf;
 import static io.github.aborgatin.familyapp.LessonOperations.courseWith;
 import static io.github.aborgatin.familyapp.LessonOperations.schedule;
+import static io.github.aborgatin.familyapp.LessonOperations.scheduleChangedOn;
 import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -387,6 +388,53 @@ class CoursesSyncTest {
         .andExpect(
             jsonPath(
                 "$.results[*].status", contains("rejected", "rejected", "applied", "applied")));
+  }
+
+  @Test
+  void aScheduleChangeNeverAppliesFromAnEarlierDay() throws Exception {
+    String firstDay = "2026-12-01";
+    UUID first = versionId(swimming, firstDay);
+    pushApplied(
+        anna,
+        courseOf("childId", masha, swimming, "Плавание", firstDay),
+        scheduleChangedOn(firstDay, first, swimming, firstDay, 2));
+
+    SyncRequests.push(
+            anna,
+            schedule(versionId(swimming, "2026-12-23"), swimming, "2026-12-23", 4),
+            SyncRequests.upsert(SCHEDULE, first, "{\"weekdays\":[4]}"),
+            // Yesterday is still today on a device west of the server.
+            schedule(versionId(swimming, "2026-12-24"), swimming, "2026-12-24", 4))
+        .andExpect(jsonPath("$.results[*].status", contains("rejected", "rejected", "applied")))
+        .andExpect(jsonPath("$.results[0].code").value("validation.failed"))
+        .andExpect(jsonPath("$.results[0].params.errors[*].field", contains("appliesFrom")))
+        .andExpect(jsonPath("$.results[1].params.errors[*].field", contains("appliesFrom")));
+
+    assertThat(SyncRequests.fields(boris, SCHEDULE, first)).containsEntry("weekdays", List.of(2));
+  }
+
+  @Test
+  void aScheduleChangedOfflineAppliesFromTheDayItWasMadeOnHoweverLateItArrives() throws Exception {
+    String firstDay = "2026-12-01";
+    UUID version = versionId(swimming, "2026-12-10");
+    pushApplied(
+        anna,
+        courseOf("childId", masha, swimming, "Плавание", firstDay),
+        scheduleChangedOn(firstDay, versionId(swimming, firstDay), swimming, firstDay, 2));
+
+    SyncRequests.push(
+            anna,
+            scheduleChangedOn("2026-12-10", version, swimming, "2026-12-10", 4),
+            scheduleChangedOn(
+                "2026-12-10", versionId(swimming, "2026-12-09"), swimming, "2026-12-09", 5),
+            scheduleChangedOn("вчера", version, swimming, "2026-12-10", 5))
+        .andExpect(jsonPath("$.results[*].status", contains("applied", "rejected", "rejected")))
+        .andExpect(jsonPath("$.results[1].params.errors[*].field", contains("appliesFrom")))
+        .andExpect(jsonPath("$.results[2].params.errors[*].field", contains("changedOn")));
+
+    assertThat(SyncRequests.fields(boris, SCHEDULE, version))
+        .containsEntry("weekdays", List.of(4))
+        .doesNotContainKey("changedOn");
   }
 
   @Test

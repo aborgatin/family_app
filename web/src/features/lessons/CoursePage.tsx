@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { capitalized } from '@/shared/text';
-import { EmptyState, GroupedSection, ListRow, Page, Sections } from '@/shared/ui';
+import { Button, EmptyState, GroupedSection, ListRow, Page, Sections } from '@/shared/ui';
 import { scheduleText } from './courseRows';
+import { EditCourseSheet } from './EditCourseSheet';
 import { HistorySection } from './HistorySection';
 import { LESSONS_PATH } from './lessonsPaths';
 import { countNumber } from './lessonTexts';
@@ -12,13 +14,16 @@ import { useCourses } from './useCourses';
 /**
  * A Course's screen (`/lessons/:courseId`), back to the Courses: its name as the large title, and
  * under it whose it is and its weekdays («Маша · пн, ср, пт»; for the Member's own the weekdays
- * alone, «Пн, ср»). Then how many paid Lessons are left, the next Lessons and the history. An
- * unknown Course, or one deleted while the screen is open, says so.
+ * alone, «Пн, ср»). Then how many paid Lessons are left, the next Lessons and the history.
+ * «Изменить» opens its form, which also deletes it. An unknown Course, or one deleted while the
+ * screen is open, says so.
  */
 export function CoursePage() {
   const { t } = useTranslation();
   const { courseId } = useParams();
-  const { load } = useCourses();
+  const navigate = useNavigate();
+  const { load, save, remove } = useCourses();
+  const [editing, setEditing] = useState(false);
   const back = { to: LESSONS_PATH, title: t('lessons.title') };
 
   const group =
@@ -44,6 +49,15 @@ export function CoursePage() {
         group.child === undefined ? capitalized(schedule) : `${group.child.name} · ${schedule}`
       }
       back={back}
+      actions={
+        <Button
+          onClick={() => {
+            setEditing(true);
+          }}
+        >
+          {t('ui.edit')}
+        </Button>
+      }
     >
       <Sections>
         <GroupedSection>
@@ -52,6 +66,20 @@ export function CoursePage() {
         <NextLessonsSection lessons={course.lessons.next} />
         <HistorySection lessons={course.lessons.past} />
       </Sections>
+      {editing && (
+        <EditCourseSheet
+          course={course}
+          save={(changes) => save(course.id, changes)}
+          remove={() => {
+            // Leave first: the Course is gone from the local store as soon as it is deleted.
+            void navigate(LESSONS_PATH, { replace: true });
+            void remove(course.id);
+          }}
+          onClose={() => {
+            setEditing(false);
+          }}
+        />
+      )}
     </Page>
   );
 }

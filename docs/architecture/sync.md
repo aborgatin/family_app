@@ -469,8 +469,11 @@ tie it comes first). A new Category goes one past the largest of them (`useCateg
   pulled and not written yet. A `course_schedule` upsert carries `courseId`, `appliesFrom` (from the
   Course's first day to a year ahead) and `weekdays` (ISO numbers, 1 is Monday, maybe none); its id
   must be the name-based one; a known version changes only its `weekdays`, and a deleted one comes
-  back. Deleting a Course, or its Child, deletes its versions; anything for a deleted Course is
-  `ignored`.
+  back. No version may apply from a day before the change was made (`appliesFrom` `value.invalid`),
+  or past Lessons would change (#336): that day is `changedOn`, the device's, sent with every upsert
+  and not stored, so a change made offline is taken however late it arrives; without it, today with
+  a day's leeway. Deleting a Course, or its Child, deletes its versions; anything for a deleted
+  Course is `ignored`.
 - **Medical cards** (`illness`, `illness_event`, ticket #129; owned by `medical`): a card's rows
   name their person, exactly one of `memberId` and `childId` (`family.Person`, the one place of the
   visibility rule, and of that check: `Person.of`, for the sync rows and the upload alike). An

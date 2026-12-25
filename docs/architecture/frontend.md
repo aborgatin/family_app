@@ -42,7 +42,7 @@ step with the headings).
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
 - [Lessons](#lessons): «Занятия»: the Courses by person `/lessons`, the sheet «Новое занятие», a
-  Course's screen, the count of paid Lessons left
+  Course's screen and its form «Изменить», the count of paid Lessons left
 - [Links](#links): «Ссылки»: Folders and Links data, the Folder offered first, the screens `/links`,
   a Folder, its settings and a Link, the sheet «Новая ссылка», the search
 - [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
@@ -1898,15 +1898,18 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Lessons
 
-«Занятия» (spec #330, tickets #332 and #333, ADR-0017), `features/lessons`:
+«Занятия» (spec #330, tickets #332, #333 and #336, ADR-0017), `features/lessons`:
 
-- **Data**: `useCourses()` → `{load, create(id, course)}`: `load` has the Courses by person, the
-  Children in Home's order, those without a Course left out, then the Member's own (`child`
-  `undefined`), in each by name, every Course with the `weekdays` in force today and its
-  `lessons` as they stand today (`courseLessons`, below; `useNow`, so they move on at midnight). It
-  stays `loading` while there are none and no pull has brought them. `create` writes the Course from
-  today and the first version of its schedule in one step (`upsertRows`). `newCourseId()` makes the
-  id once when the sheet opens.
+- **Data**: `useCourses()` → `{load, create(id, course), save(id, changes), remove(id)}`: `load` has
+  the Courses by person, the Children in Home's order, those without a Course left out, then the
+  Member's own (`child` `undefined`), in each by name, every Course with the `weekdays` in force
+  today and its `lessons` as they stand today (`courseLessons`, below; `useNow`, so they move on at
+  midnight). It stays `loading` while there are none and no pull has brought them. `create` writes
+  the Course from today and the first version of its schedule in one step (`upsertRows`).
+  `newCourseId()` makes the id once when the sheet opens. `save` writes the changed `details` and,
+  with a `schedule`, the version from its day, replacing one from the same day; every version is
+  sent with `changedOn`, the device's day (sync.md "Courses"). `remove` deletes the Course and all
+  that belongs to it.
 - **The counting rule** (`courseLessons.ts`, pure: no React, store or clock; ADR-0017):
   `courseLessons(records, today)` → `{left, next, past}`: `left` is already paid minus the Lessons
   whose day is before `today`, from the Course's first day on, below zero a debt; `next` the nearest
@@ -1924,15 +1927,23 @@ the cards the Member may see (their own and the Children's); the client still fi
   under «Мои». A Course is a `CourseRow`: its icon, its name, cut on the second line, its weekdays
   and `countValue`. «+» in the nav bar, and the button under the text while there is no Course, open
   «Новое занятие».
+- **The form** `CourseFields`, shared by «Новое занятие» and «Изменить»: name, icon, weekdays,
+  Package, «Напоминать»; each sheet passes its own rows (`person`, `appliesFrom`, `alreadyPaid`).
+  `courseInput.ts` holds its values as typed (`CourseInput`), their check (`inputErrors`) and what
+  is saved of them (`detailsOf`).
 - **«Новое занятие»** `NewCourseSheet`: the name and «Кто занимается» are required, said under the
   group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
   €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке».
+- **«Изменить»** `EditCourseSheet`, from the nav bar of a Course: only the fields changed there are
+  saved, so the other Member's change made meanwhile to another stays. Weekdays other than those in
+  force today show «Действует с», today unless changed, up to a year ahead; put back, it goes away
+  and no version is saved. «Удалить занятие» asks, then goes back to the list.
 - **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия»): the whole name, and under it
   whose it is and its weekdays; «Осталось уроков»; `NextLessonsSection` «Ближайшие уроки»;
   `HistorySection` «История», each past Lesson with «−1», the last 10 and «Показать все», which
   opens the rest in place. A section without Lessons is not on the screen.
-- Tested by `lessons/lessons.test.tsx` and `lessons/lessonsCount.test.tsx`; the rows to seed come
-  from `@/test/lessons`.
+- Tested by `lessons/lessons.test.tsx`, `lessonsCount.test.tsx` and `courseEditing.test.tsx`; the
+  rows to seed come from `@/test/lessons`.
 
 ## Links
 

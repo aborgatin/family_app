@@ -1225,7 +1225,8 @@ and read only by the pull (rules: sync.md "Courses"). No public API yet.
   leaves out the rows of Courses the Member can't see, and `deleteAllOf(courseId)` is the cascade. A
   new table extends it and writes only its own fields; `CourseService` doesn't change.
 - `CourseScheduleService` (`course_schedule`, a `CourseTable`): a version's id is
-  `CourseSchedule.idOf(courseId, appliesFrom)`, the UUID v5 the app computes too.
+  `CourseSchedule.idOf(courseId, appliesFrom)`, the UUID v5 the app computes too. It
+  refuses a version from a day before the change was made (`changedOn`; sync.md "Courses", #336).
 - `VisibleCourses`: the lookup both use, repository-backed, so no service depends on another.
 
 ### `links`

@@ -42,4 +42,14 @@ public final class LessonOperations {
                     .mapToObj(String::valueOf)
                     .collect(Collectors.joining(","))));
   }
+
+  /** {@link #schedule} as a device that made the change on the day {@code changedOn} pushes it. */
+  public static String scheduleChangedOn(
+      String changedOn, UUID id, UUID course, String appliesFrom, int weekday) {
+    return SyncRequests.upsert(
+        SCHEDULE,
+        id,
+        "{\"courseId\":\"%s\",\"appliesFrom\":\"%s\",\"weekdays\":[%d],\"changedOn\":\"%s\"}"
+            .formatted(course, appliesFrom, weekday, changedOn));
+  }
 }

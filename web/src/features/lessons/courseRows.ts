@@ -19,6 +19,9 @@ import {
 export const DUE_AT = ['FIRST_UNPAID', 'LAST_PAID'] as const;
 export type DueAt = (typeof DUE_AT)[number];
 
+/** The most Lessons in a Package, already paid for or owed, as the server allows. */
+export const MOST_LESSONS = 100;
+
 /** What a Member writes of a Course (GLOSSARY). */
 export interface CourseDetails {
   name: string;

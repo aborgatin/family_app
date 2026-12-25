@@ -851,6 +851,15 @@ const startedWeeksAgo = (name, weeks, alreadyPaid) => async (page, { sql }) => {
 };
 /** A Course with a name longer than two lines of a phone. */
 const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
+/** Steps on /lessons that add a Course, open its «Изменить» and add Thursday to its schedule (#336). */
+const editCourse = (name) => [
+  ...addCourse(name, "Маша", "Понедельник", "Среда"),
+  { click: `role=main >> role=link[name=/^${name}/]` },
+  startedWeeksAgo(name, 3, 8),
+  { click: 'role=banner >> role=button[name="Изменить"]' },
+  { click: 'role=dialog >> role=button[name="Четверг"]' },
+  { waitFor: "role=dialog >> text=Действует с" },
+];
 /** A Recipe with every field (#252). */
 const BORSCH = {
   name: "Борщ",
@@ -4788,6 +4797,44 @@ export default {
         ...addCourse("Керамика", "Анна"),
         { click: "role=main >> role=link[name=/^Керамика/]" },
         { waitFor: "text=Без расписания" },
+      ],
+    },
+    // «Изменить» (#336) of a Course that began weeks ago: other weekdays from a day, a day too early
+    // with a blank name, and the question before deleting it.
+    {
+      name: "lessons-edit",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [...editCourse(LONG_COURSE), { wait: 300 }],
+    },
+    {
+      name: "lessons-edit-errors",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...editCourse("Плавание"),
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "" },
+        { fill: 'role=dialog >> input[name="appliesFrom"]', value: "2020-01-01" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Дата — не раньше сегодняшней и не позже чем через год" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-delete",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...editCourse("Плавание"),
+        { click: 'role=dialog >> role=button[name="Удалить занятие"]' },
+        { waitFor: "text=История уроков и оплат тоже удалится." },
+        { wait: 300 },
       ],
     },
     {
