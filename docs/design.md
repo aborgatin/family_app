@@ -1231,7 +1231,8 @@ video is saved on the device) is a `destructive` `ListRow` under it.
 
 ### VideoPlayer
 
-A video a screen is about, first in its `Sections` (a Link's kept video, #267): a `<video>` with the
+A video a screen is about, first in its `Sections` (a Link's kept video, #267), or at its place in a
+post, alone or in a `PictureStrip` (#314): a `<video>` with the
 browser's own controls (play, seek, sound, full screen, on a phone inside the page until then),
 across the column with 16px corners on `fill`, in its own shape and no taller than 70% of the
 window. Only its beginning is read before it is played. `onError` leaves saying why to the screen,

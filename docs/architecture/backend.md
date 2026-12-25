@@ -1439,7 +1439,7 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     /api/links/videos` (`linkId`, `folderId`, `title?`, `note?`, then `file`) → `201`: a
     new Link without an address, the Member's own (`LinkAdded` with no `via`, its Folder the last
     used; the same `linkId` again changes nothing). A Link with an address gets its video only from
-    a downloader (below).
+    a downloader, or by the app itself (both below).
   - `GET|HEAD /api/links/videos/{videoId}` to a Member who sees the Link: whole, or one byte range
     (`206`, `416`), reading only the chunks it touches; `Cache-Control: no-store`. A piece that
     can't be read after the answer has begun closes the connection: the handler lets its own
@@ -1454,7 +1454,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
 - **Downloads** (#268): the program in `downloader/` (below) gets the videos of Links from their
   sources; the app only keeps the queue, and never calls it. Off without `DOWNLOADER_SERVER_KEY`.
   - `VideoDownloads` is the queue, `video_download`, one job a Link. A Link saved with an address
-    is a job (`add`, in the push itself, so quiet writes count too); so is one a Member asks for
+    is a job (`add`, in the push itself, so quiet writes count too; not one of Threads, whose video
+    the app gets itself, below); so is one a Member asks for
     (`ask`). Nothing here publishes `LinkAdded`, changes the last-used Folder or sends a push.
   - **Two downloaders** (#269, `Downloader`), told apart by their keys: the server's always tries
     first. With `DOWNLOADER_HOME_KEY` set, a job it ends as `FAILED` or loses for good goes on to
@@ -1803,7 +1804,7 @@ Every error body is `{"code": "<stable.code>", "params": {…}}`, never natural-
 | 409    | `link.video_exists`                               | `POST /api/links/videos/downloads`: the Link has a video already |
 | 409    | `link.video_only`                                 | a push of `videoId: null` to a Link without an address: only the Link can be deleted |
 | 409    | `link.address_immutable`                          | a push of another `address`, or of one to a Link without it (`params.linkId`): it never changes (#280) |
-| 409    | `link.downloads_off`                              | `POST /api/links/videos/downloads` without a downloader (#268) |
+| 409    | `link.downloads_off`                              | `POST /api/links/videos/downloads` without a downloader (#268), but for a Link whose video the app gets itself (#314) |
 | 413    | `link.video_too_large`                            | the video is over `VIDEOS_MAX_SIZE` (`params.maxBytes`) |
 | 415    | `link.video_unsupported`                          | not an MP4 or MOV with H.264 or HEVC |
 | 503    | `link.video_busy`                                 | three videos are being uploaded already, or two of this Member's |

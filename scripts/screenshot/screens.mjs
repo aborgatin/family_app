@@ -938,11 +938,10 @@ const postPictures = async (page, { sql }) => {
 };
 /** `addVideoTo` the Link of `postPictures` with this number. */
 const addPostVideo = (n) => addVideoTo(`11c00000-0000-4000-8000-0000000000${n}`);
-/** Opens the reading screen of the Link on show, which may not offer it, and waits for its video. */
-const readWithVideo = [
-  (page) => page.goto(`${page.url().replace(/[?#].*$/, "")}/read`),
-  { waitFor: "video" },
-];
+/** Opens the reading screen of the Link on show, which may not offer it. */
+const openToRead = (page) => page.goto(`${page.url().replace(/[?#].*$/, "")}/read`);
+/** `openToRead`, and waits for its video. */
+const readWithVideo = [openToRead, { waitFor: "video" }];
 /** Every strip on the screen has its first picture. */
 const picturesDrawn = (page) =>
   page.waitForFunction(() => {
@@ -5750,10 +5749,8 @@ export default {
       "link-post-video-unavailable",
       "/^Первые лыжи/",
       ...addPostVideo(26),
-      async (page, { sql }) => {
-        await sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;");
-        await page.goto(`${page.url().replace(/[?#].*$/, "")}/read`);
-      },
+      (_, { sql }) => sql("UPDATE link SET video_id = gen_random_uuid() WHERE video_id IS NOT NULL;"),
+      openToRead,
       { waitFor: "text=Видео недоступно" },
     ),
     postPicturesLink(

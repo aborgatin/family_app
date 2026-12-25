@@ -135,7 +135,9 @@ describe('The screen of a Link', () => {
     renderApp(LINK);
 
     await screen.findByText('Начало');
-    expect(players()).toHaveLength(1);
+    await waitFor(() => {
+      expect(players()).toHaveLength(1);
+    });
     expect(strips()).toEqual([]);
     expect(covers()).toEqual([]);
   });

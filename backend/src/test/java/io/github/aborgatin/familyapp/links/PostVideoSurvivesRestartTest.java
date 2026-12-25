@@ -85,14 +85,7 @@ class PostVideoSurvivesRestartTest {
     UUID folder = UUID.randomUUID();
     try (ConfigurableApplicationContext app = startApp()) {
       app.getBean(TestClock.class).set(START);
-      anna.at(app).send("GET", "/api/auth/session", null);
-      anna.send(
-          "POST",
-          "/api/auth/bootstrap",
-          """
-          {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-           "grammaticalGender":"FEMININE"}
-          """);
+      anna.at(app).bootstrapAnna();
       anna.pushApplied(LinkOperations.folder(folder, "Кино", "PRIVATE"));
       anna.pushApplied(LinkOperations.link(UUID.randomUUID(), folder, POST));
       assertThat(beingGot.await(10, TimeUnit.SECONDS)).isTrue();

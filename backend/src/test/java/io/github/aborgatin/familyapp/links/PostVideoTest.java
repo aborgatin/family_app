@@ -132,12 +132,6 @@ class PostVideoTest extends PreviewTest {
     LockWaits.waitUntil(() -> field(anna, marker, "videoId") != null);
   }
 
-  void ask(String path) throws Exception {
-    boris
-        .postJson("/api/links/" + path, "{\"linkId\":\"%s\"}".formatted(film))
-        .andExpect(status().isNoContent());
-  }
-
   void deleteVideo() throws Exception {
     pushApplied(boris, upsert("link", film, "{\"videoId\":null}"));
   }
@@ -196,7 +190,7 @@ class PostVideoTest extends PreviewTest {
     awaitVideoState("NOT_VIDEO");
     assertThat(places()).isEmpty();
 
-    ask("videos/downloads");
+    TestDownloader.askFor(boris, film);
 
     othersTried();
     assertThat(field(film, "videoState")).isEqualTo("NOT_VIDEO");
@@ -383,7 +377,7 @@ class PostVideoTest extends PreviewTest {
     awaitVideoState("FAILED");
     internet.answers(FILE, 200, "video/mp4", VideoFiles.H264);
 
-    ask("videos/downloads");
+    TestDownloader.askFor(boris, film);
 
     assertPlays(awaitVideo(), VideoFiles.H264);
     assertThat(TestDownloader.of(mvc).take()).isNull();
@@ -399,15 +393,15 @@ class PostVideoTest extends PreviewTest {
 
     deleteVideo();
     pushApplied(boris, SyncRequests.delete("kept_page", page));
-    ask("kept-pages");
-    LockWaits.waitUntil(() -> kept(boris, film) != null);
+    ask(boris, film, 204);
+    awaitKept();
     othersTried();
 
     assertOnlyThePost(null);
     assertThat(places()).containsExactly("1/1");
     assertThat(internet.requests(FILE)).isEqualTo(1);
 
-    ask("videos/downloads");
+    TestDownloader.askFor(boris, film);
     assertPlays(awaitVideo(), VideoFiles.H264);
   }
 
@@ -418,8 +412,8 @@ class PostVideoTest extends PreviewTest {
 
     pushApplied(boris, SyncRequests.delete("kept_page", keptPageId(boris, film)));
     assertPlays(videoId, VideoFiles.H264);
-    ask("kept-pages");
-    LockWaits.waitUntil(() -> kept(boris, film) != null);
+    ask(boris, film, 204);
+    awaitKept();
     othersTried();
 
     assertThat(field(film, "videoId")).isEqualTo(videoId);
@@ -434,8 +428,7 @@ class PostVideoTest extends PreviewTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void aThreadReadInPartAndThenWholeKeepsTheVideoItHad(boolean deleted) throws Exception {
-    String[] texts =
-        IntStream.rangeClosed(1, 25).mapToObj(i -> i + "/ Совет").toArray(String[]::new);
+    String[] texts = KeptPagesTest.numbered(25);
     String shown = videoAt(FILE, VideoFiles.H264);
     String saved = ThreadsPage.address("olga.hike", 22);
     internet.page(saved, ThreadsPage.within("olga.hike", 22, texts).shows(23, shown).html());
@@ -472,15 +465,14 @@ class PostVideoTest extends PreviewTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void aVideoInTheRestOfAThreadIsGotOnceThatIsRead(boolean asked) throws Exception {
-    String[] texts =
-        IntStream.rangeClosed(1, 25).mapToObj(i -> i + "/ Совет").toArray(String[]::new);
+    String[] texts = KeptPagesTest.numbered(25);
     String saved = ThreadsPage.address("olga.hike", 22);
     internet.page(saved, ThreadsPage.within("olga.hike", 22, texts).html());
     internet.answers(ThreadsPage.address("olga.hike", 7), 503, "text/html", new byte[0]);
     save(saved);
     awaitVideoState("NOT_VIDEO");
     if (asked) {
-      ask("videos/downloads");
+      TestDownloader.askFor(boris, film);
       othersTried();
       assertThat(field(film, "videoState")).isEqualTo("CHECKING");
     }
@@ -526,8 +518,8 @@ class PostVideoTest extends PreviewTest {
         POST,
         ThreadsPage.of("olga.hike", "Аптечка").shows(1, videoAt(FILE, VideoFiles.H264)).html());
 
-    ask("kept-pages");
-    LockWaits.waitUntil(() -> kept(boris, film) != null);
+    ask(boris, film, 204);
+    awaitKept();
     othersTried();
 
     assertThat(field(film, "videoId")).isEqualTo(deleted ? null : videoId.toString());

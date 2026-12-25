@@ -63,6 +63,18 @@ public final class HttpDevice {
     return send(method, path, "application/json", body);
   }
 
+  /** Sets up the Installation of the app, with Anna its first Member, signed in here. */
+  public void bootstrapAnna() throws IOException, InterruptedException {
+    send("GET", "/api/auth/session", null);
+    send(
+        "POST",
+        "/api/auth/bootstrap",
+        """
+        {"email":"anna@example.com","password":"secret123","displayName":"Анна",
+         "grammaticalGender":"FEMININE"}
+        """);
+  }
+
   /** Pushes one sync operation, which the server must apply. */
   public void pushApplied(String operation) throws IOException, InterruptedException {
     assertThat(send("POST", "/api/sync/push", "{\"operations\":[" + operation + "]}").body())
