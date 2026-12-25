@@ -1311,15 +1311,16 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `links.InstallationBeforeShortTitles`), `links.PreviewsAndCoversTest` (a slow picture doesn't
     hold up a cover) and `links.preview.RealConnectionTest`.
 - **Kept pages** (spec #305, #308): what the page of a Link says, held by the app, so far a Threads
-  post or thread. One a Link at most, in one form for every source: the `author` and the `parts` in
-  order (`links.page.KeptPart`: a `kind`, `POST` so far, its text and its media), `kept_page.parts`.
+  post or thread, or a post of a public Telegram channel. One a Link at most, in one form for every
+  source: the `author` and the `parts` in order (`links.page.KeptPart`: a `kind`, `POST` so far, its
+  text and its media), `kept_page.parts`.
   - **The Link's row carries the summary**, for lists: `link.page_state` (`PageState`: `SAVING`,
     `FAILED`, `NOTHING` for a page read with nothing to keep; `null` for an unknown source and once
     there is a Kept page) and `KeptSummary` (`kept_posts`, `kept_pictures`, `kept_incomplete`,
     `null` without one).
   - **`links.page.Sources`** is the one list of known sources: `know(address)`, and `read(address)`,
     which answers `Found`, `Nothing`, `Refused` or `NotNow`. A source is one `SourceReader`
-    (`knows`, `read`), a `@Component`; `ThreadsReader` is the first. It gets
+    (`knows`, `read`), a `@Component`; `ThreadsReader` and `TelegramReader` so far. It gets
     `links.preview.PageFetch`, the fetch all of them share: through `SafeFetch`, at most 5 MB, as
     `FamilyAppLinkPreview/1.0` asking for `text/html`, with no login.
   - `ThreadsReader` takes the post the address names and what its author added in the same thread,
@@ -1332,6 +1333,15 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     right under somebody else's post) and the end were among it. A failure on the way up isn't tried
     again. The Link's address stays as it was saved. An answer under somebody else's post is kept
     with only the author's own posts next to it.
+  - `TelegramReader` (#313) reads the page Telegram makes for embedding,
+    `https://t.me/<channel>/<n>?embed=1&mode=tme`: the post's own has only the channel's name. The
+    `author` is the channel's name, the one part has the whole text and an album's pictures and
+    videos in order, whichever of its pictures the address names. Words that lead to an address have
+    it after them, «рецепт (https://…)». Addresses it knows are those of a post on `t.me` or
+    `telegram.me`, also with `/s/`; a channel's own, an invitation and a private channel's
+    (`/c/…`) are of no known source. A removed post, and a channel that is private by now, are
+    errors with status 200: refused, as is a post that Telegram shows only in its app. One of
+    neither text nor picture nor video (a poll, a file) has nothing to keep.
   - `KeptContent.fitted()` is the limits, for every source: 100 posts, 100,000 characters and 100
     pictures (the covers of videos among them), over them cut and incomplete. The text is only text:
     markup in it stays as it was written.
@@ -1365,7 +1375,8 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
   - `POST /api/links/kept-pages` `{linkId}` (204) reads the page again: `KeptPages.ask` queues it
     with all its tries. It changes nothing while one is being read or kept.
   - `links.previews.enabled: false` reads none of these either; the Links stay `SAVING`.
-  - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`)
+  - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`),
+    `links.TelegramPostsTest` (`links.TelegramPage`)
     and `links.PreviewsSurviveRestartTest`; the pictures by `links.PostPicturesTest`,
     `links.PostPicturesSurviveRestartTest` and `links.PreviewsAndCoversTest`; the ways in by
     `ShortcutSaveTest` and `McpLinksToolsTest`.
@@ -2143,6 +2154,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |
   | `links.ThreadsPage` | a test that needs a Threads page: made-up posts in the shape of a real one |
+  | `links.TelegramPage` | a test that needs the embed page of a Telegram post: made-up, in the shape of a real one |
   | `links.KeptPageRows` | a test of what comes after a page was read: a Link's Kept page, written as the server stores it |
   | `files.InMemoryFileStore` | a test that uploads Documents or covers: the file store in memory, to read what was stored, lose an object or fail deletes |
   | `files.Minio` | a test of the bucket store: an S3-compatible server in a container |
