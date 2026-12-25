@@ -7,9 +7,10 @@ import type { ShownCourse } from './useCourses';
 
 /**
  * A Course as a row of a `GroupedSection`: its icon, its name (cut on the second line), its
- * weekdays and how many paid Lessons are left («6 уроков», red «долг 1»); opens its screen.
+ * weekdays and how many paid Lessons are left («6 уроков», red «долг 1»); opens its screen, `state`
+ * going into the history entry (`openedFrom`).
  */
-export function CourseRow({ course }: { course: ShownCourse }) {
+export function CourseRow({ course, state }: { course: ShownCourse; state?: unknown }) {
   const { t } = useTranslation();
   return (
     <ListRow
@@ -19,6 +20,7 @@ export function CourseRow({ course }: { course: ShownCourse }) {
       leading={<IconSquare {...courseIcon(course)} />}
       {...countValue(t, course.lessons.left)}
       to={coursePath(course.id)}
+      state={state}
     />
   );
 }
