@@ -182,7 +182,7 @@ class VideoDownloadsTest {
     downloader.upload(taken(), VideoFiles.h264(5 * 1024 * 1024)).andExpect(status().is(413));
     assertThat(state()).isEqualTo("TOO_LARGE");
 
-    ask(film);
+    TestDownloader.askFor(anna, film);
     downloader
         .upload(downloader.takeId(), VideoFiles.ofCodec("hev1"))
         .andExpect(status().isUnsupportedMediaType());
@@ -211,14 +211,14 @@ class VideoDownloadsTest {
   void theButtonLiftsTheTenMinutesButNotTheSize() throws Exception {
     downloader.result(taken(), "LONG");
 
-    ask(film);
+    TestDownloader.askFor(anna, film);
 
     assertThat(state()).isEqualTo("DOWNLOADING"); // Known to be a video.
     Map<String, Object> job = downloader.take();
     assertThat(job).containsEntry("maxSeconds", null).containsEntry("maxBytes", 5 * 1024 * 1024);
     // Trying again after a failure doesn't bring the ten minutes back.
     downloader.result((String) job.get("id"), "FAILED");
-    ask(film);
+    TestDownloader.askFor(anna, film);
     assertThat(state()).isEqualTo("CHECKING");
     assertThat(downloader.take()).containsEntry("maxSeconds", null);
   }
@@ -227,7 +227,7 @@ class VideoDownloadsTest {
   void tryingAgainKeepsTheTenMinutesWhenNobodyLiftedThem() throws Exception {
     downloader.result(taken(), "FAILED");
 
-    ask(film);
+    TestDownloader.askFor(anna, film);
 
     assertThat(downloader.take()).containsEntry("maxSeconds", 600);
   }
@@ -235,7 +235,7 @@ class VideoDownloadsTest {
   @Test
   void askingTwiceIsAskingOnce() throws Exception {
     downloader.result(taken(), "LONG");
-    ask(film);
+    TestDownloader.askFor(anna, film);
     String id = downloader.takeId();
 
     boris
@@ -274,7 +274,7 @@ class VideoDownloadsTest {
     assertThat(state()).isNull();
     assertThat(downloader.take()).isNull();
 
-    ask(film);
+    TestDownloader.askFor(anna, film);
     assertThat(state()).isEqualTo("CHECKING");
     assertThat(downloader.take()).containsEntry("address", FILM);
   }
@@ -533,11 +533,6 @@ class VideoDownloadsTest {
   private String taken() throws Exception {
     pushApplied(anna, link(film, cinema, FILM));
     return downloader.takeId();
-  }
-
-  private void ask(UUID linkId) throws Exception {
-    anna.postJson(DOWNLOADS, "{\"linkId\":\"%s\"}".formatted(linkId))
-        .andExpect(status().isNoContent());
   }
 
   private Object state() throws Exception {

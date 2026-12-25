@@ -52,6 +52,13 @@ public class Sources {
     return PageFetch.address(address).flatMap(this::readerOf).isPresent();
   }
 
+  /** Whether the app gets the videos of the address's site itself, not the Downloader. */
+  public boolean giveVideos(@Nullable String address) {
+    return PageFetch.address(address)
+        .filter(page -> readers.stream().anyMatch(reader -> reader.givesVideos(page)))
+        .isPresent();
+  }
+
   /** Reads the post at the address: seconds, or a few pages' worth of them. */
   public Reading read(String address) {
     return read(address, pages);

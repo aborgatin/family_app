@@ -47,14 +47,7 @@ class LiveUpdatesTest {
   void setUp() throws Exception {
     FreshInstallation.reset(jdbc);
     anna = new HttpDevice().at(app);
-    anna.send("GET", "/api/auth/session", null);
-    anna.send(
-        "POST",
-        "/api/auth/bootstrap",
-        """
-        {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-         "grammaticalGender":"FEMININE"}
-        """);
+    anna.bootstrapAnna();
     FreshInstallation.addMember(jdbc, "boris@example.com", "boris-pass", "Борис", "MASCULINE");
     boris = new HttpDevice().at(app);
     boris.send("GET", "/api/auth/session", null);

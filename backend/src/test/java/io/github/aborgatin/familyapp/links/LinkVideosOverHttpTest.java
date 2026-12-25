@@ -76,14 +76,7 @@ class LinkVideosOverHttpTest {
     FreshInstallation.reset(jdbc);
     files.reset();
     anna = new HttpDevice().at(app);
-    anna.send("GET", "/api/auth/session", null);
-    anna.send(
-        "POST",
-        "/api/auth/bootstrap",
-        """
-        {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-         "grammaticalGender":"FEMININE"}
-        """);
+    anna.bootstrapAnna();
     anna.send("GET", "/api/auth/session", null);
     anna.send(
         "POST",

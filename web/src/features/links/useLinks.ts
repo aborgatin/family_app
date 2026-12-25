@@ -8,7 +8,7 @@ import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
-import { useHasDownloader } from './useDownloads';
+import { canGetVideo, useHasDownloader } from './useDownloads';
 import { requestKeptPage } from './keptPagesApi';
 import type { KeptPageKeys } from './useKeptPage';
 import { requestDownload, uploadVideo } from './videosApi';
@@ -206,7 +206,8 @@ export function findLinks(
  * Every Link the Member sees, newest first, each with its Folder, the Folders themselves
  * (`useFolders`), and the ways to change Links: the only data access for them. It reads the local
  * store and writes through the Outbox (S4), so it works the same offline. `downloads`: the server
- * gets videos itself; without that no Link has a `videoState`.
+ * gets videos itself; without that only a Link whose video it gets even so has a
+ * `videoState`.
  */
 export function useLinks() {
   const memberId = useSession().session.member?.id;
@@ -225,7 +226,7 @@ export function useLinks() {
         const folder = byFolderId.get(row.folderId);
         return folder === undefined
           ? []
-          : [{ ...row, videoState: downloads ? row.videoState : null, folder }];
+          : [{ ...row, videoState: canGetVideo(row, downloads) ? row.videoState : null, folder }];
       }),
     };
   }, [rows, foldersLoad, downloads]);

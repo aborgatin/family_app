@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -29,6 +30,13 @@ record TestDownloader(MockMvc mvc, String key, String ip) {
 
   /** The home downloader's (#269), where a test sets one up. */
   static final String HOME_KEY = "tests-only-home-downloader-key-of-32-characters";
+
+  /** The Member of this device asks for the Link's video. */
+  static void askFor(Browser device, UUID link) throws Exception {
+    device
+        .postJson("/api/links/videos/downloads", "{\"linkId\":\"%s\"}".formatted(link))
+        .andExpect(status().isNoContent());
+  }
 
   static TestDownloader of(MockMvc mvc) {
     return with(mvc, KEY);
