@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp;
 
 import java.util.UUID;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 
@@ -11,24 +12,45 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
  */
 public final class FreshInstallation {
 
+  /** How often a table is emptied anew after a deadlock, before the test fails with it. */
+  private static final int MOST_TRIES = 5;
+
   private FreshInstallation() {}
 
   public static void reset(JdbcTemplate jdbc) {
-    jdbc.execute("TRUNCATE spring_session CASCADE");
+    truncate(jdbc, "spring_session CASCADE");
     // CASCADE: Lists (Child lists) and Child field values refer to their Child.
-    jdbc.execute("TRUNCATE child CASCADE");
+    truncate(jdbc, "child CASCADE");
     // CASCADE: Medicine doses name their Medicine.
-    jdbc.execute("TRUNCATE medicine CASCADE");
+    truncate(jdbc, "medicine CASCADE");
     // Recipes are the Family's, of no Member.
-    jdbc.execute("TRUNCATE recipe CASCADE");
+    truncate(jdbc, "recipe CASCADE");
     // Of no Link any more.
-    jdbc.execute("TRUNCATE unused_video, unused_post_picture");
+    truncate(jdbc, "unused_video, unused_post_picture");
     removeMembersOnly(jdbc);
   }
 
   /** Removes every Member but leaves existing sessions in place. */
   public static void removeMembersOnly(JdbcTemplate jdbc) {
-    jdbc.execute("TRUNCATE member CASCADE");
+    truncate(jdbc, "member CASCADE");
+  }
+
+  /**
+   * Locks the tables one after another, so it may deadlock with what the test before left running
+   * in the background (the reading of Links' pages, say). PostgreSQL then stops one of the two;
+   * when it is this one, the other goes on to its end, and this is done again.
+   */
+  private static void truncate(JdbcTemplate jdbc, String tables) {
+    for (int tries = 1; ; tries++) {
+      try {
+        jdbc.execute("TRUNCATE " + tables);
+        return;
+      } catch (PessimisticLockingFailureException deadlock) {
+        if (tries == MOST_TRIES) {
+          throw deadlock;
+        }
+      }
+    }
   }
 
   /**
@@ -45,7 +67,7 @@ public final class FreshInstallation {
    * ChildFieldDefaultsTest}.)
    */
   public static void removeChildFields(JdbcTemplate jdbc) {
-    jdbc.execute("TRUNCATE child_field CASCADE");
+    truncate(jdbc, "child_field CASCADE");
   }
 
   /**

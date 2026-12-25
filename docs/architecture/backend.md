@@ -2418,7 +2418,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
     `recipe` and `member` (both cascading: Invites, resets, Lists, Items, Categories, Item history
     and Child field values) but keeps `child_field` Defaults; `removeChildFields(jdbc)` (with their
     values); `addMember(jdbc, email, password, name, gender)`; `neverRanTheSchedulerStep(jdbc)` (the
-    scheduler step's last run time back to `NULL`, as on a new database).
+    scheduler step's last run time back to `NULL`, as on a new database). A truncate stopped by a
+    deadlock with what the test before left running is done again (`FreshInstallationTest`).
   - `SyncRequests`: `upsert(table, id, fieldsJson)`, `delete(table, id)`, `push(device, ops…)`,
     `pull(device, since)`, `change(device, since, table, id)` (the pulled change or `null`),
     `fields(device, table, id)` (as a first pull returns them), `fieldsOf(change)`, `changes(device,
