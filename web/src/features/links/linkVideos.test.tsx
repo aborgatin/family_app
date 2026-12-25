@@ -3,9 +3,10 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEGABYTE } from '@/test/deviceVideos';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, keepsArticles, linkRow, linkRows } from '@/test/links';
+import { folderRow, linkRow, linkRows } from '@/test/links';
 import { videoFile, videosServer } from '@/test/linkVideos';
-import { findNavBarButton, navBarButton } from '@/test/navBar';
+import { navBarButton } from '@/test/navBar';
+import { network } from '@/test/network';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { reconnect, syncServer } from '@/test/syncServer';
@@ -203,14 +204,13 @@ describe('A Link with a video', () => {
 
   it('says playing needs a connection while there is none, and plays once it is back', async () => {
     const videos = videosServer();
-    keepsArticles();
     syncServer.seed('link', [kept]);
     renderApp(`/links/${film.id}`);
     const before = await player();
-    // What the screen asks when it opens is answered: a later answer would bring the player back.
-    await findNavBarButton('Ещё');
+    // A later answer would bring the player back.
+    await network.answered();
 
-    syncServer.goOffline();
+    network.goOffline();
     fireEvent.error(before);
 
     expect(await screen.findByText('Чтобы посмотреть видео, нужен интернет')).toBeInTheDocument();

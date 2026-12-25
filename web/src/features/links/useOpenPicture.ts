@@ -1,17 +1,31 @@
-import { useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useEffect } from 'react';
+import { useLocation, useNavigate, type NavigateFunction } from 'react-router';
 import { hasKeptPage, picturesOf, type KeptPage } from './useKeptPage';
 import type { Links } from './useLinks';
 
 /**
+ * The step in the history (its location's `key`) being left. Leaving takes a moment, in which the
+ * Member may close a picture that goes just then: a second step back would leave the screen too.
+ */
+let leaving: string | undefined;
+
+function leave(key: string, navigate: NavigateFunction) {
+  if (leaving === key) return;
+  leaving = key;
+  void navigate(-1);
+}
+
+/**
  * Which picture of the screen is open full screen, by its id, if any. It is a step of its own in the
  * history, at the same address: the browser's back leaves the picture, not the screen under it, and
- * what the screen's own state says (where it was opened from) stays.
+ * what the screen's own state says (where it was opened from) stays. Its screen calls
+ * `useLeaveGonePicture`.
  */
 export function useOpenPicture() {
-  const { pathname, search, state } = useLocation() as {
+  const { pathname, search, key, state } = useLocation() as {
     pathname: string;
     search: string;
+    key: string;
     state: unknown;
   };
   const navigate = useNavigate();
@@ -22,7 +36,7 @@ export function useOpenPicture() {
       void navigate(pathname + search, { state: { ...own, openPicture: pictureId } });
     },
     close: () => {
-      void navigate(-1);
+      leave(key, navigate);
     },
   };
 }
@@ -49,11 +63,9 @@ export function useLeaveGonePicture(
     load.status === 'ready' &&
     !toCome &&
     !there.some((id) => id === openId);
-  /** The step left already: leaving takes a moment, and only this one is to go. */
-  const left = useRef<string>(undefined);
   useEffect(() => {
-    if (!gone || left.current === key) return;
-    left.current = key;
-    void navigate(-1);
+    // Left by now: the browser's forward may lead there again.
+    if (leaving !== key) leaving = undefined;
+    if (gone) leave(key, navigate);
   }, [gone, key, navigate]);
 }

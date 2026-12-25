@@ -1062,10 +1062,22 @@ const swiper = async (page, element) => {
     await touch("touchEnd");
   };
 };
+/**
+ * The pictures stand still at this place, from 1. What says the place does so from halfway there,
+ * and a swipe that begins while they still move may leave them where they were.
+ */
+const restsAt = async (page, pictures, place) =>
+  page.waitForFunction(
+    ([element, before]) => element.scrollLeft === before * element.clientWidth,
+    [await pictures.elementHandle(), place - 1],
+  );
 /** On the carousel: a finger's swipe on a phone, the button and the keys with a mouse; back at 2. */
 const swipeStrip = async (page, { hasTouch }) => {
   const strip = page.getByRole("group", { name: "Фотографии" });
-  const at = (place) => page.getByText(`${place}/16`, { exact: true }).waitFor();
+  const at = async (place) => {
+    await page.getByText(`${place}/16`, { exact: true }).waitFor();
+    await restsAt(page, strip, place);
+  };
   const height = (await strip.boundingBox()).height;
   await at(1);
   if (hasTouch) {
@@ -1086,10 +1098,6 @@ const swipeStrip = async (page, { hasTouch }) => {
     await page.keyboard.press("ArrowRight");
   }
   await at(2);
-  await page.waitForFunction(() => {
-    const element = document.querySelector('[role=group][aria-label="Фотографии"]');
-    return element.scrollLeft === element.clientWidth;
-  });
   if ((await strip.boundingBox()).height !== height) throw new Error("the strip changed its height");
 };
 /**
@@ -1099,8 +1107,11 @@ const swipeStrip = async (page, { hasTouch }) => {
  */
 const viewPictures = async (page, { hasTouch }) => {
   const viewer = page.getByRole("dialog");
-  const at = (place) => viewer.getByText(`${place}/15`, { exact: true }).waitFor();
   const pages = viewer.getByRole("group", { name: "Фотографии" });
+  const at = async (place) => {
+    await viewer.getByText(`${place}/15`, { exact: true }).waitFor();
+    await restsAt(page, pages, place);
+  };
   const picture = page.getByRole("button", { name: "Фото 1 из 16" });
   await page.mouse.wheel(0, 60);
   await page.waitForFunction(() => window.scrollY > 0);
@@ -1143,7 +1154,7 @@ const viewPictures = async (page, { hasTouch }) => {
   await at(2);
   await page.waitForFunction(() => {
     const element = document.querySelector('[role=dialog] [role=group][aria-label="Фотографии"]');
-    return element.scrollLeft === element.clientWidth && element.querySelectorAll("img").length > 1;
+    return element.querySelectorAll("img").length > 1;
   });
 };
 /** From now on the server can't be reached for a post's pictures, nor for anything else. */

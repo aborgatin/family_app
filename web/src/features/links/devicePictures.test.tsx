@@ -96,7 +96,7 @@ describe('A picture of a post', () => {
 
     await shown('p1', 'p2');
 
-    expect(pictures.requests).toEqual(['p1', 'p2']);
+    expect([...pictures.requests].sort()).toEqual(['p1', 'p2']); // Asked for at once.
     expect(keptPostPictures()).toEqual(['p1', 'p2']);
   });
 

@@ -176,6 +176,35 @@ describe('A post’s picture', () => {
       await expectOneBackToFolders(app);
     });
 
+    it('takes no second step when the Member is closing it just then', async () => {
+      const app = await openedOverFolders();
+      // A step back takes a moment in a browser: this one is on its way all the time.
+      const step = vi.spyOn(app.router, 'navigate').mockResolvedValue();
+      act(() => {
+        screen.getByRole('button', { name: 'Назад' }).click();
+      });
+
+      seedKept({ text: 'Новый', media: [keptPicture('b')] });
+      await announceChanges();
+
+      await screen.findByText('Новый');
+      expect(step.mock.calls).toEqual([[-1]]);
+    });
+
+    it('is left again when the browser’s forward leads to it', async () => {
+      const app = await openedOverFolders();
+      seedKept({ text: 'Раз', media: [keptPicture('b')] }, 'Два');
+      await announceChanges();
+      await noViewer();
+      await waitFor(() => {
+        expect(app.router.state.location.state).toBeNull();
+      });
+
+      await act(() => app.router.navigate(1));
+
+      await expectOneBackToFolders(app);
+    });
+
     it('is waited for while the post isn’t here yet, and stays when only the rest of it changes', async () => {
       seedKept({ text: 'Раз', media: [keptPicture('a')] }, 'Два');
       const release = syncServer.holdPulls();
