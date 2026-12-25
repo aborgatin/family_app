@@ -56,11 +56,12 @@ class CourseService implements SyncableTable {
    * iconColor}, {@code packageLessons} and {@code firstDay} are required. {@code packageSum}
    * (none), {@code packageCurrency} ({@code EUR}), {@code alreadyPaid} (0) and {@code dueAt}
    * ({@code FIRST_UNPAID}) have defaults. An upsert of a known one changes the fields it carries;
-   * its person and first day never change. Limits: 1–100 Lessons in a Package, −100–100 already
-   * paid, a sum above 0 and up to 1 000 000 with two decimals, a first day no later than tomorrow
-   * (a device in another time zone; one that was offline may name any past day). A delete deletes
-   * it with everything that belongs to it ({@link CourseTable}). Delete wins. Another Member's own
-   * Course is {@code lessons.not_found}.
+   * its person and first day never change. {@code finishedDay} is set while it is finished, {@code
+   * resumedDay} once it was resumed: both from its first day to today, with a day's leeway. Limits:
+   * 1–100 Lessons in a Package, −100–100 already paid, a sum above 0 and up to 1 000 000 with two
+   * decimals, a first day no later than tomorrow (a device in another time zone; one that was
+   * offline may name any past day). A delete deletes it with everything that belongs to it ({@link
+   * CourseTable}). Delete wins. Another Member's own Course is {@code lessons.not_found}.
    */
   @Override
   public Outcome apply(Operation operation) {
@@ -108,10 +109,31 @@ class CourseService implements SyncableTable {
     fixed(operation, "firstDay", operation::text, course.firstDay().toString());
     FieldErrors errors = new FieldErrors();
     Course.Details details = details(operation, course.details(), errors);
+    LocalDate finishedDay = dayUpToToday("finishedDay", operation, course, errors);
+    LocalDate resumedDay = dayUpToToday("resumedDay", operation, course, errors);
     errors.throwIfAny();
     course.change(details);
+    if (operation.has("finishedDay")) {
+      course.finish(finishedDay);
+    }
+    if (operation.has("resumedDay")) {
+      course.resume(resumedDay);
+    }
     courses.saveAndFlush(course);
     return Outcome.APPLIED;
+  }
+
+  /** The day, or {@code null} for none or a failure added. */
+  @Nullable
+  private LocalDate dayUpToToday(
+      String field, Operation operation, Course course, FieldErrors errors) {
+    LocalDate day = errors.date(field, operation.text(field));
+    if (day != null
+        && (day.isBefore(course.firstDay())
+            || day.isAfter(InstallationTime.today(clock).plusDays(1)))) {
+      errors.add(field, FieldErrors.VALUE_INVALID);
+    }
+    return day;
   }
 
   private static <T> void fixed(
@@ -218,6 +240,7 @@ class CourseService implements SyncableTable {
         (course, fields) -> {
           Course.Details details = course.details();
           LocalDate finishedDay = course.finishedDay();
+          LocalDate resumedDay = course.resumedDay();
           fields.put("memberId", course.person().memberId());
           fields.put("childId", course.person().childId());
           fields.put("name", details.name());
@@ -230,6 +253,7 @@ class CourseService implements SyncableTable {
           fields.put("firstDay", course.firstDay().toString());
           fields.put("dueAt", details.dueAt().name());
           fields.put("finishedDay", finishedDay == null ? null : finishedDay.toString());
+          fields.put("resumedDay", resumedDay == null ? null : resumedDay.toString());
         });
   }
 }

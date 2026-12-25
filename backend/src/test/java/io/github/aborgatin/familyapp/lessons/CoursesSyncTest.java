@@ -57,6 +57,10 @@ class CoursesSyncTest {
   Browser anna;
   Browser boris;
   String annaId;
+
+  /** A first day weeks ago. */
+  static final String FIRST_DAY_BEFORE = "2026-12-01";
+
   final UUID masha = UUID.randomUUID();
   final UUID swimming = UUID.randomUUID();
 
@@ -320,6 +324,49 @@ class CoursesSyncTest {
         .containsEntry("childId", masha.toString())
         .containsEntry("memberId", null)
         .containsEntry("firstDay", TODAY);
+  }
+
+  @Test
+  void aCourseIsFinishedAndResumed() throws Exception {
+    pushApplied(anna, courseOf("childId", masha, swimming, "Плавание", FIRST_DAY_BEFORE));
+
+    pushApplied(
+        boris, SyncRequests.upsert(COURSE, swimming, "{\"finishedDay\":\"%s\"}".formatted(TODAY)));
+    assertThat(SyncRequests.fields(anna, COURSE, swimming))
+        .containsEntry("finishedDay", TODAY)
+        .containsEntry("resumedDay", null);
+    // Another change leaves it finished.
+    pushApplied(anna, SyncRequests.upsert(COURSE, swimming, "{\"name\":\"Бассейн\"}"));
+    assertThat(SyncRequests.fields(boris, COURSE, swimming)).containsEntry("finishedDay", TODAY);
+
+    pushApplied(
+        anna,
+        SyncRequests.upsert(
+            COURSE, swimming, "{\"finishedDay\":null,\"resumedDay\":\"%s\"}".formatted(TODAY)));
+    assertThat(SyncRequests.fields(boris, COURSE, swimming))
+        .containsEntry("finishedDay", null)
+        .containsEntry("resumedDay", TODAY)
+        .containsEntry("name", "Бассейн");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finishedDay", "resumedDay"})
+  void aCourseIsFinishedAndResumedFromItsFirstDayToToday(String field) throws Exception {
+    pushApplied(anna, courseOf("childId", masha, swimming, "Плавание", FIRST_DAY_BEFORE));
+    LocalDate today = LocalDate.parse(TODAY);
+    // A day more is another device's calendar.
+    for (Object day : new Object[] {FIRST_DAY_BEFORE, today.plusDays(1)}) {
+      pushApplied(
+          anna, SyncRequests.upsert(COURSE, swimming, "{\"%s\":\"%s\"}".formatted(field, day)));
+    }
+
+    for (Object day :
+        new Object[] {LocalDate.parse(FIRST_DAY_BEFORE).minusDays(1), today.plusDays(2), "вчера"}) {
+      SyncRequests.push(
+              anna, SyncRequests.upsert(COURSE, swimming, "{\"%s\":\"%s\"}".formatted(field, day)))
+          .andExpect(jsonPath("$.results[0].code").value("validation.failed"))
+          .andExpect(jsonPath("$.results[0].params.errors[*].field", contains(field)));
+    }
   }
 
   @Test

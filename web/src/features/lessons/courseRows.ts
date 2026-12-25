@@ -42,6 +42,10 @@ export interface Course extends CourseDetails {
   childId: string | null;
   /** `YYYY-MM-DD`: the day it was created, by the device's calendar. */
   firstDay: string;
+  /** `YYYY-MM-DD`: the last day it had Lessons on, while it is finished; `null` while it goes on. */
+  finishedDay: string | null;
+  /** `YYYY-MM-DD`: the day it was last resumed on; `null` for one never finished. */
+  resumedDay: string | null;
 }
 
 /** A version of a Course's schedule: its weekdays, maybe none, from a day until the next one's. */
@@ -51,6 +55,20 @@ export interface CourseSchedule {
   /** `YYYY-MM-DD`. */
   appliesFrom: string;
   weekdays: Weekday[];
+}
+
+/** What a Member writes of a Break (GLOSSARY). */
+export interface BreakDetails {
+  /** `YYYY-MM-DD`: the first day without Lessons from the schedule. */
+  firstDay: string;
+  /** The last one; `null` while its end isn't known. */
+  lastDay: string | null;
+}
+
+/** A Break of a Course. */
+export interface CourseBreak extends BreakDetails {
+  id: string;
+  courseId: string;
 }
 
 /** What a Member writes of a Payment (GLOSSARY). */

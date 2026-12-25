@@ -88,6 +88,8 @@ class Course implements SyncedRecord {
 
   @Nullable private LocalDate finishedDay;
 
+  @Nullable private LocalDate resumedDay;
+
   @Generated(event = {EventType.INSERT, EventType.UPDATE})
   @Column(insertable = false, updatable = false)
   private long version;
@@ -119,6 +121,15 @@ class Course implements SyncedRecord {
     dueAt = details.dueAt();
   }
 
+  /** Its last day with Lessons; {@code null}: it goes on. */
+  void finish(@Nullable LocalDate day) {
+    finishedDay = day;
+  }
+
+  void resume(@Nullable LocalDate day) {
+    resumedDay = day;
+  }
+
   /** Soft delete (S2): the row stays and its Version advances. */
   void markDeleted() {
     this.deleted = true;
@@ -146,6 +157,12 @@ class Course implements SyncedRecord {
   @Nullable
   LocalDate finishedDay() {
     return finishedDay;
+  }
+
+  /** The day it was last resumed on after it was finished, {@code null} for one never resumed. */
+  @Nullable
+  LocalDate resumedDay() {
+    return resumedDay;
   }
 
   @Override

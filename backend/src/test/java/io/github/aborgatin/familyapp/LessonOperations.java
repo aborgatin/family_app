@@ -12,6 +12,7 @@ public final class LessonOperations {
   public static final String SCHEDULE = "course_schedule";
   public static final String PAYMENT = "course_payment";
   public static final String CHANGE = "lesson_change";
+  public static final String BREAK = "course_break";
 
   private LessonOperations() {}
 
@@ -107,5 +108,14 @@ public final class LessonOperations {
         CHANGE,
         id,
         "{\"courseId\":\"%s\",\"scheduledDay\":null,\"day\":\"%s\"}".formatted(course, day));
+  }
+
+  /** A Break of the Course; {@code lastDay} {@code null}: its end isn't known. */
+  public static String courseBreak(UUID id, UUID course, String firstDay, String lastDay) {
+    return SyncRequests.upsert(
+        BREAK,
+        id,
+        "{\"courseId\":\"%s\",\"firstDay\":\"%s\",\"lastDay\":%s}"
+            .formatted(course, firstDay, lastDay == null ? "null" : "\"" + lastDay + "\""));
   }
 }

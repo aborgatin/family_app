@@ -1,5 +1,5 @@
 import { addDays, weekdayOf } from '@/shared/dates';
-import type { Course, CoursePayment, CourseSchedule, LessonChange } from './courseRows';
+import type { Course, CourseBreak, CoursePayment, CourseSchedule, LessonChange } from './courseRows';
 
 /*
  * The Lessons of a Course and its count of paid ones left (GLOSSARY "Lessons"), computed from its
@@ -10,10 +10,15 @@ import type { Course, CoursePayment, CourseSchedule, LessonChange } from './cour
 /** What the rule reads of a schedule version. */
 type ScheduleVersion = Pick<CourseSchedule, 'appliesFrom' | 'weekdays'>;
 
+/** What the rule reads of a Break: its days. */
+type BreakDays = Pick<CourseBreak, 'firstDay' | 'lastDay'>;
+
 /** What is stored of one Course that its Lessons and its count come from. */
 export interface CourseRecords extends Pick<Course, 'firstDay' | 'alreadyPaid'> {
   /** The versions of its schedule, in any order. */
   schedules: readonly ScheduleVersion[];
+  /** Its Breaks, the ended ones too, in any order. */
+  breaks: readonly BreakDays[];
   /** Its Payments, in any order. */
   payments: readonly Pick<CoursePayment, 'lessons'>[];
   /** Its cancelled, moved and added Lessons, in any order. */
@@ -57,9 +62,7 @@ const NEXT_LESSONS = 3;
 
 /** The Lessons of a Course as they stand on the day `today` (`YYYY-MM-DD`). */
 export function courseLessons(course: CourseRecords, today: string): CourseLessons {
-  const changes = course.changes.filter(
-    ({ scheduledDay }) => scheduledDay === null || isScheduled(course, scheduledDay),
-  );
+  const changes = course.changes.filter((change) => isKept(course, change));
   const changedDays = new Set(changes.map(({ scheduledDay }) => scheduledDay));
 
   const lessons: Lesson[] = [];
@@ -125,22 +128,56 @@ function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Whether the schedule has a Lesson on `day`, whatever was changed in it. */
-function isScheduled({ firstDay, schedules }: CourseRecords, day: string): boolean {
-  return day >= firstDay && scheduleOn(schedules, day)?.weekdays.includes(weekdayOf(day)) === true;
+/**
+ * Whether the change is of a Lesson the Course has: an added one, or one the schedule has on its
+ * scheduled day. A Lesson moved away before that day lost it stays: moved to a day before the
+ * schedule version (or the finishing) that took the day away, or out of the Break the day is in.
+ */
+function isKept(course: CourseRecords, { scheduledDay, day }: ChangeRecord): boolean {
+  if (scheduledDay === null) return true;
+  return (
+    scheduledDay >= course.firstDay &&
+    hadLesson(course.schedules, scheduledDay, day) &&
+    course.breaks.every((days) => !isInBreak(days, scheduledDay) || !isInBreak(days, day))
+  );
 }
 
 /**
- * The days with a Lesson by the schedule, from the Course's first day on: without end, unless the
- * last version has no weekdays.
+ * Whether the weekday of `scheduledDay` is in the schedule version in force on it or, for a Lesson
+ * moved to an earlier `day`, in one in force between the two.
  */
-function* scheduledDays({ firstDay, schedules }: CourseRecords): Generator<string> {
+function hadLesson(
+  schedules: readonly ScheduleVersion[],
+  scheduledDay: string,
+  day: string,
+): boolean {
+  const versions = versionsByDay(schedules);
+  const last = inForce(versions, scheduledDay);
+  const first = day < scheduledDay ? inForce(versions, day) : last;
+  if (first === undefined || last === undefined) return false;
+  return versions
+    .slice(versions.indexOf(first), versions.indexOf(last) + 1)
+    .some(({ weekdays }) => weekdays.includes(weekdayOf(scheduledDay)));
+}
+
+/** Whether `day` is one of the Break's: from its first to its last, both included, if it has one. */
+export function isInBreak({ firstDay, lastDay }: BreakDays, day: string): boolean {
+  return firstDay <= day && (lastDay === null || day <= lastDay);
+}
+
+/**
+ * The days with a Lesson by the schedule and outside the Breaks, from the Course's first day on:
+ * without end, unless the last version has no weekdays or a Break has no last day.
+ */
+function* scheduledDays({ firstDay, schedules, breaks }: CourseRecords): Generator<string> {
   const versions = versionsByDay(schedules);
   const last = versions.at(-1);
   for (let day = firstDay; ; day = addDays(day, 1)) {
     const version = inForce(versions, day);
     if (version === undefined || (version === last && version.weekdays.length === 0)) return;
-    if (version.weekdays.includes(weekdayOf(day))) yield day;
+    const breaksOn = breaks.filter((days) => isInBreak(days, day));
+    if (breaksOn.some(({ lastDay }) => lastDay === null)) return;
+    if (breaksOn.length === 0 && version.weekdays.includes(weekdayOf(day))) yield day;
   }
 }
 

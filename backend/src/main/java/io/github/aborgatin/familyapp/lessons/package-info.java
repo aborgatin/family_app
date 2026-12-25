@@ -1,12 +1,13 @@
 /**
  * The {@code lessons} module (spec #330, ADR-0017): «Занятия», the Courses of a Child or of a
- * Member, as syncable tables: {@code course}, {@code course_schedule}, {@code course_payment} and
- * {@code lesson_change}. Everything reaches clients through the sync push and pull. It has no
- * public API yet. Who sees a Course is {@link io.github.aborgatin.familyapp.family.Person}'s rule;
- * what hangs on a Course (its schedule, its Payments, its changed Lessons) is a {@code
- * CourseTable}, which gives its rows the Course's Visibility and deletes them with it.
- * Dependencies: {@code lessons → sync}, {@code lessons → family} ({@code Person}, {@code Children},
- * {@code ChildDeleted}), {@code lessons → icon}, {@code lessons → time}, {@code lessons → error}.
+ * Member, as syncable tables: {@code course}, {@code course_schedule}, {@code course_payment},
+ * {@code lesson_change} and {@code course_break}. Everything reaches clients through the sync push
+ * and pull. It has no public API yet. Who sees a Course is {@link
+ * io.github.aborgatin.familyapp.family.Person}'s rule; what hangs on a Course (its schedule, its
+ * Payments, its changed Lessons, its Breaks) is a {@code CourseTable}, which gives its rows the
+ * Course's Visibility and deletes them with it. Dependencies: {@code lessons → sync}, {@code
+ * lessons → family} ({@code Person}, {@code Children}, {@code ChildDeleted}), {@code lessons →
+ * icon}, {@code lessons → time}, {@code lessons → error}.
  */
 @ApplicationModule(displayName = "Lessons")
 package io.github.aborgatin.familyapp.lessons;
