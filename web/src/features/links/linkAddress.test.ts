@@ -64,16 +64,16 @@ describe('A Link’s source', () => {
     ['https://youtu.be/abc', 'youtube', 'youtu.be'],
     ['https://m.youtube.com/watch?v=abc', 'youtube', 'm.youtube.com'],
     ['https://t.me/channel/1', 'telegram', 't.me'],
-    ['https://www.threads.com/@olga.hike/post/abc', 'threads', 'Threads'],
-    ['https://threads.com/share/abc', 'threads', 'Threads'],
-    ['https://www.threads.net/t/abc', 'threads', 'Threads'],
-    ['http://Threads.net/@olga.hike', 'threads', 'Threads'],
+    ['https://www.threads.com/@olga.hike/post/abc', 'threads', 'threads.com'],
+    ['https://threads.com/share/abc', 'threads', 'threads.com'],
+    ['https://www.threads.net/t/abc', 'threads', 'threads.net'],
+    ['http://Threads.net/@olga.hike', 'threads', 'threads.net'],
     ['https://notthreads.com/a', 'web', 'notthreads.com'],
     ['https://Shop.Example:8080/a', 'web', 'shop.example'],
     ['https://name:word@пример.рф/a', 'web', 'пример.рф'],
     ['https://notyoutube.com/a', 'web', 'notyoutube.com'],
     ['https://youtube.com.example/a', 'web', 'youtube.com.example'],
-  ])('%s is %s, «%s»', (address, kind, name) => {
-    expect(linkSource(address)).toEqual({ kind, name });
+  ])('%s is %s, «%s»', (address, kind, host) => {
+    expect(linkSource(address)).toEqual({ kind, host });
   });
 });

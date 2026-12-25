@@ -43,13 +43,6 @@ final class ThreadsPage {
     return new ThreadsPage(account, number, List.of(text));
   }
 
-  /** The page of a later post of a thread: {@code above}, whose post it follows at once. */
-  static ThreadsPage after(String above, String account, int number, String... thread) {
-    ThreadsPage page = new ThreadsPage(account, number, List.of(thread));
-    page.above = List.of(post(above, number - 1, "Пост выше", number > 2));
-    return page;
-  }
-
   /** The page of this post of a thread that begins with post 1: at most 15 posts above it. */
   static ThreadsPage within(String account, int number, String... thread) {
     List<String> texts = List.of(thread);
@@ -61,9 +54,12 @@ final class ThreadsPage {
     return page;
   }
 
-  /** The same page with somebody's post, the start of it all, over those above. */
-  ThreadsPage under(String account, String text) {
-    above = Stream.concat(Stream.of(post(account, 801, text, false)), above.stream()).toList();
+  /** The same page with a post of each of these accounts over it all, the start of it first. */
+  ThreadsPage under(String... accounts) {
+    Stream<String> posts =
+        IntStream.range(0, accounts.length)
+            .mapToObj(i -> post(accounts[i], 601 + i, "Пост выше", i > 0));
+    above = Stream.concat(posts, above.stream()).toList();
     return this;
   }
 

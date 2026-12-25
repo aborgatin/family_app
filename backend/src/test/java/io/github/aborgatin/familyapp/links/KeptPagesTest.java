@@ -263,7 +263,7 @@ class KeptPagesTest extends PreviewTest {
 
   @Test
   void anAnswerUnderSomeoneElsesPostIsWholeWithoutTheirs() throws Exception {
-    answers(POST, 200, ThreadsPage.after("petr.primer", "olga.hike", 1, "Мой ответ").html());
+    answers(POST, 200, ThreadsPage.of("olga.hike", "Мой ответ").under("petr.primer").html());
 
     save(POST);
 
@@ -272,16 +272,26 @@ class KeptPagesTest extends PreviewTest {
   }
 
   static String[] numbered(int posts) {
-    return IntStream.rangeClosed(1, posts).mapToObj(n -> "№" + n).toArray(String[]::new);
+    return numbered(1, posts);
+  }
+
+  static String[] numbered(int first, int last) {
+    return IntStream.rangeClosed(first, last).mapToObj(n -> "№" + n).toArray(String[]::new);
   }
 
   /** The site has the thread: the page of each of its posts, as Threads gives it. */
   void hasThread(String... texts) {
+    hasThreadUnder(new String[0], texts);
+  }
+
+  /** The same thread, answering a post of the last of these accounts. */
+  void hasThreadUnder(String[] accounts, String... texts) {
     for (int n = 1; n <= texts.length; n++) {
       answers(
           ThreadsPage.address("olga.hike", n),
           200,
           ThreadsPage.within("olga.hike", n, texts)
+              .under(accounts)
               .reply("petr.primer", "Чужой ответ", "Ответ автора")
               .html());
     }
@@ -312,17 +322,12 @@ class KeptPagesTest extends PreviewTest {
     assertThat(parts).hasSizeGreaterThan(50);
     int first = Integer.parseInt(((String) parts.get(0).get("text")).substring(1));
     assertThat(first).isGreaterThan(1);
-    assertThat(parts)
-        .isEqualTo(
-            posts(
-                IntStream.range(first, first + parts.size())
-                    .mapToObj(n -> "№" + n)
-                    .toArray(String[]::new)));
+    assertThat(parts).isEqualTo(posts(numbered(first, first + parts.size() - 1)));
     assertThat(field(film, "keptIncomplete")).isEqualTo(true);
     assertThat(reads).hasSizeLessThan(10);
   }
 
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings("unchecked") // JsonPath returns the JSON objects as Maps.
   static List<Map<String, Object>> parts(Map<String, Object> kept) {
     return (List<Map<String, Object>>) kept.get("parts");
   }
@@ -335,10 +340,7 @@ class KeptPagesTest extends PreviewTest {
 
     save(ThreadsPage.address("olga.hike", 22));
 
-    assertThat(awaitKept())
-        .containsEntry(
-            "parts",
-            posts(IntStream.rangeClosed(7, 25).mapToObj(n -> "№" + n).toArray(String[]::new)));
+    assertThat(awaitKept()).containsEntry("parts", posts(numbered(7, 25)));
     assertThat(field(film, "keptIncomplete")).isEqualTo(true);
   }
 
@@ -365,13 +367,22 @@ class KeptPagesTest extends PreviewTest {
   }
 
   @Test
+  void theEndOfAThreadIsKeptWhenOnlyTheSavedPostsPageHasIt() throws Exception {
+    hasThread(numbered(5));
+    answers(POST, 200, ThreadsPage.of("olga.hike", numbered(3)).more().html());
+
+    save(ThreadsPage.address("olga.hike", 3));
+
+    assertThat(awaitKept()).containsEntry("parts", posts(numbered(5)));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+  }
+
+  @Test
   void anAnswerToAReplyInTheAuthorsOwnThreadIsKeptAlone() throws Exception {
     answers(
         POST,
         200,
-        ThreadsPage.after("petr.primer", "olga.hike", 1, "Мой ответ")
-            .under("olga.hike", "Начало")
-            .html());
+        ThreadsPage.of("olga.hike", "Мой ответ").under("olga.hike", "petr.primer").html());
 
     save(POST);
 
@@ -381,14 +392,7 @@ class KeptPagesTest extends PreviewTest {
 
   @Test
   void anAnswerInTwoPostsUnderSomeoneElsesIsKeptFromItsOwnFirst() throws Exception {
-    for (int n = 1; n <= 2; n++) {
-      answers(
-          ThreadsPage.address("olga.hike", n),
-          200,
-          ThreadsPage.within("olga.hike", n, "Мой ответ", "И ещё")
-              .under("petr.primer", "Чужое")
-              .html());
-    }
+    hasThreadUnder(new String[] {"petr.primer"}, "Мой ответ", "И ещё");
 
     save(ThreadsPage.address("olga.hike", 2));
 

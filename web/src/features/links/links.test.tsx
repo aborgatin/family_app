@@ -64,6 +64,7 @@ describe('A Folder', () => {
       linkRow(4, cinema.id, 'https://www.instagram.com/reel/a', { note: 'Монтаж' }),
       linkRow(3, cinema.id, 'https://example.com/a?b=c'),
       linkRow(2, cinema.id, 'https://t.me/kino/7', { title: 'Канал' }),
+      linkRow(6, cinema.id, 'https://www.threads.net/@olga.hike/post/a', { title: 'Аптечка' }),
       linkRow(5, food.id, 'https://example.com/soup'),
     ]);
 
@@ -71,6 +72,7 @@ describe('A Folder', () => {
 
     await waitFor(() => {
       expect(linkRows('Ссылки')).toEqual([
+        'threads · Аптечка | Threads',
         'instagram · Монтаж | instagram.com',
         'web · https://example.com/a?b=c | example.com',
         'telegram · Канал | t.me',

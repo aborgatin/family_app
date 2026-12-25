@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { isLink } from '@/shared/links';
 import { isTooLong } from '@/shared/text';
 import type { LinkSourceKind } from '@/shared/ui';
@@ -27,8 +28,8 @@ export function addressProblem(
   return isTooLong(address, MAX_ADDRESS) ? 'too_long' : undefined;
 }
 
-/** The sites with an icon of their own, by the end of their host; `name`: shown instead of it. */
-const SITES: readonly { host: string; kind: LinkSourceKind; name?: string }[] = [
+/** The sites with an icon of their own, by the end of their host (`sourceName`). */
+const SITES: readonly { host: string; kind: LinkSourceKind }[] = [
   { host: 'instagram.com', kind: 'instagram' },
   { host: 'instagr.am', kind: 'instagram' },
   { host: 'youtube.com', kind: 'youtube' },
@@ -36,17 +37,17 @@ const SITES: readonly { host: string; kind: LinkSourceKind; name?: string }[] = 
   { host: 't.me', kind: 'telegram' },
   { host: 'telegram.me', kind: 'telegram' },
   { host: 'telegram.org', kind: 'telegram' },
-  { host: 'threads.com', kind: 'threads', name: 'Threads' },
-  { host: 'threads.net', kind: 'threads', name: 'Threads' },
+  { host: 'threads.com', kind: 'threads' },
+  { host: 'threads.net', kind: 'threads' },
 ];
 
 /**
- * Where a Link leads: which icon it has, and the site's name, its host without «www.» unless
- * `SITES` names it; no name for a video saved from the phone, which has no address.
+ * Where a Link leads: which icon it has, and the site's host, without «www.»; no host for
+ * a video saved from the phone, which has no address.
  */
 export interface LinkSource {
   kind: LinkSourceKind;
-  name: string | null;
+  host: string | null;
 }
 
 /**
@@ -54,7 +55,7 @@ export interface LinkSource {
  * «пример.рф» into «xn--…».
  */
 export function linkSource(address: string | null): LinkSource {
-  if (address === null) return { kind: 'phone', name: null };
+  if (address === null) return { kind: 'phone', host: null };
   const authority = /^https?:\/\/([^/?#]*)/i.exec(address)?.[1] ?? '';
   const host = authority
     .replace(/^.*@/, '')
@@ -62,5 +63,12 @@ export function linkSource(address: string | null): LinkSource {
     .toLowerCase()
     .replace(/^www\./, '');
   const site = SITES.find((known) => host === known.host || host.endsWith(`.${known.host}`));
-  return { kind: site?.kind ?? 'web', name: site?.name ?? host };
+  return { kind: site?.kind ?? 'web', host };
+}
+
+/** What a Link's source is called: its host, but Threads by its name, which both its hosts share. */
+export function sourceName(address: string | null, t: TFunction): string {
+  const { kind, host } = linkSource(address);
+  if (kind === 'threads') return t('links.threads');
+  return host ?? t('links.fromPhone');
 }
