@@ -9,8 +9,9 @@
  *
  * Contrast: theme.test.ts checks every text/background pair against WCAG AA (4.5:1) in both
  * themes. That is why some values aren't the iOS ones: filled buttons in dark use #0071e3 (white on
- * #0a84ff is 3.7), attention text in light is #b84d00 (iOS #ff9500 is 2.2 on white), destructive text in light is #d70015 (iOS #ff3b30 is 3.5 on #f2f2f7) and the
- * dark destructive fill is #e0262b (white on #ff453a is 3.4).
+ * #0a84ff is 3.7), attention text in light is #b84d00 (iOS #ff9500 is 2.2 on white), destructive
+ * text in light is #d70015 (iOS #ff3b30 is 3.5 on #f2f2f7) and the dark destructive fill is #e0262b
+ * (white on #ff453a is 3.4).
  */
 @import 'tailwindcss';
 

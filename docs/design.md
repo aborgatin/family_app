@@ -93,11 +93,10 @@ colors are the same in both themes. The three `child*` tokens mix the Child colo
 in `--child-color` (`@theme inline`, so they mix where used); `label` (the initial) is checked on
 the `child-tint` of every Child color in both themes. Four deliberate departures from the iOS
 values: light destructive text is `#D70015` (iOS `#FF3B30` is 3.5:1 on white), light attention text
-is `#B84D00` (iOS `#FF9500` is 2.2:1 on white), in dark the filled
-button is `#0071E3` (white on `#0A84FF` is 3.7:1), and the swipe «Удалить» in dark is `#E0262B`
-(white on `#FF453A` is 3.4:1). The accent is never used for decoration, so it doesn't compete with
-the Child colours; besides controls it only marks progress (a Goal's bar, the steps reached in
-`StatusSteps`).
+is `#B84D00` (iOS `#FF9500` is 2.2:1 on white), in dark the filled button is `#0071E3` (white on
+`#0A84FF` is 3.7:1), and the swipe «Удалить» in dark is `#E0262B` (white on `#FF453A` is 3.4:1). The
+accent is never used for decoration, so it doesn't compete with the Child colours; besides controls
+it only marks progress (a Goal's bar, the steps reached in `StatusSteps`).
 
 The nine icon colours colour a picture only (a List icon, `IconSquare`): decoration, so the accent
 rule above stands. They are the iOS system colours darkened until the white picture (`on-icon`)
@@ -266,12 +265,11 @@ line in `subhead` `secondary-label` under the large title, scrolling away with i
 
 Does something. `variant`: `plain` (accent text, default), `destructive` (red text), `primary`
 (filled, full width: the one confirm action of an auth form, or the one main action of a screen,
-which may stand between its sections, outside any cell). Text, an icon
-before text (`icon`), or an icon alone with a translated `label`. `type="submit"` inside a form.
-`size="small"`: footnote-sized, for a section footer («Повторить»); it keeps its touch target
-without pushing the lines apart. `expanded` marks a button that shows or hides something
-(`aria-expanded`). Touch: 44px target; primary is 50px tall. Fine pointer: 28px (primary 36px).
-Hover dims it; disabled is 40% opacity.
+which may stand between its sections, outside any cell). Text, an icon before text (`icon`), or an
+icon alone with a translated `label`. `type="submit"` inside a form. `size="small"`: footnote-sized,
+for a section footer («Повторить»); it keeps its touch target without pushing the lines apart.
+`expanded` marks a button that shows or hides something (`aria-expanded`). Touch: 44px target;
+primary is 50px tall. Fine pointer: 28px (primary 36px). Hover dims it; disabled is 40% opacity.
 
 ### EditButton
 

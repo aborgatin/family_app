@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ROW_FRAME, useSectionRow } from './GroupedSection';
 
@@ -32,18 +31,14 @@ interface WeekdayRowProps {
  */
 export function WeekdayRow({ label, name, value, onChange }: WeekdayRowProps) {
   const { t } = useTranslation();
-  const labelId = useId();
   const { describedBy } = useSectionRow(name);
   return (
     <div
       role="group"
-      aria-labelledby={labelId}
+      aria-label={label}
       aria-describedby={describedBy}
       className={`${ROW_FRAME} px-2! py-1`}
     >
-      <span id={labelId} className="sr-only">
-        {label}
-      </span>
       <div className="grid grid-cols-7">
         {WEEKDAYS.map(({ number, key }) => {
           const chosen = value.includes(number);
