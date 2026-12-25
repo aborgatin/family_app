@@ -1386,9 +1386,10 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     when they change or are pulled in full.
   - **Pages from home** (#317): with `DOWNLOADER_HOME_KEY` set, a page the server's last try didn't
     get goes on to the home downloader: `for_home` in its row, and `WAITING_FOR_HOME` on the Link.
-    One kept in part stays shown as it is, with no state, while its rest waits there; asking for it
-    then only makes the Link say that it waits. Pictures refused to the server on a page it did
-    read itself don't go home: the page is incomplete.
+    One kept in part stays shown as it is, with no state, while its rest waits there, and asking
+    for it then changes nothing. So does a page the server did read but for a picture that was
+    refused or gave no answer (`PictureFetch.Got.withheld`): it goes home at once, without more
+    tries here, and is read anew there. A picture that is gone, or is none, is final.
     - `HomePages` is the queue. The numbers are those of the videos (`Takings`): ten minutes a
       taking, longer with every answer, three hours in all; 20 takings; seven days in which nobody
       takes it; and ten minutes times the takings so far after a site that gave no answer. After
@@ -1402,7 +1403,7 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       most 5 MB a page, and the readers bound the pages): after a restart the job lapses and is
       given out again.
     - Pictures are got by the server, at most three in one answer, as the program waits for it; one
-      the server can't get is the next step.
+      the server is refused is the next step. One not to be had at home either is final.
     - **The contract**, with the home key only: `POST /api/downloader/pages` → `200 {id, step,
       address, headers, maxBytes}` or `204` (always, for the server's key); `POST
       …/{id}/{step}`, the body of a 200 as the request's (`application/octet-stream`), with
@@ -1428,8 +1429,9 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       picture, made a JPEG of at most 1600 pixels a side and 1 MB, never enlarged. Its
       `SmallPictures` is its own, so it holds up neither covers nor previews.
     - One that can't be got is left out and makes the page incomplete; a video keeps its place
-      without a cover. It isn't tried again for that alone; a page read again for its rest has all
-      its pictures got anew. A store that fails costs the whole try instead.
+      without a cover. It isn't tried again here for that alone (from home it is, below); a page
+      read again for its rest has all its pictures got anew. A store that fails costs the whole try
+      instead.
     - The objects are `post-pictures/<id>`, encrypted, and never change. `kept_page.picture_ids`
       has every id the parts name (not synced): `findByPicture` finds the page of one by it.
     - `GET /api/links/kept-pages/pictures/{id}` serves one to a Member who sees the Link

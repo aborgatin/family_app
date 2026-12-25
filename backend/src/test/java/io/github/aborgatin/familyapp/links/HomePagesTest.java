@@ -209,6 +209,94 @@ class HomePagesTest extends PreviewTest {
     assertThat(field(film, "keptIncomplete")).isEqualTo(true);
   }
 
+  private static final String PICTURE = "http://pictures.example/one.jpg";
+
+  /** «film», whose page the server reads, and whose one picture of two answers it so. */
+  private String readHereWithAPicture(int status, String type) throws Exception {
+    internet.answers(PICTURE, status, type, new byte[0]);
+    String html =
+        ThreadsPage.of("olga.hike", "Раз")
+            .shows(1, picture(PICTURE), picture(pictureAt(300, 200)))
+            .html();
+    internet.page(POST, html);
+    save(POST);
+    pagesRead();
+    assertThat(sizes()).containsExactly(List.of("PICTURE 300×200"));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+    assertThat(state()).isNull();
+    return html;
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {403, 429, 503})
+  void aPictureTheServerIsRefusedOfAPageItReadComesFromHome(int status) throws Exception {
+    String html = readHereWithAPicture(status, "text/plain");
+    long asked = internet.requests(POST);
+    home.gives(POST, html);
+    home.gives(PICTURE, "image/jpeg", Photos.jpeg(200, 300));
+
+    assertThat(home.finishNext()).isEqualTo("KEPT");
+
+    assertThat(sizes()).containsExactly(List.of("PICTURE 200×300", "PICTURE 300×200"));
+    assertThat(field(film, "keptIncomplete")).isEqualTo(false);
+    clock.later(Duration.ofDays(1));
+    pagesRead();
+    assertThat(internet.requests(POST)).isEqualTo(asked);
+  }
+
+  @Test
+  void aPictureRefusedAtHomeTooLeavesThePageAsItIs() throws Exception {
+    home.gives(POST, readHereWithAPicture(403, "text/plain"));
+    home.says(PICTURE, "403");
+
+    home.finishNext();
+
+    assertThat(sizes()).containsExactly(List.of("PICTURE 300×200"));
+    assertThat(state()).isNull();
+    assertThat(home.downloader.takePage()).isNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {404, 410, 200})
+  void aPictureThatIsGoneOrIsNoneIsNotAskedForAtHome(int status) throws Exception {
+    readHereWithAPicture(status, "image/jpeg");
+
+    assertThat(home.downloader.takePage()).isNull();
+  }
+
+  @Test
+  void aGonePictureOfAPageFromHomeIsNotAskedForThere() throws Exception {
+    refusedHere(POST);
+    internet.answers(PICTURE, 404, "text/plain", new byte[0]);
+    home.gives(POST, ThreadsPage.of("olga.hike", "Раз").shows(1, picture(PICTURE)).html());
+
+    assertThat(home.finishNext()).isEqualTo("KEPT");
+
+    assertThat(home.asked).containsExactly(POST);
+    assertThat(field(film, "keptIncomplete")).isEqualTo(true);
+  }
+
+  @Test
+  void aWholePageGotAgainWithoutARefusedPictureStaysUntilHomeBringsIt() throws Exception {
+    internet.page(POST, ThreadsPage.of("olga.hike", "Раз").html());
+    save(POST);
+    awaitKept();
+    internet.answers(PICTURE, 403, "text/plain", new byte[0]);
+    String html = ThreadsPage.of("olga.hike", "Иначе").shows(1, picture(PICTURE)).html();
+    internet.page(POST, html);
+
+    ask(boris, film, 204);
+    pagesRead();
+
+    assertThat(state()).isEqualTo(WAITING);
+    assertThat(kept(boris, film)).containsEntry("parts", posts("Раз"));
+    home.gives(POST, html);
+    home.gives(PICTURE, "image/jpeg", Photos.jpeg(200, 300));
+    assertThat(home.finishNext()).isEqualTo("KEPT");
+    assertThat(sizes()).containsExactly(List.of("PICTURE 200×300"));
+    assertThat(state()).isNull();
+  }
+
   /** The program waits for each answer, so the server gets only a few pictures within one. */
   @Test
   void theManyPicturesOfAPostAreGotOverSeveralAnswers() throws Exception {
@@ -457,15 +545,16 @@ class HomePagesTest extends PreviewTest {
   }
 
   @Test
-  void askingForAPageKeptInPartWhoseRestWaitsForHomeSaysThatItComesLater() throws Exception {
+  void askingForAPageKeptInPartWhoseRestWaitsForHomeChangesNothing() throws Exception {
     keptInPart();
+    long asked = internet.requests(ThreadsPage.address("olga.hike", 22));
 
     ask(boris, film, 204);
+    pagesRead();
 
-    assertInPart(WAITING);
-    home.says(ThreadsPage.address("olga.hike", 22), "403");
-    home.finishNext();
-    assertInPart("FAILED");
+    assertInPart(null);
+    assertThat(internet.requests(ThreadsPage.address("olga.hike", 22))).isEqualTo(asked);
+    assertThat(home.downloader.takePage()).isNotNull();
   }
 
   @Test

@@ -65,7 +65,7 @@ class PostPictures {
     boolean whole = false;
     try {
       for (Optional<URI> next = gathering.next(); next.isPresent(); next = gathering.next()) {
-        gathering.got(stopped.getAsBoolean() ? Optional.empty() : fetch.get(next.get()));
+        gathering.got(stopped.getAsBoolean() ? PictureFetch.Got.NONE : fetch.get(next.get()));
       }
       whole = true;
       return gathering.draft();
@@ -96,6 +96,8 @@ class PostPictures {
 
     private final List<UUID> stored = new ArrayList<>();
 
+    private boolean withheld;
+
     private Gathering(KeptContent content) {
       this.content = content;
       this.wanted = content.parts().stream().flatMap(part -> part.media().stream()).toList();
@@ -114,9 +116,10 @@ class PostPictures {
     }
 
     /** The {@link #next} one, or that it can't be had. */
-    void got(Optional<Picture> picture) {
+    void got(PictureFetch.Got got) {
       KeptMedia.Kind kind = wanted.get(media.size()).kind();
-      media.add(picture.map(one -> stored(kind, one, stored)));
+      media.add(got.picture().map(one -> stored(kind, one, stored)));
+      withheld |= got.withheld();
     }
 
     /** The page with all of them, once there is no {@link #next}. */
@@ -131,7 +134,7 @@ class PostPictures {
         parts.add(new KeptPart(part.kind(), part.text(), shown));
       }
       boolean missing = media.stream().anyMatch(Optional::isEmpty);
-      return new KeptDraft(content.author(), parts, content.incomplete() || missing);
+      return new KeptDraft(content.author(), parts, content.incomplete() || missing, withheld);
     }
 
     void discard() {

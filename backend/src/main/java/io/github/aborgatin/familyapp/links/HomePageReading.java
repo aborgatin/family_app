@@ -10,7 +10,6 @@ import io.github.aborgatin.familyapp.links.preview.BroughtAnswers.NotBroughtExce
 import io.github.aborgatin.familyapp.links.preview.BroughtAnswers.Question;
 import io.github.aborgatin.familyapp.links.preview.PageFetch;
 import io.github.aborgatin.familyapp.links.preview.PictureFetch;
-import io.github.aborgatin.familyapp.picture.SmallPictures.Picture;
 import java.net.URI;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,7 +22,7 @@ import org.springframework.stereotype.Component;
  * Reads the pages the home downloader brings (spec #305, ticket #317), as {@link KeptPageReading}
  * reads those the server gets, by the same readers: they alone know what to ask next. So a job is
  * steps: an address to ask, what it answered, the next address, until the page is kept or can't be.
- * The pictures the server gets itself; one it can't is asked at home too.
+ * The pictures the server gets itself; one it is refused is asked at home too.
  *
  * <p>What was brought so far is in memory only, of one job at a time, as the program at home does
  * one after another: after a restart, or when another job is taken, the job lapses and begins anew.
@@ -183,14 +182,14 @@ class HomePageReading {
         if (tried++ == PICTURES_AN_ANSWER) {
           return job.ask(null);
         }
-        Optional<Picture> here = fetch.get(next.get());
-        if (here.isPresent()) {
+        PictureFetch.Got here = fetch.get(next.get());
+        if (!here.withheld()) {
           pictures.got(here);
           continue;
         }
         job.picture = new BroughtAnswers();
       }
-      Optional<Picture> brought = fetch.get(next.get(), job.picture);
+      PictureFetch.Got brought = fetch.get(next.get(), job.picture);
       job.picture = null;
       pictures.got(brought);
     }

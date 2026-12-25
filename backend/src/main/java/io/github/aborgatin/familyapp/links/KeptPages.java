@@ -122,8 +122,8 @@ class KeptPages implements SyncableTable {
    * A Member asks for the Link's page to be read, never tried, after its tries are over, or to have
    * the Kept page there is got again, with all its tries. One kept in part, still to be read for
    * its rest, has the next of those it has left now ({@link PendingKeptPages#add}); any other asked
-   * for already is left alone, and so is one that waits for the home downloader, which the Link
-   * then says. {@code link.source_unknown} when the app can't read such an address.
+   * for already is left alone, and so is one that waits for the home downloader. {@code
+   * link.source_unknown} when the app can't read such an address.
    */
   void ask(Link link) {
     if (!canRead(link)) {
@@ -131,10 +131,6 @@ class KeptPages implements SyncableTable {
           HttpStatus.CONFLICT, "link.source_unknown", Map.of("linkId", link.id().toString()));
     }
     if (pending.isForHome(link.id())) {
-      if (link.pageState() != PageState.WAITING_FOR_HOME) { // The rest of one kept in part.
-        link.changePageState(PageState.WAITING_FOR_HOME);
-        links.saveAndFlush(link);
-      }
       return;
     }
     boolean inPart = link.kept() != null && link.kept().incomplete();
@@ -197,6 +193,11 @@ class KeptPages implements SyncableTable {
     link.changeKept(summary);
     links.saveAndFlush(link);
     return true;
+  }
+
+  /** Whether what the server is refused may still come: there is a home downloader. */
+  boolean mayComeFromHome() {
+    return downloaders.home();
   }
 
   /**

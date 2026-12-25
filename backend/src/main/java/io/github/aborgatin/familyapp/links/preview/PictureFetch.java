@@ -31,24 +31,41 @@ public class PictureFetch {
     this.fetch = fetch;
   }
 
-  /** The picture at the address, made ready to be kept; empty when it can't be had. */
-  public Optional<Picture> get(URI address) {
+  /**
+   * What came of asking for a picture: made ready to be kept, or none.
+   *
+   * @param withheld there is none because the site refused it or gave no answer, so asked from
+   *     elsewhere it might give one; not when it is gone, or is no picture that may be kept
+   */
+  public record Got(Optional<Picture> picture, boolean withheld) {
+
+    /** There is no picture to be had, wherever it is asked from. */
+    public static final Got NONE = new Got(Optional.empty(), false);
+
+    private static final Got WITHHELD = new Got(Optional.empty(), true);
+  }
+
+  /** The picture at the address. */
+  public Got get(URI address) {
     return get(address, fetch::get);
   }
 
   /** {@link #get(URI)}, by what was brought from home. */
-  public Optional<Picture> get(URI address, BroughtAnswers brought) {
+  public Got get(URI address, BroughtAnswers brought) {
     return get(address, brought::get);
   }
 
-  private Optional<Picture> get(URI address, SafeFetch.Way way) {
+  private Got get(URI address, SafeFetch.Way way) {
     try {
       SafeFetch.Fetched file =
           way.get(address, "image/jpeg,image/png", PagePreviews.MAX_PICTURE_BYTES, SafeFetch.APP);
-      return file.whole() ? Optional.of(pictures.picture(file.body())) : Optional.empty();
-    } catch (IOException | UnusablePictureException e) {
+      return file.whole() ? new Got(Optional.of(pictures.picture(file.body())), false) : Got.NONE;
+    } catch (SafeFetch.GoneException | UnusablePictureException e) {
       log.debug("No picture for a Kept page", e);
-      return Optional.empty();
+      return Got.NONE;
+    } catch (IOException e) {
+      log.debug("No picture for a Kept page now, or for this server", e);
+      return Got.WITHHELD;
     }
   }
 }
