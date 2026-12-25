@@ -1103,6 +1103,45 @@
       }
     },
     {
+      "name": "a moved Lesson then cancelled that still counts uses up one on its new day",
+      "course": {
+        "firstDay": "2026-12-04",
+        "alreadyPaid": 8,
+        "schedules": [
+          {
+            "appliesFrom": "2026-12-04",
+            "weekdays": [5]
+          }
+        ],
+        "changes": [
+          {
+            "scheduledDay": "2026-12-18",
+            "day": "2026-12-22",
+            "cancelled": true,
+            "stillCounts": true
+          }
+        ]
+      },
+      "today": "2026-12-25",
+      "expected": {
+        "left": 5,
+        "past": [
+          {
+            "day": "2026-12-22",
+            "movedFrom": "2026-12-18",
+            "cancelled": true,
+            "stillCounts": true
+          },
+          {
+            "day": "2026-12-11"
+          },
+          {
+            "day": "2026-12-04"
+          }
+        ]
+      }
+    },
+    {
       "name": "an added Lesson uses up one too, and a second one on a Lesson's day another",
       "course": {
         "firstDay": "2026-12-04",
