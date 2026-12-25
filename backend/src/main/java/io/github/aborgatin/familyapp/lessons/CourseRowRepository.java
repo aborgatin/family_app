@@ -1,5 +1,6 @@
 package io.github.aborgatin.familyapp.lessons;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,9 @@ interface CourseRowRepository<R extends CourseRow> extends Repository<R, UUID> {
 
   /** The Course's rows that aren't deleted. */
   List<R> findByCourseIdAndDeletedFalse(UUID courseId);
+
+  /** The rows of these Courses that aren't deleted. */
+  List<R> findByCourseIdInAndDeletedFalse(Collection<UUID> courseIds);
 
   /** Every row written after this Version, deleted ones included (for the pull). */
   List<R> findByVersionGreaterThan(long version);

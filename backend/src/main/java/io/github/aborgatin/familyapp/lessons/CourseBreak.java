@@ -27,6 +27,11 @@ class CourseBreak implements CourseRow {
     boolean overBefore(LocalDate day) {
       return lastDay != null && lastDay.isBefore(day);
     }
+
+    /** Whether {@code day} is one of its days. */
+    boolean has(LocalDate day) {
+      return !day.isBefore(firstDay) && (lastDay == null || !day.isAfter(lastDay));
+    }
   }
 
   @Id private UUID id;

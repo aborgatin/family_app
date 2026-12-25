@@ -17,6 +17,9 @@ interface CourseRepository extends Repository<Course, UUID> {
   /** These Courses, deleted ones included (whose a row of theirs is, for the pull). */
   List<Course> findByIdIn(Collection<UUID> ids);
 
+  /** Every Course that isn't deleted, whoever's it is: the caller filters by who may see it. */
+  List<Course> findByDeletedFalse();
+
   /** The Child's Courses that aren't deleted. */
   List<Course> findByChildIdAndDeletedFalse(UUID childId);
 

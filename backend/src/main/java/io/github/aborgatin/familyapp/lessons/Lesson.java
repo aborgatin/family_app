@@ -1,0 +1,32 @@
+package io.github.aborgatin.familyapp.lessons;
+
+import java.time.LocalDate;
+import java.util.UUID;
+import org.springframework.lang.Nullable;
+
+/**
+ * One Lesson of a Course; with only its {@code day} it goes as scheduled. Two may share a day.
+ *
+ * @param day the day it is on
+ * @param movedFrom the scheduled day of a Lesson moved to another one
+ * @param addedId the id of an added Lesson (its {@code lesson_change})
+ * @param cancelled it doesn't take place
+ * @param stillCounts cancelled, it uses up a paid Lesson all the same
+ */
+public record Lesson(
+    LocalDate day,
+    @Nullable LocalDate movedFrom,
+    @Nullable UUID addedId,
+    boolean cancelled,
+    boolean stillCounts) {
+
+  /** Whether it uses up a paid one once its day is over. */
+  public boolean usesUpOne() {
+    return !cancelled || stillCounts;
+  }
+
+  /** Whether it differs from the schedule: cancelled, moved or added. */
+  boolean changed() {
+    return movedFrom != null || addedId != null || cancelled;
+  }
+}
