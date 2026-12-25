@@ -12,17 +12,18 @@ import {
   Sections,
 } from '@/shared/ui';
 import { AddLessonSheet } from './AddLessonSheet';
+import { BreakSheet } from './BreakSheet';
 import { courseHistory } from './courseHistory';
 import type { Lesson } from './courseLessons';
-import { scheduleText, type CoursePayment } from './courseRows';
+import { scheduleText, type CourseBreak, type CoursePayment } from './courseRows';
 import { EditCourseSheet } from './EditCourseSheet';
 import { HistorySection } from './HistorySection';
 import { LessonSheet } from './LessonSheet';
 import { LESSONS_PATH } from './lessonsPaths';
-import { countNumber } from './lessonTexts';
+import { breakText, countNumber } from './lessonTexts';
 import { NextLessonsSection } from './NextLessonsSection';
 import { PaymentSheet } from './PaymentSheet';
-import { newLessonId, newPaymentId, useCourses } from './useCourses';
+import { newBreakId, newLessonId, newPaymentId, useCourses } from './useCourses';
 
 /**
  * A Course's screen (`/lessons/:courseId`), back to the Courses, or to the Child page it was opened
@@ -46,6 +47,8 @@ export function CoursePage() {
     changeLesson,
     addLesson,
     deleteLesson,
+    saveBreak,
+    deleteBreak,
   } = useCourses();
   const [editing, setEditing] = useState(false);
   // The sheet «Оплата», while it is open: a new Payment, under the id made for it, or a known one.
@@ -53,6 +56,8 @@ export function CoursePage() {
   const [openLesson, setOpenLesson] = useState<Lesson>();
   // «Добавить урок», while it is open: the id made for the Lesson.
   const [addingId, setAddingId] = useState<string>();
+  // The sheet «Перерыв», while it is open: a new Break, under the id made for it, or the one there is.
+  const [openBreak, setOpenBreak] = useState<{ id: string; opened?: CourseBreak }>();
   const back = openedFromBack(useLocation().state) ?? {
     to: LESSONS_PATH,
     title: t('lessons.title'),
@@ -73,6 +78,7 @@ export function CoursePage() {
     );
   }
 
+  const { currentBreak } = course;
   const schedule = scheduleText(t, course.weekdays);
   return (
     <Page
@@ -110,6 +116,19 @@ export function CoursePage() {
             setAddingId(newLessonId());
           }}
         />
+        <GroupedSection>
+          <ListRow
+            title={t('lessons.break')}
+            value={currentBreak === undefined ? t('lessons.noBreak') : breakText(t, currentBreak)}
+            onClick={() => {
+              setOpenBreak(
+                currentBreak === undefined
+                  ? { id: newBreakId() }
+                  : { id: currentBreak.id, opened: currentBreak },
+              );
+            }}
+          />
+        </GroupedSection>
         <HistorySection
           entries={courseHistory(course.standing.past, course.payments)}
           onOpenLesson={setOpenLesson}
@@ -164,6 +183,17 @@ export function CoursePage() {
           add={(day) => addLesson(addingId, course.id, day)}
           onClose={() => {
             setAddingId(undefined);
+          }}
+        />
+      )}
+      {openBreak !== undefined && (
+        <BreakSheet
+          course={course}
+          opened={openBreak.opened}
+          save={(days) => saveBreak(openBreak.id, course.id, days)}
+          remove={deleteBreak}
+          onClose={() => {
+            setOpenBreak(undefined);
           }}
         />
       )}

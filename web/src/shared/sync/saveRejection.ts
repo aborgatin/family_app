@@ -129,6 +129,8 @@ const REJECTION_KEYS = {
   'idea.question_from_author': 'sync.rejected.ideaQuestionFromAuthor',
   // Another Member's own Course: the pull never brings one, so the app never sends it.
   'lessons.not_found': 'sync.saveRejected',
+  // «Перерыв» offers a new one only while there is none: from another device meanwhile (#337).
+  'course_break.exists': 'sync.rejected.courseBreakExists',
   // From an app newer than the server, as a List's.
   'course.icon_invalid': 'sync.rejected.listIconInvalid',
   'course.icon_color_invalid': 'sync.rejected.listIconColorInvalid',

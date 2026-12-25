@@ -73,8 +73,8 @@ type Rejecter = (
  * it into Number Goals (`countManually`, #161); a deleted Idea takes its comments
  * (`ideas.IdeaService`, #192); a deleted Folder takes its Links and Pins (`links.FolderService`,
  * #262), and its Mutes (`links.FolderUnshared`, #264); a deleted Child takes their Courses, and a
- * deleted Course its schedule (`lessons.CourseService`, #332), its Payments (#334) and
- * the changes to its Lessons (#335).
+ * deleted Course its schedule (`lessons.CourseService`, #332), its Payments (#334),
+ * the changes to its Lessons (#335) and its Breaks (#337).
  */
 const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'child', table: 'list', key: 'childId' },
@@ -101,6 +101,7 @@ const CASCADES: readonly { parent: string; table: string; key: string }[] = [
   { parent: 'course', table: 'course_schedule', key: 'courseId' },
   { parent: 'course', table: 'course_payment', key: 'courseId' },
   { parent: 'course', table: 'lesson_change', key: 'courseId' },
+  { parent: 'course', table: 'course_break', key: 'courseId' },
 ];
 
 /**

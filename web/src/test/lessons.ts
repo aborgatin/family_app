@@ -7,8 +7,8 @@ import { server } from './server';
 import { syncServer } from './syncServer';
 
 /*
- * The «Занятия» helpers (spec #330): `course`, `course_schedule`, `course_payment` and
- * `lesson_change` rows as the pull sends them, the steps in «Новое занятие», and what a Course's
+ * The «Занятия» helpers (spec #330): `course`, `course_schedule`, `course_payment`,
+ * `lesson_change` and `course_break` rows as the pull sends them, the steps in «Новое занятие», and what a Course's
  * screen shows.
  */
 
@@ -56,6 +56,7 @@ export function courseRow(name: string, fields: Record<string, unknown> = {}) {
     firstDay: '2026-12-01',
     dueAt: 'FIRST_UNPAID',
     finishedDay: null as string | null,
+    resumedDay: null as string | null,
     ...fields,
   };
 }
@@ -137,6 +138,14 @@ export function addedLessonRow(
     id: fixtureId('adde0000', addedLessons),
     scheduledDay: null,
   };
+}
+
+let breaks = 0;
+
+/** A Break of the Course as the pull sends it; without `lastDay` its end isn't known. */
+export function breakRow(courseId: string, firstDay: string, lastDay: string | null = null) {
+  breaks += 1;
+  return { id: fixtureId('b4ea0000', breaks), courseId, firstDay, lastDay };
 }
 
 /** Opens «Новое занятие» with the «+» of the nav bar. */

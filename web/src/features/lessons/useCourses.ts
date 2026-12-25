@@ -20,7 +20,9 @@ import type { Weekday } from '@/shared/ui';
 import {
   lessonChangeId,
   scheduleId,
+  type BreakDetails,
   type Course,
+  type CourseBreak,
   type CourseDetails,
   type CoursePayment,
   type CourseSchedule,
@@ -29,6 +31,7 @@ import {
 } from './courseRows';
 import {
   courseLessons,
+  currentBreak,
   isChanged,
   scheduleOn,
   type CourseLessons,
@@ -61,6 +64,10 @@ export interface ShownCourse extends Course {
   standing: CourseLessons;
   /** Its Payments, in no particular order. */
   payments: readonly CoursePayment[];
+  /** Its Breaks, the ended ones too, in no particular order. */
+  breaks: readonly CourseBreak[];
+  /** The Break that isn't over, today's or one still to come, if any. */
+  currentBreak: CourseBreak | undefined;
 }
 
 /** What a Member says of a Lesson in its sheet. */
@@ -88,6 +95,11 @@ export function newPaymentId(): string {
   return crypto.randomUUID();
 }
 
+/** A new Break's id, made on the device (S3) once when its sheet opens. */
+export function newBreakId(): string {
+  return crypto.randomUUID();
+}
+
 /** An added Lesson's id, made on the device (S3) once when its sheet opens. */
 export function newLessonId(): string {
   return crypto.randomUUID();
@@ -109,7 +121,8 @@ export function newLessonId(): string {
  * - `recordPayment(id, courseId, details)`: adds a Payment, recorded by the Member here until the
  *   server says so; `correctPayment(id, details)` sends what differs, `deletePayment(id)` deletes;
  * - `changeLesson(courseId, lesson, outcome)`: cancels or moves a Lesson, or undoes that;
- *   `addLesson(id, courseId, day)` adds one outside the schedule, `deleteLesson(id)` deletes it.
+ *   `addLesson(id, courseId, day)` adds one outside the schedule, `deleteLesson(id)` deletes it;
+ * - `saveBreak(id, courseId, days)`: adds a Break or changes its days, `deleteBreak(id)` deletes it.
  */
 export function useCourses() {
   const memberId = useSession().session.member?.id;
@@ -118,6 +131,7 @@ export function useCourses() {
   const schedules = useRows('course_schedule') as CourseSchedule[] | undefined;
   const payments = useRows('course_payment') as CoursePayment[] | undefined;
   const changes = useRows('lesson_change') as LessonChange[] | undefined;
+  const breaks = useRows('course_break') as CourseBreak[] | undefined;
   const pulled = useTablePulled('course');
   const today = dayOf(useNow());
 
@@ -127,6 +141,7 @@ export function useCourses() {
       schedules === undefined ||
       payments === undefined ||
       changes === undefined ||
+      breaks === undefined ||
       children.status === 'loading'
     ) {
       return { status: 'loading' };
@@ -137,6 +152,7 @@ export function useCourses() {
         .map((course) => {
           const versions = schedules.filter(({ courseId }) => courseId === course.id);
           const coursePayments = payments.filter(({ courseId }) => courseId === course.id);
+          const courseBreaks = breaks.filter(({ courseId }) => courseId === course.id);
           return {
             ...course,
             schedules: versions,
@@ -146,11 +162,14 @@ export function useCourses() {
                 ...course,
                 schedules: versions,
                 payments: coursePayments,
+                breaks: courseBreaks,
                 changes: changes.filter(({ courseId }) => courseId === course.id),
               },
               today,
             ),
             payments: coursePayments,
+            breaks: courseBreaks,
+            currentBreak: currentBreak(courseBreaks, today),
           };
         })
         .sort((a, b) => compareNames(a.name, b.name) || byId(a, b));
@@ -164,7 +183,7 @@ export function useCourses() {
     return groups.length === 0 && pulled !== true
       ? { status: 'loading' }
       : { status: 'ready', value: groups };
-  }, [courses, schedules, payments, changes, children, pulled, today, memberId]);
+  }, [courses, schedules, payments, changes, breaks, children, pulled, today, memberId]);
 
   const create = useCallback((id: string, { person, weekdays, ...details }: NewCourse) => {
     const firstDay = dayOf(new Date());
@@ -240,6 +259,13 @@ export function useCourses() {
   );
   const deleteLesson = useCallback((id: string) => deleteRow('lesson_change', id), []);
 
+  const saveBreak = useCallback(
+    (id: string, courseId: string, { firstDay, lastDay }: BreakDetails) =>
+      upsertRow('course_break', id, { courseId, firstDay, lastDay }),
+    [],
+  );
+  const deleteBreak = useCallback((id: string) => deleteRow('course_break', id), []);
+
   return {
     load,
     create,
@@ -251,6 +277,8 @@ export function useCourses() {
     changeLesson,
     addLesson,
     deleteLesson,
+    saveBreak,
+    deleteBreak,
   };
 }
 

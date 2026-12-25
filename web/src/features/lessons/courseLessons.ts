@@ -1,5 +1,11 @@
 import { addDays, weekdayOf } from '@/shared/dates';
-import type { Course, CourseBreak, CoursePayment, CourseSchedule, LessonChange } from './courseRows';
+import type {
+  Course,
+  CourseBreak,
+  CoursePayment,
+  CourseSchedule,
+  LessonChange,
+} from './courseRows';
 
 /*
  * The Lessons of a Course and its count of paid ones left (GLOSSARY "Lessons"), computed from its
@@ -163,6 +169,16 @@ function hadLesson(
 /** Whether `day` is one of the Break's: from its first to its last, both included, if it has one. */
 export function isInBreak({ firstDay, lastDay }: BreakDays, day: string): boolean {
   return firstDay <= day && (lastDay === null || day <= lastDay);
+}
+
+/** The Break that isn't over on `today`, the nearest if there are two (made on two devices). */
+export function currentBreak<Break extends BreakDays>(
+  breaks: readonly Break[],
+  today: string,
+): Break | undefined {
+  return breaks
+    .filter(({ lastDay }) => lastDay === null || lastDay >= today)
+    .sort((a, b) => compare(a.firstDay, b.firstDay))[0];
 }
 
 /**

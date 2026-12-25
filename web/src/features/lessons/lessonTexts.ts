@@ -1,11 +1,11 @@
 import type { TFunction } from 'i18next';
 import { memberByline, throughAssistant, type FamilyMember } from '@/features/members';
-import { localDay, longDay, weekdayOf } from '@/shared/dates';
+import { dayParts, localDay, longDay, weekdayOf } from '@/shared/dates';
 import { formatMoney } from '@/shared/numbers';
 import { capitalized } from '@/shared/text';
-import { weekdaysText } from '@/shared/ui';
-import { usesUpOne, type Lesson } from './courseLessons';
-import type { CoursePayment } from './courseRows';
+import { weekdaysText, type Weekday } from '@/shared/ui';
+import { isInBreak, usesUpOne, type Lesson } from './courseLessons';
+import { scheduleText, type BreakDetails, type CoursePayment } from './courseRows';
 
 /** The value of a `ListRow` that says how many paid Lessons are left, red in debt. */
 interface CountValue {
@@ -91,6 +91,43 @@ export function balanceLine(t: TFunction, now: number, then: number): string {
     now: capitalized(leftOrDebt(t, now, t('lessons.leftNow', { number: now })).value),
     then: countNumber(t, then).value,
   });
+}
+
+/**
+ * A Break's days: «2–10 января», «28 декабря – 10 января», «2 января» for one day, «с 2 января»
+ * without a known end. Never with the year: it is one now or within a year.
+ */
+export function breakText(t: TFunction, { firstDay, lastDay }: BreakDetails): string {
+  if (lastDay === null) return t('lessons.breakSince', { day: dayAndMonth(firstDay) });
+  if (lastDay === firstDay) return dayAndMonth(firstDay);
+  const [from, to] = [dayParts(firstDay), dayParts(lastDay)];
+  return from.month === to.month && from.year === to.year
+    ? `${String(from.day)}–${dayAndMonth(lastDay)}`
+    : `${dayAndMonth(firstDay)} – ${dayAndMonth(lastDay)}`;
+}
+
+/**
+ * What a Course's row says under its name: its weekdays («пн, ср, пт», «без расписания») or, on a
+ * day of its Break, «перерыв до 10 января», «перерыв с 2 января» without a known end.
+ */
+export function courseLine(
+  t: TFunction,
+  course: { weekdays: readonly Weekday[]; currentBreak: BreakDetails | undefined },
+  today: string,
+): string {
+  const { weekdays, currentBreak } = course;
+  if (currentBreak === undefined || !isInBreak(currentBreak, today)) {
+    return scheduleText(t, weekdays);
+  }
+  const { firstDay, lastDay } = currentBreak;
+  return lastDay === null
+    ? t('lessons.onBreakSince', { day: dayAndMonth(firstDay) })
+    : t('lessons.onBreakUntil', { day: dayAndMonth(lastDay) });
+}
+
+/** «10 января», whatever the year. */
+function dayAndMonth(day: string): string {
+  return longDay(localDay(day), localDay(day));
 }
 
 function withWeekday(t: TFunction, day: string, sameYearAs: Date): string {

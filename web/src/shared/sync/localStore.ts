@@ -51,6 +51,7 @@ export const SYNCED_TABLES = [
   'course_schedule',
   'course_payment',
   'lesson_change',
+  'course_break',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
@@ -127,6 +128,7 @@ export const DEPENDENT_TABLES: readonly { parent: SyncedTable; table: SyncedTabl
     { parent: 'course', table: 'course_schedule', key: 'courseId' },
     { parent: 'course', table: 'course_payment', key: 'courseId' },
     { parent: 'course', table: 'lesson_change', key: 'courseId' },
+    { parent: 'course', table: 'course_break', key: 'courseId' },
   ];
 
 /**
@@ -224,6 +226,8 @@ export const STORE_SCHEMA: readonly Readonly<Record<string, string>>[] = [
   { course_payment: 'id, courseId' },
   // Their cancelled, moved and added Lessons (#335), dependent on their Course too.
   { lesson_change: 'id, courseId' },
+  // Their Breaks (#337), dependent on their Course too.
+  { course_break: 'id, courseId' },
 ];
 
 interface Meta {

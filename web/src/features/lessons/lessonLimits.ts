@@ -2,7 +2,7 @@ import { addYears } from '@/shared/dates';
 import { formatNumber, parseDecimal } from '@/shared/numbers';
 
 /*
- * What the server allows in a Course's Package, its Payments and its Lessons (spec #330 "Limits").
+ * What the server allows in a Course's Package, its Payments, its Lessons and its Breaks (spec #330 "Limits").
  * Days are `YYYY-MM-DD`; whoever calls says what day `today` is.
  */
 
@@ -32,13 +32,18 @@ export function isPayable(day: string, today: string): boolean {
 }
 
 /**
- * Whether a Lesson may be added on, or moved to, `day`: from the Course's first day to a year ahead.
+ * Whether a Lesson may be added on, or moved to, `day`, or a Break may start on it: from the Course's first day to a year ahead.
  */
 export function isLessonDay(
   day: string,
   { firstDay }: { firstDay: string },
   today: string,
 ): boolean {
+  return day >= firstDay && day <= addYears(today, 1);
+}
+
+/** Whether a Break from `firstDay` may end on `day`: from its first day to a year ahead. */
+export function isBreakEnd(day: string, firstDay: string, today: string): boolean {
   return day >= firstDay && day <= addYears(today, 1);
 }
 
