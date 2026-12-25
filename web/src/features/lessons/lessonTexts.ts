@@ -4,18 +4,27 @@ import { dayParts, localDay, longDay, weekdayOf } from '@/shared/dates';
 import { formatMoney } from '@/shared/numbers';
 import { capitalized } from '@/shared/text';
 import { weekdaysText, type Weekday } from '@/shared/ui';
-import { isInBreak, usesUpOne, type Lesson } from './courseLessons';
-import { scheduleText, type BreakDetails, type CoursePayment } from './courseRows';
+import { DUE_AT_LEFT, isInBreak, usesUpOne, type Lesson } from './courseLessons';
+import { scheduleText, type BreakDetails, type Course, type CoursePayment } from './courseRows';
 
-/** The value of a `ListRow` that says how many paid Lessons are left, red in debt. */
+/** The value of a `ListRow` that says how many paid Lessons are left. */
 interface CountValue {
   value: string;
-  valueTone?: 'danger';
+  valueTone?: 'attention' | 'danger';
 }
 
-/** «6 уроков»; «долг 1» below zero. */
-export function countValue(t: TFunction, left: number): CountValue {
-  return leftOrDebt(t, left, t('lessons.left', { count: left }));
+/**
+ * «6 уроков»; orange when as few are left as make the Course due a Payment (`DUE_AT_LEFT`), unless
+ * it is finished; red «долг 1» below zero.
+ */
+export function countValue(
+  t: TFunction,
+  course: Pick<Course, 'dueAt' | 'finishedDay'> & { standing: { left: number } },
+): CountValue {
+  const { dueAt, finishedDay, standing } = course;
+  const { left } = standing;
+  const isPaymentNear = finishedDay === null && left <= DUE_AT_LEFT[dueAt];
+  return leftOrDebt(t, left, t('lessons.left', { count: left }), isPaymentNear);
 }
 
 /** The same beside «Осталось уроков»: the number alone, «6»; «долг 1» below zero. */
@@ -23,11 +32,13 @@ export function countNumber(t: TFunction, left: number): CountValue {
   return leftOrDebt(t, left, String(left));
 }
 
-/** The one place that says a debt: «долг 1» below zero, `text` otherwise. */
-function leftOrDebt(t: TFunction, left: number, text: string): CountValue {
-  return left < 0
-    ? { value: t('lessons.debt', { number: -left }), valueTone: 'danger' }
-    : { value: text };
+/**
+ * The one place that says a debt and colours a count: red «долг 1» below zero, `text` otherwise,
+ * orange when a Payment is near.
+ */
+function leftOrDebt(t: TFunction, left: number, text: string, isPaymentNear = false): CountValue {
+  if (left < 0) return { value: t('lessons.debt', { number: -left }), valueTone: 'danger' };
+  return { value: text, ...(isPaymentNear && { valueTone: 'attention' }) };
 }
 
 /** A Lesson's day still to come, at most a year away: «Пн, 28 декабря», never with its year. */

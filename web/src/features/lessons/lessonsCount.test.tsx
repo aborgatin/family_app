@@ -39,13 +39,36 @@ describe('The count of paid Lessons left in the list', () => {
     [1, '1 урок'],
     [3, '3 урока'],
     [21, '21 урок'],
-    [0, '0 уроков'],
   ])('%i reads «%s», grey', async (alreadyPaid, count) => {
     seedCourse('Керамика', { alreadyPaid });
     renderApp('/lessons');
 
     await expectCount('Керамика', count);
     expect(await countOf('Керамика')).toHaveClass('text-secondary-label');
+  });
+
+  it.each([
+    ['FIRST_UNPAID', 0, '0 уроков', 'text-attention'],
+    ['LAST_PAID', 0, '0 уроков', 'text-attention'],
+    ['LAST_PAID', 1, '1 урок', 'text-attention'],
+    ['LAST_PAID', 2, '2 урока', 'text-secondary-label'],
+    ['LAST_PAID', -1, 'долг 1', 'text-destructive'],
+  ])('due at %s, %i reads «%s» in %s', async (dueAt, alreadyPaid, count, color) => {
+    seedCourse('Керамика', { dueAt, alreadyPaid });
+    renderApp('/lessons');
+
+    await expectCount('Керамика', count);
+    expect(await countOf('Керамика')).toHaveClass(color);
+  });
+
+  it('of a finished Course is never orange: no Payment is near', async () => {
+    seedCourse('Керамика', { finishedDay: '2026-12-20' });
+    seedCourse('Плавание', { finishedDay: '2026-12-20', alreadyPaid: -1 });
+    renderApp('/lessons/finished');
+
+    await expectCount('Керамика', '0 уроков');
+    expect(await countOf('Керамика')).toHaveClass('text-secondary-label');
+    expect(await countOf('Плавание')).toHaveClass('text-destructive');
   });
 
   it('below zero is a debt, red', async () => {
