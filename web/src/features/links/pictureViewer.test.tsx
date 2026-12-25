@@ -1,0 +1,159 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openedFrom } from '@/shared/ui';
+import { anna, sessionHandler } from '@/test/fixtures';
+import { folderRow, keptPage, keptPicture, linkRow, type KeptPostSeed } from '@/test/links';
+import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
+import { picturesIn, postPicturesServer } from '@/test/postPictures';
+import { renderApp } from '@/test/renderApp';
+import { server } from '@/test/server';
+import { syncServer } from '@/test/syncServer';
+import { layOutLines } from '@/test/textLines';
+
+// A post's picture full screen (spec #305, ticket #311), opened from the Link's screen and from the
+// reading screen. The viewer itself: shared/ui/PictureViewer.test.tsx.
+
+const cinema = folderRow(1, 'Кино');
+const post = linkRow(1, cinema.id, 'https://www.threads.com/@anna.kino/post/abc', {
+  pageTitle: 'Зимние мультфильмы',
+});
+const LINK = `/links/${post.id}`;
+
+beforeEach(() => {
+  document.cookie = 'XSRF-TOKEN=token-from-server';
+  server.use(sessionHandler({ bootstrapRequired: false, member: anna }).handler);
+  syncServer.seed('folder', [cinema]);
+  layOutLines(40);
+  layOutStrips();
+  postPicturesServer();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function seedKept(...posts: KeptPostSeed[]) {
+  const { page, summary } = keptPage(post, 'anna.kino', posts);
+  syncServer.seed('link', [{ ...post, ...summary }]);
+  syncServer.seed('kept_page', [page]);
+}
+const picture = (name: string) => screen.findByRole('button', { name });
+const viewer = (name: string) => screen.findByRole('dialog', { name });
+const strip = () => screen.getByRole('group', { name: 'Фотографии' });
+const noViewer = () =>
+  waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+describe('A post’s picture', () => {
+  it('opens full screen where it was tapped, and back returns to the same place', async () => {
+    seedKept({ text: 'Раз', media: ['p1', 'p2', 'p3', 'p4'].map((id) => keptPicture(id)) });
+    const user = userEvent.setup();
+    const app = renderApp(LINK);
+    await picture('Фото 1 из 4');
+    act(() => {
+      scrollStrip(strip(), 1);
+    });
+
+    await user.click(await picture('Фото 2 из 4'));
+
+    const open = await viewer('Фото 2 из 4');
+    await waitFor(async () => {
+      expect(await picturesIn(open)).toEqual(['p1', 'p2', 'p3']);
+    });
+    await user.click(within(open).getByRole('button', { name: 'Назад' }));
+    await noViewer();
+    expect(app.location()).toBe(LINK);
+    expect(screen.getByText('2/4')).toBeInTheDocument();
+    expect(await picture('Фото 2 из 4')).toHaveFocus();
+  });
+
+  it('leaves the screen under it as it was: its way back still leads to where it was opened from', async () => {
+    seedKept({ text: 'Раз', media: [keptPicture('a')] });
+    const user = userEvent.setup();
+    const app = renderApp('/links');
+    await act(() =>
+      app.router.navigate(LINK, { state: openedFrom({ to: '/links?q=снег', title: 'Поиск' }) }),
+    );
+
+    await user.click(await picture('Фото'));
+
+    await viewer('Фото');
+    expect(screen.getByRole('link', { name: 'Поиск', hidden: true })).toBeInTheDocument();
+  });
+
+  it('is left by the browser’s back, on the reading screen too', async () => {
+    seedKept(
+      { text: 'Раз', media: [keptPicture('a')] },
+      { text: 'Два', media: [keptPicture('b'), keptPicture('c')] },
+    );
+    const user = userEvent.setup();
+    const app = renderApp(`${LINK}/read`);
+
+    await user.click(await picture('Фото 2 из 2'));
+
+    const open = await viewer('Фото 2 из 2');
+    await waitFor(async () => {
+      expect(await picturesIn(open)).toEqual(['b', 'c']);
+    });
+    await act(() => app.router.navigate(-1));
+    await noViewer();
+    expect(app.location()).toBe(`${LINK}/read`);
+    expect(screen.getByText('Два')).toBeInTheDocument();
+  });
+
+  it('closed twice in a row goes back only once', async () => {
+    seedKept({ text: 'Раз', media: [keptPicture('a')] });
+    const user = userEvent.setup();
+    const app = renderApp('/links');
+    await act(() => app.router.navigate(LINK));
+    await user.click(await picture('Фото'));
+    const back = within(await viewer('Фото')).getByRole('button', { name: 'Назад' });
+
+    act(() => {
+      back.click();
+      back.click();
+    });
+
+    await noViewer();
+    expect(app.location()).toBe(LINK);
+  });
+
+  it('is counted among the pictures: a video has no place full screen, and doesn’t open it', async () => {
+    seedKept({
+      text: 'Раз',
+      media: [keptPicture('p1'), keptPicture('cover', { kind: 'VIDEO' }), keptPicture('p2')],
+    });
+    const user = userEvent.setup();
+    renderApp(LINK);
+    await screen.findByRole('link', { name: /^Видео 2 из 3/ });
+    expect(screen.queryByRole('button', { name: /^Видео/ })).not.toBeInTheDocument();
+
+    await user.click(await picture('Фото 3 из 3'));
+
+    const open = await viewer('Фото 2 из 2');
+    await waitFor(async () => {
+      expect(await picturesIn(open)).toEqual(['p1', 'p2']);
+    });
+  });
+
+  it('not seen yet says so full screen too, without a connection', async () => {
+    seedKept({ text: 'Раз', media: ['p1', 'p2', 'p3', 'p4'].map((id) => keptPicture(id)) });
+    const user = userEvent.setup();
+    const app = renderApp(LINK);
+    await waitFor(async () => {
+      expect(await picturesIn(strip())).toEqual(['p1', 'p2']);
+    });
+    app.unmount();
+    renderApp(LINK, { offline: true });
+    await user.click(await picture('Фото 1 из 4'));
+    await viewer('Фото 1 из 4');
+
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+
+    const open = await viewer('Фото 3 из 4');
+    expect(await within(open).findByRole('group', { name: 'Фото 3 из 4' })).toHaveTextContent(
+      'Фото появится, когда будет интернет',
+    );
+  });
+});

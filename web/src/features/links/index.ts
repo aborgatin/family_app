@@ -15,4 +15,5 @@ export {
   LINKS_PATH,
   SHORTCUT_SETTINGS_PATH,
 } from './linksPaths';
+export { PostPictureKeeper } from './PostPictureKeeper';
 export { ShortcutKeysPage, useHasShortcutKey } from './ShortcutKeysPage';

@@ -11,6 +11,7 @@ import {
   type KeptPostSeed,
 } from '@/test/links';
 import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
+import { picturesIn, postPicturesServer } from '@/test/postPictures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -25,7 +26,6 @@ const post = linkRow(1, cinema.id, 'https://www.threads.com/@anna.kino/post/abc'
 });
 const LINK = `/links/${post.id}`;
 const READING = `${LINK}/read`;
-const address = (id: string) => `/api/links/kept-pages/pictures/${id}`;
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-from-server';
@@ -33,6 +33,7 @@ beforeEach(() => {
   syncServer.seed('folder', [cinema]);
   layOutLines(40);
   layOutStrips();
+  postPicturesServer();
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -51,9 +52,12 @@ function strip(place: number): HTMLElement {
   if (found === undefined) throw new Error(`no strip ${String(place)}`);
   return found;
 }
-/** The addresses of the pictures in `element`, in order. */
-const shownIn = (element: Element) =>
-  [...element.querySelectorAll('img')].map((picture) => picture.getAttribute('src'));
+/** Waits until each strip shows exactly these pictures, by id: those seen or about to be. */
+async function shown(...pictureIds: string[][]) {
+  await waitFor(async () => {
+    expect(await Promise.all(strips().map(picturesIn))).toEqual(pictureIds);
+  });
+}
 function expectBefore(a: Element, b: Element) {
   expect(isAfter(b, a)).toBe(true);
 }
@@ -69,14 +73,14 @@ describe('The screen of a Link', () => {
     expect(strips()).toHaveLength(1);
     expectBefore(strip(0), screen.getByText('anna.kino'));
     expectBefore(strip(0), text);
-    expect(shownIn(strip(0))).toEqual(
-      Array.from({ length: 16 }, (_, i) => address(`p${String(i + 1)}`)),
-    );
+    expect(within(strip(0)).getAllByRole('button')).toHaveLength(16);
+    await shown(['p1', 'p2']);
     expect(screen.getByText('1/16')).toBeInTheDocument();
     act(() => {
       scrollStrip(strip(0), 3);
     });
     expect(screen.getByText('4/16')).toBeInTheDocument();
+    await shown(['p1', 'p2', 'p3', 'p4', 'p5']);
   });
 
   it('shows only the first post’s own', async () => {
@@ -87,7 +91,7 @@ describe('The screen of a Link', () => {
     renderApp(LINK);
 
     await screen.findByText('Начало');
-    expect(strips().map(shownIn)).toEqual([[address('first')]]);
+    await shown(['first']);
   });
 
   it('shows none when only later posts have some', async () => {
@@ -134,12 +138,12 @@ describe('The screen of a Link', () => {
       name: 'Видео 2 из 3, откроется в источнике',
     });
     expect(video).toHaveAttribute('href', post.address);
-    expect(shownIn(video)).toEqual([address('cover')]);
     expect(screen.getByRole('link', { name: /^Видео 3 из 3/ })).toHaveAttribute(
       'href',
       post.address,
     );
-    expect(strips().map(shownIn)).toEqual([[address('p1'), address('cover')]]);
+    await shown(['p1', 'cover']);
+    expect(await picturesIn(video)).toEqual(['cover']);
   });
 });
 
@@ -154,11 +158,7 @@ describe('The reading screen', () => {
     renderApp(READING);
 
     const last = await screen.findByText('Конец');
-    expect(strips().map(shownIn)).toEqual([
-      [address('a')],
-      [address('b'), address('c')],
-      [address('d')],
-    ]);
+    await shown(['a'], ['b', 'c'], ['d']);
     expectBefore(screen.getByText('Начало'), strip(0));
     expectBefore(strip(0), screen.getByText('Без фото'));
     expectBefore(screen.getByText('Без фото'), strip(1));

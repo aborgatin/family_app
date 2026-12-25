@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/shared/i18n';
+import { keepAway } from '@/test/nearWindow';
 import { layOutStrips, scrollSlowly, scrollStrip } from '@/test/pictureStrip';
 import { PictureStrip, type StripItem } from './PictureStrip';
 
@@ -144,6 +145,59 @@ describe('PictureStrip', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     await user.tab();
     expect(document.body).toHaveFocus();
+  });
+
+  it('opens a picture by a tap, and by Enter the one that shows; a video opens only its source', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(<PictureStrip items={[picture(1), cover('/cover'), picture(3)]} onOpen={onOpen} />);
+    expect(screen.queryByRole('button', { name: /^Видео/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Фото 1 из 3' }));
+    expect(onOpen.mock.calls).toEqual([[0]]);
+    // The focus was on the first one, which is out of sight now.
+    await user.keyboard('{ArrowRight}{Enter}');
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await user.keyboard('{ArrowRight}{Enter}');
+    expect(onOpen.mock.calls).toEqual([[0], [2]]);
+  });
+
+  it('opens a single picture from Tab', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(<PictureStrip items={[picture(1)]} onOpen={onOpen} />);
+
+    await user.keyboard('{Tab}{Enter}');
+
+    expect(onOpen.mock.calls).toEqual([[0]]);
+  });
+
+  it('says why a picture isn’t there, in its place, with nothing to open', () => {
+    render(
+      <PictureStrip
+        items={[picture(1), { src: null, message: 'Позже' }, { src: null }]}
+        onOpen={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Фото 2 из 3' })).toHaveTextContent('Позже');
+    expect(screen.queryByRole('button', { name: 'Фото 2 из 3' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Фото 3 из 3' })).toBeEmptyDOMElement();
+  });
+
+  it('names what is about to be seen, once it is near the window', () => {
+    const comeNear = keepAway();
+    const onNear = vi.fn<(place: number) => void>();
+    const near = () => [...new Set(onNear.mock.calls.flat())];
+    render(<PictureStrip items={[1, 2, 3, 4, 5].map((n) => picture(n))} onNear={onNear} />);
+    expect(near()).toEqual([]);
+
+    comeNear();
+    expect(near()).toEqual([0, 1]);
+    act(() => {
+      scrollStrip(strip(), 2);
+    });
+    expect(near()).toEqual([0, 1, 2, 3]);
   });
 
   it('has room for its tallest picture before any is loaded', () => {

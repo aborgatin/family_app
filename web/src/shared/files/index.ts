@@ -1,10 +1,11 @@
-// Files kept on this device: the Documents a Member has opened, every Recipe's cover, and the videos
-// a Member saved here.
+// Files kept on this device: the Documents a Member has opened, every Recipe's cover, the
+// pictures of posts a Member has seen, and the videos they saved here.
 export {
   clearKeptFiles,
   deviceVideos,
   onKeptFilesCleared,
   openedDocuments,
+  postPictures,
   recipeCovers,
 } from './keptFiles';
 export {
