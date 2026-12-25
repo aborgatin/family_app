@@ -12,7 +12,6 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -69,10 +68,10 @@ class MonthReminderTest {
 
   @Test
   void anUnratedMonthIsRemindedOnTheFirstAtTheMorningTime() throws Exception {
-    runEveryMinuteUntil(at(FIRST, "08:59"));
+    clock.everyMinuteUntil(at(FIRST, "08:59"), step::run);
     assertThat(monthReminders()).isEmpty();
 
-    runEveryMinuteUntil(at(FIRST, "09:00"));
+    clock.everyMinuteUntil(at(FIRST, "09:00"), step::run);
 
     assertThat(monthReminders())
         .extracting(FakePushGateway.Push::endpoint)
@@ -86,7 +85,7 @@ class MonthReminderTest {
   void aRatedMonthIsNotReminded() throws Exception {
     rate(anna, sport, "2026-11");
 
-    runEveryMinuteUntil(at(FIRST, "10:00"));
+    clock.everyMinuteUntil(at(FIRST, "10:00"), step::run);
 
     assertThat(monthReminders()).isEmpty();
   }
@@ -95,7 +94,7 @@ class MonthReminderTest {
   void aRatingOfTheCurrentMonthOnlyStillReminds() throws Exception {
     rate(anna, sport, "2026-12");
 
-    runEveryMinuteUntil(at(FIRST, "10:00"));
+    clock.everyMinuteUntil(at(FIRST, "10:00"), step::run);
 
     assertThat(monthReminders()).hasSize(1);
   }
@@ -104,7 +103,7 @@ class MonthReminderTest {
   void aMemberWithTheGoalsSwitchOffIsNotReminded() throws Exception {
     switchGoals(anna, false);
 
-    runEveryMinuteUntil(at(FIRST, "10:00"));
+    clock.everyMinuteUntil(at(FIRST, "10:00"), step::run);
 
     assertThat(monthReminders()).isEmpty();
   }
@@ -113,7 +112,7 @@ class MonthReminderTest {
   void aMemberWithTheNotificationsSwitchOffIsNotReminded() throws Exception {
     PushDevices.switchNotifications(anna, false);
 
-    runEveryMinuteUntil(at(FIRST, "10:00"));
+    clock.everyMinuteUntil(at(FIRST, "10:00"), step::run);
 
     assertThat(monthReminders()).isEmpty();
   }
@@ -124,7 +123,7 @@ class MonthReminderTest {
     PushDevices.switchNotifications(boris, true);
     PushDevices.subscribe(boris, BORIS_PHONE).andExpect(status().isNoContent());
 
-    runEveryMinuteUntil(at(FIRST, "10:00"));
+    clock.everyMinuteUntil(at(FIRST, "10:00"), step::run);
 
     assertThat(monthReminders())
         .extracting(FakePushGateway.Push::endpoint)
@@ -133,7 +132,7 @@ class MonthReminderTest {
 
   @Test
   void theReminderIsSentOnceAndNotRepeatedLaterInTheMonth() throws Exception {
-    runEveryMinuteUntil(at(FIRST, "09:30"));
+    clock.everyMinuteUntil(at(FIRST, "09:30"), step::run);
     stepAt(at(FIRST.plusDays(1), "09:00"));
     stepAt(at(FIRST.plusDays(14), "09:00"));
 
@@ -176,14 +175,6 @@ class MonthReminderTest {
   void stepAt(Instant at) {
     clock.set(at);
     step.run();
-  }
-
-  void runEveryMinuteUntil(Instant until) {
-    while (clock.instant().isBefore(until)) {
-      Instant next = clock.instant().plus(Duration.ofMinutes(1));
-      clock.set(next.isAfter(until) ? until : next);
-      step.run();
-    }
   }
 
   Instant at(LocalDate day, String time) {

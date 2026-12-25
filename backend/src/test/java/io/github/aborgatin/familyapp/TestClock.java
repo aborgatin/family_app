@@ -48,6 +48,18 @@ public final class TestClock extends Clock {
   }
 
   /**
+   * Moves the clock on a minute at a time up to {@code until}, running {@code step} at each minute,
+   * as the scheduler does.
+   */
+  public void everyMinuteUntil(Instant until, Runnable step) {
+    while (instant().isBefore(until)) {
+      Instant next = instant().plus(Duration.ofMinutes(1));
+      set(next.isAfter(until) ? until : next);
+      step.run();
+    }
+  }
+
+  /**
    * Moves the clock to noon of this day in its zone, far from either midnight, and returns the day.
    */
   public LocalDate setToday(LocalDate day) {

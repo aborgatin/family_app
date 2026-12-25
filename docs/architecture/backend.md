@@ -2144,7 +2144,8 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `MigrationSchema` | a migration that fills rows: run it in a schema of its own, on rows written before it |
   | `LockWaits` | proving a request waits on the Family lock |
-  | `TestClock` | a test whose answer depends on today or now: fix the server's clock |
+  | `TestClock` | a test whose answer depends on today or now: fix the server's clock, or move it on by the minute with the scheduler step (`everyMinuteUntil`) |
+  | `InstallationZone` | a test of the installation's time zone: run its steps in another one |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
   | `links.preview.FakeInternet` | a test that lets the server read web pages: made-up sites, their addresses and answers |

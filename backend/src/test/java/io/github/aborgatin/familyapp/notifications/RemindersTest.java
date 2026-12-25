@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
+import io.github.aborgatin.familyapp.InstallationZone;
 import io.github.aborgatin.familyapp.ListOperations;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.PushDevices;
@@ -22,7 +23,6 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.TimeZone;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,10 +80,10 @@ class RemindersTest {
   void anUnassignedItemOnASharedListRemindsBothMembersAtItsTime() throws Exception {
     UUID tap = due(home, "Починить кран", today, "18:00");
 
-    runEveryMinuteUntil(at(today, "17:59"));
+    clock.everyMinuteUntil(at(today, "17:59"), step::run);
     assertThat(reminders()).isEmpty();
 
-    runEveryMinuteUntil(at(today, "18:00"));
+    clock.everyMinuteUntil(at(today, "18:00"), step::run);
     assertThat(endpoints(reminders())).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
     for (FakePushGateway.Push sent : reminders()) {
       assertThat(sent.payloadJson())
@@ -102,10 +102,10 @@ class RemindersTest {
   void aDueDateWithoutATimeRemindsAtTheConfiguredMorningTime() throws Exception {
     due(home, "Позвонить маме", today, null);
 
-    runEveryMinuteUntil(at(today, "08:29"));
+    clock.everyMinuteUntil(at(today, "08:29"), step::run);
     assertThat(reminders()).isEmpty();
 
-    runEveryMinuteUntil(at(today, "08:30"));
+    clock.everyMinuteUntil(at(today, "08:30"), step::run);
     assertThat(endpoints(reminders())).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
     assertThat(reminders().get(0).payloadJson().get("dueDate").asText())
         .isEqualTo(today.toString());
@@ -169,7 +169,7 @@ class RemindersTest {
     // Moved before its moment: it reminds at the new one only.
     pushApplied(anna, SyncRequests.upsert("item", gift, "{\"dueTime\":\"13:00\"}"));
 
-    runEveryMinuteUntil(at(today, "12:00"));
+    clock.everyMinuteUntil(at(today, "12:00"), step::run);
     assertThat(endpoints(reminders())).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
     assertThat(reminders().get(0).payloadJson().get("itemName").asText())
         .isEqualTo("Починить кран");
@@ -177,18 +177,18 @@ class RemindersTest {
     // Moved after it reminded: it reminds again at the new moment.
     gateway.reset();
     pushApplied(anna, SyncRequests.upsert("item", tap, "{\"dueTime\":\"14:00\"}"));
-    runEveryMinuteUntil(at(today, "13:00"));
+    clock.everyMinuteUntil(at(today, "13:00"), step::run);
     assertThat(endpoints(reminders())).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
     assertThat(reminders().get(0).payloadJson().get("itemName").asText())
         .isEqualTo("Купить подарок");
 
     gateway.reset();
-    runEveryMinuteUntil(at(today, "14:00"));
+    clock.everyMinuteUntil(at(today, "14:00"), step::run);
     assertThat(endpoints(reminders())).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
     assertThat(reminders().get(0).payloadJson().get("dueTime").asText()).isEqualTo("14:00");
 
     gateway.reset();
-    runEveryMinuteUntil(at(today, "16:00"));
+    clock.everyMinuteUntil(at(today, "16:00"), step::run);
     assertThat(reminders()).isEmpty();
   }
 
@@ -212,7 +212,7 @@ class RemindersTest {
     UUID later = due(home, "Позже", today, "11:00");
     pushApplied(anna, SyncRequests.upsert("item", later, "{\"dueTime\":\"09:30\"}"));
 
-    runEveryMinuteUntil(at(today, "23:59"));
+    clock.everyMinuteUntil(at(today, "23:59"), step::run);
 
     assertThat(reminders()).isEmpty();
   }
@@ -269,26 +269,24 @@ class RemindersTest {
   void dueMomentsAreInTheInstallationsTimeZone() throws Exception {
     // TZ sets the JVM's default zone (deployment.md); one far from any test machine's.
     ZoneId kiritimati = ZoneId.of("Pacific/Kiritimati");
-    TimeZone installation = TimeZone.getDefault();
-    TimeZone.setDefault(TimeZone.getTimeZone(kiritimati));
-    try {
-      LocalDateTime threeHoursOn =
-          LocalDateTime.ofInstant(clock.instant().plus(Duration.ofHours(3)), kiritimati);
-      due(
-          home,
-          "Починить кран",
-          threeHoursOn.toLocalDate(),
-          threeHoursOn.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")));
-      Instant moment = threeHoursOn.atZone(kiritimati).toInstant();
+    InstallationZone.in(
+        kiritimati,
+        () -> {
+          LocalDateTime threeHoursOn =
+              LocalDateTime.ofInstant(clock.instant().plus(Duration.ofHours(3)), kiritimati);
+          due(
+              home,
+              "Починить кран",
+              threeHoursOn.toLocalDate(),
+              threeHoursOn.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")));
+          Instant moment = threeHoursOn.atZone(kiritimati).toInstant();
 
-      stepAt(moment.minus(Duration.ofMinutes(1)));
-      assertThat(reminders()).isEmpty();
-      stepAt(moment);
+          stepAt(moment.minus(Duration.ofMinutes(1)));
+          assertThat(reminders()).isEmpty();
+          stepAt(moment);
 
-      assertThat(endpoints(reminders())).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
-    } finally {
-      TimeZone.setDefault(installation);
-    }
+          assertThat(endpoints(reminders())).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
+        });
   }
 
   @Test
@@ -338,15 +336,6 @@ class RemindersTest {
     String dueTime = time == null ? "" : ",\"dueTime\":\"%s\"".formatted(time);
     return "{\"listId\":\"%s\",\"text\":\"%s\",\"dueDate\":\"%s\"%s}"
         .formatted(listId, text, day, dueTime);
-  }
-
-  /** Moves the clock on a minute at a time up to {@code until}, running the step each minute. */
-  void runEveryMinuteUntil(Instant until) {
-    while (clock.instant().isBefore(until)) {
-      Instant next = clock.instant().plus(Duration.ofMinutes(1));
-      clock.set(next.isAfter(until) ? until : next);
-      step.run();
-    }
   }
 
   Instant at(LocalDate day, String time) {

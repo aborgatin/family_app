@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FakePushGateway;
 import io.github.aborgatin.familyapp.FreshInstallation;
+import io.github.aborgatin.familyapp.InstallationZone;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.PushDevices;
 import io.github.aborgatin.familyapp.SyncRequests;
@@ -27,7 +28,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.TimeZone;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,10 +91,10 @@ class CourseReminderTest {
 
   @Test
   void bothMembersAreRemindedOfAChildsCourseAtTheMorningTimeOfTheLessonsDay() throws Exception {
-    runEveryMinuteUntil(at(FRIDAY, "08:59"));
+    clock.everyMinuteUntil(at(FRIDAY, "08:59"), step::run);
     assertThat(reminders()).isEmpty();
 
-    runEveryMinuteUntil(at(FRIDAY, "12:00"));
+    clock.everyMinuteUntil(at(FRIDAY, "12:00"), step::run);
 
     assertThat(phones()).containsExactlyInAnyOrder(ANNA_PHONE, BORIS_PHONE);
     for (FakePushGateway.Push sent : reminders()) {
@@ -205,13 +205,30 @@ class CourseReminderTest {
   }
 
   @Test
+  void aDeletedChildsCourseSendsNone() throws Exception {
+    pushApplied(anna, SyncRequests.delete("child", masha));
+
+    assertThat(daysReminded(FRIDAY, FRIDAY.plusDays(7))).isEmpty();
+  }
+
+  @Test
+  void aChildDeletedWhileTheStepRunsIsNotTakenForTheMembersOwnCourse() throws Exception {
+    // What the step reads when the deletion lands between its reads: the Course, without its Child.
+    jdbc.update("UPDATE child SET deleted = true WHERE id = ?", masha);
+
+    stepAt(at(FRIDAY, "09:00"));
+
+    assertThat(reminders()).isEmpty();
+  }
+
+  @Test
   void aCorrectionAfterTheMorningSendsNothing() throws Exception {
     UUID paid = UUID.randomUUID();
     pushApplied(anna, payment(paid, swimming, 8, FRIDAY.toString()));
     stepAt(at(FRIDAY, "09:00"));
 
     pushApplied(anna, SyncRequests.delete("course_payment", paid)); // due again, at 09:00
-    runEveryMinuteUntil(at(FRIDAY, "10:00"));
+    clock.everyMinuteUntil(at(FRIDAY, "10:00"), step::run);
 
     assertThat(reminders()).isEmpty();
   }
@@ -233,40 +250,36 @@ class CourseReminderTest {
   @ParameterizedTest
   @ValueSource(strings = {"2026-03-29", "2026-10-25"})
   void aChangeOfTheClocksNeitherDropsNorDoublesTheReminder(LocalDate sunday) throws Exception {
-    TimeZone installation = TimeZone.getDefault();
-    TimeZone.setDefault(TimeZone.getTimeZone(MADRID));
-    try {
-      chessEveryDayFrom(sunday.minusDays(1));
+    InstallationZone.in(
+        MADRID,
+        () -> {
+          chessEveryDayFrom(sunday.minusDays(1));
 
-      Instant mondayNoon = madrid(sunday.plusDays(1), "12:00");
-      while (clock.instant().isBefore(mondayNoon)) {
-        stepAt(clock.instant().plus(Duration.ofMinutes(30)));
-      }
+          Instant mondayNoon = madrid(sunday.plusDays(1), "12:00");
+          while (clock.instant().isBefore(mondayNoon)) {
+            stepAt(clock.instant().plus(Duration.ofMinutes(30)));
+          }
 
-      assertThat(annasDays())
-          .containsExactly(
-              sunday.minusDays(1).toString(), sunday.toString(), sunday.plusDays(1).toString());
-    } finally {
-      TimeZone.setDefault(installation);
-    }
+          assertThat(annasDays())
+              .containsExactly(
+                  sunday.minusDays(1).toString(), sunday.toString(), sunday.plusDays(1).toString());
+        });
   }
 
   @Test
   void twoMorningsInOneCatchUpSendOnePushForTheLaterOne() throws Exception {
     // 09:00 on Saturday and on Sunday are 23 hours apart when the clocks go forward.
-    TimeZone installation = TimeZone.getDefault();
-    TimeZone.setDefault(TimeZone.getTimeZone(MADRID));
-    try {
-      LocalDate sunday = LocalDate.of(2026, 3, 29);
-      chessEveryDayFrom(sunday.minusDays(1));
-      stepAt(madrid(sunday.minusDays(1), "08:59"));
+    InstallationZone.in(
+        MADRID,
+        () -> {
+          LocalDate sunday = LocalDate.of(2026, 3, 29);
+          chessEveryDayFrom(sunday.minusDays(1));
+          stepAt(madrid(sunday.minusDays(1), "08:59"));
 
-      stepAt(madrid(sunday, "09:00"));
+          stepAt(madrid(sunday, "09:00"));
 
-      assertThat(annasDays()).containsExactly(sunday.toString());
-    } finally {
-      TimeZone.setDefault(installation);
-    }
+          assertThat(annasDays()).containsExactly(sunday.toString());
+        });
   }
 
   // --- helpers ---
@@ -335,13 +348,6 @@ class CourseReminderTest {
   void stepAt(Instant at) {
     clock.set(at);
     step.run();
-  }
-
-  void runEveryMinuteUntil(Instant until) {
-    while (clock.instant().isBefore(until)) {
-      Instant next = clock.instant().plus(Duration.ofMinutes(1));
-      stepAt(next.isAfter(until) ? until : next);
-    }
   }
 
   Instant at(LocalDate day, String time) {

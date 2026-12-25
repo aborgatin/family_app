@@ -183,8 +183,13 @@ public class Reminders {
         continue;
       }
       for (CourseOverview course : courses.toPayOn(day)) {
+        UUID childId = course.person().childId();
+        String childName = childId == null ? null : children.name(childId).orElse(null);
+        if (childId != null && childName == null) {
+          continue; // the Child was deleted since the Courses were read, and the Course with them
+        }
         if (reminded.add(course.id())) {
-          String payload = payloads.write(payload(course, day));
+          String payload = payloads.write(payload(course, childName, day));
           recipients(course).forEach(id -> reminders.add(PushMessage.reminder(id, payload)));
         }
       }
@@ -207,11 +212,11 @@ public class Reminders {
     return own != null ? List.of(own) : members.all().stream().map(MemberSummary::id).toList();
   }
 
-  private CourseReminderPayload payload(CourseOverview course, LocalDate day) {
-    UUID childId = course.person().childId();
+  private static CourseReminderPayload payload(
+      CourseOverview course, @Nullable String childName, LocalDate day) {
     return new CourseReminderPayload(
         course.name(),
-        childId == null ? null : children.name(childId).orElse(null),
+        childName,
         day.toString(),
         course.standing().left(),
         course.packageLessons(),
