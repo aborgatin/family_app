@@ -1911,7 +1911,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   same rule on the server. A Folder's own «+» offers that Folder instead.
 - **Rules kept on both sides**: `linkAddress.ts` (`addressProblem`; `fullAddress`, on the web only,
   adds the «https://» left out of «youtu.be/dune» before saving; `linkSource`: Instagram, YouTube,
-  Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's never
+  Telegram, Threads or any site by its host, which names it; Threads is named «Threads» on both its
+  hosts), `foldersFor` (where a Link may go: the other Member's never
   from a Shared Folder into a Private one), `findLinks` (the title and description shown, note,
   address, ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео»
   without an address), `shownDescription` (the Members', else the page's, #281), `change` (a title

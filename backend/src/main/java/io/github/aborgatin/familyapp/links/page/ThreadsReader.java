@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +24,10 @@ import org.springframework.stereotype.Component;
  * text_post_app_info}: {@code self_thread}, the author's continuations, and {@code
  * containing_thread}, the posts above it. The replies ({@code direct_replies}), the author's
  * answers among them, and the posts Threads suggests ({@code relatedPosts}) are never looked at.
+ *
+ * <p>A page has at most 15 of the posts above its own and doesn't say that there are more; only a
+ * thread's first post is no reply. So a post from the middle is read by going up, from the earliest
+ * post known to its page, until one has nothing of its author's above it.
  */
 @Component
 class ThreadsReader implements SourceReader {
@@ -35,6 +40,9 @@ class ThreadsReader implements SourceReader {
   private static final Pattern SHARED = Pattern.compile("/(t|share)/[^/]+(/.*)?");
 
   private static final Pattern LOGIN = Pattern.compile("/login(/.*)?");
+
+  /** Up to the first of 100 posts, as many as are kept, by 15 a page; then that one's own page. */
+  private static final int MAX_STEPS_UP = 7;
 
   private static final String INFO = "text_post_app_info";
 
@@ -57,6 +65,12 @@ class ThreadsReader implements SourceReader {
 
   @Override
   public Optional<KeptContent> read(URI address, PageFetch pages) throws NotReadException {
+    Optional<PostPage> saved = open(address, pages);
+    return saved.isEmpty() ? Optional.empty() : Optional.of(wholeThread(saved.get(), pages));
+  }
+
+  /** The page of the post at the address; empty when it leads to something else of Threads. */
+  private Optional<PostPage> open(URI address, PageFetch pages) throws NotReadException {
     FetchedPage page = pages.get(address);
     String path = page.address().getPath();
     Matcher post = POST.matcher(path);
@@ -66,7 +80,52 @@ class ThreadsReader implements SourceReader {
     if (!post.matches()) {
       return Optional.empty(); // A shared account, say.
     }
-    return Optional.of(content(post.group(1), media(page)));
+    return Optional.of(postPage(post.group(1), media(page)));
+  }
+
+  /**
+   * The thread the post is in, as its first post's page has it. When that page isn't got, or leaves
+   * the saved post out: what the pages on the way there had.
+   */
+  private KeptContent wholeThread(PostPage saved, PageFetch pages) {
+    List<JsonNode> found = joined(saved.above(), saved.thread());
+    PostPage highest = saved;
+    for (int step = 0; step < MAX_STEPS_UP && !highest.above().isEmpty(); step++) {
+      Optional<PostPage> next = pageOf(found.get(0), saved.author(), pages);
+      if (next.isEmpty()) {
+        break;
+      }
+      highest = next.get();
+      if (highest.above().isEmpty() && highest.has(saved.code())) {
+        return content(highest.author(), highest.thread(), highest.startKnown(), highest.whole());
+      }
+      found = joined(highest.above(), found);
+    }
+    return content(saved.author(), found, highest.startKnown(), saved.whole());
+  }
+
+  /** The page of a post another page named; empty when it isn't got, for whatever reason. */
+  private Optional<PostPage> pageOf(JsonNode post, String author, PageFetch pages) {
+    Optional<URI> address =
+        PageFetch.address(
+            "https://www.threads.com/@" + author + "/post/" + post.path("code").asText());
+    try {
+      return address.isPresent() && knows(address.get())
+          ? open(address.get(), pages).filter(page -> page.author().equals(author))
+          : Optional.empty();
+    } catch (NotReadException e) {
+      return Optional.empty();
+    }
+  }
+
+  private static List<JsonNode> joined(List<JsonNode> above, List<JsonNode> below) {
+    return Stream.concat(above.stream(), below.stream()).toList();
+  }
+
+  private static KeptContent content(
+      String author, List<JsonNode> posts, boolean startKnown, boolean whole) {
+    List<KeptPart> parts = posts.stream().map(post -> KeptPart.post(text(post))).toList();
+    return new KeptContent(author, parts, !startKnown || !whole);
   }
 
   /** Every {@code media} of the page's data that says something of a post. */
@@ -85,7 +144,28 @@ class ThreadsReader implements SourceReader {
     return media;
   }
 
-  private static KeptContent content(String code, List<JsonNode> media) throws NotReadException {
+  /**
+   * What the page of a post has of its author's thread.
+   *
+   * @param above the author's posts right above it, the earliest first
+   * @param thread the post and its continuations
+   * @param startKnown nothing of the author's is above those
+   * @param whole nothing comes after them
+   */
+  private record PostPage(
+      String code,
+      String author,
+      List<JsonNode> above,
+      List<JsonNode> thread,
+      boolean startKnown,
+      boolean whole) {
+
+    boolean has(String code) {
+      return thread.stream().anyMatch(post -> post.path("code").asText().equals(code));
+    }
+  }
+
+  private static PostPage postPage(String code, List<JsonNode> media) throws NotReadException {
     JsonNode post =
         media.stream()
             .filter(node -> node.path("code").asText().equals(code))
@@ -95,22 +175,22 @@ class ThreadsReader implements SourceReader {
     if (author.isBlank()) {
       throw NotReadException.refusal("a post without its author");
     }
-    List<KeptPart> parts = new ArrayList<>();
-    parts.add(KeptPart.post(text(post)));
+    List<JsonNode> thread = new ArrayList<>(List.of(post));
     Optional<JsonNode> continuations = posts(media, post, "self_thread");
-    for (JsonNode edge : edges(continuations)) {
-      JsonNode next = edge.path("node");
-      if (author(next).equals(author)) {
-        parts.add(KeptPart.post(text(next)));
-      }
-    }
-    boolean endReached =
+    nodes(continuations).stream().filter(next -> author(next).equals(author)).forEach(thread::add);
+    boolean whole =
         continuations.isPresent()
             && !continuations.get().path("page_info").path("has_next_page").asBoolean();
-    List<JsonNode> above = edges(posts(media, post, "containing_thread"));
-    boolean startReached =
-        above.isEmpty() || !author(above.get(above.size() - 1).path("node")).equals(author);
-    return new KeptContent(author, parts, !endReached || !startReached);
+
+    List<JsonNode> allAbove = nodes(posts(media, post, "containing_thread"));
+    int start = allAbove.size();
+    while (start > 0 && author(allAbove.get(start - 1)).equals(author)) {
+      start--;
+    }
+    List<JsonNode> above = allAbove.subList(start, allAbove.size());
+    JsonNode earliest = above.isEmpty() ? post : above.get(0);
+    boolean startKnown = start > 0 || !earliest.path(INFO).path("is_reply").asBoolean(true);
+    return new PostPage(code, author, above, thread, startKnown, whole);
   }
 
   /** The list of posts called so that the page has with this post, if it has one. */
@@ -122,10 +202,10 @@ class ThreadsReader implements SourceReader {
         .findFirst();
   }
 
-  private static List<JsonNode> edges(Optional<JsonNode> posts) {
-    List<JsonNode> edges = new ArrayList<>();
-    posts.ifPresent(found -> found.path("edges").forEach(edges::add));
-    return edges;
+  private static List<JsonNode> nodes(Optional<JsonNode> posts) {
+    List<JsonNode> nodes = new ArrayList<>();
+    posts.ifPresent(found -> found.path("edges").forEach(edge -> nodes.add(edge.path("node"))));
+    return nodes;
   }
 
   private static String author(JsonNode post) {
