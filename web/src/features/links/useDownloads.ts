@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { uploadFailureMessages, useServerReachable, type ErrorMessage } from '@/shared/api';
+import { useCallback, useState } from 'react';
 import { deviceValue } from '@/shared/deviceStorage';
+import { linkSource } from './linkAddress';
+import { useAsking } from './useAsking';
+import { hasKeptPage } from './useKeptPage';
 import type { Link, Links } from './useLinks';
+import { useServerOffer } from './useServerOffer';
 import { downloadsVideos } from './videosApi';
 
 /*
@@ -18,7 +21,7 @@ const STATES = {
   WAITING_FOR_HOME: { title: 'links.video.waitingForHome', row: 'links.video.rowWaitingForHome' },
   LONG: {
     title: 'links.video.long',
-    action: 'links.video.download',
+    action: 'links.download',
     row: 'links.video.rowLong',
   },
   TOO_LARGE: { title: 'links.video.tooLarge', row: 'links.video.rowTooLarge' },
@@ -37,35 +40,38 @@ export function downloadState({ videoState }: Link): DownloadState | undefined {
 }
 
 /**
- * Whether «⋯» offers to get the video: the server knows the Link, whose address it never tried. (One
- * without an address has a video, as its only content.)
+ * Whether the server can get the Link's video: with a downloader, or by itself, as it does Threads',
+ * which the downloader doesn't know (#314). Without either the Link says nothing of getting one.
  */
-export function canAskForVideo({ videoId, videoState, version }: Link): boolean {
-  return version !== undefined && typeof videoId !== 'string' && typeof videoState !== 'string';
+export function canGetVideo({ address }: Pick<Link, 'address'>, hasDownloader: boolean): boolean {
+  return hasDownloader || isGotByServer(address);
 }
 
-/** What the server said last, so that offline the states show as they were. */
+function isGotByServer(address: string | null): boolean {
+  return linkSource(address).kind === 'threads';
+}
+
+/**
+ * Whether «⋯» offers to get the video: the server can, and never tried the Link's address. (One
+ * without an address has a video, as its only content.)
+ */
+export function canAskForVideo(link: Link, hasDownloader: boolean): boolean {
+  const { videoId, videoState, version } = link;
+  return (
+    canGetVideo(link, hasDownloader) &&
+    version !== undefined &&
+    typeof videoId !== 'string' &&
+    typeof videoState !== 'string' &&
+    // One the server gets itself comes with the Kept page, whose own asking is then the only one.
+    (hasKeptPage(link) || !isGotByServer(link.address))
+  );
+}
+
 const stored = deviceValue('family-app.link-downloads');
 
-/** Whether the server has a downloader; without one no Link says anything of downloads. */
+/** Whether the server has a downloader; without one a Link says nothing of downloads (`canGetVideo`). */
 export function useHasDownloader(): boolean {
-  const reachable = useServerReachable();
-  const [has, setHas] = useState(() => stored.read() === 'on');
-  useEffect(() => {
-    if (!reachable) return;
-    let left = false;
-    downloadsVideos()
-      .then((downloads) => {
-        stored.write(downloads ? 'on' : null);
-        if (!left) setHas(downloads);
-      })
-      // As it was: without a connection nobody can say otherwise.
-      .catch(() => undefined);
-    return () => {
-      left = true;
-    };
-  }, [reachable]);
-  return has;
+  return useServerOffer(stored, downloadsVideos);
 }
 
 /**
@@ -74,16 +80,13 @@ export function useHasDownloader(): boolean {
  */
 export function useAskForVideo(link: Link, askForVideo: Links['askForVideo']) {
   const [asked, setAsked] = useState(false);
-  const [failure, setFailure] = useState<ErrorMessage>();
   const { id } = link;
-  const ask = useCallback(async () => {
-    setFailure(undefined);
-    try {
-      await askForVideo(id);
-      setAsked(true);
-    } catch (error: unknown) {
-      setFailure(uploadFailureMessages(error, [], 'links.video.downloadNeedsInternet').formMessage);
-    }
+  const send = useCallback(async () => {
+    await askForVideo(id);
+    setAsked(true);
   }, [id, askForVideo]);
+  const { failure, ask } = useAsking(send, 'links.video.downloadNeedsInternet');
   return { looking: asked && link.videoState === 'CHECKING', failure, ask };
 }
+
+export type AskingForVideo = ReturnType<typeof useAskForVideo>;

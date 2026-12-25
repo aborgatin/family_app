@@ -52,10 +52,15 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
  * Kept videos (spec #235, ticket #267, ADR-0015) uploaded in the app, played and deleted: {@code
- * /api/links/videos} and the sync push and pull. How they are encrypted: {@code
+ * /api/links/videos} and the sync push and pull. A Link with an address has its video from the
+ * downloader ({@link VideoDownloadsTest}). How they are encrypted: {@code
  * files.LargeEncryptedFilesTest}; uploads over a real connection: {@link LinkVideosOverHttpTest}.
  */
-@SpringBootTest(properties = "links.videos.max-size=5MB")
+@SpringBootTest(
+    properties = {
+      "links.videos.max-size=5MB",
+      "links.downloader.server-key=" + TestDownloader.KEY,
+    })
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainer.class, InMemoryLargeFileStore.Config.class, TestClock.Config.class})
 @RecordApplicationEvents
@@ -85,6 +90,7 @@ class LinkVideosTest {
 
   Browser anna;
   Browser boris;
+  TestDownloader downloader;
   final UUID cinema = UUID.randomUUID();
   final UUID annasOwn = UUID.randomUUID();
   final UUID film = UUID.randomUUID();
@@ -96,6 +102,7 @@ class LinkVideosTest {
     clock.set(Instant.parse("2026-12-22T09:00:00Z"));
     anna = SyncRequests.bootstrapAnna(mvc);
     boris = SyncRequests.loginBoris(mvc, jdbc);
+    downloader = TestDownloader.of(mvc); // The film is the one Link with a job.
     pushApplied(
         anna,
         folder(cinema, "Кино", "SHARED"),
@@ -109,25 +116,6 @@ class LinkVideosTest {
   }
 
   // Uploading
-
-  @Test
-  void aVideoPutOnALinkIsKeptWithItAndPlaysForBothMembers() throws Exception {
-    onto(boris, film, VideoFiles.H264).andExpect(status().isCreated());
-
-    Map<String, Object> fields = SyncRequests.fields(anna, "link", film);
-    assertThat(fields)
-        .containsEntry("videoSize", VideoFiles.H264.length)
-        .containsEntry("address", "https://example.com/film")
-        .containsEntry("creatorId", SyncRequests.memberId(anna));
-    MockHttpServletResponse played = play(anna, video(film));
-    assertThat(played.getStatus()).isEqualTo(200);
-    assertThat(played.getContentAsByteArray()).isEqualTo(VideoFiles.H264);
-    // Only what is encrypted is stored, and a video on an existing Link is no news.
-    assertThat(files.keys()).containsExactly("links/" + video(film));
-    assertThat(files.object("links/" + video(film)).orElseThrow())
-        .hasSize(VideoFiles.H264.length + 28);
-    assertThat(events.stream(LinkAdded.class)).hasSize(1); // The Link's own, in the set-up.
-  }
 
   @Test
   void aVideoSavedAsALinkIsTheMembersOwnLinkWithoutAnAddress() throws Exception {
@@ -144,6 +132,11 @@ class LinkVideosTest {
         .containsEntry("videoSize", VideoFiles.HEVC.length);
     assertThat(play(boris, video(video)).getHeaders("Content-Type"))
         .containsExactly("video/quicktime");
+    assertThat(play(anna, video(video)).getContentAsByteArray()).isEqualTo(VideoFiles.HEVC);
+    // Only what is encrypted is stored.
+    assertThat(files.keys()).containsExactly("links/" + video(video));
+    assertThat(files.object("links/" + video(video)).orElseThrow())
+        .hasSize(VideoFiles.HEVC.length + 28);
     assertThat(SyncRequests.changes(anna, "last_folder").get(0))
         .extracting(SyncRequests::fieldsOf)
         .isEqualTo(Map.of("folderId", cinema.toString()));
@@ -182,6 +175,31 @@ class LinkVideosTest {
     assertThat(files.keys()).containsExactly("links/" + kept);
     assertThat(events.stream(LinkAdded.class).filter(added -> added.linkId().equals(video)))
         .hasSize(1);
+  }
+
+  /** The app gave up waiting and sent it again, and the first one arrives after all. */
+  @Test
+  void ofTheSameUploadTwiceAtOnceTheFirstToArriveIsKept() throws Exception {
+    UUID video = UUID.randomUUID();
+    files.onceWhileWriting(
+        () ->
+            asLink(anna, video, cinema, Map.of(), VideoFiles.HEVC).andExpect(status().isCreated()));
+
+    asLink(anna, video, cinema, Map.of(), VideoFiles.H264).andExpect(status().isCreated());
+
+    assertThat(play(anna, video(video)).getContentAsByteArray()).isEqualTo(VideoFiles.HEVC);
+    awaitOnly("links/" + video(video));
+  }
+
+  @Test
+  void aLinkDeletedSinceIsNotSavedAgain() throws Exception {
+    UUID video = UUID.randomUUID();
+    asLink(anna, video, cinema, Map.of(), VideoFiles.H264).andExpect(status().isCreated());
+    pushApplied(anna, SyncRequests.delete("link", video));
+
+    refused(asLink(anna, video, cinema, Map.of(), VideoFiles.H264))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("link.not_found"));
   }
 
   @ParameterizedTest
@@ -231,20 +249,21 @@ class LinkVideosTest {
   }
 
   @Test
-  void aFormWithoutAFileOrAKnownLinkIsRefused() throws Exception {
+  void aFormWithoutAFileALinkOrAFolderIsRefused() throws Exception {
     anna.postBytes(
             VIDEOS,
             VideoFiles.FORM,
             VideoFiles.joined(
-                VideoFiles.fields(Map.of("linkId", film.toString())), VideoFiles.end()))
+                VideoFiles.fields(VideoFiles.newLink(UUID.randomUUID(), cinema)), VideoFiles.end()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.params.errors[0].field").value("file"));
     refused(upload(anna, Map.of("folderId", cinema.toString()), VideoFiles.H264))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.params.errors[0].field").value("linkId"));
-    refused(onto(anna, UUID.randomUUID(), VideoFiles.H264))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("link.not_found"));
+    // Not onto a Link there is either.
+    refused(upload(anna, Map.of("linkId", film.toString()), VideoFiles.H264))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.params.errors[0].field").value("folderId"));
     refused(
             asLink(
                 anna, UUID.randomUUID(), cinema, Map.of("title", "я".repeat(301)), VideoFiles.H264))
@@ -255,9 +274,7 @@ class LinkVideosTest {
   @Test
   void anUploadCutOffLeavesNothing() throws Exception {
     byte[] whole =
-        VideoFiles.form(
-            Map.of("linkId", UUID.randomUUID().toString(), "folderId", cinema.toString()),
-            VideoFiles.h264(3 * CHUNK));
+        VideoFiles.form(VideoFiles.newLink(UUID.randomUUID(), cinema), VideoFiles.h264(3 * CHUNK));
 
     refused(anna.postBytes(VIDEOS, VideoFiles.FORM, Arrays.copyOf(whole, 2 * CHUNK)))
         .andExpect(status().isBadRequest());
@@ -281,19 +298,16 @@ class LinkVideosTest {
             MockMvcRequestBuilders.post(VIDEOS)
                 .cookie(new Cookie("SESSION", anna.cookie("SESSION")))
                 .contentType(VideoFiles.FORM)
-                .content(VideoFiles.form(Map.of("linkId", film.toString()), VideoFiles.H264)))
+                .content(
+                    VideoFiles.form(
+                        VideoFiles.newLink(UUID.randomUUID(), cinema), VideoFiles.H264)))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("auth.csrf_invalid"));
     assertThat(files.keys()).isEmpty();
   }
 
   @Test
-  void anotherMembersPrivateFolderAndItsLinksAreUnknown() throws Exception {
-    UUID secret = UUID.randomUUID();
-    pushApplied(anna, link(secret, annasOwn, "https://example.com/secret"));
-
-    refused(onto(boris, secret, VideoFiles.H264))
-        .andExpect(jsonPath("$.code").value("link.not_found"));
+  void anotherMembersPrivateFolderIsUnknown() throws Exception {
     refused(asLink(boris, UUID.randomUUID(), annasOwn, Map.of(), VideoFiles.H264))
         .andExpect(jsonPath("$.code").value("folder.not_found"));
   }
@@ -301,56 +315,17 @@ class LinkVideosTest {
   // What changed while the file was arriving
 
   @Test
-  void nothingWaitsForAnUploadAndWhatChangedMeanwhileCounts() throws Exception {
-    UUID other = UUID.randomUUID();
-    pushApplied(anna, folder(other, "Другое", "SHARED"));
-    files.onceWhileWriting(
-        () ->
-            pushApplied(
-                anna, move(film, other), SyncRequests.upsert("link", film, "{\"title\":\"А\"}")));
-
-    onto(boris, film, VideoFiles.H264).andExpect(status().isCreated());
-
-    assertThat(SyncRequests.fields(boris, "link", film))
-        .containsEntry("folderId", other.toString())
-        .containsEntry("title", "А")
-        .containsEntry("videoSize", VideoFiles.H264.length);
-  }
-
-  @Test
-  void theLinkDeletedOrOutOfSightMeanwhileTakesNoVideo() throws Exception {
+  void theFolderOutOfSightOrDeletedMeanwhileTakesNoLink() throws Exception {
     files.onceWhileWriting(() -> pushApplied(anna, folderVisibility(cinema, "PRIVATE")));
-    refused(onto(boris, film, VideoFiles.H264))
+    refused(asLink(boris, UUID.randomUUID(), cinema, Map.of(), VideoFiles.H264))
         .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("link.not_found"));
+        .andExpect(jsonPath("$.code").value("folder.not_found"));
 
-    files.onceWhileWriting(() -> pushApplied(anna, SyncRequests.delete("link", film)));
-    refused(onto(anna, film, VideoFiles.H264))
-        .andExpect(jsonPath("$.code").value("link.not_found"));
-  }
-
-  @Test
-  void theFolderDeletedMeanwhileTakesNoLink() throws Exception {
     files.onceWhileWriting(() -> pushApplied(anna, SyncRequests.delete("folder", cinema)));
 
     refused(asLink(anna, UUID.randomUUID(), cinema, Map.of(), VideoFiles.H264))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("folder.not_found"));
-  }
-
-  @Test
-  void ofTwoUploadsOntoOneLinkTheFirstToArriveIsKept() throws Exception {
-    files.onceWhileWriting(
-        () -> onto(boris, film, VideoFiles.HEVC).andExpect(status().isCreated()));
-
-    onto(anna, film, VideoFiles.H264)
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("link.video_exists"));
-
-    assertThat(play(anna, video(film)).getContentAsByteArray()).isEqualTo(VideoFiles.HEVC);
-    awaitOnly("links/" + video(film));
-    // And one that has a video already takes no other.
-    onto(anna, film, VideoFiles.H264).andExpect(status().isConflict());
   }
 
   // Playing
@@ -406,7 +381,7 @@ class LinkVideosTest {
   @ParameterizedTest
   @ValueSource(strings = {"bytes=15092-", "bytes=99999-100000", "bytes=-0"})
   void aRangeOutsideTheVideoIsRefused(String range) throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     MockHttpServletResponse response = play(anna, video(film), range);
 
@@ -417,7 +392,7 @@ class LinkVideosTest {
 
   @Test
   void severalRangesAtOnceAreAnsweredWithTheWholeVideo() throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     MockHttpServletResponse response = play(anna, video(film), "bytes=0-1,5-6");
 
@@ -427,7 +402,7 @@ class LinkVideosTest {
 
   @Test
   void aHeadRequestReadsNothing() throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     files.forgetReads();
 
     MockHttpServletResponse response =
@@ -442,7 +417,7 @@ class LinkVideosTest {
 
   @Test
   void onlyAMemberWhoSeesTheLinkPlaysItsVideo() throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     String video = video(film);
     assertThat(play(new Browser(mvc), video).getStatus()).isEqualTo(401);
     String path = VIDEOS + "/" + video;
@@ -464,7 +439,7 @@ class LinkVideosTest {
 
   @Test
   void aVideoTheStoreLostOrThatWasChangedIsNotFound() throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     String key = "links/" + video(film);
     byte[] object = files.object(key).orElseThrow();
     object[100] ^= 1;
@@ -484,7 +459,7 @@ class LinkVideosTest {
 
   @Test
   void removingTheVideoDeletesItsObjectAndTheLinkStays() throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     pushApplied(boris, withoutVideo(film));
 
@@ -494,7 +469,6 @@ class LinkVideosTest {
         .containsEntry("address", "https://example.com/film");
     awaitOnly();
     pushApplied(boris, withoutVideo(film)); // Again: nothing to do.
-    onto(anna, film, VideoFiles.HEVC).andExpect(status().isCreated());
   }
 
   @Test
@@ -538,7 +512,7 @@ class LinkVideosTest {
 
   @Test
   void deletingTheLinkDeletesTheObject() throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     pushApplied(boris, SyncRequests.delete("link", film));
 
@@ -549,7 +523,7 @@ class LinkVideosTest {
   void deletingTheFolderDeletesTheObjectsOfItsLinksOnly() throws Exception {
     UUID own = UUID.randomUUID();
     asLink(anna, own, annasOwn, Map.of(), VideoFiles.HEVC);
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     asLink(boris, UUID.randomUUID(), cinema, Map.of(), VideoFiles.HEVC);
     assertThat(files.keys()).hasSize(3);
 
@@ -560,7 +534,7 @@ class LinkVideosTest {
 
   @Test
   void aRefusedDeleteLeavesTheObjects() throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
 
     SyncRequests.push(
             boris,
@@ -574,7 +548,7 @@ class LinkVideosTest {
 
   @Test
   void aDeleteTheStoreRefusedIsTriedAgainLater() throws Exception {
-    onto(anna, film, VideoFiles.H264);
+    downloader.bringNext(VideoFiles.H264);
     files.failDeletes(true);
     pushApplied(anna, SyncRequests.delete("link", film));
     LockWaits.waitUntil(() -> putOff() == 1);
@@ -597,16 +571,11 @@ class LinkVideosTest {
 
   // Helpers
 
-  private ResultActions onto(Browser device, UUID linkId, byte[] file) throws Exception {
-    return upload(device, Map.of("linkId", linkId.toString()), file);
-  }
-
   private ResultActions asLink(
       Browser device, UUID linkId, UUID folderId, Map<String, String> more, byte[] file)
       throws Exception {
     Map<String, String> fields = new HashMap<>(more);
-    fields.put("linkId", linkId.toString());
-    fields.put("folderId", folderId.toString());
+    fields.putAll(VideoFiles.newLink(linkId, folderId));
     return upload(device, fields, file);
   }
 
@@ -618,7 +587,7 @@ class LinkVideosTest {
   /** Puts a video of more than {@code padding} bytes on the film; the file. */
   private byte[] kept(int padding) throws Exception {
     byte[] file = VideoFiles.h264(padding);
-    onto(anna, film, file).andExpect(status().isCreated());
+    downloader.bringNext(file);
     return file;
   }
 

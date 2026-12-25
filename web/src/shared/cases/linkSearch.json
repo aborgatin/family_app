@@ -1,0 +1,39 @@
+{
+  "_about": "Which Links the search of «Ссылки» finds, newest first: `links` are saved in this order, each newer than the one before; `kept` is a Link's Kept page, its author and the texts of its posts. Run by the web's linkSearch.test.tsx and, on `Links.search`, the server's LinksQueryTest.",
+  "links": [
+    { "title": "Дюна", "address": "https://example.com/film", "note": "На выходные" },
+    {
+      "title": "Что взять в поход",
+      "address": "https://example.com/hike",
+      "kept": {
+        "author": "Olga.Hike",
+        "posts": ["Собрались в горы?", "1/ Тёплый свитер\nи шарф", "", "2/ Котелок с крышкой"]
+      }
+    },
+    {
+      "title": "Зелёная миля",
+      "address": "https://example.com/mile",
+      "kept": { "author": "anna.kino", "posts": ["Фильм на вечер. Свитер и плед"] }
+    }
+  ],
+  "cases": [
+    { "name": "a word of the first post", "search": "горы", "found": ["Что взять в поход"] },
+    {
+      "name": "a phrase of a later post",
+      "search": "котелок с крыш",
+      "found": ["Что взять в поход"]
+    },
+    { "name": "the author", "search": "olga.h", "found": ["Что взять в поход"] },
+    { "name": "е for ё in a post", "search": "теплый", "found": ["Что взять в поход"] },
+    { "name": "ё for е in a post", "search": "вёчер", "found": ["Зелёная миля"] },
+    { "name": "ё of two characters", "search": "те\u0308плый", "found": ["Что взять в поход"] },
+    {
+      "name": "another case, spaces around",
+      "search": "  СВИТЕР ",
+      "found": ["Зелёная миля", "Что взять в поход"]
+    },
+    { "name": "a note and a post", "search": "на в", "found": ["Зелёная миля", "Дюна"] },
+    { "name": "not across two posts", "search": "горы?1/", "found": [] },
+    { "name": "nothing that has it", "search": "самокат", "found": [] }
+  ]
+}

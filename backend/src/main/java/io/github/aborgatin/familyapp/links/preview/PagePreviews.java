@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.aborgatin.familyapp.links.preview.PageTexts.ReadTitle;
 import io.github.aborgatin.familyapp.picture.SmallPictures;
 import io.github.aborgatin.familyapp.picture.UnusablePictureException;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -14,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,15 +50,16 @@ public class PagePreviews {
   /** A page's metadata is at its start, so no more of it is read. */
   private static final int MAX_PAGE_BYTES = 1024 * 1024;
 
-  private static final int MAX_PICTURE_BYTES = 5 * 1024 * 1024;
+  static final int MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 
   /**
    * Of a stranger's picture: ~12 megapixels, a phone's photo. At worst (a progressive JPEG) that
    * takes ~75 MB while it is read; a row of more pixels than {@code side} would take more. The
    * scans end what would be drawn over and over for minutes: a real photo has about ten. One
-   * picture is read at a time, and never in a Recipe cover's way.
+   * picture is read at a time, and never in a Recipe cover's way; one of a Kept page may be at the
+   * same time ({@link PictureFetch}).
    */
-  private static final SmallPictures.Limits PICTURE_LIMITS =
+  static final SmallPictures.Limits PICTURE_LIMITS =
       new SmallPictures.Limits(12_500_000, 20_000, 200);
 
   /** For a row's 40 points on a phone's screen, a wide picture cut to a square. */
@@ -81,6 +80,13 @@ public class PagePreviews {
     this.json = json;
   }
 
+  /**
+   * Whether the address, one of {@link PageFetch#address}, is YouTube's, whose pages hold videos.
+   */
+  public static boolean isYouTube(URI address) {
+    return YOUTUBE_HOST.matcher(address.getHost()).matches();
+  }
+
   /** What is found before the picture itself is fetched; the title as the page writes it. */
   private record Found(@Nullable String title, Optional<URI> picture) {}
 
@@ -92,7 +98,7 @@ public class PagePreviews {
     }
     try {
       URI uri = page.get();
-      Found found = YOUTUBE_HOST.matcher(uri.getHost()).matches() ? oembed(uri) : metadata(uri);
+      Found found = isYouTube(uri) ? oembed(uri) : metadata(uri);
       return new PagePreview(
           PageTexts.read(address, found.title()), found.picture().map(this::picture).orElse(null));
     } catch (SafeFetch.RefusedException e) {
@@ -117,12 +123,7 @@ public class PagePreviews {
     if (!isHtml(page.contentType()) || isLoginInstead(address, page.address())) {
       return new Found(null, Optional.empty());
     }
-    // Without a charset in the header jsoup finds the page's own.
-    Document html =
-        Jsoup.parse(
-            new ByteArrayInputStream(page.body()),
-            SafeFetch.charset(page.contentType()),
-            page.address().toString());
+    Document html = page.html();
     String title = first(meta(html, "og:title"), meta(html, "twitter:title"), html.title());
     if (title != null && namesOnlyTheSite(title, html, address)) {
       return new Found(null, Optional.empty());
@@ -144,13 +145,14 @@ public class PagePreviews {
     }
   }
 
-  private static boolean isHtml(@Nullable String contentType) {
+  static boolean isHtml(@Nullable String contentType) {
     return SafeFetch.mediaType(contentType)
         .map(type -> type.equals("text/html") || type.equals("application/xhtml+xml"))
         .orElse(true);
   }
 
-  private static boolean isLoginInstead(URI asked, URI answered) {
+  /** Whether the redirects led to a page that asks to log in, from one that doesn't. */
+  static boolean isLoginInstead(URI asked, URI answered) {
     return !LOGIN_PATH.matcher(asked.getPath()).matches()
         && LOGIN_PATH.matcher(answered.getPath()).matches();
   }

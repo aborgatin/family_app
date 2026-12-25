@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addressProblem, fullAddress, linkSource } from './linkAddress';
+import { i18n } from '@/shared/i18n';
+import { addressProblem, fullAddress, linkSource, mayHaveArticle, sourceName } from './linkAddress';
 
 // What the app takes for a web address (the server's `LinkDetails` checks the same) and the source
 // a Link's row names (#262).
@@ -64,11 +65,47 @@ describe('A Link’s source', () => {
     ['https://youtu.be/abc', 'youtube', 'youtu.be'],
     ['https://m.youtube.com/watch?v=abc', 'youtube', 'm.youtube.com'],
     ['https://t.me/channel/1', 'telegram', 't.me'],
+    ['https://www.threads.com/@olga.hike/post/abc', 'threads', 'threads.com'],
+    ['https://threads.com/share/abc', 'threads', 'threads.com'],
+    ['https://www.threads.net/t/abc', 'threads', 'threads.net'],
+    ['http://Threads.net/@olga.hike', 'threads', 'threads.net'],
+    ['https://notthreads.com/a', 'web', 'notthreads.com'],
+    // Telegram's own site, which has no posts.
+    ['https://telegram.org/blog/a', 'web', 'telegram.org'],
     ['https://Shop.Example:8080/a', 'web', 'shop.example'],
     ['https://name:word@пример.рф/a', 'web', 'пример.рф'],
     ['https://notyoutube.com/a', 'web', 'notyoutube.com'],
     ['https://youtube.com.example/a', 'web', 'youtube.com.example'],
-  ])('%s is %s, «%s»', (address, kind, name) => {
-    expect(linkSource(address)).toEqual({ kind, name });
+  ])('%s is %s, «%s»', (address, kind, host) => {
+    expect(linkSource(address)).toEqual({ kind, host });
+  });
+
+  it.each([
+    ['https://www.instagram.com/p/abc', 'Instagram'],
+    ['https://instagr.am/p/abc', 'Instagram'],
+    ['https://t.me/channel/1', 'Telegram'],
+    ['https://telegram.me/channel/1', 'Telegram'],
+    ['https://telegram.org/blog/a', 'telegram.org'],
+    ['https://threads.com/share/abc', 'Threads'],
+    ['https://www.threads.net/t/abc', 'Threads'],
+    ['https://www.youtube.com/watch?v=abc', 'youtube.com'],
+    ['https://example.com/a', 'example.com'],
+    [null, 'С телефона'],
+  ])('%s is called «%s»', (address, name) => {
+    expect(sourceName(address, i18n.t)).toBe(name);
+  });
+
+  it.each([
+    ['https://example.com/a', true],
+    ['https://telegram.org/blog/a', true],
+    ['https://notyoutube.com/a', true],
+    ['https://t.me/channel', false],
+    ['https://www.instagram.com/olga.hike/', false],
+    ['https://www.threads.com/@olga.hike', false],
+    ['https://youtu.be/abc', false],
+    ['https://m.youtube.com/watch?v=abc', false],
+    [null, false],
+  ])('%s may have an article: %s', (address, may) => {
+    expect(mayHaveArticle(address)).toBe(may);
   });
 });

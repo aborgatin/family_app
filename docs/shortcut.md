@@ -88,7 +88,7 @@ A second Shortcut, «Видео в Семью», with the same key: it is offere
    *Request Body*: *Form* with, in this order, `folder` (*Text*, *Chosen Item*), `note` (*Text*,
    step 8's result) and `file` (*File*, `Video`). Add no `Content-Type` header: iOS writes it.
    **(try: a video of ten minutes: iOS may stop a Shortcut run from the share sheet that takes long
-   or much memory; then open the app and use «Добавить видео» or «Новая ссылка» there)**
+   or much memory; then open the app and use «Новая ссылка» there)**
 6. Step 10 stays. A photo, a video in another format, and one over the server's limit (1 GB) are
    refused with their own `message`.
 

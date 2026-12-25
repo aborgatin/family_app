@@ -18,9 +18,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /**
  * Files kept encrypted in the {@link FileStore}, each an object under a key its module chooses,
  * with a prefix of the module's own ({@code documents/}, {@code recipe-covers/}, {@code
- * link-pictures/}; ADR-0010, ADR-0016): AES-256-GCM with {@code DOCUMENTS_ENCRYPTION_KEY}, a random
- * 12-byte nonce for each file, stored in front of the ciphertext in the same object. The object key
- * is the GCM associated data, so an object copied under another key does not decrypt.
+ * link-pictures/}, {@code post-pictures/}; ADR-0010, ADR-0016): AES-256-GCM with {@code
+ * DOCUMENTS_ENCRYPTION_KEY}, a random 12-byte nonce for each file, stored in front of the
+ * ciphertext in the same object. The object key is the GCM associated data, so an object copied
+ * under another key does not decrypt.
  */
 @Component
 public class EncryptedFiles {
@@ -64,10 +65,15 @@ public class EncryptedFiles {
   /** Deletes the object. A failure is logged, never thrown (spec #128). */
   public void delete(String objectKey) {
     try {
-      store.delete(objectKey);
+      deleteOrFail(objectKey);
     } catch (RuntimeException e) {
       log.warn("Could not delete the file {}; it stays in the store", objectKey, e);
     }
+  }
+
+  /** Deletes the object; throws when the store fails, for a module that tries again. */
+  public void deleteOrFail(String objectKey) {
+    store.delete(objectKey);
   }
 
   /**

@@ -2,17 +2,19 @@ import { render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '@/shared/i18n';
 import { fakeTime } from '@/test/fakeTime';
 import { backIndicator, LEFT, revealedDelete, swipe, touch } from '@/test/swipe';
 import { AppShell } from './AppShell';
 import { GroupedSection } from './GroupedSection';
 import { Page } from './Page';
+import { PictureStrip } from './PictureStrip';
 import { SegmentedControl } from './SegmentedControl';
 import { OWN_SWIPES } from './swipeAreas';
 import { SwipeToDelete } from './SwipeToDelete';
 
-// An area with sideways swipes of its own (`OWN_SWIPES`), which so far only drag
-// handles have, and a row with «Удалить» on a screen with tabs, which no screen has yet. Swiping
+// An area with sideways swipes of its own (`OWN_SWIPES`), which drag handles and
+// strips of pictures have, and a row with «Удалить» on a screen with tabs, which no screen has yet. Swiping
 // back and changing tabs are tested on the app's screens (app/swipeBack.test.tsx, swipeTabs.test.tsx).
 
 beforeEach(() => {
@@ -62,6 +64,18 @@ describe('An area that handles its own sideways swipes', () => {
 
     swipe(screen.getByText('Текст'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Папка' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['several pictures keep it: a swipe right moves between them', 3, 'Пост'],
+    ['a single picture does not', 1, 'Папка'],
+  ])('%s', async (_, count, opens) => {
+    const items = Array.from({ length: count }, (__, n) => ({ src: `/picture/${String(n)}` }));
+    renderPost(<PictureStrip items={items} />);
+
+    swipe(await screen.findByRole('group', { name: 'Фотографии' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: opens })).toBeInTheDocument();
   });
 
   it('is not a row whose «Удалить» is off: a swipe right on it goes back', async () => {

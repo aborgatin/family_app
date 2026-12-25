@@ -3,20 +3,14 @@ import { useCallback, useMemo } from 'react';
 import { useSession } from '@/features/auth';
 import { ApiError, type UploadOptions } from '@/shared/api';
 import { ingredientKey } from '@/shared/ingredientNames';
-import {
-  byId,
-  deleteRow,
-  flushOutbox,
-  requestSync,
-  upsertRow,
-  useRows,
-  type LocalLoad,
-} from '@/shared/sync';
+import { byId, deleteRow, onServer, upsertRow, useRows, type LocalLoad } from '@/shared/sync';
 import { isTooLong, trimmedOrNone } from '@/shared/text';
 import { descriptionLine } from './descriptionLine';
 import { addressProblem, fullAddress } from './linkAddress';
 import { useFolders, type ShownFolder } from './useFolders';
-import { useHasDownloader } from './useDownloads';
+import { canGetVideo, useHasDownloader } from './useDownloads';
+import { requestKeptPage } from './keptPagesApi';
+import type { KeptPageKeys } from './useKeptPage';
 import { requestDownload, uploadVideo } from './videosApi';
 
 const MAX_TITLE = 300;
@@ -37,11 +31,19 @@ interface LinkRow {
   pageTitle?: string | null;
   pageDescription?: string | null;
   pictureId?: string | null;
-  /** The Link's kept video and its size in bytes: uploaded (`addVideo`), or got by the server. */
+  /** The Link's kept video and its size in bytes: uploaded (`addWithVideo`), or got by the server. */
   videoId?: string | null;
   videoSize?: number | null;
   /** How far the server is with getting the video (`downloadState`); none once it is kept. */
   videoState?: string | null;
+  /** Whether the server can read the address's page to keep it; only the server knows. */
+  pageReadable?: boolean;
+  /** How keeping the page goes, or getting it again (`keepingState`); none once it is kept. */
+  pageState?: string | null;
+  /** What there is in the Link's Kept page (`useKeptPage`); none without one. */
+  keptPosts?: number | null;
+  keptPictures?: number | null;
+  keptIncomplete?: boolean | null;
   creatorId: string;
   /** ISO-8601: the server's moment, this device's until its copy arrives. */
   createdAt: string;
@@ -181,15 +183,22 @@ export function foldersFor(
 }
 
 /**
- * The Links whose title or description shown, note or address contains `text`, compared as names are
- * (ignoring case and ё/е), as the server's `LinkQueries.search` does.
+ * The Links whose title or description shown, note or address, or whose Kept page's author or a text
+ * of it, contains `text`, compared as names are (ignoring case and ё/е), as the server's
+ * `LinkQueries.search` does (`cases/linkSearch.json`).
  */
-export function findLinks(links: readonly Link[], text: string, t: TFunction): Link[] {
+export function findLinks(
+  links: readonly Link[],
+  keptPages: KeptPageKeys,
+  text: string,
+  t: TFunction,
+): Link[] {
   const wanted = ingredientKey(text);
-  return links.filter((link) =>
-    [shownTitle(link, t), shownDescription(link), link.note, link.address].some(
-      (field) => field !== null && ingredientKey(field).includes(wanted),
-    ),
+  return links.filter(
+    (link) =>
+      [shownTitle(link, t), shownDescription(link), link.note, link.address].some(
+        (field) => field !== null && ingredientKey(field).includes(wanted),
+      ) || keptPages.get(link.id)?.some((key) => key.includes(wanted)),
   );
 }
 
@@ -197,7 +206,8 @@ export function findLinks(links: readonly Link[], text: string, t: TFunction): L
  * Every Link the Member sees, newest first, each with its Folder, the Folders themselves
  * (`useFolders`), and the ways to change Links: the only data access for them. It reads the local
  * store and writes through the Outbox (S4), so it works the same offline. `downloads`: the server
- * gets videos itself; without that no Link has a `videoState`.
+ * gets videos itself; without that only a Link whose video it gets even so has a
+ * `videoState`.
  */
 export function useLinks() {
   const memberId = useSession().session.member?.id;
@@ -216,7 +226,7 @@ export function useLinks() {
         const folder = byFolderId.get(row.folderId);
         return folder === undefined
           ? []
-          : [{ ...row, videoState: downloads ? row.videoState : null, folder }];
+          : [{ ...row, videoState: canGetVideo(row, downloads) ? row.videoState : null, folder }];
       }),
     };
   }, [rows, foldersLoad, downloads]);
@@ -271,39 +281,40 @@ export function useLinks() {
     [],
   );
 
-  /**
-   * Uploads a video onto the Link, or as a new Link into the Folder: online only, unlike the rest;
-   * the next pull brings it. What was changed offline goes first, so the Folder or the Link is there.
-   */
-  const addVideo = useCallback(async (id: string, file: File, options: UploadOptions) => {
-    await flushOutbox();
-    await uploadVideo({ linkId: id }, file, options);
-    requestSync();
-  }, []);
+  /** Uploads a video as a new Link into the Folder. */
   const addWithVideo = useCallback(
-    async (
+    (
       id: string,
       folderId: string,
       { title, note }: LinkTexts,
       file: File,
       options: UploadOptions,
-    ) => {
-      await flushOutbox();
-      await uploadVideo(
-        { linkId: id, folderId, title: trimmedOrNone(title), note: trimmedOrNone(note) },
-        file,
-        options,
-      );
-      requestSync();
-    },
+    ) =>
+      onServer(() =>
+        uploadVideo(
+          { linkId: id, folderId, title: trimmedOrNone(title), note: trimmedOrNone(note) },
+          file,
+          options,
+        ),
+      ),
     [],
   );
-  /** Has the server get the Link's video from its source: online only, as `addVideo`. */
-  const askForVideo = useCallback(async (id: string) => {
-    await flushOutbox();
-    await requestDownload(id);
-    requestSync();
-  }, []);
+  /** Has the server get the Link's video from its source. */
+  const askForVideo = useCallback((id: string) => onServer(() => requestDownload(id)), []);
+  /** Has the server read the Link's page, or read it again, to keep it. */
+  const askForPage = useCallback((id: string) => onServer(() => requestKeptPage(id)), []);
+  /** Deletes the Link's Kept page only, for every Member; the Link then says nothing of one. */
+  const removePage = useCallback(
+    (id: string, pageId: string) =>
+      deleteRow('kept_page', pageId, {
+        records: {
+          table: 'link',
+          id,
+          fields: { pageState: null, keptPosts: null, keptPictures: null, keptIncomplete: null },
+        },
+      }),
+    [],
+  );
   /** Deletes the video only; the Link, which must have an address, stays. */
   const removeVideo = useCallback(
     (id: string) => upsertRow('link', id, { videoId: null }, { videoSize: null }),
@@ -321,9 +332,10 @@ export function useLinks() {
     folders,
     offered,
     add,
-    addVideo,
     addWithVideo,
     askForVideo,
+    askForPage,
+    removePage,
     downloads,
     removeVideo,
     change,

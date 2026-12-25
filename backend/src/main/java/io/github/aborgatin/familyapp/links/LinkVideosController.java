@@ -63,25 +63,20 @@ class LinkVideosController {
     return new Limits(videos.maxBytes(), downloads.enabled());
   }
 
-  record Wanted(@Nullable String linkId) {}
-
   /**
    * «Скачать» and «Попробовать ещё раз»: has the downloader get the Link's video. The Link says how
    * it goes ({@link VideoState}); asking again meanwhile changes nothing.
    */
   @PostMapping("/downloads")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  void download(@RequestBody Wanted wanted) {
-    FieldErrors errors = new FieldErrors();
-    UUID linkId = errors.requiredUuid("linkId", wanted.linkId());
-    errors.throwIfAny();
-    videos.askFor(Objects.requireNonNull(linkId), members.current().id());
+  void download(@RequestBody WantedLink wanted) {
+    videos.askFor(wanted.id(), members.current().id());
   }
 
   /**
-   * Takes a video ({@code multipart/form-data}, read as it arrives: {@link VideoForm}): with a
-   * {@code folderId}, as a new Link {@code linkId} there, with {@code title} and {@code note} if
-   * given; without, onto the Link {@code linkId}. The fields come before the {@code file}.
+   * Takes a video ({@code multipart/form-data}, read as it arrives: {@link VideoForm}) as a new
+   * Link {@code linkId} in the Folder {@code folderId}, with {@code title} and {@code note} if
+   * given. The fields come before the {@code file}.
    */
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @ResponseStatus(HttpStatus.CREATED)
@@ -93,16 +88,12 @@ class LinkVideosController {
         form -> {
           FieldErrors errors = new FieldErrors();
           UUID linkId = errors.requiredUuid("linkId", form.field("linkId"));
-          UUID folderId = errors.uuid("folderId", form.field("folderId"));
+          UUID folderId = errors.requiredUuid("folderId", form.field("folderId"));
           errors.throwIfAny();
-          if (folderId == null) {
-            videos.addTo(Objects.requireNonNull(linkId), memberId, form.file());
-            return;
-          }
           NewVideoLink link =
               new NewVideoLink(
                   Objects.requireNonNull(linkId),
-                  folderId,
+                  Objects.requireNonNull(folderId),
                   form.field("title"),
                   form.field("note"));
           if (videos.canSaveAsLink(memberId, link)) {

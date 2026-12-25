@@ -22,20 +22,47 @@ import {
  * Every local row of `table`, kept up to date as the store changes (local writes and pulls);
  * `undefined` until the first read. The rows are in no particular order: sort them in the feature,
  * and give them the feature's type there (`rows as Child[]`): the store holds what the pull sent.
+ * `ifUnreadable`: what to give when the first read fails, for a screen that can do without them;
+ * else they stay `undefined`. The same array at every render.
  */
-export function useRows(table: SyncedTable): Row[] | undefined {
+export function useRows(table: SyncedTable, ifUnreadable?: Row[]): Row[] | undefined {
   const [rows, setRows] = useState<Row[]>();
   useEffect(() => {
     const subscription = liveQuery(() => localStore.rows(table).toArray()).subscribe({
       next: (value) => {
         setRows(value);
       },
+      error: () => {
+        setRows((read) => read ?? ifUnreadable);
+      },
     });
     return () => {
       subscription.unsubscribe();
     };
-  }, [table]);
+  }, [table, ifUnreadable]);
   return rows;
+}
+
+/**
+ * `useRows`, only those whose `key`, an index of the table, is `value`: for rows too large to read
+ * them all for one (a Link's Kept page).
+ */
+export function useRowsWith(table: SyncedTable, key: string, value: string): Row[] | undefined {
+  const [read, setRead] = useState<{ value: string; rows: Row[] }>();
+  useEffect(() => {
+    const subscription = liveQuery(() =>
+      localStore.rows(table).where(key).equals(value).toArray(),
+    ).subscribe({
+      next: (rows) => {
+        setRead({ value, rows });
+      },
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [table, key, value]);
+  // Another one's rows aren't this one's, until its own are read.
+  return read?.value === value ? read.rows : undefined;
 }
 
 /**
@@ -84,9 +111,17 @@ export function useTablePulled(table: SyncedTable): boolean | undefined {
 export function usePulledRows(table: SyncedTable): Row[] | undefined {
   const [rows, setRows] = useState<Row[]>();
   useEffect(() => {
-    const subscription = liveQuery(async () =>
-      (await storedVersionCovers(table)) ? localStore.rows(table).toArray() : undefined,
-    ).subscribe({ next: setRows });
+    // Both begin at once: Dexie may not see what is read after an `await`, and then wouldn't tell of
+    // a change to it (a row deleted here).
+    const subscription = liveQuery(() =>
+      localStore.transaction('r', [localStore.meta, localStore.rows(table)], () =>
+        Promise.all([storedVersionCovers(table), localStore.rows(table).toArray()]),
+      ),
+    ).subscribe({
+      next: ([covered, all]) => {
+        setRows(covered ? all : undefined);
+      },
+    });
     return () => {
       subscription.unsubscribe();
     };
@@ -130,8 +165,8 @@ export function useSyncedRows<T extends { id: string }>(
  * local row are sent (Last write wins per field, so a change from the other Member that a pull
  * brought stays). Nothing differs → nothing is written. `local` fields go only into the local row,
  * until the server's copy replaces it: they are never sent (e.g. when an Item was ticked off here,
- * which the server records itself). `records`: what the server will record with it in the Member's
- * one row of another table (`Operation.records`).
+ * which the server records itself). `records`: what the server will record with it in a row of
+ * another table (`Operation.records`).
  */
 export async function upsertRow(
   table: SyncedTable,
@@ -244,17 +279,21 @@ export async function writeRows(
  * Deletes the row, locally and in the Outbox. `madeEarlier`: the Member asked for it a while ago
  * (`deferredDelete.ts`), so «Не удалось сохранить» about another change stays, and nothing is
  * written for a row that has gone meanwhile (deleted on another device or in another tab).
+ * `records`: what the server will record with it in another row (`Operation.records`).
  */
 export async function deleteRow(
   table: SyncedTable,
   id: string,
-  { madeEarlier = false }: { madeEarlier?: boolean } = {},
+  { madeEarlier = false, records }: { madeEarlier?: boolean; records?: Operation['records'] } = {},
 ): Promise<void> {
   await write(
     table,
     id,
-    (existing) => (madeEarlier && existing === undefined ? undefined : { table, id, op: 'delete' }),
-    table,
+    (existing) =>
+      madeEarlier && existing === undefined
+        ? undefined
+        : { table, id, op: 'delete', ...(records !== undefined && { records }) },
+    records?.table,
     { madeEarlier },
   );
 }

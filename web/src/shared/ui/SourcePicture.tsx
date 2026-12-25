@@ -5,13 +5,14 @@ import { Icon } from './Icon';
  * The sites a Link's source has an icon of its own for; `web` is any other, `phone` none: a video
  * from the phone, saved without an address.
  */
-export type LinkSourceKind = 'instagram' | 'youtube' | 'telegram' | 'web' | 'phone';
+export type LinkSourceKind = 'instagram' | 'youtube' | 'telegram' | 'threads' | 'web' | 'phone';
 
 // Written out whole so Tailwind finds each class.
 const BACKGROUNDS: Record<LinkSourceKind, string> = {
   instagram: 'bg-icon-pink',
   youtube: 'bg-icon-red',
   telegram: 'bg-icon-blue',
+  threads: 'bg-icon-purple',
   web: 'bg-icon-grey',
   phone: 'bg-icon-indigo',
 };
@@ -37,6 +38,12 @@ const DRAWINGS: Record<Exclude<LinkSourceKind, 'web' | 'phone'>, ReactNode> = {
       fill="currentColor"
       d="M21.4 3.7 18.3 19c-.2 1-.9 1.300-1.700.800l-4.700-3.500-2.300 2.200c-.3.3-.5.500-1 .500l.3-4.900 8.900-8c.4-.4-.1-.5-.6-.2L6.200 12.800l-4.700-1.500c-1-.3-1-1 .2-1.500l18.300-7c.900-.3 1.600.2 1.400.900Z"
     />
+  ),
+  threads: (
+    <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="12" cy="12" r="3.75" />
+      <path d="M15.75 8.25v4.75a2.75 2.75 0 0 0 5.5 0V12a9.25 9.25 0 1 0-3.75 7.4" />
+    </g>
   ),
 };
 

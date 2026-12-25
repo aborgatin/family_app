@@ -36,6 +36,8 @@ step with the headings).
   turning it on and off, its log, updating yt-dlp
 - [The home downloader](#the-home-downloader): the same program on a Mac at home, for what sites
   refuse the server: setting it up, checking it, its log, updating, removing it
+- [The trial of articles](#the-trial-of-articles): the setting that lets Members keep the text of
+  any page, off by default
 - [Backups](#backups): `deploy/backup.sh`, the B2 and R2 targets, encryption, pruning, the Documents
   mirror, cron
 - [Restore](#restore): `deploy/restore.sh`, listing and restoring a dump, restoring Document files
@@ -260,6 +262,7 @@ the backup scripts (`ENV_FILE` overrides the path; process environment wins over
 | `VIDEOS_MAX_SIZE`                                                   | `1GB`                                      | app: the largest video taken                                           |
 | `DOWNLOADER_SERVER_KEY`                                             | blank: off; `openssl rand -hex 32`         | app and `downloader`: the key of [the downloader](#the-downloader)     |
 | `DOWNLOADER_HOME_KEY`                                               | blank: none; `openssl rand -hex 32`        | app: the key of [the home downloader](#the-home-downloader)            |
+| `ARTICLES_ENABLED`                                                  | `false`                                    | app: `true` turns on [the trial of articles](#the-trial-of-articles)   |
 | `COMPOSE_PROFILES`                                                  | none; `downloader`                         | Compose: starts the optional service                                   |
 | `TZ`                                                                | `Europe/Berlin`                            | all containers; the host must use the same zone for cron               |
 | `BACKUP_REMOTES`                                                    | `"b2:<bucket> r2:<bucket>"` (required)     | `backup.sh`, `restore.sh`: rclone targets, space-separated             |
@@ -475,12 +478,13 @@ production.
 ## Document files
 
 Documents on Medical cards are files (PDFs, photos), a Recipe can have a cover (a small photo,
-ADR-0016), and a saved Link the small picture of its page. Their contents live in a Cloudflare R2
-bucket of their own, not in PostgreSQL and not in a backup bucket; the database keeps each file's
-metadata and object key (ADR-0010). Documents are under `documents/`, covers under `recipe-covers/`,
-Links' pictures under `link-pictures/`: one bucket, one key, one backup, nothing to set up for the
-last two. The app encrypts every file before uploading it (AES-256-GCM with
-`DOCUMENTS_ENCRYPTION_KEY`), so the bucket only ever holds ciphertext.
+ADR-0016), and a saved Link the small picture of its page and the pictures of its post. Their
+contents live in a Cloudflare R2 bucket of their own, not in PostgreSQL and not in a backup bucket;
+the database keeps each file's metadata and object key (ADR-0010). Documents are under `documents/`,
+covers under `recipe-covers/`, Links' pictures under `link-pictures/`, posts' under
+`post-pictures/`: one bucket, one key, one backup, nothing to set up for the last three. The app
+encrypts every file before uploading it (AES-256-GCM with `DOCUMENTS_ENCRYPTION_KEY`), so the bucket
+only ever holds ciphertext.
 
 Set up once, before the first deploy that needs it, in the Cloudflare dashboard:
 
@@ -588,10 +592,11 @@ refuses stays a Link**: YouTube refuses servers often, and nothing here gets aro
 ## The home downloader
 
 Optional (#269), beside [the one on the server](#the-downloader), which must be on: the same program
-on a Mac at home, started at login. It gets the videos sites refuse the server, whenever the Mac is
-awake; until then the Link says «Видео скачается позже», until nobody has taken the job for seven
-days. It asks the app for jobs, so nothing is opened on the Mac or the router. It never keeps the
-Mac awake, and has no window and no Dock icon.
+on a Mac at home, started at login. It gets the videos sites refuse the server, and brings the app
+the pages of posts it is refused (#317), whenever the Mac is awake; until then the Link says «Видео
+скачается позже» or «Пост сохранится позже», until nobody has taken the job for seven days. It asks
+the app for jobs, so nothing is opened on the Mac or the router. It never keeps the Mac awake, and
+has no window and no Dock icon.
 
 **Set it up:**
 
@@ -612,16 +617,30 @@ Mac awake, and has no window and no Dock icon.
    downloader/home.sh status
    ```
 
-   says `state: running` and `The app answers, and takes the key`. Then save a Link to a video the
-   server is refused: its job and `kept` appear here.
+   says `state: running`, `The app answers, and takes the key` and `Page jobs: The app answers, and
+   takes the key`. Then save a Link to a video the server is refused: its job and `kept` appear
+   here.
 
 - **Log**: the end of it is in `status`, all of it in
   `~/Library/Application Support/io.github.aborgatin.family-downloader/log`; its lines are
-  [the server's](#the-downloader). `the app refuses the key`: run `install` again with the key of
-  the server's `.env`.
-- **Update yt-dlp**, when sites begin to fail: `downloader/home.sh update`; the next job uses it. A
-  newer program: `git pull`, then `install` again, with an empty key for the one there is. The same
-  after Homebrew has moved to another Python and `status` shows that it doesn't run.
+  [the server's](#the-downloader), and for a post `Page job …: kept`, `nothing to keep there`, `not
+  to be had` or `later again`, with the reason in our words. `the app refuses the key`: run
+  `install` again with the key of the server's `.env`.
+- **Update yt-dlp**, when sites begin to fail: `downloader/home.sh update`; the next job uses it.
+- **Update the program**, after a release that changes `downloader/`; nothing does it by itself.
+  First the server, then on the Mac, in the checkout:
+
+  ```sh
+  git pull
+  downloader/home.sh install https://<DOMAIN>
+  ```
+
+  with an empty key for the one there is. **Check it** as above. A program from before #317 goes on
+  with videos, and its log has no line that begins with `Page jobs:`: posts then wait their seven
+  days and fail. `No page job taken: the app answered 404` is the other way round, a server from
+  before #317. To see a post come through, find a Link that says «Пост сохранится позже»: within a
+  minute of `install`, `status` has its `Page job …` lines. `install` again also after Homebrew has
+  moved to another Python and `status` shows that it doesn't run.
 - **Stop it** until the next login: `downloader/home.sh stop`, and `start`.
 - **Remove it**: `downloader/home.sh uninstall` stops it and removes the program, the key, the log
   and its launchd item. Then blank `DOWNLOADER_HOME_KEY` on the server and `docker compose up -d`:
@@ -633,6 +652,20 @@ All it has is that folder, which only you can open, and
 `~/Library/LaunchAgents/io.github.aborgatin.family-downloader.plist`, without the key. The files of
 a job are deleted when it ends, and after a crash at the next start. There is no container around it
 here; what it keeps to instead: [`backend.md`](backend.md) `links`, "The program".
+
+## The trial of articles
+
+«Сохранить текст» on a Link (spec #305, #319) is a trial, off until the operator turns it on:
+whether articles come out well enough differs from site to site. Links to Instagram, Threads,
+Telegram's channels (`t.me`) and YouTube are never offered it.
+
+- **On**: `ARTICLES_ENABLED=true` in `.env`, then `docker compose up -d`. A phone learns of it the
+  next time a Link is opened with a connection.
+- **Off**: `ARTICLES_ENABLED=false` (or no line), the same command. Nothing offers it any more and
+  the server refuses it; articles kept already stay, to read, to search and to delete. One still to
+  be read then ends as «Не получилось скачать».
+- No other setting: the pages are read as those of posts are, a refused one by
+  [the home downloader](#the-home-downloader) too, and the pictures are in the Documents bucket.
 
 ## Backups
 

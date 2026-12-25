@@ -112,8 +112,6 @@ describe('A Link whose video is being got', () => {
 
     expect(await screen.findByText('Видео слишком большое')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Скачать|ещё/i })).not.toBeInTheDocument();
-    // Their own copy can still be put there.
-    expect(screen.getByLabelText('Добавить видео')).toBeInTheDocument();
   });
 
   it('says it in short on its row, but nothing of what is not known to be a video', async () => {
@@ -217,7 +215,7 @@ describe('«Скачать» in «⋯»', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Готово' }));
     await user.click(await screen.findByRole('link', { name: /kino\/9/ }));
 
-    expect(await screen.findByRole('link', { name: /^Открыть/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /^Открыть.*Telegram/ })).toHaveAttribute(
       'href',
       'https://t.me/kino/9',
     );

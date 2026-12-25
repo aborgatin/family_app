@@ -102,6 +102,8 @@ class Site(_Server):
         self.real: dict[str, str | dict | Path | int | Redirect] = {}
         self.pages: dict[str, dict] = {}
         self.asked: list[str] = []
+        self.told: list[dict[str, str]] = []  # The headers of each request.
+        self.content_type: str | None = None  # The type it says of what `real` holds.
         super().__init__(self._answer)
 
     def watch(self, name: str) -> str:
@@ -125,6 +127,7 @@ class Site(_Server):
 
     def _answer(self, request) -> None:
         self.asked.append(request.path)
+        self.told.append(dict(request.headers))
         request.rfile.read(int(request.headers.get("Content-Length") or 0))
         _, kind, name = request.path.split("/", 2)
         if kind == "api":
@@ -139,7 +142,9 @@ class Site(_Server):
             elif isinstance(said, Path):
                 answer(request, 200, said.read_bytes())
             else:
-                answer(request, 200, (said if isinstance(said, str) else json.dumps(said)).encode())
+                text = said if isinstance(said, str) else json.dumps(said)
+                more = {"Content_Type": self.content_type} if self.content_type else {}
+                answer(request, 200, text.encode(), **more)
         elif kind == "silent":  # Takes the question and never answers.
             time.sleep(10)
         elif kind in ("cut", "half"):  # The connection ends before the answer does.
@@ -168,6 +173,17 @@ class Site(_Server):
             answer(request, 200, (Media.folder() / name).read_bytes())
 
 
+@dataclass(frozen=True)
+class Brought:
+    """What the program said of one step of a page job."""
+
+    step: int
+    said: str
+    address: str | None
+    content_type: str | None
+    body: bytes
+
+
 class FakeApp(_Server):
     """The app's side of the contract (backend.md "links"): one job at a time, as the test sets it."""
 
@@ -175,6 +191,9 @@ class FakeApp(_Server):
         self.jobs: list[dict] = []
         self.said: list[tuple[str, object]] = []
         self.kept: bytes | None = None
+        self.pages: list[tuple[dict, list[dict], str]] = []  # A first step, those after it, the end.
+        self.page_under_way: tuple[list[dict], str] = ([], "")
+        self.brought: list[Brought] = []
         # Answers to give instead, by the call's last word: statuses, used up one by one.
         self.instead: dict[str, list[int]] = {}
         self.elsewhere = ""  # Where a redirect among them leads.
@@ -191,6 +210,27 @@ class FakeApp(_Server):
                 "maxBytes": max_bytes,
             }
         )
+
+    def page(
+        self,
+        *addresses: str | None,
+        headers: dict[str, str] | None = None,
+        max_bytes: int = 5_000_000,
+        end: str = "KEPT",
+    ) -> None:
+        """A page job that asks for these, one after another; `None`: only to go on."""
+        number = len(self.pages) + len(self.brought) + 1
+        first, *rest = [
+            {
+                "id": f"00000000-0000-4000-9000-{number:012}",
+                "step": step,
+                "address": address,
+                "headers": headers or {},
+                "maxBytes": max_bytes if address else 0,
+            }
+            for step, address in enumerate(addresses, 1)
+        ]
+        self.pages.append((first, rest, end))
 
     @property
     def results(self) -> list[object]:
@@ -210,6 +250,26 @@ class FakeApp(_Server):
                 answer(request, 200, json.dumps(self.jobs.pop(0)).encode())
             else:
                 answer(request, 204)
+        elif request.path == "/api/downloader/pages":
+            if self.pages:
+                first, *self.page_under_way = self.pages.pop(0)
+                answer(request, 200, json.dumps(first).encode())
+            else:
+                answer(request, 204)
+        elif request.path.startswith("/api/downloader/pages/"):
+            told = request.headers
+            self.brought.append(
+                Brought(
+                    int(what),
+                    told["Site-Answer"],
+                    told.get("Site-Address"),
+                    told.get("Site-Content-Type"),
+                    body,
+                )
+            )
+            rest, end = self.page_under_way
+            said = {"next": rest.pop(0), "result": None} if rest else {"next": None, "result": end}
+            answer(request, 200, json.dumps(said).encode())
         elif what == "video":
             self.kept = body
             self.said.append((what, request.path.split("/")[-2]))

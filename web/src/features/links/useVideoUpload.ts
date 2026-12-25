@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadFailureMessages, type ErrorMessage, type UploadOptions } from '@/shared/api';
 
 /**
- * One upload at a time of a screen or sheet: `part` of it has gone out (0 to 1), `undefined` while
+ * One upload at a time of a sheet: `part` of it has gone out (0 to 1), `undefined` while
  * none runs; `failure` is why the last one failed. `run` resolves with whether it succeeded;
- * `cancel` stops it, as leaving the screen does.
+ * closing the sheet stops it.
  */
 export function useVideoUpload() {
   const [part, setPart] = useState<number>();
@@ -34,20 +34,11 @@ export function useVideoUpload() {
         }
         return false;
       } finally {
-        if (running.current === controller) {
-          running.current = undefined;
-          setPart(undefined);
-        }
+        setPart(undefined);
       }
     },
     [],
   );
 
-  const cancel = useCallback(() => {
-    running.current?.abort();
-    running.current = undefined;
-    setPart(undefined);
-  }, []);
-
-  return { part, failure, run, cancel };
+  return { part, failure, run };
 }

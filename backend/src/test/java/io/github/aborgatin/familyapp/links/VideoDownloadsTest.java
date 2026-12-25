@@ -42,7 +42,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -183,7 +182,7 @@ class VideoDownloadsTest {
     downloader.upload(taken(), VideoFiles.h264(5 * 1024 * 1024)).andExpect(status().is(413));
     assertThat(state()).isEqualTo("TOO_LARGE");
 
-    ask(film);
+    TestDownloader.askFor(anna, film);
     downloader
         .upload(downloader.takeId(), VideoFiles.ofCodec("hev1"))
         .andExpect(status().isUnsupportedMediaType());
@@ -212,14 +211,14 @@ class VideoDownloadsTest {
   void theButtonLiftsTheTenMinutesButNotTheSize() throws Exception {
     downloader.result(taken(), "LONG");
 
-    ask(film);
+    TestDownloader.askFor(anna, film);
 
     assertThat(state()).isEqualTo("DOWNLOADING"); // Known to be a video.
     Map<String, Object> job = downloader.take();
     assertThat(job).containsEntry("maxSeconds", null).containsEntry("maxBytes", 5 * 1024 * 1024);
     // Trying again after a failure doesn't bring the ten minutes back.
     downloader.result((String) job.get("id"), "FAILED");
-    ask(film);
+    TestDownloader.askFor(anna, film);
     assertThat(state()).isEqualTo("CHECKING");
     assertThat(downloader.take()).containsEntry("maxSeconds", null);
   }
@@ -228,7 +227,7 @@ class VideoDownloadsTest {
   void tryingAgainKeepsTheTenMinutesWhenNobodyLiftedThem() throws Exception {
     downloader.result(taken(), "FAILED");
 
-    ask(film);
+    TestDownloader.askFor(anna, film);
 
     assertThat(downloader.take()).containsEntry("maxSeconds", 600);
   }
@@ -236,7 +235,7 @@ class VideoDownloadsTest {
   @Test
   void askingTwiceIsAskingOnce() throws Exception {
     downloader.result(taken(), "LONG");
-    ask(film);
+    TestDownloader.askFor(anna, film);
     String id = downloader.takeId();
 
     boris
@@ -260,8 +259,8 @@ class VideoDownloadsTest {
         .andExpect(jsonPath("$.code").value("link.not_found"));
     anna.postJson(DOWNLOADS, "{}").andExpect(status().isBadRequest());
 
-    pushApplied(anna, link(film, cinema, FILM));
-    memberUploads().andExpect(status().isCreated());
+    downloader.takeId(); // The secret Link's job, so that the film's is the next.
+    downloader.upload(taken(), VideoFiles.H264).andExpect(status().isNoContent());
     anna.postJson(DOWNLOADS, "{\"linkId\":\"%s\"}".formatted(film))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("link.video_exists"));
@@ -275,19 +274,9 @@ class VideoDownloadsTest {
     assertThat(state()).isNull();
     assertThat(downloader.take()).isNull();
 
-    ask(film);
+    TestDownloader.askFor(anna, film);
     assertThat(state()).isEqualTo("CHECKING");
     assertThat(downloader.take()).containsEntry("address", FILM);
-  }
-
-  /** The Member's own video took the job's place; removing it doesn't wake the job up. */
-  @Test
-  void aVideoTheMemberPutAndRemovedLeavesNoJobBehind() throws Exception {
-    pushApplied(anna, link(film, cinema, FILM));
-    memberUploads().andExpect(status().isCreated());
-    pushApplied(anna, SyncRequests.upsert("link", film, "{\"videoId\":null}"));
-
-    assertThat(downloader.take()).isNull();
   }
 
   // Lost jobs
@@ -469,24 +458,6 @@ class VideoDownloadsTest {
   }
 
   @Test
-  void aVideoTheMemberPutMeanwhileStays() throws Exception {
-    String id = taken();
-    downloader.going(id, true);
-    memberUploads().andExpect(status().isCreated());
-    String theirs = (String) SyncRequests.fields(anna, "link", film).get("videoId");
-
-    assertThat(state()).isNull();
-    downloader.going(id, true).andExpect(status().isGone());
-    downloader.upload(id, VideoFiles.H264).andExpect(status().isGone());
-    downloader.result(id, "FAILED");
-
-    assertThat(SyncRequests.fields(anna, "link", film))
-        .containsEntry("videoId", theirs)
-        .containsEntry("videoState", null);
-    LockWaits.waitUntil(() -> files.keys().size() == 1);
-  }
-
-  @Test
   void aPushOfTheAddressIsNoNewJob() throws Exception {
     String id = taken();
     downloader.going(id, true);
@@ -545,9 +516,7 @@ class VideoDownloadsTest {
             .postBytes(
                 "/api/links/videos",
                 VideoFiles.FORM,
-                VideoFiles.form(
-                    Map.of("linkId", UUID.randomUUID().toString(), "folderId", cinema.toString()),
-                    VideoFiles.H264))
+                VideoFiles.form(VideoFiles.newLink(UUID.randomUUID(), cinema), VideoFiles.H264))
             .andReturn()
             .getResponse()
             .getStatus());
@@ -566,11 +535,6 @@ class VideoDownloadsTest {
     return downloader.takeId();
   }
 
-  private void ask(UUID linkId) throws Exception {
-    anna.postJson(DOWNLOADS, "{\"linkId\":\"%s\"}".formatted(linkId))
-        .andExpect(status().isNoContent());
-  }
-
   private Object state() throws Exception {
     Map<String, Object> fields = SyncRequests.fields(boris, "link", film);
     assertThat(fields).containsKey("videoState");
@@ -579,13 +543,6 @@ class VideoDownloadsTest {
 
   private boolean hasVideo() throws Exception {
     return SyncRequests.fields(anna, "link", film).get("videoId") != null;
-  }
-
-  private ResultActions memberUploads() throws Exception {
-    return anna.postBytes(
-        "/api/links/videos",
-        VideoFiles.FORM,
-        VideoFiles.form(Map.of("linkId", film.toString()), VideoFiles.HEVC));
   }
 
   private void awaitNoFiles() throws Exception {

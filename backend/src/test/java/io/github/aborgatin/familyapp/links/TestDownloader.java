@@ -1,8 +1,11 @@
 package io.github.aborgatin.familyapp.links;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.jayway.jsonpath.JsonPath;
 import io.github.aborgatin.familyapp.Browser;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -19,11 +22,21 @@ record TestDownloader(MockMvc mvc, String key, String ip) {
 
   static final String JOBS = "/api/downloader/jobs";
 
+  /** The home downloader's page jobs (#317). */
+  static final String PAGES = "/api/downloader/pages";
+
   /** The key a test's app is configured with. */
   static final String KEY = "tests-only-downloader-key-of-32-characters";
 
   /** The home downloader's (#269), where a test sets one up. */
   static final String HOME_KEY = "tests-only-home-downloader-key-of-32-characters";
+
+  /** The Member of this device asks for the Link's video. */
+  static void askFor(Browser device, UUID link) throws Exception {
+    device
+        .postJson("/api/links/videos/downloads", "{\"linkId\":\"%s\"}".formatted(link))
+        .andExpect(status().isNoContent());
+  }
 
   static TestDownloader of(MockMvc mvc) {
     return with(mvc, KEY);
@@ -39,8 +52,17 @@ record TestDownloader(MockMvc mvc, String key, String ip) {
 
   /** The next job as answered, or {@code null} when there is none. */
   Map<String, Object> take() throws Exception {
+    return take(JOBS);
+  }
+
+  /** The first step of the next page job as answered, or {@code null} when there is none. */
+  Map<String, Object> takePage() throws Exception {
+    return take(PAGES);
+  }
+
+  private Map<String, Object> take(String jobs) throws Exception {
     MockHttpServletResponse answer =
-        send(MockMvcRequestBuilders.post(JOBS)).andReturn().getResponse();
+        send(MockMvcRequestBuilders.post(jobs)).andReturn().getResponse();
     if (answer.getStatus() == HttpStatus.NO_CONTENT.value()) {
       return null;
     }
@@ -79,6 +101,25 @@ record TestDownloader(MockMvc mvc, String key, String ip) {
         MockMvcRequestBuilders.post(JOBS + "/" + jobId + "/video")
             .contentType("video/mp4")
             .content(file));
+  }
+
+  /** Says what the address of this step of a page job answered. */
+  ResultActions answerPage(Map<String, Object> step, HomeComputer.Answer answer) throws Exception {
+    MockHttpServletRequestBuilder request =
+        MockMvcRequestBuilders.post(PAGES + "/" + step.get("id") + "/" + step.get("step"))
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .header("Site-Answer", answer.said())
+            .header("Site-Address", answer.address())
+            .content(answer.body());
+    if (answer.contentType() != null) {
+      request.header("Site-Content-Type", answer.contentType());
+    }
+    return send(request);
+  }
+
+  /** Takes the next job, which there must be, and brings its video, which the app keeps. */
+  void bringNext(byte[] file) throws Exception {
+    upload(takeId(), file).andExpect(status().isNoContent());
   }
 
   ResultActions send(MockHttpServletRequestBuilder request) throws Exception {

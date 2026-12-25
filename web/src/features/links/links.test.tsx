@@ -64,6 +64,7 @@ describe('A Folder', () => {
       linkRow(4, cinema.id, 'https://www.instagram.com/reel/a', { note: 'Монтаж' }),
       linkRow(3, cinema.id, 'https://example.com/a?b=c'),
       linkRow(2, cinema.id, 'https://t.me/kino/7', { title: 'Канал' }),
+      linkRow(6, cinema.id, 'https://www.threads.net/@olga.hike/post/a', { title: 'Аптечка' }),
       linkRow(5, food.id, 'https://example.com/soup'),
     ]);
 
@@ -71,9 +72,10 @@ describe('A Folder', () => {
 
     await waitFor(() => {
       expect(linkRows('Ссылки')).toEqual([
-        'instagram · Монтаж | instagram.com',
+        'threads · Аптечка | Threads',
+        'instagram · Монтаж | Instagram',
         'web · https://example.com/a?b=c | example.com',
-        'telegram · Канал | t.me',
+        'telegram · Канал | Telegram',
         'youtube · Дюна | youtu.be',
       ]);
     });
@@ -746,7 +748,7 @@ describe('Offline', () => {
     await saveInto(user, 'Кино', 'https://t.me/kino/9');
     // Newest first, and Anna's, before the server has seen it.
     await waitFor(() => {
-      expect(linkRows('Ссылки')[0]).toBe('telegram · https://t.me/kino/9 | t.me');
+      expect(linkRows('Ссылки')[0]).toBe('telegram · https://t.me/kino/9 | Telegram');
     });
     await user.click(await screen.findByRole('link', { name: /kino\/9/ }));
     expect(await screen.findByText(/^Добавила Анна/)).toBeInTheDocument();
@@ -767,7 +769,7 @@ describe('Offline', () => {
 
     renderApp('/links?q=канал', { offline: true });
     await waitFor(() => {
-      expect(linkRows('Найдено')).toEqual(['telegram · Канал | Кино · t.me']);
+      expect(linkRows('Найдено')).toEqual(['telegram · Канал | Кино · Telegram']);
     });
     expect(syncServer.operations('link')).toEqual([]);
 

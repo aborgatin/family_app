@@ -1,5 +1,7 @@
 package io.github.aborgatin.familyapp;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -55,10 +57,30 @@ public final class HttpDevice {
     return this;
   }
 
+  /** Sets up the Installation of the app, with Anna its first Member, signed in here. */
+  public void bootstrapAnna() throws IOException, InterruptedException {
+    send("GET", "/api/auth/session", null);
+    HttpResponse<String> response =
+        send(
+            "POST",
+            "/api/auth/bootstrap",
+            """
+            {"email":"anna@example.com","password":"secret123","displayName":"Анна",
+             "grammaticalGender":"FEMININE"}
+            """);
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+  }
+
   public HttpResponse<String> send(String method, String path, String json)
       throws IOException, InterruptedException {
     BodyPublisher body = json == null ? BodyPublishers.noBody() : BodyPublishers.ofString(json);
     return send(method, path, "application/json", body);
+  }
+
+  /** Pushes one sync operation, which the server must apply. */
+  public void pushApplied(String operation) throws IOException, InterruptedException {
+    assertThat(send("POST", "/api/sync/push", "{\"operations\":[" + operation + "]}").body())
+        .contains("\"applied\"");
   }
 
   /** A request with a body of any type, such as {@code multipart/form-data} (a file upload). */
