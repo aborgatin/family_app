@@ -96,6 +96,25 @@ describe('SwipeToDelete', () => {
     expect(onDelete).not.toHaveBeenCalled();
   });
 
+  it('takes a tap right after a swipe that closed it as the row’s', () => {
+    renderOpen();
+    swipe(milk());
+
+    touch(milk(), [100, 300]).lift();
+    fireEvent.click(milk());
+
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
+  it('follows a finger from «Удалить» also when it closes the row and comes back', () => {
+    renderOpen();
+    const button = screen.getByRole('button', { name: 'Удалить' });
+
+    touch(button, [300, 300]).move(389, 300).move(310, 300).lift();
+
+    expect(revealedDelete()).toBeInTheDocument();
+  });
+
   it('stays open when a swipe right on «Удалить» is too short, and deletes nothing', () => {
     renderOpen();
     const button = screen.getByRole('button', { name: 'Удалить' });
