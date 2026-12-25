@@ -146,7 +146,7 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `medical`       | `Person` (the card's visibility rule), `Illness`, `IllnessEvent`, `Medicine`, `Document`, their repositories, `IllnessService` (`illness`), `IllnessEventService` (`illness_event`), `MedicineService` (`medicine`), `DocumentService` (`document`, the upload and the file), `DocumentsController`, `DocumentType` |
 | `goals`         | `GoalsOverviewOfGoals` (`GoalsOverview`), `Progress`, `YearMarker`, `Streak` (the Java ports, #176), `Owner` (the module's visibility rule), `GoalsOfGoalLists` (`lists.GoalListGoals`), `UnratedMonthsOfGoals` (`notifications.UnratedMonths`), `GoalsProfile`, `GoalsProfileRepository`, `GoalsProfileService` (`goals_profile`, the Goals switch), `GoalsSwitchController`, `LifeArea`, `LifeAreaRepository`, `LifeAreaService` (`life_area`), `AreaRating`, `AreaRatingRepository`, `AreaRatingService` (`area_rating`), `Goal`, `GoalRepository`, `GoalService` (`goal`), `Habit`, `HabitRepository`, `HabitService` (`habit`), `CheckIn`, `CheckInRepository`, `CheckInService` (`check_in`), `MonthlyReview`, `MonthlyReviewRepository`, `MonthlyReviewService` (`monthly_review`), `ReviewableMonth` (the months a rating or review may be written for) |
 | `ideas`         | `Idea`, `IdeaRepository`, `IdeaService` (`idea`), `IdeaComment`, `IdeaCommentRepository`, `IdeaCommentService` (`idea_comment`) |
-| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263; it serves posts' pictures too), `SeenPictures` (a picture only for who sees its Link); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
+| `links`         | `Folder`, `FolderRepository`, `FolderService` (`folder`), `VisibleFolders`, `StartingFolders`, `Link`, `LinkRepository`, `LinkDetails`, `LinkService` (`link`), `FolderPin`, `FolderPinRepository`, `FolderPinService` (`folder_pin`), `LastFolder`, `LastFolderRepository`, `LastFolderService` (`last_folder`), `LinkQueries` (`Links`), `PendingPreviews`, `LinkPreviews`, `LinkPictures`, `LinkPicturesController` (previews, #263; it serves posts' pictures too), `SeenPictures` (a picture only for who sees its Link); `KeptPage`, `KeptPageRepository`, `KeptPages` (`kept_page`), `KeptSummary`, `PageState`, `PendingKeptPages`, `KeptPageReading`, `PageTries` (when a page is asked for again, also for previews), `KeptPagesController` (Kept pages, #308), `KeptDraft`, `PostPictures`, `UnusedPostPictures` (their pictures, #310), `PostVideos`, `PostVideoGetting` (the videos the app gets itself, #314), `links.page` (the sources and their readers); `links.preview` (reading a page, #263); `links.shortcut` (the iOS Shortcut: its keys, chain, endpoints and texts, #266); `KeptVideos`, `KeptVideo`, `UnusedVideos`, `UnusedFiles`, `UnusedFilesCleaner` (what is still to be deleted from the buckets, #310), `LinkVideosController` (kept videos, #267), `links.video` (checking a video's file); `VideoDownloads`, `VideoState`, `LostDownloads`, `DownloaderController` (the downloader's jobs, #268), `links.downloader` (its key and chain); `links.access` (what the two chains with keys share), `BackgroundLoop` (the module's daemon threads) |
 | `recipes`       | `Recipe`, `RecipeRepository`, `RecipeService` (`recipe`), `CoverImage` (the cover's limits and error codes), `RecipeCoversController`, `UsuallyAtHome`, `UsuallyAtHomeRepository`, `UsuallyAtHomeService` (`usually_at_home`), `DeletedRecipes` (`lists.RecipesOfItems`); public: `Recipes` (reading them, #254, and what is usually at home, #256), `RecipeCovers` (storing, reading and deleting a cover), `RecipeFields` (what a push may set, checked: its limits) |
 | `picture`       | none; public: `SmallPictures`, `UnusablePictureException` |
 | `files`         | `FileStore`, `FolderFileStore`, `S3FileStore`, `FilesConfig`, `FilesProperties`, `LargeFileStore`, `FolderLargeFileStore`, `S3LargeFileStore`, `VideosProperties`, `Bucket`, `StoreSettings`; public: `EncryptedFiles`, `LargeEncryptedFiles` |
@@ -1406,6 +1406,10 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
       one that replaces the page's content (`keep` too) or deletes the page, its Link or its Folder.
       `UnusedFilesCleaner` deletes what is due, as for videos (below).
     - `kept_pictures` counts the pictures, not the videos.
+  - **Which video is the Link's** (#314): `KeptPages.keep` marks one `VIDEO` with `linkVideo: true`,
+    whether or not it is ever got, so that a client can play the Link's Kept video in its place
+    there. It is the first of the page; of a source whose videos the app gets itself, the one its
+    `post_video` row names, also when a later reading finds an earlier one.
   - `links.previews.enabled: false` reads none of these either; the Links stay `SAVING`.
   - Tested by `links.KeptPagesTest` (made-up pages by `links.ThreadsPage`, through `FakeInternet`),
     `links.InstagramPostsTest` (`links.InstagramPage`), `links.TelegramPostsTest`
@@ -1480,6 +1484,22 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     `{result}`: `NOT_VIDEO`, `LONG`, `TOO_LARGE`, `FAILED` or `NO_CONNECTION`; `POST …/{id}/video`,
     the file as the body. `410 downloader_job.gone` when the job is no longer its. A job tells the
     address and nothing of the Member, Folder, title or note.
+  - **Videos the app gets itself** (#314), without a downloader and whether or not there is one: of
+    a source whose reader `givesVideos`, so far every address of Threads, which yt-dlp doesn't know.
+    `VideoDownloads` makes no job of such a Link and passes what a Member asks on to `PostVideos`.
+    - The reader names a video's file (`PageVideo`: which one of the source's it is, always the same
+      `id`, and the address, good for some time). `KeptPages.keep` hands them to `PostVideos.found`:
+      the first is the Link's, `DOWNLOADING` from then on. None there: `NOT_VIDEO`.
+    - `post_video` is the queue, one row a Link, which **stays** once the video is there, deleted or
+      failed. So a page read again gets no video twice nor one a Member deleted; only `ask` does.
+    - `PostVideoGetting` gets one at a time on a thread of its own: `links.preview.VideoFetch`, by
+      `SafeFetch.stream` (public addresses only, redirects checked, the time limit for the answer to
+      begin and for each wait after that), straight into `KeptVideos.store`. Not got: again after a
+      minute and an hour, each time with the address the page names then; after the last `FAILED`.
+      A file `CheckedVideo` refuses is `TOO_LARGE` or `FAILED` at once. The page stays as it is.
+      There is no limit of ten minutes, as the page doesn't say how long a video is.
+    - Off with `links.previews.enabled: false`. Tested by `links.PostVideoTest`,
+      `links.PostVideoSurvivesRestartTest` and `links.PostVideoMigrationTest`.
   - Tested by `links.VideoDownloadsTest`, `links.HomeDownloaderTest`, `links.DownloaderAccessTest`
     (its key opens nothing else, no other login opens its endpoints) and `links.DownloaderOffTest`;
     `links.TestDownloader` plays the program.
@@ -2065,6 +2085,7 @@ Migrations are in `backend/src/main/resources/db/migration`:
 | `V61__redo_link_previews.sql`   | `pending_link_preview.redo`; a row for every Link there with an address, whose texts are to be made anew, once (#283) |
 | `V62__kept_page.sql`            | `kept_page` (syncable; → `link`, unique; `author`, `parts`); `pending_kept_page` (→ `link` cascading; `attempts`, `due_at`): the pages still to be kept; `link.page_state`, `kept_posts`, `kept_pictures`, `kept_incomplete` (#308) |
 | `V63__post_pictures.sql`        | `kept_page.picture_ids`; `unused_post_picture`: objects still to be deleted, as `unused_video` (#310) |
+| `V64__post_video.sql`           | `post_video` (→ `link` cascading; `video`, `file`, `attempts`, `due_at`): the videos the app gets itself; the downloader's jobs and states of Links to Threads go (#314) |
 
 - **Append-only** (S5): never edit a migration merged to `main`; add a new one with a version higher
   than the highest on `main`. `scripts/check-migrations.sh` (CI job `migrations`, also part of
@@ -2087,8 +2108,8 @@ Migrations are in `backend/src/main/resources/db/migration`:
   `pending_batch`, `pending_batch_item`, `pending_link_batch`, `pending_link_batch_link`,
   `scheduler_step`, `announcement_sent`, the `oauth2_*` tables, `assistant_client`,
   `assistant_call`, `assistant_action`, `shortcut_key`, `pending_link_preview`, `pending_kept_page`,
-  `unused_video`, `unused_post_picture`, `video_download`) have no sync columns and may be
-  hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a 32-byte check.
+  `unused_video`, `unused_post_picture`, `video_download`, `post_video`) have no sync columns and
+  may be hard-deleted. `token_hash` and `key_hash` columns are `BYTEA` with a 32-byte check.
 
 ## Adding a syncable table
 
