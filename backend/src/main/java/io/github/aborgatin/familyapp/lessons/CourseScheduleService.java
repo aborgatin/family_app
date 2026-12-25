@@ -35,15 +35,29 @@ class CourseScheduleService extends CourseTable<CourseSchedule> {
    * An upsert of an unknown id adds a version to the Course it names ({@code appliesFrom} and
    * {@code weekdays} required): its id must be the one of its Course and day ({@link
    * CourseSchedule#idOf}), the day from the Course's first one to a year ahead, with a day's leeway
-   * for a device in another time zone. How far back is only bounded by the first day: a version
-   * written offline may arrive late. An upsert of a known one changes its weekdays, and brings a
-   * deleted one back (not delete-wins, its id being name-based). {@code weekdays} is a list of ISO
-   * numbers 1–7, maybe empty, stored in order, each once.
+   * for a device in another time zone. An upsert of a known one changes its weekdays, and brings a
+   * deleted one back (not delete-wins, its id being name-based). Neither may change the schedule of
+   * a day before the change was made ({@link #changedOn}). A delete takes only a version still to
+   * come on that day: one that already applied stays, as do the Lessons it gave. {@code weekdays}
+   * is a list of ISO numbers 1–7, maybe empty, stored in order, each once.
    */
   @Override
   Outcome apply(Operation operation, Course course, Optional<CourseSchedule> existing) {
     return Outcome.upsertRestores(
-        operation, existing, (upsert, version) -> upsert(upsert, course, version), this::delete);
+        operation,
+        existing,
+        (upsert, version) -> upsert(upsert, course, version),
+        version -> deleteToCome(operation, version));
+  }
+
+  private Outcome deleteToCome(Operation operation, CourseSchedule version) {
+    FieldErrors errors = new FieldErrors();
+    LocalDate changedOn = changedOn(operation, errors);
+    if (changedOn != null && !version.appliesFrom().isAfter(changedOn)) {
+      errors.add("appliesFrom", FieldErrors.VALUE_INVALID);
+    }
+    errors.throwIfAny();
+    return delete(version);
   }
 
   private Outcome upsert(Operation operation, Course course, Optional<CourseSchedule> existing) {
@@ -52,6 +66,9 @@ class CourseScheduleService extends CourseTable<CourseSchedule> {
         existing
             .map(found -> sameDay(operation, found, errors))
             .orElseGet(() -> create(operation, course, errors));
+    if (version != null) {
+      notBeforeTheChange(operation, version, errors);
+    }
     List<Integer> weekdays = weekdays(operation.fields().get("weekdays"));
     if (weekdays == null) {
       errors.add("weekdays", FieldErrors.VALUE_INVALID);
@@ -80,12 +97,33 @@ class CourseScheduleService extends CourseTable<CourseSchedule> {
     LocalDate latest = InstallationTime.today(clock).plusYears(1).plusDays(1);
     if (day.isBefore(course.firstDay()) || day.isAfter(latest)) {
       errors.add("appliesFrom", FieldErrors.VALUE_INVALID);
+      return null;
     }
     CourseSchedule version = new CourseSchedule(course.id(), day);
     if (!version.id().equals(operation.id())) {
       errors.add("id", FieldErrors.VALUE_INVALID);
     }
     return version;
+  }
+
+  private void notBeforeTheChange(Operation operation, CourseSchedule version, FieldErrors errors) {
+    LocalDate changedOn = changedOn(operation, errors);
+    if (changedOn != null && version.appliesFrom().isBefore(changedOn)) {
+      errors.add("appliesFrom", FieldErrors.VALUE_INVALID);
+    }
+  }
+
+  /**
+   * The day the device made the change on ({@code changedOn}, {@code YYYY-MM-DD}, not stored; sent
+   * with a delete too), as a change made offline may arrive days later. Past Lessons keep the
+   * schedule they had, so nothing before it changes. Without it the change is of today, with a
+   * day's leeway for a device in another time zone.
+   */
+  @Nullable
+  private LocalDate changedOn(Operation operation, FieldErrors errors) {
+    return operation.has("changedOn")
+        ? errors.requiredParsed("changedOn", operation.text("changedOn"), LocalDate::parse)
+        : InstallationTime.today(clock).minusDays(1);
   }
 
   /** The weekdays as pushed, in order, each once; {@code null} when it isn't a list of them. */

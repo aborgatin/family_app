@@ -10,7 +10,10 @@ import {
   upsertRows,
   useRows,
   useTablePulled,
+  writeRows,
   type LocalLoad,
+  type RowDelete,
+  type RowWrite,
 } from '@/shared/sync';
 import type { Weekday } from '@/shared/ui';
 import {
@@ -22,6 +25,7 @@ import {
   type PaymentDetails,
 } from './courseRows';
 import { courseLessons, scheduleOn, type CourseLessons } from './courseLessons';
+import type { ScheduleChange, ScheduleFrom } from './scheduleChange';
 
 /** Whose a new Course is: a Child or the Member themselves. */
 export type CoursePerson = { childId: string } | { memberId: string };
@@ -32,10 +36,18 @@ export interface NewCourse extends CourseDetails {
   weekdays: readonly Weekday[];
 }
 
+/** What «Изменить» saves: the fields changed there and what becomes of the schedule versions. */
+export interface CourseChanges {
+  details: Partial<Omit<CourseDetails, 'alreadyPaid'>>;
+  schedule?: ScheduleChange;
+}
+
 /** A Course with what its screens show besides its own fields. */
 export interface ShownCourse extends Course {
   /** The weekdays of the schedule in force today. */
   weekdays: readonly Weekday[];
+  /** All the versions of its schedule, in no order. */
+  schedules: readonly CourseSchedule[];
   /** Its count of paid Lessons left, its next and past Lessons, as they stand today. */
   lessons: CourseLessons;
   /** Its Payments, in no particular order. */
@@ -71,6 +83,9 @@ export function newPaymentId(): string {
  *   then the Member's own. `loading` until the first local read, and while there are none and no
  *   pull has brought them yet (a new device, an app just updated);
  * - `create(id, course)`: adds a Course from today with the first version of its schedule;
+ * - `save(id, changes)`: changes a Course and the versions of its schedule (`scheduleChange`), in
+ *   one step;
+ * - `remove(id)`: deletes it with all that belongs to it (`DEPENDENT_TABLES`; the server too).
  * - `recordPayment(id, courseId, details)`: adds a Payment, recorded by the Member here until the
  *   server says so; `correctPayment(id, details)` sends what differs, `deletePayment(id)` deletes.
  */
@@ -100,6 +115,7 @@ export function useCourses() {
           const paid = payments.filter(({ courseId }) => courseId === course.id);
           return {
             ...course,
+            schedules: versions,
             weekdays: scheduleOn(versions, today)?.weekdays ?? [],
             lessons: courseLessons({ ...course, schedules: versions, payments: paid }, today),
             payments: paid,
@@ -126,13 +142,21 @@ export function useCourses() {
         id,
         fields: { childId: null, memberId: null, ...person, ...details, firstDay },
       },
-      {
-        table: 'course_schedule',
-        id: scheduleId(id, firstDay),
-        fields: { courseId: id, appliesFrom: firstDay, weekdays },
-      },
+      scheduleWrite(id, { appliesFrom: firstDay, weekdays }),
     ]);
   }, []);
+
+  const save = useCallback(
+    (id: string, { details, schedule }: CourseChanges) =>
+      writeRows([
+        { table: 'course', id, fields: { ...details } },
+        ...(schedule?.remove ?? []).map((day) => scheduleDelete(id, day)),
+        ...(schedule?.write === undefined ? [] : [scheduleWrite(id, schedule.write)]),
+      ]),
+    [],
+  );
+
+  const remove = useCallback((id: string) => deleteRow('course', id), []);
 
   const recordPayment = useCallback(
     (id: string, courseId: string, details: PaymentDetails) =>
@@ -150,5 +174,28 @@ export function useCourses() {
   );
   const deletePayment = useCallback((id: string) => deleteRow('course_payment', id), []);
 
-  return { load, create, recordPayment, correctPayment, deletePayment };
+  return { load, create, save, remove, recordPayment, correctPayment, deletePayment };
+}
+
+/**
+ * The write of a Course's schedule version. The server takes no day before the one the change was
+ * made on, and learns that one from `changedOn`: a push made offline may reach it days later.
+ */
+function scheduleWrite(courseId: string, { appliesFrom, weekdays }: ScheduleFrom): RowWrite {
+  return {
+    table: 'course_schedule',
+    id: scheduleId(courseId, appliesFrom),
+    fields: { courseId, appliesFrom, weekdays },
+    always: { changedOn: dayOf(new Date()) },
+  };
+}
+
+/** Deletes the schedule version still to come from this day; the server refuses one that applied. */
+function scheduleDelete(courseId: string, appliesFrom: string): RowDelete {
+  return {
+    table: 'course_schedule',
+    id: scheduleId(courseId, appliesFrom),
+    delete: true,
+    fields: { changedOn: dayOf(new Date()) },
+  };
 }

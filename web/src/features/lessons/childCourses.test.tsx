@@ -78,6 +78,22 @@ describe('«Занятия» on the Child page', () => {
     expect(app.location()).toBe(`/children/${masha.id}`);
   });
 
+  it('is back once a Course opened from it is deleted', async () => {
+    const user = userEvent.setup();
+    const swimming = courseRow('Плавание');
+    syncServer.seed('course', [swimming, courseRow('Английский')]);
+    const app = renderApp(`/children/${masha.id}`);
+    await user.click(await screen.findByRole('link', { name: /^Плавание/ }));
+    await user.click(await screen.findByRole('button', { name: 'Изменить' }));
+    await user.click(await screen.findByRole('button', { name: 'Удалить занятие' }));
+    await user.click(await screen.findByRole('button', { name: 'Удалить' }));
+
+    await waitFor(() => {
+      expect(app.location()).toBe(`/children/${masha.id}`);
+    });
+    await expectRows(['Английскийбез расписания0 уроков']);
+  });
+
   it('has only «Добавить занятие» without Courses, a Member’s own not shown', async () => {
     syncServer.seed('course', [
       courseRow('Шахматы'),

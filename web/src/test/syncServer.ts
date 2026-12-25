@@ -336,6 +336,11 @@ class FakeSyncServer {
         this.hidePresses.get(operation.id) === hideDone ? {} : { doneHiddenAt: this.now() };
       this.hidePresses.set(operation.id, hideDone);
       this.write(operation.table, operation.id, { ...merged, ...stamp }, false);
+    } else if (operation.table === 'course_schedule') {
+      // `changedOn` (#336) only says when the change was made: checked by the server, not stored.
+      const fields = { ...current?.fields, ...operation.fields };
+      delete fields.changedOn;
+      this.write(operation.table, operation.id, fields, false);
     } else if (operation.table === 'item' && operation.fields?.done !== undefined) {
       // Done changed: the server records when (`doneAt`); set to its current value, nothing.
       const { done } = operation.fields;

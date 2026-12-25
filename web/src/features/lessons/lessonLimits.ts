@@ -21,3 +21,8 @@ export function isPayable(day: string): boolean {
   const today = dayOf(new Date());
   return day <= today && day >= addYears(today, -1);
 }
+
+/** The latest day (`YYYY-MM-DD`) a new schedule may apply from: a year after `today`. */
+export function latestScheduleDay(today: string): string {
+  return addYears(today, 1);
+}

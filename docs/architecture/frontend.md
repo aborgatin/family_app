@@ -42,7 +42,7 @@ step with the headings).
   sheet «Новая идея», an Idea's screen `/ideas/:ideaId` and its status steps, the Discussion and
   declining, the New Ideas switch «Новые идеи» on Settings «Уведомления»
 - [Lessons](#lessons): «Занятия»: the Courses by person `/lessons`, the sheet «Новое занятие», a
-  Course's screen, the count of paid Lessons left
+  Course's screen and its form «Изменить», the count of paid Lessons left
 - [Links](#links): «Ссылки»: Folders and Links data, the Folder offered first, the screens `/links`,
   a Folder, its settings and a Link, the sheet «Новая ссылка», the search
 - [Recipes](#recipes): «Рецепты»: the two tabs of `/recipes`, search and filters, a Recipe's screen
@@ -456,7 +456,8 @@ code that touches IndexedDB or the sync API:
     several upserts (each a `RowWrite`, with its own `local` fields) in one transaction, so their
     Outbox operations go together and in order (a new Illness, then its first event; a new Goal,
     then its Goal list); `writeRows(writes)`: the same with deletes among them (a `RowDelete`,
-    `{table, id, delete: true}`: a Habit's delete, then the unit of each Goal it turns into a Number
+    `{table, id, delete: true}`, with `fields` the server asks about it (a schedule version's
+    `changedOn`): a Habit's delete, then the unit of each Goal it turns into a Number
     one), or a `RowForget` (`{table, id, hereOnly: true}`: the row goes from this device and nothing
     is sent, as the server does the same or sends it again); `deleteRow(table, id)`. Both write the
     row and the Outbox in one transaction and resolve at once, online or not;
@@ -1899,18 +1900,20 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Lessons
 
-«Занятия» (spec #330, tickets #332, #333, #334 and #341, ADR-0017), `features/lessons`:
+«Занятия» (spec #330, tickets #332, #333, #334, #336 and #341, ADR-0017), `features/lessons`:
 
-- **Data**: `useCourses()` → `{load, create(id, course), recordPayment(id, courseId, details),
-  correctPayment(id, details), deletePayment(id)}`: `load` has the Courses by person, the
-  Children in Home's order, those without a Course left out, then the Member's own (`child`
-  `undefined`), in each by name, every Course with the `weekdays` in force today and its
-  `lessons` as they stand today (`courseLessons`, below; `useNow`, so they move on at midnight) and
-  its `payments`. It
-  stays `loading` while there are none and no pull has brought them. `create` writes the Course from
-  today and the first version of its schedule in one step (`upsertRows`). `newCourseId()` makes the
-  id once when the sheet opens, `newPaymentId()` a Payment's. A Payment recorded here is the
-  Member's own until the server says so (`local` fields).
+- **Data**: `useCourses()` → `{load, create(id, course), save(id, changes), remove(id),
+  recordPayment(id, courseId, details), correctPayment(id, details), deletePayment(id)}`: `load` has
+  the Courses by person, the Children in Home's order, those without a Course left out, then the
+  Member's own (`child` `undefined`), in each by name, every Course with the `weekdays` in force
+  today and its `lessons` as they stand today (`courseLessons`, below; `useNow`, so they move on at
+  midnight) and its `payments`. It stays `loading` while there are none and no pull has brought
+  them. `create` writes the Course from today and the first version of its schedule in one step
+  (`upsertRows`). `newCourseId()` makes the id once when the sheet opens, `newPaymentId()` a
+  Payment's. A Payment recorded here is the Member's own until the server says so (`local` fields).
+  `save` writes the changed `details` and what becomes of the schedule versions (`scheduleChange`),
+  in one step; every version written or deleted is sent with `changedOn`, the device's day (sync.md
+  "Courses"). `remove` deletes the Course and all that belongs to it.
 - **The counting rule** (`courseLessons.ts`, pure: no React, store or clock; ADR-0017):
   `courseLessons(records, today)` → `{left, next, past}`: `left` is already paid plus the Lessons of
   every Payment, minus the Lessons whose day is before `today`, from the Course's first day on,
@@ -1932,6 +1935,10 @@ the cards the Member may see (their own and the Children's); the client still fi
   under «Мои». A Course is a `CourseRow`: its icon, its name, cut on the second line, its weekdays
   and `countValue`. «+» in the nav bar, and the button under the text while there is no Course, open
   «Новое занятие».
+- **The form** `CourseFields`, shared by «Новое занятие» and «Изменить»: name, icon, weekdays,
+  Package, «Напоминать»; each sheet passes its own rows (`person`, `appliesFrom`, `alreadyPaid`).
+  `courseInput.ts` holds its values as typed (`CourseInput`), their check (`inputErrors`) and what
+  is saved of them (`detailsOf`).
 - **«Новое занятие»** `NewCourseSheet`: the name and «Кто занимается» are required, said under the
   group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
   €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке». The screens open it
@@ -1940,6 +1947,13 @@ the cards the Member may see (their own and the Children's); the client still fi
   routes pass it into `ChildPage` as `lessons`): that Child's Courses from the same `load`, as
   `CourseRow`s, then «Добавить занятие», the only row without Courses, which opens «Новое занятие»
   with the Child chosen. A Course opened here goes back to the Child page (`openedFrom`).
+- **«Изменить»** `EditCourseSheet`, from the nav bar of a Course: only the fields changed there are
+  saved, so the other Member's change made meanwhile to another stays. It shows the
+  schedule's last version, one still to come with its day «Действует с». Weekdays other than those
+  in force today show that day, today unless changed, up to a year ahead. `scheduleChange.ts` says
+  what is written: the version from that day, none staying after it (a shown one still to come
+  moves); the weekdays in force today chosen again only delete those still to come. A version that
+  already applied always stays. «Удалить занятие» asks, then goes where the back link does.
 - **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия», or to the Child page it was
   opened from): the whole name, and under it whose it is and its weekdays; «Осталось уроков»; the
   primary «Отметить оплату»; `NextLessonsSection` «Ближайшие уроки»; `HistorySection` «История», the
@@ -1952,9 +1966,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   from a Payment in the history, the Payment's own, with «Удалить оплату», which asks. «Сумма» only
   when the Course has a usual one or the Payment has one; emptied, there is none. The day is from a
   year ago to today, but a Payment keeps the one it has. The line under the rows follows the number.
-- Tested by `lessons/lessons.test.tsx`, `lessons/lessonsCount.test.tsx`, `lessons/payments.test.tsx`
-  and `lessons/childCourses.test.tsx` (the Child page); the rows to seed come
-  from `@/test/lessons`.
+- Tested by `lessons/lessons.test.tsx`, `lessonsCount.test.tsx`, `payments.test.tsx`,
+  `courseEditing.test.tsx` and `childCourses.test.tsx` (the Child page); the rows to seed come from
+  `@/test/lessons`.
 
 ## Links
 

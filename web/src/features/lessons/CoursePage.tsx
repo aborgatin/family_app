@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { capitalized } from '@/shared/text';
 import {
   Button,
@@ -13,6 +13,7 @@ import {
 } from '@/shared/ui';
 import { courseHistory } from './courseHistory';
 import { scheduleText, type CoursePayment } from './courseRows';
+import { EditCourseSheet } from './EditCourseSheet';
 import { HistorySection } from './HistorySection';
 import { LESSONS_PATH } from './lessonsPaths';
 import { countNumber } from './lessonTexts';
@@ -25,12 +26,15 @@ import { newPaymentId, useCourses } from './useCourses';
  * from: its name as the large title, and under it whose it is and its weekdays («Маша · пн, ср,
  * пт»; for the Member's own the weekdays alone, «Пн, ср»). Then how many paid Lessons are left,
  * «Отметить оплату», the next Lessons and the history, whose Payments open in the same sheet as a
- * new one. An unknown Course, or one deleted while the screen is open, says so.
+ * new one. «Изменить» opens its form, which also deletes it. An unknown Course, or one deleted while
+ * the screen is open, says so.
  */
 export function CoursePage() {
   const { t } = useTranslation();
   const { courseId } = useParams();
-  const { load, recordPayment, correctPayment, deletePayment } = useCourses();
+  const navigate = useNavigate();
+  const { load, save, remove, recordPayment, correctPayment, deletePayment } = useCourses();
+  const [editing, setEditing] = useState(false);
   // The sheet «Оплата», while it is open: a new Payment, under the id made for it, or a known one.
   const [paying, setPaying] = useState<{ id: string; payment?: CoursePayment }>();
   const back = openedFromBack(useLocation().state) ?? {
@@ -61,6 +65,15 @@ export function CoursePage() {
         group.child === undefined ? capitalized(schedule) : `${group.child.name} · ${schedule}`
       }
       back={back}
+      actions={
+        <Button
+          onClick={() => {
+            setEditing(true);
+          }}
+        >
+          {t('ui.edit')}
+        </Button>
+      }
     >
       <Sections>
         <GroupedSection>
@@ -82,6 +95,20 @@ export function CoursePage() {
           }}
         />
       </Sections>
+      {editing && (
+        <EditCourseSheet
+          course={course}
+          save={(changes) => save(course.id, changes)}
+          remove={() => {
+            // Leave first: the Course is gone from the local store as soon as it is deleted.
+            void navigate(back.to, { replace: true });
+            void remove(course.id);
+          }}
+          onClose={() => {
+            setEditing(false);
+          }}
+        />
+      )}
       {paying !== undefined && (
         <PaymentSheet
           course={course}
