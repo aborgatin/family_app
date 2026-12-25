@@ -31,7 +31,8 @@ class PostVideos {
    * The Link whose video to get now.
    *
    * @param video which one it is; {@code null}: the first its page has
-   * @param file its address, just read; {@code null}: to be read from the page
+   * @param file its address, as a page named it last; {@code null}: no page did yet
+   * @param fresh the address was just read, so the page needn't be; else only for when it can't be
    * @param last if it fails, there is no other try
    * @param over not even this one, as the app was stopped in the middle of the last
    */
@@ -40,14 +41,20 @@ class PostVideos {
       String address,
       @Nullable String video,
       @Nullable String file,
+      boolean fresh,
       boolean last,
       boolean over) {}
 
-  /** A Link's row: {@code video} may be unknown. */
-  private record Known(@Nullable String video) {}
+  /** A Link's row: {@code video} may be unknown; {@code due}: it is still to be got. */
+  private record Known(@Nullable String video, boolean due) {}
 
   private record DueRow(
-      UUID linkId, String address, @Nullable String video, @Nullable String file, int attempts) {}
+      UUID linkId,
+      String address,
+      @Nullable String video,
+      @Nullable String file,
+      int attempts,
+      boolean asked) {}
 
   private final JdbcTemplate jdbc;
   private final LinkRepository links;
@@ -75,9 +82,10 @@ class PostVideos {
 
   /**
    * The Link's page was read and shows these videos: the place among them of the Link's one, or -1.
-   * That is the one it had before, else the first, which is then got unless the Link has a video.
-   * The Link is changed, not saved. {@code quietly}: it says nothing of a video on its way, nor of
-   * one that can't be got, until a Member asks for it.
+   * That is the one it had before, else the first. Its address is kept, and it is got from there
+   * with all the tries, when the Link has no video and it is new, still to be got, or failed: not
+   * one a Member deleted. The Link is changed, not saved. {@code quietly}: it says nothing of a
+   * video on its way, nor of one that can't be got, until a Member asks for it.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   int found(Link link, List<Optional<PageVideo>> videos, boolean quietly) {
@@ -85,34 +93,41 @@ class PostVideos {
       return videos.isEmpty() ? -1 : 0; // The Downloader brings one only of a post with one.
     }
     Optional<Known> known = known(link.id());
-    if (known.isPresent() && known.get().video() != null) {
-      return placeOf(known.get().video(), videos);
-    }
-    if (videos.isEmpty() || videos.get(0).isEmpty()) {
+    String before = known.map(Known::video).orElse(null);
+    int place = before != null ? placeOf(before, videos) : videos.isEmpty() ? -1 : 0;
+    Optional<PageVideo> shown = place < 0 ? Optional.empty() : videos.get(place);
+    if (shown.isEmpty()) {
       if (known.isEmpty() && link.video() == null) {
         link.changeVideoState(VideoState.NOT_VIDEO);
       }
-      return videos.isEmpty() ? -1 : 0;
+      return place;
     }
-    PageVideo first = videos.get(0).get();
-    if (known.isPresent()) {
-      jdbc.update("UPDATE post_video SET video = ? WHERE link_id = ?", first.id(), link.id());
-      return 0;
-    }
-    boolean wanted = link.video() == null;
-    jdbc.update(
-        "INSERT INTO post_video (link_id, video, file, due_at) VALUES (?, ?, ?, ?)",
-        link.id(),
-        first.id(),
-        wanted ? first.file().toString() : null,
-        wanted ? Timestamp.from(clock.instant()) : null);
+    boolean wanted =
+        link.video() == null
+            && (known.isEmpty() || known.get().due() || link.videoState() == VideoState.FAILED);
+    keepAddress(link.id(), shown.get());
     if (wanted) {
-      if (!quietly) {
+      jdbc.update(
+          "UPDATE post_video SET due_at = ?, attempts = 0 WHERE link_id = ?",
+          Timestamp.from(clock.instant()),
+          link.id());
+      if (!quietly || !isQuiet(link)) {
         link.changeVideoState(VideoState.DOWNLOADING);
       }
       events.publishEvent(new VideoWanted());
     }
-    return 0;
+    return place;
+  }
+
+  private void keepAddress(UUID linkId, PageVideo video) {
+    jdbc.update(
+        """
+        INSERT INTO post_video (link_id, video, file) VALUES (?, ?, ?)
+        ON CONFLICT (link_id) DO UPDATE SET video = EXCLUDED.video, file = EXCLUDED.file
+        """,
+        linkId,
+        video.id(),
+        video.file().toString());
   }
 
   private static int placeOf(String video, List<Optional<PageVideo>> videos) {
@@ -122,16 +137,16 @@ class PostVideos {
   private Optional<Known> known(UUID linkId) {
     return jdbc
         .query(
-            "SELECT video FROM post_video WHERE link_id = ?",
-            (row, i) -> new Known(row.getString("video")),
+            "SELECT video, due_at IS NOT NULL AS due FROM post_video WHERE link_id = ?",
+            (row, i) -> new Known(row.getString("video"), row.getBoolean("due")),
             linkId)
         .stream()
         .findFirst();
   }
 
   /**
-   * A Member asks for the video of a Link without one, under the lock: with all the tries again.
-   * One under way is left alone.
+   * A Member asks for the video of a Link without one, under the lock: with all the tries again,
+   * the first by the page as it is now. One under way is left alone.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   void ask(Link link) {
@@ -143,7 +158,7 @@ class PostVideos {
     jdbc.update(
         """
         INSERT INTO post_video (link_id, due_at) VALUES (?, ?)
-        ON CONFLICT (link_id) DO UPDATE SET due_at = EXCLUDED.due_at, file = NULL, attempts = 0
+        ON CONFLICT (link_id) DO UPDATE SET due_at = EXCLUDED.due_at, attempts = 0
         """,
         link.id(),
         Timestamp.from(clock.instant()));
@@ -185,7 +200,8 @@ class PostVideos {
         jdbc
             .query(
                 """
-                SELECT v.link_id, l.address, v.video, v.file, v.attempts
+                SELECT v.link_id, l.address, v.video, v.file, v.attempts,
+                  coalesce(l.video_state = 'CHECKING', FALSE) AS asked
                 FROM post_video v JOIN link l ON l.id = v.link_id
                 WHERE v.due_at <= ?
                 ORDER BY l.video_state IS NULL, v.due_at, v.link_id LIMIT 1 FOR UPDATE OF v
@@ -196,17 +212,15 @@ class PostVideos {
                         row.getString("address"),
                         row.getString("video"),
                         row.getString("file"),
-                        row.getInt("attempts")),
+                        row.getInt("attempts"),
+                        row.getBoolean("asked")),
                 now)
             .stream()
             .findFirst();
     due.ifPresent(
         row ->
             jdbc.update(
-                """
-                UPDATE post_video SET attempts = attempts + 1, due_at = ?, file = NULL
-                WHERE link_id = ?
-                """,
+                "UPDATE post_video SET attempts = attempts + 1, due_at = ? WHERE link_id = ?",
                 Timestamp.from(now.toInstant().plus(PageTries.pauseAfter(row.attempts()))),
                 row.linkId()));
     return due.map(
@@ -216,8 +230,9 @@ class PostVideos {
                 row.address(),
                 row.video(),
                 row.file(),
-                row.attempts() + 1 >= PageTries.MAX,
-                row.attempts() >= PageTries.MAX));
+                row.attempts() == 0 && !row.asked(),
+                PageTries.isLast(row.attempts()),
+                PageTries.isOver(row.attempts())));
   }
 
   /** There is a video, and it begins to arrive; {@code false}: nobody waits for it any more. */
@@ -258,11 +273,21 @@ class PostVideos {
     return wanted;
   }
 
-  /** Getting the video is over without one, unless nobody waits for it any more. */
+  /**
+   * Getting the video is over without one, unless nobody waits for it any more, or it was asked for
+   * or its page read again during that try: it has new ones then.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   void end(UUID linkId, VideoState state) {
-    if (waits(linkId)) {
-      jdbc.update("UPDATE post_video SET due_at = NULL WHERE link_id = ?", linkId);
+    boolean over =
+        jdbc.update(
+                """
+                UPDATE post_video SET due_at = NULL
+                WHERE link_id = ? AND due_at IS NOT NULL AND attempts > 0
+                """,
+                linkId)
+            == 1;
+    if (over) {
       Link link = links.findById(linkId).orElseThrow();
       if (!isQuiet(link) || state == VideoState.NOT_VIDEO) {
         link.changeVideoState(state);

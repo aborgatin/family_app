@@ -86,6 +86,13 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
   }, [rows]);
 }
 
+/** The ids of the Kept page's pictures, without its videos' covers. */
+export function picturesOf({ posts, article }: KeptPage): string[] {
+  return [...posts, ...article].flatMap(({ media }) =>
+    media.flatMap(({ kind, pictureId }) => (kind === 'PICTURE' ? (pictureId ?? []) : [])),
+  );
+}
+
 /** By a Link's id, what the search looks through in its Kept page, each text as `ingredientKey`. */
 export type KeptPageKeys = ReadonlyMap<string, readonly string[]>;
 

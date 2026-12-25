@@ -26,7 +26,7 @@ import { VideoDownload } from './VideoDownload';
 import { LinkMenu } from './LinkMenu';
 import { LinksMissing } from './LinksMissing';
 import { folderPath } from './linksPaths';
-import { hasKeptPage, useAskForPage, useKeptPage } from './useKeptPage';
+import { hasKeptPage, useAskForPage, useKeptPage, type KeptPage } from './useKeptPage';
 import {
   foldersFor,
   shownText,
@@ -36,6 +36,7 @@ import {
   type Link,
   type Links,
 } from './useLinks';
+import { useLeaveGonePicture } from './useOpenPicture';
 
 /**
  * A Link's own screen (`/links/:linkId`), titled with its title or its page's, back to its Folder (to the search
@@ -51,21 +52,31 @@ export function LinkPage() {
   const { t } = useTranslation();
   const { linkId } = useParams();
   const links = useLinks();
+  const page = useKeptPage(linkId ?? '');
+  useLeaveGonePicture(links, linkId, page);
   const { load } = links;
   const link = load.status === 'ready' ? load.value.find(({ id }) => id === linkId) : undefined;
   if (link === undefined) {
     return <LinksMissing loading={load.status === 'loading'} text={t('links.notFound')} />;
   }
-  return <OpenLink key={link.id} link={link} links={links} />;
+  return <OpenLink key={link.id} link={link} links={links} page={page} />;
 }
 
-function OpenLink({ link, links }: { link: Link; links: Links }) {
+function OpenLink({
+  link,
+  links,
+  page,
+}: {
+  link: Link;
+  links: Links;
+  /** As `useKeptPage` gives it. */
+  page: KeptPage | null | undefined;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const from = openedFromBack(useLocation().state);
   const askingForVideo = useAskForVideo(link, links.askForVideo);
   const askingForPage = useAskForPage(link, links.askForPage);
-  const page = useKeptPage(link.id);
 
   const back = from ?? { to: folderPath(link.folderId), title: link.folder.name };
   const picture = <LinkPicture link={link} />;

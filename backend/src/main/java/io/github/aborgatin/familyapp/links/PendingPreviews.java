@@ -87,7 +87,8 @@ class PendingPreviews {
         return Optional.empty();
       }
       DueRow row = due.get(0);
-      if (row.deleted() || row.attempts() >= (row.redo() ? MAX_REDO_ATTEMPTS : PageTries.MAX)) {
+      boolean pageOver = PageTries.isOver(row.attempts());
+      if (row.deleted() || (row.redo() ? row.attempts() >= MAX_REDO_ATTEMPTS : pageOver)) {
         done(row.linkId());
         continue;
       }
@@ -95,8 +96,7 @@ class PendingPreviews {
           "UPDATE pending_link_preview SET attempts = attempts + 1, due_at = ? WHERE link_id = ?",
           Timestamp.from(now.toInstant().plus(PageTries.pauseAfter(row.attempts()))),
           row.linkId());
-      return Optional.of(
-          new Pending(row.linkId(), row.address(), row.redo(), row.attempts() >= PageTries.MAX));
+      return Optional.of(new Pending(row.linkId(), row.address(), row.redo(), pageOver));
     }
   }
 

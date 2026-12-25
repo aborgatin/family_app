@@ -1,6 +1,7 @@
 package io.github.aborgatin.familyapp.links.page;
 
 import io.github.aborgatin.familyapp.links.preview.PageFetch.FetchedPage;
+import io.github.aborgatin.familyapp.links.preview.PictureFetch;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +33,7 @@ final class ArticlePictures {
       List.of("data-src", "data-original", "data-lazy-src", "src");
 
   /** As wide as the app keeps pictures; the original may be too large to be got. */
-  private static final int WIDE_ENOUGH = 1600;
+  private static final int WIDE_ENOUGH = PictureFetch.LONGEST_SIDE;
 
   private static final int AN_ICON = 100;
 

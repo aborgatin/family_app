@@ -1,6 +1,6 @@
-import { resolveObjectURL } from 'node:buffer';
 import { http, HttpResponse } from 'msw';
 import { fakeCaches } from './cacheStorage';
+import { holdable, shownPicture } from './pictures';
 import { server } from './server';
 
 /*
@@ -18,13 +18,13 @@ const PATH = '/api/links/kept-pages/pictures/';
 export function postPicturesServer() {
   const requests: string[] = [];
   let failure: number | undefined;
-  let held: Promise<void> | undefined;
+  const answers = holdable();
   server.use(
     http.get(`${PATH}:pictureId`, async ({ params }) => {
       const pictureId = String(params.pictureId);
       requests.push(pictureId);
       const status = failure;
-      await held;
+      await answers.released();
       return status === undefined
         ? new HttpResponse(pictureId, { headers: { 'Content-Type': 'image/jpeg' } })
         : HttpResponse.json({ code: 'link.picture_not_found', params: {} }, { status });
@@ -39,26 +39,13 @@ export function postPicturesServer() {
       failure = undefined;
     },
     /** The server holds back every picture until the returned function is called. */
-    hold(): () => void {
-      let release = () => {};
-      held = new Promise((resolve) => {
-        release = resolve;
-      });
-      return () => {
-        held = undefined;
-        release();
-      };
-    },
+    hold: answers.hold,
   };
 }
 
 /** The ids of the pictures on show in `element`, in order; those still on their way aren't. */
 export async function picturesIn(element: Element): Promise<string[]> {
-  return Promise.all(
-    [...element.querySelectorAll('img')].map(
-      async ({ src }) => (await resolveObjectURL(src)?.text()) ?? 'gone',
-    ),
-  );
+  return Promise.all([...element.querySelectorAll('img')].map(shownPicture));
 }
 
 /** The ids of the pictures kept on the device, sorted. */

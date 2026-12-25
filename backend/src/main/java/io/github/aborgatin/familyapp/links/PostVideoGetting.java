@@ -8,7 +8,6 @@ import io.github.aborgatin.familyapp.links.page.Sources;
 import io.github.aborgatin.familyapp.links.page.Sources.Reading;
 import io.github.aborgatin.familyapp.links.preview.VideoFetch;
 import io.github.aborgatin.familyapp.links.video.CheckedVideo;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -16,7 +15,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -27,7 +25,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Gets the videos the app gets itself ({@link PostVideos}, ticket #314): one at a time, on a thread
@@ -46,8 +43,7 @@ class PostVideoGetting {
   private final Sources sources;
   private final VideoFetch fetch;
   private final KeptVideos videos;
-  private final SyncLock lock;
-  private final TransactionTemplate transaction;
+  private final LockedChanges changes;
 
   private final BackgroundLoop loop;
 
@@ -56,14 +52,12 @@ class PostVideoGetting {
       Sources sources,
       VideoFetch fetch,
       KeptVideos videos,
-      SyncLock lock,
-      TransactionTemplate transaction) {
+      LockedChanges changes) {
     this.pending = pending;
     this.sources = sources;
     this.fetch = fetch;
     this.videos = videos;
-    this.lock = lock;
-    this.transaction = transaction;
+    this.changes = changes;
     this.loop = new BackgroundLoop("post-videos", this::getDue);
   }
 
@@ -118,15 +112,34 @@ class PostVideoGetting {
   }
 
   private void get(Pending video) throws IOException {
-    Optional<PageVideo> found =
-        video.video() != null && video.file() != null
-            ? Optional.of(new PageVideo(video.video(), URI.create(video.file())))
-            : readAgain(video);
+    Optional<PageVideo> found = find(video);
     if (found.isEmpty()) {
       end(video, VideoState.NOT_VIDEO);
-    } else if (locked(() -> pending.arriving(video.linkId()))) {
+    } else if (changes.makeIf(() -> pending.arriving(video.linkId()))) {
       fetch.get(
           found.get().file(), (file, size) -> keep(video.linkId(), found.get().id(), file, size));
+    }
+  }
+
+  /**
+   * The Link's video at the address its page names now, which is good for some time only; where the
+   * page can't be read, as one that came from home, at the address it named before.
+   */
+  private Optional<PageVideo> find(Pending video) throws IOException {
+    Optional<PageVideo> before =
+        video.video() == null || video.file() == null
+            ? Optional.empty()
+            : Optional.of(new PageVideo(video.video(), URI.create(video.file())));
+    if (video.fresh() && before.isPresent()) {
+      return before;
+    }
+    try {
+      return readAgain(video);
+    } catch (IOException e) {
+      if (before.isEmpty()) {
+        throw e;
+      }
+      return before;
     }
   }
 
@@ -162,19 +175,6 @@ class PostVideoGetting {
   }
 
   private void end(Pending video, VideoState state) {
-    locked(
-        () -> {
-          pending.end(video.linkId(), state);
-          return true;
-        });
-  }
-
-  private boolean locked(BooleanSupplier change) {
-    return Boolean.TRUE.equals(
-        transaction.execute(
-            status -> {
-              lock.lock();
-              return change.getAsBoolean();
-            }));
+    changes.make(() -> pending.end(video.linkId(), state));
   }
 }

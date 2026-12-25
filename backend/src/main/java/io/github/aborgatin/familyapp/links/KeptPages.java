@@ -127,17 +127,23 @@ class KeptPages implements SyncableTable {
   /**
    * A Member asks for the Link's page to be read, never tried or after its tries are over, or to
    * have the Kept page there is got again: now, with all its tries, also when the rest of one kept
-   * in part was still to be read. While it is {@code SAVING} already, or waits for the home
-   * downloader, nothing changes. Of a site that is no source it is an article, while the trial is
-   * on ({@link Sources#mayHaveArticle}). {@code link.source_unknown} when the app can't read such
-   * an address.
+   * in part was still to be read. While it is {@code SAVING} already nothing changes; one that
+   * waits for the home downloader has no new try, but the Link says so from now on, also of a rest
+   * that waited without a word. Of a site that is no source it is an article, while the trial is on
+   * ({@link Sources#mayHaveArticle}). {@code link.source_unknown} when the app can't read such an
+   * address.
    */
   void ask(Link link) {
     if (!canRead(link) && !sources.mayHaveArticle(link.address())) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.source_unknown", Map.of("linkId", link.id().toString()));
     }
-    if (link.pageState() == PageState.SAVING || pending.isForHome(link.id())) {
+    if (link.pageState() == PageState.SAVING) {
+      return;
+    }
+    if (pending.isForHome(link.id())) {
+      link.changePageState(PageState.WAITING_FOR_HOME);
+      links.saveAndFlush(link);
       return;
     }
     link.changePageState(PageState.SAVING);
@@ -255,7 +261,8 @@ class KeptPages implements SyncableTable {
 
   /**
    * Whether a Member waits for the Link's page, as they saved the Link just now or asked for it.
-   * Not for the rest of one kept in part, nor for that of a Link saved before Kept pages.
+   * Not for the rest of one kept in part, until they ask, nor for that of a Link saved before Kept
+   * pages.
    */
   private static boolean isAwaited(Link link) {
     return link.pageState() == PageState.SAVING || link.pageState() == PageState.WAITING_FOR_HOME;

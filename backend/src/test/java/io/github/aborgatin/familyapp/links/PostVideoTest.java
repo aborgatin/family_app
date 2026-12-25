@@ -389,16 +389,166 @@ class PostVideoTest extends PreviewTest {
   }
 
   @Test
-  void aMemberTriesAFailedOneAgain() throws Exception {
+  void aMemberTriesAFailedOneAgainWithTheAddressThePageNamesThen() throws Exception {
     byte[] file = VideoFiles.ofCodec("hev1");
     save(ThreadsPage.of("olga.hike", "Аптечка").shows(1, videoAt(FILE, file)));
     awaitVideoState("FAILED");
+    String shown = videoAt(SECOND, VideoFiles.H264);
+    internet.page(POST, ThreadsPage.of("olga.hike", "Аптечка").shows(1, shown).html());
+
+    TestDownloader.askFor(boris, film);
+
+    assertPlays(awaitVideo(), VideoFiles.H264);
+    assertThat(internet.requests(FILE)).isEqualTo(1);
+    assertThat(TestDownloader.of(mvc).take()).isNull();
+  }
+
+  // Of a page only the computer at home gets
+
+  static final String SECOND = "http://video.example/first.mp4?e=2";
+
+  /** At home the site gives the post, with its video's file at this address. */
+  HomeComputer givesAtHome(String file) {
+    HomeComputer home = new HomeComputer(mvc);
+    home.gives(POST, ThreadsPage.of("olga.hike", "Аптечка").shows(1, video(COVER, file)).html());
+    return home;
+  }
+
+  /** «film», whose post refuses the server to the end and came from home. */
+  void saveFromHome() throws Exception {
+    internet.answers(POST, 403, "text/html", new byte[0]);
+    save(POST);
+    everyTry("SAVING", "WAITING_FOR_HOME");
+    assertThat(givesAtHome(FILE).finishNext()).isEqualTo("KEPT");
+  }
+
+  /** «film», whose post came from home and whose video had all its tries in vain. */
+  void saveFromHomeInVain() throws Exception {
+    internet.answers(FILE, 503, "text/plain", new byte[0]);
+    saveFromHome();
+    othersTried();
+    clock.later(Duration.ofMinutes(1));
+    othersTried();
+    clock.later(Duration.ofHours(1));
+    othersTried();
+    assertOnlyThePost("FAILED");
+    assertThat(internet.requests(FILE)).isEqualTo(3);
+  }
+
+  /** A Member has the page got again, which waits for home then. */
+  void pageAskedForAgain() throws Exception {
+    ask(boris, film, 204);
+    everyTry("SAVING", "WAITING_FOR_HOME");
+  }
+
+  @Test
+  void aVideoOfAPageFromHomeIsTriedAgainAtTheAddressThatCame() throws Exception {
+    internet.answers(FILE, 503, "text/plain", new byte[0]);
+    saveFromHome();
+    othersTried();
+    assertOnlyThePost("DOWNLOADING");
+    internet.answers(FILE, 200, "video/mp4", VideoFiles.H264);
+
+    clock.later(Duration.ofMinutes(1));
+    othersTried();
+
+    assertPlays(awaitVideo(), VideoFiles.H264);
+  }
+
+  @Test
+  void aMemberTriesAFailedOneOfAPageFromHomeAgain() throws Exception {
+    saveFromHomeInVain();
     internet.answers(FILE, 200, "video/mp4", VideoFiles.H264);
 
     TestDownloader.askFor(boris, film);
 
     assertPlays(awaitVideo(), VideoFiles.H264);
-    assertThat(TestDownloader.of(mvc).take()).isNull();
+  }
+
+  @Test
+  void aFailedOneIsTriedAgainAtTheAddressAPageGotAgainBrings() throws Exception {
+    saveFromHomeInVain();
+    internet.answers(SECOND, 200, "video/mp4", VideoFiles.H264);
+
+    pageAskedForAgain();
+    assertThat(givesAtHome(SECOND).finishNext()).isEqualTo("KEPT");
+
+    assertPlays(awaitVideo(), VideoFiles.H264);
+    assertThat(places()).containsExactly("1/1");
+    assertThat(internet.requests(FILE)).isEqualTo(3);
+    assertThat(internet.requests(SECOND)).isEqualTo(1);
+  }
+
+  /** The page comes twice from home, as a picture of it gave no answer there the first time. */
+  @Test
+  void oneStillToBeTriedIsGotAtOnceAtTheAddressThePageBringsThen() throws Exception {
+    String refused = "http://pictures.example/refused.jpg";
+    internet.answers(refused, 403, "text/plain", new byte[0]);
+    internet.answers(POST, 403, "text/html", new byte[0]);
+    internet.answers(FILE, 503, "text/plain", new byte[0]);
+    internet.answers(SECOND, 200, "video/mp4", VideoFiles.H264);
+    save(POST);
+    everyTry("SAVING", "WAITING_FOR_HOME");
+    HomeComputer home = new HomeComputer(mvc);
+    home.says(refused, "NO_CONNECTION");
+    ThreadsPage page = ThreadsPage.of("olga.hike", "Аптечка");
+    home.gives(POST, page.shows(1, video(COVER, FILE), picture(refused)).html());
+    assertThat(home.finishNext()).isEqualTo("LATER");
+    othersTried();
+    clock.later(Duration.ofMinutes(10));
+    othersTried(); // The next try is in an hour.
+    assertThat(internet.requests(FILE)).isEqualTo(2);
+
+    home.gives(POST, page.shows(1, video(COVER, SECOND), picture(refused)).html());
+    home.gives(refused, "image/jpeg", Photos.jpeg(200, 300));
+    assertThat(home.finishNext()).isEqualTo("KEPT");
+
+    assertPlays(awaitVideo(), VideoFiles.H264);
+    assertThat(internet.requests(FILE)).isEqualTo(2);
+  }
+
+  @Test
+  void theEndOfTheLastTryDoesNotEndThoseAtAnAddressThatCameMeanwhile() throws Exception {
+    internet.answers(FILE, 503, "text/plain", new byte[0]);
+    internet.answers(SECOND, 200, "video/mp4", VideoFiles.H264);
+    saveFromHome();
+    othersTried();
+    clock.later(Duration.ofMinutes(1));
+    othersTried();
+    CountDownLatch getting = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    internet.held(FILE, getting, answer);
+    pageAskedForAgain(); // An hour later.
+    String other = ThreadsPage.address("olga.hike", 50);
+    String shown = videoAt("http://video.example/other.mp4", VideoFiles.HEVC);
+    internet.page(other, ThreadsPage.at("olga.hike", 50, "Потом").shows(50, shown).html());
+    pushApplied(anna, link(UUID.randomUUID(), annasOwn, other)); // Those due are got at once.
+    assertThat(getting.await(10, TimeUnit.SECONDS)).isTrue();
+
+    assertThat(givesAtHome(SECOND).finishNext()).isEqualTo("KEPT");
+    answer.countDown();
+
+    assertPlays(awaitVideo(), VideoFiles.H264);
+  }
+
+  @Test
+  void aDeletedOneStaysDeletedWhenThePageComesFromHomeAgainAndCanBeAskedFor() throws Exception {
+    internet.answers(FILE, 200, "video/mp4", VideoFiles.H264);
+    internet.answers(SECOND, 200, "video/mp4", VideoFiles.H264);
+    saveFromHome();
+    awaitVideo();
+    deleteVideo();
+
+    pageAskedForAgain();
+    assertThat(givesAtHome(SECOND).finishNext()).isEqualTo("KEPT");
+    othersTried();
+
+    assertOnlyThePost(null);
+    assertThat(internet.requests(SECOND)).isZero();
+    TestDownloader.askFor(boris, film);
+    assertPlays(awaitVideo(), VideoFiles.H264);
+    assertThat(internet.requests(FILE)).isEqualTo(1);
+    assertThat(internet.requests(SECOND)).isEqualTo(1);
   }
 
   // Deleted

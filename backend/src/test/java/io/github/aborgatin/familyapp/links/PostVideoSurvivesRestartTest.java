@@ -38,7 +38,7 @@ class PostVideoSurvivesRestartTest {
 
   static final CountDownLatch beingGot = new CountDownLatch(1);
 
-  /** The sites; in the first run the video never comes. */
+  /** The sites; in the first run the video never comes, in the second the post is refused. */
   @TestConfiguration(proxyBeanMethods = false)
   static class Sites {
 
@@ -56,9 +56,12 @@ class PostVideoSurvivesRestartTest {
       internet.answers(FILE, 200, "video/mp4", VideoFiles.H264);
       if (beingGot.getCount() > 0) {
         internet.neverAnswers(FILE, beingGot);
+        internet.page(
+            POST,
+            ThreadsPage.of("olga.hike", "Раз").shows(1, ThreadsPage.video(COVER, FILE)).html());
+      } else {
+        internet.answers(POST, 403, "text/html", new byte[0]);
       }
-      internet.page(
-          POST, ThreadsPage.of("olga.hike", "Раз").shows(1, ThreadsPage.video(COVER, FILE)).html());
       return internet;
     }
   }

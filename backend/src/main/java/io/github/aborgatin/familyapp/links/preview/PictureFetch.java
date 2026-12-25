@@ -20,9 +20,12 @@ public class PictureFetch {
 
   private static final Logger log = LoggerFactory.getLogger(PictureFetch.class);
 
-  /** Sharp enough to read a slide's text full screen; the bytes are far above a usual one's. */
+  /** The longest side kept, in pixels: sharp enough to read a slide's text full screen. */
+  public static final int LONGEST_SIDE = 1600;
+
+  /** The bytes are far above a usual one's. */
   private final SmallPictures pictures =
-      new SmallPictures(List.of(1600, 1280, 960), 1024 * 1024, PagePreviews.PICTURE_LIMITS);
+      new SmallPictures(List.of(LONGEST_SIDE, 1280, 960), 1024 * 1024, PagePreviews.PICTURE_LIMITS);
 
   private final SafeFetch fetch;
 

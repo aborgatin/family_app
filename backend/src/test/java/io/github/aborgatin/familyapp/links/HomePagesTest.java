@@ -574,17 +574,66 @@ class HomePagesTest extends PreviewTest {
     assertThat(home.downloader.takePage()).isNull();
   }
 
-  @Test
-  void askingForAPageKeptInPartWhoseRestWaitsForHomeChangesNothing() throws Exception {
+  /** «film» as {@link #keptInPart}, once a Member asked for it again. */
+  private void keptInPartAndAskedFor() throws Exception {
     keptInPart();
     long asked = internet.requests(ThreadsPage.address("olga.hike", 22));
 
     ask(boris, film, 204);
     pagesRead();
 
-    assertKept(true, numbered(7, 25));
+    assertThat(state()).isEqualTo(WAITING);
+    assertThat(kept(boris, film)).containsEntry("parts", posts(numbered(7, 25)));
     assertThat(internet.requests(ThreadsPage.address("olga.hike", 22))).isEqualTo(asked);
-    assertThat(home.downloader.takePage()).isNotNull();
+  }
+
+  @Test
+  void askingForAPageKeptInPartWhoseRestWaitsForHomeSaysThatItComesLater() throws Exception {
+    keptInPartAndAskedFor();
+    for (int n : new int[] {22, 7, 1}) {
+      home.gives(
+          ThreadsPage.address("olga.hike", n), ThreadsPage.within("olga.hike", n, TEXTS).html());
+    }
+
+    assertThat(home.finishNext()).isEqualTo("KEPT");
+
+    assertKept(false, TEXTS);
+  }
+
+  @Test
+  void aPageKeptInPartAskedForThatIsRefusedAtHomeSaysSo() throws Exception {
+    keptInPartAndAskedFor();
+    home.says(ThreadsPage.address("olga.hike", 22), "403");
+
+    assertThat(home.finishNext()).isEqualTo("FAILED");
+
+    assertThat(state()).isEqualTo("FAILED");
+    assertThat(kept(boris, film)).containsEntry("parts", posts(numbered(7, 25)));
+  }
+
+  // The trial of articles, which is off
+
+  @Test
+  void anArticleStillToBeReadWhenTheTrialEndedDoesNotWaitForHome() throws Exception {
+    save(ArticlePage.ADDRESS);
+    KeptPageRows.queue(jdbc, film, ArticlePage.ADDRESS, "SAVING");
+
+    pagesRead();
+
+    assertThat(state()).isEqualTo("FAILED");
+    assertThat(home.downloader.takePage()).isNull();
+  }
+
+  @Test
+  void anArticleThatWaitedForHomeWhenTheTrialEndedHasFailedWhetherOrNotAnyoneIsThere()
+      throws Exception {
+    save(ArticlePage.ADDRESS);
+    KeptPageRows.queue(jdbc, film, ArticlePage.ADDRESS, WAITING);
+
+    pages.endLost(); // What the app does by itself every few minutes.
+
+    assertThat(state()).isEqualTo("FAILED");
+    assertThat(home.downloader.takePage()).isNull();
   }
 
   /** A Member asked for it, wherever it then comes from: its text may be another. */

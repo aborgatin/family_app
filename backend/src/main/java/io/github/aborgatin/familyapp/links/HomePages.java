@@ -2,6 +2,7 @@ package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.links.downloader.Downloader;
 import io.github.aborgatin.familyapp.links.downloader.DownloaderKeys;
+import io.github.aborgatin.familyapp.links.page.Sources;
 import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -30,12 +31,16 @@ class HomePages {
 
   private record Running(UUID linkId, int takings) {}
 
+  /** A job nobody is at. */
+  private record Idle(UUID linkId, boolean over) {}
+
   private final JdbcTemplate jdbc;
   private final KeptPages pages;
   private final SyncLock lock;
   private final Clock clock;
   private final DownloaderKeys keys;
   private final SavedLinksPace pace;
+  private final Sources sources;
 
   HomePages(
       JdbcTemplate jdbc,
@@ -43,13 +48,15 @@ class HomePages {
       SyncLock lock,
       Clock clock,
       DownloaderKeys keys,
-      SavedLinksPace pace) {
+      SavedLinksPace pace,
+      Sources sources) {
     this.jdbc = jdbc;
     this.pages = pages;
     this.lock = lock;
     this.clock = clock;
     this.keys = keys;
     this.pace = pace;
+    this.sources = sources;
   }
 
   /**
@@ -144,8 +151,8 @@ class HomePages {
 
   /**
    * Ends the jobs nobody is at that were lost too often, or that nobody took in time, or whose home
-   * downloader was turned off. Every {@link #take} does it, and {@link LostDownloads} for when none
-   * comes.
+   * downloader was turned off, or the trial of articles. Every {@link #take} does it, and {@link
+   * LostDownloads} for when none comes.
    */
   @Transactional
   void endLost() {
@@ -158,17 +165,24 @@ class HomePages {
 
   private List<UUID> over() {
     Timestamp now = Timestamp.from(clock.instant());
-    return jdbc.queryForList(
-        """
-        SELECT link_id FROM pending_kept_page
-        WHERE for_home AND (take_id IS NULL OR lapses_at <= ?)
-          AND (takings >= ? OR gives_up_at <= ? OR NOT ?)
-        """,
-        UUID.class,
-        now,
-        Takings.MAX_AT_HOME,
-        now,
-        keys.home());
+    return jdbc
+        .query(
+            """
+            SELECT link_id, address, takings >= ? OR gives_up_at <= ? OR NOT ? AS over
+            FROM pending_kept_page WHERE for_home AND (take_id IS NULL OR lapses_at <= ?)
+            """,
+            (row, i) ->
+                new Idle(
+                    row.getObject("link_id", UUID.class),
+                    row.getBoolean("over") || sources.isArticleTurnedOff(row.getString("address"))),
+            Takings.MAX_AT_HOME,
+            now,
+            keys.home(),
+            now)
+        .stream()
+        .filter(Idle::over)
+        .map(Idle::linkId)
+        .toList();
   }
 
   private Optional<Running> running(UUID takeId) {

@@ -4,8 +4,15 @@ import { ArticleRow, GroupedSection, LinkStateScope, Page, Sections, TextRow } f
 import { LinksMissing } from './LinksMissing';
 import { linkPath } from './linksPaths';
 import { PostMedia } from './PostMedia';
-import { isArticle, keptPageHeading, keptPageMessages, useKeptPage } from './useKeptPage';
+import {
+  isArticle,
+  keptPageHeading,
+  keptPageMessages,
+  useKeptPage,
+  type KeptPage,
+} from './useKeptPage';
 import { useLinks, type Link } from './useLinks';
+import { useLeaveGonePicture } from './useOpenPicture';
 
 /**
  * A Link's Kept page to read (`/links/:linkId/read`), titled with who wrote it and how many posts
@@ -17,17 +24,20 @@ import { useLinks, type Link } from './useLinks';
 export function LinkReadingPage() {
   const { t } = useTranslation();
   const { linkId } = useParams();
-  const { load } = useLinks();
+  const links = useLinks();
+  const page = useKeptPage(linkId ?? '');
+  useLeaveGonePicture(links, linkId, page);
+  const { load } = links;
   const link = load.status === 'ready' ? load.value.find(({ id }) => id === linkId) : undefined;
   if (link === undefined) {
     return <LinksMissing loading={load.status === 'loading'} text={t('links.notFound')} />;
   }
-  return <Reading link={link} />;
+  return <Reading link={link} page={page} />;
 }
 
-function Reading({ link }: { link: Link }) {
+/** `page`: as `useKeptPage` gives it. */
+function Reading({ link, page }: { link: Link; page: KeptPage | null | undefined }) {
   const { t } = useTranslation();
-  const page = useKeptPage(link.id);
   const from: unknown = useLocation().state;
   const path = linkPath(link.id);
   const back = { to: path, title: t('links.link') };

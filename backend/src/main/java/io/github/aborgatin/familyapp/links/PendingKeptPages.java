@@ -101,8 +101,8 @@ class PendingKeptPages {
             new Pending(
                 row.linkId(),
                 row.address(),
-                row.attempts() + 1 >= PageTries.MAX,
-                row.attempts() >= PageTries.MAX));
+                PageTries.isLast(row.attempts()),
+                PageTries.isOver(row.attempts())));
   }
 
   private Optional<DueRow> longestDue(Timestamp now, boolean savedBeforeToo) {

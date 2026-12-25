@@ -36,7 +36,6 @@ const SITES: readonly { host: string; kind: LinkSourceKind }[] = [
   { host: 'youtu.be', kind: 'youtube' },
   { host: 't.me', kind: 'telegram' },
   { host: 'telegram.me', kind: 'telegram' },
-  { host: 'telegram.org', kind: 'telegram' },
   { host: 'threads.com', kind: 'threads' },
   { host: 'threads.net', kind: 'threads' },
 ];

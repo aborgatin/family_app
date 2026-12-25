@@ -7,7 +7,6 @@ import io.github.aborgatin.familyapp.links.preview.PagePreviews.NotNowException;
 import io.github.aborgatin.familyapp.links.preview.PagePreviews.PagePreview;
 import io.github.aborgatin.familyapp.links.preview.PageTexts;
 import io.github.aborgatin.familyapp.links.preview.PageTexts.ReadTitle;
-import io.github.aborgatin.familyapp.sync.SyncLock;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,7 +20,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Gives saved Links their page's title, description and picture (spec #235 "Preview", ticket #263).
@@ -47,8 +45,7 @@ class LinkPreviews {
   private final PagePreviews pages;
   private final LinkPictures pictures;
   private final LinkRepository links;
-  private final SyncLock lock;
-  private final TransactionTemplate transaction;
+  private final LockedChanges changes;
 
   private final BackgroundLoop loop;
 
@@ -57,14 +54,12 @@ class LinkPreviews {
       PagePreviews pages,
       LinkPictures pictures,
       LinkRepository links,
-      SyncLock lock,
-      TransactionTemplate transaction) {
+      LockedChanges changes) {
     this.pending = pending;
     this.pages = pages;
     this.pictures = pictures;
     this.links = links;
-    this.lock = lock;
-    this.transaction = transaction;
+    this.changes = changes;
     this.loop = new BackgroundLoop("link-previews", this::readDue);
   }
 
@@ -108,7 +103,7 @@ class LinkPreviews {
 
   private void read(Pending page) {
     if (page.redo() && (page.triesOver() || !PageTexts.isInstagram(page.address()))) {
-      transaction.executeWithoutResult(status -> write(page, PagePreview.NOTHING, null));
+      changes.make(() -> write(page, PagePreview.NOTHING, null));
       return;
     }
     PagePreview preview;
@@ -127,7 +122,7 @@ class LinkPreviews {
     }
     UUID pictureId = preview.picture() == null ? null : pictures.store(preview.picture());
     try {
-      transaction.executeWithoutResult(status -> write(page, preview, pictureId));
+      changes.make(() -> write(page, preview, pictureId));
     } finally {
       // The Link is gone by now or keeps its own, or the write failed.
       pictures.deleteUnused(pictureId);
@@ -136,7 +131,6 @@ class LinkPreviews {
 
   /** Gives the Link what was read, and ends its row with it: a Link is never redone twice. */
   private void write(Pending page, PagePreview preview, @Nullable UUID pictureId) {
-    lock.lock();
     links
         .findById(page.linkId())
         .filter(link -> !link.deleted())

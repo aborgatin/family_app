@@ -3,12 +3,19 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openedFrom } from '@/shared/ui';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, seedKeptPage, keptPicture, linkRow, type KeptPostSeed } from '@/test/links';
+import {
+  folderRow,
+  keptPage,
+  keptPicture,
+  linkRow,
+  seedKeptPage,
+  type KeptPostSeed,
+} from '@/test/links';
 import { layOutStrips, scrollStrip } from '@/test/pictureStrip';
 import { picturesIn, postPicturesServer } from '@/test/postPictures';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import { syncServer } from '@/test/syncServer';
+import { announceChanges, syncServer } from '@/test/syncServer';
 import { layOutLines } from '@/test/textLines';
 
 // A post's picture full screen (spec #305, ticket #311), opened from the Link's screen and from the
@@ -115,6 +122,77 @@ describe('A post’s picture', () => {
 
     await noViewer();
     expect(app.location()).toBe(LINK);
+  });
+
+  describe.each([
+    ['the Link’s screen', LINK],
+    ['the reading screen', `${LINK}/read`],
+  ])('that goes while it is open, on %s', (_, screenPath) => {
+    async function openedOverFolders() {
+      seedKept({ text: 'Раз', media: [keptPicture('a')] }, 'Два');
+      const user = userEvent.setup();
+      const app = renderApp('/links');
+      await act(() => app.router.navigate(screenPath));
+      await user.click(await picture('Фото'));
+      await viewer('Фото');
+      return app;
+    }
+    /** The browser's next back leaves the screen itself. */
+    async function expectOneBackToFolders(app: Awaited<ReturnType<typeof openedOverFolders>>) {
+      await noViewer();
+      await waitFor(() => {
+        expect(app.router.state.location.state).toBeNull();
+      });
+      expect(app.location()).toBe(screenPath);
+      await act(() => app.router.navigate(-1));
+      expect(app.location()).toBe('/links');
+    }
+
+    it('takes its step in the history with it, as the post is got again', async () => {
+      const app = await openedOverFolders();
+
+      seedKept({ text: 'Раз', media: [keptPicture('b')] }, 'Два');
+      await announceChanges();
+
+      await expectOneBackToFolders(app);
+    });
+
+    it('does so as the post is deleted', async () => {
+      const app = await openedOverFolders();
+
+      syncServer.change('kept_page', keptPage(post, '', []).page.id, 'deleted');
+      syncServer.change('link', post.id, { keptPosts: null, keptPictures: null });
+      await announceChanges();
+
+      await expectOneBackToFolders(app);
+    });
+
+    it('does so as the Link is deleted', async () => {
+      const app = await openedOverFolders();
+
+      syncServer.change('link', post.id, 'deleted');
+      await announceChanges();
+
+      await expectOneBackToFolders(app);
+    });
+
+    it('is waited for while the post isn’t here yet, and stays when only the rest of it changes', async () => {
+      seedKept({ text: 'Раз', media: [keptPicture('a')] }, 'Два');
+      const release = syncServer.holdPulls();
+      const app = renderApp('/links');
+      const state = { openPicture: 'a' }; // As after a reload.
+      await act(() => app.router.navigate(screenPath, { state }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      release();
+
+      await viewer('Фото');
+      syncServer.change('link', post.id, { keptIncomplete: true });
+      await announceChanges();
+      expect(await screen.findByText('Сохранено не полностью')).toBeInTheDocument();
+      expect(await viewer('Фото')).toBeInTheDocument();
+      expect(app.router.state.location.state).toEqual(state);
+    });
   });
 
   it('is counted among the pictures: a video has no place full screen, and doesn’t open it', async () => {

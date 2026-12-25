@@ -70,6 +70,8 @@ describe('A Link’s source', () => {
     ['https://www.threads.net/t/abc', 'threads', 'threads.net'],
     ['http://Threads.net/@olga.hike', 'threads', 'threads.net'],
     ['https://notthreads.com/a', 'web', 'notthreads.com'],
+    // Telegram's own site, which has no posts.
+    ['https://telegram.org/blog/a', 'web', 'telegram.org'],
     ['https://Shop.Example:8080/a', 'web', 'shop.example'],
     ['https://name:word@пример.рф/a', 'web', 'пример.рф'],
     ['https://notyoutube.com/a', 'web', 'notyoutube.com'],
@@ -83,6 +85,7 @@ describe('A Link’s source', () => {
     ['https://instagr.am/p/abc', 'Instagram'],
     ['https://t.me/channel/1', 'Telegram'],
     ['https://telegram.me/channel/1', 'Telegram'],
+    ['https://telegram.org/blog/a', 'telegram.org'],
     ['https://threads.com/share/abc', 'Threads'],
     ['https://www.threads.net/t/abc', 'Threads'],
     ['https://www.youtube.com/watch?v=abc', 'youtube.com'],

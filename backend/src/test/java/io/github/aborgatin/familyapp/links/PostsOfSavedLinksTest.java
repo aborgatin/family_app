@@ -10,6 +10,7 @@ import io.github.aborgatin.familyapp.LockWaits;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.links.EarlierInstallation.Running;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
+import io.github.aborgatin.familyapp.recipes.Photos;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -485,6 +486,39 @@ class PostsOfSavedLinksTest {
 
       assertThat(PreviewTest.kept(app.anna(), saved)).containsEntry("parts", posts("Раз"));
       assertThat(app.added()).extracting(LinkAdded::linkId).doesNotContain(saved);
+    }
+  }
+
+  /** The page comes twice, as its picture gave no answer at home the first time. */
+  @Test
+  void aVideoTriedAgainAtTheAddressHomeBringsAgainSaysNothingEither() throws Exception {
+    UUID saved = saved(1);
+    String refused = "http://pictures.example/refused.jpg";
+    String fresh = "http://video.example/fresh.mp4";
+
+    try (Running app = installation.start(Duration.ZERO, PostsOfSavedLinksTest::refused, HOME)) {
+      triedInVain(app);
+      for (String address : List.of(refused, file(1), fresh)) {
+        app.internet().answers(address, 403, "text/plain", new byte[0]);
+      }
+      HomeComputer home = new HomeComputer(app.mvc());
+      home.says(refused, "NO_CONNECTION");
+      ThreadsPage page = ThreadsPage.of("olga.hike", "Раз");
+      String picture = ThreadsPage.picture(refused);
+      home.gives(address(1), page.shows(1, ThreadsPage.video(refused, file(1)), picture).html());
+      assertThat(home.finishNext()).isEqualTo("LATER");
+      LockWaits.waitUntil(() -> app.internet().requests().contains(file(1)));
+      videoOfALinkSavedNow(app, 9);
+      app.clock().later(Duration.ofMinutes(10));
+
+      home.gives(address(1), page.shows(1, ThreadsPage.video(refused, fresh), picture).html());
+      home.gives(refused, "image/jpeg", Photos.jpeg(200, 300));
+      assertThat(home.finishNext()).isEqualTo("KEPT");
+      LockWaits.waitUntil(() -> app.internet().requests().contains(fresh));
+      videoOfALinkSavedNow(app, 8);
+
+      assertThat(app.field(saved, "keptPosts")).isEqualTo(1);
+      assertThat(app.field(saved, "videoState")).isNull();
     }
   }
 
