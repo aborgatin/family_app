@@ -53,10 +53,11 @@ class InstagramReader implements SourceReader {
   @Override
   public boolean knows(URI address) {
     String path = address.getPath();
-    return isInstagram(address) && (POST.matcher(path).matches() || SHARED.matcher(path).matches());
+    return isAtSource(address) && (POST.matcher(path).matches() || SHARED.matcher(path).matches());
   }
 
-  private static boolean isInstagram(URI address) {
+  @Override
+  public boolean isAtSource(URI address) {
     return PageTexts.isInstagram(address.toString());
   }
 
@@ -70,9 +71,9 @@ class InstagramReader implements SourceReader {
   }
 
   /** Where the shared address redirects to: a post, or something else of Instagram's. */
-  private static URI ledTo(URI shared, PageFetch pages) throws NotReadException {
+  private URI ledTo(URI shared, PageFetch pages) throws NotReadException {
     URI address = pages.get(shared).address();
-    if (!isInstagram(address) || SHARED.matcher(address.getPath()).matches()) {
+    if (!isAtSource(address) || SHARED.matcher(address.getPath()).matches()) {
       throw NotReadException.refusal("not led to the post");
     }
     return address;

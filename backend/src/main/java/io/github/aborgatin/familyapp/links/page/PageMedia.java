@@ -18,6 +18,10 @@ public record PageMedia(KeptMedia.Kind kind, Optional<URI> picture, Optional<Pag
     return new PageMedia(kind, PageFetch.address(address), Optional.empty());
   }
 
+  static PageMedia picture(URI address) {
+    return new PageMedia(KeptMedia.Kind.PICTURE, Optional.of(address), Optional.empty());
+  }
+
   /** A video of a source that gives its file; {@code cover} and {@code file} as the page writes. */
   static PageMedia video(@Nullable String cover, String id, @Nullable String file) {
     return new PageMedia(

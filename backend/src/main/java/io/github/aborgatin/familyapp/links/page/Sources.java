@@ -9,7 +9,10 @@ import java.util.Optional;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
-/** The sources whose posts the app keeps: every {@link SourceReader}. */
+/**
+ * The sources whose posts the app keeps, every {@link SourceReader}, and on any other site articles
+ * ({@link ArticleReader}).
+ */
 @Component
 public class Sources {
 
@@ -40,16 +43,36 @@ public class Sources {
   }
 
   private final List<SourceReader> readers;
+  private final ArticleReader articles;
   private final PageFetch pages;
 
-  Sources(List<SourceReader> readers, PageFetch pages) {
+  Sources(List<SourceReader> readers, ArticleReader articles, PageFetch pages) {
     this.readers = readers;
+    this.articles = articles;
     this.pages = pages;
   }
 
   /** Whether the address is one of a source's posts, as far as it says itself. */
   public boolean know(@Nullable String address) {
     return PageFetch.address(address).flatMap(this::readerOf).isPresent();
+  }
+
+  /** Whether the trial of keeping articles is on. */
+  public boolean keepArticles() {
+    return articles.on();
+  }
+
+  /**
+   * Whether the page at the address may be read as an article when a Member asks: the trial is on,
+   * and the site is no source's. {@link #know} never says so of one: nothing is read by itself.
+   */
+  public boolean mayHaveArticle(@Nullable String address) {
+    return articles.on()
+        && PageFetch.address(address).filter(page -> !isAtSource(page)).isPresent();
+  }
+
+  private boolean isAtSource(URI address) {
+    return readers.stream().anyMatch(reader -> reader.isAtSource(address));
   }
 
   /** Whether the app gets the videos of the address's site itself, not the Downloader. */
@@ -59,7 +82,7 @@ public class Sources {
         .isPresent();
   }
 
-  /** Reads the post at the address: seconds, or a few pages' worth of them. */
+  /** Reads the post or the article at the address: seconds, or a few pages' worth of them. */
   public Reading read(String address) {
     return read(address, pages);
   }
@@ -67,14 +90,20 @@ public class Sources {
   /** {@link #read(String)}, the pages got this way. */
   public Reading read(String address, PageFetch pages) {
     Optional<URI> page = PageFetch.address(address);
-    Optional<SourceReader> reader = page.flatMap(this::readerOf);
-    if (reader.isEmpty()) {
+    if (page.isEmpty()) {
       return new Reading.Nothing();
     }
+    Optional<SourceReader> reader = readerOf(page.get());
+    if (reader.isEmpty() && isAtSource(page.get())) {
+      return new Reading.Nothing();
+    }
+    if (reader.isEmpty() && !articles.on()) {
+      return new Reading.Refused(); // Asked for before the trial ended.
+    }
     try {
-      return reader
-          .get()
-          .read(page.get(), pages)
+      return (reader.isPresent()
+              ? reader.get().read(page.get(), pages)
+              : articles.read(page.get(), pages))
           .<Reading>map(found -> new Reading.Found(found.content().fitted(), found.stopped()))
           .orElseGet(Reading.Nothing::new);
     } catch (NotReadException e) {

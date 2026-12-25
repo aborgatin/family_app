@@ -169,7 +169,10 @@ class PostsOfSavedLinksTest {
       installation.link("http://news.example/" + i, "Статья", null);
     }
 
-    try (Running app = installation.start(Duration.ZERO, PostsOfSavedLinksTest::allPosts)) {
+    // An article is kept only when a Member asks (#319).
+    try (Running app =
+        installation.start(
+            Duration.ZERO, PostsOfSavedLinksTest::allPosts, "--links.articles.enabled=true")) {
       pagesRead(app);
 
       assertThat(PreviewTest.kept(app.anna(), thread)).isNotNull();

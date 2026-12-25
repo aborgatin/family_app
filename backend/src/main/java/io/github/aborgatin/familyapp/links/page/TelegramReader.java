@@ -63,8 +63,13 @@ class TelegramReader implements SourceReader {
       Pattern.compile("background-image:\\s*url\\(['\"]?([^'\")]+)");
 
   @Override
+  public boolean isAtSource(URI address) {
+    return SourceReader.isOn(HOST, address);
+  }
+
+  @Override
   public boolean knows(URI address) {
-    return SourceReader.isOn(HOST, address) && POST.matcher(address.getPath()).matches();
+    return isAtSource(address) && POST.matcher(address.getPath()).matches();
   }
 
   @Override

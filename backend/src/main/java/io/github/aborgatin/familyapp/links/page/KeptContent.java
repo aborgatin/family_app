@@ -14,6 +14,7 @@ import java.util.Optional;
  */
 public record KeptContent(String author, List<PagePart> parts, boolean incomplete) {
 
+  /** An article's paragraphs aren't counted: they have the limit of characters alone. */
   static final int MAX_POSTS = 100;
 
   /** Of all the parts together, the covers of videos too: each is a file to keep. */
@@ -31,9 +32,11 @@ public record KeptContent(String author, List<PagePart> parts, boolean incomplet
     List<PagePart> fitted = new ArrayList<>();
     int left = MAX_CHARACTERS;
     int picturesLeft = MAX_PICTURES;
+    int posts = 0;
     boolean cut = false;
     for (PagePart part : parts) {
-      if (fitted.size() == MAX_POSTS || left == 0) {
+      posts += part.kind() == KeptPart.Kind.POST ? 1 : 0;
+      if (posts > MAX_POSTS || left == 0) {
         cut = true;
         break;
       }

@@ -19,6 +19,9 @@ interface SourceReader {
     return hosts.matcher(address.getHost().toLowerCase(Locale.ROOT)).matches();
   }
 
+  /** Whether the address is on the source's site, a post's or not. Asks nobody. */
+  boolean isAtSource(URI address);
+
   /** Whether the address is one of the source's that may be a post's. Asks nobody. */
   boolean knows(URI address);
 

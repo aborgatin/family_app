@@ -15,7 +15,13 @@ public record KeptPart(
   /** What a part is; the web app shows none it doesn't know. */
   public enum Kind {
     /** A post, of a thread or alone. */
-    POST
+    POST,
+    /** A heading of an article (ticket #319), as the kinds below; its title is the first. */
+    HEADING,
+    /** A paragraph or a whole list, a line an entry. */
+    PARAGRAPH,
+    /** A picture between them, its caption the text. */
+    PICTURE
   }
 
   /** {@code media}: {@code null} from the JSON of a part without any. */

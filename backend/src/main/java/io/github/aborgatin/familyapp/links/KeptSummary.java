@@ -1,11 +1,17 @@
 package io.github.aborgatin.familyapp.links;
 
 import io.github.aborgatin.familyapp.links.page.KeptMedia;
+import io.github.aborgatin.familyapp.links.page.KeptPart;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import org.springframework.lang.Nullable;
 
-/** What a Link's row says of its Kept page, so that no list reads the text (ticket #308). */
+/**
+ * What a Link's row says of its Kept page, so that no list reads the text (ticket #308).
+ *
+ * @param posts none of an article, which alone is so ({@code isArticle} in the web app, ticket
+ *     #319)
+ */
 @Embeddable
 record KeptSummary(
     @Column(name = "kept_posts") Integer posts,
@@ -19,7 +25,8 @@ record KeptSummary(
             .flatMap(part -> part.media().stream())
             .filter(media -> media.kind() == KeptMedia.Kind.PICTURE)
             .count();
-    return new KeptSummary(draft.parts().size(), (int) pictures, draft.incomplete());
+    long posts = draft.parts().stream().filter(part -> part.kind() == KeptPart.Kind.POST).count();
+    return new KeptSummary((int) posts, (int) pictures, draft.incomplete());
   }
 
   /**

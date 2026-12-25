@@ -138,7 +138,7 @@ public class PagePreviews {
     }
   }
 
-  private static boolean isHtml(@Nullable String contentType) {
+  static boolean isHtml(@Nullable String contentType) {
     return SafeFetch.mediaType(contentType)
         .map(type -> type.equals("text/html") || type.equals("application/xhtml+xml"))
         .orElse(true);

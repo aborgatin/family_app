@@ -58,7 +58,7 @@ class ThreadsReader implements SourceReader {
 
   @Override
   public boolean knows(URI address) {
-    return isThreads(address)
+    return isAtSource(address)
         && (POST.matcher(address.getPath()).matches()
             || SHARED.matcher(address.getPath()).matches());
   }
@@ -66,10 +66,11 @@ class ThreadsReader implements SourceReader {
   /** Of any address there: the Downloader doesn't know the site. */
   @Override
   public boolean givesVideos(URI address) {
-    return isThreads(address);
+    return isAtSource(address);
   }
 
-  private static boolean isThreads(URI address) {
+  @Override
+  public boolean isAtSource(URI address) {
     return SourceReader.isOn(HOST, address);
   }
 
@@ -84,7 +85,7 @@ class ThreadsReader implements SourceReader {
     FetchedPage page = pages.get(address);
     String path = page.address().getPath();
     Matcher post = POST.matcher(path);
-    if (!isThreads(page.address())) {
+    if (!isAtSource(page.address())) {
       throw NotReadException.refusal("led away from the post");
     }
     if (!post.matches()) {

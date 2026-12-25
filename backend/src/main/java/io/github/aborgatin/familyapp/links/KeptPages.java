@@ -116,7 +116,10 @@ class KeptPages implements SyncableTable {
     }
   }
 
-  /** Whether the app can read the Link's page to keep it, as far as its address says. */
+  /**
+   * Whether the app can read the Link's page to keep it, as far as its address says; not of an
+   * article, which is read only when asked for ({@link #ask}).
+   */
   boolean canRead(Link link) {
     return sources.know(link.address());
   }
@@ -125,11 +128,12 @@ class KeptPages implements SyncableTable {
    * A Member asks for the Link's page to be read, never tried, after its tries are over, or to have
    * the Kept page there is got again, with all its tries. One kept in part, still to be read for
    * its rest, has the next of those it has left now ({@link PendingKeptPages#add}); any other asked
-   * for already is left alone, and so is one that waits for the home downloader. {@code
+   * for already is left alone, and so is one that waits for the home downloader. Of a site that is
+   * no source it is an article, while the trial is on ({@link Sources#mayHaveArticle}). {@code
    * link.source_unknown} when the app can't read such an address.
    */
   void ask(Link link) {
-    if (!canRead(link)) {
+    if (!canRead(link) && !sources.mayHaveArticle(link.address())) {
       throw new ApiException(
           HttpStatus.CONFLICT, "link.source_unknown", Map.of("linkId", link.id().toString()));
     }
@@ -197,6 +201,11 @@ class KeptPages implements SyncableTable {
     link.changeKept(summary);
     links.saveAndFlush(link);
     return true;
+  }
+
+  /** Whether the trial of keeping articles is on (ticket #319). */
+  boolean keepsArticles() {
+    return sources.keepArticles();
   }
 
   /** Whether what the server is refused may still come: there is a home downloader. */

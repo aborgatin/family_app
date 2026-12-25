@@ -32,8 +32,19 @@ public class PageFetch {
     this.fetcher = fetcher;
   }
 
-  /** {@code address}: where the redirects led. */
-  public record FetchedPage(URI address, Document html) {}
+  /**
+   * What the site answered.
+   *
+   * @param address where the redirects led
+   * @param isHtml whether the site calls it a page; {@code html} is of whatever it is
+   */
+  public record FetchedPage(URI address, boolean isHtml, Document html) {
+
+    /** What {@code reference}, as this page writes it, names; empty for none that may be asked. */
+    public Optional<URI> address(@Nullable String reference) {
+      return WebAddress.of(address, reference);
+    }
+  }
 
   /** Why a page wasn't read. */
   public enum Reason {
@@ -90,6 +101,6 @@ public class PageFetch {
     if (PagePreviews.isLoginInstead(address, page.address())) {
       throw NotReadException.refusal("a login page");
     }
-    return new FetchedPage(page.address(), page.html());
+    return new FetchedPage(page.address(), PagePreviews.isHtml(page.contentType()), page.html());
   }
 }

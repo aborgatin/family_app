@@ -72,6 +72,9 @@ links:
     server-key: ${DOWNLOADER_SERVER_KEY:}
     # The one at home, for what the server's can't get; blank: there is none.
     home-key: ${DOWNLOADER_HOME_KEY:}
+  # The trial of keeping articles, «Сохранить текст» (spec #305, ticket #319).
+  articles:
+    enabled: ${ARTICLES_ENABLED:false}
 
 # Assistants (spec #167, ADR-0012): the OAuth issuer Assistants see, https://<DOMAIN>; the MCP
 # resource is <issuer>/mcp. ASSISTANTS_ISSUER replaces it where the app isn't reached over https at
