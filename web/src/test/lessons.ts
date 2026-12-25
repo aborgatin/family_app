@@ -1,8 +1,11 @@
+import { screen, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import { nameBasedId } from '@/shared/sync';
 import { fixtureId, masha } from './fixtures';
 
 /*
- * The «Занятия» fakes (spec #330): `course` and `course_schedule` rows as the pull sends them.
+ * The «Занятия» helpers (spec #330): `course` and `course_schedule` rows as the pull sends them, and
+ * the steps in «Новое занятие».
  */
 
 let courses = 0;
@@ -35,4 +38,19 @@ export function scheduleRow(
   appliesFrom = '2026-12-01',
 ) {
   return { id: nameBasedId(courseId, appliesFrom), courseId, appliesFrom, weekdays };
+}
+
+/** Opens «Новое занятие» with the «+» of the nav bar. */
+export async function openNewCourse(user: UserEvent) {
+  await user.click(
+    within(await screen.findByRole('banner')).getByRole('button', { name: 'Новое занятие' }),
+  );
+  return within(await screen.findByRole('dialog', { name: 'Новое занятие' }));
+}
+export type CourseSheet = Awaited<ReturnType<typeof openNewCourse>>;
+
+/** Chooses who is taught, once the Children are read from the local store. */
+export async function choosePerson(user: UserEvent, sheet: CourseSheet, who: string) {
+  const person = sheet.getByRole('combobox', { name: 'Кто занимается' });
+  await user.selectOptions(person, await within(person).findByRole('option', { name: who }));
 }

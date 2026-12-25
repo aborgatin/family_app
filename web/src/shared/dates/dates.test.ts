@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, weekdayOf } from '.';
 
 describe('addDays', () => {
@@ -22,5 +22,29 @@ describe('weekdayOf', () => {
     ['2026-12-27', 7],
   ])('%s is ISO weekday %i', (day, expected) => {
     expect(weekdayOf(day)).toBe(expected);
+  });
+});
+
+describe('Days counted one by one where the clock changes', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // Madrid's clock changes at night; Santiago's in spring at midnight, which that day doesn't have.
+  it.each([
+    ['Europe/Madrid', '2026-03-28', ['2026-03-29', '2026-03-30'], [7, 1]],
+    ['Europe/Madrid', '2026-10-24', ['2026-10-25', '2026-10-26'], [7, 1]],
+    ['America/Santiago', '2026-09-05', ['2026-09-06', '2026-09-07'], [7, 1]],
+  ])('%s, from %s: none is skipped or repeated', (zone, from, days, weekdays) => {
+    vi.stubEnv('TZ', zone);
+    // The zone is in effect: its clock does change that year.
+    expect(new Date(2026, 0, 1).getTimezoneOffset()).not.toBe(
+      new Date(2026, 6, 1).getTimezoneOffset(),
+    );
+
+    const next = addDays(from, 1);
+    expect([next, addDays(next, 1)]).toEqual(days);
+    expect(days.map(weekdayOf)).toEqual(weekdays);
+    expect(addDays(next, -1)).toBe(from);
   });
 });

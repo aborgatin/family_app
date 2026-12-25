@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anna,
@@ -12,7 +12,13 @@ import {
   UUID_V4,
 } from '@/test/fixtures';
 import { moduleLabels, moduleTile } from '@/test/home';
-import { courseRow, scheduleRow } from '@/test/lessons';
+import {
+  choosePerson,
+  courseRow,
+  openNewCourse,
+  scheduleRow,
+  type CourseSheet,
+} from '@/test/lessons';
 import { listIconOf } from '@/test/listIcon';
 import { upgradeStoreFrom } from '@/test/olderStore';
 import { renderApp } from '@/test/renderApp';
@@ -74,26 +80,11 @@ async function loadingUnder(title: string) {
   expect(await screen.findByText('Загрузка…')).toBeInTheDocument();
 }
 
-/** Opens «Новое занятие» with the «+» of the nav bar. */
-async function openSheet(user: UserEvent) {
-  await user.click(
-    within(await screen.findByRole('banner')).getByRole('button', { name: 'Новое занятие' }),
-  );
-  return within(await screen.findByRole('dialog', { name: 'Новое занятие' }));
-}
-type Sheet = Awaited<ReturnType<typeof openSheet>>;
-
-const name = (sheet: Sheet) => sheet.getByRole('textbox', { name: 'Название' });
-const person = (sheet: Sheet) => sheet.getByRole('combobox', { name: 'Кто занимается' });
-/** Chooses who is taught, once the Children are read from the local store. */
-async function choosePerson(user: UserEvent, sheet: Sheet, who: string) {
-  await user.selectOptions(
-    person(sheet),
-    await within(person(sheet)).findByRole('option', { name: who }),
-  );
-}
-const done = (sheet: Sheet) => sheet.getByRole('button', { name: 'Готово' });
-const stepper = (sheet: Sheet, label: string) => within(sheet.getByRole('group', { name: label }));
+const name = (sheet: CourseSheet) => sheet.getByRole('textbox', { name: 'Название' });
+const person = (sheet: CourseSheet) => sheet.getByRole('combobox', { name: 'Кто занимается' });
+const done = (sheet: CourseSheet) => sheet.getByRole('button', { name: 'Готово' });
+const stepper = (sheet: CourseSheet, label: string) =>
+  within(sheet.getByRole('group', { name: label }));
 
 describe('The «Занятия» tile on Home', () => {
   it('stands after «Идеи», pink, and opens the list', async () => {
@@ -251,7 +242,7 @@ describe('«Новое занятие»', () => {
   it('saves every field, with the schedule from today, and shows the Course', async () => {
     const user = userEvent.setup();
     renderApp('/lessons');
-    const sheet = await openSheet(user);
+    const sheet = await openNewCourse(user);
 
     await user.type(name(sheet), ' Плавание ');
     await choosePerson(user, sheet, 'Маша');
@@ -306,7 +297,7 @@ describe('«Новое занятие»', () => {
   it('starts from the defaults: only a name and a person are needed', async () => {
     const user = userEvent.setup();
     renderApp('/lessons');
-    const sheet = await openSheet(user);
+    const sheet = await openNewCourse(user);
 
     expect(name(sheet)).toHaveValue('');
     expect(person(sheet)).toHaveDisplayValue('Выберите');
@@ -345,7 +336,7 @@ describe('«Новое занятие»', () => {
   it('offers the Children, in Home’s order, and the Member, not the other one', async () => {
     const user = userEvent.setup();
     renderApp('/lessons');
-    const sheet = await openSheet(user);
+    const sheet = await openNewCourse(user);
 
     await waitFor(() => {
       expect(
@@ -359,7 +350,7 @@ describe('«Новое занятие»', () => {
   it('isn’t saved without a name and a person', async () => {
     const user = userEvent.setup();
     renderApp('/lessons');
-    const sheet = await openSheet(user);
+    const sheet = await openNewCourse(user);
 
     await user.type(name(sheet), '   ');
     await user.click(done(sheet));
@@ -381,7 +372,7 @@ describe('«Новое занятие»', () => {
     async (typed) => {
       const user = userEvent.setup();
       renderApp('/lessons');
-      const sheet = await openSheet(user);
+      const sheet = await openNewCourse(user);
       await user.type(name(sheet), 'Плавание');
       await choosePerson(user, sheet, 'Маша');
       const sum = sheet.getByRole('textbox', { name: 'Сумма' });
@@ -405,14 +396,14 @@ describe('«Новое занятие»', () => {
   it('drops what was filled in with «Отмена»', async () => {
     const user = userEvent.setup();
     renderApp('/lessons');
-    const sheet = await openSheet(user);
+    const sheet = await openNewCourse(user);
     await user.type(name(sheet), 'Плавание');
     await user.click(sheet.getByRole('button', { name: 'Отмена' }));
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(name(await openSheet(user))).toHaveValue('');
+    expect(name(await openNewCourse(user))).toHaveValue('');
     expect(syncServer.operations('course')).toEqual([]);
   });
 
@@ -421,7 +412,7 @@ describe('«Новое занятие»', () => {
     const first = renderApp('/lessons');
     await screen.findByText(EMPTY);
     syncServer.goOffline();
-    const sheet = await openSheet(user);
+    const sheet = await openNewCourse(user);
     await user.type(name(sheet), 'Плавание');
     await choosePerson(user, sheet, 'Маша');
     await user.click(sheet.getByRole('button', { name: 'Вторник' }));

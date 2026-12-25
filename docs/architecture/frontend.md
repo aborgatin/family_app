@@ -1922,8 +1922,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   28 декабря») and `pastLessonDay` (with the year when it isn't this one).
 - **The list** `LessonsPage` (`/lessons`, back to «Семья»): a group per person, the Member's own
   under «Мои». A Course is a `CourseRow`: its icon, its name, cut on the second line, its weekdays
-  and `countValue`. «+» in the nav bar, and the button under the text
-  while there is no Course, open «Новое занятие».
+  and `countValue`. «+» in the nav bar, and the button under the text while there is no Course, open
+  «Новое занятие».
 - **«Новое занятие»** `NewCourseSheet`: the name and «Кто занимается» are required, said under the
   group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
   €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке».

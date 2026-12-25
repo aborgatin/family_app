@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anna, boris, masha, membersHandler, petya, sessionHandler } from '@/test/fixtures';
-import { courseRow, scheduleRow } from '@/test/lessons';
+import { choosePerson, courseRow, openNewCourse, scheduleRow } from '@/test/lessons';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { syncServer } from '@/test/syncServer';
@@ -225,26 +225,39 @@ describe('A Course’s screen', () => {
 
 it('sends nothing computed: neither the count nor a Lesson goes to the server', async () => {
   const user = userEvent.setup();
+  async function addOnFridays(name: string) {
+    const sheet = await openNewCourse(user);
+    await user.type(sheet.getByRole('textbox', { name: 'Название' }), name);
+    await choosePerson(user, sheet, 'Анна');
+    await user.click(sheet.getByRole('button', { name: 'Пятница' }));
+    await user.click(sheet.getByRole('button', { name: 'Готово' }));
+    await expectCount(name, '0 уроков');
+  }
   renderApp('/lessons');
-  await user.click(
-    within(await screen.findByRole('banner')).getByRole('button', { name: 'Новое занятие' }),
-  );
-  const sheet = within(await screen.findByRole('dialog', { name: 'Новое занятие' }));
-  await user.type(sheet.getByRole('textbox', { name: 'Название' }), 'Керамика');
-  const person = sheet.getByRole('combobox', { name: 'Кто занимается' });
-  await user.selectOptions(person, await within(person).findByRole('option', { name: 'Анна' }));
-  await user.click(sheet.getByRole('button', { name: 'Пятница' }));
-  await user.click(sheet.getByRole('button', { name: 'Готово' }));
-  await expectCount('Керамика', '0 уроков');
+  await addOnFridays('Керамика');
 
   // Eight days later: 25 December and 1 January are over.
   vi.setSystemTime(new Date(2027, 0, 2, 8, 0));
   document.dispatchEvent(new Event('visibilitychange'));
   await expectCount('Керамика', 'долг 2');
 
+  // The Outbox goes in order, so once the second Course is there, all before it is too.
+  await addOnFridays('Йога');
+  const course = [
+    'course: alreadyPaid, childId, dueAt, firstDay, icon, iconColor, memberId, name,',
+    'packageCurrency, packageLessons, packageSum',
+  ].join(' ');
+  const schedule = 'course_schedule: appliesFrom, courseId, weekdays';
   await waitFor(() => {
     expect(
-      syncServer.pushes.flatMap(({ operations }) => operations).map(({ table }) => table),
-    ).toEqual(['course', 'course_schedule']);
+      syncServer.pushes
+        .flatMap(({ operations }) => operations)
+        .map(
+          ({ table, fields }) =>
+            `${table}: ${Object.keys(fields ?? {})
+              .sort()
+              .join(', ')}`,
+        ),
+    ).toEqual([course, schedule, course, schedule]);
   });
 });

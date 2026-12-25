@@ -12,7 +12,8 @@ import { useCourses } from './useCourses';
 /**
  * A Course's screen (`/lessons/:courseId`), back to the Courses: its name as the large title, and
  * under it whose it is and its weekdays («Маша · пн, ср, пт»; for the Member's own the weekdays
- * alone, «Пн, ср»). Then how many paid Lessons are left, the next Lessons and the history. An unknown Course, or one deleted while the screen is open, says so.
+ * alone, «Пн, ср»). Then how many paid Lessons are left, the next Lessons and the history. An
+ * unknown Course, or one deleted while the screen is open, says so.
  */
 export function CoursePage() {
   const { t } = useTranslation();
