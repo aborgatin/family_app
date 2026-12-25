@@ -1,8 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { capitalized } from '@/shared/text';
-import { Button, EmptyState, GroupedSection, ListRow, Page, Sections } from '@/shared/ui';
+import {
+  Button,
+  EmptyState,
+  GroupedSection,
+  ListRow,
+  openedFromBack,
+  Page,
+  Sections,
+} from '@/shared/ui';
 import { courseHistory } from './courseHistory';
 import { scheduleText, type CoursePayment } from './courseRows';
 import { HistorySection } from './HistorySection';
@@ -13,11 +21,11 @@ import { PaymentSheet } from './PaymentSheet';
 import { newPaymentId, useCourses } from './useCourses';
 
 /**
- * A Course's screen (`/lessons/:courseId`), back to the Courses: its name as the large title, and
- * under it whose it is and its weekdays («Маша · пн, ср, пт»; for the Member's own the weekdays
- * alone, «Пн, ср»). Then how many paid Lessons are left, «Отметить оплату», the next Lessons and the
- * history, whose Payments open in the same sheet as a new one. An unknown Course, or one deleted
- * while the screen is open, says so.
+ * A Course's screen (`/lessons/:courseId`), back to the Courses, or to the Child page it was opened
+ * from: its name as the large title, and under it whose it is and its weekdays («Маша · пн, ср,
+ * пт»; for the Member's own the weekdays alone, «Пн, ср»). Then how many paid Lessons are left,
+ * «Отметить оплату», the next Lessons and the history, whose Payments open in the same sheet as a
+ * new one. An unknown Course, or one deleted while the screen is open, says so.
  */
 export function CoursePage() {
   const { t } = useTranslation();
@@ -25,7 +33,10 @@ export function CoursePage() {
   const { load, recordPayment, correctPayment, deletePayment } = useCourses();
   // The sheet «Оплата», while it is open: a new Payment, under the id made for it, or a known one.
   const [paying, setPaying] = useState<{ id: string; payment?: CoursePayment }>();
-  const back = { to: LESSONS_PATH, title: t('lessons.title') };
+  const back = openedFromBack(useLocation().state) ?? {
+    to: LESSONS_PATH,
+    title: t('lessons.title'),
+  };
 
   const group =
     load.status === 'ready'

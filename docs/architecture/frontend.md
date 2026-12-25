@@ -1287,13 +1287,14 @@ leaving a row as it was saves nothing. A text over 1000 characters is refused wi
 in the footer about its row (`useRowFailures`). The rows appear once both the fields and the values
 are read; with no Child fields the footer says «Полей профиля нет. Добавьте их в Настройках, в
 разделе «Взрослые и дети».». Values and Child fields changed on the other Member's device show live.
-Under the section, «Списки» has the Child lists (#90): the `lists` component the routes pass in
-(`ListsSection` from `features/lists`, given the Child's id; passed in because `lists` already
-imports `children` for a Child list's back link), described with `useLists()` above. It loads
-through `useChild(id)`, so a deep link works, it follows live updates (a rename, a new birthday),
-and it opens offline after a restart. An unknown id, or a Child deleted while the page is open,
-shows «Такого ребёнка нет: возможно, его удалили.» under the title «Дети», with the back link to
-Home. Tests: `children/childCards.test.tsx`, `children/childPage.test.tsx`,
+Under the section come «Медкарта» ([Medical cards](#medical-cards)) and «Занятия», the Child's
+Courses ([Lessons](#lessons)), both passed in by the routes. «Списки» has the Child lists (#90): the
+`lists` component the routes pass in (`ListsSection` from `features/lists`, given the Child's id;
+passed in because `lists` already imports `children` for a Child list's back link), described with
+`useLists()` above. It loads through `useChild(id)`, so a deep link works, it follows live updates
+(a rename, a new birthday), and it opens offline after a restart. An unknown id, or a Child deleted
+while the page is open, shows «Такого ребёнка нет: возможно, его удалили.» under the title «Дети»,
+with the back link to Home. Tests: `children/childCards.test.tsx`, `children/childPage.test.tsx`,
 `children/childLists.test.tsx` (Child lists on the page and off Home, «Новый список» there, a Child
 list's screen and settings, the delete warning, the store upgrade to version 6),
 `child-fields/childFieldValues.test.tsx` (the profile's values, and the store upgrade to version 7).
@@ -1898,7 +1899,7 @@ the cards the Member may see (their own and the Children's); the client still fi
 
 ## Lessons
 
-«Занятия» (spec #330, tickets #332, #333 and #334, ADR-0017), `features/lessons`:
+«Занятия» (spec #330, tickets #332, #333, #334 and #341, ADR-0017), `features/lessons`:
 
 - **Data**: `useCourses()` → `{load, create(id, course), recordPayment(id, courseId, details),
   correctPayment(id, details), deletePayment(id)}`: `load` has the Courses by person, the
@@ -1933,20 +1934,26 @@ the cards the Member may see (their own and the Children's); the client still fi
   «Новое занятие».
 - **«Новое занятие»** `NewCourseSheet`: the name and «Кто занимается» are required, said under the
   group on «Готово»; the person can't be changed later, on any screen. By default 8 Lessons, no sum,
-  €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке».
-- **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия»): the whole name, and under it
-  whose it is and its weekdays; «Осталось уроков»; the primary «Отметить оплату»;
-  `NextLessonsSection` «Ближайшие уроки»; `HistorySection` «История», the last 10 entries and
-  «Показать все», which opens the rest in place. An empty section is not on the screen. The entries
-  are `courseHistory(past, payments)` (`courseHistory.ts`), a union by `kind`, newest day first, a
-  Lesson above a Payment on one day: a past Lesson with «−1», a Payment with «+8», who recorded it
-  and the sum, if any. A new kind of entry is a new member of the union and its row.
+  €, 0 already paid (below zero: owed) and «на первом неоплаченном уроке». The screens open it
+  through `useNewCourseSheet(create, {childId})`; with `childId` that Child is already chosen.
+- **On the Child page** `ChildCoursesSection` (#341), «Занятия» between «Медкарта» and «Списки» (the
+  routes pass it into `ChildPage` as `lessons`): that Child's Courses from the same `load`, as
+  `CourseRow`s, then «Добавить занятие», the only row without Courses, which opens «Новое занятие»
+  with the Child chosen. A Course opened here goes back to the Child page (`openedFrom`).
+- **A Course** `CoursePage` (`/lessons/:courseId`, back to «Занятия», or to the Child page it was
+  opened from): the whole name, and under it whose it is and its weekdays; «Осталось уроков»; the
+  primary «Отметить оплату»; `NextLessonsSection` «Ближайшие уроки»; `HistorySection` «История», the
+  last 10 entries and «Показать все», which opens the rest in place. An empty section is not on the
+  screen. The entries are `courseHistory(past, payments)` (`courseHistory.ts`), a union by `kind`,
+  newest day first, a Lesson above a Payment on one day: a past Lesson with «−1», a Payment with
+  «+8», who recorded it and the sum, if any. A new kind of entry is a new member of the union and
+  its row.
 - **«Оплата»** `PaymentSheet` (#334): the number of Lessons and the sum from the Package, today;
   from a Payment in the history, the Payment's own, with «Удалить оплату», which asks. «Сумма» only
   when the Course has a usual one or the Payment has one; emptied, there is none. The day is from a
   year ago to today, but a Payment keeps the one it has. The line under the rows follows the number.
-- Tested by `lessons/lessons.test.tsx`, `lessons/lessonsCount.test.tsx` and
-  `lessons/payments.test.tsx`; the rows to seed come
+- Tested by `lessons/lessons.test.tsx`, `lessons/lessonsCount.test.tsx`, `lessons/payments.test.tsx`
+  and `lessons/childCourses.test.tsx` (the Child page); the rows to seed come
   from `@/test/lessons`.
 
 ## Links
