@@ -17,7 +17,7 @@ import type { Module } from './modules';
 
 const PATH = '/settings/modules';
 /** The tiles of a Member who never chose: no trial Module, «Ссылки» (#262) or «Рецепты» (#252). */
-const TODAY = ['Списки', 'Медкарта', 'Цели', 'Идеи', 'Поездки'];
+const TODAY = ['Списки', 'Медкарта', 'Цели', 'Идеи', 'Занятия', 'Поездки'];
 
 /** The Modules of the app for one test, instead of the real catalog. */
 const catalog = vi.hoisted(() => ({ modules: undefined as readonly Module[] | undefined }));
@@ -97,11 +97,11 @@ describe('Home «Разделы»', () => {
     renderApp('/');
 
     // Those without a place come after, in the app's order.
-    await showing(['Идеи', 'Цели', 'Списки']);
+    await showing(['Идеи', 'Цели', 'Списки', 'Занятия']);
   });
 
   it('is not there at all with every Module hidden, and comes back with one', async () => {
-    const ids = ['lists', 'medical', 'goals', 'ideas', 'links', 'recipes', 'trips'];
+    const ids = ['lists', 'medical', 'goals', 'ideas', 'lessons', 'links', 'recipes', 'trips'];
     syncServer.seed(
       'module_choice',
       ids.map((id) => moduleChoiceRow(id, { shown: false })),
@@ -136,7 +136,7 @@ describe('Home «Разделы»', () => {
     await showing(TODAY.slice(0, -1));
     await app.router.navigate(PATH);
 
-    expect(await rows()).toHaveLength(7);
+    expect(await rows()).toHaveLength(8);
   });
 });
 
@@ -181,7 +181,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     for (const name of ['Ссылки', 'Рецепты']) {
       expect(screen.getByRole('switch', { name })).toHaveAccessibleDescription('Пробуем');
     }
-    for (const name of ['Списки', 'Медкарта', 'Цели', 'Идеи']) {
+    for (const name of ['Списки', 'Медкарта', 'Цели', 'Идеи', 'Занятия']) {
       expect(screen.getByRole('switch', { name })).not.toHaveAccessibleDescription();
     }
     expect(screen.getAllByText('Скоро')).toHaveLength(1);
@@ -232,26 +232,27 @@ describe('The Modules on the screen «Главный экран»', () => {
         'Списки on',
         'Медкарта on',
         'Цели on',
+        'Занятия on',
         'Ссылки off',
         'Рецепты off',
         'Поездки on',
       ]);
     });
     await waitFor(() => {
-      expect(syncServer.rows('module_choice')).toHaveLength(7);
+      expect(syncServer.rows('module_choice')).toHaveLength(8);
     });
     for (const operation of syncServer.operations('module_choice')) {
       expect(operation.fields).not.toHaveProperty('shown');
     }
     await app.router.navigate('/');
-    await showing(['Идеи', 'Списки', 'Медкарта', 'Цели', 'Поездки']);
+    await showing(['Идеи', 'Списки', 'Медкарта', 'Цели', 'Занятия', 'Поездки']);
   });
 
   it('sends one place for the next move, once each Module has one', async () => {
     syncServer.seed(
       'module_choice',
-      ['trips', 'lists', 'medical', 'goals', 'ideas', 'links', 'recipes'].map((id, index) =>
-        moduleChoiceRow(id, { position: index }),
+      ['trips', 'lists', 'medical', 'goals', 'ideas', 'lessons', 'links', 'recipes'].map(
+        (id, index) => moduleChoiceRow(id, { position: index }),
       ),
     );
     const user = userEvent.setup();
@@ -282,14 +283,14 @@ describe('The Modules on the screen «Главный экран»', () => {
     ]);
     const user = userEvent.setup();
     const app = renderApp('/');
-    await showing(['Списки', 'Идеи', 'Медкарта', 'Цели', 'Поездки']);
+    await showing(['Списки', 'Идеи', 'Медкарта', 'Цели', 'Занятия', 'Поездки']);
     await app.router.navigate(PATH);
 
-    // Past the two trial ones, which Home doesn't show, then between the two.
-    await moveRow(user, 'Поездки', '[ArrowUp][ArrowUp][ArrowUp]');
+    // Past the two trial ones, which Home doesn't show, and «Занятия», then between the two.
+    await moveRow(user, 'Поездки', '[ArrowUp][ArrowUp][ArrowUp][ArrowUp]');
     await app.router.navigate('/');
 
-    await showing(['Списки', 'Идеи', 'Медкарта', 'Поездки', 'Цели']);
+    await showing(['Списки', 'Идеи', 'Медкарта', 'Поездки', 'Цели', 'Занятия']);
   });
 
   it.each([
@@ -325,7 +326,7 @@ describe('The Modules on the screen «Главный экран»', () => {
       release();
       await moveRow(user, 'Рецепты', '[ArrowUp]');
       await app.router.navigate('/');
-      await showing(['Рецепты', 'Поездки', 'Списки', 'Медкарта', 'Цели', 'Идеи']);
+      await showing(['Рецепты', 'Поездки', 'Списки', 'Медкарта', 'Цели', 'Идеи', 'Занятия']);
     },
   );
 
@@ -339,7 +340,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     await moveRow(user, 'Цели', '[ArrowUp]');
     await app.router.navigate('/');
 
-    const chosen = ['Списки', 'Цели', 'Медкарта', 'Идеи'];
+    const chosen = ['Списки', 'Цели', 'Медкарта', 'Идеи', 'Занятия'];
     await showing(chosen);
     expect(syncServer.operations('module_choice')).toEqual([]);
 
@@ -363,7 +364,7 @@ describe('The Modules on the screen «Главный экран»', () => {
     syncServer.seed('module_choice', [moduleChoiceRow('trips', { position: 1 })]);
     reconnect();
 
-    await showing(['Поездки', 'Списки', 'Медкарта', 'Идеи']);
+    await showing(['Поездки', 'Списки', 'Медкарта', 'Идеи', 'Занятия']);
   });
 });
 

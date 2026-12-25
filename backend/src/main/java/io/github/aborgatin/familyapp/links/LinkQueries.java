@@ -3,11 +3,10 @@ package io.github.aborgatin.familyapp.links;
 import io.github.aborgatin.familyapp.family.MemberSummary;
 import io.github.aborgatin.familyapp.family.Members;
 import io.github.aborgatin.familyapp.lists.ItemNames;
-import java.text.Collator;
+import io.github.aborgatin.familyapp.text.RussianNames;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -26,7 +25,7 @@ class LinkQueries implements Links {
   /** The Folders of «Ссылки»: pinned first, by name the Russian way («ё» with «е»), then by id. */
   private static final Comparator<SeenFolder> AS_SHOWN =
       Comparator.comparing(SeenFolder::pinned, Comparator.reverseOrder())
-          .thenComparing(SeenFolder::name, Collator.getInstance(Locale.forLanguageTag("ru")))
+          .thenComparing(SeenFolder::name, RussianNames.IN_ORDER)
           .thenComparing(SeenFolder::id);
 
   private static final Comparator<Link> NEWEST_FIRST =

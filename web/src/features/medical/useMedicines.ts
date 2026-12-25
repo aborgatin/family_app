@@ -1,16 +1,15 @@
 import { useCallback, useMemo } from 'react';
 import { ApiError } from '@/shared/api';
 import { byId, useSyncedRows } from '@/shared/sync';
+import { compareNames } from '@/shared/text';
 import type { Medicine } from './medicalTypes';
 
 /** The rejection of a name the list already has (the server's code, checked here first). */
 export const MEDICINE_DUPLICATE = 'medicine.duplicate';
 
-const byName = new Intl.Collator('ru');
-
 /** Every Medicine, deleted ones too, by name (ties by id); names are unique by `medicineKey`. */
 function inOrder(medicines: Medicine[]): Medicine[] {
-  return [...medicines].sort((a, b) => byName.compare(a.name, b.name) || byId(a, b));
+  return [...medicines].sort((a, b) => compareNames(a.name, b.name) || byId(a, b));
 }
 
 /** A name as uniqueness compares it: trimmed, ignoring letter case. */

@@ -42,9 +42,26 @@ public final class TestClock extends Clock {
     now.set(instant);
   }
 
+  /** The moment of this day at {@code time} ({@code 09:00}) in the clock's zone, to set it to. */
+  public Instant at(LocalDate day, String time) {
+    return day.atTime(LocalTime.parse(time)).atZone(zone).toInstant();
+  }
+
   /** Moves the clock on by this much. */
   public void later(Duration duration) {
     now.updateAndGet(instant -> instant.plus(duration));
+  }
+
+  /**
+   * Moves the clock on a minute at a time up to {@code until}, running {@code step} at each minute,
+   * as the scheduler does.
+   */
+  public void everyMinuteUntil(Instant until, Runnable step) {
+    while (instant().isBefore(until)) {
+      Instant next = instant().plus(Duration.ofMinutes(1));
+      set(next.isAfter(until) ? until : next);
+      step.run();
+    }
   }
 
   /**

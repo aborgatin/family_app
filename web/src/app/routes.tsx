@@ -27,6 +27,15 @@ import {
 } from '@/features/home';
 import { IDEA_PATH, IDEAS_PATH, IdeaPage, IdeasPage } from '@/features/ideas';
 import {
+  ChildCoursesSection,
+  COURSE_PATH,
+  CoursePage,
+  FINISHED_COURSES_PATH,
+  FinishedCoursesPage,
+  LESSONS_PATH,
+  LessonsPage,
+} from '@/features/lessons';
+import {
   DEVICE_VIDEOS_PATH,
   DeviceVideoKeeper,
   DeviceVideosPage,
@@ -148,7 +157,12 @@ export const routes: RouteObject[] = [
           {
             path: CHILD_PATH,
             element: (
-              <ChildPage homePath={HOME_PATH} lists={ListsSection} medical={MedicalCardRow} />
+              <ChildPage
+                homePath={HOME_PATH}
+                medical={MedicalCardRow}
+                lessons={ChildCoursesSection}
+                lists={ListsSection}
+              />
             ),
           },
           { path: MY_CARD_PATH, element: <MedicalCardPage homePath={HOME_PATH} /> },
@@ -171,6 +185,9 @@ export const routes: RouteObject[] = [
           { path: GOAL_PATH, element: <GoalPage homePath={HOME_PATH} /> },
           { path: IDEAS_PATH, element: <IdeasPage homePath={HOME_PATH} /> },
           { path: IDEA_PATH, element: <IdeaPage /> },
+          { path: LESSONS_PATH, element: <LessonsPage homePath={HOME_PATH} /> },
+          { path: FINISHED_COURSES_PATH, element: <FinishedCoursesPage /> },
+          { path: COURSE_PATH, element: <CoursePage /> },
           { path: LINKS_PATH, element: <LinksPage homePath={HOME_PATH} /> },
           { path: FOLDER_PATH, element: <FolderPage /> },
           { path: FOLDER_SETTINGS_PATH, element: <FolderSettingsPage /> },

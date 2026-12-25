@@ -4,7 +4,8 @@ The `mcp` module (spec #167, ADR-0012; ticket #171): the app's own OAuth 2.1 ser
 an Assistant (Claude, ChatGPT) connects as a Member, the stateless MCP server on `/mcp`, and the
 Assistant actions log. It has no public API; nothing depends on it. It reads Medical cards through
 `medical.MedicalCards` (#178) and writes them through `sync.Writes` (#179); Recipes it reads through
-`recipes.Recipes` and gives covers through `recipes.RecipeCovers` (#254). The rest of the backend
+`recipes.Recipes` and gives covers through `recipes.RecipeCovers` (#254), Courses through
+`lessons.Courses` (#340). The rest of the backend
 (modules, errors, Flyway, testing): [`backend.md`](backend.md).
 
 ## Contents
@@ -27,9 +28,10 @@ step with the headings).
 The MCP server's settings are fixed in `application.yml` under `spring.ai.mcp.server` (spec #167
 "Transport"): `protocol: STATELESS` (endpoint `/mcp`, JSON answers, no sessions), the name
 `family-app`, resources, prompts and completions off, and `instructions`, the server instructions
-sent at initialize (the spec's text, shortened, and since #254 and #265 parts on Recipes and Links;
-kept under 2 KB, past which Claude Code cuts them, as `McpServerTest` checks). The profile `dev`
-(`scripts/dev.sh`) also lets MCP Inspector register ([OAuth server](#oauth-server)).
+sent at initialize (the spec's text, shortened, and since #254, #265 and #340 parts on Recipes,
+Links and Lessons; kept under 2 KB, past which Claude Code cuts them, as `McpServerTest` checks).
+The profile `dev` (`scripts/dev.sh`) also lets MCP Inspector register ([OAuth
+server](#oauth-server)).
 
 ## OAuth server
 
@@ -392,6 +394,47 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
       «Кино»», «Изменил ссылку «Дюна»», «Перенёс ссылку «Дюна» в «Кино»», «Изменил ссылку «Дюна» и
       перенёс в «Кино»», a Link named as its row was before the change (`SavedLink.shownName`).
       Tested by `mcp.McpLinksToolsTest`.
+  - The Lessons tools (#340, spec #330; `LessonReads` on `lessons.Courses`, `LessonWrites`),
+    `family` scope: the Children's Courses and the Member's own. The other Member's own Course is
+    `lessons.not_found` (404, `params.courseId`), as one that isn't there; its message is in
+    `ToolErrors`. No tool creates, edits, finishes or deletes a Course, sets a Break, or corrects or
+    deletes a Payment. A Course answers `{id, name, person {kind, id, name}, finished, left,
+    paymentDue, package {lessons, sum, currency}, nextLessons, url}` (`kind`: `child`, or `me` for
+    the Member's own; `finished` only once it is; `sum` and `currency` only when there is a sum), a
+    Lesson `{id, day, movedFrom, added, cancelled, stillCounts}` without what it doesn't have. A
+    Lesson's `id` is that of its `lesson_change`, stored or not (`Lesson.changeId`), so it stays the
+    same wherever the Lesson is moved (but see `change_lesson`). URL: `/lessons/<id>`.
+    - `list_courses()`: `courses` by name, `finishedCourses` apart. `get_course(courseId,
+      historyLimit?=30)`: `course`, `history` (past Lessons and Payments, each with its `kind`,
+      newest first, a Lesson above a Payment of its day; a Payment has `recordedBy {id, name}` and
+      `via`) and `moreHistory`.
+    - `record_payment(courseId, lessons?, sum?, currency?, day?=today)`: `lessons` left out is the
+      Package's; so is `sum`, but only for the Package's number of Lessons (`null`: none);
+      `currency` goes only with `sum`. A Payment of the same day, number and sum already there,
+      whoever recorded it, answers `existing: true` and nothing is written, so a call repeated after
+      a lost answer records it once. Answers `payment`, `existing` and `course`.
+    - `change_lesson(courseId, lessonId, action, day?, stillCounts?)`: `cancel` (on the day it is
+      on; `stillCounts` only here), `move` to `day`, `restore` to its day in the schedule, not
+      cancelled (an added one stays on its day, and so does one moved from a day that has no
+      Lesson any more, `CourseOverview.hasScheduledLesson`: put back there it would be gone, #330).
+      Such a one moved again stays a move where the rule counts it (`keepsMove`); on a day where the
+      rule would drop it, its own one too, it becomes an added one with a new id: its change is put
+      back on the scheduled day, where the rule ignores it. Only a
+      Lesson of `nextLessons` or of the history, as in the app; else `lessons.lesson_not_found`.
+      Restoring is no delete, unlike the app's (ADR-0012): an upsert of the scheduled day, which the
+      rule reads as an ordinary Lesson. What the Lesson already is writes and logs nothing. Answers
+      `course`.
+    - `add_lesson(courseId, day)`: one added on that day already and not cancelled answers
+      `existing: true`. A finished Course is `lessons.course_finished` (409, `params.courseId`), as
+      the app has no «Добавить урок» there. Answers `lesson`, `existing` and `course`.
+    - The push gives days a leeway for a device in another time zone; the tools have the app's own
+      limits instead (`CourseOverview.takesLessonOn`, `takesPaymentOn`): a Payment's day up to
+      today, a Lesson's up to a year ahead, or to a finished Course's last day.
+    - Log target `course:<id>`: «Записал оплату «Плавание»: 8 уроков — Маша», «Отменил урок
+      «Плавание» 29 декабря — Маша» («…29 декабря, списав его — Маша» when it still counts),
+      «Перенёс урок «Плавание» с 25 декабря на 29 декабря — Маша», «Вернул урок «Плавание» 25
+      декабря — Маша», «Добавил урок «Плавание» 30 декабря — Маша»; no name for the Member's own.
+      Tested by `mcp.McpLessonsToolsTest`.
   - The Recipes tools (#254, spec #218; `RecipeReads` on `recipes.Recipes`, `RecipeWrites`),
     `family` scope, whatever the Member's Home shows (Recipes are a Trial Module there). A Recipe
     answers `{id, name, favourite, minutes, servings, ingredients [{name, amount, unit, remark}],
@@ -547,8 +590,8 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     time, tool, summary and url) or inserts it (#179); `target` is `list:<id>`, `item:<id>`,
     `child:<id>`, `goal:<id>`, `habit:<id>`, `month:<YYYY-MM>`, `illness:<id>`,
     `illness_event:<id>`, `document:<id>`, `idea:<id>`, `folder:<id>`, `link:<id>`, `recipe:<id>`,
-    `import:<importId>`, `import_undo:<importId>`; `prune()` deletes rows older than 180 days by the
-    `Clock`.
+    `course:<id>`, `import:<importId>`, `import_undo:<importId>`; `prune()` deletes rows older than
+    180 days by the `Clock`.
   - `ActionsController`: `GET /api/assistants/actions?page=N` (session, online only), the signed-in
     Member's own rows newest first, 50 a page: `{actions: [{id, assistant, at, tool, summary,
     url}], more}`.

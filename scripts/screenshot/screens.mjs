@@ -126,7 +126,7 @@ const doneEarlier = [
   { waitFor: 'role=checkbox[name="Выполнено «Помыть окна»"]' },
 ];
 /** The Modules on the screen «Главный экран» that are on until a Member hides them (#234): no trial one. */
-const MODULES = ["Списки", "Медкарта", "Цели", "Идеи", "Поездки"];
+const MODULES = ["Списки", "Медкарта", "Цели", "Идеи", "Занятия", "Поездки"];
 /** The Home blocks on the screen «Главный экран» (#237) that can be hidden together: the third stays. */
 const BLOCKS = ["Разделы", "Сегодня"];
 /** A step on the screen «Главный экран» that flips this switch of its list «Блоки» or «Разделы». */
@@ -375,6 +375,12 @@ const tickSteps = (texts) => [
     { wait: 300 },
   ]),
 ];
+/** The day `days` days from today, as a date input takes it (`YYYY-MM-DD`). */
+const dayIn = (days) => {
+  const day = today();
+  day.setDate(day.getDate() + days);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+};
 /**
  * Steps on a Goal's page that give its step `text` a «Срок» `days` days from today on the item
  * screen, then go back to the Goal page (#159).
@@ -384,10 +390,7 @@ const dueStep = (text, days) => [
   { click: 'role=link[name="Подробнее"]' },
   { waitFor: 'role=textbox[name="Название"]' },
   async (page) => {
-    const day = today();
-    day.setDate(day.getDate() + days);
-    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-    await page.fill("input[type=date] >> nth=0", iso);
+    await page.fill("input[type=date] >> nth=0", dayIn(days));
     await page.waitForTimeout(400);
   },
   { click: "role=banner >> role=link" },
@@ -823,6 +826,131 @@ const openIdea = (title) => [
   { click: `role=link[name=/^${title}/]` },
   { waitFor: 'role=group[name="Статус"]' },
 ];
+/** Steps on /lessons that open «Новое занятие» and fill in the name, the person and the weekdays (#332). */
+const fillCourse = (name, person, ...weekdays) => [
+  { click: 'role=banner >> role=button[name="Новое занятие"]' },
+  { fill: 'role=dialog >> role=textbox[name="Название"]', value: name },
+  { select: 'role=dialog >> role=combobox[name="Кто занимается"]', value: person },
+  ...weekdays.map((day) => ({ click: `role=dialog >> role=button[name="${day}"]` })),
+];
+/** Steps on /lessons that add a Course through «Новое занятие», back on the list. */
+const addCourse = (name, person, ...weekdays) => [
+  ...fillCourse(name, person, ...weekdays),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: `role=main >> role=link[name=/^${name}/]` },
+];
+/**
+ * A step that has the Course `name` start `weeks` weeks ago with `alreadyPaid` Lessons paid for, in
+ * the database, then reloads so the app pulls it: a new Course starts today, so no screen makes one
+ * with past Lessons (#333).
+ */
+const startedWeeksAgo = (name, weeks, alreadyPaid) => async (page, { sql }) => {
+  const course = `(SELECT id FROM course WHERE name = '${sqlEscaped(name)}' AND NOT deleted)`;
+  await sql(`
+    UPDATE course_schedule SET applies_from = applies_from - ${weeks * 7} WHERE course_id = ${course};
+    UPDATE course SET first_day = first_day - ${weeks * 7}, already_paid = ${alreadyPaid}
+    WHERE id = ${course};`);
+  await page.reload();
+};
+/**
+ * Steps on /lessons that add the Course `name` of Маша's, every Tuesday, with the usual sum `sum`
+ * (`""`: none), and open its screen (#334).
+ */
+const openNewPaidCourse = (name, sum) => [
+  ...fillCourse(name, "Маша", "Вторник"),
+  ...(sum === "" ? [] : [{ fill: 'role=dialog >> role=textbox[name="Сумма"]', value: sum }]),
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { click: `role=main >> role=link[name=/^${name}/]` },
+  { waitFor: "text=Маша · вт" },
+];
+/** Steps on a Course's screen that open «Оплата» for a new Payment (#334). */
+const openPayment = [
+  { click: 'role=button[name="Добавить оплату"]' },
+  { waitFor: 'role=dialog >> role=group[name="Уроков"]' },
+  { wait: 300 },
+];
+/** Steps on a Course's screen that record the usual Payment (#334). */
+const recordPayment = [
+  ...openPayment,
+  { click: 'role=dialog >> role=button[name="Готово"]' },
+  { waitFor: 'role=region[name="История"] >> text=Отметила Анна' },
+];
+
+/** A step on a Course's screen that opens the `nth` (from 0) Lesson of its section `header` (#335). */
+const openLesson = (header, nth) => ({
+  click: `role=region[name="${header}"] >> role=button >> nth=${nth}`,
+});
+/** A step in a Lesson's sheet that chooses one of its three segments (#335). */
+const chooseOutcome = (label) => ({
+  click: `role=dialog >> role=radiogroup >> text="${label}"`,
+});
+/** A step that saves the open sheet and waits until it is gone (#335). */
+const saveSheet = async (page) => {
+  await page.click('role=dialog >> role=button[name="Готово"]');
+  await page.waitForSelector("role=dialog", { state: "detached" });
+};
+/** The day `days` days from today, `YYYY-MM-DD`. */
+const dayFromToday = (days) => {
+  const day = new Date();
+  day.setDate(day.getDate() + days);
+  return day.toLocaleDateString("sv-SE");
+};
+
+/** Steps on /lessons that open the Course `name`, then «Перерыв» (#337). */
+const openBreak = (name) => [
+  { click: `role=main >> role=link[name=/^${name}/]` },
+  { click: "role=button[name=/^Перерыв/]" },
+  { waitFor: 'role=dialog >> css=input[name="lastDay"]' },
+];
+/** Steps on /lessons that give the Course `name` a Break from `from` to `to`, and stay on it (#337). */
+const setBreak = (name, from, to) => [
+  ...openBreak(name),
+  { fill: 'role=dialog >> css=input[name="firstDay"]', value: from },
+  { fill: 'role=dialog >> css=input[name="lastDay"]', value: to },
+  saveSheet,
+];
+/**
+ * Steps on /lessons that add «Плавание», begun five weeks ago, with a Payment and a Break that is
+ * over by now, and stay on it (#330).
+ */
+const endedBreak = [
+  ...addCourse("Плавание", "Маша", "Вторник"),
+  startedWeeksAgo("Плавание", 5, 4),
+  ...setBreak("Плавание", dayFromToday(-20), dayFromToday(-10)),
+  ...recordPayment,
+  { waitFor: 'role=region[name="История"] >> role=button[name=/^Перерыв,/]' },
+];
+/** Steps on /lessons that finish the Course `name`, and stay on it (#337). */
+const finishCourse = (name) => [
+  { click: `role=main >> role=link[name=/^${name}/]` },
+  { click: 'role=banner >> role=button[name="Изменить"]' },
+  { click: 'role=dialog >> role=button[name="Завершить занятие"]' },
+  { waitFor: "text=завершено" },
+];
+/** A step on a Course's screen that goes back to the Courses (#337). */
+const backToCourses = { click: 'role=banner >> role=link[name="Занятия"]' };
+
+/** A Course with a name longer than two lines of a phone. */
+const LONG_COURSE = "Подготовка к олимпиаде по математике и информатике для пятого класса";
+/** Every weekday, so a Course has a Lesson on whatever day the screenshots are taken (#338). */
+const EVERY_DAY = [
+  "Понедельник",
+  "Вторник",
+  "Среда",
+  "Четверг",
+  "Пятница",
+  "Суббота",
+  "Воскресенье",
+];
+/** Steps on /lessons that add a Course, open its «Изменить» and add Thursday to its schedule (#336). */
+const editCourse = (name) => [
+  ...addCourse(name, "Маша", "Понедельник", "Среда"),
+  { click: `role=main >> role=link[name=/^${name}/]` },
+  startedWeeksAgo(name, 3, 8),
+  { click: 'role=banner >> role=button[name="Изменить"]' },
+  { click: 'role=dialog >> role=button[name="Четверг"]' },
+  { waitFor: "role=dialog >> text=Действует с" },
+];
 /** A Recipe with every field (#252). */
 const BORSCH = {
   name: "Борщ",
@@ -1183,6 +1311,21 @@ export default {
         { click: `${section("Сегодня")} >> role=button[name="Ещё 1"]` },
         { waitFor: `${section("Сегодня")} >> role=link[name=/Купить билеты/]` },
         { waitFor: `${section("Сегодня")} >> role=button[name="Свернуть"]` },
+      ],
+    },
+    // Courses due a Payment (#338), above the todo items: a long name, a debt, the Member's own.
+    {
+      name: "home-today-lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse(LONG_COURSE, "Маша", ...EVERY_DAY),
+        ...addCourse("Плавание", "Петя", ...EVERY_DAY),
+        ...addCourse("Керамика", "Анна", ...EVERY_DAY),
+        startedWeeksAgo("Плавание", 1, 5),
+        { waitFor: "role=main >> text=долг 2" },
+        { click: 'role=banner >> role=link[name="Семья"]' },
+        { waitFor: `${section("Сегодня")} >> text=Петя · долг 2` },
       ],
     },
     // Nothing for today: both overdue items ticked, and Home opened again, without «Сегодня».
@@ -3253,6 +3396,7 @@ export default {
           { id: "ideas", daysAgo: 0 },
           { id: "home-tabs-list-icons", daysAgo: 0 },
           { id: "choose-modules", daysAgo: 0 },
+          { id: "lessons", daysAgo: 0 },
         ),
         { waitFor: 'role=link[name=/Медкарта/]' },
       ],
@@ -3964,6 +4108,37 @@ export default {
       ],
     },
     {
+      // «Занятия» on the Child page (#341): Маша's Courses, a long name and a debt; without Courses
+      // only «Добавить занятие» (child-page, child-page-no-birthday).
+      name: "child-page-lessons",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        startedWeeksAgo("Плавание", 3, 2),
+        startedWeeksAgo(LONG_COURSE, 1, 24),
+        { waitFor: "role=main >> text=долг 1" },
+        { click: 'role=banner >> role=link[name="Семья"]' },
+        { click: childCard("Маша") },
+        { waitFor: `${section("Занятия")} >> text=долг 1` },
+      ],
+    },
+    {
+      // «Добавить занятие» on the Child page: «Новое занятие» with Петя chosen (#341).
+      name: "child-page-new-course",
+      group: "Lessons",
+      path: "/",
+      fullPage: false,
+      steps: [
+        { click: childCard("Петя") },
+        { click: 'role=button[name="Добавить занятие"]' },
+        { waitFor: 'role=dialog >> role=combobox[name="Напоминать"]' },
+        { wait: 300 },
+      ],
+    },
+    {
       // The List menu of a Child list's row (#288).
       name: "child-row-menu",
       path: "/",
@@ -4656,6 +4831,514 @@ export default {
       group: "Ideas",
       path: "/",
       steps: [{ waitFor: 'role=link[name="Идеи"]' }],
+    },
+    // «Занятия» (#332) with no Course yet: what will be here and «Новое занятие».
+    {
+      name: "lessons-empty",
+      group: "Lessons",
+      path: "/lessons",
+      steps: [{ waitFor: "text=Здесь будет видно, сколько оплаченных уроков осталось." }],
+    },
+    // The Courses by person: Маша's (a long name cut on its second line), Петя's, then «Мои»; with
+    // the paid Lessons left, a debt in red (#333).
+    {
+      name: "lessons-list",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        ...addCourse("Шахматы", "Петя", "Суббота"),
+        ...addCourse("Керамика", "Анна"),
+        startedWeeksAgo("Плавание", 2, 3),
+        startedWeeksAgo(LONG_COURSE, 1, 24),
+        startedWeeksAgo("Шахматы", 3, 2),
+        { waitFor: "role=main >> text=долг 1" },
+      ],
+    },
+    // «Новое занятие» as it opens, and filled in, a sum with its currency.
+    {
+      name: "lessons-new",
+      group: "Lessons",
+      path: "/lessons",
+      fullPage: false,
+      steps: [
+        { click: 'role=banner >> role=button[name="Новое занятие"]' },
+        { waitFor: 'role=dialog >> role=combobox[name="Напоминать"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-new-filled",
+      group: "Lessons",
+      path: "/lessons",
+      fullPage: false,
+      steps: [
+        ...fillCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        { fill: 'role=dialog >> role=textbox[name="Сумма"]', value: "12 500" },
+        { select: 'role=dialog >> role=combobox[name="Валюта"]', value: "₽" },
+        { click: 'role=dialog >> role=group[name="Уже оплачено уроков"] >> role=button[name="Меньше уроков"]' },
+        { wait: 300 },
+      ],
+    },
+    // «Готово» with nothing filled in, and a sum that is none.
+    {
+      name: "lessons-new-errors",
+      group: "Lessons",
+      path: "/lessons",
+      fullPage: false,
+      steps: [
+        { click: 'role=banner >> role=button[name="Новое занятие"]' },
+        { fill: 'role=dialog >> role=textbox[name="Сумма"]', value: "0" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Выберите, кто занимается" },
+        { wait: 300 },
+      ],
+    },
+    // A Course's screen: a Child's with a long name and a long history, one in debt with its whole
+    // history open, the Member's own just created without a schedule, and one that isn't there.
+    {
+      name: "lessons-course",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        { click: `role=main >> role=link[name=/^${LONG_COURSE}/]` },
+        { waitFor: "text=Маша · пн, ср, пт" },
+        startedWeeksAgo(LONG_COURSE, 5, 16),
+        { waitFor: 'role=button[name="Показать все"]' },
+      ],
+    },
+    {
+      name: "lessons-course-debt",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        { click: "role=main >> role=link[name=/^Плавание/]" },
+        startedWeeksAgo("Плавание", 12, 10),
+        { waitFor: "text=долг 2" },
+        { click: 'role=button[name="Показать все"]' },
+        { eval: "window.scrollTo(0, 0)" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-course-own",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Керамика", "Анна"),
+        { click: "role=main >> role=link[name=/^Керамика/]" },
+        { waitFor: "text=Без расписания" },
+      ],
+    },
+    // «Изменить» (#336) of a Course that began weeks ago: other weekdays from a day, a day too early
+    // with a blank name, and the question before deleting it.
+    {
+      name: "lessons-edit",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [...editCourse(LONG_COURSE), { wait: 300 }],
+    },
+    // The form opened again on a schedule saved for a later day: shown at once, with its day.
+    {
+      name: "lessons-edit-to-come",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...editCourse("Плавание"),
+        async (page) => {
+          await page.fill('input[name="appliesFrom"]', dayIn(14));
+        },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "text=Маша · пн, ср" },
+        { click: 'role=banner >> role=button[name="Изменить"]' },
+        { waitFor: "role=dialog >> text=Действует с" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-edit-errors",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...editCourse("Плавание"),
+        { fill: 'role=dialog >> role=textbox[name="Название"]', value: "" },
+        { fill: 'role=dialog >> input[name="appliesFrom"]', value: "2020-01-01" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Дата — не раньше сегодняшней и не позже чем через год" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-delete",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...editCourse("Плавание"),
+        { click: 'role=dialog >> role=button[name="Удалить занятие"]' },
+        { waitFor: "text=История уроков и оплат тоже удалится." },
+        { wait: 300 },
+      ],
+    },
+    // Payments (#334): in the history among past Lessons, with a sum and without, one through an
+    // Assistant by the other Member, its second line longer than a phone; the sheet «Оплата» with a
+    // sum, without one in debt, from the history, and with what can't be saved.
+    {
+      name: "lessons-payments",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...openNewPaidCourse("Плавание", "12 500"),
+        ...recordPayment,
+        ...recordPayment,
+        async (page, { sql }) => {
+          await sql(`
+            UPDATE course_payment SET paid_day = paid_day - 9, sum = NULL, lessons = 1
+            WHERE id = (SELECT id FROM course_payment ORDER BY version LIMIT 1);
+            UPDATE course_payment SET via = 'Claude', currency = 'RUB', sum = 999999.99,
+              recorded_by_id = (SELECT id FROM member WHERE display_name = 'Борис')
+            WHERE sum IS NOT NULL;`);
+        },
+        startedWeeksAgo("Плавание", 3, 0),
+        { waitFor: "text=Отметил Борис через Claude" },
+      ],
+    },
+    {
+      name: "lessons-payment-new",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [...openNewPaidCourse("Плавание", "12 500"), ...openPayment],
+    },
+    {
+      name: "lessons-payment-no-sum",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        startedWeeksAgo("Плавание", 9, 0),
+        { waitFor: "text=долг 9" },
+        ...openPayment,
+        { waitFor: "role=dialog >> text=Долг 9, станет долг 1" },
+      ],
+    },
+    {
+      name: "lessons-payment-edit",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", "120"),
+        ...recordPayment,
+        { click: 'role=region[name="История"] >> role=button[name=/Отметила Анна/]' },
+        { waitFor: 'role=dialog >> role=button[name="Удалить оплату"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-payment-errors",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", "120"),
+        ...openPayment,
+        { fill: 'role=dialog >> role=textbox[name="Сумма"]', value: "0" },
+        { fill: 'role=dialog >> css=input[name="paidDay"]', value: "2020-01-01" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Дата — не позже сегодняшней" },
+        { wait: 300 },
+      ],
+    },
+    // Changed Lessons (#335): the next ones with one cancelled, one moved and one added, the past
+    // ones cancelled with and without the paid one used up; the sheet of a Lesson in its three
+    // states, of an added one, with a day that can't be saved, and «Добавить урок».
+    {
+      name: "lessons-changed",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        startedWeeksAgo("Плавание", 4, 8),
+        { waitFor: 'role=region[name="История"]' },
+        openLesson("История", 0),
+        chooseOutcome("Отменить"),
+        saveSheet,
+        openLesson("История", 1),
+        chooseOutcome("Отменить"),
+        { click: "role=dialog >> text=Списать урок" },
+        saveSheet,
+        openLesson("Ближайшие уроки", 0),
+        chooseOutcome("Отменить"),
+        saveSheet,
+        openLesson("Ближайшие уроки", 1),
+        chooseOutcome("Перенести"),
+        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(17) },
+        saveSheet,
+        { click: 'role=button[name="Добавить урок"]' },
+        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(40) },
+        saveSheet,
+        { waitFor: "text=Перенесён" },
+        { eval: "window.scrollTo(0, 0)" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        openLesson("Ближайшие уроки", 0),
+        { waitFor: "role=dialog >> text=Состоится" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson-move",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        openLesson("Ближайшие уроки", 0),
+        chooseOutcome("Перенести"),
+        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(9) },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson-move-errors",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        openLesson("Ближайшие уроки", 0),
+        chooseOutcome("Перенести"),
+        { fill: 'role=dialog >> css=input[name="day"]', value: "2020-01-01" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Дата — не раньше первого дня" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson-cancel",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        openLesson("Ближайшие уроки", 0),
+        chooseOutcome("Отменить"),
+        { waitFor: "role=dialog >> text=Урок останется оплаченным." },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-lesson-added-past",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Керамика", "Анна"),
+        { click: "role=main >> role=link[name=/^Керамика/]" },
+        startedWeeksAgo("Керамика", 1, 4),
+        { click: 'role=button[name="Добавить урок"]' },
+        { fill: 'role=dialog >> css=input[name="day"]', value: dayFromToday(-3) },
+        saveSheet,
+        openLesson("История", 0),
+        { waitFor: 'role=dialog >> role=button[name="Удалить урок"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-add-lesson",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...openNewPaidCourse("Плавание", ""),
+        { click: 'role=button[name="Добавить урок"]' },
+        { waitFor: 'role=dialog >> css=input[name="day"]' },
+        { wait: 300 },
+      ],
+    },
+    // Breaks and finished Courses (#337): the list with both, a Course in a Break, the sheet of a
+    // new Break, of the one there is and with what can't be saved; «Завершённые» with a long name
+    // and a debt, and without any; a finished Course and its form.
+    {
+      name: "lessons-list-break-finished",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...addCourse("Керамика", "Анна"),
+        ...addCourse("Шахматы", "Петя", "Суббота"),
+        ...finishCourse("Шахматы"),
+        backToCourses,
+        ...setBreak("Плавание", dayFromToday(0), dayFromToday(16)),
+        backToCourses,
+        { waitFor: "text=перерыв до" },
+      ],
+    },
+    {
+      name: "lessons-course-break",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...setBreak("Плавание", dayFromToday(10), dayFromToday(26)),
+        { wait: 300 },
+      ],
+    },
+    // A Break that is over: a row of the history, among Lessons and a Payment, and its sheet (#330).
+    {
+      name: "lessons-course-break-ended",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [...endedBreak, { wait: 300 }],
+    },
+    {
+      name: "lessons-break-ended",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...endedBreak,
+        { click: "role=button[name=/^Перерыв,/]" },
+        { waitFor: 'role=dialog >> role=button[name="Удалить перерыв"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-break-new",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...openBreak("Плавание"),
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-break-edit",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...setBreak("Плавание", dayFromToday(10), dayFromToday(26)),
+        { click: "role=button[name=/^Перерыв/]" },
+        { waitFor: 'role=dialog >> role=button[name="Удалить перерыв"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-break-errors",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...openBreak("Плавание"),
+        { fill: 'role=dialog >> css=input[name="lastDay"]', value: "2020-01-01" },
+        { click: 'role=dialog >> role=button[name="Готово"]' },
+        { waitFor: "role=dialog >> text=Последний день — не раньше" },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-finished",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse(LONG_COURSE, "Маша", "Понедельник", "Среда", "Пятница"),
+        ...addCourse("Керамика", "Анна"),
+        startedWeeksAgo(LONG_COURSE, 2, 2),
+        ...finishCourse(LONG_COURSE),
+        backToCourses,
+        ...finishCourse("Керамика"),
+        backToCourses,
+        { click: "role=main >> role=link[name=/^Завершённые/]" },
+        { waitFor: "text=долг 4" },
+      ],
+    },
+    {
+      name: "lessons-finished-empty",
+      group: "Lessons",
+      path: "/lessons/finished",
+      isolate: true,
+      steps: [{ waitFor: "text=Завершённых занятий нет." }],
+    },
+    {
+      name: "lessons-course-finished",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        startedWeeksAgo("Плавание", 3, 8),
+        ...finishCourse("Плавание"),
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-edit-finished",
+      group: "Lessons",
+      path: "/lessons",
+      isolate: true,
+      fullPage: false,
+      steps: [
+        ...addCourse("Плавание", "Маша", "Вторник"),
+        ...finishCourse("Плавание"),
+        { click: 'role=banner >> role=button[name="Изменить"]' },
+        { waitFor: 'role=dialog >> role=button[name="Возобновить занятие"]' },
+        { wait: 300 },
+      ],
+    },
+    {
+      name: "lessons-course-not-found",
+      group: "Lessons",
+      path: "/lessons/00000000-0000-4000-8000-000000000000",
+      steps: [{ waitFor: "text=Такого занятия нет: возможно, его удалили." }],
     },
     // No Ideas yet: the invitation and «Предложить идею» (#191).
     {

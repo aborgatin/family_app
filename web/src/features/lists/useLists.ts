@@ -9,6 +9,7 @@ import {
   useSyncedRows,
   type LocalLoad,
 } from '@/shared/sync';
+import { compareNames } from '@/shared/text';
 import type { List } from './listTypes';
 
 export type ListsLoad = LocalLoad<List>;
@@ -56,12 +57,9 @@ export function newListId(): string {
   return crypto.randomUUID();
 }
 
-/** Names compare the Russian way («ё» with «е»), as Children's do. */
-const byName = new Intl.Collator('ru');
-
 /** By name, ties by id (spec #3, Home). */
 function inOrder(lists: List[]): List[] {
   return [...lists].sort(
-    (a, b) => byName.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    (a, b) => compareNames(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 }

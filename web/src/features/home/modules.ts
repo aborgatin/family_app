@@ -1,6 +1,7 @@
 import type { ParseKeys } from 'i18next';
 import { GOALS_PATH } from '@/features/goals';
 import { IDEAS_PATH } from '@/features/ideas';
+import { LESSONS_PATH } from '@/features/lessons';
 import { LINKS_PATH } from '@/features/links';
 import { LISTS_PATH } from '@/features/lists';
 import { MY_CARD_PATH } from '@/features/medical';
@@ -67,6 +68,14 @@ const CATALOG = [
     color: 'purple',
     state: 'live',
     path: IDEAS_PATH,
+  },
+  {
+    id: 'lessons',
+    label: 'home.modules.lessons',
+    icon: 'study',
+    color: 'pink',
+    state: 'live',
+    path: LESSONS_PATH,
   },
   {
     id: 'links',

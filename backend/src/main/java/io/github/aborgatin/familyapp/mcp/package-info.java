@@ -7,9 +7,10 @@
  * mcp.imports}). It has no public API: nothing depends on it. Dependencies: {@code mcp → family}
  * ({@code Members}, {@code Children}, {@code PasswordResetCompleted}), {@code mcp → lists} ({@code
  * Lists}, {@code ItemNames}, {@code ShoppingLists}), {@code mcp → goals} ({@code GoalsSwitch}),
- * {@code mcp → ideas} ({@code Ideas}), {@code mcp → links} ({@code Links}), {@code mcp → medical}
- * ({@code MedicalCards}), {@code mcp → recipes} ({@code Recipes}, {@code RecipeCovers}, {@code
- * RecipeFields}), {@code mcp → sync} ({@code Writes}, {@code SyncLock}).
+ * {@code mcp → ideas} ({@code Ideas}), {@code mcp → lessons} ({@code Courses}), {@code mcp → links}
+ * ({@code Links}), {@code mcp → medical} ({@code MedicalCards}), {@code mcp → recipes} ({@code
+ * Recipes}, {@code RecipeCovers}, {@code RecipeFields}), {@code mcp → sync} ({@code Writes}, {@code
+ * SyncLock}).
  */
 @ApplicationModule(displayName = "Assistants (MCP)")
 package io.github.aborgatin.familyapp.mcp;
