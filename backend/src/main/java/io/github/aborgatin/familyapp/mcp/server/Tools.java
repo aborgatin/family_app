@@ -1265,9 +1265,11 @@ class Tools {
                 Effect.READ,
                 "search_links",
                 "Search links",
-                "Links whose title, description, note or address contains the text, ignoring case,"
-                    + " across all folders the Member sees, newest first, each as get_folder gives"
-                    + " it and with its folder.",
+                "Links whose title, description, note or address, or the post or thread the app keeps"
+                    + " of the link (its author or text), contains the text, ignoring case, across"
+                    + " all folders the Member sees, newest first, each as get_folder gives it and"
+                    + " with its folder. The kept text itself is not given: the link's url opens"
+                    + " it.",
                 schema(
                     Map.of(
                         "text",

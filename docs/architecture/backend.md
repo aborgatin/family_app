@@ -1242,8 +1242,8 @@ patterns of `lists`, not its tables; `Visibility` is the one type it takes from 
     `folderToOfferFirst(memberId)`, the Folder they last saved a Link into themselves, else their
     starting one, else the first they see; `contents(folderId, memberId)`, the Folder with its Links
     newest first, or `folder.not_found`; `link(linkId, memberId)`; `search(memberId, text)` over
-    the title and description shown, note and address, ignoring case and ё/е, as the web's search
-    does.
+    the title and description shown, note and address, and the Kept page's author and texts (#316),
+    ignoring case and ё/е, as the web's search does: both run `shared/cases/linkSearch.json`.
   - `SavedLink`: `title` and `description` are what a Member wrote, `pageTitle` and
     `pageDescription` the page's; `shownDescription()` is `description`, else `pageDescription`;
     `shownTitle()` is `title`, else `pageTitle`, else «Видео» for a Link without an address;

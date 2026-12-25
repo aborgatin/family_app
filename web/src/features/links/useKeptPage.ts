@@ -1,11 +1,12 @@
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
-import { useRowsWith } from '@/shared/sync';
+import { ingredientKey } from '@/shared/ingredientNames';
+import { useRows, useRowsWith } from '@/shared/sync';
 import type { Link } from './useLinks';
 
 /*
  * What the server keeps of a Link's page (spec #305, #308): the Kept page's own row, with its text,
- * read only where it is shown; and what the Link's row says of it, for lists.
+ * read only where it is shown or searched; and what the Link's row says of it, for lists.
  */
 
 /** A post of a Kept page: text only, never markup. */
@@ -40,6 +41,36 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
       posts: row.parts.filter(({ kind }) => kind === 'POST').map(({ text }) => ({ text })),
     };
   }, [rows]);
+}
+
+/** By a Link's id, what the search looks through in its Kept page, each text as `ingredientKey`. */
+export type KeptPageKeys = ReadonlyMap<string, readonly string[]>;
+
+/** What the search needs of a Kept page, whatever its parts are: one may have no text. */
+interface SearchedRow {
+  linkId: string;
+  author: string;
+  parts: { text?: string }[];
+}
+
+/**
+ * The author and the texts of every Kept page, for `findLinks`; `undefined` until the local store
+ * is read. They may be megabytes, so mount it only while there is a search: the texts are read and
+ * made keys once then, not at every letter typed.
+ */
+export function useKeptPageKeys(): KeptPageKeys | undefined {
+  const rows = useRows('kept_page') as unknown as SearchedRow[] | undefined;
+  return useMemo(
+    () =>
+      rows &&
+      new Map(
+        rows.map(({ linkId, author, parts }) => [
+          linkId,
+          [author, ...parts.map(({ text }) => text ?? '')].map(ingredientKey),
+        ]),
+      ),
+    [rows],
+  );
 }
 
 /** Whether the Link has a Kept page, by its own row. */

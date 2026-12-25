@@ -5174,6 +5174,20 @@ export default {
         { waitFor: "role=link[name=/^Дюны на закате/]" },
       ],
     },
+    // A Link found by the text of a later post of its Kept page only (#316).
+    {
+      name: "links-search-kept",
+      group: "Links",
+      path: "/links",
+      isolate: true,
+      steps: [
+        ...cinemaFolder,
+        keptPages,
+        { click: 'role=banner >> role=link[name="Ссылки"]' },
+        { fill: 'role=searchbox[name="Поиск"]', value: "котелок" },
+        { waitFor: "role=link[name=/^Что взять/]" },
+      ],
+    },
     // A Link found whose picture can't be loaded shows its source's icon.
     {
       name: "links-search-picture-missing",

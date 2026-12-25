@@ -370,7 +370,8 @@ The OAuth server's chain (`+1`) and `/mcp`'s (`+2`) run after `webapp`'s and bef
     are in `ToolErrors`.
     - `list_folders()`: `folders` in the order of «Ссылки». `get_folder(folderId)`: `folder` and
       all its `links`, newest first. `search_links(text, limit?=30)`: `links` by title,
-      description, note and address, newest first, each with `folder {id, name}`.
+      description, note and address, and by the Kept page's author and text, which it doesn't give
+      (#316), newest first, each with `folder {id, name}`.
     - `create_folder(name, visibility?=private)`: a Folder the Member sees with that name
       (`Names.same`), whatever its Visibility, answers `existing: true` and nothing is written.
     - `add_links(folderId, links[1–50])`, each `{address, title?, note?}` (the description comes

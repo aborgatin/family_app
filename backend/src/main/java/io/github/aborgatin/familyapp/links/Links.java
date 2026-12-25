@@ -52,8 +52,9 @@ public interface Links {
 
   /**
    * The Links this Member sees whose title or description shown ({@link SavedLink#shownTitle},
-   * {@link SavedLink#shownDescription}), note or address contains {@code text}, ignoring case and
-   * ё/е, newest first; none for a blank text.
+   * {@link SavedLink#shownDescription}), note or address contains {@code text}, or whose Kept
+   * page's author or one of its texts does, ignoring case and ё/е, newest first; none for a blank
+   * text. The Kept page's text itself isn't given.
    */
   List<SavedLink> search(UUID memberId, String text);
 }

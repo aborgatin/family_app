@@ -19,6 +19,7 @@ import io.github.aborgatin.familyapp.PostgresTestcontainer;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.TestClock;
 import io.github.aborgatin.familyapp.files.InMemoryLargeFileStore;
+import io.github.aborgatin.familyapp.links.KeptPageRows;
 import io.github.aborgatin.familyapp.links.VideoFiles;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.time.Instant;
@@ -190,6 +191,20 @@ class McpLinksToolsTest {
     assertThat(JsonPath.<Map<String, Object>>read(updated, "$.link"))
         .containsEntry("description", "О пустыне")
         .containsEntry("note", "Да");
+  }
+
+  /** Ticket #316. */
+  @Test
+  void searchLinksFindsByTheKeptPageButDoesNotGiveItsText() throws Exception {
+    McpSyncClient annas = clients.assistantOf(anna);
+    String before = call(annas, "search_links", Map.of("text", "дюна"));
+    KeptPageRows.insert(jdbc, film, "olga.hike", List.of("В поход", "Котелок с крышкой"));
+    KeptPageRows.insert(jdbc, gift, "olga.hike", List.of("Котелок"));
+
+    String answer = call(annas, "search_links", Map.of("text", "котелок с"));
+
+    assertThat(answer).isEqualTo(before);
+    assertThat(found(clients.assistantOf(boris), "olga")).containsExactly(film.toString());
   }
 
   /** A video saved from a phone (#267). */

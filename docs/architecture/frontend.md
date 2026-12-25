@@ -1913,14 +1913,17 @@ the cards the Member may see (their own and the Children's); the client still fi
   adds the «https://» left out of «youtu.be/dune» before saving; `linkSource`: Instagram, YouTube,
   Telegram or any site by its host), `foldersFor` (where a Link may go: the other Member's never
   from a Shared Folder into a Private one), `findLinks` (the title and description shown, note,
-  address, ignoring case and ё/е), `shownTitle` (the Members', else the page's, else «Видео»
+  address, and the Kept page's author and texts, ignoring case and ё/е; both sides run
+  `shared/cases/linkSearch.json`), `shownTitle` (the Members', else the page's, else «Видео»
   without an address), `shownDescription` (the Members', else the page's, #281), `change` (a title
   or description equal to the page's, or empty, is saved as `null`, none of the Members' own, #282),
   `shownName` (the title shown, else note, else address).
 - **«Ссылки»** (`LinksPage`): a `SearchField` over every Link, «Закреплённые» and «Папки» with
   «Новая папка» last. What is found takes the Folders' place, each result naming its Folder; the
-  text is in the address (`?q=`), so back from a Link finds it again. With no Folder, an
-  `EmptyState` offers to make one.
+  text is in the address (`?q=`), so back from a Link finds it again. The Kept pages (#316) are
+  read and made keys (`useKeptPageKeys`) once, when a search begins, not at every letter; «Ничего не
+  нашлось» waits for them. The results follow the field by `useDeferredValue`, so a letter that
+  finds hundreds never holds up the next. With no Folder, an `EmptyState` offers to make one.
 - **A Folder** (`FolderPage`): its Links; «+», and in «⋯» its Pin, on a Shared one
   «Без уведомлений» (its Mute; «Включить уведомления» once Muted, #264), and «Настройки папки»
   (`FolderSettingsPage`: name and icon for anyone who sees it, Visibility and deleting only for the
@@ -1980,8 +1983,8 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Kept pages** (spec #305, #308, `useKeptPage.ts`): what the server keeps of a Link's page. The
   Link's row has the summary (`pageState`, `keptPosts`, …), for lists: `keptPageMark` is a row's
   «25 постов» (nothing for a single post), «сохраняем пост» or «пост не скачался», before a video's
-  mark. The text is a row of its own, read only where it is shown: `useKeptPage(linkId)`, over
-  `useRowsWith`, which reads by an index.
+  mark. The text is a row of its own, read only where it is shown or searched:
+  `useKeptPage(linkId)`, over `useRowsWith`, which reads by an index.
   - `KeptPageSection`, on the Link's screen under the video: the author and the first post, by the
     kit's `CutText` whole up to 8 lines; a longer one, and any thread, with «Читать полностью».
     «Сохранено не полностью» stands under it. While there is none: «Сохраняем пост…», or
@@ -2027,7 +2030,8 @@ the cards the Member may see (their own and the Children's); the client still fi
   never lands in a Shared Folder unseen. Without any Folder its row «Новая папка» makes one, and the
   Link goes into it.
 - Tested by `links/links.test.tsx`, `links/folders.test.tsx`, `links/folderMute.test.tsx`,
-  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkAddress.test.ts` and
+  `links/linkPreviews.test.tsx`, `links/linkDownloads.test.tsx`, `links/linkSearch.test.tsx`,
+  `links/linkAddress.test.ts` and
   `links/descriptionLine.test.ts`.
 
 ## Recipes

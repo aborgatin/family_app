@@ -9,16 +9,26 @@ import static io.github.aborgatin.familyapp.SyncRequests.pushApplied;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.aborgatin.familyapp.Browser;
 import io.github.aborgatin.familyapp.FreshInstallation;
 import io.github.aborgatin.familyapp.PostgresTestcontainer;
+import io.github.aborgatin.familyapp.RuleCases;
 import io.github.aborgatin.familyapp.SyncRequests;
 import io.github.aborgatin.familyapp.error.ApiException;
 import io.github.aborgatin.familyapp.lists.Visibility;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -164,6 +174,57 @@ class LinksQueryTest {
     assertThat(found(borisId, "elka")).containsExactly(tree);
     assertThat(found(annaId, "поезд")).isEmpty();
     assertThat(found(annaId, "  ")).isEmpty();
+  }
+
+  static Stream<Arguments> searchFindsWhatTheAppFinds() {
+    return RuleCases.of("shared/cases/linkSearch.json", "cases");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource
+  void searchFindsWhatTheAppFinds(String name, JsonNode rule) throws Exception {
+    pushApplied(anna, SyncRequests.delete("link", film), SyncRequests.delete("link", gift));
+    Map<UUID, String> titles = new HashMap<>();
+    List<JsonNode> saved =
+        RuleCases.of("shared/cases/linkSearch.json", "links")
+            .map(each -> (JsonNode) each.get()[1])
+            .toList();
+    for (JsonNode each : saved) {
+      UUID id = UUID.randomUUID();
+      titles.put(id, each.path("title").asText());
+      ObjectNode fields = each.deepCopy();
+      fields.remove("kept");
+      fields.put("folderId", cinema.toString());
+      pushApplied(anna, SyncRequests.upsert("link", id, fields.toString()));
+      if (each.has("kept")) {
+        List<String> posts = new ArrayList<>();
+        each.path("kept").path("posts").forEach(post -> posts.add(post.asText()));
+        KeptPageRows.insert(jdbc, id, each.path("kept").path("author").asText(), posts);
+      }
+    }
+    List<String> expected = new ArrayList<>();
+    rule.path("found").forEach(title -> expected.add(title.asText()));
+
+    assertThat(found(borisId, rule.path("search").asText()))
+        .extracting(titles::get)
+        .containsExactlyElementsOf(expected);
+  }
+
+  @Test
+  void aKeptPageIsSearchedOnlyWhereTheMemberSeesItsLinkAndUntilItIsDeleted() throws Exception {
+    KeptPageRows.insert(jdbc, film, "olga.hike", List.of("Котелок"));
+    KeptPageRows.insert(jdbc, gift, "olga.hike", List.of("Котелок"));
+
+    assertThat(found(annaId, "котелок")).containsExactlyInAnyOrder(film, gift);
+    assertThat(found(borisId, "котелок")).containsExactly(film);
+    assertThat(found(borisId, "olga")).containsExactly(film);
+
+    pushApplied(anna, folderVisibility(cinema, "PRIVATE"));
+    assertThat(found(borisId, "котелок")).isEmpty();
+
+    UUID page = jdbc.queryForObject("SELECT id FROM kept_page WHERE link_id = ?", UUID.class, film);
+    pushApplied(anna, SyncRequests.delete("kept_page", page));
+    assertThat(found(annaId, "котелок")).containsExactly(gift);
   }
 
   @Test
