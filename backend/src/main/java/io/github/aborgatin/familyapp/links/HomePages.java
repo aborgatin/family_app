@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The pages to be kept that wait for the home downloader (spec #305, ticket #317), as {@link
  * VideoDownloads} has the videos: rows of {@code pending_kept_page} the server's own tries didn't
- * get ({@link KeptPages#giveUpHere}). Each taking has an id, under which alone the job goes on and
+ * get ({@link KeptPages#waitForHome}). Each taking has an id, under which alone the job goes on and
  * ends, until it lapses ({@link Takings}); one that lapsed is given out again. What it means for
  * the Link is {@link KeptPages}'; whoever locks both takes the {@link SyncLock} before a job's row.
  */

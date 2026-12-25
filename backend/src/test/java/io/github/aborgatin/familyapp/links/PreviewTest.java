@@ -35,9 +35,9 @@ import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * What the tests of a Link's preview share (spec #235, ticket #263): the app reading made-up sites
- * ({@link FakeInternet}), Anna and Boris with the Shared Folder «Кино», Anna's Private one, and
- * Links saved and looked at through the sync.
+ * What the tests of a Link's preview and of its Kept page share (tickets #263, #308): the app
+ * reading made-up sites ({@link FakeInternet}), Anna and Boris with the Shared Folder «Кино»,
+ * Anna's Private one, and Links saved and looked at through the sync.
  */
 @SpringBootTest(properties = {"links.previews.enabled=true", "links.previews.time-limit=3s"})
 @AutoConfigureMockMvc
@@ -258,6 +258,14 @@ abstract class PreviewTest {
     internet.page(address, ThreadsPage.at("marker.example", markers, "Last").html());
     pushApplied(anna, link(marker, folder, address));
     LockWaits.waitUntil(() -> field(marker, "keptPosts") != null);
+  }
+
+  /** {@link #pagesRead()} after an hour, and so on: each time every try is due that is left. */
+  void pagesReadHourly(int times) throws Exception {
+    for (int i = 0; i < times; i++) {
+      clock.later(Duration.ofHours(1));
+      pagesRead();
+    }
   }
 
   private int markers = 100;

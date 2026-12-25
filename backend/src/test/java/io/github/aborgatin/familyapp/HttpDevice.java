@@ -57,22 +57,24 @@ public final class HttpDevice {
     return this;
   }
 
+  /** Sets up the Installation of the app, with Anna its first Member, signed in here. */
+  public void bootstrapAnna() throws IOException, InterruptedException {
+    send("GET", "/api/auth/session", null);
+    HttpResponse<String> response =
+        send(
+            "POST",
+            "/api/auth/bootstrap",
+            """
+            {"email":"anna@example.com","password":"secret123","displayName":"Анна",
+             "grammaticalGender":"FEMININE"}
+            """);
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+  }
+
   public HttpResponse<String> send(String method, String path, String json)
       throws IOException, InterruptedException {
     BodyPublisher body = json == null ? BodyPublishers.noBody() : BodyPublishers.ofString(json);
     return send(method, path, "application/json", body);
-  }
-
-  /** Sets up the Installation of the app, with Anna its first Member, signed in here. */
-  public void bootstrapAnna() throws IOException, InterruptedException {
-    send("GET", "/api/auth/session", null);
-    send(
-        "POST",
-        "/api/auth/bootstrap",
-        """
-        {"email":"anna@example.com","password":"secret123","displayName":"Анна",
-         "grammaticalGender":"FEMININE"}
-        """);
   }
 
   /** Pushes one sync operation, which the server must apply. */

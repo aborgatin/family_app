@@ -133,7 +133,7 @@ class KeptPageReading {
                 boolean stays =
                     pages.keep(page.linkId(), draft, found.mayGoOn() || picturesFromHome);
                 if (picturesFromHome) {
-                  pages.giveUpHere(page.linkId());
+                  pages.waitForHome(page.linkId());
                 }
                 return stays;
               });
@@ -150,7 +150,7 @@ class KeptPageReading {
   /** Another try comes by itself, unless this was the server's last. */
   private void endIfLast(Pending page) {
     if (page.last()) {
-      locked(() -> pages.giveUpHere(page.linkId()));
+      locked(() -> pages.endAfterLastTry(page.linkId()));
     }
   }
 

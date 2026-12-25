@@ -13,15 +13,12 @@ import io.github.aborgatin.familyapp.files.InMemoryFileStore;
 import io.github.aborgatin.familyapp.links.preview.FakeInternet;
 import io.github.aborgatin.familyapp.recipes.Photos;
 import java.io.IOException;
-import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.jdbc.JdbcConnectionDetails;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -38,7 +35,6 @@ class PostPicturesSurviveRestartTest {
 
   static final JdbcConnectionDetails postgres = PostgresTestcontainer.newDatabase();
   static final InMemoryFileStore store = new InMemoryFileStore();
-  static final Instant START = Instant.parse("2026-12-22T10:00:00Z");
   static final String DELETED = ThreadsPage.address("olga.hike", 1);
   static final String BEING_READ = ThreadsPage.address("olga.hike", 5);
   static final String QUICK = "http://pictures.example/quick.jpg?e=1";
@@ -90,17 +86,6 @@ class PostPicturesSurviveRestartTest {
         .shows(2, ThreadsPage.picture(QUICK));
   }
 
-  /** The app was stopped for a day. */
-  @TestConfiguration(proxyBeanMethods = false)
-  static class Later {
-
-    @Bean
-    Instant movedOn(TestClock clock) {
-      clock.set(START.plusSeconds(86_400));
-      return clock.instant();
-    }
-  }
-
   @Test
   void picturesNothingNamesGoAfterTheAppStartsAgain() throws Exception {
     HttpDevice anna = new HttpDevice();
@@ -108,8 +93,7 @@ class PostPicturesSurviveRestartTest {
     UUID deleted = UUID.randomUUID();
     Set<String> replacing;
     Set<String> left;
-    try (ConfigurableApplicationContext app = startApp()) {
-      app.getBean(TestClock.class).set(START);
+    try (ConfigurableApplicationContext app = RestartedApp.firstRun(postgres, Sites.class)) {
       anna.at(app).bootstrapAnna();
       anna.pushApplied(LinkOperations.folder(folder, "Кино", "PRIVATE"));
       anna.pushApplied(LinkOperations.link(deleted, folder, DELETED));
@@ -120,7 +104,7 @@ class PostPicturesSurviveRestartTest {
       Set<String> replaced = pictures(anna);
       app.getBean(FakeInternet.class).page(FIRST, thread(1).html());
       // Late enough for the thread's second try, which comes before the new Link's first.
-      app.getBean(TestClock.class).set(START.plusSeconds(90));
+      app.getBean(TestClock.class).set(RestartedApp.START.plusSeconds(90));
       anna.pushApplied(LinkOperations.link(UUID.randomUUID(), folder, BEING_READ));
       assertThat(beingRead.await(10, TimeUnit.SECONDS)).isTrue();
       replacing = pictures(anna);
@@ -130,7 +114,7 @@ class PostPicturesSurviveRestartTest {
     }
     store.allowDeletes();
 
-    try (ConfigurableApplicationContext app = startApp(Later.class)) {
+    try (ConfigurableApplicationContext app = RestartedApp.runADayLater(postgres, Sites.class)) {
       anna.at(app);
       LockWaits.waitUntil(() -> pictures(anna).size() == 4);
       LockWaits.waitUntil(() -> store.keys().equals(pictures(anna)));
@@ -148,12 +132,5 @@ class PostPicturesSurviveRestartTest {
     } catch (IOException | InterruptedException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private static ConfigurableApplicationContext startApp(Class<?>... more) {
-    Class<?>[] all =
-        Stream.concat(Stream.of(Sites.class, TestClock.Config.class), Arrays.stream(more))
-            .toArray(Class<?>[]::new);
-    return HttpDevice.startApp(postgres, List.of("--links.previews.enabled=true"), all);
   }
 }

@@ -1368,22 +1368,26 @@ copies the patterns of `lists`, not its tables; `Visibility` is the one type it 
     downloader (below), or without one is `FAILED`.
   - **A page read in part** (`Found.mayGoOn()`: stopped by not now or a refusal) is kept at once,
     and its job stays queued with the tries it has left; every end of the tries goes through
-    `KeptPageReading.endIfLast` to `KeptPages.giveUpHere`. Stopped by a 404 or 410, or by the bound
-    on steps, it is all there is and the job ends. What a later try finds takes the older one's
-    place in the same row, when `KeptSummary.improves`: a complete one always, an incomplete one
-    only of an incomplete one with fewer posts, or as many posts and fewer pictures; else the Kept
-    page stays, and the pictures just got are deleted. `page_state` stays `null` all along, unless a
-    Member asks (below).
+    `KeptPageReading.endIfLast` to `KeptPages.endAfterLastTry`. Stopped by a 404 or 410, or by the
+    bound on steps, it is all there is and the job ends. What a later try finds takes the older
+    one's place in the same row, when `KeptSummary.replaces`: a complete one always, an incomplete
+    one only of an incomplete one with fewer posts, or as many posts and fewer pictures; else the
+    Kept page stays, and the pictures just got are deleted. `page_state` stays `null` all along,
+    unless a Member asks (below).
   - **Asking** (#315): `POST /api/links/kept-pages` `{linkId}` (204, `KeptPages.ask`) reads the page
     of a Link never tried, one that failed, or one that has a Kept page. It says `SAVING` and queues
-    the page with all its tries; while it is `SAVING` asking changes nothing. One kept in part whose
-    job only waits for its next try has that try now, also when it is `SAVING`, with those it has
-    left (`PendingKeptPages.add`); while it is being read, nothing changes for it either. The Kept
-    page there is stays until `keep` puts the new one in its place, by the same `improves`; when
-    every try fails, or gives nothing better, it stays and the Link says `FAILED`. The pull's
-    `pageReadable` tells the client whether `Sources` knows the address, so it has no list of its
-    own; it is worked out for each pull, so a new `SourceReader` reaches Links pulled before only
-    when they change or are pulled in full.
+    the page with all its tries, the first now, also when the rest of one kept in part was still to
+    be read (`PendingKeptPages.add`); while it is `SAVING` asking changes nothing. A try under way
+    that fails doesn't end those a Member asked for meanwhile (`PendingKeptPages.isOver`), nor send
+    it home. The Kept page there is stays until `keep` puts the new one in its place. An incomplete
+    one that was asked for, also one that then came from home, takes an incomplete one's place
+    unless it has fewer posts, or as many posts and fewer pictures: a thread over the limit is never
+    complete, and its text may have changed. `page_state` is `null` from then on, and what is left
+    of its tries goes as for any page read in part. When every try fails, or gives nothing that
+    takes its place, the old one stays and the Link says `FAILED`. The pull's `pageReadable` tells
+    the client whether `Sources` knows the address, so it has no list of its own; it is worked out
+    for each pull, so a new `SourceReader` reaches Links pulled before only when they change or are
+    pulled in full.
   - **Pages from home** (#317): with `DOWNLOADER_HOME_KEY` set, a page the server's last try didn't
     get goes on to the home downloader: `for_home` in its row, and `WAITING_FOR_HOME` on the Link.
     One kept in part stays shown as it is, with no state, while its rest waits there, and asking
@@ -2244,6 +2248,7 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
   | `RecipeOperations` | a test that pushes a Recipe or what is usually at home |
   | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
+  | `RestartedApp` | a restart of the app that reads Links' pages (`links`): its first run, and one a day later |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `MigrationSchema` | a migration that fills rows: run it in a schema of its own, on rows written before it |
   | `LockWaits` | proving a request waits on the Family lock |
@@ -2335,8 +2340,10 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   `HttpDevice.startApp(postgres, testConfigurations…)` against a test-owned static container (pass
   `FakePushGateway.Config.class`, `TestClock.Config.class` and get their beans from the context);
   see `SessionSurvivesRestartTest`, `ChildFieldDefaultsTest` and
-  `notifications.BatchesSurviveRestartTest`. To start the app on the database of an older release,
-  migrate its `public` schema with `MigrationSchema` first (`links.InstallationBeforeShortTitles`).
+  `notifications.BatchesSurviveRestartTest`. `bootstrapAnna()` sets the installation up;
+  `links.RestartedApp` is a run of the app reading Links' pages, and one a day later. To start the
+  app on the database of an older release, migrate its `public` schema with `MigrationSchema` first
+  (`links.InstallationBeforeShortTitles`).
 - **The scheduler step** never runs by itself in tests (`notifications.scheduler.enabled: false`
   in the test `application.yml`): a test sets the `TestClock` and calls `SchedulerStep.run()`, as
   `notifications.BatchesTest` does (`later(duration)`). `notifications.AnnouncementsTest` also

@@ -1468,9 +1468,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   opens it (`EventEditing.openDocument`: the Document's screen under the Illness, back to the
   Illness, as its row's 📎 does; the sheet goes with the Illness screen), and its 📎, «Заменить файл»,
   picks a file to replace it. «Готово» saves the event through the Outbox as before, then, with a
-  file, attaches it (`useEventDocuments(person).attach`): `flushOutbox()` first, so the event is on
-  the server, then the upload with `illnessEventId`, taking the event's date and the file's name
-  (`titleOf`) as its title, which the Documents screen edits later like any Document's, and
+  file, attaches it (`useEventDocuments(person).attach`): `onServer`, the Outbox first, so the event
+  is on the server, then the upload with `illnessEventId`, taking the event's date and the file's
+  name (`titleOf`) as its title, which the Documents screen edits later like any Document's, and
   `replaces` the Document the event carried, which the server deletes in the same request. Offline
   (or any failure) the event stays saved and the sheet stays open with «Нужен интернет, чтобы
   прикрепить файл» (or the error); «Готово» again changes the same event (its id is made once when
@@ -2299,12 +2299,12 @@ helper a second test file needs moves here.
 | `expectHomeBlocks(headers)`, `homeChoiceRows(list)`, `homeChoiceSwitch(name)` (`@/test/home`) | Home's blocks by header, top to bottom; on «Главный экран» a list's rows, each «name on» or «name off», and a row's switch |
 | `fakeTimeUser()`, `pass(ms)` (`@/test/fakeTime`) | a test with a fake `setTimeout`: `userEvent.setup()` that moves it on, and `ms` of it passing |
 | `findMessage(text)` (`@/test/messages`) | the message at the bottom of the screen with this text, to press its buttons |
-| `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question on show, also a Link's |
+| `menuEntries()`, `listMenuEntries()`, `confirmDelete(user)` (`@/test/listMenu`) | the entries of the open menu; those of the List menu («⋯» or a List's row), once the Pins are read; «Удалить» in the question on show, also a Link's |
 | `bringToForeground()` (`@/test/foreground`) | the app comes back to the foreground: `visibilityState` `visible` and its event |
 | `leaveHomeAndReturn(user)`, `expectNoToday(pinned)` (`@/test/home`) | Home left for «Списки» and opened again; no «Сегодня» once the List `pinned` shows |
 | `todaySection()`, `todayRows()`, `expectToday(rows)`, `tickToday(user, text)` (`@/test/home`) | Home «Сегодня», or `null`; each of its rows as text, «○ » open or «● » ticked, «!» before a red Due date; waiting for exactly these rows; pressing a row's Done toggle |
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
-| `keptPage(link, author, posts, incomplete)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
+| `keptPage(link, author, posts)`, `seedKeptPage(link, author, posts, fields)`, `keptPicture(id, fields)` (`@/test/links`) | a Link's Kept page to seed: its own row (`page`) and what the Link's row says of it (`summary`); both seeded, with more `fields` of the Link's row; a post is its text, or its text and `media`, each a `keptPicture` (by `kind` a video's cover) |
 | `takesAsking(path, change)`, `asksForPages()` (`@/test/links`) | the server takes what a Member asks it to get for a Link: the Links asked for, each changed by `change` for the next pull; the same for their pages, each `SAVING` since |
 | `layOutLines(perLine)` (`@/test/textLines`) | a layout for jsdom of texts cut after some lines (`CutText`), `perLine` characters a line; `resize` gives them another width |
 | `layOutStrips()`, `scrollStrip(strip, place)`, `scrollSlowly()` (`@/test/pictureStrip`) | a layout for jsdom of a `PictureStrip`; moving it as a finger does; from then on a key or a button only begins to move it |

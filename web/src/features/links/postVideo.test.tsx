@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAfter } from '@/test/dom';
 import { anna, sessionHandler } from '@/test/fixtures';
-import { folderRow, keptPage, keptPicture, linkRow, type KeptPostSeed } from '@/test/links';
+import { folderRow, keptPicture, linkRow, seedKeptPage, type KeptPostSeed } from '@/test/links';
 import { downloaderServer } from '@/test/linkVideos';
 import { pickFromMoreMenu } from '@/test/navBar';
 import { layOutStrips } from '@/test/pictureStrip';
@@ -36,11 +36,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function seedKept(posts: KeptPostSeed[], link: Record<string, unknown> = {}) {
-  const { page, summary } = keptPage(post, 'olga.hike', posts);
-  syncServer.seed('link', [{ ...post, ...summary, ...link }]);
-  syncServer.seed('kept_page', [page]);
-}
+const seedKept = (posts: KeptPostSeed[], fields?: Record<string, unknown>) =>
+  seedKeptPage(post, 'olga.hike', posts, fields);
 /** The video the Link has, or may have, by its cover; and another one. */
 const linkVideo = { ...keptPicture('cover', { kind: 'VIDEO' }), linkVideo: true };
 const otherVideo = keptPicture('other', { kind: 'VIDEO' });
