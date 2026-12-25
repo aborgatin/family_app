@@ -528,6 +528,16 @@
       "pink": "Розовый",
       "grey": "Серый"
     },
+    "pictures": {
+      "label": "Фотографии",
+      "place": "{{place}}/{{count}}",
+      "picture": "Фото",
+      "pictureOf": "Фото {{place}} из {{count}}",
+      "video": "Видео, откроется в источнике",
+      "videoOf": "Видео {{place}} из {{count}}, откроется в источнике",
+      "previous": "Предыдущее фото",
+      "next": "Следующее фото"
+    },
     "soon": "скоро"
   },
   "goals": {
@@ -1010,6 +1020,10 @@
       "posts_few": "{{count}} поста",
       "posts_many": "{{count}} постов",
       "posts_other": "{{count}} поста",
+      "pictures_one": "{{count}} фото",
+      "pictures_few": "{{count}} фото",
+      "pictures_many": "{{count}} фото",
+      "pictures_other": "{{count}} фото",
       "saving": "Сохраняем пост…",
       "rowSaving": "сохраняем пост",
       "failed": "Не получилось скачать",

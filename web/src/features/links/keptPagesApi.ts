@@ -4,3 +4,8 @@ import { api } from '@/shared/api';
 export function requestKeptPage(linkId: string): Promise<void> {
   return api.post('/api/links/kept-pages', { linkId });
 }
+
+/** Where a picture of a Kept page, or a video's cover, is read from. */
+export function postPictureUrl(pictureId: string): string {
+  return `/api/links/kept-pages/pictures/${encodeURIComponent(pictureId)}`;
+}

@@ -61,6 +61,25 @@ export function linkRow(
   };
 }
 
+/** A post of a Kept page, its text alone or with what it shows (#310). */
+export type KeptPost = string | { text: string; media: KeptMediaRow[] };
+interface KeptMediaRow {
+  kind: string;
+  pictureId: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+/** A picture of a post, or by `kind` a video's cover, three by two unless said. */
+export function keptPicture(
+  pictureId: string | null,
+  { kind = 'PICTURE', width = 300, height = 200 } = {},
+): KeptMediaRow {
+  return pictureId === null
+    ? { kind, pictureId, width: null, height: null }
+    : { kind, pictureId, width, height };
+}
+
 /**
  * What the server keeps of a Link's page (#308): the Kept page's own row, for `kept_page`, and what
  * the Link then says of it, for its own.
@@ -68,20 +87,26 @@ export function linkRow(
 export function keptPage(
   link: { id: string },
   author: string,
-  texts: string[],
+  texts: KeptPost[],
   incomplete = false,
 ) {
+  const parts = texts.map((post) => ({
+    kind: 'POST',
+    // As the server sends it: `media` only of a post that has some.
+    ...(typeof post === 'string' ? { text: post } : post),
+  }));
+  const media = texts.flatMap((post) => (typeof post === 'string' ? [] : post.media));
   return {
     page: {
       id: link.id.replace(/^......../, '9a9e0000'),
       linkId: link.id,
       author,
-      parts: texts.map((text) => ({ kind: 'POST', text })),
+      parts,
     },
     summary: {
       pageState: null,
       keptPosts: texts.length,
-      keptPictures: 0,
+      keptPictures: media.filter(({ kind }) => kind === 'PICTURE').length,
       keptIncomplete: incomplete,
     },
   };

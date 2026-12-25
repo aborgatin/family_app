@@ -8,9 +8,20 @@ import type { Link } from './useLinks';
  * read only where it is shown; and what the Link's row says of it, for lists.
  */
 
-/** A post of a Kept page: text only, never markup. */
+/** A picture of a post, or a video, which has its place there by its cover. */
+export interface KeptMedia {
+  kind: 'PICTURE' | 'VIDEO';
+  /** The picture's or the cover's (`postPictureUrl`); `null` for a video without a cover. */
+  pictureId: string | null;
+  /** In pixels; `null` without a picture. */
+  width: number | null;
+  height: number | null;
+}
+
+/** A post of a Kept page: its text, never markup and maybe empty, then what it shows, in order. */
 export interface KeptPost {
   text: string;
+  media: KeptMedia[];
 }
 
 /** A Kept page as the screens show it. */
@@ -25,7 +36,13 @@ interface KeptPageRow {
   linkId: string;
   author: string;
   /** In order. A `kind` this app doesn't know is left out. */
-  parts: { kind: string; text: string }[];
+  parts: { kind: string; text: string; media?: MediaRow[] }[];
+}
+/** A `kind` this app doesn't know is left out too. */
+type MediaRow = Omit<KeptMedia, 'kind'> & { kind: string };
+
+function isKnown(media: MediaRow): media is KeptMedia {
+  return media.kind === 'PICTURE' || media.kind === 'VIDEO';
 }
 
 /** The Link's Kept page: `null` without one, `undefined` until the local store is read. */
@@ -37,7 +54,12 @@ export function useKeptPage(linkId: string): KeptPage | null | undefined {
     if (row === undefined) return null;
     return {
       author: row.author,
-      posts: row.parts.filter(({ kind }) => kind === 'POST').map(({ text }) => ({ text })),
+      posts: row.parts
+        .filter(({ kind }) => kind === 'POST')
+        .map(({ text, media = [] }) => ({
+          text,
+          media: media.filter(isKnown),
+        })),
     };
   }, [rows]);
 }
@@ -68,10 +90,15 @@ export function keepingState(link: Link): KeepingState | undefined {
   return hasKeptPage(link) ? undefined : byName.get(link.pageState ?? '');
 }
 
-/** What the Link's row says of its page: how many posts a thread has, or how far keeping it is. */
+/**
+ * What the Link's row says of its page: how many posts a thread has, how many pictures a single
+ * post, or how far keeping it is.
+ */
 export function keptPageMark(link: Link, t: TFunction): string | undefined {
   const count = link.keptPosts ?? 0;
   if (count > 1) return t('links.page.posts', { count });
+  const pictures = link.keptPictures ?? 0;
+  if (pictures > 0) return t('links.page.pictures', { count: pictures });
   const state = keepingState(link);
   return state && t(state.row);
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { CutText, GroupedSection, ListRow } from '@/shared/ui';
 import { linkReadingPath } from './linksPaths';
+import { PostMedia } from './PostMedia';
 import { useAsking } from './useAsking';
 import { keepingState, keptPageHeading, useKeptPage } from './useKeptPage';
 import type { Link, Links } from './useLinks';
@@ -11,8 +12,8 @@ import type { Link, Links } from './useLinks';
 const LINES = 8;
 
 /**
- * The Link's Kept page on its screen: who wrote it and its first post, whole when it is short and
- * alone, else its start and «Читать полностью» (`LinkReadingPage`); under it that it isn't
+ * The Link's Kept page on its screen: the pictures of its first post, those of later ones only where
+ * it is read; who wrote it and that post's text, whole when it is short and alone, else its start and «Читать полностью» (`LinkReadingPage`); under it that it isn't
  * complete. While there is none, that the server is keeping it, or that it failed («Попробовать ещё
  * раз»); of anything else, nothing.
  */
@@ -31,23 +32,27 @@ export function KeptPageSection({
   if (page === null) return <Keeping link={link} askForPage={askForPage} />;
 
   const heading = keptPageHeading(page, t);
+  const [first] = page.posts;
   return (
-    <GroupedSection
-      label={heading}
-      messages={[link.keptIncomplete === true && { text: t('links.page.incomplete') }]}
-    >
-      <CutText
-        heading={heading}
-        text={page.posts[0]?.text ?? ''}
-        lines={LINES}
-        more={{
-          label: t('links.page.readAll'),
-          to: linkReadingPath(link.id),
-          state: from,
-          always: page.posts.length > 1,
-        }}
-      />
-    </GroupedSection>
+    <>
+      <PostMedia link={link} post={first} />
+      <GroupedSection
+        label={heading}
+        messages={[link.keptIncomplete === true && { text: t('links.page.incomplete') }]}
+      >
+        <CutText
+          heading={heading}
+          text={first?.text ?? ''}
+          lines={LINES}
+          more={{
+            label: t('links.page.readAll'),
+            to: linkReadingPath(link.id),
+            state: from,
+            always: page.posts.length > 1,
+          }}
+        />
+      </GroupedSection>
+    </>
   );
 }
 

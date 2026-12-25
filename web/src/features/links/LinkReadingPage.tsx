@@ -4,12 +4,13 @@ import { GroupedSection, LinkStateScope, Page, Sections, TextRow } from '@/share
 import { LinksMissing } from './LinksMissing';
 import { linkPath } from './linksPaths';
 import { keptPageHeading, useKeptPage } from './useKeptPage';
+import { PostMedia } from './PostMedia';
 import { useLinks, type Link } from './useLinks';
 
 /**
  * A Link's Kept page to read (`/links/:linkId/read`), titled with who wrote it and how many posts
- * there are: every post whole, in order, a line between, and whether it is complete; back to the
- * Link. All of it is in the local store, so it needs no connection. One that goes while open, or its
+ * there are: every post whole, in order, a line between, its pictures under its text, and whether it
+ * is complete; back to the Link. The texts are in the local store, so they need no connection. One that goes while open, or its
  * Link, says so.
  */
 export function LinkReadingPage() {
@@ -42,7 +43,14 @@ function Reading({ link }: { link: Link }) {
             >
               {/* A post never moves in its Kept page, so its place is its key. */}
               {page.posts.map(
-                ({ text }, place) => text !== '' && <TextRow key={place} text={text} />,
+                (post, place) =>
+                  (post.text !== '' || post.media.length > 0) && (
+                    <TextRow
+                      key={place}
+                      text={post.text}
+                      below={<PostMedia link={link} post={post} />}
+                    />
+                  ),
               )}
             </GroupedSection>
           </Sections>
