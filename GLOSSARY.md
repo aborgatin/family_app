@@ -220,7 +220,7 @@ One meeting of a Course on one day, from its schedule or added by hand; it has n
 _Avoid_: Class, session, occurrence, «Занятие» (for one meeting)
 
 **Package** — «Обычно платим»:
-What the Family usually pays for in one Course: a number of Lessons and, optionally, a sum in euros or roubles. It only fills in the next Payment; changing it changes no earlier one.
+What the Family usually pays for in one Course: a number of Lessons and, optionally, a sum in euros or roubles. It only fills in the next Payment and is quoted by the Reminder of a Course due a Payment; changing it changes no earlier Payment.
 _Avoid_: Subscription, plan, tariff
 
 **Payment** — «Оплата»:
@@ -228,7 +228,7 @@ A record that a number of Lessons of one Course was paid for on a day, with an o
 _Avoid_: Transaction, invoice, top-up
 
 **Due a Payment** — «Пора платить»:
-Said of a Course on the day of a Lesson that is to be paid for: the first one not paid for or, if the Course is set so, the last paid one. Each later Lesson's day counts too, until a Payment is recorded. Between Lessons a Course doesn't become due, however few paid ones are left.
+Said of a Course from the day of a Lesson that is to be paid for: the first one not paid for or, if the Course is set so, the last paid one. It stays due from then on, between Lessons too, until it is paid for. It never becomes due on a day without a Lesson, however few paid ones are left, and after a Break, or once a finished Course is resumed, it is due only from the next Lesson.
 _Avoid_: Low balance, expired, overdue (that is a Due date's)
 
 **Break** — «Перерыв»:
@@ -424,7 +424,7 @@ A Member's own choice about one Module on their Home: whether it shows, and its 
 _Avoid_: Module setting, layout, home configuration
 
 **Today** — «Сегодня»:
-What needs this Member's attention today, on Home: the open todo items due today or overdue that are assigned to them or to nobody, from every List they see (a Goal list's only while its Goal is active), and, while the Goals switch is on, the Habits not done yet, last month if it has no Area rating in the first week of a month, and the nearest step of an active Goal, even one not due yet; and each Course due a Payment, a Child's or their own, from the morning of the Lesson's day until a Payment is recorded, though not during a Break or once the Course is finished. Each Member has their own.
+What needs this Member's attention today, on Home: the open todo items due today or overdue that are assigned to them or to nobody, from every List they see (a Goal list's only while its Goal is active), and, while the Goals switch is on, the Habits not done yet, last month if it has no Area rating in the first week of a month, and the nearest step of an active Goal, even one not due yet; and each Course due a Payment, a Child's or their own, from the start of the Lesson's day, though not during a Break or once the Course is finished. A Payment dated the day of the latest Lesson or later takes the Course off, even one smaller than the debt; one dated earlier does only if it leaves enough Lessons paid for. Each Member has their own.
 _Avoid_: Agenda, dashboard, inbox, upcoming
 
 ## Settings

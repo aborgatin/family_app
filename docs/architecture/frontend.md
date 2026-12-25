@@ -1912,7 +1912,7 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **Data**: `useCourses()` → `{load, finished, due, create(id, course), save(id, changes),
   finish(course), resume(course), remove(id),
   recordPayment(id, courseId, details), correctPayment(id, details), deletePayment(id),
-  changeLesson(courseId, lesson, outcome), addLesson(id, courseId, day), deleteLesson(id),
+  changeLesson(course, lesson, outcome), addLesson(id, courseId, day), deleteLesson(id),
   saveBreak(id, courseId, days), deleteBreak(id)}`: `load`
   has the current Courses by person, the Children in Home's order, those without a Course left out,
   then the Member's own (`child` `undefined`), in each by name, every Course with the `weekdays` in
@@ -1930,7 +1930,9 @@ the cards the Member may see (their own and the Children's); the client still fi
   it goes on the server, then here with the pull. `changeLesson` takes the
   Lesson as `courseLessons` gave it and what the Member said of it: `held`, `moved` to a day or
   `cancelled`. A scheduled one that is held, or moved back to its own day, has its `lesson_change`
-  deleted: only what differs from the schedule is stored.
+  deleted: only what differs from the schedule is stored. One moved from a day that has no Lesson
+  any more (a Break, a new schedule; `hasScheduledLesson`) keeps its change when held: it takes
+  place on the day it was moved to, since without the change it would be gone.
 - **The counting rule** (`courseLessons.ts`, pure: no React, store or clock; ADR-0017):
   `courseLessons(records, today)` → `{left, next, past}`: `left` is already paid plus the Lessons of
   every Payment, minus the Lessons that use one up (`usesUpOne`: not cancelled, or still counting)
@@ -2025,9 +2027,12 @@ the cards the Member may see (their own and the Children's); the client still fi
 - **A Lesson** `LessonSheet` (#335), from a row of either section, titled with its day: «Состоится»
   («Прошёл» once the day is over), «Перенести» with «Новая дата», or «Отменить» with «Списать урок»,
   off at first. A Lesson cancelled on the day it was moved to stays there; «Перенести» with that day
-  brings it back there, «Состоится» to its scheduled day. An added one also has «Удалить урок»,
+  brings it back there, «Состоится» to its scheduled day, or there too once that one has no Lesson
+  any more. An added one also has «Удалить урок»,
   which asks. `AddLessonSheet` «Добавить урок» has the day only, today at first. Both take a day
-  from the Course's first to a year ahead, of a finished Course to its last (`isLessonDay`).
+  from the Course's first to a year ahead, of a finished Course to its last (`isLessonDay`),
+  as does the first day of a Break; `lessonDayError` says which of the two is wrong, also when the
+  other Member finishes the Course while the sheet is open.
 - Tested by `lessons/lessons.test.tsx`, `lessonsCount.test.tsx`, `payments.test.tsx`,
   `courseEditing.test.tsx`, `lessonChanges.test.tsx`, `breaks.test.tsx`, `finishing.test.tsx` and
   `childCourses.test.tsx` (the Child page); the rows to seed and the readers of a Course's screen
@@ -2403,6 +2408,7 @@ helper a second test file needs moves here.
 | `folderRow`, `annasFolder`, `linkRow`, `folderPinRow`, `lastFolderRow`, `folderRows(name)`, `linkRows(name)` (`@/test/links`) | Folders, Links, Folder Pins and the Folder used last to seed; a section's Folder rows as «icon+badge · text», its Link rows as «source · title \| description, if any \| second line» |
 | `courseRow(name, fields)`, `scheduleRow(courseId, weekdays, appliesFrom?)`, `paymentRow(courseId, lessons, paidDay, fields)`, `changeRow(courseId, scheduledDay, fields)`, `addedLessonRow(courseId, day, fields)`, `breakRow(courseId, firstDay, lastDay?)` (`@/test/lessons`) | Courses, their schedule versions, Payments, changed Lessons and Breaks to seed, as the pull sends them: Маша's, from 1 December 2026; Payments of Anna's without a sum |
 | `setUpLessonsTests()`, `seedCourse(name, {weekdays, …fields})` (`@/test/lessons`) | a «Занятия» test file: before each test it is Friday 25 December 2026, Anna is logged in, with Boris, Петя and Маша; a Course on the server with its schedule from its first day |
+| `loadingUnder(title)` (`@/test/lessons`) | «Загрузка…» under this title while the pull is held (`syncServer.holdPulls()`) |
 | `openNewCourse(user)`, `choosePerson(user, sheet, who)`, `leftRow()`, `expectLeft(count)`, `expectRows(header, rows)`, `NEXT`, `HISTORY` (`@/test/lessons`) | «Новое занятие» opened, and who is taught chosen in it; a Course's screen: the row «Осталось уроков», waiting for its count, waiting for exactly these rows of «Ближайшие уроки» or «История», each «title \| second line \| value» |
 | `sheetClosed()`, `press(user, sheet, name)` (`@/test/sheet`) | waiting until no sheet or question is open; pressing a button of the open one |
 | `ideaRow(title, fields)`, `commentRow(ideaId, authorId, text, fields)` (`@/test/ideas`) | Ideas and their comments to seed, as the pull sends them: Anna's «Новая» Idea, a comment of 20 December; `fields` sets the rest (`authorId`, `via`, `issueUrl`, `status`…) |

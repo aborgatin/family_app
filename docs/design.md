@@ -648,9 +648,10 @@ subtitle, 4px apart, wrapping (an Idea's «Обсуждаем»). `spokenText` (
 reads after the title, «, Личный», but not shown: what a picture in the row says (a List's
 Visibility badge).
 
-`valueTone` colours the `value`: `attention` orange (`attention`: something is near, a Course's last
-paid Lesson), `danger` red (`destructive`: it has happened, a debt); without it the value is grey.
-The words say it too («долг 1»), since a colour alone isn't read out.
+`valueTone` colours the `value`: `attention` orange (`attention`: something is near: a Course has as
+few paid Lessons left as make it due a Payment, none or, if it is set so, one, and isn't finished),
+`danger` red (`destructive`: it has happened, a debt); without it the value is grey. The words say
+it too («долг 1»), since a colour alone isn't read out.
 
 `accessory` (with `onClick`): a second control in the same cell, a link at the right end beside the
 row's button, with its own name and press tint, as wide as a touch target (44px; 36px with a fine
@@ -675,12 +676,12 @@ a Child page) for the List menu, the same as the List screen's «⋯» (#288).
 
 **Home «Сегодня»** (#209) is a `GroupedSection`, by default between «Разделы» and «Закреплённые»
 (each Member orders and hides the three, #237), not there with nothing to show. Its rows, top to
-bottom: every Course due a Payment (#338), a link with nothing before it, «Оплатить: Плавание» and
-under it «Маша · осталось 0 уроков» or «Маша · долг 1»; up to five todo items (`toggle`, `caption`;
-one ticked there stays in its place, `muted`, until the Member leaves Home); «Ещё N», an `accent`
-button row that opens the rest in place and then reads «Свернуть», back to five; then links,
-«Привычки: 1 из 3» and «Оцените ноябрь», each led by an `IconSquare`; last the nearest Goal step, a
-row like the todo items'.
+bottom: every Course due a Payment (#338), a link led by the Course's icon (`IconSquare`),
+«Оплатить: Плавание» and under it «Маша · осталось 0 уроков» or «Маша · долг 1»; up to five todo
+items (`toggle`, `caption`; one ticked there stays in its place, `muted`, until the Member leaves
+Home); «Ещё N», an `accent` button row that opens the rest in place and then reads «Свернуть», back
+to five; then links, «Привычки: 1 из 3» and «Оцените ноябрь», each led by an `IconSquare`; last the
+nearest Goal step, a row like the todo items'.
 
 ### LoadingRow
 

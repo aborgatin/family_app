@@ -746,14 +746,15 @@ auth.required` without one) tells open apps when to pull:
   `item.assignee_not_found`, `mute.private_list`, `medical.not_found`, `medicine.duplicate`,
   `illness.condition_takes_notes_only`, `folder.not_found`, `folder.owner_only`,
   `folder.icon_invalid`, `folder.icon_color_invalid`, `course.icon_invalid`,
-  `course.icon_color_invalid`, `link.address_invalid`, `link.address_immutable`,
-  `link.creator_only_to_private`, `link.video_only`, `folder_mute.private_folder`; anything else
-  plain, including `child.not_found`, `child_field.not_found`, `category.list_not_shopping`,
-  `item.category_not_found`, `mute.not_found`, `pin.not_found`, `folder_pin.not_found`,
-  `folder_mute.not_found`, `lessons.not_found` and
-  `module_choice.not_found`, which the app never sends), until closed or the Member's next change;
-  and the next pull is a full one (`since=0`, replacing every local row and re-applying the Outbox
-  as above), which restores the server's copy even of a row the pull since N would not send again.
+  `course.icon_color_invalid`, `course_break.exists`, `link.address_invalid`,
+  `link.address_immutable`, `link.creator_only_to_private`, `link.video_only`,
+  `folder_mute.private_folder`; anything else plain, including `child.not_found`,
+  `child_field.not_found`, `category.list_not_shopping`, `item.category_not_found`,
+  `mute.not_found`, `pin.not_found`, `folder_pin.not_found`, `folder_mute.not_found`,
+  `lessons.not_found` and `module_choice.not_found`, which the app never sends), until closed or the
+  Member's next change; and the next pull is a full one (`since=0`, replacing every local row and
+  re-applying the Outbox as above), which restores the server's copy even of a row the pull since N
+  would not send again.
 - **Owner and logout**: the store records the Member whose data it holds. At login (and at start
   with a session) `AuthGuard` claims it for the Member before the engine starts: kept when it is
   theirs or nobody's, wiped first when it is another Member's, so their Outbox is never sent under

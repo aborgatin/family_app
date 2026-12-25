@@ -160,37 +160,38 @@ module and the type. `mcp` and `webapp` have none. The table lists what is inter
 | `webapp`        | `WebBundleConfig` |
 | `icon`          | none |
 | `time`          | none |
+| `text`          | none |
 
 Dependencies: `family → error`, `family → sync`, `lists → sync`, `lists → error`, `lists → icon`,
-`icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications → family`,
-`notifications → lists`, `notifications → sync` (the `mute` and `folder_mute` tables),
+`lists → text`, `icon → error`, `lists → family`, `sync → error`, `command → family`, `notifications
+→ family`, `notifications → lists`, `notifications → sync` (the `mute` and `folder_mute` tables),
 `notifications → lessons` (`Courses`, #339), `notifications → links` (`LinkAdded`, `FolderUnshared`,
 `Links`), `notifications → home` (`ModuleChoices`), `notifications → medical`
 (`MedicineDoseLogged`), `notifications → ideas` (its three events), `notifications → error`,
 `medical → sync`, `medical → family` (`Person`, `Children`, `ChildDeleted`, `Members`,
 `FamilyLock`), `medical → error`, `medical → files`, `ideas → sync`, `ideas → error`, `lessons →
 sync`, `lessons → family` (`Person`, `Children`, `ChildDeleted`), `lessons → icon`, `lessons →
-time`, `lessons → error`, `recipes → sync`, `recipes → error`, `recipes → files`, `recipes →
-picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`), `links → sync`, `links → error`, `links
-→ icon`, `links → files`, `links → picture`, `links → lists` (`Visibility`, `ItemNames`), `links →
-family` (`Members`, `FirstMemberRegistered`, `MemberJoined`, `PasswordResetCompleted`), `home →
-sync`, `home → error`, `goals → sync`, `goals → family` (`Members`, `FamilyLock`), `goals → error`,
-`goals → lists` (it implements `GoalListGoals` and publishes `GoalDeleted`, both owned by `lists`,
-#158), `goals → notifications` (it implements `UnratedMonths`, owned by `notifications`, for the
-month Reminder, #163), never `lists → goals` or `notifications → goals` (`ModularityTest` checks
-both directions); `mcp → family` (`Members`, `Children`, `PasswordResetCompleted`), `mcp → lists`
-(`Lists`, `ShoppingLists`, `ItemNames`), `mcp → goals` (`GoalsSwitch`, `GoalsOverview`), `mcp →
-ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links` (`Links`, #265), `mcp → recipes` (`Recipes`,
-`RecipeCovers`, `RecipeFields`, #254), `mcp → error`, and nothing → `mcp` (`ModularityTest`).
-(`lists` reaches Members through `Operation.memberId()`, and `family` for the
-`FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children` (Child lists, #90)
-and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also allows `FamilyLock`
-when a ticket needs it.) The Version sequence and trigger are database objects from `V1`; `sync`
-only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
+time`, `lessons → text`, `lessons → error`, `recipes → sync`, `recipes → error`, `recipes → files`,
+`recipes → picture`, `recipes → lists` (`ItemNames`, `RecipesOfItems`), `links → sync`, `links →
+error`, `links → icon`, `links → text`, `links → files`, `links → picture`, `links → lists`
+(`Visibility`, `ItemNames`), `links → family` (`Members`, `FirstMemberRegistered`, `MemberJoined`,
+`PasswordResetCompleted`), `home → sync`, `home → error`, `goals → sync`, `goals → family`
+(`Members`, `FamilyLock`), `goals → error`, `goals → lists` (it implements `GoalListGoals` and
+publishes `GoalDeleted`, both owned by `lists`, #158), `goals → notifications` (it implements
+`UnratedMonths`, owned by `notifications`, for the month Reminder, #163), never `lists → goals` or
+`notifications → goals` (`ModularityTest` checks both directions); `mcp → family` (`Members`,
+`Children`, `PasswordResetCompleted`), `mcp → lists` (`Lists`, `ShoppingLists`, `ItemNames`), `mcp →
+goals` (`GoalsSwitch`, `GoalsOverview`), `mcp → ideas` (`Ideas`, `IdeaStatus`, #197), `mcp → links`
+(`Links`, #265), `mcp → recipes` (`Recipes`, `RecipeCovers`, `RecipeFields`, #254), `mcp → error`,
+and nothing → `mcp` (`ModularityTest`). (`lists` reaches Members through `Operation.memberId()`, and
+`family` for the `FirstMemberRegistered`, `MemberJoined` and `ChildDeleted` events, for `Children`
+(Child lists, #90) and for `Members.byId` (an Item's Assignee must be a Member, #85); the spec also
+allows `FamilyLock` when a ticket needs it.) The Version sequence and trigger are database objects
+from `V1`; `sync` only reads `version_seq` for the push answer (see [`sync.md`](sync.md)).
 
-Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp` and `time` go beyond
-that scope on purpose, because none of them belongs to the Family domain and each is shared or
-stands apart:
+Spec #5 asks for one module, `family`. `error`, `icon`, `command`, `webapp`, `time` and `text` go
+beyond that scope on purpose, because none of them belongs to the Family domain and each is shared
+or stands apart:
 
 - `error`: the `{code, params}` error shape (I1) and its single MVC mapping. Every module throws
   `ApiException` and `FieldErrors`; keeping them in `family` would make each later module depend on
@@ -204,6 +205,8 @@ stands apart:
 - `time`: `InstallationTime`, the one reader of the JVM's default zone (`ClockTest`). In the root
   package, `family` using it made a cycle (root → `command` → `family` → root); a module that
   depends on nothing can be used by every module.
+- `text`: `RussianNames.IN_ORDER`, names in the Russian order, as the web's `compareNames` sorts
+  them. Lists, Folders and Courses are sorted by it, and none of them owns it.
 - `webapp`: serving the web bundle (SPA fallback, caching headers, its own public filter chain) is
   infrastructure with no domain code and no dependency on any other module.
 
@@ -525,8 +528,8 @@ it out) → `ListDetails`; `ListService`, the `list` `SyncableTable`:
 - Reads "as seen by" a Member, for an Assistant (`mcp`, spec #167, #173), with Visibility
   (`ListEntity.visibleTo`: another Member's Private List, Goal lists included, is unknown):
   `seenBy(memberId)` → `SeenList` per List not deleted (name, kind, Visibility, `childId`,
-  `goalId` and the Goal's name through `GoalListGoals.name`, open and Done counts), by name with a
-  `ru` `Collator`, Goal lists included; `contents(listId, memberId, includeDone)` →
+  `goalId` and the Goal's name through `GoalListGoals.name`, open and Done counts), by name
+  (`RussianNames.IN_ORDER`), Goal lists included; `contents(listId, memberId, includeDone)` →
   `ListContents` (the `SeenList`, a Shopping list's Categories by position with the Unnamed one at
   `unnamedCategoryPosition`, and `SeenItem`s in the List screen's order: open ones as added, on a
   Todo list by Due date first; then Done ones, most recently done first), or `list.not_found`
@@ -1264,7 +1267,9 @@ by the push; read by the pull (rules: sync.md "Courses") and, computed, through 
 - `CourseBreakService` (`course_break`, a `CourseTable`, #337): Breaks, delete-wins; a second one
   that isn't over is `course_break.exists`. The last ended one is the Course's Break with the
   greatest `lastDay` before today; when a Course was last resumed is `Course.resumedDay()`.
-- `LessonFields`: the checks a Package and a Payment share (a number of Lessons, a sum).
+- `LessonFields`: the checks more than one of these tables needs: a number of Lessons, a sum, and
+  the days a schedule version, a Break or a changed Lesson may have (`isCourseDay`, `latestDay`:
+  from the Course's first day to a year ahead, with a day's leeway).
 - `VisibleCourses`: which Courses a Member sees, for `CourseService` and every `CourseTable`;
   repository-backed, so no service depends on another.
 
@@ -1794,7 +1799,8 @@ a Medicine renamed to a name the list already has, ignoring case) and
 `illness.condition_takes_notes_only` (409: a Medicine dose or Temperature added to, or moved into, a
 Condition), for Courses (#332) `lessons.not_found` (404, `params.courseId`, or `params.id`, the
 pushed row: another Member's own Course or a row of it, or a Course that never existed),
-`course.icon_invalid` and `course.icon_color_invalid` (`params.field`), and for «Цели и сферы»
+`course.icon_invalid` and `course.icon_color_invalid` (`params.field`), `course_break.exists` (409:
+a second Break that isn't over, #337), and for «Цели и сферы»
 `goals.not_found` (404, `params.goalsProfileId`, `params.lifeAreaId`, `params.areaRatingId`,
 `params.goalId`, `params.habitId`, `params.checkInId` or `params.monthlyReviewId`: a row of another
 Member's), `area_rating.value_out_of_range` (400: not a whole number from 1 to 10),
@@ -2138,13 +2144,13 @@ Follow `child` (`V3__child.sql`, `family.child.ChildService`):
   | `ListOperations` | a `lists.*SyncTest`: the List and Item operations it pushes |
   | `LinkOperations` | a test that pushes Folders, Links or Folder Pins (`links`, and the modules that read it) |
   | `MedicalOperations` | a test that pushes Illnesses, Illness events or Medicines |
-  | `LessonOperations` | a test that pushes Courses, their schedules, Payments or changed Lessons |
+  | `LessonOperations` | a test that pushes Courses, their schedules, Payments, changed Lessons or Breaks |
   | `RecipeOperations` | a test that pushes a Recipe or what is usually at home |
   | `HttpDevice` | a real port: restarts, SSE streams, a file sent over real HTTP (`sendFile`) |
   | `EventStream` | reading `/api/sync/events` on an `HttpDevice`: the next `changed` event, comments, the end |
   | `MigrationSchema` | a migration that fills rows: run it in a schema of its own, on rows written before it |
   | `LockWaits` | proving a request waits on the Family lock |
-  | `TestClock` | a test whose answer depends on today or now: fix the server's clock, or move it on by the minute with the scheduler step (`everyMinuteUntil`) |
+  | `TestClock` | a test whose answer depends on today or now: fix the server's clock, or move it on by the minute with the scheduler step (`everyMinuteUntil`); `at(day, "09:00")` is the moment to set it to |
   | `InstallationZone` | a test of the installation's time zone: run its steps in another one |
   | `FakePushGateway` | a test that checks push messages: records each push, answers `GONE`/`FAILED` on request |
   | `PushDevices` | a test that needs a device subscribed and Notifications on |
